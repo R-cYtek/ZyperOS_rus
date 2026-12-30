@@ -7828,7 +7828,7 @@ function smPlay(index, pos) {
 	sm.cursor = Math.max(0, Math.min(pos, it.secs));
 	sm.at = ctx.currentTime + 0.05;
 	sm.playing = true;
-	if (ctx.state === "suspended") ctx.resume();
+	musicWake();
 	smFill();
 	clearInterval(sm.timer);
 	sm.timer = setInterval(() => {
@@ -10224,7 +10224,7 @@ $("pause").addEventListener("click", async () => {
 // until there is music; a sound suspended since (another app's, a headset
 // unplugged) waits for Play
 const RATE = 44100, FIRST_PIECE = RATE, PIECE = RATE * 3, AHEAD = 6;
-const music = { list: [], index: -1, playing: false, ctx: null, an: null, td: null, segs: [], cursor: 0, at: 0, timer: 0 };
+const music = { list: [], index: -1, playing: false, ctx: null, an: null, td: null, segs: [], cursor: 0, at: 0, timer: 0, live: new Map(), looker: 0, asked: false, slept: false, dozing: false };
 // What dance.js reads: the player and its one setting
 const player = { get ctx() { return music.ctx; }, get an() { return music.an; }, get playing() { return music.playing; },
 	current() { return music.list[music.index]; } };
@@ -10269,36 +10269,110 @@ document.addEventListener("click", (e) => { if (e.target.closest("[data-group] [
 
 // A sound effect (sfx.js), when they're on. WebKit lets audio start only in
 // something the player did (a click, a key, a box selected): the audio is made,
-// or woken, in such a sound, not only when the music plays; once it runs, the
+// or woken, in such a sound, not only when the music plays; once it has run, the
 // ones that come by themselves (a card put in) play too. One wanted before it
 // can start is left out, not saved up to play late
 function sfx(name) {
 	if (!settings.sfx) return;
 	const now = !navigator.userActivation || navigator.userActivation.isActive;
 	if (!music.ctx && !now) return;
-	const ctx = musicAudio();
-	if (ctx.state !== "running") {
-		if (!now) return;
-		ctx.resume();
-	}
-	Sfx.play(ctx, ctx.destination, name);
+	if (!musicReady() && !now) return;
+	musicWake();
+	Sfx.play(music.ctx, music.ctx.destination, name);
 }
+// (as the button goes down, so it runs by the time the click's own sound comes)
 for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () => {
-	const ctx = musicAudio();
-	if (ctx.state === "suspended") ctx.resume().catch(() => {});
+	if (settings.sfx || music.ctx) musicWake();
 }, { capture: true });
 
+// The one audio engine. Running, it works out its sound over and over even when
+// there is none: more than all the page's own work together, in a window left
+// open. So it sleeps when there is nothing to hear, and the next sound wakes
+// it. Its clock stands still while it sleeps, so a sound handed to it then
+// starts when it wakes and none of it is lost
 function musicAudio() {
 	if (!music.ctx) {
-		music.ctx = new AudioContext({ sampleRate: RATE });
-		music.an = music.ctx.createAnalyser();
+		const ctx = music.ctx = new AudioContext({ sampleRate: RATE });
+		// everything goes out through here, so silence can be seen
+		music.all = ctx.createAnalyser();
+		music.all.fftSize = 32768;
+		music.all.connect(ctx.destination);
+		Object.defineProperty(ctx, "destination", { value: music.all });
+		for (const make of ["createOscillator", "createBufferSource"]) {
+			const real = ctx[make].bind(ctx);
+			ctx[make] = () => musicSource(ctx, real());
+		}
+		ctx.addEventListener("statechange", () => {
+			if (ctx.state === "running") { if (!music.dozing) music.slept = false; }
+			// asked for again while it was on its way to sleep
+			else if (ctx.state === "suspended" && music.slept && !music.dozing) ctx.resume().catch(() => {});
+			musicLook();
+		});
+		music.an = ctx.createAnalyser();
 		music.an.fftSize = 1024;
 		music.an.smoothingTimeConstant = 0.3;
 		// the music's own level, to fade it out at the end
-		music.out = music.ctx.createGain();
-		music.an.connect(music.out).connect(music.ctx.destination);
+		music.out = ctx.createGain();
+		music.an.connect(music.out).connect(ctx.destination);
 	}
 	return music.ctx;
+}
+
+// Each sound's source, with when it is over on the engine's clock: a loop, or
+// a tone not told to stop yet, is never over
+function musicSource(ctx, n) {
+	const start = n.start.bind(n), stop = n.stop.bind(n);
+	let from = 0;
+	n.start = (at = 0, off = 0, dur) => {
+		from = Math.max(at, ctx.currentTime);
+		const len = n.buffer && !n.loop ? (dur ?? n.buffer.duration - off) / (n.playbackRate.value || 1) : Infinity;
+		music.live.set(n, from + len);
+		if (n.buffer) start(at, off, ...(dur === undefined ? [] : [dur])); else start(at);
+	};
+	n.stop = (at = 0) => {
+		stop(at);
+		if (music.live.has(n)) music.live.set(n, Math.min(music.live.get(n), Math.max(at, ctx.currentTime)));
+	};
+	n.addEventListener("ended", () => music.live.delete(n));
+	return n;
+}
+
+// Whether a sound asked for now is heard: it runs, or it only sleeps, and is
+// woken by this
+function musicReady() {
+	const ctx = musicAudio();
+	music.asked = true;
+	if (music.slept) musicWake();
+	return ctx.state === "running" || music.slept;
+}
+
+function musicWake() {
+	const ctx = musicAudio();
+	music.asked = true;
+	music.dozing = false;
+	if (ctx.state === "suspended") ctx.resume().catch(() => {});
+}
+
+// Every few seconds while it runs: asleep once nothing plays or is to come,
+// nothing asked for it since the last look, and what went out over the last
+// 3/4 second (an echo dying away) was silence. A look this far apart keeps it
+// awake while someone clicks about
+const music0 = new Float32Array(32768);
+function musicLook() {
+	const ctx = music.ctx;
+	if (ctx.state !== "running") { clearInterval(music.looker); music.looker = 0; return; }
+	if (music.looker) return;
+	music.asked = true;
+	music.looker = setInterval(() => {
+		const asked = music.asked;
+		music.asked = false;
+		for (const [n, end] of music.live) if (end < ctx.currentTime) music.live.delete(n);
+		if (asked || music.live.size || music.playing || sm.playing) return;
+		music.all.getFloatTimeDomainData(music0);
+		if (music0.some((v) => Math.abs(v) > 1e-4)) return;
+		music.slept = music.dozing = true;
+		ctx.suspend().catch(() => { music.slept = music.dozing = false; });
+	}, 5000);
 }
 
 // The end of a write or a send (ending.js): gone well, the quest fanfare
@@ -10312,7 +10386,7 @@ const FADE = 2;
 // seconds and its list gone, then its ending, at once if no music was playing
 function musicFinale(won, quiet) {
 	const ctx = musicAudio();
-	if (ctx.state === "suspended") ctx.resume().catch(() => {});
+	musicWake();
 	const now = ctx.currentTime;
 	const fading = musicFadeOut();
 	const at = fading ? now + FADE : now + 0.05;
@@ -10330,7 +10404,7 @@ function musicFinale(won, quiet) {
 function musicFadeOut() {
 	if (!music.list.length && !music.td) return false;
 	const ctx = musicAudio();
-	if (ctx.state === "suspended") ctx.resume().catch(() => {});
+	musicWake();
 	const now = ctx.currentTime;
 	const fading = music.playing && music.segs.length > 0;
 	if (fading) {
@@ -10343,12 +10417,6 @@ function musicFadeOut() {
 	}
 	musicClose();
 	return fading;
-}
-
-// From the click that starts the job: the sound woken, to play by itself
-function musicWake() {
-	const ctx = musicAudio();
-	if (ctx.state === "suspended") ctx.resume().catch(() => {});
 }
 
 function musicAdd(st) {
@@ -10369,7 +10437,7 @@ function musicAdd(st) {
 	if (first) {
 		music.index = at;
 		musicCover(music.list[at]);
-		if (settings.autoMusic && music.ctx && music.ctx.state === "running") musicPlayFrom(at, 0);
+		if (settings.autoMusic && music.ctx && musicReady()) musicPlayFrom(at, 0);
 	}
 	renderPlayer();
 	renderMusicMenu();
@@ -10564,7 +10632,7 @@ function musicPlayFrom(index, pos) {
 	// (at full level again, after an ending's fade)
 	music.out.gain.cancelScheduledValues(ctx.currentTime);
 	music.out.gain.setValueAtTime(1, ctx.currentTime);
-	if (ctx.state === "suspended") ctx.resume();
+	musicWake();
 	musicFill();
 	musicTick();
 	renderPlayer();
@@ -12097,61 +12165,58 @@ function watch(el) {
 	seenWatch.observe(el);
 }
 const SCENE_SCALE = 2;
-let SCENES = null;
+let SCENES = null, sceneArt = null;
 const scenePlayers = new Map();
-fetch("zyper/scenes.json").then((r) => r.json()).then((s) => {
+fetch("zyper/scenes.json").then((r) => r.json()).then(async (s) => {
+	sceneArt = await sceneSheet([...new Set(Object.values(s).flatMap((sc) => sc.frames.flat().map((l) => l[0])))]);
 	SCENES = s;
-	// every picture loaded once up front, so no frame waits for one
-	for (const src of new Set(Object.values(s).flatMap((sc) => sc.frames.flat().map((l) => l[0])))) new Image().src = src;
 	renderScenes();
-}).catch(() => { /* no scenes: the tiles keep their space, empty */ });
-function drawScene(p) {
-	const f = p.sc.frames[p.i % p.sc.frames.length];
-	// Every picture the scene shows has elements of its own, made when the scene is first drawn, as many as it shows of
-	// it at once, and never given another picture: a frame only shows and hides them, and those not in it are hidden
-	// but still laid out, so each stays drawn. An element given a new picture each frame drew nothing until that
-	// picture had loaded again, even one shown a few frames before: Zyper blinked out through the castle's blast,
-	// its fireworks and the restart (measured: not complete at the frame's paint, every loop, 2026-12-21)
-	if (!p.els) {
-		p.els = new Map();
-		const most = new Map();
-		for (const fr of p.sc.frames) {
-			const n = new Map();
-			for (const l of fr) n.set(l[0], (n.get(l[0]) || 0) + 1);
-			for (const [src, c] of n) most.set(src, Math.max(most.get(src) || 0, c));
-		}
-		for (const [src, c] of most) {
-			const list = [];
-			for (let k = 0; k < c; k++) {
-				const img = document.createElement("img");
-				img.alt = "";
-				img.src = src;
-				img.style.visibility = "hidden";
-				p.box.append(img);
-				list.push(img);
-			}
-			p.els.set(src, list);
-		}
-		p.shown = new Set();
-	}
-	const used = new Map(), now = new Set();
-	f.forEach((l, k) => {
-		const [src, x, y, w, h, flip, alpha] = l;
-		const n = used.get(src) || 0;
-		used.set(src, n + 1);
-		const img = p.els.get(src)[n];
-		now.add(img);
-		img.style.visibility = "";
-		img.style.zIndex = k;
-		img.style.left = x * SCENE_SCALE + "px";
-		img.style.top = y * SCENE_SCALE + "px";
-		img.style.width = w * SCENE_SCALE + "px";
-		img.style.height = h * SCENE_SCALE + "px";
-		img.style.transform = flip ? "scaleX(-1)" : "";
-		img.style.opacity = alpha == null ? "" : alpha;
+}).catch((e) => console.error("The tiles' scenes: " + e)); // (the tiles keep their space, empty)
+// Every picture the scenes show, drawn once, a pixel for a pixel, on one sheet: they are pixel drawings, of filled paths
+// alone (tools/installer-zyper.py). Each as an <img> was a document of its own to the browser, some 300 of them, 40 MB
+async function sceneSheet(srcs) {
+	const texts = await Promise.all(srcs.map((src) => fetch(src).then((r) => r.text())));
+	const W = 1024, at = new Map();
+	let x = 0, y = 0, tall = 0;
+	const list = texts.map((t, i) => {
+		const svg = new DOMParser().parseFromString(t, "image/svg+xml").documentElement, { width: w, height: h } = svg.viewBox.baseVal;
+		if (x + w > W) { x = 0; y += tall; tall = 0; }
+		const p = { svg, x, y, w, h };
+		at.set(srcs[i], p);
+		x += w;
+		tall = Math.max(tall, h);
+		return p;
 	});
-	for (const img of p.shown) if (!now.has(img)) img.style.visibility = "hidden";
-	p.shown = now;
+	const sheet = document.createElement("canvas"), g = sheet.getContext("2d");
+	sheet.width = W;
+	sheet.height = y + tall;
+	for (const p of list) {
+		g.setTransform(1, 0, 0, 1, p.x, p.y);
+		for (const e of p.svg.querySelectorAll("path")) { g.fillStyle = e.getAttribute("fill"); g.fill(new Path2D(e.getAttribute("d"))); }
+		delete p.svg;
+	}
+	return { px: new Uint32Array(g.getImageData(0, 0, W, sheet.height).data.buffer), W, at };
+}
+// A frame put together in memory and handed over as one picture: many small ones drawn on the canvas took 20 times as long
+function drawScene(p) {
+	const { px, W, at } = sceneArt, { w: SW, h: SH } = p.sc, out = p.px;
+	out.fill(0);
+	for (const [src, x, y, w, h, flip, alpha] of p.sc.frames[p.i % p.sc.frames.length]) {
+		const a = at.get(src), clear = alpha == null ? 1 : alpha;
+		for (let r = Math.max(0, -y); r < h && y + r < SH; r++) for (let c = Math.max(0, -x); c < w && x + c < SW; c++) {
+			const v = px[(a.y + r) * W + a.x + (flip ? w - 1 - c : c)], to = (y + r) * SW + x + c;
+			if (!(v >>> 24)) continue;
+			out[to] = clear === 1 ? v : seeThrough(v, out[to], clear);
+		}
+	}
+	p.g.putImageData(p.im, 0, 0);
+}
+// one color over another, or over none
+function seeThrough(v, under, a) {
+	const b = (under >>> 24) / 255, all = a + b * (1 - a);
+	let to = Math.round(all * 255) << 24;
+	for (const k of [0, 8, 16]) to |= Math.round(((v >> k & 255) * a + (under >> k & 255) * b * (1 - a)) / all) << k;
+	return to >>> 0;
 }
 let sceneTick = 0;
 function sceneFrame(now) {
@@ -12172,16 +12237,44 @@ function renderScenes() {
 		if (scenePlayers.has(el)) continue;
 		const sc = SCENES[el.dataset.scene];
 		if (!sc) continue;
-		const box = document.createElement("span");
+		const box = document.createElement("span"), pic = document.createElement("canvas");
 		box.className = "scene";
-		box.style.width = sc.w * SCENE_SCALE + "px";
-		box.style.height = sc.h * SCENE_SCALE + "px";
+		pic.width = sc.w;
+		pic.height = sc.h;
+		pic.style.width = sc.w * SCENE_SCALE + "px";
+		pic.style.height = sc.h * SCENE_SCALE + "px";
+		box.append(pic);
 		el.replaceChildren(box);
-		scenePlayers.set(el, { box, sc, i: -1, last: 0 });
+		const g = pic.getContext("2d"), im = g.createImageData(sc.w, sc.h);
+		scenePlayers.set(el, { g, im, px: new Uint32Array(im.data.buffer), sc, i: -1, last: 0 });
 		watch(el);
 	}
 	if (scenePlayers.size && !sceneTick) sceneTick = requestAnimationFrame(sceneFrame);
 }
+
+// What keeps where things were on the page, to ease them from there when they
+// change (addfiles.js): done in each frame while the page changes, moves or is
+// scrolled, and in none while it stands still. pageKeep.n says whether it has
+// changed since someone last looked
+const pageKept = [];
+let pageKeepTick = 0;
+function pageKeep(f) { pageKept.push(f); pageChanged(); }
+pageKeep.n = 0;
+function pageChanged() { if (!pageKeepTick) pageKeepTick = requestAnimationFrame(pageKeepFrame); }
+// (the footer's line, always walking, moves nothing else, nor does what never ends)
+const pageMoves = () => document.getAnimations().some((a) => a.playState === "running" && a.effect && a.effect.getComputedTiming().endTime !== Infinity && !(a.effect.target && a.effect.target.closest(".mq")));
+function pageKeepFrame() {
+	pageKeepTick = 0;
+	pageKeep.n++;
+	for (const f of pageKept) f();
+	if (pageMoves()) pageChanged();
+}
+// (a picture's next frame, or one drawn over the page, changes no place on it)
+new MutationObserver((all) => { if (all.some((m) => m.type !== "attributes" || !m.target.matches("img, canvas, .fin-zy, .fin-fx, .fun-bg, .mq, .mq *"))) pageChanged(); })
+	.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+for (const ev of ["scroll", "input", "change", "click", "toggle", "load", "transitionrun", "animationstart"]) document.addEventListener(ev, pageChanged, { capture: true, passive: true });
+addEventListener("resize", pageChanged);
+document.fonts.addEventListener("loadingdone", pageChanged);
 
 // His poses, as tools/installer-zyper.py draws them into zyper/: how many
 // frames each has and how long a frame shows, ms. An <img data-zy="pose">

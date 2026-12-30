@@ -1172,8 +1172,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// (the fields found again only after elements are added or removed: a search of the whole page each frame was
 		// half a core with thousands of games listed)
 		let fields = null;
-		const keep = () => { if (w.innerWidth !== vw || w.innerHeight !== vh) { vw = w.innerWidth; vh = w.innerHeight; } if (!fields) fields = [...d.querySelectorAll(FIELDS)]; for (const e of fields) { const r = e.getBoundingClientRect(); if (r.width) last.set(e, [r.width, r.height, vw, vh, ...edges(e)]); } w.requestAnimationFrame(keep); };
-		w.requestAnimationFrame(keep);
+		const keep = () => { if (w.innerWidth !== vw || w.innerHeight !== vh) { vw = w.innerWidth; vh = w.innerHeight; } if (!fields) fields = [...d.querySelectorAll(FIELDS)]; for (const e of fields) { const r = e.getBoundingClientRect(); if (r.width) last.set(e, [r.width, r.height, vw, vh, ...edges(e)]); } };
+		pageKeep(keep);
 		// (another sizing animation of its own, not this watcher's: left alone)
 		// a field's own inline styles from before an ease of ours, put back when it ends
 		const own = new WeakMap();
@@ -4042,8 +4042,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// buttons call it directly), so the pages are watched, with where the shown page sat kept each frame.
 		let lastStep = null, lastRect = null, lastDisp = "block", lastScr = [], lastHead = "";
 		const head = main.querySelector(":scope > .head");
-		const keep = () => { const cur = main.querySelector(":scope > .step:not([hidden])"); if (cur && !cur.style.position) { lastStep = cur; lastRect = cur.getBoundingClientRect(); lastDisp = getComputedStyle(cur).display; lastScr = scrolls(main).filter(([x]) => x !== main); lastHead = head ? head.textContent : ""; } w.requestAnimationFrame(keep); };
-		w.requestAnimationFrame(keep);
+		const keep = () => { const cur = main.querySelector(":scope > .step:not([hidden])"); if (cur && !cur.style.position) { lastStep = cur; lastRect = cur.getBoundingClientRect(); lastDisp = getComputedStyle(cur).display; lastScr = scrolls(main).filter(([x]) => x !== main); lastHead = head ? head.textContent : ""; } };
+		pageKeep(keep);
 		new w.MutationObserver(() => {
 			const neu = main.querySelector(":scope > .step:not([hidden])");
 			if (!neu || !lastStep || neu === lastStep || stillMo()) return;
@@ -4447,8 +4447,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// (where everything was in the last frame: the app changes the step's name before the step itself)
 		const PARTS = ".lockup, .product, .sound-tg, .where > *";
 		let seen = new Map(), seenH = 0, seenP = "";
-		const keep = () => { if (!hdr.getAnimations({ subtree: true }).length) { seen = new Map([...hdr.querySelectorAll(PARTS)].map((e) => [e, e.getBoundingClientRect()])); seenH = hdr.getBoundingClientRect().height; seenP = getComputedStyle(track).paddingBottom; } w.requestAnimationFrame(keep); };
-		w.requestAnimationFrame(keep);
+		const keep = () => { if (!hdr.getAnimations({ subtree: true }).length) { seen = new Map([...hdr.querySelectorAll(PARTS)].map((e) => [e, e.getBoundingClientRect()])); seenH = hdr.getBoundingClientRect().height; seenP = getComputedStyle(track).paddingBottom; } };
+		pageKeep(keep);
 		const setSmall = (on, still) => {
 			if (d.body.classList.contains("mk-small") === on) return;
 			const els = [...hdr.querySelectorAll(PARTS)].filter((e) => e.getClientRects().length);
@@ -4607,9 +4607,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			// (only rows drawn: in Advanced the table is hidden and every row measures 0, and back in Easy each eased open
 			// from that, the table squashed and growing)
 			if (list) for (const r of list.children) if (r.getClientRects().length && !r.getAnimations().some((x) => x.id === "mk-sxrow")) { const c = getComputedStyle(r); seen.set(key(r), { h: r.getBoundingClientRect().height, bg: c.backgroundColor, el: r }); }
-			w.requestAnimationFrame(keep);
 		};
-		w.requestAnimationFrame(keep);
+		pageKeep(keep);
 		// (watched from the page, not the list: the table can be drawn anew, list and all)
 		const hook = () => {
 			const sx = d.querySelector(SX); if (sx && !sx.dataset.mkWatch) { sx.dataset.mkWatch = "1"; heightWatch(sx); }
