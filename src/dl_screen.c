@@ -423,9 +423,9 @@ static bool dl_live(void)
 /* The music the Download run would get: the albums and the songs to ask
  * about; -1 while they are counted, 0 with no music on the card or with
  * Music turned off. And about how long: a second an album at MusicBrainz's
- * pace and two songs a second at LRCLIB's. */
+ * pace and LRCLIB's budget a song (LR_PER_MIN, src/lyrrun.h). */
 #define DL_S_ALBUM 1.2
-#define DL_S_LYRIC 0.5
+#define DL_S_LYRIC (60.0 / LR_PER_MIN)
 
 static bool hub_music(void);
 
@@ -2238,6 +2238,15 @@ static void run_draw(dl_view *v, unsigned now)
 		ds_page_line(a->r, &pf, &it, 1);
 	} else if (v->cht && lane_on(DLQ_CHT) && v->cp.state == CHT_RETRYING) {
 		unsigned pn = plat_now_ms(), left = v->cp.resume_at > pn ? v->cp.resume_at - pn : 0, sec = (left + 999) / 1000;
+		char w[24], line[160];
+		ds_line_item it;
+
+		snprintf(w, sizeof w, "%u:%02u", sec / 60, sec % 60);
+		snprintf(line, sizeof line, T(S_RADL_RETRYING), w);
+		it = (ds_line_item){ UI_GLYPH_CLOCK, line, DS_TONE_WARN };
+		ds_page_line(a->r, &pf, &it, 1);
+	} else if (v->mus && lane_on(DLQ_MUS) && v->mp.wait_ms) {
+		const unsigned sec = (v->mp.wait_ms + 999) / 1000;
 		char w[24], line[160];
 		ds_line_item it;
 

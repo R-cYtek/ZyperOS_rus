@@ -104,7 +104,7 @@ static int lyrics_begin(void)
 	n = songs.n;
 	/* The list is the run's from here, begun or not */
 	if (!lyrrun_begin(&songs, music_lyrics_job, "/tmp/zyperos-lrclib-lane.json", base && base[0] ? base : LF_BASE,
-	                  T(S_MUSICLIB_ART_NO_NETWORK), T(S_MP4_LYR_BUSY))) {
+	                  music_lyrics_words())) {
 		music_lyrics_end(false);
 		return 0;
 	}
@@ -121,6 +121,7 @@ static void lyrics_step(unsigned now_ms, musicseq_step_t *out)
 	music_lyrics_took(&st);
 	out->done = st.done;
 	out->found = st.found;
+	out->wait_ms = st.wait_ms;
 	snprintf(out->now, sizeof out->now, "%s", st.now);
 	snprintf(out->problem, sizeof out->problem, "%s", st.problem);
 	/* Over by itself: the songs asked about lately are kept, and their
@@ -180,6 +181,7 @@ void musicdl_status_get(musicdl_status *st)
 	st->n = q.n;
 	st->covers = q.found[0];
 	st->lyrics = q.found[1];
+	st->wait_ms = q.wait_ms;
 	snprintf(st->now, sizeof st->now, "%s", q.now);
 	snprintf(st->problem, sizeof st->problem, "%s", q.problem);
 }

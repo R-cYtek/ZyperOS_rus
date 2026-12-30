@@ -149,6 +149,10 @@ bool net_get_async(const char *url, const char *path, int timeout_s);
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
                        const char *header);
 
+/* net_get_async, with the reply's Retry-After read for net_async_retry_after:
+ * for a server that says how long to stay away (src/lyrrun.h). */
+bool net_get_async_after(const char *url, const char *path, int timeout_s);
+
 /* A file sent as a POST's body, byte for byte, with one request header
  * (its type: "Content-Type: application/gzip"), the reply landing at `path`
  * as net_get_async's does: only once it came whole with a 2xx, through a
@@ -168,6 +172,12 @@ bool net_post_file_async(const char *url, const char *file, const char *header,
  * for the day. Guessing between those either abandons a library that could
  * have been scraped or keeps asking a server that has already said no. */
 int net_async_http(void);
+
+/* How long the server asked to be left alone, in seconds, by the Retry-After
+ * of the net_get_async_after that finished last: 0 and up, or -1 when it did
+ * not say, and after any other request. It comes with a 429 (too many
+ * requests) or a 503 (too busy), and the one who asks has to keep to it. */
+int net_async_retry_after(void);
 
 /* How long the request took, start to reap, and curl's exit status (-1 when it
  * did not exit on its own), for the same finished request. For the log: a

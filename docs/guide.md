@@ -3898,8 +3898,9 @@ account, by each song's title and artist, and saves what it finds beside the
 song as a `.lrc` file, with a time for each line where LRCLIB has them. So
 the words are on the card from then on, with no Wi-Fi, and a computer's
 player reads the same files. B stops it; what it saved stays. A song it
-found nothing for is not asked about again for a month. It asks about a
-little over two songs a second, so a large library takes a few minutes.
+found nothing for is not asked about again for a month. It asks about 80
+songs a minute at the most, to stay under what LRCLIB allows, so a large
+library takes a while.
 
 **Search**, in the Library, finds a song by its title, its artist or its
 album: type a few letters and press START. The songs it finds are a list
