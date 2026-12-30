@@ -529,6 +529,31 @@ static int found_wait(const syncd_facts *f, syncd_found *out, int n)
 #define AWAY  "ZM4SRVR-7PQ2LNA-KD5WXHC-3MJTRVE-BQ2ZFYU-4NCXGAP-W2HKDLT-ERS6QMB"
 #endif
 
+#ifndef SYNCD_CHECK_OLD
+/* The Dreamcast memory cards in `dir` made with `by`, each byte looked at */
+static int cards_whole(const char *dir, int by)
+{
+	char p[1200];
+	DIR *d = opendir(dir);
+	struct dirent *e;
+	int n = 0;
+
+	while (d && (e = readdir(d))) {
+		FILE *f;
+		int k = 0, c;
+
+		if (strncmp(e->d_name, "vmu_save_A1", 11)) continue;
+		snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+		if (!(f = fopen(p, "rb"))) continue;
+		while ((c = fgetc(f)) != EOF && c == ((k * by) & 0xFF)) k++;
+		n += c == EOF && k == 131072;
+		fclose(f);
+	}
+	if (d) closedir(d);
+	return n;
+}
+#endif
+
 int main(int argc, char **argv)
 {
 	char card[300], shared[300], user[300], dev[400], lib[400], port[16], fake[4096], saveenv[16];
@@ -579,7 +604,9 @@ int main(int argc, char **argv)
 		          * another firmware.bin, a good scph5501.bin */
 		         " \"bios_global\": {\"bios9.bin\": {\"size\": 4096, \"blocksHash\":"
 		         " \"OjnmNwRXxB8b6IpJ9i4ZgBp1cObBdlBGydPSHGm1dP0=\"}, \"firmware.bin\": {\"size\": 262144,"
-		         " \"blocksHash\": \"another\"}, \"scph5501.bin\": {\"size\": 524288, \"blocksHash\": \"x\"}}}",
+		         " \"blocksHash\": \"another\"}, \"scph5501.bin\": {\"size\": 524288, \"blocksHash\": \"x\"},"
+		         /* and its Dreamcast's memory card */
+		         " \"dc/vmu_save_A1.bin\": {\"size\": 131072, \"blocksHash\": \"another card\"}}}",
 		         shared);
 		world(w);
 	}
@@ -702,6 +729,14 @@ int main(int argc, char **argv)
 		if ((o = fopen(p, "wb"))) { for (k = 0; k < 16384; k++) fputc(k & 0xFF, o); fclose(o); }
 		snprintf(p, sizeof p, "%s/Bios/scph5501.bin", card);
 		if ((o = fopen(p, "wb"))) fclose(o);
+		/* This one's Dreamcast memory card, other games on it than on the
+		 * one shared, and a conflict copy of a third */
+		snprintf(p, sizeof p, "%s/Bios/dc", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Bios/dc/vmu_save_A1.bin", card);
+		if ((o = fopen(p, "wb"))) { for (k = 0; k < 131072; k++) fputc((k * 7) & 0xFF, o); fclose(o); }
+		snprintf(p, sizeof p, "%s/Bios/dc/vmu_save_A1.sync-conflict-20261212-185630-C4QU6PM.bin", card);
+		if ((o = fopen(p, "wb"))) { for (k = 0; k < 131072; k++) fputc((k * 11) & 0xFF, o); fclose(o); }
 	}
 #endif
 	TIMED("Sync turned on", syncd_set_on(true));
@@ -841,6 +876,10 @@ int main(int argc, char **argv)
 		snprintf(p, sizeof p, "%s/Bios/.stversions", card);
 		CHECK(conflicts_in(p) == 0 && dir_has(p, "firmware~") && dir_has(p, "scph5501~"),
 		      "both in the older copies, no conflict copy");
+		snprintf(p, sizeof p, "%s/Bios/.stversions/dc", card);
+		CHECK(cards_whole(p, 7) == 1 && cards_whole(p, 11) == 1,
+		      "this one's Dreamcast memory card in the older copies, whole to the byte, and the conflict copy: %d and %d",
+		      cards_whole(p, 7), cards_whole(p, 11));
 		snprintf(p, sizeof p, "%s/Bios/.stignore", card);
 		CHECK(!has_text(p, "/bios9.bin") && !has_text(p, "/bios7.bin") && !has_text(p, "held"),
 		      "nothing held any more");

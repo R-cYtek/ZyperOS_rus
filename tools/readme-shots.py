@@ -571,6 +571,8 @@ def demo_card(card,art,manifest):
     shutil.copytree(ROOT/'design/illustrations/tour',card/'ZyperOS/res/tour')
     # The Shader list's pictures (src/shaderdemo.h), each panel's
     shutil.copytree(ROOT/'res/shaderdemo',card/'ZyperOS/res/shaderdemo')
+    # The speakers' tunings (src/spktune.h): MENU > Sound > Improved Speaker's row
+    shutil.copytree(ROOT/'res/speaker',card/'ZyperOS/res/speaker')
     up=card/'userdata/update';up.mkdir(parents=True)
     (up/'status').write_text(UPDATE_STATUS)
     # What's New as a release's list carries it: 1.0.3's points, whole, as

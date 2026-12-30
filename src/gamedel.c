@@ -218,38 +218,6 @@ int gd_backups(const char *dir, const char *const *names, int n,
 	return found;
 }
 
-static void too_long_dir(gd_plan *p, const char *dir)
-{
-	if (p->why != GD_OK) return;
-	p->why = GD_TOO_MANY;
-	snprintf(p->bad, sizeof p->bad, "%.*s", GD_PATH - 1, dir);
-}
-
-/* Delete's: each backup a path of the plan */
-typedef struct {
-	gd_plan    *p;
-	const char *dir;
-} bak_del;
-
-static void bak_add(void *ctx, int which, const char *entry)
-{
-	bak_del *b = ctx;
-
-	(void)which;
-	plan_add(b->p, GD_FILE, "%s/%s", b->dir, entry);
-}
-
-static void backups_add(gd_plan *p, const char *dir, const char *const *names, int n)
-{
-	bak_del b = { p, dir };
-
-	if (p->why != GD_OK) return;
-	if (gd_backups(dir, names, n, bak_add, &b) < 0 && p->why == GD_OK) {
-		p->why = GD_TOO_MANY;
-		snprintf(p->bad, sizeof p->bad, "%s", dir);
-	}
-}
-
 /* What the states folder calls a game: its launch file's base, or on a
  * hooked shelf its folder's name, and a PSP game's folder name for its
  * EBOOT.PBP (persist_base in main.c) */
@@ -433,24 +401,6 @@ static void add_states(gd_plan *p, const gd_card *card, const gd_game *g, const 
 	}
 	for (i = 0; port && i < sizeof PORT_ENDS / sizeof PORT_ENDS[0]; i++)
 		plan_add(p, kind, "%s/%s/%s.%s", card->states, g->folder, base, PORT_ENDS[i]);
-	/* and the installer's backups of each, a state's picture's with it */
-	if (card->backups) {
-		char nm[3 * (sizeof SLOTS / sizeof SLOTS[0])][LIB_PATH + 16], dir[GD_PATH];
-		const char *names[3 * (sizeof SLOTS / sizeof SLOTS[0])];
-
-		for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
-			snprintf(nm[3 * i], sizeof nm[0], "%s.%s.state", base, SLOTS[i]);
-			snprintf(nm[3 * i + 1], sizeof nm[0], "%s.%s.bmp", base, SLOTS[i]);
-			snprintf(nm[3 * i + 2], sizeof nm[0], "%s.%s.rew", base, SLOTS[i]);
-			names[3 * i] = nm[3 * i];
-			names[3 * i + 1] = nm[3 * i + 1];
-			names[3 * i + 2] = nm[3 * i + 2];
-		}
-		if (snprintf(dir, sizeof dir, "%s/%s", card->states, g->folder) >= (int)sizeof dir)
-			too_long_dir(p, dir);
-		else
-			backups_add(p, dir, names, (int)(3 * (sizeof SLOTS / sizeof SLOTS[0])));
-	}
 	/* and the language a DS game's Auto was left in (src/dsresume.h) */
 	if (!port) plan_add(p, GD_FILE, "%s/%s/%s.auto.lang", card->states, g->folder, base);
 }
@@ -692,8 +642,6 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 		 * there too (src/syncd.c's syncd_save_dir reads both places) */
 		static const char *const FLAT[] = { "srm", "sav", "dsv", "rtc" };
 		static const char *const SYS[] = { "srm", "rtc" };
-		char flat[4][LIB_NAME + 8], sys[2][LIB_NAME + 8], dir[GD_PATH];
-		const char *names[4];
 
 		{
 			char srm[GD_PATH];
@@ -709,22 +657,6 @@ bool gd_plan_make(const gd_card *card, const gd_game *g,
 		 * (src/syncd.h's syncd_save_dir) */
 		for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++)
 			plan_add(p, GD_FILE, "%s/%s/%s.%s", card->saves, g->folder, stem, SYS[i]);
-		/* and the installer's backups of each (gd_backups) */
-		if (card->backups) {
-			for (i = 0; i < sizeof FLAT / sizeof FLAT[0]; i++) {
-				snprintf(flat[i], sizeof flat[i], "%s.%s", stem, FLAT[i]);
-				names[i] = flat[i];
-			}
-			backups_add(p, card->saves, names, (int)(sizeof FLAT / sizeof FLAT[0]));
-			for (i = 0; i < sizeof SYS / sizeof SYS[0]; i++) {
-				snprintf(sys[i], sizeof sys[i], "%s.%s", stem, SYS[i]);
-				names[i] = sys[i];
-			}
-			if (snprintf(dir, sizeof dir, "%s/%s", card->saves, g->folder) >= (int)sizeof dir)
-				too_long_dir(p, dir);
-			else
-				backups_add(p, dir, names, (int)(sizeof SYS / sizeof SYS[0]));
-		}
 		if (!strcmp(core, "fbneo")) {
 			static const char *const FB[] = { "nv", "hi", "fs", "memcard" };
 
@@ -1019,6 +951,8 @@ int gd_forget_with(const char *folder, const char *tag, const char *file, bool k
 	if (db_del(db_lib(), key)) n++;
 	/* And the rate Frame Rate's Auto left it at (src/gamerate.h) */
 	snprintf(key, sizeof key, "rate.%s.%s", tag, file);
+	if (db_del(db_lib(), key)) n++;
+	snprintf(key, sizeof key, "n64timing.%s.%s", tag, file);
 	if (db_del(db_lib(), key)) n++;
 	/* And its cheats' switches, the first cheat's question and the crash
 	 * question (src/cheats.h, DESIGN.md 11.66) */

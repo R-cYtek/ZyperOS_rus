@@ -265,6 +265,10 @@ bool zyrun_name_ok(const char *name);
  * the way, which would lead out of the pack */
 bool zyrun_program_ok(const char *path);
 
+/* A link in the image's /usr/lib to the library's own file on the card
+ * (plastron's board/brick/closed-files.sh). Neither name comes from the app. */
+bool zyrun_closed_library(const char *name, const char *target);
+
 /* ---- Whether a box can be made here ----
  *
  * `zyrun --probe --kernel LEVEL`, those words alone, starts no app: it asks

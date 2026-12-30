@@ -40,7 +40,7 @@ static bool near(float a, float b) { return a - b < 0.002f && b - a < 0.002f; }
 /* The right key for each lesson. */
 static const tour_key RIGHT[TOUR_STEPS] = {
 	[TOUR_WELCOME] = TK_A, [TOUR_MOVE] = TK_RIGHT, [TOUR_A] = TK_A, [TOUR_B] = TK_B,
-	[TOUR_FAV] = TK_A, [TOUR_X] = TK_X, [TOUR_MENU] = TK_MENU, [TOUR_SELECT] = TK_SELECT,
+	[TOUR_FAV] = TK_Y, [TOUR_X] = TK_X, [TOUR_MENU] = TK_MENU, [TOUR_SELECT] = TK_SELECT,
 	/* MENU first, then X (walk presses MENU); the screenshot's chord; the
 	 * lock's, taken by the tutorial; the unlock is a hold (walk holds it) */
 	[TOUR_QUIT] = TK_X, [TOUR_SHOT] = TK_SHOT, [TOUR_RECORD] = TK_KEYS, [TOUR_LOCK] = TK_LOCK, [TOUR_UNLOCK] = TK_KEYS,
@@ -475,7 +475,7 @@ static void wrong(void)
 
 	tour_pose(&t, TOUR_FAV, T0, 2000, -1, DEV(false));
 	ck(tour_press(&t, TK_X, T0) == DS_SOUND_DENY, "in a lesson is deny");
-	ck(!strcmp(t.hint, "That's X. Try A."), "That's X. Try A.");
+	ck(!strcmp(t.hint, "That's X. Try Y."), "That's X. Try Y.");
 	ck(!t.done && t.step == TOUR_FAV, "and the step still waits");
 	ck(tour_wrong_on(&t, T0 + DS_MS_HOLD_SHORT + DS_MS_FADE_OUT - 1) &&
 	   !tour_wrong_on(&t, T0 + DS_MS_HOLD_SHORT + DS_MS_FADE_OUT),
@@ -487,7 +487,7 @@ static void wrong(void)
 	ck(tour_wrong_pulse(&t, T0 + DS_MS_TOUR_PULSE) == 0.0f &&
 	   tour_wrong_pulse(&t, T0 + DS_MS_TOUR_PULSE / 4) > 0.8f,
 	   "the pulse is tour-pulse long");
-	ck(tour_press(&t, TK_A, T0 + 10) == DS_SOUND_REWARD && !t.wrong,
+	ck(tour_press(&t, TK_Y, T0 + 10) == DS_SOUND_REWARD && !t.wrong,
 	   "the right press after it is rewarded and the answer goes");
 
 	tour_pose(&t, TOUR_MOVE, T0, 2000, -1, DEV(false));
@@ -792,7 +792,7 @@ static void buttons(void)
 		{ TOUR_MOVE, IN_UP, DS_SOUND_DENY }, { TOUR_MOVE, IN_DOWN, DS_SOUND_DENY },
 		{ TOUR_MOVE, IN_LEFT, DS_SOUND_MOVE }, { TOUR_MOVE, IN_RIGHT, DS_SOUND_MOVE },
 		{ TOUR_A, IN_ACCEPT, DS_SOUND_REWARD }, { TOUR_B, IN_BACK, DS_SOUND_REWARD },
-		{ TOUR_X, IN_X, DS_SOUND_REWARD }, { TOUR_FAV, IN_ACCEPT, DS_SOUND_REWARD },
+		{ TOUR_X, IN_X, DS_SOUND_REWARD }, { TOUR_FAV, IN_Y, DS_SOUND_REWARD },
 		{ TOUR_MENU, IN_MENU, DS_SOUND_REWARD }, { TOUR_SELECT, IN_SELECT, DS_SOUND_REWARD },
 		{ TOUR_VOL, IN_VOLUP, DS_SOUND_REWARD }, { TOUR_VOL, IN_VOLDN, DS_SOUND_REWARD },
 		{ TOUR_BRIGHT, IN_BRIGHTUP, DS_SOUND_REWARD },
@@ -842,6 +842,20 @@ static void buttons(void)
 	pressed[IN_SELECT] = true;
 	ck(tour_buttons(&t, pressed, NULL, 0, T0, snd) == 1 && t.over,
 	   "a press after START in the same frame reaches no tour that is over");
+	/* The foot's A Choose: on each step with choices, whose line asks for one,
+	 * and on no other; the language's row has its own A */
+	{
+		int s3;
+
+		for (s3 = 0; s3 < TOUR_STEPS; s3++) {
+			const tour_info *in = tour_step_info((tour_step)s3);
+
+			ck(tour_a_chooses((tour_step)s3) == (tour_choice_of((tour_step)s3) >= 0) &&
+			   (!tour_a_chooses((tour_step)s3) || !in->label), in->title);
+		}
+		ck(!tour_a_chooses(TOUR_LANG) && !tour_a_chooses(TOUR_A), "not on the language's page nor on Open It");
+	}
+
 	/* L2 and R2 are wrong presses in every lesson that asks for another
 	 * button, each answered as any misclick is: deny, Zyper's failure, the
 	 * button named, the one to try. The lessons are all of them but the
@@ -1054,7 +1068,7 @@ static void zyper(void)
 	before = tour_zyper_now(&t, T0 + DS_MS_MOVE / 2).drop;
 	tour_pose(&t, TOUR_FAV, T0, 2000, -1, DEV(false));
 	tour_press(&t, TK_X, T0);
-	tour_press(&t, TK_A, T0 + DS_MS_MOVE / 2);
+	tour_press(&t, TK_Y, T0 + DS_MS_MOVE / 2);
 	after = tour_zyper_now(&t, T0 + DS_MS_MOVE / 2).drop;
 	ck(before > 0.0f && near(before, after), "a reward replacing a wrong press does not snap him");
 	tour_pose(&t, TOUR_FAV, T0, 2000, -1, DEV(false));

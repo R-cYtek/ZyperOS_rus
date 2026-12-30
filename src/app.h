@@ -224,6 +224,7 @@ static const struct { const char *name; str_id text; bool gpu; const char *only;
 	{ "scanlines",   S_GAMEMENU_SHADER_SCANLINES,    true,  NULL },
 	{ "lcd",         S_GAMEMENU_SHADER_LCD,          true,  NULL },
 	{ "lcd-unlit",   S_GAMEMENU_SHADER_LCD_UNLIT,    true,  " GB GBC GBA " },
+	{ "gb-dmg",      S_GAMEMENU_SHADER_GB_DMG,       true,  " GB " },
 };
 #define SHADER_COUNT ((int)(sizeof SHADERS / sizeof SHADERS[0]))
 
@@ -431,7 +432,7 @@ bool mp4_hand_take(void);
 /* Your PICO-8 quiet while MP4 plays (src/main.c): the equalizer's file's cut
  * set for what MP4 does as the launcher hands over to your PICO-8 (`pico8`),
  * cleared for any other program and as the launcher starts */
-void port_quiet_hand(bool pico8);
+void port_quiet_hand(bool keeps_mp4);
 /* SELECT in the in-game menu over such a program: MP4 made ready there,
  * false over any other (src/main.c) */
 bool port_mp4_ready(app *a);
@@ -608,6 +609,10 @@ void boot_theme_changed(void);
 void boot_theme_begin(void);
 void boot_theme_last(void);
 bool net_internet(bool *metered);
+/* A number that changes each time a link's lease is written, 0 while
+ * there is none: whoever failed with no network asks again when it is another
+ * (stm_again, src/store_model.h) */
+unsigned long long net_lease(void);
 bool net_via_phone(void);
 bool net_beside_wifi(void);
 extern bool g_clock24;

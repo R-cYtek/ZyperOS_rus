@@ -25,10 +25,17 @@
 <main id="watch" class="page watch" data-dot="wait">
   <header class="bar">
     <p class="state"><i aria-hidden="true"></i><span id="state" role="status"></span></p>
-    <label class="switch"><input id="sound" type="checkbox"><i aria-hidden="true"></i><span id="soundword"></span></label>
+    <div class="controls">
+      <label class="switch"><input id="sound" type="checkbox"><i aria-hidden="true"></i><span id="soundword"></span></label>
+      <button id="full" type="button" hidden aria-pressed="false" data-t-aria="watch.full_screen">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+          <path class="expand" d="M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5"/>
+          <path class="collapse" d="M4 9h5V4 M15 4v5h5 M4 15h5v5 M15 20v-5h5"/>
+        </svg>
+      </button>
+    </div>
   </header>
   <div class="view"><video id="screen" autoplay muted playsinline disablepictureinpicture></video></div>
-  <p class="foot"><button id="full" class="btn" type="button" hidden data-t="watch.full_screen"></button></p>
   <!-- A state that takes the page under the bar: the share ended, or this
        browser cannot show it. The frame shows it, as a child of the page. -->
   <section class="full" hidden>
@@ -60,6 +67,8 @@
 </section>
 
 <script src="i18n.js"></script>
+<!-- the way to the real browser, in a phone's sign-in sheet on the handheld's own network -->
+<script src="captive.js" data-watch></script>
 <script src="frame.js"></script>
 <script src="watch.js"></script>
 </body>

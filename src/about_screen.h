@@ -72,4 +72,9 @@ void about_draw(app *a, const about_view *v);
 /* The tab row, at rest on `page` */
 ds_tabs about_tabs(int page);
 
+/* MENU > Controls' pages, the same: its tab row at rest on `page`, and the
+ * panel with the tab that is on */
+ds_tabs controls_tabs(int page);
+void controls_draw(app *a, const ds_tabs *tabs);
+
 #endif

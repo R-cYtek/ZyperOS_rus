@@ -97,6 +97,8 @@ typedef struct {
 	stm_cmd cmd;
 	char id[ZYPACK_ID_MAX + 1];
 	stm_consent c;             /* install and update: what was said yes to, and of which record */
+	char more[STQ_ART_APPS - 1][ZYPACK_ID_MAX + 1];   /* art: the apps after `id` */
+	int nmore;
 } stq_job;
 
 static stq_job g_jobs[STQ_MAX];
@@ -123,12 +125,37 @@ static struct {
 static unsigned g_gen_list = 1, g_gen_apps = 1, g_gen_art = 1;
 /* A consent the thread held to the kept list (below) */
 static bool cons_take(stw_req *out);
-static char g_art_id[ZYPACK_ID_MAX + 1];
+/* The look for pictures that runs or ran last, the one that ended last (no
+ * id where it was cut short), and how many of its files had come */
+static stq_job g_art, g_art_was;
+static unsigned g_gen_looks = 1;
+static int g_art_files;
+static bool g_art_back;           /* told to stop for an install: it goes on after */
+static stm_again g_again;
 
 unsigned stq_gen_list(void) { return g_gen_list; }
 unsigned stq_gen_apps(void) { return g_gen_apps; }
 unsigned stq_gen_art(void)  { return g_gen_art; }
-const char *stq_art_id(void) { return g_art_id; }
+unsigned stq_gen_looks(void) { return g_gen_looks; }
+
+static bool art_has(const stq_job *j, const char *id)
+{
+	if (!strcmp(j->id, id)) return true;
+	for (int i = 0; i < j->nmore; i++)
+		if (!strcmp(j->more[i], id)) return true;
+	return false;
+}
+
+bool stq_art_for(const char *id)
+{
+	return art_has(&g_art, id) || art_has(&g_art_was, id);
+}
+
+const char *stq_art_looked(int k)
+{
+	if (!g_art_was.id[0] || k > g_art_was.nmore) return NULL;
+	return k ? g_art_was.more[k - 1] : g_art_was.id;
+}
 
 static bool gets_app(stm_cmd c) { return c == STM_CMD_INSTALL || c == STM_CMD_UPDATE; }
 
@@ -241,7 +268,7 @@ void stq_ask(stm_cmd cmd, const char *id, const stm_consent *consent)
 	stq_job j = { .cmd = cmd };
 	int at = g_njobs, i;
 
-	if (cmd == STM_CMD_NONE || g_shot) return;
+	if (cmd == STM_CMD_NONE || cmd == STM_CMD_ART || g_shot) return;
 	if (id && !zypack_id_ok(id)) return;
 	snprintf(j.id, sizeof j.id, "%s", id ? id : "");
 	if (gets_app(cmd) && consent) j.c = *consent;
@@ -261,15 +288,36 @@ void stq_ask(stm_cmd cmd, const char *id, const stm_consent *consent)
 			        stm_cmd_word(cmd), j.id);
 			kill((pid_t)g_pid, SIGTERM);
 			g_told = true;
+			g_art_back = g_run.cmd == STM_CMD_ART;
 		}
 		/* The player's own press on one that waits for the network: it
 		 * does not wait for a back-off */
 		if (g_wait.set && !strcmp(g_wait.job.id, j.id)) memset(&g_wait.r, 0, sizeof g_wait.r);
-	} else if (cmd == STM_CMD_ART) {
-		/* The newest asked first among the pictures, after everything else */
+	} else {
+		/* Pictures come after everything else */
 		for (at = 0; at < g_njobs && g_jobs[at].cmd != STM_CMD_ART; at++) {}
 	}
 	put(at, &j);
+}
+
+void stq_ask_art(const char *const *ids, int n, bool front)
+{
+	stq_job j = { .cmd = STM_CMD_ART };
+	bool runs = g_pid && !g_told && g_run.cmd == STM_CMD_ART;
+
+	stq_drop_art();
+	if (g_shot || n <= 0) return;
+	if (runs && front && !art_has(&g_run, ids[0])) {
+		fprintf(stderr, "store: zystore art told to stop for art %s\n", ids[0]);
+		kill((pid_t)g_pid, SIGTERM);
+		g_told = true;
+		runs = false;
+	}
+	for (int i = 0; i < n && j.nmore < STQ_ART_APPS - 1; i++) {
+		if (!zypack_id_ok(ids[i]) || (runs && art_has(&g_run, ids[i]))) continue;
+		snprintf(j.id[0] ? j.more[j.nmore++] : j.id, sizeof j.id, "%s", ids[i]);
+	}
+	if (j.id[0]) put(g_njobs, &j);
 }
 
 void stq_drop_art(void)
@@ -279,18 +327,23 @@ void stq_drop_art(void)
 	for (int i = 0; i < g_njobs; i++)
 		if (g_jobs[i].cmd != STM_CMD_ART) g_jobs[k++] = g_jobs[i];
 	g_njobs = k;
+	g_art_back = false;
 }
 
 static void start(const stq_job *j)
 {
-	char prog[APPS_PATH], words[ZYPACK_MORE_MAX] = "", build[24], said[160] = "";
-	char *argv[12];
+	char prog[APPS_PATH], words[ZYPACK_MORE_MAX] = "", build[24], said[STQ_ART_APPS * (ZYPACK_ID_MAX + 1) + 160] = "";
+	char *argv[STQ_ART_APPS + 12];
 	int n = 0;
 
 	snprintf(prog, sizeof prog, "%s", program());
 	argv[n++] = prog;
 	argv[n++] = (char *)stm_cmd_word(j->cmd);
 	if (j->id[0]) argv[n++] = (char *)j->id;
+	for (int i = 0; i < j->nmore; i++) {
+		argv[n++] = (char *)j->more[i];
+		snprintf(said + strlen(said), sizeof said - strlen(said), " %s", j->more[i]);
+	}
 	if (gets_app(j->cmd)) {
 		/* The consent whole: the words, and the record they were said to */
 		zyapp_allowed_words(j->c.words, words, sizeof words);
@@ -313,7 +366,12 @@ static void start(const stq_job *j)
 	argv[n] = NULL;
 	fprintf(stderr, "store: zystore %s%s%s%s\n", argv[1], j->id[0] ? " " : "", j->id, said);
 	g_run = *j;
-	g_told = false;
+	g_told = g_art_back = false;
+	if (j->cmd == STM_CMD_ART) {
+		g_art = *j;
+		g_art_files = 0;
+	}
+	if (j->cmd == STM_CMD_REFRESH || j->cmd == STM_CMD_AUTO) stm_again_start(&g_again, net_lease());
 	g_pid = plat_spawn_detached_pid(argv, NULL, NULL);
 	if (g_pid <= 0) {
 		fprintf(stderr, "store: could not start %s\n", prog);
@@ -366,7 +424,12 @@ static void other_follow(void)
 		 * that ended is told as one, before anything is started here */
 		st = stq_status(true);
 		g_look.set = st->cmd == STM_CMD_REFRESH || st->cmd == STM_CMD_AUTO;
-		if (g_look.set) g_look.st = *st;
+		if (g_look.set) {
+			g_look.st = *st;
+			/* which network it had is not known: the one there is now counts as new */
+			stm_again_start(&g_again, 0);
+			stm_again_end(&g_again, st->state == STM_ST_OFFLINE);
+		}
 		g_gen_list++;
 		g_gen_apps++;
 	}
@@ -381,6 +444,17 @@ bool stq_alive(void)
 	if (stm_working(stq_status(false)->state)) other_follow();
 	else g_other = false;
 	return g_other;
+}
+
+static stm_auto g_auto;
+static bool g_auto_loaded;
+
+static void auto_save(long long started)
+{
+	char v[32];
+
+	snprintf(v, sizeof v, "%lld", started);
+	db_set_str(db_dev(), "store.auto_at", v);
 }
 
 /* The copy started here has ended: how, from the status it left */
@@ -407,6 +481,9 @@ static void ended(void)
 			memset(&g_look.st, 0, sizeof g_look.st);
 			g_look.st.cmd = j.cmd;
 		}
+		stm_again_end(&g_again, g_look.st.state == STM_ST_OFFLINE);
+		/* No look of the day either, for the launcher's next start */
+		if (j.cmd == STM_CMD_AUTO) auto_save(stm_auto_ended(&g_auto, g_look.st.state == STM_ST_OFFLINE));
 		g_gen_list++;
 		g_gen_apps++;
 		break;
@@ -414,8 +491,14 @@ static void ended(void)
 		g_gen_apps++;
 		break;
 	case STM_CMD_ART:
-		snprintf(g_art_id, sizeof g_art_id, "%s", j.id);
+		g_art_was = j;
+		if (!own || st->state == STM_ST_PAUSED || st->state == STM_ST_OFFLINE) {
+			g_art_was.id[0] = '\0';
+			if (g_art_back) put(g_njobs, &j);
+		}
+		g_art_back = false;
 		g_gen_art++;
+		g_gen_looks++;
 		break;
 	case STM_CMD_INSTALL:
 	case STM_CMD_UPDATE:
@@ -472,8 +555,20 @@ void stq_tick(void)
 	if (g_wait.loaded || late_work_may()) wait_load();
 	if (g_pid) {
 		/* Detached: init reaps it, and then no process has its pid */
-		if (kill((pid_t)g_pid, 0) != 0 && errno == ESRCH) ended();
-		else return;
+		if (kill((pid_t)g_pid, 0) != 0 && errno == ESRCH) {
+			ended();
+		} else {
+			/* A picture that came is shown now, not at the look's end */
+			if (g_run.cmd == STM_CMD_ART) {
+				const stm_status *st = stq_status(false);
+
+				if (st->cmd == STM_CMD_ART && st->files_done != g_art_files) {
+					g_art_files = st->files_done;
+					g_gen_art++;
+				}
+			}
+			return;
+		}
 	}
 	/* What waits for the network goes on by itself, but never on the word
 	 * of this launcher's memory alone: its consent is held to the kept
@@ -523,8 +618,6 @@ void stq_tick(void)
 
 /* ---- by itself ------------------------------------------------------------------------ */
 
-static stm_auto g_auto;
-static bool g_auto_loaded;
 static long long g_state_for;     /* the list state.txt was last asked for */
 
 void stq_stand_back(void)
@@ -556,6 +649,11 @@ void stq_store_left(bool updates)
 	if (updates) g_auto.due = true;
 }
 
+bool stq_look_again(void)
+{
+	return !g_shot && !g_pid && g_again.missed && stm_again_due(&g_again, net_internet(NULL), net_lease());
+}
+
 void stq_auto_tick(void)
 {
 	/* Whether the card was asked for a copy from before this launcher */
@@ -583,15 +681,17 @@ void stq_auto_tick(void)
 	if (!g_auto_loaded) {
 		g_auto_loaded = true;
 		db_get_str(db_dev(), "store.auto_at", v, sizeof v, "0");
-		g_auto.started = atoll(v);
+		g_auto.started = g_auto.reached = atoll(v);
 	}
 	/* By itself is work that can wait: not in the seconds after the first
 	 * frame, not around a game */
 	if (!late_work_may()) return;
 	net = net_internet(&metered);
-	if (!stm_auto_due(&g_auto, net, metered, (long long)time(NULL))) return;
-	snprintf(v, sizeof v, "%lld", g_auto.started);
-	db_set_str(db_dev(), "store.auto_at", v);
+	if (!stm_auto_due(&g_auto, net, metered, (long long)time(NULL))) {
+		if (metered || !stq_look_again()) return;
+		g_auto.started = (long long)time(NULL);
+	}
+	auto_save(g_auto.started);
 	if (stq_there()) stq_ask(STM_CMD_AUTO, NULL, 0);
 }
 

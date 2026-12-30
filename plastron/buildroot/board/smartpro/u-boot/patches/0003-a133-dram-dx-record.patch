@@ -53,7 +53,7 @@ Subject: [PATCH] The Smart Pro's DX delays found once per unit, as TrimUI's
  	default DRAM_SUNXI_PHY_ADDR_MAP_0
 --- a/arch/arm/mach-sunxi/dram_sun50i_a133.c
 +++ b/arch/arm/mach-sunxi/dram_sun50i_a133.c
-@@ -30,6 +30,15 @@
+@@ -30,6 +30,18 @@
  #include <log.h>
  #include <time.h>
  
@@ -62,14 +62,17 @@ Subject: [PATCH] The Smart Pro's DX delays found once per unit, as TrimUI's
 +#include <mmc.h>
 +#include <sunxi_image.h>
 +#include <asm/arch/spl.h>
++#include <asm/global_data.h>
 +#include <asm/sections.h>
 +#include <u-boot/crc.h>
++
++DECLARE_GLOBAL_DATA_PTR;
 +#endif
 +
  #ifdef CONFIG_DRAM_SUNXI_PHY_ADDR_MAP_1
  static const u8 phy_init[] = {
  #ifdef CONFIG_SUNXI_DRAM_DDR3
-@@ -1391,6 +1400,33 @@ static unsigned long mctl_dx_init_checked(const struct dram_para *p,
+@@ -1391,6 +1403,33 @@ static unsigned long mctl_dx_init_checked(const struct dram_para *p,
  	return size;
  }
  
@@ -103,7 +106,7 @@ Subject: [PATCH] The Smart Pro's DX delays found once per unit, as TrimUI's
  /*
   * The scanned values, then the configured ones, each through
   * mctl_dx_init_checked(). The clock stays CONFIG_DRAM_CLK. When neither
-@@ -1417,24 +1453,76 @@ static unsigned long mctl_dx_init(struct dram_config *config)
+@@ -1417,24 +1456,86 @@ static unsigned long mctl_dx_init(struct dram_config *config)
  		return size;
  	}
  
@@ -164,12 +167,22 @@ Subject: [PATCH] The Smart Pro's DX delays found once per unit, as TrimUI's
 +/*
 + * As crt0 hands BSS to board_init_r(): it clears BSS again after
 + * board_init_f(), and SPL starts the card again to load U-Boot.
++ *
++ * mmc_create() allocates the card. SPL's pool for that has no size yet:
++ * with SPL_STACK_R and SPL_SYS_MALLOC_SIMPLE, spl_init() leaves
++ * malloc_limit at 0 until spl_relocate_stack_gd(), after board_init_f(),
++ * and every allocation before it fails. So it gets the size
++ * board_init_f_alloc_reserve() kept for it in SRAM, as spl_early_init()
++ * gives it, empty each time, as the BSS that held the last card is.
 + */
 +static void *dxrec_card(void)
 +{
 +	struct mmc *mmc;
 +
 +	memset(__bss_start, 0, __bss_end - __bss_start);
++	gd->malloc_limit = CONFIG_VAL(SYS_MALLOC_F_LEN);
++	gd->malloc_ptr = 0;
++
 +	if (mmc_initialize(NULL))
 +		return NULL;
 +
@@ -194,7 +207,7 @@ Subject: [PATCH] The Smart Pro's DX delays found once per unit, as TrimUI's
  unsigned long sunxi_dram_init(void)
  {
  	struct dram_config config;
-@@ -1443,6 +1531,9 @@ unsigned long sunxi_dram_init(void)
+@@ -1443,6 +1544,9 @@ unsigned long sunxi_dram_init(void)
  	setbits_le32(0x03000160, BIT(8));
  	clrbits_le32(0x03000168, 0x3f);
  

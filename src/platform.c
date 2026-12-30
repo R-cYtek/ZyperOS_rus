@@ -520,11 +520,13 @@ static void press(in_state *st, in_button b)
 }
 unsigned plat_presses(void) { return g_presses; }
 static void sink_press(void *ctx, in_button b) { press(ctx, b); }
+/* Its place in `order` stays, as a press filtered out after has it */
+static void sink_unpress(void *ctx, in_button b) { ((in_state *)ctx)->pressed[b] = false; }
 static void sink_hand(void *ctx, in_button b, bool down) { ((in_state *)ctx)->held[b] = down; }
 
 static ie_sink sink_of(in_state *st)
 {
-	return (ie_sink){ st, sink_set, sink_hold, sink_press, sink_hand };
+	return (ie_sink){ st, sink_set, sink_hold, sink_press, sink_unpress, sink_hand };
 }
 
 void plat_key(in_state *st, in_button b, bool down)
@@ -678,7 +680,9 @@ static SDL_Texture *grab_under(SDL_Renderer *r, SDL_Texture *frame, int w, int h
 	}
 	SDL_SetRenderDrawColor(r, u->bg.r, u->bg.g, u->bg.b, 255);
 	SDL_RenderClear(r);
-	if (u->tex) SDL_RenderCopy(r, u->tex, u->src.w > 0 ? &u->src : NULL, &u->dst);
+	if (u->tex)
+		plat_copy_turned(r, u->tex, u->src.w > 0 ? &u->src : NULL,
+		                 (SDL_FRect){ (float)u->dst.x, (float)u->dst.y, (float)u->dst.w, (float)u->dst.h }, 0);
 	ok = SDL_SetTextureBlendMode(frame, premul) == 0 && SDL_RenderCopy(r, frame, NULL, NULL) == 0;
 	SDL_SetTextureBlendMode(frame, was);
 	if (!ok) {
@@ -895,6 +899,7 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 		if (workdir) {
 			if (chdir(workdir) != 0) { /* still try to run */ }
 		}
+		spawn_unblock();
 		execve(argv[0], argv, env);
 		/* write, not fprintf - see child_environ. */
 		w = write(2, "execve ", 7);

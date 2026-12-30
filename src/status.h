@@ -89,7 +89,8 @@ int status_batt_fill(int pct);
 
 /* Wi-Fi's mark. NONE draws nothing (off, or no radio), IDLE the crossed fan
  * (on, but not connected: no network, or one joined with no address yet),
- * and 1 to 3 that many parts of the fan lit. */
+ * and 1 to 3 that many parts of the fan lit; all 3 too while phones join a
+ * hotspot of the handheld's own. */
 #define STATUS_WIFI_NONE (-1)
 #define STATUS_WIFI_IDLE 0
 #define STATUS_WIFI_FULL 3

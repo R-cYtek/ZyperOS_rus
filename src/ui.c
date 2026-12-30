@@ -282,8 +282,11 @@ static unsigned   memo_clock;
 static SDL_threadID memo_thread;
 static bool       memo_thread_set;
 
+static unsigned memo_age;
+
 static void memo_clear(void)
 {
+	memo_age++;
 	memset(memo, 0, sizeof memo);
 }
 
@@ -1643,6 +1646,10 @@ static int fit_away;
 
 void ui_fit_away(bool on) { fit_away += on ? 1 : -1; }
 
+static int fit_slides;
+
+void ui_fit_slides(bool on) { fit_slides += on ? 1 : -1; }
+
 #ifdef I18N_PSEUDO
 static bool i18n_watched(const char *s)
 {
@@ -1652,6 +1659,7 @@ static bool i18n_watched(const char *s)
 static void i18n_note(const char *what, const char *s)
 {
 	if (fit_away) return;
+	if (fit_slides && (!strncmp(what, "cut", 3) || !strncmp(what, "slides", 6))) what = "slides under the cursor";
 	static unsigned said[256];
 	unsigned h = 5381;
 
@@ -2706,6 +2714,11 @@ int ui_fill_lines(TTF_Font *f, const char *text, int maxw, int cap,
 void ui_text_memo_clear(void)
 {
 	memo_clear();
+}
+
+unsigned ui_text_memo_age(void)
+{
+	return memo_age;
 }
 
 /* The glow texture stretched over `rect` times `spread`, in `rgb`, by `mode`.

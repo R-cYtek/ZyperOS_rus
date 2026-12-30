@@ -33,12 +33,17 @@ import shutil
 import signal
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
 
 import fakediatom
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build-native/refused-launch'
@@ -157,7 +162,7 @@ def pick(tag, on):
 
 if not BIN.exists():
     print(f'check-refused-launch: no {BIN} (make native)')
-    raise SystemExit(1)
+    sys.exit(1)
 tmp = tempfile.mkdtemp(prefix='zrl', dir='/tmp')     # a socket's path is 104 characters at most
 try:
     env = card(Path(tmp) / 'd.sock')
@@ -219,5 +224,5 @@ finally:
     shutil.rmtree(tmp, ignore_errors=True)
 if fails:
     print(f'check-refused-launch: {len(fails)} FAILED')
-    raise SystemExit(1)
+    sys.exit(1)
 print('check-refused-launch: ok')

@@ -79,6 +79,7 @@ int main(void)
 	for (i = 1; i <= 20; i++) {
 		level("sun", 5, i);
 		level("speaker", 7, i);
+		level("game-speaker", 4, i);
 	}
 	ck(quickart_level("speaker", 9, 20, true, false) == quickart_at("speaker-off"), "muted", "speaker", 9);
 	ck(quickart_level("speaker", 20, 20, false, true) == quickart_at("speaker-boost"), "boost", "speaker", 20);

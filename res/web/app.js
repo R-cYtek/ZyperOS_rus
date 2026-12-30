@@ -1157,7 +1157,9 @@ async function borderOff(e) {
  * handheld's Report a Bug saves its logs on the card (src/reportsend.h). This
  * computer has the internet it lacks: the page posts them to the Board, as
  * the handheld would have, and opens the form the handheld's code opens, its
- * ticket in the link, so the report has them. The handheld removes its copy
+ * ticket in the link, so the report has them. Both buttons get a pack made at
+ * that moment, the logs of now with the saved ones in it (src/hare.c), as the
+ * box can stay for days. The handheld removes its copy
  * once the Board has them. The new tab is opened on the press, before the
  * send, as a browser opens a tab only for a press. */
 let report = null;        /* /api/report: { on, link, board, bytes, when } */
@@ -1206,7 +1208,8 @@ $('reportgo').addEventListener('click', async () => {
 	} catch (err) {
 		if (err.message === 'unauthorized') { if (tab) tab.close(); throw err; }
 		if (tab) tab.close();
-		say(t('report.offline'));
+		/* The handheld could not make the pack: its words, not the Board's */
+		say(err.status ? err.message : t('report.offline'));
 		$('reportbar').hidden = true;
 		$('reportacts').hidden = false;
 		return;

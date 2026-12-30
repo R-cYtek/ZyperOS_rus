@@ -60,17 +60,63 @@ static inline bool pace_present_undrawn(bool gpu_frame, bool fast, bool late_ski
 	return gpu_frame && !fast && late_skip;
 }
 
-/* Whether the core is told to leave out the drawing of its next frame
- * (env.c, diatom_env_frame_shown). A frame not shown is. So is a Vulkan
- * core's shown frame in fast forward: PPSSPP, the one there is, ends every
- * call on a drawn picture and leaves out only the frame before it, so the
- * call that is shown can run two frames as the others do. On OpenGL ES its
- * emulation thread, ahead of the calls, reads the flag of the calls before
- * and did that by itself. LocoRoco on the Pixel 2 at Max: 2.30x on OpenGL
- * ES; on Vulkan 1.78x without this and 2.08x with it (2026-12-22). */
-static inline bool pace_leave_out(bool shown, bool fast, bool vulkan)
+/* Fast forward of a core that ends every call on a drawn picture and can leave
+ * out the one before it (PPSSPP): whether its calls do. A picture left out
+ * makes a game faster that the GPU holds back, and shows half as many. It can
+ * also gain nothing: 1.1.3-rc.1's PPSSPP waited for its own clock after a
+ * picture left out, so a light program that ran at 3.96x all drawn ran at
+ * 1.00x with one left out in each call, and showed half the pictures of play
+ * (2026-12-29).
+ *
+ * So both ways are measured, a few turns each, now and then: the game's time
+ * by its sound over the time the turns took. Leaving out is kept where it is
+ * the faster way and the panel still gets nine in ten of the pictures it gets
+ * at 1x: a turn of two refreshes, or a gain that pays for the pictures. (At 1x
+ * a late game leaves out two of five; with every second one left out, a game
+ * 1.45x as fast as all drawn shows 0.91 of the pictures of that.) Otherwise
+ * the calls are as at 1x, one left out only while the game is behind its own
+ * clock and two in a row at most, so fast forward is never slower than play
+ * and never shows fewer pictures. */
+#define PACE_TRY        5          /* turns of each way in a try */
+#define PACE_TRY_LAG    2          /* the first ones not counted: a core that draws on a thread is so far behind */
+#define PACE_TRY_US     6000000.0  /* tried again after so long: the scene is another */
+#define PACE_TURN_LONG  2.2        /* refreshes: 27 pictures a second */
+#define PACE_LEAVE_PAYS 1.45
+
+typedef struct {
+	int    turn;               /* of the try: PACE_TRY with one left out in each call, then as many all drawn */
+	double us[2], made[2];     /* what the counted turns took, and the game's time in them: all drawn, one left out */
+	double since;              /* us of turns since the try */
+	bool   pays;
+	double speed[2];           /* of each way in the last whole try, for the log */
+} pace_leave;
+
+/* Whether the next call leaves a picture out. `behind`: the game is behind its
+ * own clock; `row`: the calls in a row that did */
+static inline bool pace_leave_next(const pace_leave *l, bool behind, int row)
 {
-	return !shown || (fast && vulkan);
+	if (l->turn < 2 * PACE_TRY) return l->turn < PACE_TRY;
+	return l->pays || (behind && row < 2);
+}
+
+/* A fast turn took `us` for `made` us of the game; a refresh lasts `period` */
+static inline void pace_leave_turn(pace_leave *l, double us, double made, double period)
+{
+	const int way = l->turn < PACE_TRY;
+
+	if (l->turn >= 2 * PACE_TRY) {
+		l->since += us;
+		if (l->since >= PACE_TRY_US) *l = (pace_leave){ .pays = l->pays, .speed = { l->speed[0], l->speed[1] } };
+		return;
+	}
+	if (l->turn % PACE_TRY >= PACE_TRY_LAG) {
+		l->us[way] += us;
+		l->made[way] += made;
+	}
+	if (++l->turn < 2 * PACE_TRY) return;
+	for (int i = 0; i < 2; i++) l->speed[i] = l->us[i] > 0.0 ? l->made[i] / l->us[i] : 0.0;
+	l->pays = l->made[1] * l->us[0] > l->made[0] * l->us[1] *
+	          (l->speed[1] < 1.0 || l->us[1] <= (PACE_TRY - PACE_TRY_LAG) * PACE_TURN_LONG * period ? 1 : PACE_LEAVE_PAYS);
 }
 
 /* The queue's depth in frames, for a queue of `capacity`: half its target */

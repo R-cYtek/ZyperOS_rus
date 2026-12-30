@@ -9,17 +9,35 @@
 
 #include <stdio.h>
 
-static bool g_waits;   /* for the paused game to go on */
+static bool g_waits;   /* for the paused game or the port to go on */
+static bool g_port;    /* the port's: portkeys begins it (PORT_MENU_RECORD) */
+static bool g_shot;    /* a picture's own (record_shot) */
+static long g_shot_ms;
+
+void record_shot(long ms)
+{
+	g_shot = true;
+	g_shot_ms = ms;
+}
+
+bool record_now(long *ms)
+{
+	*ms = g_shot ? g_shot_ms : sysrec_runs() ? sysrec_ms() : g_ctl_game.paused ? plat_resident_rec_ms() : -1;
+	return g_shot ? g_shot_ms >= 0 : record_runs();
+}
 
 bool record_can_here(void)
 {
-	if (g_port_menu) return false;
-	return sysrec_can() || (g_ctl_game.paused && record_games_can());
+	return g_shot || sysrec_can() || (g_ctl_game.paused && record_games_can());
 }
 
 bool record_begin(void)
 {
 	if (record_runs() || !record_can_here()) return false;
+	if (g_port_menu) {
+		g_waits = g_port = true;
+		return true;
+	}
 	if (!g_ctl_game.paused) {
 		sysrec_held();
 		return true;
@@ -41,3 +59,5 @@ bool record_waits(void)
 	g_waits = false;
 	return was;
 }
+
+bool record_port_asked(void) { return g_port; }

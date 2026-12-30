@@ -36,12 +36,15 @@
  * picture that is not signed, and zycap.c lets none of those out. Only GET
  * goes to the engine, and only while a share is asked for (source_sign). */
 #include "../source.h"
+#include "../spent.h"
 #include "fbread.h"
 #include "../../sunxi_layer.h"
+#include "../../textadd.h"
 
 #include <dirent.h>
 #include <fcntl.h>
 #include <linux/fb.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,6 +55,7 @@
 #define FB_PATH        "/dev/fb0"
 #define BACKLIGHTS     "/sys/class/backlight"
 #define DISP_PATH      "/dev/disp"
+#define TRIALS         3                         /* by_two, in one recording or share */
 
 static int            g_fd = -1;
 static const uint8_t *g_map;
@@ -61,6 +65,13 @@ static uint8_t       *g_nv12;
 static size_t         g_n;
 static uint32_t       g_a[FBREAD_SIDE], g_b[FBREAD_SIDE];
 static bool           g_slow;                    /* a copy takes longer than the game's frame */
+static spent          g_copy, g_yuv;             /* source_spent: fb0's copy, and NV12 made of it */
+static spent          g_held, g_two;             /* a picture's waits for fb0's lock; the trials by two cores */
+static int64_t        g_hold;                    /* this picture's */
+static int64_t        g_first;                   /* the first picture was read, 0 for none yet */
+static int            g_tried;
+static const char    *g_version = ZYPEROS_VERSION;
+static uint32_t       g_met;                     /* copies in which the page flipped */
 static bool           g_ask, g_signed;           /* source_sign, source_signed */
 static int            g_disp = -1, g_pw, g_ph;   /* the engine and its panel */
 
@@ -96,9 +107,14 @@ static bool geom(fbread_geom *g)
 {
 	struct fb_fix_screeninfo fx;
 	struct fb_var_screeninfo v;
+	int64_t from;
 
 	if (g_fd < 0 && (g_fd = open(FB_PATH, O_RDONLY | O_CLOEXEC)) < 0) return false;
+	/* Both wait where a flip is under way: the kernel holds fb0's lock from a
+	 * program's pan, or the GPU's swap, until the panel has the page */
+	from = spent_now();
 	if (ioctl(g_fd, FBIOGET_FSCREENINFO, &fx) || ioctl(g_fd, FBIOGET_VSCREENINFO, &v)) return false;
+	g_hold += spent_now() - from;
 	if (g_map && g_len != fx.smem_len) {
 		munmap((void *)g_map, g_len);
 		g_map = NULL;
@@ -180,13 +196,69 @@ bool source_is(bool half, cap_slot *is)
 	return geom(&g) && !dark() && slot_of(&g, half, is);
 }
 
+/* A part of the page, read by a core of its own */
+typedef struct {
+	fbread_geom g;
+	bool        half;
+	uint32_t   *to, *a, *b;
+} part;
+
+static void *part_read(void *arg)
+{
+	const part *p = arg;
+
+	fbread_copy(g_map, &p->g, p->half, p->to, p->to, p->a, p->b);
+	return NULL;
+}
+
+/* A trial of by_two is due: 10, 40 and 70 seconds after the first picture, in
+ * a test version alone (a "-" in it, src/recsys.c's rule) */
+static bool trial(int64_t now)
+{
+	static const int at[TRIALS] = { 10, 40, 70 };
+
+	if (!strchr(g_version, '-')) return false;
+	if (!g_first) g_first = now;
+	if (g_tried >= TRIALS || now - g_first < at[g_tried] * 1000000000ll) return false;
+	g_tried++;
+	return true;
+}
+
+/* What a copy takes where two cores read half of the page each, for the log
+ * alone: over a copy whose NV12 is made, so it is in no picture. Not for a
+ * panel on its side, whose copy has a turn in it. */
+static void by_two(const fbread_geom *g, bool half)
+{
+	static uint32_t a[FBREAD_SIDE], b[FBREAD_SIDE];
+	part up = { *g, half, g_panel, g_a, g_b }, low;
+	pthread_t other;
+	uint32_t w, h;
+	int64_t from;
+	bool turn;
+
+	up.g.yres = g->yres / 2 & ~3u;
+	if (g->yres > g->xres || !fbread_size(&up.g, half, &w, &h, &turn)) return;
+	low = up;
+	low.g.yoffset += low.g.yres;
+	low.to += (size_t)w * h;
+	low.a = a;
+	low.b = b;
+	from = spent_now();
+	if (pthread_create(&other, NULL, part_read, &low)) return;
+	part_read(&up);
+	pthread_join(other, NULL);
+	spent_since(&g_two, from);
+}
+
 const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 {
 	fbread_geom g, after;
 	const uint32_t *px;
+	int64_t from;
 	size_t n;
 
 	*waited = 0;
+	g_hold = 0;
 	g_signed = sign_now();
 	if (!geom(&g) || dark() || !slot_of(&g, half, is)) return NULL;
 	n = (size_t)is->w * is->h;
@@ -201,13 +273,17 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 		if (!g_n) return NULL;
 	}
 	for (int again = 0;; again++) {
-		if (!(px = fbread_copy(g_map, &g, half, g_panel, g_up, g_a, g_b)) || !geom(&after)) return NULL;
+		from = spent_now();
+		px = fbread_copy(g_map, &g, half, g_panel, g_up, g_a, g_b);
+		spent_since(&g_copy, from);
+		if (!px || !geom(&after)) return NULL;
 		if (after.yoffset == g.yoffset && after.xoffset == g.xoffset) {
 			g_slow = false;
 			break;
 		}
 		/* The page flipped while it was copied: what was copied may be
 		 * half the next picture */
+		g_met++;
 		if (again) g_slow = true;
 		if (g_slow) break;
 		g.yoffset = after.yoffset;
@@ -215,12 +291,29 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 	}
 	/* The sign gone since: this picture has none */
 	if (g_signed) g_signed = sign_now();
+	from = spent_now();
 	fbread_nv12(px, is->w, is->h, g_nv12);
+	spent_since(&g_yuv, from);
+	spent_add(&g_held, g_hold);
+	if (trial(from)) by_two(&g, half);
 	return g_nv12;
 }
 
 void source_done(void)
 {
+}
+
+const char *source_spent(void)
+{
+	static char say[320];
+	size_t n = 0;
+
+	if (!g_copy.n) return "";
+	text_addf(say, sizeof say, &n, "; fb0's copy %.1f ms, %.1f at most, %u of %u met a flip", spent_ms(&g_copy), spent_most(&g_copy), g_met, g_copy.n);
+	if (g_two.n) text_addf(say, sizeof say, &n, "; a trial by two cores %.1f ms, %.1f at most, %u times", spent_ms(&g_two), spent_most(&g_two), g_two.n);
+	text_addf(say, sizeof say, &n, "; NV12 %.1f ms, %.1f at most; the wait for flips %.1f ms a picture, %.1f at most",
+	          spent_ms(&g_yuv), spent_most(&g_yuv), spent_ms(&g_held), spent_most(&g_held));
+	return say;
 }
 
 void source_close(void)
@@ -231,6 +324,10 @@ void source_close(void)
 	g_disp = -1;
 	g_slow = false;
 	g_signed = false;
+	g_copy = g_yuv = g_held = g_two = (spent){ 0 };
+	g_met = 0;
+	g_first = 0;
+	g_tried = 0;
 	g_map = NULL;
 	g_len = 0;
 	g_fd = -1;

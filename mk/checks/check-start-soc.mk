@@ -33,4 +33,15 @@ CHECKS += check-start-soc
 #| (`9-px2-rk817-wear6-external-status.patch`'s `rk817_external_status`): Charging with current
 #| going in, Discharging with the battery giving, never Not charging under 100% on either, and Full
 #| at 100% while the current stays under 100 mA either way, the launcher's own limit
-#| (`CH_MA_OVER`)
+#| (`CH_MA_OVER`); and a level the voltage rules out (`9-px2-rk817-wear7-ruled-out.patch`'s
+#| `rk817_most_uv`, `rk817_ruled_out_due` and `rk817_follow_due`), over the battery of every RK3326
+#| device tree: an R36S clone's starts as its logs have them, 80 and 81% said by an empty battery on
+#| the charger, 10% at most on the third 8 s update; no level raised, whatever is read; a counter
+#| that is right left alone, 1.2 A out to 2 A in, on a usual cell up to four times the device tree's
+#| resistance, on the tree's own table up to three times and where it rests over 3.55 V; an empty
+#| battery with a wrong high level, played to its end on a usual cell: no tree, charger or level
+#| saves fewer games than the empty end alone, and more are saved in all; the driver's own update
+#| (`rk817_empty_cal`), put together from its patches by `plastron/scripts/rk817-text.py`, marks
+#| such a level, keeps the mark over a start and lets it go at a full charge, and until then the
+#| level follows the voltage off the charger, from the third update on; and the R36S's, the clones'
+#| and the G350's trees ask for it (`zyperos,level-ruled-out`), the Pixel 2's does not

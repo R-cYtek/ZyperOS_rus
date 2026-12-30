@@ -48,6 +48,10 @@ from pathlib import Path
 import fakediatom
 from PIL import Image, ImageChops
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build-native/homesys-groups-shots'
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))

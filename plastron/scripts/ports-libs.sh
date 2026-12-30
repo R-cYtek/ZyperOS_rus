@@ -47,6 +47,10 @@
 # font in /usr/share/fonts, or a program that draws with a system font, as
 # Java does, finds none.
 #
+# glibc must have its converter for UTF-32, where it looks for one
+# (/usr/lib64/gconv, by the name in its gconv-modules): Minetest's engine turns
+# every text it draws into it, and nothing in the engine's file says so.
+#
 # A root with the 32-bit ARM loader (/lib/ld-linux-armhf.so.3, plastron's
 # lib32) must have every armhf library its 32-bit ports load
 # (board/zyperos/ports-libs-armhf.txt) in its /usr/lib32, the same way.
@@ -261,6 +265,15 @@ if [ -e "$TARGET/usr/lib/libfontconfig.so.1" ]; then
 		echo "ports-libs: no font in /usr/share/fonts: UniCiv's Java stops at its start (\"No fonts found\")" >&2
 		missing=$((missing + 1))
 	fi
+fi
+# glibc's converter for UTF-32, which it loads itself when a program asks for
+# that charset: the module, and the line that names it. In /usr/lib64/gconv,
+# where this glibc looks (usr/lib64 is Buildroot's link to lib)
+g=$TARGET/usr/lib64/gconv
+if [ ! -s "$g/UTF-32.so" ] ||
+	! awk '$1 == "module" && $2 == "INTERNAL" && $3 == "UTF-32LE//" && $4 == "UTF-32" { found = 1 } END { exit !found }' "$g/gconv-modules" 2> /dev/null; then
+	echo "ports-libs: glibc's converter for UTF-32 is not in the image (/usr/lib64/gconv: UTF-32.so and its line in gconv-modules; BR2_TOOLCHAIN_GLIBC_GCONV_LIBS_COPY and _LIST): every text in Minetest is \"<invalid UTF-8 string>\"" >&2
+	missing=$((missing + 1))
 fi
 [ "$missing" -eq 0 ] || exit 1
 more=

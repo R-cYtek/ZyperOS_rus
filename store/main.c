@@ -439,9 +439,11 @@ static got_t fetch_text(const char *url, struct membuf *b, size_t max, char *err
 }
 
 typedef struct {
+	CURL *c;
 	int fd;
 	uint64_t at, size;
 	bool started, over, full, show;
+	char eb[CURL_ERROR_SIZE];
 	struct timespec said, looked;
 } dl_t;
 
@@ -462,7 +464,7 @@ static size_t dl_write(char *data, size_t sz, size_t nm, void *u)
 	if (!d->started) {
 		long code = 0;
 
-		curl_easy_getinfo(g_curl, CURLINFO_RESPONSE_CODE, &code);
+		curl_easy_getinfo(d->c, CURLINFO_RESPONSE_CODE, &code);
 		/* 206 (or a file:// read, code 0) starts where it was asked; a
 		 * server that ignored the range sends the whole file from 0 */
 		if (code == 200 && d->at) {
@@ -488,6 +490,83 @@ static size_t dl_write(char *data, size_t sz, size_t nm, void *u)
 	return len;
 }
 
+/* A download made ready on `c`: `path` opened, and what the transfer needs
+ * set. True with `d` open: the transfer is to be made, and dl_end says how
+ * it ended. False: there is nothing to transfer, and *got says why (GOT for
+ * a file that is whole already). `d` stays where it is until dl_end: the
+ * handle holds its address. */
+static bool dl_begin(dl_t *d, CURL *c, const char *url, const char *path, uint64_t size, bool resume, bool show,
+                     got_t *got, char *err, size_t errn)
+{
+	char at[1400], range[40];
+	struct stat st;
+
+	memset(d, 0, sizeof *d);
+	d->c = c;
+	d->size = size;
+	d->show = show;
+	clock_gettime(CLOCK_MONOTONIC, &d->said);
+	d->looked = d->said;
+	*got = GOT_FAILED;
+	if (!address(url, at, sizeof at)) { snprintf(err, errn, "not an https address"); return false; }
+	if (!lstat(path, &st)) {
+		if (resume && S_ISREG(st.st_mode) && (uint64_t)st.st_size <= size) d->at = (uint64_t)st.st_size;
+		else if (!rm_path(path)) { snprintf(err, errn, "cannot clear %s", path); return false; }
+	}
+	if (show) {
+		S.done = d->at;
+		S.total = size;
+		store_status_write(&S);
+	}
+	if (d->at == size) { *got = GOT; return false; }
+	d->fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0644);
+	if (d->fd < 0 || lseek(d->fd, (off_t)d->at, SEEK_SET) < 0) {
+		snprintf(err, errn, "cannot write %s: %s", path, strerror(errno));
+		if (d->fd >= 0) close(d->fd);
+		return false;
+	}
+	curl_common(c);
+	curl_easy_setopt(c, CURLOPT_URL, at);
+	if (d->at) {
+		/* libcurl keeps its own copy */
+		snprintf(range, sizeof range, "%llu-", (unsigned long long)d->at);
+		curl_easy_setopt(c, CURLOPT_RANGE, range);
+	}
+	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, dl_write);
+	curl_easy_setopt(c, CURLOPT_WRITEDATA, d);
+	curl_easy_setopt(c, CURLOPT_ERRORBUFFER, d->eb);
+	curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
+	curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, stop_cb);
+	return true;
+}
+
+/* The transfer dl_begin made ready ended with `rc`: the file synced and
+ * closed, and whether it has every byte the list says */
+static got_t dl_end(dl_t *d, CURLcode rc, char *err, size_t errn)
+{
+	bool wrote = fsync(d->fd) == 0;
+
+	wrote = close(d->fd) == 0 && wrote;
+	if (d->show) {
+		S.done = d->at;
+		store_status_write(&S);
+	}
+	if (d->over) { snprintf(err, errn, "it is bigger than the list says"); return GOT_BAD; }
+	if (d->full) { snprintf(err, errn, "the card is down to its last 200 MB"); return GOT_SPACE; }
+	if (g_stop) { snprintf(err, errn, "stopped"); return GOT_STOPPED; }
+	if (rc != CURLE_OK) {
+		snprintf(err, errn, "%s", d->eb[0] ? d->eb : curl_easy_strerror(rc));
+		return later(rc) ? GOT_LATER : GOT_FAILED;
+	}
+	if (!wrote) { snprintf(err, errn, "the card did not take the write"); return GOT_FAILED; }
+	if (d->at != d->size) {
+		snprintf(err, errn, "it is %llu bytes, and the list says %llu", (unsigned long long)d->at,
+		         (unsigned long long)d->size);
+		return GOT_BAD;
+	}
+	return GOT;
+}
+
 /* url's bytes into `path`, which is exactly `size` of them when this says
  * GOT. With resume, what a run before this one left in `path` is kept and
  * the rest is asked for from there, as System Update asks (an HTTP range,
@@ -496,66 +575,11 @@ static size_t dl_write(char *data, size_t sz, size_t nm, void *u)
 static got_t fetch_file(const char *url, const char *path, uint64_t size, bool resume, bool show,
                         char *err, size_t errn)
 {
-	char at[1400], range[40], eb[CURL_ERROR_SIZE] = "";
-	struct stat st;
-	CURLcode rc;
 	dl_t d;
-	bool wrote;
+	got_t got;
 
-	memset(&d, 0, sizeof d);
-	d.size = size;
-	d.show = show;
-	clock_gettime(CLOCK_MONOTONIC, &d.said);
-	d.looked = d.said;
-	if (!address(url, at, sizeof at)) { snprintf(err, errn, "not an https address"); return GOT_FAILED; }
-	if (!lstat(path, &st)) {
-		if (resume && S_ISREG(st.st_mode) && (uint64_t)st.st_size <= size) d.at = (uint64_t)st.st_size;
-		else if (!rm_path(path)) { snprintf(err, errn, "cannot clear %s", path); return GOT_FAILED; }
-	}
-	if (show) {
-		S.done = d.at;
-		S.total = size;
-		store_status_write(&S);
-	}
-	if (d.at == size) return GOT;
-	d.fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0644);
-	if (d.fd < 0 || lseek(d.fd, (off_t)d.at, SEEK_SET) < 0) {
-		snprintf(err, errn, "cannot write %s: %s", path, strerror(errno));
-		if (d.fd >= 0) close(d.fd);
-		return GOT_FAILED;
-	}
-	curl_common(g_curl);
-	curl_easy_setopt(g_curl, CURLOPT_URL, at);
-	if (d.at) {
-		snprintf(range, sizeof range, "%llu-", (unsigned long long)d.at);
-		curl_easy_setopt(g_curl, CURLOPT_RANGE, range);
-	}
-	curl_easy_setopt(g_curl, CURLOPT_WRITEFUNCTION, dl_write);
-	curl_easy_setopt(g_curl, CURLOPT_WRITEDATA, &d);
-	curl_easy_setopt(g_curl, CURLOPT_ERRORBUFFER, eb);
-	curl_easy_setopt(g_curl, CURLOPT_NOPROGRESS, 0L);
-	curl_easy_setopt(g_curl, CURLOPT_XFERINFOFUNCTION, stop_cb);
-	rc = curl_easy_perform(g_curl);
-	wrote = fsync(d.fd) == 0;
-	wrote = close(d.fd) == 0 && wrote;
-	if (show) {
-		S.done = d.at;
-		store_status_write(&S);
-	}
-	if (d.over) { snprintf(err, errn, "it is bigger than the list says"); return GOT_BAD; }
-	if (d.full) { snprintf(err, errn, "the card is down to its last 200 MB"); return GOT_SPACE; }
-	if (g_stop) { snprintf(err, errn, "stopped"); return GOT_STOPPED; }
-	if (rc != CURLE_OK) {
-		snprintf(err, errn, "%s", eb[0] ? eb : curl_easy_strerror(rc));
-		return later(rc) ? GOT_LATER : GOT_FAILED;
-	}
-	if (!wrote) { snprintf(err, errn, "the card did not take the write"); return GOT_FAILED; }
-	if (d.at != size) {
-		snprintf(err, errn, "it is %llu bytes, and the list says %llu", (unsigned long long)d.at,
-		         (unsigned long long)size);
-		return GOT_BAD;
-	}
-	return GOT;
+	if (!dl_begin(&d, g_curl, url, path, size, resume, show, &got, err, errn)) return got;
+	return dl_end(&d, curl_easy_perform(g_curl), err, errn);
 }
 
 /* ---- the apps on the card ------------------------------------------------------ */
@@ -1332,99 +1356,263 @@ static int do_remove(const appcat *cat, const char *id)
 
 /* ---- art ------------------------------------------------------------------------ */
 
-static int do_art(const appcat *cat, const char *id)
-{
-	const appcat_app *rec = appcat_find(cat, id);
-	char dir[PATH_MAX], path[PATH_MAX], part[PATH_MAX + 8], err[300];
-	int i, fetched = 0, bad = 0, failed = 0;
+/* Transfers at once: enough that one slow file holds up no other, few enough
+ * for a handheld's Wi-Fi and a card that syncs each file */
+#define ART_AT_ONCE 4
 
-	snprintf(S.id, sizeof S.id, "%s", id);
-	if (!rec) {
-		say("unknown", "the list has no such app");
-		return ZYSTORE_FAILED;
+/* One file of the look: the icon (n 0) or picture n of an app */
+typedef struct {
+	const appcat_app *rec;
+	int n;
+} art_file;
+
+/* One transfer of ART_AT_ONCE */
+typedef struct {
+	CURL *c;
+	bool busy;
+	const art_file *f;
+	dl_t d;
+	char path[PATH_MAX], part[PATH_MAX + 8];
+} art_slot;
+
+/* How the look goes: what `finish` and `next` count */
+typedef struct {
+	int fetched, bad, failed;
+	int rc;                 /* ZYSTORE_OK while it goes on, else what ended it */
+} art_run;
+
+static const appcat_file *art_what(const art_file *f)
+{
+	return f->n ? &f->rec->shots[f->n - 1] : &f->rec->icon;
+}
+
+static const char *art_name(const char *path)
+{
+	return strrchr(path, '/') + 1;
+}
+
+/* A transfer's file held to the list, and in place at once when it is the
+ * one the list names: the screen shows each as it comes. Its size and its
+ * SHA-256 are checked before it has its name. */
+static void art_finish(art_run *r, art_slot *s, got_t got, char *err, size_t errn)
+{
+	const appcat_file *f = art_what(s->f);
+	const char *id = s->f->rec->id;
+
+	if (got == GOT && !file_is(s->part, (uint64_t)f->size, f->sha256)) {
+		got = GOT_BAD;
+		snprintf(err, errn, "its SHA-256 is another");
 	}
-	if (!whole(snprintf(dir, sizeof dir, "%s/art/%s", C.store, id), sizeof dir)) {
-		say("failed", "its pictures have no path that fits on this card");
-		return ZYSTORE_FAILED;
+	if (got == GOT && rename(s->part, s->path)) {
+		got = GOT_FAILED;
+		snprintf(err, errn, "%s", strerror(errno));
 	}
-	if (mkdirs(dir) || !is_dir(dir)) {
-		say("failed", "cannot make %s: %s", dir, strerror(errno));
-		return ZYSTORE_FAILED;
+	if (got == GOT) {
+		r->fetched++;
+		S.files_done++;
+		store_status_write(&S);
+		return;
 	}
-	S.files_total = (rec->icon.sha256[0] ? 1 : 0) + rec->nshots;
-	S.files_done = 0;
-	step("fetching");
-	/* -1 is the icon, then the pictures in the list's order */
-	for (i = -1; i < APPCAT_SHOTS; i++) {
-		const appcat_file *f = i < 0 ? &rec->icon : &rec->shots[i];
-		bool there = i < 0 ? rec->icon.sha256[0] != 0 : i < rec->nshots;
+	rm_path(s->part);
+	if (r->rc != ZYSTORE_OK) return;        /* the look ended already, and said why */
+	switch (got) {
+	case GOT_LATER:
+	case GOT_STOPPED:
+		say(got == GOT_LATER ? "offline" : "paused", "%s", got == GOT_LATER ? err : "stopped");
+		r->rc = ZYSTORE_LATER;
+		break;
+	case GOT_SPACE:
+		S.need = (uint64_t)f->size + STORE_FLOOR;
+		say("space", "%s", err);
+		r->rc = ZYSTORE_SPACE;
+		break;
+	case GOT_BAD:
+		logf_("%s: %s is not the picture the list names: %s", id, art_name(s->path), err);
+		r->bad++;
+		break;
+	default:
+		logf_("%s: %s could not be had: %s", id, art_name(s->path), err);
+		r->failed++;
+		break;
+	}
+}
+
+/* The next file that is to be fetched, made ready in `s`; false when none is
+ * left, or the look ended here. `flying`: the bytes other transfers have on
+ * their way to the card. */
+static bool art_next(art_run *r, art_slot *s, const art_file **at, const art_file *end, uint64_t flying)
+{
+	char err[300];
+
+	for (; r->rc == ZYSTORE_OK && *at < end; (*at)++) {
+		const appcat_file *f = art_what(*at);
+		const char *id = (*at)->rec->id;
+		const int n = (*at)->n;
 		got_t got;
 
 		/* A picture whose path does not fit is not fetched, and no file
 		 * of a cut name is removed in its place */
-		if (!whole(i < 0 ? snprintf(path, sizeof path, "%s/icon.png", dir)
-		                 : snprintf(path, sizeof path, "%s/%d.png", dir, i + 1), sizeof path)) {
-			logf_("%s: picture %d has no path that fits on this card", id, i + 1);
-			failed++;
+		if (!whole(n ? snprintf(s->path, sizeof s->path, "%s/art/%s/%d.png", C.store, id, n)
+		             : snprintf(s->path, sizeof s->path, "%s/art/%s/icon.png", C.store, id), sizeof s->path)) {
+			logf_("%s: picture %d has no path that fits on this card", id, n);
+			r->failed++;
 			continue;
 		}
-		if (!there) {
-			unlink(path);   /* an older version's */
+		if (n ? n > (*at)->rec->nshots : !(*at)->rec->icon.sha256[0]) {
+			unlink(s->path);   /* an older version's */
 			continue;
 		}
-		if (file_is(path, (uint64_t)f->size, f->sha256)) {
+		if (file_is(s->path, (uint64_t)f->size, f->sha256)) {
 			S.files_done++;
 			continue;
 		}
-		if (card_free() < (uint64_t)f->size + STORE_FLOOR) {
+		if (card_free() < flying + (uint64_t)f->size + STORE_FLOOR) {
 			S.need = (uint64_t)f->size + STORE_FLOOR;
 			say("space", "the card is down to its last 200 MB");
-			return ZYSTORE_SPACE;
+			r->rc = ZYSTORE_SPACE;
+			return false;
 		}
-		snprintf(part, sizeof part, "%s.part", path);
-		got = fetch_file(f->url, part, (uint64_t)f->size, false, false, err, sizeof err);
-		if (got == GOT && !file_is(part, (uint64_t)f->size, f->sha256)) {
-			got = GOT_BAD;
-			snprintf(err, sizeof err, "its SHA-256 is another");
+		/* The path fits (above), and `part` has room for five more */
+		const size_t len = strlen(s->path);
+
+		memcpy(s->part, s->path, len);
+		memcpy(s->part + len, ".part", sizeof ".part");
+		s->f = *at;
+		if (dl_begin(&s->d, s->c, f->url, s->part, (uint64_t)f->size, false, false, &got, err, sizeof err)) {
+			(*at)++;
+			return true;
 		}
-		if (got != GOT) rm_path(part);
-		if (got == GOT_LATER || got == GOT_STOPPED || g_stop) {
-			say(got == GOT_LATER ? "offline" : "paused", "%s", got == GOT_LATER ? err : "stopped");
-			return ZYSTORE_LATER;
-		}
-		if (got == GOT_SPACE) {
-			S.need = (uint64_t)f->size + STORE_FLOOR;
-			say("space", "%s", err);
-			return ZYSTORE_SPACE;
-		}
-		if (got == GOT_BAD) {
-			logf_("%s: %s is not the picture the list names: %s", id, path + strlen(dir) + 1, err);
-			bad++;
-			continue;
-		}
-		if (got == GOT_FAILED || rename(part, path)) {
-			logf_("%s: %s could not be had: %s", id, path + strlen(dir) + 1, got == GOT ? strerror(errno) : err);
-			rm_path(part);
-			failed++;
-			continue;
-		}
-		fetched++;
-		S.files_done++;
-		store_status_write(&S);
+		art_finish(r, s, got, err, sizeof err);
 	}
-	if (bad) {
-		say("refused", "%d of its pictures are not the ones the list names; none of those is kept", bad);
+	return false;
+}
+
+/* The files of `list`, in its order, a few at a time on connections that are
+ * kept from one file to the next (one multi handle for all of them) */
+static void art_fetch(art_run *r, const art_file *list, int n)
+{
+	static art_slot slot[ART_AT_ONCE];
+	const art_file *at = list, *end = list + n;
+	CURLM *m = curl_multi_init();
+	int i, flying = 0, running = 0, left;
+	char err[300];
+	bool ready = m != NULL;
+
+	memset(slot, 0, sizeof slot);
+	for (i = 0; i < ART_AT_ONCE && ready; i++) ready = (slot[i].c = curl_easy_init()) != NULL;
+	if (!ready) {
+		say("failed", "no curl");
+		r->rc = ZYSTORE_FAILED;
+	}
+	while (r->rc == ZYSTORE_OK) {
+		CURLMcode mc;
+		CURLMsg *msg;
+
+		if (g_stop) {
+			say("paused", "stopped");
+			r->rc = ZYSTORE_LATER;
+			break;
+		}
+		for (i = 0; i < ART_AT_ONCE && at < end && r->rc == ZYSTORE_OK; i++) {
+			uint64_t coming = 0;
+			int k;
+
+			if (slot[i].busy) continue;
+			for (k = 0; k < ART_AT_ONCE; k++)
+				if (slot[k].busy) coming += slot[k].d.size - slot[k].d.at;
+			if (!art_next(r, &slot[i], &at, end, coming)) break;
+			slot[i].busy = true;
+			flying++;
+			curl_multi_add_handle(m, slot[i].c);
+		}
+		if (r->rc != ZYSTORE_OK || !flying) break;
+		mc = curl_multi_perform(m, &running);
+		/* It comes back when a byte does, when a signal does (Cancel, a
+		 * game that starts), or to look at a stalled transfer's time */
+		if (mc == CURLM_OK && running == flying) mc = curl_multi_poll(m, NULL, 0, 250, NULL);
+		if (mc != CURLM_OK) {
+			say("failed", "%s", curl_multi_strerror(mc));
+			r->rc = ZYSTORE_FAILED;
+			break;
+		}
+		while ((msg = curl_multi_info_read(m, &left))) {
+			CURL *c = msg->easy_handle;
+			CURLcode rc = msg->data.result;
+
+			if (msg->msg != CURLMSG_DONE) continue;
+			for (i = 0; i < ART_AT_ONCE - 1 && slot[i].c != c; i++) {}
+			curl_multi_remove_handle(m, c);
+			slot[i].busy = false;
+			flying--;
+			art_finish(r, &slot[i], dl_end(&slot[i].d, rc, err, sizeof err), err, sizeof err);
+		}
+	}
+	/* What was still coming when the look ended: nothing of it stays */
+	for (i = 0; i < ART_AT_ONCE; i++) {
+		if (slot[i].busy) {
+			curl_multi_remove_handle(m, slot[i].c);
+			close(slot[i].d.fd);
+			rm_path(slot[i].part);
+		}
+		if (slot[i].c) curl_easy_cleanup(slot[i].c);
+	}
+	if (m) curl_multi_cleanup(m);
+}
+
+/* The icons of the apps `ids` first, all of them, then their pictures, the
+ * first app's first: the one in front of the player. */
+static int do_art(const appcat *cat, const char *const *ids, int nids)
+{
+	static art_file list[STORE_ART_APPS * (1 + APPCAT_SHOTS)];
+	const appcat_app *rec[STORE_ART_APPS];
+	char dir[PATH_MAX];
+	art_run r = { 0 };
+	int i, k, n = 0, nrec = 0;
+
+	snprintf(S.id, sizeof S.id, "%s", ids[0]);
+	for (i = 0; i < nids; i++) {
+		const appcat_app *a = appcat_find(cat, ids[i]);
+
+		for (k = 0; k < nrec && rec[k] != a; k++) {}
+		if (k < nrec) continue;           /* named twice: one file has one download */
+		if (a) rec[nrec++] = a;
+		else logf_("%s: the list has no such app", ids[i]);
+	}
+	if (!nrec) {
+		say("unknown", "the list has no such app");
 		return ZYSTORE_FAILED;
 	}
-	if (failed) {
-		say("failed", "%d of its pictures could not be had", failed);
+	S.files_total = S.files_done = 0;
+	for (i = 0; i < nrec; i++) {
+		if (!whole(snprintf(dir, sizeof dir, "%s/art/%s", C.store, rec[i]->id), sizeof dir)) {
+			say("failed", "its pictures have no path that fits on this card");
+			return ZYSTORE_FAILED;
+		}
+		if (mkdirs(dir) || !is_dir(dir)) {
+			say("failed", "cannot make %s: %s", dir, strerror(errno));
+			return ZYSTORE_FAILED;
+		}
+		S.files_total += (rec[i]->icon.sha256[0] ? 1 : 0) + rec[i]->nshots;
+		list[n++] = (art_file){ rec[i], 0 };
+	}
+	for (i = 0; i < nrec; i++)
+		for (k = 1; k <= APPCAT_SHOTS; k++) list[n++] = (art_file){ rec[i], k };
+	step("fetching");
+	art_fetch(&r, list, n);
+	if (r.rc != ZYSTORE_OK) return r.rc;
+	if (r.bad) {
+		say("refused", "%d of the pictures are not the ones the list names; none of those is kept", r.bad);
 		return ZYSTORE_FAILED;
 	}
-	if (!fetched) {
+	if (r.failed) {
+		say("failed", "%d of the pictures could not be had", r.failed);
+		return ZYSTORE_FAILED;
+	}
+	if (!r.fetched) {
 		say("nothing", "every picture is there");
 		return ZYSTORE_NOTHING;
 	}
-	say("done", "%d pictures fetched", fetched);
+	say("done", "%d pictures fetched", r.fetched);
 	return ZYSTORE_OK;
 }
 
@@ -1561,7 +1749,8 @@ static int do_gate(const char *id)
 static int usage(void)
 {
 	fprintf(stderr, "usage: zystore refresh|state|auto|status [--card DIR] [--cacert FILE]\n"
-	                "       zystore gate|remove|art ID [--card DIR] [--cacert FILE]\n"
+	                "       zystore gate|remove ID [--card DIR] [--cacert FILE]\n"
+	                "       zystore art ID [ID ...] [--card DIR] [--cacert FILE]\n"
 	                "       zystore install|update ID --allow \"WORDS\" [--build N] [--folder NAME]\n"
 	                "                                 [--card DIR] [--cacert FILE]\n");
 	return ZYSTORE_USAGE;
@@ -1572,11 +1761,11 @@ int main(int argc, char **argv)
 	static const char *const WITH_ID[] = { "gate", "install", "update", "remove", "art" };
 	static const char *const ON_NET[] = { "refresh", "install", "update", "art", "auto" };
 	const char *cmd = NULL, *id = NULL, *card = "/mnt/SDCARD", *cacert = NULL, *allow = "";
-	const char *build = NULL, *want_folder = NULL;
+	const char *build = NULL, *want_folder = NULL, *ids[STORE_ART_APPS];
 	long want_build = 0;
 	char p[PATH_MAX], why[APPCAT_WHY_MAX];
 	bool with_id = false, on_net = false, have = false, curl_up = false;
-	int i, lock, rc = ZYSTORE_FAILED;
+	int i, lock, nids = 0, rc = ZYSTORE_FAILED;
 	appcat cat;
 	size_t k;
 
@@ -1589,10 +1778,11 @@ int main(int argc, char **argv)
 		else if (!strcmp(a, "--build") && i + 1 < argc) build = argv[++i];
 		else if (!strcmp(a, "--folder") && i + 1 < argc) want_folder = argv[++i];
 		else if (a[0] != '-' && !cmd) cmd = a;
-		else if (a[0] != '-' && !id) id = a;
+		else if (a[0] != '-' && (!nids || (!strcmp(cmd, "art") && nids < STORE_ART_APPS))) ids[nids++] = a;
 		else return usage();
 	}
 	if (!cmd) return usage();
+	if (nids) id = ids[0];
 	for (k = 0; k < sizeof WITH_ID / sizeof WITH_ID[0]; k++) with_id = with_id || !strcmp(cmd, WITH_ID[k]);
 	for (k = 0; k < sizeof ON_NET / sizeof ON_NET[0]; k++) on_net = on_net || !strcmp(cmd, ON_NET[k]);
 	if (!with_id && strcmp(cmd, "refresh") && strcmp(cmd, "state") && strcmp(cmd, "auto") && strcmp(cmd, "status"))
@@ -1617,6 +1807,11 @@ int main(int argc, char **argv)
 		if (with_id) fprintf(stderr, "zystore: \"%s\" is no app's id\n", id ? id : "");
 		return usage();
 	}
+	for (i = 1; i < nids; i++)
+		if (!zypack_id_ok(ids[i])) {
+			fprintf(stderr, "zystore: \"%s\" is no app's id\n", ids[i]);
+			return usage();
+		}
 	/* Every path this builds is the card's (256 bytes at most), a name of
 	 * this program's own, and an id (32): well inside each buffer */
 	if (card[0] != '/' || strlen(card) > 256 || !is_dir(card)) {
@@ -1730,7 +1925,7 @@ int main(int argc, char **argv)
 		snprintf(S.id, sizeof S.id, "%s", id);
 		say("nolist", "%s", why);
 	} else if (!strcmp(cmd, "art")) {
-		rc = do_art(&cat, id);
+		rc = do_art(&cat, ids, nids);
 	} else {
 		rc = get_app(&cat, id, store_words(allow), !strcmp(cmd, "update"), want_build, want_folder);
 	}

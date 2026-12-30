@@ -10,6 +10,7 @@
 #include "uisound.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 /* One bar per level: [0] the volume, [1] the brightness */
 static struct {
@@ -156,14 +157,15 @@ static int levels_where(int where)
 
 void levels_game_paused(bool on) { L.game = on; }
 
-/* MP4 alone: the level, the cells kept and the ports' file are the game's
- * until it pauses or ends (levels_from_game), and no port runs beside it */
+/* Java Sound opens its own lines beside Diatom. They use the shared
+ * gain just as MP4 uses the GAIN message. Only the worker applies it. */
 void levels_game_boost(int kind, int boost)
 {
 	if (k_of(kind) != 0) return;
 	if (boost < 0) boost = 0;
 	if (boost > cells_of(0)) boost = cells_of(0);
 	mp4c_gain(boost * BOOST_DB_CELL);
+	if (getenv("ZYPEROS_MIX_PCM")) eq_share_gain(boost * BOOST_DB_CELL);
 }
 
 bool levels_keys(in_state *in, int where)

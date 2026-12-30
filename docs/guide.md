@@ -12,7 +12,7 @@ the reasons behind them.
 - [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [When nobody presses a button](#when-nobody-presses-a-button), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
 - [File transfer](#file-transfer), [Private Network](#private-network), [System Update](#system-update), [PortMaster](#portmaster), [Apps](#apps) and [Files and Books](#files-and-books)
-- [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Share Games](#share-games), [Share Screen](#share-screen), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
+- [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Share Games](#share-games), [Share Screen](#share-screen), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer), [Improved Speaker](#improved-speaker) and [MP4](#mp4)
 - [The shelf](#the-shelf), [Delete Game](#delete-game), [Storage](#storage), [Ports](#ports) and [Coming from EmulationStation](#coming-from-emulationstation)
 - [Questions](#questions), [How it compares](#how-it-compares) and [Screens](#screens)
 
@@ -113,9 +113,9 @@ The Pixel 2 has no radio of its own. A USB Wi-Fi adapter in its USB-C port gives
 
 ### The first start
 
-The first time ZyperOS starts on a handheld, Zyper says hello in each of its eleven languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Favorite in those details, MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, recording where your handheld can (MENU+L1 held to start, and pressed to stop), locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels. The first time, the screen starts at full brightness, and so does the volume where the handheld can tell that no headphones are in (the R36S and the RG35XX SP cannot, and keep their usual volume). Both stay as you leave them.
+The first time ZyperOS starts on a handheld, Zyper says hello in each of its eleven languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Y in those details (a favorite), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, recording where your handheld can (MENU+L1 held to start, and pressed to stop), locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels. The first time, the screen starts at full brightness, and so does the volume where the handheld can tell that no headphones are in (the R36S and the RG35XX SP cannot, and keep their usual volume). Both stay as you leave them.
 
-Then he asks five things, each shown as you look at it: the theme, the home screen, the screensaver (Clock, Game Videos or Album; stay on one for two seconds and it plays, nearly as large as the screen), the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Help > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
+Then he asks five things, each shown as you look at it: the theme, the home screen, the screensaver (Clock, Game Videos or Album; stay on one for two seconds and it plays, nearly as large as the screen), the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold; the foot of the screen names both, **A** Choose and **START** Skip. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Help > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
 
 <div align="center">
 
@@ -246,7 +246,7 @@ From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two stick
 - **Wi-Fi.** Most boards have no Wi-Fi of their own: a USB Wi-Fi adapter in its OTG port, on a USB-C to USB-A adapter, gives it [Wi-Fi File Transfer](#file-transfer), box art, achievements and System Update, and [its own network](#wi-fi-file-transfer-with-no-network) for a phone when there is none around, if the adapter can make one. It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). Some boards, the R36S-V22 for one, have a Wi-Fi chip of their own on the OTG port's lines, and it works as such an adapter: with that chip and no cable in at power-on, File Transfer works over Wi-Fi, and with a computer's cable in at power-on, MENU has USB File Transfer instead. The R36XX is one of them, its chip an RTL8188ETV: its tree does not power that chip, so a card for it needs the line `zy_board=r36xx` in `r36s-boot.txt` on the card's R36SBOOT drive, which makes ZyperOS power it: ZyperOS Installer's **R36XX-V21** row writes it. The R36 Ultra has a Wi-Fi chip of its own too, Rockchip's RK915, which ZyperOS turns on when the card is made for it (the installer's Clone boards, R36 Ultra · V1 or V2), with Wi-Fi File Transfer while it is on a network.
 - **As on the Pixel 2:** [PortMaster's ports](#portmaster), OpenBOR, your own [PICO-8](#pico-8) and Splore, with **MENU** (FN) over them; the old-screen [shaders](#shaders); [Player 2](#player-2) on a friend's phone, over the adapter's network; and the [Link Cable](#link-cable) with a Pixel 2 over one USB-C cable, where the R36S gives the power and joins.
 - **Its light.** One light, red or green, in **MENU > LED Lights**: Charging Bar, Low Battery, Files and Covers and Achievements. One light cannot show the battery's level or the volume's steps. **Color**, under them, picks the light's color when nothing else shows, its own other color or `Red`, as the stock firmware's "Change LED to Red" does; each part then shows in the other color (with Red, the other color while it charges and red when full), and the color stays from one start to the next. That other color is green on some boards and blue on others: ZyperOS Installer names it for the board you pick where it is known (`Green` on an R36S-V21), and otherwise the row says `Green or Blue`. To name yours, take the `#` off `#zy_light=green` or `#zy_light=blue` in `r36s-boot.txt` on the card's `R36SBOOT` partition; a card for an R36S-V30 or V22 2534 made with 1.1.2 says `Blue`, and if your light is green, change its `zy_light=blue` line to `zy_light=green`. On a clone board whose light can go dark, **Color** has `Off` too: dark until the light has something to show. The genuine R36S's light is always one of its two colors, so it has no `Off`. Most clone boards have no Color row: their light is dark at rest. Some boards also have a red light that their charger lights by itself while it charges, handheld on or off: ZyperOS cannot turn it off, so it can show beside the green or blue.
-- **File Transfer over the USB cable.** Its port cannot tell a computer is there ([why](devices/r36s.md#what-the-port-can-tell)), so open **USB File Transfer** first, with nothing in the port, then plug the computer in with a USB-A to USB-C cable ([how](#plugging-into-a-computer)). Flash Drive starts from that screen, and Player 2 and Developer Mode's SSH over the cable go the same way. With Developer Mode on, its **SSH over USB** switch keeps the port a computer's for as long as the handheld is on, with no File Transfer open ([Developer Mode](#plugging-into-a-computer)); the port powers no adapter then.
+- **File Transfer over the USB cable.** Plug the computer in with a USB-A to USB-C cable and a message says so, as on the other handhelds ([how it tells](devices/r36s.md#what-the-port-can-tell)); **SELECT** then has **USB Cable**, with Web Portal and Flash Drive ([how](#plugging-into-a-computer)). **USB File Transfer** opened first works too, and asks which of the two once the computer is there; Player 2 and Developer Mode's SSH over the cable are reached that way. With Developer Mode on, its **SSH over USB** switch keeps the port a computer's for as long as the handheld is on, with no File Transfer open ([Developer Mode](#plugging-into-a-computer)); the port powers no adapter then.
   - On a board with a Wi-Fi chip of its own (the R36S-V22 and the R36S Plus), plug the computer's cable in before power-on for USB File Transfer, or use File Transfer over Wi-Fi with no cable in. The chip shares the port's lines, so with the cable in it is off, and Wi-Fi with it.
 - **A phone's [USB tethering](#plugging-something-in):** put a USB-C to USB-A adapter in the OTG port and the phone's own USB-A cable in that (a USB-C to USB-C cable does not connect the two). The R36S powers the phone without asking, and asks **Use the Phone's Internet** when its tethering comes on.
 - **What it does not have:** Bluetooth of its own ([some USB adapters bring it](#bluetooth-from-a-usb-adapter)), a rumble motor, Wi-Fi of its own on most boards, and a Charge Limit, since its DC port charges through a charger of its own that ZyperOS cannot stop. A charger going in while it is off does not turn it on.
@@ -264,7 +264,7 @@ The Powkiddy RGB20S is the R36S's board design, the RK3326 and the same keys on 
 - **Install it with ZyperOS Installer.** Pick **Powkiddy RGB20S**: its card is the R36S's, and the installer writes two lines in the card's `r36s-boot.txt`: `zy_panel=rgb20s` for its screen, which also tells ZyperOS it is an RGB20S, and `zy_board=rgb20s` for its motor (without it the motor runs from the start). It needs no closed files. Put the card in the slot marked **TF1-OS**, on its right side. A second card with games goes in **TF2-GAME**, on its left, with the handheld off.
 - **Its keys and sticks.** The R36S's: FN, the crescent under SELECT and START, is ZyperOS's **MENU**, and FN with VOL+ or VOL- sets the brightness. Its sticks are under the screen; both reach your games, with L3 and R3, and the left one moves through the menus. Its four shoulder keys stand side by side on the ridge across its back, L1 and R1 outside.
 - **Rumble.** Its motor is the pad's rumble: a game that rumbles makes it buzz ([Rumble](#rumble)).
-- **The rest is the R36S's:** Wi-Fi from a USB adapter in its OTG port, File Transfer over Wi-Fi or over the USB cable (open **USB File Transfer** first), its one light in **MENU > LED Lights**, and charging from its DC port.
+- **The rest is the R36S's:** Wi-Fi from a USB adapter in its OTG port, File Transfer over Wi-Fi or over the USB cable, its one light in **MENU > LED Lights**, and charging from its DC port.
 - **Also on it:** headphones, a second card in TF2, a phone's USB tethering and the Link Cable. Some units have a Wi-Fi switch on the right side; no device tree for it names a radio, so ZyperOS takes its Wi-Fi from an adapter.
 
 [Its notes for developers](devices/r36s.md#the-powkiddy-rgb20s) say how its screen and its motor work on the R36S's card.
@@ -439,7 +439,13 @@ Before your PICO-8 is on the card, Splore shows **Not installed**, and **A** ope
 
 <img align="right" width="320" src="../res/readme/controls-psp.png" alt="A PSP game's Controls tab in the in-game menu, on D-pad as Stick, with the d-pad lit on the Pixel 2 beside the rows">
 
-PSP games run on PPSSPP, with no BIOS: copy the `.iso`, `.cso`, `.chd` or `.pbp` into `Roms/PSP`. ZyperOS ships PPSSPP's own files, the PSP's fonts among them, and puts them in `Bios/PPSSPP`. The PSP's buttons are where a PlayStation pad has them, **L1** and **R1** its L and R. The Pixel 2 has no analog stick, and a PSP game moves with its stick or with its d-pad, game by game. A game starts with the d-pad as the d-pad; **R2** turns it into the analog stick, and **R2** again turns it back; **D-pad as Stick** in the in-game menu's Controls tab does the same. ZyperOS remembers this for each game, so a game you play with the stick starts with it the next time. A game's own saves are in `Saves/PSP/SAVEDATA`, as on a PSP's memory stick, so saves from PPSSPP on another system copy straight in. PPSSPP runs at the PSP's own 480x272 and draws every frame. On the GKD Pixel 2, the R36S (and the handhelds on its card) and the BatleXP G350 it draws with Vulkan, which is faster there; **Backend** in the in-game menu's Core Settings changes it to OpenGL, from the game's next start. The other handhelds draw with OpenGL ES. A heavy 3D game can still run slower than a real PSP on the Pixel 2. **Frame Rate** in Core Settings is on Auto: a game draws up to 60 pictures a second, and where the handheld cannot keep that, ZyperOS holds the game at an even 30 while you play, and the game keeps its speed. After a minute with room to spare it lets the game go up again. The two God of War games start at 30 on these handhelds. **Up to 60** never holds a game back, and **30** always does; a change works at once, for every PSP game on the card. A game that draws 30 by itself, as the Grand Theft Auto games do, plays the same with all three.
+PSP games run on PPSSPP, with no BIOS: copy the `.iso`, `.cso`, `.chd` or `.pbp` into `Roms/PSP`. ZyperOS ships PPSSPP's own files, the PSP's fonts among them, and puts them in `Bios/PPSSPP`. The PSP's buttons are where a PlayStation pad has them, **L1** and **R1** its L and R. The Pixel 2 has no analog stick, and a PSP game moves with its stick or with its d-pad, game by game. A game starts with the d-pad as the d-pad; **R2** turns it into the analog stick, and **R2** again turns it back; **D-pad as Stick** in the in-game menu's Controls tab does the same. ZyperOS remembers this for each game, so a game you play with the stick starts with it the next time. A game's own saves are in `Saves/PSP/SAVEDATA`, as on a PSP's memory stick, so saves from PPSSPP on another system copy straight in.
+
+PPSSPP uses the PSP's own 480x272 resolution by default. The GKD Pixel 2, R36S family and BatleXP G350 use Vulkan when available. The other handhelds use OpenGL ES.
+
+**Backend** in Core Settings selects the graphics system for the next game launch. If your selection differs from the active graphics system, the row shows both. **Now** shows the active graphics system. **Next** shows your selection. Quit the game. Open it again to apply the change. If Vulkan cannot start, the game can still use OpenGL ES.
+
+A heavy 3D game can still run slower than a real PSP on the Pixel 2. **Frame Rate** in Core Settings is on Auto: a game draws up to 60 pictures a second, and where the handheld cannot keep that, ZyperOS holds the game at an even 30 while you play, and the game keeps its speed. After a minute with room to spare it lets the game go up again. The two God of War games start at 30 on these handhelds. **Up to 60** never holds a game back, and **30** always does; a change works at once, for every PSP game on the card. A game that draws 30 by itself, as the Grand Theft Auto games do, plays the same with all three.
 
 <br clear="right">
 
@@ -527,14 +533,14 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **L2/R2** | the previous / next song on the systems row and a games shelf: MP4's while it plays (a book's chapter, as L1/R1 in MP4), else the menu music's. Zyper pops up with its name |
 | **A** | open a system, a folder of games, or start a game |
 | **B** | up one folder of games, or back to the systems row from a shelf's top |
-| **X** | the details of the game under the cursor, with **Favorite** and **Delete Game** among their rows. X is the same on every list: more about what is under the cursor |
-| **Y** | start the game from the start, without its resume point, when it has one. On other screens it is the screen's second action, named at the foot. Nothing on MP4's shelf |
+| **X** | the details of the game under the cursor, with **Favorite** and **Delete Game** among their rows. **Y** there makes the game a favorite, or no longer one, from any row. X is the same on every list: more about what is under the cursor |
+| **Y** | start the game from the start, without its resume point, when it has one. In a game's details (**X**), and an app's, Y is **Favorite**. On other screens it is the screen's second action, named at the foot. Nothing on MP4's shelf |
 | **START** | on a games shelf: the row of covers turns into the grid, the grid into a list of names, and the list back into covers. It is MENU > View's setting, kept for each shelf. Nothing on MP4's shelf. On the home: Spotlight turns into Gallery, Gallery into Grid, and Grid back into Spotlight, MENU > Home Screen's setting |
 | **Volume rocker** | volume, everywhere, including in game |
 | **F1/F2** | brightness, everywhere, including in game |
 | **MENU** (on the systems row) | the ZyperOS menu - settings that are about the firmware |
 | **MENU** (inside a system) | that system's menu, below |
-| **MENU** (in game) | use L1 and R1 to cycle through **Game** (Continue, Save, Load, Undo Load after a load, Quick Slot, Disc in a game on more than one disc, Player 2 in a game of a system with a second controller, Link Cable in a Game Boy or Game Boy Color game on Gambatte, Core Settings, Cheats, Achievements, Reset, Quit), **Display** (Display, Shader, Strength while the shader is an old screen, a DS game's Screens, Swap Screens and Stylus, and On-Screen Stats), **Controls** (what each button does, Pak in a Nintendo 64 game), **Achievements** (A opens an achievement) and **Sound** (Music in Games, Game Volume and Music Volume on builds with the shared mixer). See **Changing a button** below and **Player 2**. It opens when you let go, so MENU can be held for brightness, and it opens on the tab and row you left while you play the same game |
+| **MENU** (in game) | the in-game menu, in four tabs that L1 and R1 go round: **Game** (Continue, Save, Load, Undo Load after a load, Quick Slot, Disc in a game on more than one disc, Player 2 in a game of a system with a second controller, Link Cable in a Game Boy or Game Boy Color game on Gambatte, Core Settings, Cheats, Achievements, Reset, Quit), **Display** (Display, Shader, Strength while the shader is an old screen, a DS game's Screens, Swap Screens and Stylus, and On-Screen Stats), **Controls** (what each button does, Pak in a Nintendo 64 game) and **Achievements** (the game's list, A opening one, or why it has none; A on the Game tab's Achievements row turns to it). See **Changing a button** below and **Player 2**. It opens when you let go, so MENU can be held for brightness, and it opens on the tab and row you left while you play the same game |
 | **X** (in the in-game menu) | Quit, from any row of any tab: the game ends and the shelf comes back, as A on Quit does. The Quit row shows the X button to remind you |
 | **SELECT+R1** (in game) | quick save: a state into the Quick Slot |
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
@@ -548,7 +554,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
 | **SELECT** | [Quick Settings](#quick-settings), from anywhere but a running game - the in-game menu included. A download, a sync or a file transfer goes on meanwhile. Again to close it. With music, a book or a video on the card, **A** right after it opens MP4, their player |
 | **MENU+SELECT** (in game) | pauses the game under Quick Settings; the game goes on as you close it |
-| **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved, so save in the port first. One [that has save states](#portmaster) is saved, and **A** on it goes on from there. After any port, the next start is the home. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **When a game stops answering,** hold POWER: for 4 seconds on the Pixel 2, the R36S and the handhelds its card runs, for 6 seconds on the TrimUI handhelds. The handheld writes to the card what the system still holds for it (saves and settings already made; what the frozen game had not saved is lost) and turns off, ahead of its power chip's own forced power-off (at 6 seconds on the Pixel 2 and the R36S, at 10 on the TrimUI handhelds), which writes nothing. A frozen game is asked to save and end first, so it can take until just before that time: keep POWER held until the handheld is off. On the G350 and the RG35XX SP there is only the power chip's own forced power-off. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
+| **POWER** | powers off. In a game, the game is saved first, and the next start goes straight back into it, paused on the frame it was left at with its menu up: nothing of it moves or sounds until you go on. After a crash or a power cut, the next start is the home instead. A port is ended, not saved, so save in the port first. One [that has save states](#portmaster) is saved, and the next start goes straight back into it, paused with its menu up, as with a game. After any other port, the next start is the home. With **MENU > System > Power Button > Turn Off** on **Hold**, POWER has to be held for a second, and a press alone does nothing: a bar at the top of the screen fills while it is held, on the home, in a game and over a port. **While music, a book or a video plays in MP4**, on either setting: a press locks the handheld (as MENU+L2 does) and the music or the video goes on, picture and sound, and POWER held for a second, the bar filling, powers off, from the lock too. It works in a game and over your PICO-8 too, as MP4 plays on behind them. With nothing playing, or paused (a paused video too), POWER does what the setting says. **When a game stops answering,** hold POWER: for 4 seconds on the Pixel 2, the R36S and the handhelds its card runs, for 6 seconds on the TrimUI handhelds. The handheld writes to the card what the system still holds for it (saves and settings already made; what the frozen game had not saved is lost) and turns off, ahead of its power chip's own forced power-off (at 6 seconds on the Pixel 2 and the R36S, at 10 on the TrimUI handhelds), which writes nothing. A frozen game is asked to save and end first, so it can take until just before that time: keep POWER held until the handheld is off. On the G350 and the RG35XX SP there is only the power chip's own forced power-off. **To turn the handheld on**, press POWER: a short press is enough, and **MENU > System > Power Button > Turn On** makes it a hold of half a second or more (the times your handheld's power chip has), for a handheld that starts by itself in a bag |
 
 **On the Pixel 2:**
 
@@ -648,11 +654,11 @@ keyboard. There **B** deletes, and with nothing left to delete it closes the
 search, as in every search. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
-**MENU > Controls** lists the buttons on six pages, each drawn as your
+**MENU > Controls** lists the buttons in six tabs, each drawn as your
 handheld prints it (the Pixel 2's round SE and ST keys, the Brick's square and
 play keys), with "+" for buttons held together and "," for one press after the
 other.
-Left and right change the page, and the top right of each says which it is, "2 / 6". The pages cover movement, the shelf, games, hotkeys, MP4, and common controls.
+**L1** and **R1**, or Left and Right, change the tab. The tabs cover movement, the shelf, games, hotkeys, MP4, and common controls.
 The shelf always runs horizontally.
 
 **Changing a button.** The in-game menu's **Controls** tab (MENU in a game, then
@@ -769,8 +775,8 @@ pop-up shows it small, and the home's **Album** has it (see
 [Album](#album)). **Next Shader** and **Next Display** turn on the
 system's next shader or display mode and say which.
 
-**To record a game**, hold the same two buttons, MENU+L1, until a red dot and a time come up at the top right. Press them
-once to stop, a short press: the pop-up says **Recording saved**. The recording is the game's own
+**To record a game**, on the GKD Pixel 2, hold the same two buttons, MENU+L1, until a red dot and a time come up at the top
+right. Press them once to stop, a short press: the pop-up says **Recording saved**. The recording is the game's own
 picture and sound, with no shader, border or pop-up in it, an MP4 in
 `Screenshots/<system>/` beside the game's screenshots, and Album plays it. It
 can be as long as you like. It stops by itself when the card has less than
@@ -782,10 +788,14 @@ the menu to end it there. While it records, and until the pop-up comes, the
 buttons take no screenshot; with no recording, a short press takes one. Only the systems that leave the handheld
 enough room are recorded this way, the 2D ones for now. In another, holding
 records the whole screen where the handheld can (next), and else takes a
-screenshot, and the pop-up says **ZyperOS does not record this system**.
+screenshot, and the pop-up says **ZyperOS does not record this system**. On a
+handheld that records neither, the hold takes a screenshot, as a press does.
+A release candidate records games on more handhelds, for players who want to try it.
 
-**To record the whole screen**, on the GKD Pixel 2, the R36S and the handhelds on
-its card, and the BatleXP G350, hold
+**To record the whole screen**, a handheld has to pass a test first: its games keep
+their speed while it records. [Every feature on every handheld](feature-matrix.md)
+says which ones passed, in the row Recording the whole screen. On the others only
+the release candidates have it, for players who want to try it. Hold
 the same buttons on the home, in a menu, over a port or in PICO-8. It goes on as
 you open a game or a port and come back, until you press them again. The red dot
 and the time stay in sight on every screen and are not in the video. A screen
@@ -922,8 +932,7 @@ than any one console:
 | **Audio Output** | `Auto` or `Speaker`, and where Auto landed - see **Audio** below |
 | **Audio Channels** | `Auto`, `Stereo`, `Mono`, `Mono left` or `Mono right` - see **Audio** below. `Auto` on a new device and after an upgrade |
 | **Equalizer** | the preset of the output in use, `Off` on a new card; **A** opens its page: the speaker's or the headphones' preset and five bands - see [Equalizer](#equalizer) |
-| **Music in Games** | **Off** pauses MP4 during a game and resumes it afterward. **Music Only** quiets the game while MP4 plays. **Mix** lets you hear both. |
-| **Game Volume** and **Music Volume** | Set each level from 0% to 100%. **Off** shows Game Volume, **Music Only** shows Music Volume, and **Mix** shows both. The volume keys still control the output. |
+| **Improved Speaker** | `On` or `Off`: the handheld's own speaker tuned to sound fuller and clearer. Only on a handheld a tuning was made for, and only for the speaker - see [Improved Speaker](#improved-speaker). `Off` until you turn it on |
 | **Rumble** | `Off`, `Low`, `Medium` or `Full` for every game, each step felt as you choose it - see [Rumble](#rumble). `Full` on a new card |
 | **Wi-Fi File Transfer** | the file server; needs Wi-Fi and says so when there is none. With no network (on the Pixel 2, the R36S and the G350 with an adapter in, and on the Brick, the Brick Pro, the Smart Pro and the Smart Pro S) it says `Hotspot`, and makes the handheld its own network for a phone to join - see below. While a computer is on the USB cable it is **USB File Transfer** instead, at `http://zyperos.local`, or the address on the File Transfer page (each handheld's own, the same every time); where Flash Drive can start from there, it asks first: **Web Portal** (the page) or **Flash Drive** |
 | **Immich** | your own photo server: `Off`, `On`, `Backup off`, or `Sign in again` - see [Immich](#immich) |
@@ -954,7 +963,7 @@ than any one console:
 | **Controls** | in Help: every button and what it does, a page per place |
 | **Show Tutorial** | the tutorial a new handheld starts with, again - see [The first start](#the-first-start) |
 | **What's New** | in Help, under Show Tutorial: the new things in this version that your handheld has, each with a picture, what it does and where it is. **A** opens it |
-| **Report a Bug** | in Help, under What's New: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **Y** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **Y** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **X** shows what goes with the report |
+| **Report a Bug** | in Help, under What's New: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **Y** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in the folder `ZyperOS/logs`: add that file to your report, or plug in a computer and press **Y** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. What that page sends or downloads is made as you press: the logs of that moment, with the saved ones in a folder of their own. The next report over Wi-Fi takes the saved ones along too, and the card then keeps them as `zyperos-logs-sent.tar.gz`. **X** shows what goes with the report |
 | **Suggest an Idea** | under Report a Bug: a QR code that opens the Board's form on an idea, with your handheld and version filled in; nothing is sent from the handheld |
 | **Tests and Fixes** | Help's last row, there while the card's `Tests` folder has a test: small tests that find why something does not work on your handheld. Put a test you were given in that folder and it is a row here, with the number of its Board item; one that is not for your handheld or your version says so. **A** opens it: what it does, its whole script to read, and what it sends. Nothing runs until you choose **Start Test**. It shows each step and asks what you see, with **Not Sure** always an answer and **Y** to see the step again. **B** stops it, and everything goes back as it was, as it does when the test ends. Then you see your answers: **A** keeps them on the card, and **Report a Bug** sends them with your logs. After a restart or **POWER** in the middle of a test, or before you chose, ZyperOS asks at the next start whether to keep the answers you gave. On a test build (a release candidate or a test card) the first row is **Test This Build**, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. A test build's first start asks once, with **Start Testing** to open it |
 
@@ -986,11 +995,15 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **Brightness** and **Volume:** LEFT and RIGHT change them. At the top, RIGHT held for a second, or pressed three times, opens [the boost](#past-the-top-the-boost), as the brightness and volume keys do.
 - **Wi-Fi** and **Bluetooth:** **A** turns Wi-Fi on or off on a Pixel 2. On the other handhelds, and for Bluetooth on all of them, **A** opens the page with the switch.
 - **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on. SSH is one switch for both ways, over Wi-Fi and over USB: off, neither lets anyone in. On an R36S with something in its USB port, turning it on leaves SSH over USB off, as that would cut the power to what is plugged in.
-- **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice. Appearance and Auto Off are there where the page has room for them.
+- **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice.
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
+- **Record Screen**, over a game that your handheld records, and everywhere where it [records the whole screen](#controls-and-menus): **A** closes Quick Settings and starts a video of the screen, as MENU+L1 held does, over a game or a port too. Its line says Off, or how long the video has run. **A** again stops it.
+- **Private Network**, once you are signed in: **A** turns it on or off, and you stay signed in. **X** opens [its page](#private-network).
+- **Player 2**, over a paused game that can have one: **A** opens [its page](#player-2).
+- **Share Games:** **A** opens [its page](#share-games), to send games to another handheld or to receive them. Its line says Sending, Receiving or Waiting while games move. With no Wi-Fi it is there on a handheld that can send over a USB-C cable.
 - **Share Screen:** its line says Off, On, or how many watch. **A** opens [its page](#share-screen), to start a share or to stop one, and **B** there is Quick Settings again. Over a port it is there while a share runs.
 
-**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth and File Transfer are not there. Every setting here is the same one as in MENU.
+**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth, File Transfer, Private Network and Share Games are not there. Every setting here is the same one as in MENU.
 
 ### A game that takes a moment to start
 
@@ -1176,7 +1189,7 @@ a pause, the page says so and counts it down. If Wi-Fi drops, the page says
 way, the next download picks up where it left off. Auto Off waits for it, as
 for a Scraper run.
 
-In a game, the **Achievements** tab in **MENU** shows the game's list with your count and points on top, each achievement with its badge, its points (or its count while it moves) and, once you have it, the earned color. **A** opens one, and the list goes round. A game with no list says why there: not signed in, never played with Wi-Fi, on their way, none on RetroAchievements, or a system or kind of file ZyperOS cannot identify. The Game tab's Achievements row keeps the count, and **A** on it turns to the tab.
+In a game, **MENU** has an **Achievements** tab, one **L1** from Game: the game's list with your count and points on top, each achievement with its badge, its points (or its count while it moves) and, once you have it, the earned color. **A** opens one, and the list goes round. A game with no list says why there: not signed in, never played with Wi-Fi, on their way, none on RetroAchievements, or a system or kind of file ZyperOS cannot identify. The Game tab's Achievements row keeps the count, and **A** on it turns to the tab.
 
 **Which files.** A PlayStation game is identified by its boot program on the disc, as RetroAchievements does, so a `.cue` and `.bin`, an `.iso`, a `.chd`, a `.pbp` (PSone Classics, its first disc) and an `.m3u` (its first disc) of the same game get the same achievements. A PSP game is identified by its `PARAM.SFO` and `EBOOT.BIN`, from an `.iso`, a `.cso` or a `.chd` alike; a PSP `.pbp` (a PSN game) is identified by the whole file, as RetroAchievements does. A Dreamcast game is identified by its `IP.BIN` and the boot program it names, from a `.gdi`, a `.cue`, a `.chd` or a `.cdi` alike. ZyperOS reads only the part of the disc it needs, never the whole image, except a PSP `.pbp`, which it reads once, in the background, the first time you play it with Wi-Fi. A CHD made with zstd (`chdman -c cdzs`) can't be read yet; chdman's usual CHD (`createcd`, `createdvd`) can.
 
@@ -1417,8 +1430,8 @@ The system menu opens on a shelf of games and applies to that system alone:
 | **Display** | how the picture fills the screen: Full Screen, Original Shape, Square Pixels, Sharp Pixels, Sharp Pixels, Tall, Sharp Pixels, Zoomed, Fill, Edges Cut or Actual Size; left/right cycles it, and A opens the list, with a small picture of your game in the mode under the cursor and a line that says what it does; saved the moment it changes. `Square Pixels` (1.1.0) draws every pixel of the game square, whatever shape its core asks for, as tall as the screen (as wide, for a wide game such as the GBA's): an NES or SNES game at 8:7, a Game Gear game at 10:9, a PC Engine game at 16:15, as RetroArch's 1:1 PAR does with integer scaling off. `Sharp Pixels` draws them square too, at a whole number of times their size, so it can leave a border all round |
 | **Border** | under Display, while the display mode leaves room around the system's games, and always on the Game Boys (the Game Boys and other handhelds, a Sharp Pixels picture smaller than the screen): `Off` to start with, black as before; `Blur`, the game's own picture blurred and darker around it; on the Game Boy, Game Boy Color and Game Boy Advance, in any display mode, `Handheld`, a drawing of the handheld's own face around the game at its full size, cut at the screen's edge, and `Handheld, Whole`, the game smaller so the whole screen glass and some of the body show (not for the Advance on the Pixel 2, where the game would be tiny); choosing either turns the system's Display to Sharp Pixels, the size the frames are drawn for; or `Your Own`, the first PNG in `Borders/<the system's folder>/` on the card (or in NextUI's `Overlays/<tag>/`), shown only when there is one; **Borders** on the [File Transfer page](#the-file-transfer-page) puts one there and shows how it sits. For this system alone; the same row is in a game's Display tab, where it changes the game's at once |
 | **Handheld Color** | under Border while it is a Game Boy Color frame: the handheld's color, `Yellow`, `Red`, `Purple`, `Green`, `Teal` or `Clear Purple` |
-| **Shader** | `Off`, `Sharp-Shimmerless`, `CRT`, `CRT Curved`, `Scanlines` or `LCD Grid`, and on the Game Boy, Game Boy Color and Game Boy Advance `LCD No Backlight` too, for this system alone: left, right or A steps it, saved the moment it changes. The next game started plays with it |
-| **Strength** | right under Shader while it is `CRT`, `CRT Curved`, `Scanlines`, `LCD Grid` or `LCD No Backlight`: `10%` to `100%`, for this system alone. Left and right step it 10% at a time and stop at the ends |
+| **Shader** | `Off`, `Sharp-Shimmerless`, `CRT`, `CRT Curved`, `Scanlines` or `LCD Grid`, and on the Game Boy, Game Boy Color and Game Boy Advance `LCD No Backlight` too. The original Game Boy also offers `Game Boy DMG`. Each system keeps its own choice: left, right or A steps it, saved the moment it changes. The next game started plays with it |
+| **Strength** | right under Shader while it is `CRT`, `CRT Curved`, `Scanlines`, `LCD Grid`, `LCD No Backlight` or `Game Boy DMG`: `10%` to `100%`, for this system alone. Left and right step it 10% at a time and stop at the ends |
 | **Downloads** | MENU > Downloads for this system alone (below): what it is missing, and **Download** gets it |
 | **Rescan Folder** | read the card again, for ROMs that arrived since boot |
 
@@ -1433,10 +1446,10 @@ started from.
 ### Free games
 
 From 1.1.3, a new card comes with a few free games, each on its console's shelf, so there is something to play at the first start.
+The home of a new card starts on the SNES once, right after the tutorial, where ZyperOS's own game, Fetch, is; after that it starts where you left it.
 Each was made by its author and is shared under an open license; a game's Details says who made it, and A on its **License** row shows the license and where the source is. The whole texts are on the card, in `Licenses/Free Games/`.
 
 While they are the only games on the card, the home's last card is **Add your games**: A shows the two ways to add your own, from a computer or a phone.
-The home starts on it once, right after the tutorial.
 The same page comes once after the first free game you play.
 The card goes when your first game arrives.
 
@@ -1743,6 +1756,10 @@ little. A dark pixel also casts a faint shadow down and to the right on
 the backing, which shows next to light pixels. On the Pixel 2, as the
 other four. An idea from mattakins's Pixel Transparency for RetroArch;
 ZyperOS draws it with its own shader.
+
+`Game Boy DMG` gives original Game Boy games dark ink, a green background,
+a fine grid and a soft shadow. Lower **Strength** to bring back more of
+the game's original colors. This choice only affects the Game Boy system.
 
 The in-game menu's **Shader** row, in its Display tab right under Display, changes it for
 the game's system, from the next frame after Continue (the paused picture
@@ -2117,6 +2134,8 @@ Whether a code works is up to the game's emulator core: a cheat in the list that
 
 In a game, **MENU > Core Settings** (on the Game tab, over Cheats) lists the options of the core that runs it, with the core's own names for them and their values. **LEFT** and **RIGHT** change one, and **A** opens the list when there are more than two. A value is kept for that system and goes to the core at once; the next game of the system starts with it too. Putting an option back to its default forgets it. **Reset Core Settings**, the last row, puts every option of the core back to its default for every game of the system, after it asks; it is dimmed while every option is at its default. Some cores leave out the options that do nothing in the game you play, or that belong to another option you have off: such a row comes and goes as you change that option, and a value you gave it is kept. Some options take effect only when the game starts again (the core's name for those often says "Restart"): **Reset** starts it again.
 
+**ParallelN64 timing.** The Framerate (restart) row sets the timing for this game only. Close the game and open it again to apply the change. The fullspeed setting uses one CPU Count tick per instruction. The original setting uses the core’s game table or two ticks for an unlisted game. A previous shelf setting still applies to games without their own choice. Reset Core Settings clears both the shelf setting and all game choices for this core. It keeps each game’s Pak choice and saves.
+
 **When a game stops.** A game that stops by itself while you play ends at the shelf with **The game stopped by itself.** under its name. Its last save is untouched, and the next start goes on from it. A game that does not reach its first picture is tried one more time by itself; if that fails too, the shelf says **The game closed before it could start.**
 
 **When a game does not start.** The same reset is in the system's menu, with no game running: **MENU** on the shelf, then **Reset Core Settings**. And when a game stops before its first picture while you have changed its core's settings, the shelf asks once whether to put them back: **Cancel** keeps them, **Reset** puts them back. A missing BIOS or a damaged game file stops a game early too, so keep them if you know the cause; the question comes back only after the settings change again.
@@ -2397,13 +2416,16 @@ Transfer, and that screen asks once the computer is there (below).
 
 **On the Smart Pro,** plug the computer into the port that charges it. Its USB link and its charger's input are on the same USB power supply in its device tree.
 
-**The R36S has no message.** Its OTG port powers whatever is plugged into it
-from the start (it charges from its other port), and its hardware cannot
-tell a computer on it then ([its page](devices/r36s.md#what-the-port-can-tell)
-says why). So open **USB File Transfer** first, with nothing in the port, and
-then plug the computer in with a USB-A to USB-C cable (a USB-C to USB-C one
-leaves the computer waiting for power); leaving the screen gives the port
-back. From a computer with only USB-C ports, put a USB-C to USB-A adapter
+**The R36S has the message too.** Plug the computer into its OTG port with a
+USB-A to USB-C cable (a USB-C to USB-C one leaves the computer waiting for
+power), and **Computer Connected** comes within about two seconds, with the
+screen on. A computer does not charge the R36S, which charges from its other
+port: its **USB Cable** says **Off** in place of **Charge Only**. The R36S
+Plus, the R36H Pro Max, the R46H with the 1024x768 screen, the R36XX, the
+RGB20S and an R36S-V30 with a Wi-Fi chip soldered on have no message, nor has
+an R36S with a motor its owner added. Nobody has tried it on an R36S-V30 yet.
+You can also open **USB File Transfer** first and then plug the computer in;
+leaving the screen gives the port back. From a computer with only USB-C ports, put a USB-C to USB-A adapter
 on the computer, a USB-A to USB-C adapter into it, and a USB-C to USB-C
 cable from there to the R36S, in that order (that reached my Mac).
 
@@ -2655,7 +2677,13 @@ When a port runs, ZyperOS steps aside to give it the memory, puts its own PortMa
 
 If PortMaster closes with an error, ZyperOS says so when it comes back, with the line of PortMaster's log that tells what went wrong, and offers **Reinstall**. **Reinstall PortMaster** is also on PortMaster's details (**X** on its entry). It puts a fresh copy of PortMaster's latest stable release on the card: your ports, their saves, the runtimes and the themes you downloaded stay, and PortMaster's own settings start over. Before each start, ZyperOS also removes a PortMaster list or settings file that a cut-off write left half-written, so PortMaster makes it again instead of closing as it starts. A port whose `port.json` leaves something out no longer keeps PortMaster from opening either: ZyperOS puts the PortMaster team's own fix for it into the stable release, which does not have it yet.
 
-**Vulkan.** From 1.1.3, on the GKD Pixel 2, the R36S (and the handhelds on its card) and the BatleXP G350, a port that is an FNA game (Celeste, TMNT: Shredder's Revenge and others made with FNA) can draw with Vulkan in place of OpenGL. **X** on the port opens its details, and the **Graphics** row there says **OpenGL** or **Vulkan**; left, right or A changes it, for the port's next start, and the handheld keeps it for that port. Celeste starts with Vulkan on the GKD Pixel 2, where it was faster (its title screen at 38 frames a second, 28 with OpenGL), and with OpenGL on the others: on the R36S OpenGL was the faster one (44 frames a second, 30 with Vulkan). Every other port starts with OpenGL until you change the row. Vulkan is not faster in every game (TMNT: Shredder's Revenge gains nothing from it) and it takes more memory, about 100 to 170 MB in these two; a port that is slower or draws wrong with it goes back to OpenGL on the same row. A start with Vulkan that shows no picture is put back to OpenGL by ZyperOS itself. A port that closes before its first picture starts once more at once, with OpenGL, so you still land in the game; one you had to leave on a black screen starts with OpenGL the next time. Back on the shelf, a pop-up says so ("Starts with OpenGL now"), and the row says OpenGL. A port that is no FNA game has no Graphics row: it draws with OpenGL itself. A port with save states has none either, and always draws with OpenGL, so that a state always comes back.
+**Graphics.** Press **X** on any port to open its details. **Default** means the port uses its own graphics settings. The cursor skips this row when you cannot change it. This applies to ports with save states, ports without a compatible FNA3D library and handhelds without ZyperOS's FNA3D. You see the same row for a port on the second card or in Favorites or Search.
+
+**Vulkan.** From 1.1.3, some FNA games can use **OpenGL** or **Vulkan** on the GKD Pixel 2, the R36S family and the BatleXP G350. Examples include Celeste and TMNT: Shredder's Revenge. Press **Left**, **Right** or **A** on **Graphics** to change the renderer for the next start. The handheld remembers your choice for that port.
+
+Celeste starts with Vulkan on the GKD Pixel 2. Its title screen ran at 38 frames per second with Vulkan and 28 with OpenGL. On the R36S, OpenGL was faster at 44 frames per second, compared with 30 for Vulkan. Other games with this choice start with OpenGL unless you change it. Vulkan gave no speed increase in TMNT: Shredder's Revenge. It used about 100 to 170 MB more memory in these two games.
+
+If Vulkan shows no picture, ZyperOS switches the port back to OpenGL. If the port closes before its first picture, ZyperOS starts it again immediately with OpenGL. If you leave a black screen, the port uses OpenGL the next time. A message on the shelf says "Starts with OpenGL now". The **Graphics** row also shows **OpenGL**.
 
 **OpenGL.** A port draws with OpenGL ES or with desktop OpenGL, whichever it was made for. From 1.1.2, on the GKD Pixel 2, the R36S (and the handhelds on its card) and the BatleXP G350, a port that asks for desktop OpenGL gets it from the handheld's GPU, as on other systems for these handhelds; before, it got OpenGL ES in its place, and a port that draws with desktop OpenGL could not start. The TrimUI Brick, the TrimUI Smart Pro and the TrimUI Smart Pro S have their GPU maker's closed driver, which has OpenGL ES alone: there, a port that needs desktop OpenGL starts only when it brings its own (many PortMaster ports bring gl4es, which draws desktop OpenGL with OpenGL ES).
 
@@ -2692,7 +2720,7 @@ Apps are programs and games made for ZyperOS itself, each one file, each in a bo
 
 - Each app shows its icon, its name, and under the name what it is ("Puzzle game"), and how long you have played it. **START** steps the shelf between Covers, Grid and List, as on any shelf.
 - **A** opens it. It starts as a port does: ZyperOS steps aside, **MENU** pauses it under the in-game menu with **Continue**, **Quit** and its **All Controls**, and when you quit you are back on the shelf, on the same app. It is on Recents, and its time counts in Play Time.
-- **X** opens its **Details**: its version, its size on the card, who made it, what it asks for beyond its own folder with the maker's reason for each (rumble, the LEDs, the internet, a folder of the card), its license, **Favorite** and **Remove App**. Where the system has the store, an app from it has **Store Page** there in place of those facts, which its page lists (below).
+- **X** opens its **Details**: its version, its size on the card, who made it, what it asks for beyond its own folder with the maker's reason for each (rumble, the LEDs, the internet, a folder of the card), its license, **Favorite** (**Y** too, from any row) and **Remove App**. Where the system has the store, an app from it has **Store Page** there in place of those facts, which its page lists (below).
 - **Remove App** asks first. It takes the app and its saves off the card. A folder of your own files that the app used, such as `Books`, stays. **MENU > System > Storage** has Apps as a row, with each app's size, and **A** on an app there removes it the same way.
 - Under a name, **Broken** means the app's files on the card cannot be read: remove it and put it on again. **Stopped** means ZyperOS's catalog stopped that version, and it does not start; your saves stay. Where the system has the store, **A** on a stopped app says why and offers **Update** when the store has a safe version.
 
@@ -2700,16 +2728,16 @@ Apps are programs and games made for ZyperOS itself, each one file, each in a bo
 
 **The store** is the shelf's first entry, **Get Apps**, on a system that has it: one catalog of open-source apps, each built from its source and checked before it is listed.
 
-- **L1/R1** turn its four tabs: **Games**, **Apps**, **Tools**, and **Installed**, which lists what is on the card. Up and Down move through the list, and the app under the cursor is beside it: a picture of it, its name, what it is and who made it, one line about it, and its size. An app your handheld cannot run (one that needs a stick, on a handheld with none) is not listed.
-- **A** opens an app's page. Its one button is **A**: **Install** puts it on the card, a ring shows the download, and then it says **Open**. Left/Right step through its pictures, and Down reads on: what it is, what is new, what it asks for with the maker's reason for each, who made it, its license and its source. **X** on an app that is on the card, here and in the list, opens its **Details**: **Favorite**, **Open** while an update waits, and **Remove App**.
+- **L1/R1** turn its four tabs: **Games**, **Apps**, **Tools**, and **Installed**, which lists what is on the card. It opens on the first of them that has something. Up and Down move through the list, and the app under the cursor is beside it: a picture of it, its name, what it is and who made it, one line about it, and its size. An app your handheld cannot run (one that needs a stick, on a handheld with none) is not listed.
+- **A** opens an app's page. Its one button is **A**: **Install** puts it on the card, a ring shows the download, and then it says **Open**. Left/Right step through its pictures, and Down reads on: what it is, what is new, what it asks for with the maker's reason for each, who made it, its license and its source. **X** on an app that is on the card, here and in the list, opens its **Details**: **Favorite** (**Y** too), **Open** while an update waits, and **Remove App**.
 - **An app that asks for something** (rumble, the LEDs, the internet, a folder of the card) lists it before it installs, and waits for your **Install**. An app that asks for nothing installs at once.
 - **Updates install by themselves** while the handheld is on Wi-Fi, never during a game and never over a phone's mobile data. An update that asks for more than the version you have waits: its page says **Update**, and it asks first. **Not Now** keeps the version you have.
-- **With no internet** the store shows the list it last had, and a download that was cut short says **Paused** and goes on by itself when the internet is back. With no list yet it says how to connect. When the catalog itself has no list yet, the store says **Nothing here yet**, and **A** asks again.
+- **With no internet** the store shows the list it last had, and a download that was cut short says **Paused** and goes on by itself when the internet is back. With no list yet it says how to connect, and gets the list by itself when the internet comes. When the catalog itself has no list yet, the store says **Nothing here yet**, and **A** asks again.
 - **A stopped app** has its reason on its page, and **Update** gets the version that is safe.
 
 ## Files and Books
 
-Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on a handheld that starts apps, and none does yet (see that section). Neither asks for the internet.
+Two apps made by ZyperOS, from **Get Apps** on the [Apps](#apps) shelf. They run on a handheld that starts apps (see that section). Neither asks for the internet.
 
 ### Files
 
@@ -2763,6 +2791,9 @@ phone or on a computer, with nothing to install.
 Fetch, a game for two, tells you as it starts: **Player 2** over **A friend
 can play**, beside the key that opens the menu. It says so twice at most, and
 no more once you have opened **Player 2**.
+
+When player 2 joins while the page is open, the menu closes and the game goes
+on by itself, for a phone, another handheld or a controller.
 
 ### Same Buttons
 
@@ -3250,8 +3281,21 @@ in **MENU > Display > Share Screen**, or from its tile in
 
 **To watch.** Point a phone's camera at the code on the handheld's screen:
 the page opens and shows the handheld. On a computer, type the **Address**
-into a browser, then the four digits of the **Code**. Tap **Sound** on the
-page to hear it. Up to four screens can watch at once.
+into a browser, `zyperos.local`, then the four digits of the **Code**. With
+two handhelds on one Wi-Fi the second one is `zyperos-2.local`: type what its
+screen shows. While File Transfer or Player 2 is on, the address ends in
+`:81`. The browser then goes on to a number, and that is right. Some
+Android phones do not open a name that ends in `.local`; the code they scan
+has the number. Tap **Sound** on the page to hear it. Up to four screens can watch at once.
+
+**With no Wi-Fi around.** Choose **Hotspot** as the way: the handheld makes its
+own network, as for [Wi-Fi File Transfer](#wi-fi-file-transfer-with-no-network),
+and shows a code, the network's name, its password and the PIN. Point the phone's
+camera at the code and join the network. The page opens by itself, in the phone's
+sign-in sheet: type the PIN. The sheet is a small browser. If it shows no
+picture, do what the line at the top of the page says, and open `zyperos.local`
+in Safari or Chrome. A computer joins by the name and the password, and then opens
+the address.
 
 **On a TV.** On a TV with Google Cast, or one with a Chromecast in its HDMI
 port, choose the TV in the list that Share Screen opens. The TV must be on, and on
@@ -3509,13 +3553,13 @@ included.
 
 **The menu music and the button sounds play on the headset too**, on the
 shelf and in the menus, at the headset's volume like everything else, and the
-FN switch on Mute silences them there as well. On builds with **Music in
-Games**, the player, games and menus share one connection. Changing the
-speed of a game leaves music and menu sounds at their own speed.
+FN switch on Mute silences them there as well. MP4, games and menus share one
+connection, so you hear them all, and a game that runs fast leaves the music
+and the menu sounds at their own speed.
 
-**PortMaster and its ports play on the headset too**, from their start: connect
-it before you open one, as a headset that connects while a port runs is used from
-the next start. Your own PICO-8 stays on the speaker, as MP4 can play over it.
+**Ports and standalone PICO-8** use the same output as MP4 when they use
+the default ALSA device. A port that selects its own sound device can bypass
+the mixer.
 
 **The volume keys control the whole mix.** When the Bluetooth connection
 reports absolute volume, the keys set the headset's volume and its buttons
@@ -3557,6 +3601,19 @@ adapter, and not on the others yet.
 The speaker and headphones each keep their own preset, `Off`, `Bass`, `Voice`, `Treble` or `Custom`, so the bass you like on headphones does not make the small speaker strain. The page shows the one in use now (**Speaker** or **Headphones**, which covers the jack, a USB-C adapter and a Bluetooth headset). **A** on it opens the presets, each with a picture of its curve, and you hear the one under the cursor before you choose it. Under it are five bands, `120 Hz`, `250 Hz`, `1 kHz`, `4 kHz` and `7 kHz`, each from -6 to +6 dB: change one and the preset becomes `Custom`, starting from the curve you had. `Off` on a new card, and `Off` is no filter at all, so nothing changes until you choose a preset.
 
 While the page is open, MP4 keeps only a little sound waiting, so a step is heard in under a tenth of a second, and each gain moves over 20 ms, so a step never clicks. A boost that takes a loud song past full scale is bent gently rather than cut. Ports get the equalizer on a system that has its plugin; a port that plays straight to the hardware keeps its own sound.
+
+## Improved Speaker
+
+**MENU > Sound > Improved Speaker**, under Equalizer, makes the handheld's own speaker sound fuller and clearer. A handheld's speaker is tiny: it plays no bass, rings in the low mids and is dull at the top. A tuning made for that one speaker takes away what it cannot play, evens out what it can, and holds the level steady so nothing clips.
+
+It is `Off` until you turn it on, on a new card and after an update, because it changes how loud the speaker is. Left, Right or **A** turns it on and off, and you hear the change at once, so it is easy to compare.
+
+- **Only the speaker.** Headphones on the jack, a USB-C adapter and a Bluetooth headset are never changed, whatever the row says.
+- **Only where a tuning was made.** A handheld with no tuning for its speaker has no row. The TrimUI Smart Pro and the Anbernic RG35XX SP have one.
+- **With the Equalizer, not in place of it.** Your Equalizer preset is applied first and the speaker's tuning after it.
+- **What it covers:** games, ports and standalone emulators, the music and videos in MP4, and the menu music. Not the interface's own sounds, not apps, and not a port that opens the sound chip by itself.
+
+A tuning is a small text file, and making one for another handheld is described in [speaker tuning](speaker-tuning.md).
 
 ## MP4
 
@@ -3841,8 +3898,9 @@ account, by each song's title and artist, and saves what it finds beside the
 song as a `.lrc` file, with a time for each line where LRCLIB has them. So
 the words are on the card from then on, with no Wi-Fi, and a computer's
 player reads the same files. B stops it; what it saved stays. A song it
-found nothing for is not asked about again for a month. It asks about a
-little over two songs a second, so a large library takes a few minutes.
+found nothing for is not asked about again for a month. It asks about 80
+songs a minute at the most, to stay under what LRCLIB allows, so a large
+library takes a while.
 
 **Search**, in the Library, finds a song by its title, its artist or its
 album: type a few letters and press START. The songs it finds are a list
@@ -3855,31 +3913,20 @@ Now Playing, where A turns it. Its row shows the minutes left. The music is
 paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
 
-**MENU > Sound > Music in Games** defaults to **Music Only**. MP4 quiets
-the game when the music starts. Pause the music or let the album end to
-hear the game again. Choose **Mix** to hear both sources.
+**Game Volume** sets the game level while MP4 plays music.
+Press **MENU** in a game. Press **SELECT** to open Quick Settings.
+The Volume row shows **Game Volume** beside the master volume.
+Use **Left** and **Right** to adjust the game level.
+The initial setting is **Off**. ZyperOS saves the setting for all games.
+**VOL+** and **VOL-** change the master volume.
+Pause the music to hear the game at its normal level.
+Press **Y** in Quick Settings to pause or resume the music.
+Press **A** on the song to open MP4.
 
-Choose **Off** to hear just the game. MP4 pauses when the game starts,
-including while you use the in-game menu. When you quit the game or switch
-away from **Off**, the song picks up where it paused. A song you paused
-yourself stays paused.
-
-**Off** shows only **Game Volume**. **Music Only** shows only **Music Volume**.
-**Mix** shows both. Switching modes keeps both saved levels. Each starts at
-100% and changes in 10% steps. Menu music keeps its own setting.
-
-The same settings are on **Sound** at Home, in a console’s game list and
-in a paused Diatom game. Press **MENU**, then **L1** or **R1** to reach
-**Sound**. From the **Game** tab, press **L1** once. Use **Left/Right**
-to change a row or **A** to pick a mode or percentage from the list.
-The settings carry across games. **VOL+** and **VOL−** adjust the master
-volume without changing the balance.
-
-In the in-game menu press **SELECT** for Quick Settings, then **A** to
-open MP4 or **Y** to pause or play. **Rewind and Speed >
-Sound > Off** silences just the game while it runs fast or slow. The shared mix applies
-to games run by Diatom. Standalone programs such as PICO-8 keep their
-own audio rules. Older builds without these rows use Music Only.
+This setting also applies to FreeJ2ME, standalone PICO-8 and ports that use
+the default ALSA output on a system with the shared mixer.
+Apps use a separate audio path. A port that opens a hardware device directly
+can bypass Game Volume, the equalizer and boost.
 
 A book's files and a series' episodes are a list over their shelf, with what
 is playing under a rule at the foot. A on one plays from there and opens Now
@@ -3954,7 +4001,7 @@ written beside the battery.
 The games page uses a horizontal cover row. The focused cover is larger than its
 neighbors. Its full scraped title, play time and achievement count appear below.
 A resumes an available saved game or starts it otherwise. Y starts it
-from the start; X opens its details, where Favorite is a row. A game without a cover keeps a readable text fallback.
+from the start; X opens its details, where Y makes it a favorite. A game without a cover keeps a readable text fallback.
 
 **Change Cover**, for a game you took screenshots of, opens them beside the
 cover the shelf shows now. Left and right move along them, the newest first,
@@ -4265,7 +4312,7 @@ A game whose battery save you put in or changed after you left it starts from th
 
 ### Sending the logs
 
-Open **MENU > Connections > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), open its address in a browser, and click **Download logs** under the folders (behind the ⋯ on a phone). You get one `.tar.gz` file holding the last ten boots' logs, on the Pixel 2 the USB port's last 50 plugs (`usb.log`: what was plugged in, what the handheld asked and did, and how long it stayed) and the Wi-Fi adapter's joins and drops, each drop with the reason the network or the adapter gave and the last signal seen (`wifi.log`), on a handheld that runs ports the logs of the ten ports that ran last and PortMaster's own (`ports/<port>/log.txt`: what each printed the last time it started, such as a library or runtime it could not find, the last 256 KB of a long one, with the time it was written, and beside it the log a port's first-time setup wrote, such as `repack.log`, `patchlog.txt` or, when it failed, `patchlog_error.txt`, its last 64 KB), Sync's own log when Sync has run (`syncthing.log`: why it stopped, if it did, its last 256 KB), on the Brick, the Brick Pro, the Smart Pro and the Smart Pro S the battery's level and voltage at each start, at each jump of the level, as each game starts and ends and at each power-off, with the power chip's own word on it (`battery.log`, which shows whether the battery really runs down while the handheld is off), on the Pixel 2, the R36S, the G350 and the RG35XX SP the record the first start keeps on the card's boot partition (`zyperos-setup.txt`: the memory's type, the card, and each message from the system as the copy ran), and a short summary of the device, ready to send to whoever is helping you. Wi-Fi network, headset, account and Sync device names are masked in it, and so are Sync's device IDs and network addresses and the serial numbers of the handheld's chip and of USB devices, and the logs on the card are left as they are. The logs themselves are on the card, in `.userdata/brick/logs/` on the Brick and `.userdata/pixel2/logs/` on the Pixel 2.
+Open **MENU > Connections > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), open its address in a browser, and click **Download logs** under the folders (behind the ⋯ on a phone). You get one `.tar.gz` file holding the last ten boots' logs, on the Pixel 2 the USB port's last 50 plugs (`usb.log`: what was plugged in, what the handheld asked and did, and how long it stayed) and the Wi-Fi adapter's joins and drops, each drop with the reason the network or the adapter gave and the last signal seen (`wifi.log`), on a handheld that runs ports the logs of the ten ports that ran last and PortMaster's own (`ports/<port>/log.txt`: what each printed the last time it started, such as a library or runtime it could not find, the last 256 KB of a long one, with the time it was written, and beside it the log a port's first-time setup wrote, such as `repack.log`, `patchlog.txt` or, when it failed, `patchlog_error.txt`, its last 64 KB), Sync's own log when Sync has run (`syncthing.log`: why it stopped, if it did, its last 256 KB), on the Brick, the Brick Pro, the Smart Pro, the Smart Pro S and the RG35XX SP the battery's level and voltage at each start, at each jump of the level, as each game starts and ends and at each power-off (`battery.log`, which shows whether the battery really runs down while the handheld is off), with the power chip's own word on it on the Brick, the Brick Pro and the Smart Pro, and on the Smart Pro S and the RG35XX SP, in the same file, the battery's current and the processor's temperature, with a line every ten minutes on the charger (on the Smart Pro S also the temperature of the battery, the power chip and the GPU, the fan's step, and the charger's voltage and current limit), on the Pixel 2, the R36S, the G350 and the RG35XX SP the record the first start keeps on the card's boot partition (`zyperos-setup.txt`: the memory's type, the card, and each message from the system as the copy ran), and a short summary of the device, ready to send to whoever is helping you. Logs that **Report a Bug** saved on the card and no report has taken yet are in it too, in a folder named for when they were saved; when the two are more than the Board takes in one file (10 MB), the saved ones stay on the card and the file's name ends in `-without-saved`. Wi-Fi network, headset, account and Sync device names are masked in it, and so are Sync's device IDs and network addresses and the serial numbers of the handheld's chip and of USB devices, and the logs on the card are left as they are. The logs themselves are on the card, in `.userdata/brick/logs/` on the Brick and `.userdata/pixel2/logs/` on the Pixel 2.
 
 ### A start that takes too long, or a restart
 
@@ -4358,7 +4405,7 @@ The GKD Pixel 2 has several operating systems to choose from. This is ZyperOS be
   </tr>
   <tr>
     <td align="center"><img src="../res/readme/mp4.png" width="240" alt="MP4's shelf of an album, a film and a book, each marked with what it is"><br><sub>Your albums, books and films, in MP4</sub></td>
-    <td align="center"><img src="../res/readme/info.png" width="240" alt="Metal Gear Solid's details: Synopsis, Year, Genre, Achievements, Favorite, Cover and Video"><br><sub>A game's details, one button away</sub></td>
+    <td align="center"><img src="../res/readme/info.png" width="240" alt="Metal Gear Solid's details: Synopsis, Year, Genre, File, Achievements and Favorite, and Y Favorite at the foot"><br><sub>A game's details, one button away</sub></td>
     <td align="center"><img src="../res/readme/menu.png" width="240" alt="The ZyperOS menu on its Games tab, About and Display beside it"><br><sub>The device's settings in six tabs</sub></td>
   </tr>
   <tr>
@@ -4373,7 +4420,7 @@ The GKD Pixel 2 has several operating systems to choose from. This is ZyperOS be
   </tr>
   <tr>
     <td align="center"><img src="../res/readme/es-shelf.png" width="240" alt="The PlayStation shelf read from Knulli's psx folder: Metal Gear Solid's box between Crash Bandicoot and Spyro the Dragon, each with a play mark for its video"><br><sub>Your EmulationStation art, as it is</sub></td>
-    <td align="center"><img src="../res/readme/info-rename.png" width="240" alt="Metal Gear Solid's details: Genre, Achievements, Favorite, Cover and Video, Rename (chosen) and Delete Game"><br><sub>Rename a game on the handheld</sub></td>
+    <td align="center"><img src="../res/readme/info-rename.png" width="240" alt="Metal Gear Solid's details: File, Achievements, Favorite, Add to Collection, Cover and Video and Rename (chosen), and Y Favorite at the foot"><br><sub>Rename a game on the handheld</sub></td>
     <td align="center"><img src="../res/readme/rename.png" width="240" alt="The keyboard titled Rename, holding Metal Gear Solid (USA)"><br><sub>The new name, on the keyboard</sub></td>
   </tr>
 </table>

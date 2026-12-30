@@ -25,6 +25,7 @@ typedef struct {
 	int         poll_ms;    /* ...and how often it looks again */
 	int         tail_ms;    /* SDL: a drain's wait for the device's own buffer */
 
+	unsigned long dry;      /* ALSA: how often a write found it run dry, since the start */
 	unsigned long held;     /* frames the device holds ahead of what is heard, as opened */
 	void       *pcm;        /* ALSA's snd_pcm_t, NULL while closed */
 	uint32_t    dev;        /* SDL's device, 0 while closed */

@@ -993,6 +993,13 @@ def port_rumble(h):
 
 # The systems whose games it records, a field that comes with the recorder
 REC = [f for f in profile_fields() if f in ("rec_systems", "rec_measured")]
+# What `rec_measured` can say, REC_GAMES and REC_SCREEN, each its bit
+REC_BITS = {m.group(1): int(m.group(2)) for m in
+            re.finditer(r"^#define (REC_\w+)\s+(\d+)u$", (ROOT / "src/device/profile.h").read_text(), re.M)}
+
+
+def rec_measured(h, what):
+    return "rec_measured" not in REC or bool(h.v("rec_measured") & REC_BITS[what])
 
 
 def everywhere(h):
@@ -1004,7 +1011,12 @@ def by_wifi(h):
 
 
 def whole_screen(h):
-    return yes() if h.helper("DEV_HELPER_ZYCAP") else unhelped(h, "DEV_HELPER_ZYCAP", "whole-screen recorder")
+    if not h.helper("DEV_HELPER_ZYCAP"):
+        return unhelped(h, "DEV_HELPER_ZYCAP", "whole-screen recorder")
+    if not rec_measured(h, "REC_SCREEN"):
+        return no("it is in its image, and on in test versions alone: its profile's `rec_measured` has no `REC_SCREEN`, so "
+                  "nobody measured what it costs a game on it")
+    return yes()
 
 
 def recording(h):
@@ -1014,9 +1026,9 @@ def recording(h):
         return no("no recorder in this tree: the profile has no `rec_systems`")
     if not h.v("rec_systems"):
         return no("its profile has no `rec_systems`")
-    if "rec_measured" in REC and not h.v("rec_measured"):
-        return no("its list of systems is the test one, on in test versions alone: its profile's `rec_measured` is 0, so "
-                  "nobody measured a recording on it")
+    if not rec_measured(h, "REC_GAMES"):
+        return no("its list of systems is the test one, on in test versions alone: its profile's `rec_measured` has no "
+                  "`REC_GAMES`, so nobody measured a game's recording on it")
     return yes()
 
 
@@ -1090,6 +1102,16 @@ def boost(h):
         return partly(f"{cells} of {full} cells", h.why("boost_vol_cells", negative=False) or
                       f"its profile's `boost_vol_cells` is {cells}")
     return yes(f"{full} cells")
+
+
+def speaker_tune(h):
+    f = HERE / "res" / "speaker" / f"{h.id}.tune"
+    if not f.exists():
+        return no(f"no `{rel(f)}`")
+    unread = jack(h)
+    if unread.state == NO:
+        return partly("Headphones too", unread.how)
+    return yes()
 
 
 def equalizer(h):
@@ -1877,9 +1899,11 @@ ROWS = [
         everywhere, [],
         add="nothing", check="`make check-album`, `make check-album-walk`", since="1.1.3"),
     row("Display", "Recording the whole screen",
-        "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports",
+        "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports; and "
+        "`rec_measured` says that a game was measured on that handheld to keep its speed under it",
         whole_screen, ["DEV_HELPER_ZYCAP"],
-        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
+        add="`DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer, and `REC_SCREEN` in "
+            "`rec_measured` once it passed what `src/recsys.h` asks", check="`make check-zycap`, `make check-sysrec`", since="1.1.3"),
     row("Display", "Clock screensaver",
         "Yes on every handheld: shared code, with nothing of the hardware in it",
         everywhere, [],
@@ -1915,8 +1939,9 @@ ROWS = [
         "which systems rewind from the start. Not for a system whose cores draw with the GPU",
         everywhere, add="nothing. Diatom and the launcher's Rewind and Speed page provide it",
         check="`make -C diatom check-rewind`, `make check-hotkeys`", guide="in-a-game"),
-    row("Sound", "Music in Games",
-        "The launcher can mix MP4 and game audio when all three programs support the shared output",
+    row("Sound", "Game Volume",
+        "A song and a game at once: Quick Settings has the game's level under the song when the launcher, Diatom "
+        "and mp4d share one output",
         everywhere, add="nothing to the profile. Build the launcher, Diatom and mp4d together so `mk/payload.sh` includes `mix-v1`",
         check="`make check-pcmmix` on Linux, `make check-audioout`", guide="mp4"),
     row("Sound", "Speakers",
@@ -1936,6 +1961,12 @@ ROWS = [
         boost, ["boost_vol_cells"],
         add="`boost_vol_cells` where its speaker takes fewer cells than the rest",
         check="`make check-boost`", guide="past-the-top-the-boost"),
+    row("Sound", "Improved Speaker",
+        "Yes where a tuning was made for its speaker (`res/speaker/<id>.tune`); Partly where its jack is not read, so "
+        "headphones get the speaker's tuning too",
+        speaker_tune,
+        add="its tuning, made by ear or by measure on a unit ([speaker tuning](speaker-tuning.md))",
+        check="`make check-eqtune`", guide="improved-speaker", since="1.1.3"),
     row("Sound", "Equalizer over ports",
         "Yes where its image carries zyperos-eq",
         equalizer, ["pkg:ZYPEROS_EQ"],
@@ -2310,6 +2341,7 @@ FACTS = {
     "usb_port.host_demand": "the port's policy (src/usbport.h)",
     "usb_port.udc_peer": "the port's policy (src/usbport.h)",
     "usb_port.cable_hint": "a line File Transfer says about which cable",
+    "usb_port.no_charge": "a port that is not for charging (src/device/profile.h): which word the cable has",
     "coreopts": "core options measured on it, given under the player's own",
     "HAS_PORT_STILL": "how a port's loading screen is held",
     "HAS_PORT_TURN": "how a port's picture is turned onto its panel",
@@ -2883,7 +2915,7 @@ SITE = {
     "Shows and films in MP4": None,
     "Fast Forward Sound": None,
     "Rewind and Slow Motion": None,
-    "Music in Games": None,
+    "Game Volume": None,
     "Search page and All Games": None,
     "Free games on a new card": None,
     "Beehive packs": None,
@@ -2902,6 +2934,7 @@ SITE = {
     "Speakers": ("Speakers", True),
     "Headphones noticed when they go in": ("Headphones noticed when they go in", False),
     "Volume boost": ("Volume boost", False),
+    "Improved Speaker": None,
     "Equalizer over ports": ("Equalizer over ports", False),
     "Charge Limit": ("Charge Limit", False),
     "A full battery turns it off": ("Turns off when the battery is full", False),

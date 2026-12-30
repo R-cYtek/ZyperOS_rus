@@ -24,6 +24,11 @@ from pathlib import Path
 
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # $(PYIMG) -I leaves it out
+import scratch  # noqa: E402
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('chords', ROOT / 'tools/tour-chords-check.py')
 desk = importlib.util.module_from_spec(spec)

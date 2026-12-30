@@ -48,6 +48,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from handhelds import ids  # noqa: E402
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 BINARY = ROOT / 'build-native/zyperos'
 DIATOM = ROOT / 'diatom/build/desktop/diatom'
 STUB = ROOT / 'diatom/build/desktop/stubcore.so'
@@ -490,7 +494,7 @@ def main():
         print('check-loadstate: skipped, no build-native/zyperos or Diatom\'s desktop build and stub')
         return 0
     desk = desk_module()
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-loadstate-'))
+    tmp = Path(scratch.folder('zyperos-loadstate-'))
     try:
         for device in ids():   # every handheld in config/handhelds
             (tmp / device).mkdir()

@@ -45,9 +45,12 @@ static bool talk;
 static char which;
 static struct regmap *get_reg_base(struct rockchip_usb2phy *r) { return r->grf; }
 static void *dev_get_drvdata(struct device *d) { return d->drv; }
+static struct rockchip_usb2phy rphy;
+static int blink;	/* B-valid reads as gone at this read of it with an answer found, once */
 static bool property_enabled(struct regmap *b, const struct usb2phy_reg *r)
 {
 	(void)b;
+	if (r->r == R_BVALID && blink && rphy.chg_state == USB_CHG_STATE_DETECTED && !--blink) return false;
 	return r->r == R_BVALID ? port.vbus : r->r == R_DP ? port.dp : r->r == R_CP ? port.cp : r->r == R_DCP ? port.dcp : false;
 }
 static int property_enable(struct regmap *b, const struct usb2phy_reg *r, bool en) { (void)b; (void)r; (void)en; return 0; }
@@ -119,7 +122,7 @@ int main(int argc, char **argv)
 	int c = argc > 1 ? argv[1][0] - 'a' : -1;
 	if (c < 0) {
 		int n = 0; char cmd[600];
-		for (int i = 0; i < 10; i++) { snprintf(cmd, sizeof cmd, "%s %c", argv[0], 'a' + i); if (system(cmd)) n++; }
+		for (int i = 0; i < 11; i++) { snprintf(cmd, sizeof cmd, "%s %c", argv[0], 'a' + i); if (system(cmd)) n++; }
 		printf(n ? "charger check: %d cases RED\n" : "charger check: all green\n", n);
 		return n ? 1 : 0;
 	}
@@ -150,6 +153,9 @@ int main(int argc, char **argv)
 		ed.st[EXTCON_USB_HOST] = 1; cable(false, false, false, false); run(5000); is("the PHY is on", !rp.suspended && rp.state == OTG_STATE_A_HOST); break;
 	case 9: puts("no cable, a gadget or a host turns the PHY on, the state machine looks again"); start(false, false, false, false); run(5000);
 		rp.suspended = false; cable(false, false, false, false); run(5000); is("the PHY stays on, as its user left it", !rp.suspended); break;
+	case 10: puts("a computer at the start, the power read as gone once as its answer is taken"); unsetenv("TRACE"); start(true, true, false, false);
+		blink = 2; run(3000); is("the moment came, and nothing is said yet", !blink && !ST(SDP)); run(5000);
+		is("looked at again: SDP and USB are said, with no replug", ST(SDP) && ed.st[EXTCON_USB]); is("the PHY never went off", !rp.suspended && !offs); break;
 	}
 	return bad ? 1 : 0;
 }

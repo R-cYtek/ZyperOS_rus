@@ -18,7 +18,14 @@
  * temporary name and a rename, so the launcher can never load half of one.
  *
  * A video that carries no picture gets one of its own frames instead, as a
- * JPEG: MP4's poster for its card (cover.c's poster says which frame).
+ * JPEG: MP4's poster for its card (cover.c's poster says which frame). Its
+ * turn is the player's (turn.h), and its height after the turn is at most
+ * 480 pixels.
+ *
+ * A cover made before the turn was read stays as it is: a made frame, carried
+ * art and a picture the player chose have one name, .media/<name>.jpg, and
+ * nothing says which made it, so a new one could replace a chosen picture.
+ * It is made again once its owner removes the file.
  *
  * 1 written, 0 the file carries no picture, -1 the file could not be read or
  * the picture could not be written. */

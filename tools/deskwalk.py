@@ -14,14 +14,21 @@ runner busy with other checks the walk is slower, and says the same
 - A string that an earlier step may have drawn too is waited for with
   Walk.afresh() before the step and Walk.drawn_afresh() after it.
 - The ceiling (CEILING) is far beyond the slowest runner's answer, and is
-  reached only when the event never comes."""
+  reached only when the event never comes.
+- Every program that the script starts is ended with it, however it ends
+  (tools/scratch.py)."""
 import json
 import os
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 
+sys.path.insert(1, str(Path(__file__).resolve().parent))
+import scratch                  # noqa: E402  (beside this file, wherever it is loaded from)
+
+scratch.programs()
 CEILING = 30
 
 

@@ -7,14 +7,13 @@
 The host launcher, as each handheld, measures its tiles in each of the ten
 languages with the fonts it draws with (--quick-fit: the tile's name on one
 line and on two, the longest word its state can say, whether a switch or a
-meter stands beside it) and places them on that handheld's canvas. Four cards
-a language: the tiles the handheld has at home, as a new card has them
-("own") and with the two tiles that only fill a row placed for sure
-("filled"); its tiles over a game ("game"); and every tile of the build
+meter stands beside it) and places them on that handheld's canvas. Six cards
+a language: the tiles the handheld has at home ("own"), and those with no
+Wi-Fi ("no-wifi"); its tiles over a game ("game"); every tile of the build
 ("build"), for a part that is put in later; and with a computer on the cable,
 which has USB Cable in File Transfer's place ("cable", "cable-build"). This fails on a language or a card
 missing, on a card that breaks a rule of the layout (a name cut, a state's
-word cut, a hole), on a tile left out of a card that places all, on a switch
+word cut, a hole), on a tile that is there and has no place, on a switch
 whose state's word has no room under its name in a wide place (it would never
 be said), and on a state's line longer than every word its tile lists.
 
@@ -40,7 +39,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from handhelds import ids  # noqa: E402
 DEVICES = tuple(ids())
 LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko", "ru")
-CARDS = ("own", "filled", "game", "build", "cable", "cable-build")
+CARDS = ("own", "no-wifi", "game", "build", "cable", "cable-build")
 PLAN = re.compile(r"quick-fit: (\S+) card=(\S+) plan tiles=(\d+) placed=(\d+) pages=(\d+) ok=(\d) fault=(.*)")
 TILE = re.compile(r"quick-fit: (\S+) card=(\S+) tile (\S+) form=(\S+) w=(\d+) name=(\d+) two=(\d+) say=(\d+) "
                   r"gauge=(\d) lost=(\d) unlisted=(\d)")
@@ -54,6 +53,9 @@ def lay(device, tmp, red=False):
     cmd = [str(ROOT / "build-native/zyperos"), "--shot", str(Path(tmp) / "s.png"), "--lang", "en",
            "--screen", "systems", "--status", "10:08 24h wifi=off batt=82", "--device", device,
            "--screen-share", "where",   # its helper is not on this machine: the tile is there as in an image
+           "--recording", "off",         # nor does it record
+           "--mesh", "value-off",       # signed in, as a handheld may be
+           "--share", "value-waiting",  # a radio, as Share Games sees it: this machine has none of its own
            "--quick-fit-red" if red else "--quick-fit"]
     r = subprocess.run(cmd, cwd=ROOT, env=R.env_for(card), text=True, errors="replace",
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
@@ -114,11 +116,23 @@ def main():
                     if len(mine) != p["placed"]:
                         fails.append("%s %s %s: %d tiles said, %d placed" % (device, code, every, len(mine),
                                                                            p["placed"]))
-                    if every not in ("own", "cable") and p["placed"] != p["tiles"]:
+                    if p["placed"] != p["tiles"]:
                         fails.append("%s %s %s: %d of %d tiles placed" % (device, code, every, p["placed"],
                                                                          p["tiles"]))
                     if "share-screen" not in mine:
                         fails.append("%s %s %s: no Share Screen tile" % (device, code, every))
+                    if ("share-games" in mine) == (every == "game"):
+                        fails.append("%s %s %s: Share Games' tile is %s" % (
+                            device, code, every, "over a game" if every == "game" else "not there"))
+                    if "record" not in mine:
+                        fails.append("%s %s %s: no Record Screen tile" % (device, code, every))
+                    if ("network" in mine) == (every == "game"):
+                        fails.append("%s %s %s: Private Network's tile is %s" % (
+                            device, code, every, "over a game" if every == "game" else "not there"))
+                    # the game is a PlayStation one, which a second player can join
+                    if ("player-2" in mine) != (every in ("game", "build", "cable-build")):
+                        fails.append("%s %s %s: Player 2's tile is %s" % (
+                            device, code, every, "there" if "player-2" in mine else "not there"))
                     for n, v in sorted(mine.items()):
                         if v["lost"]:
                             fails.append("%s %s %s: %s's state word (%d units) has no room under its name in a "
@@ -127,14 +141,14 @@ def main():
                         if v["unlisted"]:
                             fails.append("%s %s %s: %s says a line that its tile does not list (`says`)"
                                          % (device, code, every, n))
-                if (code, "filled") not in plans:
+                if (code, "own") not in plans:
                     continue
-                mine = tiles.get((code, "filled"), {})
+                mine = tiles.get((code, "own"), {})
                 least = min((v["w"] for v in mine.values() if v["form"] == "small"), default=0)
                 moved = sorted(n for n, v in mine.items()
                                if least and v["form"] in ("small", "wide") and v["w"] > least
                                and (v["name"] > least - 40 or (not v["gauge"] and v["say"] > least - 108)))
-                print("    %-7s %d pages; %s" % (code, plans[(code, "filled")]["pages"], ", ".join(moved) or "none"))
+                print("    %-7s %d pages; %s" % (code, plans[(code, "own")]["pages"], ", ".join(moved) or "none"))
     for f in fails:
         print("FAIL " + f)
     if not fails:

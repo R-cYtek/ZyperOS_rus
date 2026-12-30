@@ -172,10 +172,24 @@ code() { grep -v '^[[:space:]]*/\{0,1\}\*' tools/zyapp.c; } # its lines but for 
 	[ "$(code | grep -c '/pids\.max' | tr -d ' ')" = 1 ] && grep -q 'snprintf(path, sizeof path, "%s/pids.max", group);' tools/zyapp.c &&
 	ok "the pids controller alone is handed on, by the root and by the parent, and the one limit set is the run's group's: no other controller named, no setting on the root group" ||
 	bad "tools/zyapp.c hands on something other than +pids from the root and the parent, or a pids.max is set elsewhere than on a run's group"
+# The splash handoff sets a variable on the launcher command. Count the
+# command itself, in either image, and require one earlier mount call.
+groups_before_launch() {
+	awk '
+		/^	groups_mount$/ { mounts++; mount_line = NR }
+		/^		(SPLASH_STILL_SYNC=1[[:blank:]]+)?sh "\$LAUNCH" < \/dev\/null([[:blank:]]|$)/ { launches++; launch_line = NR }
+		END { exit !(mounts == 1 && launches == 1 && mount_line < launch_line) }
+	'
+}
+for start in 'sh "$LAUNCH" < /dev/null' 'SPLASH_STILL_SYNC=1 sh "$LAUNCH" < /dev/null'; do
+	printf '\tgroups_mount\n\t\t%s\n' "$start" | groups_before_launch || bad "missed the launch after groups_mount: $start"
+	if printf '\t\t%s\n\tgroups_mount\n' "$start" | groups_before_launch; then
+		bad "accepted the launch before groups_mount: $start"
+	fi
+done
 ! grep -q 'cgroup2"' tools/zyapp.c tools/zyrun.c src/zyrun.c && ! grep -q 'mount -t cgroup\|umount.*cgroup' sd/zyperos/launch.sh sd/*/device.sh &&
 	[ "$(grep -c 'mount -t cgroup2 ' "$INIT" | tr -d ' ')" = 1 ] && ! grep -q 'umount.*cgroup\|-t cgroup ' "$INIT" &&
-	n1=$(grep -n '^	groups_mount$' "$INIT" | cut -d: -f1) && n2=$(grep -n '^		sh "\$LAUNCH" < /dev/null' "$INIT" | cut -d: -f1) &&
-	[ -n "$n1" ] && [ -n "$n2" ] && [ "$n1" -lt "$n2" ] && [ "$(grep -c '^	groups_mount$' "$INIT" | tr -d ' ')" = 1 ] &&
+	groups_before_launch < "$INIT" &&
 	grep -q "mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 $(sed -n 's/^#define ZYRUN_TASKS_MOUNT  *"\(.*\)"$/\1/p' src/zyrun.h) " "$INIT" &&
 	ok "cgroup2 is mounted in one place, once, by the system's start before launch.sh (plastron's zyperos.init), where src/zyrun.h says; zyapp, zyrun and launch.sh mount none, and nothing unmounts it" ||
 	bad "cgroup2 is not mounted once in zyperos.init's start before launch.sh at ZYRUN_TASKS_MOUNT, or something else mounts or unmounts it"
@@ -291,7 +305,7 @@ if [ -n "$runs" ]; then
 		# the folders it has in /media, into /data/ran
 		printf '%s\n' '#include <dirent.h>' '#include <stdio.h>' '#include <stdlib.h>' '#include <string.h>' \
 			'static const char *const V[] = { "ZY_ALLOWED", "ZY_FACTS", "ZY_THEME", "ZY_TONE", "ZY_ACCENT", "ZY_LANG",' \
-			'  "ZY_SOUNDS", "ZY_SOUND_LEVEL", "ZY_CLOCK", "ZY_RUMBLE_LEVEL", "ZY_BATTERY_ICON", "ZY_CACHE_DIR",' \
+			'  "ZY_SOUNDS", "ZY_SOUND_LEVEL", "ZY_CLOCK", "TZ", "ZY_RUMBLE_LEVEL", "ZY_BATTERY_ICON", "ZY_CACHE_DIR",' \
 			'  "ZY_PICKER", "ZY_PICKED", "LD_PRELOAD", "card2" };' \
 			'int main(void) { FILE *f = fopen("/data/ran", "w"); DIR *d = opendir("/media"); struct dirent *e;' \
 			'  char names[8][80]; int n = 0, i, j; if (!f) return 3;' \
@@ -510,14 +524,14 @@ no end" ] &&
 	# The launcher's file: each line inside its rule, and no other
 	printf '%s\n' 'ZY_FACTS /usr/share/zyperos/sdk/facts/r36s.txt' 'ZY_THEME dark' 'ZY_TONE deepblue' \
 		'ZY_ACCENT teal' 'ZY_LANG pt-BR' 'ZY_SOUNDS /mnt/SDCARD/ZyperOS/res/sounds/wood' 'ZY_SOUND_LEVEL 80' \
-		'ZY_CLOCK 12' 'ZY_RUMBLE_LEVEL 350' 'ZY_BATTERY_ICON bars' 'LD_PRELOAD /data/evil.so' \
+		'ZY_CLOCK 12' 'TZ America/Sao_Paulo' 'ZY_RUMBLE_LEVEL 350' 'ZY_BATTERY_ICON bars' 'LD_PRELOAD /data/evil.so' \
 		'ZY_ALLOWED internet rumble' 'card2 1A2B-3C4D' > "$D/env"
 	rm -f "$A/data/ran"
 	$AS "$Z" start "$D/card/Apps" block-drop "$D/card" --computer --env "$D/env" --picker 2> "$D/err"
 	rc=$?
 	[ "$rc" = 0 ] && said "ZY_FACTS=/usr/share/zyperos/sdk/facts/r36s.txt" && said "ZY_THEME=dark" &&
 		said "ZY_TONE=deepblue" && said "ZY_ACCENT=teal" && said "ZY_LANG=pt-BR" && said "ZY_SOUND_LEVEL=80" &&
-		said "ZY_CLOCK=12" && said "ZY_BATTERY_ICON=bars" && said "ZY_PICKER=1" &&
+		said "ZY_CLOCK=12" && said "TZ=America/Sao_Paulo" && said "ZY_BATTERY_ICON=bars" && said "ZY_PICKER=1" &&
 		ok "start with the launcher's file: the theme, the language, the clock and the rest in its environment; --picker says the system has one" ||
 		bad "start with the launcher's file gave $rc: $(cat "$D/err"); ran: $(cat "$A/data/ran" 2> /dev/null)"
 	said "ZY_SOUNDS=unset" && said "ZY_RUMBLE_LEVEL=unset" && said "LD_PRELOAD=unset" && said "ZY_ALLOWED=" &&

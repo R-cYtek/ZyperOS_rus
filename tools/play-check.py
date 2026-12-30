@@ -152,6 +152,10 @@ spec.loader.exec_module(rs)
 sys.path.insert(0, str(ROOT / 'tools'))
 import i18n  # noqa: E402
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 P2D = ROOT / 'build-native/p2d'
 FEED = ROOT / 'build-native/p2d-feed'
 CODEC = ROOT / 'build-native/p2codec-check'

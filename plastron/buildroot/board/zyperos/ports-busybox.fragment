@@ -42,6 +42,16 @@ CONFIG_FEATURE_SEAMLESS_XZ=y
 CONFIG_FEATURE_TAR_AUTODETECT=y
 CONFIG_TAC=y
 
+# taskset, which Buildroot's BusyBox config leaves off: PortMaster's
+# tasksetter looks for it and starts 58 ports' games on the fastest cores with
+# "taskset -c 0,1,2,3 GAME" (-c needs FANCY and CPULIST), and a port's script
+# keeps the thread that draws on one core and the one that sends its frames on
+# another ("taskset -p 8 THREAD"), with its errors thrown away, so without it
+# they ran on any core and nothing said so
+CONFIG_TASKSET=y
+CONFIG_FEATURE_TASKSET_FANCY=y
+CONFIG_FEATURE_TASKSET_CPULIST=y
+
 # The rest the ports run from BusyBox, on in Buildroot's config already, and
 # kept on here: pidof (hundreds of ports, "kill -9 $(pidof gptokeyb)"),
 # killall (VCMI, OpenMW), xargs, nproc and mountpoint (ports that look for

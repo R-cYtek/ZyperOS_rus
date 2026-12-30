@@ -277,6 +277,18 @@ static void rows_fit(void)
 		}
 }
 
+/* A favorite is marked in the details X opens, by Y: the shelf's page says
+ * so right under X, which it says is the details */
+static void favorite_is_x_then_y(void)
+{
+	menu_row rows[CTL_MAX_ROWS];
+	int n = ctl_rows(CTL_SHELF, rows), i, at = 0;
+
+	for (i = 1; i < n; i++) if (!strcmp(rows[i].label, "X, Y")) at = i;
+	ck(at && !strcmp(rows[at].value, "Favorite") && !strcmp(rows[at - 1].label, "X"),
+	   "the shelf's page has X, then Y for a favorite, under X's details");
+}
+
 /* The shelf has one fixed set of axes. */
 static void horizontal_controls(void)
 {
@@ -895,6 +907,7 @@ int main(void)
 	pages_are_named();
 	keys_as_glyphs();
 	legends_are_one_form();
+	favorite_is_x_then_y();
 	horizontal_controls();
 	for (int d = 0; d < 2; d++) {
 		pixel = d == 1;

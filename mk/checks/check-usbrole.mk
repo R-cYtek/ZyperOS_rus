@@ -32,4 +32,11 @@ CHECKS += check-usbrole
 #| ended, the gadget let go, the port's own power no plug and a request for a plug failed until it
 #| is a device again; the state line, the request file read once and deleted, one from before the
 #| start answered and not run, and every request taken however it falls against a look (renamed
-#| aside first: 3000 back to back from a thread, each answered)
+#| aside first: 3000 back to back from a thread, each answered); and a computer on a port that is a host
+#| (`src/contact.c`, the R36S's), on a stand-in of the RK3326's PHY and the cable's far end: a computer, a
+#| wall charger and open lines told apart, a plug that bounces left for the next look, no look with a
+#| device on the port, the registers at rest after each look and after one killed at any of its writes,
+#| the port's 5 V off only for sustained current into a full battery with both charger inputs offline,
+#| no power cut for a phone or a sleeping handheld, power restored on unplug or below the recharge
+#| threshold, a new cutoff after immediate reconnection, one number for one plug (over
+#| usbrole's own restart too), and the boards whose port is left alone

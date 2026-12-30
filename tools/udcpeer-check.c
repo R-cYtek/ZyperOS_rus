@@ -39,8 +39,18 @@ static void step(udc_peer *p, const char *state, unsigned now, usb_peer want, in
 	      said ? "said nothing for the log" : "said something with nothing changed");
 }
 
+/* One look at a port with a PHY's answer beside the controller's */
+static void phy(bool *took, int power, int host, int data, int dcp, int configured, usb_peer want,
+                const char *what)
+{
+	usb_peer got = udc_peer_phy(took, power, host, data, dcp, configured);
+
+	CHECK(got == want, "a port with a PHY: %s read %s, not %s", what, name(got), name(want));
+}
+
 int main(void)
 {
+	bool took = false;
 	udc_peer p;
 	unsigned t;
 
@@ -100,6 +110,26 @@ int main(void)
 	step(&p, "configured", 200, USB_PEER_COMPUTER, 1, "after unreadable");
 	step(&p, NULL, 300, USB_PEER_NONE, 1, "unreadable, forgets");
 	step(&p, "suspended", 400, USB_PEER_NONE, 1, "unreadable forgot the computer");
+
+	/* Beside a PHY that says SDP, CDP or DCP: its word as it is */
+	phy(&took, 0, 0, 0, 0, 0, USB_PEER_NONE, "nothing on it");
+	phy(&took, 1, 0, 1, 0, 0, USB_PEER_COMPUTER, "a computer's port, the gadget off (charging only)");
+	phy(&took, 0, 0, 1, 0, 1, USB_PEER_NONE, "the power gone, the old answer still said");
+	phy(&took, 1, 0, 0, 1, 0, USB_PEER_CHARGER, "a wall charger");
+	phy(&took, 1, 0, 0, 0, 0, USB_PEER_NONE, "power, nobody configures the gadget");
+	phy(&took, -1, 0, 0, 0, -1, USB_PEER_NONE, "nothing can tell");
+	phy(&took, 1, 1, 0, 0, 1, USB_PEER_NONE, "a host cable");
+	/* A start with a Mac on the cable, the PHY's answer lost (a Pixel 2,
+	 * 2026-12-28: a ping answered, no SSH, until a replug) */
+	phy(&took, 1, 0, 0, 0, 1, USB_PEER_COMPUTER, "the gadget configured, the PHY silent");
+	phy(&took, 1, 0, 0, 0, 0, USB_PEER_COMPUTER, "that link made fresh, or the Mac asleep");
+	phy(&took, 1, 0, 0, 1, 0, USB_PEER_CHARGER, "the PHY says a charger after all");
+	phy(&took, 1, 0, 0, 0, 0, USB_PEER_NONE, "which ended the computer");
+	phy(&took, 1, 0, 0, 1, 1, USB_PEER_COMPUTER, "configured, the PHY saying a charger");
+	phy(&took, 0, 0, 0, 0, 1, USB_PEER_NONE, "the cable out");
+	phy(&took, 1, 0, 0, 0, 0, USB_PEER_NONE, "a new plug begins with nothing kept");
+	phy(&took, -1, 0, 0, 0, 1, USB_PEER_COMPUTER, "configured, the power not readable");
+	phy(&took, -1, 0, 0, 0, 0, USB_PEER_NONE, "and no longer, nothing kept there");
 
 	if (fails) {
 		fprintf(stderr, "udcpeer: %d failed\n", fails);

@@ -35,7 +35,13 @@ void dev_usb_set(bool on);
  * else is in a port it would take the power from (the R36S's Wi-Fi adapter,
  * which SSH over Wi-Fi needs). */
 bool dev_ssh_any(void);
-void dev_ssh_set_all(bool on);
+/* False when SSH over USB was asked for with it and stays off for that */
+bool dev_ssh_set_all(bool on);
+/* That port empty now, with SSH on over Wi-Fi alone and no radio left for
+ * it (the adapter was what came out): SSH over USB is the player's to turn
+ * on, and the tile has its name. It is never turned on by itself: it takes the
+ * port's power from the adapter that goes in next. */
+bool dev_ssh_usb_waits(void);
 /* The launcher's start, and Developer Mode turned on or off: the link and
  * the port as the setting says */
 void dev_usb_apply(void);
@@ -53,5 +59,8 @@ extern bool g_dev_port_kept_shot;
  * name, while Developer Mode's SSH runs on the cable, for
  * the plug's toast, the USB cable's list and its Flash Drive question; NULL otherwise */
 const char *dev_ssh_cable_host(void);
+/* SSH here has zyperos.local, Developer Mode's or a development image's: its
+ * to start and stop, on its own link */
+bool dev_ssh_has_name(void);
 
 #endif

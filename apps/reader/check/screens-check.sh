@@ -251,12 +251,14 @@ must "r.a...." "East Asian characters: Noto Sans SC" "a Chinese text is not set 
 # A book's own words in the system's lines: its title on the shelf, on its own page, in a page's foot, over
 # Contents and in the heading of Details. The system's faces lack 樓 and 漱, and the pack's two whole faces
 # stand behind them: no line may lose a character. The system's text says on stderr when a line is drawn with
-# a character left out, and the second book, whose title has a sign no face has, proves that it does
+# a character left out, and the second book, whose title has a sign no face has, proves that it does, on the
+# same way through the reader. (The shelf's own line is in a typeface the reader opened, zy_font, which says
+# nothing: its title is held by the card's name alone)
 printf '<html><head><title>紅樓夢 夏目漱石</title></head><body><p>此開卷第一回也。</p></body></html>' > "$notes/media/Books/zz.html"
 must "{until shelf}r....x${o}a${o}....b....x${o}....b${o}a....s....b...." "card [0-9]*: 紅樓夢 夏目漱石, by" "a title in Chinese is not on the shelf as its book has it"
 ! echo "$out" | grep -q "has every character of" || fail "a line with a book's own words was drawn with characters left out"
 printf '<html><head><title>Zz \360\223\200\200 Sign</title></head><body><p>A sign.</p></body></html>' > "$notes/media/Books/zz.html"
-must "{until shelf}r...." "has every character of" "a character no face has was not said, so the case before this one proves nothing"
+must "{until shelf}r....x${o}a${o}...." "has every character of" "a character no face has was not said, so the case before this one proves nothing"
 rm "$notes/media/Books/zz.html"
 must "a...." "East Asian characters: none met" "a book with no Chinese or Japanese character was told to have some"
 # A book in a script from right to left or with letters that join (Hebrew here) is not shown as letters apart
@@ -389,6 +391,8 @@ for cover in "$covers"/*; do printf 'no picture' > "$cover"; done
 again "{until shelf}r................{until shelf}...." "the shelf opened 4 books, 0 of them before its first frame, and 0 covers from books" "covers that are no pictures were not read again from their books"
 four "covers that were no pictures"
 ! grep -rq "no picture" "$covers" || fail "a kept cover that is no picture stayed in the cache"
+# (The reader was left in Alice above, so by Recent she is the first card, and a book nobody opened comes
+# after her by its title: its card is asked for by its name, whatever its number)
 # A book whose own cover is no picture: its cover is kept, found to be none, asked of the book once more, and
 # then the book has no cover until its file changes. No later start reads it
 "$python" -I - "$at/media/Books/A Bad Cover.epub" << 'EOF'
@@ -409,9 +413,9 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("cover.png", b"This is no picture, whatever its name says.")
 EOF
 again "{until shelf}...." "the shelf opened 2 books, 0 of them before its first frame, and 0 covers from books" "a book whose cover is no picture was not asked for it once more, and once only"
-also "card 1: A Bad Cover, by The Check, cover none$" "a book whose cover is no picture does not stand with no cover"
+also "card [0-9]*: A Bad Cover, by The Check, cover none$" "a book whose cover is no picture does not stand with no cover"
 again "{until shelf}...." "the shelf opened 0 books, 0 of them" "a book whose cover is no picture is read at every start"
-also "card 1: A Bad Cover, by The Check, cover none$" "a book whose cover is no picture has a cover at the next start"
+also "card [0-9]*: A Bad Cover, by The Check, cover none$" "a book whose cover is no picture has a cover at the next start"
 rm "$at/media/Books/A Bad Cover.epub"
 again "{until shelf}...." "the shelf opened 0 books, 0 of them" "a book taken away cost a reading"
 # The covers gone from the cache: the books they are of are read again as they are shown, after the first frame,
@@ -449,15 +453,15 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("one.xhtml", '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body><p>One.</p></body></html>')
     z.writestr("cover.png", cover)
 EOF
-again "{until shelf}...." "card 1: A Large Cover, by The Check, cover in its book and shown" "a large cover was not shown from its book"
+again "{until shelf}...." "card [0-9]*: A Large Cover, by The Check, cover in its book and shown" "a large cover was not shown from its book"
 [ "$(ls "$covers" | wc -l | tr -d ' ')" = 4 ] || fail "a cover of more than 1 MB was kept"
 again "{until shelf}...." "the shelf opened 1 books, 0 of them before its first frame, and 1 covers from books" "a large cover was read before the shelf's first frame, or its book was read for more than it"
-also "card 1: A Large Cover, by The Check, cover in its book and shown" "a large cover was not shown on a second start"
+also "card [0-9]*: A Large Cover, by The Check, cover in its book and shown" "a large cover was not shown on a second start"
 # A cover of more than 1 MB comes back after a page with no press. The thread has it in hand (a slow reading)
 # when A opens the book; it gives way, and after B the shelf asks for the cover again and is done with it shown
 BOOKS_READ_SLOW=400
 export BOOKS_READ_SLOW
-again "....a....b................{until shelf}...." "card 1: A Large Cover, by The Check, cover in its book and shown" "a large cover did not come back after a page was opened while it was read"
+again "....a....b................{until shelf}...." "card [0-9]*: A Large Cover, by The Check, cover in its book and shown" "a large cover did not come back after a page was opened while it was read"
 unset BOOKS_READ_SLOW
 rm "$at/media/Books/A Large Cover.epub"
 # Delete reads the shelf again, and no book that is known. The first frame's covers are the cache's

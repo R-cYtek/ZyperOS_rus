@@ -334,7 +334,7 @@ bool pcm_write(const int16_t *frames, int n)
 		snprintf(g_err, sizeof g_err, "%s", g_werr[0] ? g_werr : "write: the output stopped");
 		return false;
 	}
-	if (bus.q) submitted += (unsigned)n;
+	if (bus.q) { submitted += (unsigned)n; mix_playing(&bus, true); }
 	return true;
 }
 
@@ -371,6 +371,8 @@ void pcm_drop(void)
 	ahead_release();
 }
 
+void pcm_rest(void) { mix_playing(&bus, false); }
+
 long pcm_queued(void)
 {
 	long d = g_delay, played;
@@ -394,5 +396,14 @@ long pcm_ahead(void)
 const char *pcm_error(void) { return g_err; }
 
 bool pcm_is_open(void) { return g_pcm != NULL || bus.q != NULL; }
+
+bool pcm_boost(int db)
+{
+	if (!mix_enabled()) return false;
+	if (bus.boost != db) mix_boost(&bus, db);
+	return true;
+}
+
+bool pcm_lost(void) { return bus.q && mix_lost(&bus); }
 
 bool pcm_busy(void) { return g_last == -EBUSY; }

@@ -99,20 +99,6 @@ vi = Đèn LED
 ko = LED 조명
 ru = Светодиоды
 
-[panel.controls]
-note = The heading of MENU > Controls; %s is the page's name ("On the shelf", "In a game").
-en = Controls: %s
-zh-Hans = 按键说明：%s
-es = Controles: %s
-pt-BR = Controles: %s
-fr = Commandes\u00a0: %s
-de = Steuerung: %s
-ja = 操作方法：%s
-it = Comandi: %s
-vi = Điều khiển: %s
-ko = 조작법: %s
-ru = Управление: %s
-
 [panel.cancel]
 note = A yes/no panel's safe answer, under the question and the yes answer.
 en = Cancel

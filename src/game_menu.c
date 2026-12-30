@@ -5,6 +5,7 @@
 
 #include "game_menu.h"
 #include "i18n.h"
+#include "keyhints.h"
 
 int gi_rows(menu_row *out, const game_info *gi, bool net)
 {
@@ -53,8 +54,9 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	if (gi->core[0])
 		out[n++] = (menu_row){ T(S_SYSMENU_CORE), gi->core, gi->core_live };
 	/* A port's Graphics, in that row's place (src/portgfx.h) */
-	else if (gi->graphics[0])
-		out[n++] = (menu_row){ T(S_GAMEMENU_GRAPHICS), gi->graphics, true };
+	else if (gi->port)
+		out[n++] = (menu_row){ T(S_GAMEMENU_GRAPHICS),
+		                       gi->graphics ? gi->graphics : T(S_CONTROLS_DEFAULT), gi->graphics != NULL };
 	/* The file, brackets and all, the last fact (DESIGN.md 11.69): the
 	 * shelf's title stops at the first bracket, and the brackets are how
 	 * one copy is told from another - "(USA)" from "(Europe)", "(Rev 1)",
@@ -77,7 +79,8 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	out[n++] = (menu_row){ T(S_SYSMENU_CHEEVOS), gi->cheevos,
 	                       gi->has_cheevos || gi->cheevos_unchecked };
 	/* Favorite is back here, on 2026-11-08: Y on the shelf now starts a game
-	 * fresh, so marking one moved to this page, A on the row */
+	 * fresh, so marking one moved to this page: A on the row, or Y from any
+	 * row of it (gi_foot names it) */
 	if (gi->can_favorite)
 		out[n++] = (menu_row){ T(S_CONTROLS_FAVORITE), T(gi->favorite ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), true };
 	/* Add to Collection (DESIGN.md 11.56) beside it, the other list of the
@@ -167,6 +170,14 @@ int gi_rows(menu_row *out, const game_info *gi, bool net)
 	return n;
 }
 
+int gi_foot(menu_row *out, int n, bool can_favorite)
+{
+	if (!can_favorite) return n;
+	out[n++] = MENU_RULE;
+	out[n++] = MENU_NOTE(keyhints_legend((key_hint[]){ { "Y", T(S_CONTROLS_FAVORITE) } }, 1));
+	return n;
+}
+
 /* The in-game rows, carrying the display mode's current label. */
 const char *const gm_layout_names[GM_LAYOUTS]  = { "stacked", "focus", "single" };
 /* "Top Focus" rather than "Focus": the row has to say which screen is the big
@@ -248,14 +259,13 @@ const char *gm_tab_name(int t)
 	case GT_CONTROLS: return T(S_GAMEMENU_TAB_CONTROLS);
 	/* The row's own word, the glossary's Achievements, in every language */
 	case GT_ACHIEVEMENTS: return T(S_SYSMENU_CHEEVOS);
-	case GT_SOUND: return T(S_SYSMENU_TAB_SOUND);
 	default:          return T(S_GAMEMENU_TAB_GAME);
 	}
 }
 
 int gm_tab_count(const gm_ui *u)
 {
-	return u->port ? GT_ACHIEVEMENTS : u->no_mix ? GT_SOUND : GT_TABS;
+	return u->port ? GT_ACHIEVEMENTS : GT_TABS;
 }
 
 bool gm_ctltab(const gm_ui *u)

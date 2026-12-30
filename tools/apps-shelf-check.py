@@ -70,6 +70,8 @@ BINARY = ROOT / 'build-native/zyperos'
 fails = []
 sys.path.insert(0, str(ROOT / 'tools'))
 from deskwalk import CEILING  # noqa: E402
+
+import scratch
 # The walk waits for what happened, never for a time (tools/deskwalk.py): a
 # press is a button down and up, each taken by the launcher's loop in the
 # order sent; what a press does is waited for by what it changes, and what
@@ -1005,7 +1007,7 @@ def main():
     if not BINARY.exists():
         print(f'apps-shelf: {BINARY} is not built (make native)')
         return 1
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-apps-shelf-'))
+    tmp = Path(scratch.folder('zyperos-apps-shelf-'))
     try:
         if len(sys.argv) > 2 and sys.argv[1] == '--shots':
             run_shots(tmp, Path(sys.argv[2]))

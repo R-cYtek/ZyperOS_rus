@@ -53,6 +53,10 @@ typedef struct {
 	bool mapped;
 } cheats_count;
 bool cheats_mapped(const char *folder);
+/* The same rules a game at a time. The caller owns the list and each name. */
+char **cheats_checked_names(const char *folder, int *n);
+void cheats_count_game(const char *folder, int sib, char **names, int nn, const game_entry *g, bool card2,
+                       cheats_count *out);
 void cheats_count_sys(const system_cfg *s, const game_list *gl, bool card2, cheats_count *out);
 /* A game's state: 1 files on the card, 0 not checked, -1 libretro has none */
 int cheats_game_state(const char *folder, const char *rom_name);

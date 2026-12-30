@@ -589,6 +589,11 @@ const char *mdns_name(void)
 	return g.name;
 }
 
+const char *mdns_name_at(const char *addr) { return g.on && !strcmp(g.addr, addr) ? mdns_name() : NULL; }
+
+static mdns_answer_fn g_answers;
+void mdns_answers_to(mdns_answer_fn fn) { g_answers = fn; }
+
 const char *mdns_own(void)
 {
 	static char own[MDNS_HOST_MAX + 8];
@@ -760,6 +765,7 @@ void mdns_poll(unsigned now)
 #endif
 		}
 		f.to_group = f.dst[0] >= 224 && f.dst[0] <= 239;
+		if (g_answers && got > 2 && (in[2] & 0x80)) g_answers(in, (size_t)got, f.src, f.ttl);
 		mdns_engine_packet(&g.e, in, (size_t)got, &f, now);
 	}
 	mdns_engine_tick(&g.e, now);

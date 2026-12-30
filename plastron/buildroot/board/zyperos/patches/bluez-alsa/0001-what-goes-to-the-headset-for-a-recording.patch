@@ -1,0 +1,197 @@
+From: ZyperOS
+Subject: [PATCH] What goes to the headset, for a program that records it
+
+A program that plays to a headset hands its sound to this daemon and to
+nothing else: ALSA's mix for the speaker, which a recording of the whole
+handheld listens to, has silence then. The daemon is the one place that all
+of them pass, whatever they are, so it keeps the last third of a second it
+sent in memory that another program can read (src/heard.h).
+
+It is taken before the volume, and costs one copy.
+---
+diff --color -ruN a/src/Makefile.am b/src/Makefile.am
+--- a/src/Makefile.am
++++ b/src/Makefile.am
+@@ -41,6 +41,7 @@
+ 	dbus.c \
+ 	h2.c \
+ 	hci.c \
++	heard.c \
+ 	hfp.c \
+ 	io.c \
+ 	rtp.c \
+diff --color -ruN a/src/heard.c b/src/heard.c
+--- a/src/heard.c
++++ b/src/heard.c
+@@ -0,0 +1,90 @@
++/*
++ * BlueALSA - heard.c
++ *
++ * This file is a part of bluez-alsa.
++ *
++ * This project is licensed under the terms of the MIT license.
++ *
++ */
++
++#include "heard.h"
++
++#include <fcntl.h>
++#include <pthread.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <time.h>
++#include <unistd.h>
++
++/* Another one's sound is taken once this one has sent nothing for as long */
++#define HEARD_QUIET_NS 200000000
++
++static struct heard *heard_open(const char *path) {
++
++	struct heard *h = NULL;
++	void *map;
++	int fd;
++
++	/* The one a daemon before this one left may still be mapped by a reader,
++	 * which cutting it short would kill */
++	unlink(path);
++	if ((fd = open(path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600)) == -1)
++		return NULL;
++	if (ftruncate(fd, HEARD_BYTES) == 0 &&
++			(map = mmap(NULL, HEARD_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0)) != MAP_FAILED)
++		h = map;
++	else
++		unlink(path);
++	close(fd);
++
++	return h;
++}
++
++void heard_put(const char *path, const void *who, const int16_t *pcm,
++		size_t frames, unsigned int channels, unsigned int rate) {
++
++	static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
++	static struct heard *h;
++	static const void *whose;
++	static int tried;
++	struct timespec ts;
++	int64_t now;
++
++	if (channels < 1 || channels > 2 || frames == 0 || frames > HEARD_FRAMES / 4)
++		return;
++
++	pthread_mutex_lock(&mutex);
++
++	if (!tried) {
++		tried = 1;
++		h = heard_open(path);
++	}
++	if (h == NULL)
++		goto final;
++
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	now = ts.tv_sec * 1000000000LL + ts.tv_nsec;
++	if (whose != who && whose != NULL && now - h->piece_ns < HEARD_QUIET_NS)
++		goto final;
++	whose = who;
++
++	const uint64_t from = h->written;
++	int16_t *ring = (int16_t *)((uint8_t *)h + HEARD_HEAD);
++	for (size_t i = 0; i < frames; i++) {
++		int16_t *to = ring + 2 * ((from + i) % HEARD_FRAMES);
++		to[0] = pcm[channels * i];
++		to[1] = pcm[channels * i + channels - 1];
++	}
++
++	__atomic_store_n(&h->seq, h->seq + 1, __ATOMIC_RELAXED);
++	__atomic_thread_fence(__ATOMIC_RELEASE);
++	h->rate = rate;
++	h->piece = from;
++	h->piece_ns = now;
++	h->written = from + frames;
++	__atomic_store_n(&h->seq, h->seq + 1, __ATOMIC_RELEASE);
++	__atomic_store_n(&h->magic, HEARD_MAGIC, __ATOMIC_RELEASE);
++
++final:
++	pthread_mutex_unlock(&mutex);
++}
+diff --color -ruN a/src/heard.h b/src/heard.h
+--- a/src/heard.h
++++ b/src/heard.h
+@@ -0,0 +1,52 @@
++/*
++ * BlueALSA - heard.h
++ *
++ * This file is a part of bluez-alsa.
++ *
++ * This project is licensed under the terms of the MIT license.
++ *
++ */
++
++#pragma once
++#ifndef BLUEALSA_HEARD_H_
++#define BLUEALSA_HEARD_H_
++
++#include <stddef.h>
++#include <stdint.h>
++
++/* The last third of a second that went to the headset, for a program that
++ * records what is heard: a file of memory, HEARD_BYTES of it, a head and then
++ * a ring of HEARD_FRAMES frames, 16-bit stereo. A daemon that starts makes a
++ * new file, so whoever has the old one mapped keeps it whole. */
++#define HEARD_PATH "/run/bluealsa-heard"
++#define HEARD_MAGIC 0x31445248u /* "HRD1" */
++#define HEARD_FRAMES 16384u /* a power of two */
++#define HEARD_HEAD 64u
++#define HEARD_BYTES (HEARD_HEAD + HEARD_FRAMES * 4u)
++
++struct heard {
++	/* written last, once the rest is there */
++	uint32_t magic;
++	/* odd while the four below are written */
++	uint32_t seq;
++	uint32_t rate;
++	uint32_t unused;
++	/* frames so far; the ring has the last HEARD_FRAMES of them */
++	uint64_t written;
++	/* The first frame of the last piece, and when it was taken to be sent
++	 * (CLOCK_MONOTONIC). The pieces are sent at the pace they play. */
++	uint64_t piece;
++	int64_t piece_ns;
++};
++
++/**
++ * Keep what is about to be sent.
++ *
++ * @param path The file, made at the first call.
++ * @param who Whose sound it is. With two at once the first is kept, until it
++ *   has been silent for a while.
++ * @param pcm Interleaved 16-bit samples of one or two channels. */
++void heard_put(const char *path, const void *who, const int16_t *pcm,
++		size_t frames, unsigned int channels, unsigned int rate);
++
++#endif
+diff --color -ruN a/src/io.c b/src/io.c
+--- a/src/io.c
++++ b/src/io.c
+@@ -23,6 +23,8 @@
+ 
+ #include "audio.h"
+ #include "ba-config.h"
++#include "ba-transport.h"
++#include "heard.h"
+ #include "shared/defs.h"
+ #include "shared/ffb.h"
+ #include "shared/log.h"
+@@ -209,6 +211,12 @@
+ 		return ret;
+ 
+ 	samples = ret / sample_size;
++	/* Before the volume, which is the headset's own: a recording is as loud
++	 * at any level, and with the headset muted */
++	if (pcm->t->profile & BA_TRANSPORT_PROFILE_A2DP_SOURCE &&
++			pcm->mode == BA_TRANSPORT_PCM_MODE_SINK &&
++			pcm->format == BA_TRANSPORT_PCM_FORMAT_S16_2LE)
++		heard_put(HEARD_PATH, pcm, buffer, samples / pcm->channels, pcm->channels, pcm->sampling);
+ 	io_pcm_scale(pcm, buffer, samples);
+ 	return samples;
+ }

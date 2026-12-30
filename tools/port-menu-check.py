@@ -60,9 +60,11 @@ import tempfile
 import threading
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
-QUIT, CONTINUE, POWER = 11, 10, 12
+QUIT, CONTINUE, POWER, RECORD = 11, 10, 12, 15
 fails = []
 
 
@@ -213,9 +215,21 @@ def sheet_walk(dw, start, card, flags):
     except (OSError, ValueError):
         ok = False
     check(ok and w.up('Game', 'Continue'), 'opened: the menu again, and the port stopped still')
+    check('Record Screen' not in seen, 'no Record Screen on a card with no recorder')
     check(w.step('select', dw.SHEET) and tile('Power Off'), 'Power Off')
     rc = power_tile(dw, w)
     check(rc == POWER, f'A asks first, on Cancel; yes: the program ended and the handheld off ({rc})')
+    # The recorder on the card, for its tile; portkeys starts it, not this menu
+    programs = [card / 'ZyperOS' / name for name in ('zycap', 'zyrec')]
+    for p in programs:
+        p.write_text('#!/bin/sh\nexit 1\n')
+        p.chmod(0o755)
+    w = start('sheet', port)
+    check(w.up('Game', 'Continue') and w.step('select', dw.SHEET) and tile('Record Screen'), 'Record Screen')
+    rc = w.ends('a')
+    check(rc == RECORD, f'A: the sheet and the menu close, the program goes on and portkeys records it ({rc})')
+    for p in programs:
+        p.unlink()
     (flags / 'zyperos-port-still.raw').unlink()
 
 
@@ -551,7 +565,7 @@ def main():
     dw = module('deskwalk', ROOT / 'tools/deskwalk.py')
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-port-menu-'))
+    tmp = Path(scratch.folder('zyperos-port-menu-'))
     card, flags = tmp / 'card', tmp / 'flags'
     flags.mkdir()
     rs.portdocs_card(card)

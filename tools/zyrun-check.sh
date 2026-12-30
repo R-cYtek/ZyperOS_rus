@@ -241,12 +241,28 @@ if [ -n "$runs" ]; then
 			case $1 in T | t) ;; *) running=$((running + 1)) ;; esac
 		done
 	}
-	crowd() {
-		# members, of a crowd that runs: each of those a look has listed
-		# may have handed its place on before it is read, so one look can
-		# miss nearly all. Any look that finds two has shown them.
-		n=0
-		while [ $n -lt 20 ]; do members; [ "$count" -ge 2 ] && return; sleep 0.1; n=$((n + 1)); done
+	stopped() {
+		# How many of the group a SIGSTOP has stopped, into `first`; false
+		# when one still runs or the number does not settle. A crowd is
+		# counted like this alone: while it runs, each one a look has listed
+		# may have handed its place on before it is read, and a look slower
+		# than that finds one or none of it (GitHub's runner, 2026-12-29: 1,
+		# and 46 once they were stopped).
+		# A fork under way when the stop comes ends after it, its child
+		# stopped too. A look that lists /proc before that child is there
+		# can read its parent after, stopped: none runs, and the number is
+		# short. A look that begins after such a one has all of them, so
+		# the number counts when two looks, one after the other, agree.
+		i=0 first=
+		while [ $i -lt 30 ]; do
+			members
+			[ "$running" = 0 ] && [ "$count" = "$first" ] && return 0
+			first=
+			[ "$running" = 0 ] && first=$count
+			sleep 0.1
+			i=$((i + 1))
+		done
+		return 1
 	}
 	$AS rm -f "$T/data/storm" "$T/data/pid"
 	$AS setsid "$Z" --folder "$T/Music" Music --app "$T/app" --data "$T/data" -- \
@@ -258,26 +274,10 @@ if [ -n "$runs" ]; then
 	if [ -e "$T/data/storm" ] && [ -n "$pg" ]; then
 		# Time for the crowd to turn over, then the stop
 		sleep 0.5
-		crowd
-		was=$count
 		$AS kill -STOP -"$pg"
-		# A fork under way when the stop comes ends after it, its child
-		# stopped too. A look that lists /proc before that child is there
-		# can read its parent after, stopped: none runs, and the number is
-		# short. A look that begins after such a one has all of them, so
-		# the number counts when two looks, one after the other, agree.
-		i=0 first=
-		while [ $i -lt 30 ]; do
-			members
-			[ "$running" = 0 ] && [ "$count" = "$first" ] && break
-			first=
-			[ "$running" = 0 ] && first=$count
-			sleep 0.1
-			i=$((i + 1))
-		done
-		[ "$was" -ge 2 ] && [ $i -lt 30 ] && [ "$first" -ge 2 ] &&
+		stopped && [ "$first" -ge 2 ] &&
 			ok "one SIGSTOP to its group: every one of its $first processes is stopped, the ones a fork was making too" ||
-			bad "a stop to the group left $running of $count processes running, or their number still moves (there were $was)"
+			bad "a stop to the group left $running of $count processes running, or their number still moves"
 		sleep 1
 		members
 		[ "$running" = 0 ] && [ "$count" = "$first" ] &&
@@ -287,9 +287,13 @@ if [ -n "$runs" ]; then
 		$AS kill -TERM -"$pg"
 		$AS kill -CONT -"$pg"
 		sleep 2
-		crowd
-		[ "$count" -ge 2 ] && ok "it takes no TERM: $count of its processes are there 2 s later" ||
-			bad "the crowd that takes no TERM was gone before the kill ($count left): nothing shown"
+		# Stopped to be counted, and running again, forks and all, when the
+		# kill comes
+		$AS kill -STOP -"$pg"
+		stopped && [ "$first" -ge 2 ] && ok "it takes no TERM: $first of its processes are there 2 s later" ||
+			bad "the crowd that takes no TERM was gone before the kill ($running of $count run): nothing shown"
+		$AS kill -CONT -"$pg"
+		sleep 0.5
 		$AS kill -KILL -"$pg"
 		i=0
 		while [ $i -lt 30 ]; do
@@ -532,14 +536,21 @@ if [ -n "$runs" ]; then
 	while [ $i -lt 50 ] && [ ! -s "$T/pad.name" ] && kill -0 "$padpid" 2> /dev/null; do sleep 0.1; i=$((i + 1)); done
 	if [ -s "$T/pad.name" ]; then
 		node=$(cat "$T/pad.name")
+		# As the computer has it: root's, its group and mode the system's
+		# own (Ubuntu's udev gives an input node to the group input, 660,
+		# once it hears of it, a container's stays root's)
+		! command -v udevadm > /dev/null || $AS udevadm settle --timeout=30 || bad "udev is not done with the pad"
+		node_was=$(stat -c '%u %g %a %t:%T %i' "/dev/input/$node" 2>&1)
 		$AS "$Z" --folder "$T/Music" Music --app "$T/app" --data "$T/data" -- \
 			/app/zyrun-probe "$T/outside" nonet "pad=$node"
 		rc=$?
 		[ "$rc" = 0 ] && ok "with a pad: its node in the box read only, and the press made outside read in there" ||
 			bad "the program in the box with a pad ended with $rc"
-		[ "$(stat -c '%u %g' "/dev/input/$node" 2> /dev/null)" = "0 0" ] &&
-			ok "the system's own node of the pad is root's still: the box made one of its own" ||
-			bad "the system's own node of the pad changed: $(stat -c '%u %g %a' "/dev/input/$node" 2>&1)"
+		node_is=$(stat -c '%u %g %a %t:%T %i' "/dev/input/$node" 2>&1)
+		case $node_was in "0 "*) line=1 ;; *) line= ;; esac
+		[ -n "$line" ] && [ "$node_is" = "$node_was" ] &&
+			ok "the system's own node of the pad is root's still, its group and its mode as they were: the box made one of its own" ||
+			bad "the system's own node of the pad changed: $node_is, before the box $node_was"
 		$AS sh -c ': > "$1/data/pad-done"' zyrun-check "$T"
 		wait "$padpid"
 	else

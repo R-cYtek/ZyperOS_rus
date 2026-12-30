@@ -152,19 +152,41 @@ typedef struct {
 void logpack_setup_read(const char *boot, logpack_setup *out);
 void logpack_setup_free(logpack_setup *s);
 
+/* What the Board takes in one file of logs: its size (MAX in
+ * portal/src/tickets.js), the text in it (LOOK_MB in portal/src/log-secrets.js)
+ * and how many files and folders (FILES in portal/src/scrub.js). One pack is
+ * under all three whatever its logs hold (tools/log-room-check.py); two in one
+ * may not be. */
+#define LOGPACK_BOARD_SIZE  (10L * 1024 * 1024)
+#define LOGPACK_BOARD_TEXT  (32L * 1024 * 1024)
+#define LOGPACK_BOARD_FILES 200
+
+/* A pack made before, to go into this one: what Report a Bug saved on the
+ * card (src/reportcard.h) holds the moment of the fault, which the logs of
+ * now may have no more. Its files go in as they are, masked when it was made,
+ * in the folder it has them in (src/logsaved.h), and about.txt says where.
+ * Whole or not at all: where the two are more than the Board takes, /tmp has
+ * no room for both, or it cannot be read, the pack is made without it, `in`
+ * is false and about.txt says that. */
+typedef struct {
+	char path[512];
+	bool in;
+} logpack_saved;
+
 /* Pack `logs_dir`'s zyperos.log files and `about` into `out` (a .tar.gz), with
  * everything inside one folder named `folder`, and `syslog` (logread's text,
  * NULL for none) as system.log, through logpack_syslog, when a line of it is
  * kept, System Update's log from `update_dir` (the card's .userdata/<device>/
  * update; NULL for none): its log and log.1 as update.log and update.log.1,
  * the ports' logs from `ports_dir` (the Ports shelf's folder, NULL or one
- * that is not there for none), and the setup record, `setup` (NULL
- * on a handheld that keeps none). The staging happens under /tmp and is removed
+ * that is not there for none), the setup record, `setup` (NULL
+ * on a handheld that keeps none), and the pack saved before, `saved` (NULL
+ * for none). The staging happens under /tmp and is removed
  * again. False with a reason in `err` when it could not. Any thread, one
  * pack at a time: a second waits for the first (MENU > Help > Report a
  * Bug packs on a thread of its own). */
 bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir, const logpack_setup *setup,
-                   const char *about, const char *syslog, const char *const *secrets, int n,
+                   logpack_saved *saved, const char *about, const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en);
 
 #endif

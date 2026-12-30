@@ -55,6 +55,9 @@ const about_person ABOUT_CODE[] = {
 	{ "moroboshi69", NULL, S_GAMEMENU_RENAME },              /* #1433 */
 	{ "", NULL, S_GAMEMENU_DELETE },                         /* #1433 */
 	{ "", "Beehive", 0 },                                    /* #860 */
+	{ "itsAllexB", "RG35XX SP sound and charging", 0 },      /* #1656, #1659, #1657 */
+	{ "", NULL, S_SYSMENU_IMPROVED_SPEAKER },                /* #1667 */
+	{ "bruhdeep", NULL, S_SYSMENU_SHOW_PLAYING },            /* #1658 */
 	{ NULL, NULL, 0 }
 };
 
@@ -83,7 +86,7 @@ const about_person ABOUT_TESTING[] = {
 	  "MiSTer Fox, Warrior0fDoom, Nameless king, Xuân Dương, Beep, PaTo-Bun, T-1000SKYNET, "
 	  "Ariel, been-a-son, Jacob Reynold, jardimdanificado, Carlos Leite, Aziz, 314, "
 	  "HagenKemal, NOMAR_, geratentia, Matheus Souto, Marcelo, Francesco, cilantro, "
-	  "kenforee, HarsH, Grão Vizir, Diego Favio, RafaWick", 0 },
+	  "kenforee, HarsH, Grão Vizir, Diego Favio, RafaWick, JWMarh", 0 },
 	{ "R36S Plus", "moroboshi69, Last Night", 0 },
 	{ "R36XX", "Backslash, Jason3x", 0 },
 	{ "R36H", "moroboshi69, nicky, kaiobrenos, RaZa", 0 },

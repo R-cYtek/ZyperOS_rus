@@ -58,21 +58,25 @@ char *hj_done(hj *o, size_t *len, char *why, size_t wn);
 bool hare_start(const char *roms_dir, const char *card_dir,
                 const char *shared_dir, const char *web_dir);
 void hare_stop(void);
+/* Called by each hare_start, before it takes its port: whoever listens on 80
+ * until then (src/sharefront.h) lets go of it. NULL for nobody. */
+void hare_before_start(void (*fn)(void));
 
 /* Download logs: how the launcher packs them, which this file cannot do by
  * itself - the masking needs names only the launcher knows (see logpack.h).
  * The hook writes a .tar.gz somewhere temporary and says where, and what the
- * download should be called. Unset, the route answers that there are none. */
+ * download should be called. Unset, the route answers that there are none.
+ * Both of the page's downloads are this one, made when they are asked for:
+ * what Report a Bug saved goes in with the logs of now (xfer_screen.h). */
 void hare_set_logs(bool (*pack)(char *path, size_t pn, char *name, size_t nn));
 
 /* Report a Bug's logs on the card (src/reportsend.h's reportsend_save): the
  * page sends them to the Board through the computer's internet and opens the
  * form the handheld's code opens, with them. `info` fills in the pack's
- * path, size and time, the code's link and the Board's address, false with
+ * size and time, the code's link and the Board's address, false with
  * none on the card; `sent` removes them once the Board has them. Unset, the
  * page shows nothing of it. */
 typedef struct {
-	char      path[512];     /* the pack, on the card */
 	char      link[400];     /* the link the code had, with no ticket */
 	char      board[160];    /* the Board's address: its tickets are under it */
 	long      bytes;
@@ -305,8 +309,10 @@ void hare_set_card2(const char *slot,
  *                   broken one kept to go on from)
  *
  * and nothing else: not the page, not a listing, a download, a rename, a
- * move, a delete or a folder made; 403. `placed` hears each file as it is in
- * place. While it is set, and only then, a path may be in Received
+ * move, a delete or a folder made; 403. With `over` true, the share stopped on
+ * this handheld, that 403 says so itself (the header HARE_SHARE_OVER): this
+ * server can be gone before the sender asks why. `placed` hears each file as it
+ * is in place. While it is set, and only then, a path may be in Received
  * (xfer.h's xfer_set_share): the card's folder for what a share sends that
  * has no place among the roots. */
 typedef struct {
@@ -314,7 +320,9 @@ typedef struct {
 	void (*route)(httpd_req *r, bool done);
 	bool (*allowed)(const char *page_path, long long size, bool put);
 	void (*placed)(const char *abs);
+	bool (*over)(void);             /* NULL: never said */
 } hare_share;
+#define HARE_SHARE_OVER "X-Share: over"
 void hare_set_share(const hare_share *share);
 /* How much of the file at `abs` an upload has put on the card: 0 for none,
  * its size once in place */
@@ -359,9 +367,11 @@ int  hare_inflight(void);
  * from where they broke"). The page sends a file's whole size and its time
  * with it, and a part-file whose connection breaks is kept:
  *
- *   GET    /api/upload?p=P&size=N&mod=M   {"have":H,"size":N,"busy":B,"done":D}:
- *          how much of that file the handheld holds, whether a broken
- *          request is still writing it, whether it is in place already
+ *   GET    /api/upload?p=P&size=N&mod=M   {"have":H,"size":N,"busy":B,"done":D,
+ *          "stopping":S}: how much of that file has arrived, whether a broken
+ *          request is still writing it, whether it is in place already, and
+ *          whether a part of it that was stopped is still to go. Answered at
+ *          once, however slow the card is
  *   PUT    /api/file?p=P&size=N&mod=M&from=H[&trailer=16]   bytes H to N
  *          (and the trailer, by the tail's length): 409 with X-Upload-Have
  *          when H is not what it holds; a broken writer is ended and this

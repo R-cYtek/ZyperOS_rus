@@ -194,6 +194,7 @@ typedef struct reader {
 	Uint32 keys_until;      /* the keys' band stays until then; 0 for hidden */
 	int panel;              /* the Text panel is open: its row, or -1 */
 	int panel_top;
+	unsigned panel_at;      /* zy_time as it opened, which it rises from */
 	bool has_back;          /* a jump was made: B goes back to it */
 	place back;
 	int back_page;          /* its page number in the book, for the words */

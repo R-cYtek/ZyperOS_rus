@@ -29,6 +29,9 @@ static const quickart ARTS[] = {
 	ART("speaker-3", SPEAKER_3), ART("speaker-4", SPEAKER_4),   ART("speaker-5", SPEAKER_5),
 	ART("speaker-6", SPEAKER_6), ART("speaker-7", SPEAKER_7),
 	ART("speaker-off", SPEAKER_OFF), ART("speaker-boost", SPEAKER_BOOST),
+	ART("game-speaker-0", GAME_SPEAKER_0), ART("game-speaker-1", GAME_SPEAKER_1),
+	ART("game-speaker-2", GAME_SPEAKER_2), ART("game-speaker-3", GAME_SPEAKER_3),
+	ART("game-speaker-4", GAME_SPEAKER_4),
 };
 #define ART_N ((int)(sizeof ARTS / sizeof ARTS[0]))
 
@@ -53,7 +56,7 @@ const quickart *quickart_get(int i)
 
 int quickart_level(const char *name, int level, int max, bool muted, bool boost)
 {
-	const int top = !strcmp(name, "sun") ? 5 : !strcmp(name, "speaker") ? 7 : 0;
+	const int top = !strcmp(name, "sun") ? 5 : !strcmp(name, "speaker") ? 7 : !strcmp(name, "game-speaker") ? 4 : 0;
 	char full[32];
 	int step;
 

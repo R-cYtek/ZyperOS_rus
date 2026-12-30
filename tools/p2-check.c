@@ -932,11 +932,11 @@ static void refused(void)
 	CHECK(!p2_start("fceumm", P2_HOTSPOT) && p2_state_now() == P2_FAILED);
 	CHECK(g_nlog == 1 && !strcmp(g_log[0], SET_ON) && p2_link_on() == P2_NO_LINK);
 	/* The hotspot that will not start: Diatom turned off again at once, and
-	 * the hotspot is still the link to close (hotspot_stop cleans up) */
+	 * and the failed hotspot released before the page closes */
 	fresh();
 	g_hotspot_ok = false;
 	CHECK(!p2_start("fceumm", P2_HOTSPOT) && p2_state_now() == P2_FAILED);
-	CHECK(p2_link_on() == P2_HOTSPOT);
+	CHECK(p2_link_on() == P2_NO_LINK);
 	p2_stop();
 	{
 		static const char *const w[] = { SET_ON, "answer PLAYER2\t", "theme", "hotspot_start",
@@ -1251,10 +1251,30 @@ static void blip_says_nothing(void)
 
 /* The hotspot that failed to come up, or went: P2_FAILED, a notice that it
  * stopped, Diatom off at once, p2d stopped without waiting, and the hotspot
- * left to p2_stop, which blocks while the Wi-Fi comes back */
+ * released as soon as no child holds its DNS port */
 static void hotspot_failures(void)
 {
 	int at;
+
+	/* The launcher must recover DNS while Share Screen keeps the AP.
+	 * Neither a failed spawn nor an exited child can still own port 53. */
+	for (int crash = 0; crash <= 1; crash++) {
+		fresh();
+		CHECK(p2_start("fceumm", P2_HOTSPOT));
+		g_hs = HOTSPOT_UP;
+		g_spawn_fails = !crash;
+		ticks(100);
+		if (crash) {
+			g_alive = false;
+			g_exit = -1;
+			ticks(100);
+		}
+		CHECK(p2_state_now() == P2_FAILED && p2_link_on() == P2_NO_LINK);
+		CHECK(g_nlog && !strcmp(g_log[g_nlog - 1], "hotspot_stop"));
+		at = g_nlog;
+		p2_stop();
+		CHECK(g_nlog == at);
+	}
 
 	fresh();
 	CHECK(p2_start("fceumm", P2_HOTSPOT));
@@ -1262,16 +1282,13 @@ static void hotspot_failures(void)
 	g_hs = HOTSPOT_FAILED;
 	ticks(100);
 	{
-		static const char *const want[] = { "notice stopped", SET_OFF, NULL };
+		static const char *const want[] = { "notice stopped", SET_OFF, "hotspot_stop", NULL };
 		CHECK(log_is(at, want) && p2_state_now() == P2_FAILED && !p2_starting());
-		CHECK(p2_link_on() == P2_HOTSPOT);
+		CHECK(p2_link_on() == P2_NO_LINK);
 	}
 	at = g_nlog;
 	p2_stop();
-	{
-		static const char *const want[] = { "hotspot_stop", NULL };
-		CHECK(log_is(at, want));
-	}
+	CHECK(g_nlog == at);
 	/* Up with p2d, then hostapd gone */
 	fresh();
 	CHECK(p2_start("fceumm", P2_HOTSPOT));
@@ -1285,11 +1302,10 @@ static void hotspot_failures(void)
 		CHECK(log_is(at, want) && p2_state_now() == P2_FAILED);
 	}
 	at = g_nlog;
+	ticks(100);
+	CHECK(g_nlog == at + 1 && !strcmp(g_log[at], "hotspot_stop"));
 	p2_stop();
-	{
-		static const char *const want[] = { "hotspot_stop", NULL };
-		CHECK(log_is(at, want));
-	}
+	CHECK(g_nlog == at + 1);
 	/* A start after a failure stops what was left first, and reads away
 	 * Diatom's answer to the failure's on=0 */
 	fresh();
@@ -1299,7 +1315,7 @@ static void hotspot_failures(void)
 	at = g_nlog;
 	CHECK(p2_start("fceumm", P2_HOTSPOT));
 	{
-		static const char *const want[] = { "hotspot_stop", "waiting PLAYER2\ton=0", SET_ON,
+		static const char *const want[] = { "waiting PLAYER2\ton=0", SET_ON,
 		                                    "answer PLAYER2\t", "theme", "hotspot_start", NULL };
 		CHECK(log_is(at, want));
 	}
@@ -1341,7 +1357,7 @@ static void restart_reads_its_own_answer(void)
 	at = g_nlog;
 	CHECK(p2_start("fceumm", P2_HOTSPOT));
 	{
-		static const char *const want[] = { "hotspot_stop", "waiting PLAYER2\ton=0", SET_ON,
+		static const char *const want[] = { "waiting PLAYER2\ton=0", SET_ON,
 		                                    "answer PLAYER2\t", "theme", "hotspot_start", NULL };
 		CHECK(log_is(at, want));
 	}
@@ -1692,6 +1708,65 @@ static void hint_only_fetch(void)
 	CHECK(!p2_hint_for("SFC", "Another Game.sfc", "snes9x2010", true));
 }
 
+/* The page and its row go back to the game on a new player 2 only. */
+static void menu_joins(void)
+{
+	unsigned opened;
+	const p2_link ways[] = { P2_CABLE, P2_NETWORK, P2_HOTSPOT };
+
+	for (unsigned i = 0; i < sizeof ways / sizeof ways[0]; i++) {
+		fresh();
+		opened = p2_joins();
+		CHECK(p2_start("fceumm", ways[i]));
+		g_hs = HOTSPOT_UP;
+		g_guests = 2;       /* no player 2 */
+		ticks(500);
+		CHECK(p2_joins() == opened);
+		g_guests = 1;
+		ticks(500);
+		CHECK(p2_joins() == opened + 1);
+		/* Reopened: a guest who is there is no join, nor is a short blip */
+		opened = p2_joins();
+		ticks(500);
+		g_guests = 0;
+		ticks(500);
+		g_guests = 1;
+		ticks(500);
+		CHECK(p2_joins() == opened);
+		/* Gone for good, then back on the same start: a join */
+		g_guests = 0;
+		ticks(6000);
+		CHECK(p2_state_now() == P2_WAITING && p2_joins() == opened);
+		g_guests = 1;
+		ticks(500);
+		CHECK(p2_state_now() == P2_CONNECTED && p2_joins() == opened + 1);
+		p2_stop();
+		CHECK(p2_joins() == opened + 1);
+	}
+
+	fresh();
+	opened = p2_joins();
+	g_spawn_fails = true;
+	CHECK(!p2_start("fceumm", P2_CABLE) && p2_joins() == opened);
+	fresh();
+	g_fake_pad = 1;
+	CHECK(p2_same_set(true) && p2_joins() == opened);
+	g_same_ans = 0;
+	CHECK(!p2_usb_set(true) && p2_joins() == opened);
+	g_same_ans = 1;
+	CHECK(p2_usb_set(true) && p2_joins() == opened + 1);
+	opened = p2_joins();
+	g_fake_pad = 0;
+	ticks(1000);
+	g_fake_pad = 1;
+	ticks(1000);
+	CHECK(p2_joins() == opened + 1);
+	opened = p2_joins();
+	CHECK(p2_usb_set(false) && p2_joins() == opened);
+	g_fake_pad = 0;
+	CHECK(p2_usb_set(true) && p2_joins() == opened);
+}
+
 int main(void)
 {
 	/* p2.c's lines are the launcher's log; the check says only what failed */
@@ -1710,6 +1785,7 @@ int main(void)
 	p2_stop_after_any_end();
 	game_end_is_quiet();
 	guest_notices();
+	menu_joins();
 	blip_says_nothing();
 	hotspot_failures();
 	restart_reads_its_own_answer();

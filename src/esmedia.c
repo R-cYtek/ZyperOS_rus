@@ -72,11 +72,12 @@ typedef struct {
 	char *key;               /* its path in the list, relative and lowercased */
 	char *stem;              /* the name it is found by, lowercased */
 	char *media[M_COUNT];    /* relative to the folder, as written; NULL for none */
+	unsigned char there;     /* the M_ bits of the media whose file is there */
 	long  off;               /* its <game> element in gamelist.xml */
 	int   len;
 } es_game;
 
-typedef struct es_index {
+struct es_index {
 	/* The folder, under the games root it is in: the system card's Roms/,
 	 * or a second card's (src/card2lib.h), where a folder of the same name
 	 * is another folder */
@@ -95,8 +96,10 @@ typedef struct es_index {
 	 * es_media's own names (COVER_NAMES, LOGO_NAMES): es_has_cover's */
 	char    **cstems;
 	int       nc;
+	int       held;          /* es_take's, under g_lock */
+	bool      gone;          /* forgotten: freed once nobody holds it */
 	struct es_index *next;
-} es_index;
+};
 
 static es_index *g_idx;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -537,6 +540,69 @@ static char *list_read(const char *roms, const char *folder, size_t *len)
 	return buf;
 }
 
+/* A media file an entry names, by its folder and its name */
+typedef struct {
+	const char *rel, *name;
+	int         dir;         /* the folder's part of `rel`, its slash off */
+	int         g, k;        /* whose it is */
+} es_named;
+
+static int part_cmp(const char *a, int na, const char *b, int nb)
+{
+	const int c = strncasecmp(a, b, (size_t)(na < nb ? na : nb));
+
+	return c ? c : na - nb;
+}
+
+static int named_cmp(const void *a, const void *b)
+{
+	const es_named *x = a, *y = b;
+	const int c = part_cmp(x->rel, x->dir, y->rel, y->dir);
+
+	return c ? c : strcasecmp(x->name, y->name);
+}
+
+/* Which of the files the entries name are there: one read of each folder
+ * they are in. A look at each file in its turn reads the whole folder for
+ * every name exFAT does not find in it. */
+static void named_there(es_index *x, const char *roms)
+{
+	es_named *v = malloc((size_t)x->n * M_COUNT * sizeof *v);
+	int n = 0, end;
+
+	for (int g = 0; g < x->n; g++)
+		for (int k = 0; k < M_COUNT; k++) {
+			const char *rel = x->g[g].media[k], *slash = rel ? strrchr(rel, '/') : NULL;
+
+			if (rel && v) v[n++] = (es_named){ rel, slash ? slash + 1 : rel, slash ? (int)(slash - rel) : 0, g, k };
+			else if (rel) x->g[g].there |= (unsigned char)(1u << k);     /* no memory: taken at its word */
+		}
+	if (!v) return;
+	if (n) qsort(v, (size_t)n, sizeof *v, named_cmp);
+	for (int at = 0; at < n; at = end) {
+		char p[ES_PATH * 2];
+		struct dirent *e;
+		DIR *d;
+
+		for (end = at + 1; end < n && !part_cmp(v[at].rel, v[at].dir, v[end].rel, v[end].dir); end++) {}
+		if (snprintf(p, sizeof p, "%s/%s/%.*s", roms, x->folder, v[at].dir, v[at].rel) >= (int)sizeof p ||
+		    !(d = card2io_opendir(p)))
+			continue;
+		while ((e = readdir(d))) {
+			const es_named want = { .rel = v[at].rel, .dir = v[at].dir, .name = e->d_name };
+			const es_named *hit = bsearch(&want, v + at, (size_t)(end - at), sizeof *v, named_cmp);
+
+			if (!hit || e->d_type == DT_DIR) continue;
+			/* several entries can name one file */
+			while (hit > v + at && !named_cmp(hit - 1, &want)) hit--;
+			for (; hit < v + end && !named_cmp(hit, &want); hit++)
+				x->g[hit->g].there |= (unsigned char)(1u << hit->k);
+		}
+		closedir(d);
+	}
+	free(v);
+}
+
 static es_index *index_make(const char *roms, const char *folder)
 {
 	es_index *x = calloc(1, sizeof *x);
@@ -586,6 +652,7 @@ static es_index *index_make(const char *roms, const char *folder)
 	if (x->n) {
 		unsigned slots = 64;
 
+		named_there(x, roms);
 		while (slots < (unsigned)x->n * 2) slots <<= 1;
 		x->mask = slots - 1;
 		x->by_key = malloc(slots * sizeof *x->by_key);
@@ -605,29 +672,46 @@ static es_index *index_make(const char *roms, const char *folder)
 	return x;
 }
 
-void es_build(const char *roms, const char *folder)
+const es_index *es_take(const char *roms, const char *folder)
 {
-	es_index *x;
+	es_index *x, *made;
 
-	if (!roms || !folder || !folder[0]) return;
+	if (!roms || !folder || !folder[0]) return NULL;
 	pthread_mutex_lock(&g_lock);
-	x = index_find(roms, folder);
+	if ((x = index_find(roms, folder))) x->held++;
 	pthread_mutex_unlock(&g_lock);
-	if (x) return;
+	if (x) return x;
 	/* Built outside the lock: a frame asking without `wait` is never held
 	 * behind a read of the card. Two threads may build one folder at once;
 	 * the second's goes. */
-	x = index_make(roms, folder);
+	if (!(made = index_make(roms, folder))) return NULL;
+	pthread_mutex_lock(&g_lock);
+	if (!(x = index_find(roms, folder))) {
+		x = made;
+		x->next = g_idx;
+		g_idx = x;
+	}
+	x->held++;
+	pthread_mutex_unlock(&g_lock);
+	if (x != made) index_free(made);
+	return x;
+}
+
+void es_drop(const es_index *held)
+{
+	es_index *x = (es_index *)held;
+	bool last;
+
 	if (!x) return;
 	pthread_mutex_lock(&g_lock);
-	if (index_find(roms, folder)) {
-		pthread_mutex_unlock(&g_lock);
-		index_free(x);
-		return;
-	}
-	x->next = g_idx;
-	g_idx = x;
+	last = --x->held == 0 && x->gone;
 	pthread_mutex_unlock(&g_lock);
+	if (last) index_free(x);
+}
+
+void es_build(const char *roms, const char *folder)
+{
+	es_drop(es_take(roms, folder));
 }
 
 bool es_ready(const char *roms, const char *folder)
@@ -640,35 +724,51 @@ bool es_ready(const char *roms, const char *folder)
 	return ready;
 }
 
-void es_forget(void)
+/* The indexes of `roms` (NULL: every one), or of its one `folder`, out of the
+ * list: each freed now, or by the last es_drop of one that is held */
+static void forget(const char *roms, const char *folder)
 {
-	es_index *x;
+	es_index *out = NULL, **at = &g_idx;
 
 	pthread_mutex_lock(&g_lock);
-	x = g_idx;
-	g_idx = NULL;
-	pthread_mutex_unlock(&g_lock);
-	while (x) {
-		es_index *next = x->next;
+	while (*at) {
+		es_index *x = *at;
 
-		index_free(x);
-		x = next;
+		if ((roms && strcmp(x->roms, roms)) || (folder && strcmp(x->folder, folder))) {
+			at = &x->next;
+			continue;
+		}
+		*at = x->next;
+		x->gone = true;
+		if (x->held) continue;
+		x->next = out;
+		out = x;
 	}
+	pthread_mutex_unlock(&g_lock);
+	while (out) {
+		es_index *next = out->next;
+
+		index_free(out);
+		out = next;
+	}
+}
+
+void es_forget(void)
+{
+	forget(NULL, NULL);
+}
+
+void es_forget_root(const char *roms)
+{
+	if (roms) forget(roms, NULL);
 }
 
 void es_forget_folder(const char *roms, const char *folder)
 {
-	es_index **at, *x = NULL;
-
-	if (!roms || !folder) return;
-	pthread_mutex_lock(&g_lock);
-	for (at = &g_idx; *at; at = &(*at)->next)
-		if (!strcmp((*at)->folder, folder) && !strcmp((*at)->roms, roms)) { x = *at; *at = x->next; break; }
-	pthread_mutex_unlock(&g_lock);
-	index_free(x);
+	if (roms && folder) forget(roms, folder);
 }
 
-/* The entry for a game, under the lock */
+/* The entry for a game: under the lock, or of an index that is held */
 static int entry_of(const es_index *x, const char *file, const char *name)
 {
 	char k[ES_PATH];
@@ -686,6 +786,7 @@ static int entry_of(const es_index *x, const char *file, const char *name)
 typedef struct {
 	unsigned dirs;
 	bool     listed;
+	bool     has[2];         /* es_index_has, by es_kind */
 	char     media[M_COUNT][ES_PATH];
 } es_seen;
 
@@ -701,10 +802,12 @@ static bool seen(const char *roms, const char *folder, const char *file, const c
 	pthread_mutex_lock(&g_lock);
 	if (!(x = index_find(roms, folder))) { pthread_mutex_unlock(&g_lock); return false; }
 	s->dirs = x->dirs;
+	s->has[ES_COVER] = es_index_has(x, file, name, ES_COVER);
+	s->has[ES_VIDEO] = es_index_has(x, file, name, ES_VIDEO);
 	if ((i = entry_of(x, file, name)) >= 0) {
 		s->listed = true;
 		for (int k = 0; k < M_COUNT; k++)
-			if (x->g[i].media[k]) snprintf(s->media[k], ES_PATH, "%s", x->g[i].media[k]);
+			if (x->g[i].there & 1u << k) snprintf(s->media[k], ES_PATH, "%s", x->g[i].media[k]);
 	}
 	pthread_mutex_unlock(&g_lock);
 	return true;
@@ -735,7 +838,9 @@ bool es_media(const char *roms, const char *folder, const char *file, const char
 
 	if (!out || !n) return false;
 	out[0] = '\0';
-	if (!seen(roms, folder, file, name, wait, &s) || (!s.dirs && !s.listed)) return false;
+	/* Nothing is looked for on the card that its folders' listing did not
+	 * have: each such look is a read of a whole folder there */
+	if (!seen(roms, folder, file, name, wait, &s) || !s.has[kind]) return false;
 	if (kind == ES_VIDEO)
 		return listed(roms, folder, s.media[M_VIDEO], out, n) ||
 		       by_names(roms, folder, name, s.dirs, VIDEO_NAMES, NAMES(VIDEO_NAMES), out, n) ||
@@ -748,43 +853,41 @@ bool es_media(const char *roms, const char *folder, const char *file, const char
 	       (out[0] = '\0', false);
 }
 
-bool es_has_video(const char *roms, const char *folder, const char *file, const char *name)
+bool es_index_has(const es_index *x, const char *file, const char *name, es_kind kind)
 {
+	const unsigned of = kind == ES_VIDEO ? 1u << M_VIDEO : 1u << M_THUMB | 1u << M_IMAGE | 1u << M_MARQUEE;
+	char *const *stems;
 	char k[LIB_NAME], *key = k;
-	es_index *x;
-	bool has = false;
-	int i;
+	int i, n;
 
-	if (!roms || !folder || !file || !name) return false;
+	if (!x || !file || !name) return false;
+	stems = kind == ES_VIDEO ? x->vstems : x->cstems;
+	n = kind == ES_VIDEO ? x->nv : x->nc;
 	snprintf(k, sizeof k, "%s", name);
 	lower(k);
+	return (n && bsearch(&key, stems, (size_t)n, sizeof *stems, str_cmp)) ||
+	       ((i = entry_of(x, file, name)) >= 0 && (x->g[i].there & of));
+}
+
+static bool has(const char *roms, const char *folder, const char *file, const char *name, es_kind kind)
+{
+	bool yes;
+
+	if (!roms || !folder) return false;
 	pthread_mutex_lock(&g_lock);
-	if ((x = index_find(roms, folder))) {
-		has = x->nv && bsearch(&key, x->vstems, (size_t)x->nv, sizeof *x->vstems, str_cmp);
-		if (!has && (i = entry_of(x, file, name)) >= 0) has = x->g[i].media[M_VIDEO] != NULL;
-	}
+	yes = es_index_has(index_find(roms, folder), file, name, kind);
 	pthread_mutex_unlock(&g_lock);
-	return has;
+	return yes;
+}
+
+bool es_has_video(const char *roms, const char *folder, const char *file, const char *name)
+{
+	return has(roms, folder, file, name, ES_VIDEO);
 }
 
 bool es_has_cover(const char *roms, const char *folder, const char *file, const char *name)
 {
-	char k[LIB_NAME], *key = k;
-	es_index *x;
-	bool has = false;
-	int i;
-
-	if (!roms || !folder || !file || !name) return false;
-	snprintf(k, sizeof k, "%s", name);
-	lower(k);
-	pthread_mutex_lock(&g_lock);
-	if ((x = index_find(roms, folder))) {
-		has = x->nc && bsearch(&key, x->cstems, (size_t)x->nc, sizeof *x->cstems, str_cmp);
-		if (!has && (i = entry_of(x, file, name)) >= 0)
-			has = x->g[i].media[M_THUMB] || x->g[i].media[M_IMAGE] || x->g[i].media[M_MARQUEE];
-	}
-	pthread_mutex_unlock(&g_lock);
-	return has;
+	return has(roms, folder, file, name, ES_COVER);
 }
 
 /* ---- the game's own, then EmulationStation's ------------------------------ */
@@ -1166,8 +1269,12 @@ bool es_list_rename(const char *roms, const char *folder, const char *file, cons
 	FILE *f;
 	bool ok = false;
 
-	if (!locate(roms, folder, file, name, &off, &len) || !(buf = list_read(roms, folder, &blen)))
+	if (!locate(roms, folder, file, name, &off, &len) || !(buf = list_read(roms, folder, &blen))) {
+		/* No entry of its own: its pictures found by its name moved all
+		 * the same, and the folder is read again for the new one */
+		es_forget_folder(roms, folder);
 		return false;
+	}
 	if ((size_t)off + (size_t)len > blen || !next_game(buf + off, buf + off + len, &gs, &ge, &bb, &be) ||
 	    !(ed = calloc(ES_EDITS, sizeof *ed))) {
 		free(buf);

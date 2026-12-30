@@ -424,6 +424,11 @@ int main(void)
 	ck(mp4_gain == 2 * BOOST_DB_CELL, "VOL- in the game: 2 cells");
 	ck(kept_boost[0] == 0 && levels_boost(OSDBAR_VOLUME) == 0 && port_gain == 0,
 	   "  ...nothing kept and the ports' file left until the game pauses or ends");
+	setenv("ZYPEROS_MIX_PCM", "1", 1);
+	levels_game_boost(OSDBAR_VOLUME, 3);
+	ck(port_gain == 9 && mp4_gain == 9 && !kept_boost[0], "Java Sound receives the live boost, without saving a step");
+	levels_game_boost(OSDBAR_VOLUME, 2);
+	unsetenv("ZYPEROS_MIX_PCM");
 	levels_game_boost(OSDBAR_BRIGHT, 2);
 	ck(mp4_gain == 2 * BOOST_DB_CELL, "the brightness's is Diatom's own: MP4 not told");
 	levels_from_game(OSDBAR_VOLUME, PLAT_VOL_MAX, 2);

@@ -124,7 +124,9 @@ static Uint32       display_lost_at;
 #include "heldframe.h"
 static bool         video_shown = true;
 bool                g_port_menu;
-static void take_from_splash(void) { }
+static bool take_from_splash(void) { return true; }
+/* The kernel's frame buffer, written once the first frame is up (kernelfb.h) */
+static bool kernelfb_black(void) { return true; }
 /* The first picture's own way to the screen, before the display is taken
  * (plat_soft_begin): never on here, soft_ren stays NULL */
 static SDL_Renderer *soft_ren __attribute__((unused));

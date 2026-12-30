@@ -695,6 +695,11 @@ void diatom_options_emit(void)
 		used = (size_t)snprintf(line, sizeof line, "OPTION\tkey=%s\tvalue=%s\tdefault=%s%s",
 		                        o->key, o->value, o->deflt,
 		                        !g_active->displays ? "" : o->hidden ? "\thidden=1" : "\thidden=0");
+		/* PPSSPP checks its backend at retro_load_game only. SETOPT is
+		 * the next load's choice. The live context can also differ after
+		 * a clean Vulkan fallback. Keep both facts on the same row. */
+		if (!strcmp(o->key, "ppsspp_backend") && diatom_hw_active())
+			text_addf(line, sizeof line, &used, "\tactive=%s", diatom_vk_interface() ? "vulkan" : "opengl");
 		snprintf(tail, sizeof tail, "\tdesc=");
 		cut = (int)strlen(tail);
 		if (o->desc) {

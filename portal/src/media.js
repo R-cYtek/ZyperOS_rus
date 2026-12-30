@@ -237,20 +237,22 @@ export async function serve(req, env, ctx, key) {
 // each opens one file for the person who asked, with no website sign-in, for
 // LINK_MS. Only the token's hash is kept.
 export const LINK_MS = 10 * 60 * 1000;
+// One file's link, at the address that serves it
+export async function logLink(env, p, key, path, until = now() + LINK_MS) {
+  const t = randomToken();
+  await env.DB.prepare("DELETE FROM log_links WHERE expires_at <= ?").bind(now()).run();
+  await env.DB.prepare("INSERT INTO log_links (token_hash, key, person_id, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256(t), key, p.id, until).run();
+  return `${env.ORIGIN}${path}?t=${t}`;
+}
 export async function logLinks(env, p, rows) {
   const until = now() + LINK_MS;
-  await env.DB.prepare("DELETE FROM log_links WHERE expires_at <= ?").bind(now()).run();
   const out = [];
-  for (const m of rows) {
-    const t = randomToken();
-    await env.DB.prepare("INSERT INTO log_links (token_hash, key, person_id, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256(t), m.key, p.id, until).run();
-    out.push({ name: m.name, size: m.size, added: new Date(m.created_at).toISOString(), url: `${env.ORIGIN}/board/media/${m.key}?t=${t}` });
-  }
+  for (const m of rows) out.push({ name: m.name, size: m.size, added: new Date(m.created_at).toISOString(), url: await logLink(env, p, m.key, `/board/media/${m.key}`, until) });
   return { logs: out, expires_at: new Date(until).toISOString() };
 }
 // The person a link was made for, while it lasts and only for its own file;
 // serve() then checks their rights as it does for a signed-in person
-async function linkPerson(req, env, key) {
+export async function linkPerson(req, env, key) {
   const t = new URL(req.url).searchParams.get("t");
   if (!t || t.length > 100) return null;
   const l = await env.DB.prepare("SELECT person_id FROM log_links WHERE token_hash = ? AND key = ? AND expires_at > ?").bind(await sha256(t), key, now()).first();

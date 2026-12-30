@@ -20,6 +20,7 @@
 #include "captive.h"
 #include "card2.h"
 #include "card2lib.h"
+#include "cardwork.h"
 #include "clients.h"
 #include "esmedia.h"
 #include "fileio.h"
@@ -129,6 +130,7 @@ static clients g_clients;            /* browsers, not sockets (clients.h) */
 /* The second card's place (below, "the second card") */
 static void card2_why(char *out, size_t n);
 static bool card2_part_away(const char *path);
+static bool     g_parts_unsure;     /* a listed part may have gone since (PARTS_LIST) */
 
 /* ---- randomness ------------------------------------------------------ */
 
@@ -734,6 +736,68 @@ static int part_drop(const char *part)
 	close(dir);
 	errno = err;
 	return r;
+}
+
+/* The same for a part whose last bytes may still be on their way to the card,
+ * and whose delete waits for them: a job after them on the card's line
+ * (src/cardwork.h), so nobody here does. What is under its name until then goes
+ * with it, so a part of that name is made only once the line rests */
+typedef struct part_going {
+	cardwork           w;
+	int                dir;
+	char               path[XFER_PATH_MAX];
+	const char        *leaf;        /* its name, in `path` */
+	struct part_going *more;
+} part_going;
+
+static part_going *g_going;             /* let go of and not gone yet */
+
+static void part_go(cardwork *w)
+{
+	part_going *g = (part_going *)w;
+
+	part_free(g->dir, g->leaf);
+	close(g->dir);
+}
+
+static void part_gone(cardwork *w)
+{
+	part_going **at = &g_going;
+
+	while (*at && &(*at)->w != w) at = &(*at)->more;
+	if (*at) *at = (*at)->more;
+	free(w);
+	g_parts_unsure = true;          /* its line comes off (parts_settle) */
+}
+
+static bool part_goes(const char *part)
+{
+	const part_going *g;
+
+	for (g = g_going; g; g = g->more)
+		if (!strcmp(g->path, part)) return true;
+	return false;
+}
+
+static void part_let_go(const char *part)
+{
+	part_going *g = calloc(1, sizeof *g);
+	const char *leaf;
+	int dir = parent_of(part, &leaf);
+	struct stat st;
+
+	if (g && dir >= 0 && fstat(dir, &st) == 0 &&
+	    snprintf(g->path, sizeof g->path, "%s", part) < (int)sizeof g->path) {
+		g->dir = dir;
+		g->leaf = g->path + (leaf - part);
+		g->more = g_going;
+		g_going = g;
+		cardwork_add(cardwork_line(st.st_dev), &g->w, part_go, part_gone);
+		return;
+	}
+	/* It stays, and so does its line, for the next open to take */
+	if (dir >= 0) close(dir);
+	free(g);
 }
 
 /* A part-file in place under its file's name, in the one folder both are in,
@@ -1804,7 +1868,6 @@ static char **g_parts;                  /* the parts it names that may be there 
 static int    g_nparts, g_parts_cap;
 static int    g_plines;                 /* lines in the file: g_nparts, or more */
 static bool   g_parts_whole;            /* g_parts holds every part the file names */
-static bool   g_parts_unsure;           /* a listed part may have gone since */
 
 /* The walk of a card with no list yet (walk_step): the folders open on the
  * way down, a root and three below it as the walk at every open reached,
@@ -2042,6 +2105,8 @@ typedef struct {
 	unsigned   last;           /* kept_now() at its last byte, or when placed */
 	httpd_req *writer;         /* the request writing it now, or NULL: paused */
 	long long  from;           /* where that request's body starts in it */
+	long long  coming;         /* what had arrived when that request ended, while
+	                            * the card may not have it all yet; 0 after */
 	time_t     placed;         /* mtime of the file it put under its name, which
 	                            * a PUT of it again may replace; 0: none */
 } kept_up;
@@ -2092,15 +2157,29 @@ static kept_up *kept_writing(const httpd_req *r)
 	return NULL;
 }
 
-/* Its writer ended by someone else - the PUT that goes on from it, the page
- * stopping it, a part pushed out: the connection closed with what arrived
- * kept (httpd_drop), and counted out as on_end would have */
-static void kept_unwrite(kept_up *k)
+/* Its writer is over: what had arrived of it goes onto the card after this */
+static void kept_left(kept_up *k)
 {
-	if (!k->writer) return;
-	httpd_drop(k->writer);
+	k->coming = k->from + httpd_body_got(k->writer);
 	k->writer = NULL;
 	k->last = kept_now();
+}
+
+/* Its writer ended by someone else - the PUT that goes on from it, the page
+ * stopping it, a part pushed out: the connection closed, with what arrived
+ * kept (httpd_drop) or, `wanted` no more, only what is on the card, and counted
+ * out as on_end would have */
+static void kept_unwrite(kept_up *k, bool wanted)
+{
+	httpd_req *r = k->writer;
+
+	if (!r) return;
+	kept_left(k);
+	if (wanted) httpd_drop(r);
+	else {
+		httpd_discard(r);
+		k->coming = 0;
+	}
 	if (g_uploads > 0) g_uploads--;
 }
 
@@ -2109,10 +2188,9 @@ static void kept_forget(kept_up *k)
 {
 	char part[XFER_PATH_MAX];
 
-	kept_unwrite(k);
-	if (!k->done && part_of(k->abs, part, sizeof part)) part_drop(part);
+	kept_unwrite(k, false);
+	if (!k->done && part_of(k->abs, part, sizeof part)) part_let_go(part);
 	memset(k, 0, sizeof *k);
-	g_parts_unsure = true;          /* its line comes off (parts_settle) */
 }
 
 /* A place for one more: a free one, or the one that goes - a file in place
@@ -2137,16 +2215,22 @@ static kept_up *kept_slot(void)
 }
 
 /* How much of it is here: all of it once in place; what its writer has had,
- * or the part's size with nobody writing it; never past the file's size (a
- * break can leave part of the page's trailer after the file's last byte) */
-static long long kept_have(const kept_up *k)
+ * and what a writer that ended had had, while its last bytes may still be on
+ * their way to the card; or the part's size once nothing is. Never past the
+ * file's size (a break can leave part of the page's trailer after the file's
+ * last byte). It waits for nothing. A card that then refuses one of those last
+ * bytes leaves a shorter part: the PUT that goes on is made with nothing on its
+ * way, so it is refused with the size there is */
+static long long kept_have(kept_up *k)
 {
 	char part[XFER_PATH_MAX];
 	struct stat st;
 	long long have = 0;
 
 	if (k->done) return k->size;
+	if (cardwork_idle()) k->coming = 0;
 	if (k->writer) have = k->from + httpd_body_got(k->writer);
+	else if (k->coming) have = k->coming;
 	else if (part_of(k->abs, part, sizeof part) && card_lstat(part, &st) == 0 && S_ISREG(st.st_mode))
 		have = (long long)st.st_size;
 	return have < k->size ? have : k->size;
@@ -2243,7 +2327,7 @@ static void card2_end(httpd_req *r, void *ctx)
 	(void)ctx;
 	if (!xfer_card2_out(httpd_query(r, "p", raw, sizeof raw))) return;
 	if (tag == TAG_RECEIVING && (k = kept_writing(r))) {
-		kept_unwrite(k);
+		kept_unwrite(k, false);
 		note(T(S_HARE_PAUSED), base_of(k->abs));
 		return;
 	}
@@ -2253,7 +2337,7 @@ static void card2_end(httpd_req *r, void *ctx)
 		if (xfer_decode(raw, dec, sizeof dec)) note(T(S_HARE_FAILED), base_of(dec));
 	}
 	if (tag == TAG_SENDING && g_sends > 0) g_sends--;
-	httpd_drop(r);
+	httpd_discard(r);
 }
 
 /* cardslot's state, into the place's: in with its games folder while it is
@@ -2316,12 +2400,12 @@ static bool card2_refused(httpd_req *r, bool done)
  * screen's bar while nothing arrives. False with none. */
 static bool kept_newest(long long *got, long long *total)
 {
-	const kept_up *best = NULL;
+	kept_up *best = NULL;
 	unsigned now = kept_now();
 	int i;
 
 	for (i = 0; i < KEPT_MAX; i++) {
-		const kept_up *k = &g_kept[i];
+		kept_up *k = &g_kept[i];
 
 		if (!k->used || k->done || k->writer || now - k->last >= HARE_PAUSE_MS) continue;
 		if (!best || now - k->last < now - best->last) best = k;
@@ -2418,6 +2502,25 @@ static void media_dir(const char *abs)
 	}
 }
 
+/* A PUT of the file that `ctx`, a new one, brings too, and that still waits for
+ * the card: gone. The page sends a file one PUT at a time and gives one up that
+ * has not moved for ten seconds, which cannot be seen here (httpd_waiting). Left
+ * alone it would have its turn all the same, end the PUT that is the page's now
+ * (put_kept), and hold one of the server's few places until then */
+static void put_older(httpd_req *r, void *ctx)
+{
+	static const char *const key[] = { "p", "size", "mod" };
+	const httpd_req *new = ctx;
+	char a[XFER_URL_MAX], b[XFER_URL_MAX];
+	size_t i;
+
+	if (r == new || !httpd_waiting(r) || httpd_tag(r) || strcmp(httpd_method(r), "PUT") ||
+	    strcmp(httpd_path(r), httpd_path(new))) return;
+	for (i = 0; i < sizeof key / sizeof key[0]; i++)
+		if (strcmp(httpd_query(r, key[i], a, sizeof a), httpd_query(new, key[i], b, sizeof b))) return;
+	httpd_drop(r);
+}
+
 /* A PUT that says which file it is, before its body: on from where it says,
  * or refused with nothing changed */
 static void put_kept(httpd_req *r, const char *abs, long trail, long long size, long long mod,
@@ -2467,6 +2570,12 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 		/* The whole of it again (the browser lost the answer): the file it
 		 * put there is still its own to replace */
 		if (k->size == size && k->mod == mod && kept_in_place(k)) placed = k->placed;
+		/* Its part goes before one of that name is made (part_let_go) */
+		if (!k->done) {
+			kept_forget(k);
+			httpd_again(r);
+			return;
+		}
 		kept_forget(k);
 		k = NULL;
 	}
@@ -2478,7 +2587,11 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 	 * tools/portal-check.py). That one is refused with what is here, so the
 	 * page asks and goes on from there, rather than the part going back to
 	 * nothing. */
-	if (k) kept_unwrite(k);
+	if (k && k->writer) {
+		kept_unwrite(k, true);
+		httpd_again(r);
+		return;
+	}
 	if (from != (k ? kept_have(k) : 0)) {
 		httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		reply_have(r, k ? kept_have(k) : 0);
@@ -2747,7 +2860,7 @@ static void refuse_write(httpd_req *r, const char *raw)
 /* GET: how much of that file is here; DELETE: its part, gone */
 static void route_upload(httpd_req *r, bool del)
 {
-	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], json[160], yes[4];
+	char req[XFER_URL_MAX], abs[XFER_PATH_MAX], part[XFER_PATH_MAX], json[160], yes[4];
 	long long size, mod, have = 0, from;
 	struct stat st;
 	kept_up *k;
@@ -2782,9 +2895,15 @@ static void route_upload(httpd_req *r, bool del)
 			g_stopped[g_stopped_at] = run;
 			g_stopped_at = (g_stopped_at + 1) % KEPT_MAX;
 		}
-		if (k && !k->done) {
+		/* In its first call: one there later is the same file, sent anew */
+		if (k && !k->done && !httpd_waited(r)) {
 			note(T(S_HARE_FAILED), base_of(abs));
 			kept_forget(k);
+		}
+		/* "ok" once it is gone */
+		if (!cardwork_rest()) {
+			httpd_again(r);
+			return;
 		}
 		httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
 		return;
@@ -2794,8 +2913,9 @@ static void route_upload(httpd_req *r, bool del)
 		busy = k->writer != NULL;
 		done = k->done;
 	}
-	n = snprintf(json, sizeof json, "{\"have\":%lld,\"size\":%lld,\"busy\":%s,\"done\":%s",
-	             have, size, busy ? "true" : "false", done ? "true" : "false");
+	n = snprintf(json, sizeof json, "{\"have\":%lld,\"size\":%lld,\"busy\":%s,\"done\":%s,\"stopping\":%s",
+	             have, size, busy ? "true" : "false", done ? "true" : "false",
+	             part_of(abs, part, sizeof part) && part_goes(part) ? "true" : "false");
 	hj_put(&o, json, (size_t)n);
 	/* The name got a file, and the PUT would be refused: said here, in the
 	 * same words, for a page that never heard the PUT's own answer */
@@ -2830,8 +2950,7 @@ static void on_end(httpd_req *r, bool whole, void *ctx)
 	if (!tag) return;
 	/* An upload that says which file it is broke: kept to go on with */
 	if (tag == TAG_RECEIVING && (k = kept_writing(r))) {
-		k->writer = NULL;
-		k->last = kept_now();
+		kept_left(k);
 		if (g_uploads > 0) g_uploads--;
 		note(T(S_HARE_PAUSED), base_of(k->abs));
 		return;
@@ -2931,7 +3050,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	(void)ctx;
 	/* A browser asked: File Transfer's last step (linksteps.h), and who it
 	 * is, by its address and its session, for the count of browsers */
-	if (!done) {
+	if (!done && !httpd_waited(r)) {
 		const char *c = httpd_header(r, "Cookie"), *p = c ? strstr(c, "hare=") : NULL;
 		char key[CLIENTS_KEY] = "";
 
@@ -2962,8 +3081,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_query(r, "p", req, sizeof req);
 			if (!signed_in || !(up || put) || !query_num(r, "size", false, &size) ||
 			    !xfer_decode(req, dec, sizeof dec) || !g_share.allowed(dec, size, put)) {
+				static const char over[] = "the share was stopped\n";
+
 				if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-				httpd_reply_status(r, signed_in ? 403 : 401, "not a file of this share");
+				if (signed_in && g_share.over && g_share.over())
+					httpd_reply(r, 403, "text/plain; charset=utf-8", over, sizeof over - 1, HARE_SHARE_OVER "\r\n");
+				else
+					httpd_reply_status(r, signed_in ? 403 : 401, "not a file of this share");
 				return;
 			}
 		}
@@ -2978,8 +3102,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		int n = snprintf(body, sizeof body, "<a href=\"/\">%s</a>\n", T(S_CAPTIVE_LINK));
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-		snprintf(loc, sizeof loc,
-		         "Location: http://%s/\r\nCache-Control: no-store\r\n", g_captive);
+		captive_way(loc, sizeof loc, g_captive, "/");
 		httpd_reply(r, 302, "text/html; charset=utf-8", body,
 		            n > 0 && n < (int)sizeof body ? (size_t)n : 0, loc);
 		return;
@@ -3118,6 +3241,21 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	/* The second card's place while the card is not in: why, whatever was
 	 * asked of it */
 	if (card2_refused(r, done)) return;
+
+	/* What a request writes to a card itself is small: a name, a folder, a line
+	 * of a list. It is on the card before the answer says so, and with a file's
+	 * bytes on their way there it would wait for all of those too, and the
+	 * launcher's loop with it. So it is made with nothing on its way; an upload
+	 * goes on after it. What only asks waits for nothing, how much of an upload
+	 * is here too (kept_have): a page with no answer takes the handheld for gone.
+	 * Nor does Stop sending: it ends what is on its way. */
+	if (!done && !httpd_waited(r) && !strcmp(path, "/api/file") && !strcmp(m, "PUT") &&
+	    query_has(r, "size") && !run_stopped(upload_run(r)))
+		httpd_each(put_older, r);
+	if (strcmp(m, "GET") && strcmp(path, "/api/upload") && !cardwork_rest()) {
+		httpd_again(r);
+		return;
+	}
 
 	if (!strcmp(path, "/api/list")) {
 		if (!done) { httpd_want_body(r, HTTPD_BODY_NONE, NULL); }
@@ -3481,9 +3619,10 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 	/* Report a Bug's logs on the card (hare_set_report): whether they are
 	 * there, with the link and the Board's address the page sends them to;
-	 * the pack itself, for the page to send or to download; and that the
-	 * Board has them, so the handheld removes its copy. The page posts them
-	 * to the Board itself: the handheld has no way out, the computer has. */
+	 * and that the Board has them, so the handheld removes its copy. The
+	 * page posts them to the Board itself: the handheld has no way out, the
+	 * computer has. The pack it sends, or downloads, is Download logs' own,
+	 * below. */
 	if (!strcmp(path, "/api/report") && !strcmp(m, "GET")) {
 		hare_report rp;
 		hj j = { .max = 2048 };
@@ -3504,23 +3643,6 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		free(j.p);
 		return;
 	}
-	if (!strcmp(path, "/api/report/pack") && !strcmp(m, "GET")) {
-		hare_report rp;
-
-		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
-		memset(&rp, 0, sizeof rp);
-		if (!g_report_info || !g_report_info(&rp)) {
-			httpd_reply_status(r, 404, T(S_HARE_LOGS_FAILED));
-			return;
-		}
-		if (httpd_reply_file(r, rp.path, "application/gzip",
-		                     "Content-Disposition: attachment; filename=\"zyperos-logs.tar.gz\"\r\n"
-		                     "Cache-Control: no-store\r\n")) {
-			httpd_set_tag(r, TAG_SENDING);
-			g_sends++;
-		}
-		return;
-	}
 	if (!strcmp(path, "/api/report/sent") && !strcmp(m, "POST")) {
 		if (!done) {
 			httpd_want_body(r, HTTPD_BODY_NONE, NULL);
@@ -3531,10 +3653,13 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		return;
 	}
 
-	/* Download logs: packed when asked, named for the day, and sent. The
+	/* Download logs, and the two buttons of Report a Bug's box: packed when
+	 * asked, named for the day, and sent. Never the pack on the card by
+	 * itself: a player pressed the box's button after each of three crashes
+	 * and got the logs of the day before each time (2026-12-29). The
 	 * pack is removed as soon as it is open - the stream keeps it alive - so
 	 * nothing is left in /tmp however the download ends. */
-	if (!strcmp(path, "/api/logs") && !strcmp(m, "GET")) {
+	if ((!strcmp(path, "/api/logs") || !strcmp(path, "/api/report/pack")) && !strcmp(m, "GET")) {
 		char pack[XFER_PATH_MAX], name[128], extra[256];
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
@@ -3543,7 +3668,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			return;
 		}
 		snprintf(extra, sizeof extra,
-		         "Content-Disposition: attachment; filename=\"%s\"\r\n", name);
+		         "Content-Disposition: attachment; filename=\"%s\"\r\nCache-Control: no-store\r\n", name);
 		if (httpd_reply_file(r, pack, "application/gzip", extra)) {
 			note("%s", T(S_HARE_LOGS));
 			httpd_set_tag(r, TAG_SENDING);
@@ -4427,6 +4552,7 @@ static void walk_step(void)
  * list's path does not fit. */
 static bool parts_open(const char *shared_dir)
 {
+	const bool rests = cardwork_idle();
 	char *line = NULL;
 	size_t cap = 0;
 	ssize_t len;
@@ -4474,6 +4600,13 @@ static bool parts_open(const char *shared_dir)
 		if (!S_ISREG(st.st_mode)) { changed = true; continue; }
 		/* One the page may go on with stays, and so does one that would not
 		 * go, for the next open; the rest go */
+		if (!rests && !kept_part(line)) {
+			/* A file stopped a moment ago may be on its way out still, and
+			 * this one is let go of after it: its line at a settle */
+			part_let_go(line);
+			if (!parts_keep(line)) g_parts_whole = false;
+			continue;
+		}
 		if (kept_part(line) || (part_drop(line) != 0 && errno != ENOENT)) {
 			if (!parts_keep(line)) g_parts_whole = false;
 			continue;
@@ -4496,7 +4629,10 @@ static bool parts_open(const char *shared_dir)
 	}
 	if (parts_list_kept()) changed = true;
 	g_plines = lines;
-	if ((changed || lines != g_nparts) && !parts_write()) {
+	if ((changed || lines != g_nparts) && !rests) {
+		g_plines = INT_MAX;          /* written at a settle, once the card rests */
+		g_parts_unsure = true;
+	} else if ((changed || lines != g_nparts) && !parts_write()) {
 		fprintf(stderr, "hare: the list of part-files was not written: %s\n", strerror(errno));
 		g_plines = INT_MAX;          /* not what g_parts has: written again at a settle */
 	}
@@ -4526,6 +4662,9 @@ static void root_make(const xfer_root *rt)
 		fprintf(stderr, "hare: the place %s has no folder on the card: %s\n", rt->name,
 		        err == EEXIST ? "something else has its name" : strerror(err));
 }
+
+static void (*g_before_start)(void);
+void hare_before_start(void (*fn)(void)) { g_before_start = fn; }
 
 bool hare_start(const char *roms_dir, const char *card_dir,
                 const char *shared_dir, const char *web_dir)
@@ -4575,6 +4714,7 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 	 * shared folder holds the states' root and the list of part-files. EEXIST
 	 * is the usual answer and is ignored with the rest. Never the second
 	 * card's: its top is its mount, cardslot's to make. */
+	cardwork_poll();
 	kept_tick();
 	mkdir(shared_dir, 0777);
 	for (i = 0; i < xfer_root_count(); i++)
@@ -4588,6 +4728,7 @@ bool hare_start(const char *roms_dir, const char *card_dir,
 	if (g_mesh_only) parts_none();
 	else if (!parts_open(shared_dir)) return false;
 
+	if (g_before_start) g_before_start();
 	if (!httpd_start(ports, (int)(sizeof ports / sizeof ports[0]))) return false;
 	note("%s", T(S_HARE_WAITING));
 	return true;
@@ -4600,10 +4741,7 @@ void hare_stop(void)
 	/* The uploads being written pause with their connections, which
 	 * httpd_stop closes with their parts kept and no httpd_end */
 	for (i = 0; i < KEPT_MAX; i++)
-		if (g_kept[i].used && g_kept[i].writer) {
-			g_kept[i].writer = NULL;
-			g_kept[i].last = kept_now();
-		}
+		if (g_kept[i].used && g_kept[i].writer) kept_left(&g_kept[i]);
 	httpd_stop();
 	/* What the launcher was asked and has not done dies with the screen */
 	g_ask.state = ASK_NONE;
@@ -4619,8 +4757,9 @@ void hare_stop(void)
 	 * open walks it again (walk_step) */
 	walk_stop();
 	/* The list of part-files down to the paused ones, which the next open
-	 * reads again (parts_open) */
-	parts_settle();
+	 * reads again (parts_open). With a stopped file's end still on its way to
+	 * the card it stays as it is, and that open does it */
+	if (cardwork_idle()) parts_settle();
 	parts_clear();
 	g_captive[0] = '\0';   /* the next screen says again whether it is one */
 	g_cable = false;       /* and which link it is */
@@ -4655,11 +4794,11 @@ int hare_poll(void)
 	kept_tick();
 	/* The lines of the parts that are gone off the list (parts_settle): once
 	 * after uploads, when none is being received, so no part on it is still
-	 * to be made */
+	 * to be made, and nothing is on its way to the card */
 	if (g_uploads > 0) g_parts_unsure = true;
-	else if (g_parts_unsure) parts_settle();
+	else if (g_parts_unsure && cardwork_idle()) parts_settle();
 	/* A card with no list of part-files: its walk, a slice at a time */
-	if (g_walk.on) walk_step();
+	if (g_walk.on && cardwork_idle()) walk_step();
 	httpd_traffic(&in, &out);
 	g_in += in;
 	g_out += out;

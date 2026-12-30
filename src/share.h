@@ -114,8 +114,10 @@
  * with "token<TAB>...", a "row<TAB>index<TAB>kind<TAB>bytes<TAB>place" for
  * each row as it judged it and a "put<TAB>index<TAB>page path" for each
  * file that goes; "no" for Not Now. "over" is the share ended from the
- * receiving end (its Cancel Now, its Stop After This): the sender asks for
- * the answer when a file's request breaks or is refused, and ends stopped.
+ * receiving end (its Cancel Now, its Stop After This): a file's request that
+ * is refused for it says so (hare.h's HARE_SHARE_OVER), the sender asks for
+ * the answer when one breaks or is refused with no word of it, and ends
+ * stopped.
  * From "take" on the sender says the token with every request
  * (X-Share-Token), which is what proves it at an address other than the one
  * the offer came from (share_recv_peer). A file's folders are made there

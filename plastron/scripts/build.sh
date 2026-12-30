@@ -27,6 +27,21 @@ OUTPUT=$(flavor_get "$flavor" OUTPUT)
 # A release builds in an empty output folder of its own (scripts/release.sh)
 OUTPUT=${PLASTRON_OUTPUT:-$OUTPUT}
 
+# In the builder, for example: FLAVOR=r36s PLASTRON_LIB32_PANVK=1 sh /src/scripts/build.sh lib32
+# Keep both outputs apart from ordinary builds. Only the parent takes the request.
+case ${PLASTRON_LIB32_PANVK:-0} in
+0) ;;
+1)
+	if [ -n "${PLASTRON_RELEASE:-}" ]; then
+		echo "plastron: armhf PanVK tests cannot run in a release" >&2
+		exit 1
+	fi
+	OUTPUT=$OUTPUT-armhf-panvk
+	FRAGMENTS="$FRAGMENTS lib32/enable-panvk.config"
+	;;
+*) echo "plastron: PLASTRON_LIB32_PANVK must be 0 or 1" >&2; exit 1 ;;
+esac
+
 # One build of an output at a time (scripts/lock.sh); builds of different
 # outputs go on side by side
 . /src/scripts/lock.sh
@@ -86,6 +101,13 @@ if [ -n "$FRAGMENTS" ]; then
 	# shellcheck disable=SC2086 # one path a word, none with a space
 	"$BUILDROOT/support/kconfig/merge_config.sh" -m -O "$OUTPUT" "$OUTPUT/.config" $files >/dev/null
 	make -C "$OUTPUT" olddefconfig >/dev/null
+fi
+if [ "${PLASTRON_LIB32_PANVK:-0}" = 1 ]; then
+	if ! grep -qx 'BR2_PACKAGE_LIB32_PANVK=y' "$OUTPUT/.config"; then
+		echo "plastron: this configuration does not support armhf PanVK" >&2
+		exit 1
+	fi
+	unset PLASTRON_LIB32_PANVK
 fi
 # A development build compiles through ccache, its cache shared by every
 # output in /work/ccache (board/zyperos/dev.config): a package built again
@@ -387,18 +409,14 @@ if [ -n "$DEV" ]; then
 fi
 
 # The 32-bit ARM libraries an image carries (package/lib32): their own
-# build first (FLAVOR=lib32, configs/lib32_defconfig; or lib32gl), into this output's
+# build first (lib32, lib32vk or lib32gl), into this output's
 # -lib32 sibling, the way this one builds (a release's, with its
 # legal-info; a development one's; a clean one's). Then the package copies
 # them in again, so the image has what that build has now.
 if grep -q '^BR2_PACKAGE_LIB32=y' "$OUTPUT/.config"; then
 	lib32_targets=all
 	[ -z "${PLASTRON_RELEASE:-}" ] || lib32_targets="all legal-info"
-	# Which 32-bit world: Mesa's (lib32), or, for an image whose GPU driver
-	# exists as 64-bit only, the one with gl32 and no Mesa (lib32gl). The same
-	# sibling folder either way: an image has one of the two
-	lib32_flavor=lib32
-	! grep -q '^BR2_PACKAGE_LIB32_GL32=y' "$OUTPUT/.config" || lib32_flavor=lib32gl
+	lib32_flavor=$(flavor_lib32 "$OUTPUT/.config")
 	# shellcheck disable=SC2086 # make's targets, each a word
 	FLAVOR=$lib32_flavor PLASTRON_OUTPUT=$OUTPUT-lib32 sh /src/scripts/build.sh $lib32_targets
 	make -C "$OUTPUT" -s --no-print-directory lib32-dirclean

@@ -82,7 +82,7 @@ ko = 오프라인 가능
 ru = Офлайн
 
 [downloads.missing_n]
-note = The Covers row's value: how many games have no cover yet. %d is the count. A value, begun with a capital (the Scraper's own, scraper.missing_n, is a fact inside a line).
+note = The Covers row's value: how many games have no cover yet. %d is the count. A value, begun with a capital.
 en.one = %d missing
 en.other = %d missing
 zh-Hans = 缺少 %d

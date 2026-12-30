@@ -1051,14 +1051,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// a mark comes in: the tab widens to make room, then the mark grows in; it goes: it shrinks out, then the tab narrows
 	const stillMo = () => w.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	// one spring for every small motion: a little inertia, about 9% past the mark, then settling (none with reduced motion)
-	const mkSpring = (z, wn) => { const wd = wn * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push((1 - Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z * wn / wd) * Math.sin(wd * t))).toFixed(4)); } pts[60] = "1"; return "linear(" + pts.join(", ") + ")"; };
-	const SPRING = mkSpring(0.6, 8.5);
+	const SPRING = REF_SPRING;
 	// longer moves jiggle more: past about 20 px the spring loosens, until by about 120 px it swings back and forth a few times
 	// (by 280 px: +20, -10, +5, -2.5, +1.3%..., each swing half the last), its time growing with it
 	const LOOSE = new Map();
 	// a long move's swings, shaped directly: it runs a1 past the mark, each swing back q times the last, h swings in all,
 	// ending exactly on the mark (a plain spring can't swing four times each way without first overshooting by half)
-	const mkJiggle = (a1, q, h) => { const om = (h + 0.5) * Math.PI, t1 = Math.PI / om, pts = []; for (let i = 0; i <= 120; i++) { const t = i / 120, a = t < t1 ? Math.exp(Math.log(a1) * t / t1) : a1 * Math.pow(q, (t - t1) / t1); pts.push((1 - a * Math.cos(om * t)).toFixed(4)); } pts[0] = "0"; pts[120] = "1"; return "linear(" + pts.join(", ") + ")"; };
+	const mkJiggle = (a1, q, h) => { const om = (h + 0.5) * Math.PI, t1 = Math.PI / om, pts = []; for (let i = 0; i <= 120; i++) { const t = i / 120, a = t < t1 ? Math.exp(Math.log(a1) * t / t1) : a1 * Math.pow(q, (t - t1) / t1); pts.push((1 - a * Math.cos(om * t)).toFixed(4)); } pts[0] = "0"; pts[120] = "1"; return sampledEase(pts.join(", ")); };
 	d.documentElement.style.setProperty("--mk-jiggle", mkJiggle(0.2, 0.5, 9));
 	// (soft: lists opening and closing, and their rows moving up and down, swing a third as far)
 	const springFor = (px, soft) => { const t = Math.round(Math.min(1, Math.max(0, (px - 20) / 100)) * 10) / 10, f = soft === true ? 0.33 : soft || 1, key = t + "|" + f; if (!LOOSE.has(key)) LOOSE.set(key, mkJiggle((0.095 + 0.105 * t) * f, 0.15 + 0.35 * t, Math.round(1 + 8 * t))); return [LOOSE.get(key), t]; };
@@ -3925,7 +3924,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (w.matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
 		const H = r.offsetHeight + "px", shut = { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 }, full = { height: H, opacity: 1 };
 		r.style.overflow = "hidden"; r.style.boxSizing = "border-box";
-		return r.animate(open ? [shut, full] : [full, shut], { duration: 420, easing: "linear(0,.35 18%,.86 42%,1.02 62%,1)", fill: open ? "none" : "forwards" }).finished.then(() => { if (open) r.style.overflow = r.style.boxSizing = ""; });
+		return r.animate(open ? [shut, full] : [full, shut], { duration: 420, easing: sampledEase("0,.35 18%,.86 42%,1.02 62%,1"), fill: open ? "none" : "forwards" }).finished.then(() => { if (open) r.style.overflow = r.style.boxSizing = ""; });
 	};
 	// Manage SD card: Delete on a BIOS file (⋯, or a right click), as its other lists have it: gone at Save to Card, Undo takes it back
 	const biosMenu = (row, x, y, right) => {

@@ -45,10 +45,6 @@ void mp4c_init(const char *mp4_bin, const char *root);
 
 void mp4c_poll(void);
 
-/* Music in Games > Off. A game can hold playback even before MP4
- * connects. Releasing it leaves a manual pause alone. */
-void mp4c_game_hold(bool on);
-
 /* Queue `n` tracks - paths relative to the root - and play from `start`,
  * `at` seconds into it. The launcher's copies; the caller's array may go away.
  *

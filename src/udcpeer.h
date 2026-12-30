@@ -57,4 +57,15 @@ typedef struct {
  * otherwise. */
 usb_peer udc_peer_step(udc_peer *p, const char *state, unsigned now_ms, const char **why);
 
+/* The same where a USB PHY tells the port (the Pixel 2's extcon): what it
+ * says of this look (`host` a host cable, `data` a computer's port, `dcp` a
+ * wall charger), the port's power (0 none, 1 in, -1 cannot tell) and whether
+ * a computer has configured the gadget (1; 0 or -1 not). A computer that
+ * configured the gadget is one though the PHY says nothing, or a charger: its
+ * detection can lose its answer at a start with the cable in, and says no
+ * other until a replug. *took keeps it, through the link made fresh or a computer
+ * asleep, until the power goes or the PHY says something else is there; not
+ * at all where the power cannot be read. */
+usb_peer udc_peer_phy(bool *took, int power, bool host, bool data, bool dcp, int configured);
+
 #endif

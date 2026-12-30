@@ -42,8 +42,9 @@ static struct {
 	bool left;        /* its screen was left: the pack is nobody's */
 	bool done, ok;    /* it ended, and how */
 	bool card;        /* the pack goes on the card, with `link` (reportsend_save) */
+	bool with_saved;  /* the card's pack is in the one just made */
 	char pack[96], reply[96], link[400];
-} g_rw = { PTHREAD_MUTEX_INITIALIZER, false, false, false, false, false, "", "", "" };
+} g_rw = { PTHREAD_MUTEX_INITIALIZER, false, false, false, false, false, false, "", "", "" };
 
 static struct {
 	rs_stage stage;
@@ -51,6 +52,7 @@ static struct {
 	int      percent;     /* a shot's */
 	char     ticket[16];  /* the Board's, "" none */
 	bool     card;        /* this pack is the card's */
+	bool     with_saved;  /* and this one has the card's in it */
 } g_rs;
 
 void reportsend_card_path(char *out, size_t n)
@@ -61,7 +63,7 @@ void reportsend_card_path(char *out, size_t n)
 static void *pack_run(void *arg)
 {
 	xfer_logs_kit *k = arg;
-	bool ok = xfer_logs_build(k, g_rw.pack), card;
+	bool ok = xfer_logs_build(k, g_rw.pack), with_saved = ok && xfer_logs_has_saved(k), card;
 	char link[sizeof g_rw.link];
 
 	xfer_logs_free(k);
@@ -82,6 +84,7 @@ static void *pack_run(void *arg)
 	if (!g_rw.left) {
 		g_rw.done = true;
 		g_rw.ok = ok;
+		g_rw.with_saved = with_saved;
 	}
 	g_rw.left = false;
 	g_rw.on = false;
@@ -103,7 +106,7 @@ rs_way reportsend_way(void)
 	return metered ? RS_WAY_METERED : RS_WAY_FREE;
 }
 
-static void pack_start(bool card, const char *link)
+static void pack_start(bool card, const char *link, bool with_saved)
 {
 	xfer_logs_kit *k;
 	pthread_attr_t at;
@@ -125,7 +128,7 @@ static void pack_start(bool card, const char *link)
 	}
 	pthread_mutex_unlock(&g_rw.mu);
 	/* What goes in, from the launcher's state, here on its thread */
-	if (!(k = xfer_logs_gather())) {
+	if (!(k = xfer_logs_gather(with_saved))) {
 		g_rs.stage = RS_FAILED;
 		return;
 	}
@@ -147,14 +150,14 @@ static void pack_start(bool card, const char *link)
 	g_rs.stage = RS_PACKING;
 }
 
-void reportsend_start(void)
+void reportsend_start(bool with_saved)
 {
-	pack_start(false, NULL);
+	pack_start(false, NULL, with_saved);
 }
 
 void reportsend_save(const char *link)
 {
-	pack_start(true, link);
+	pack_start(true, link, false);
 }
 
 bool reportsend_to_card(void)
@@ -170,6 +173,17 @@ bool reportsend_card_info(char *link, size_t ln, long *bytes, long long *when)
 void reportsend_card_remove(void)
 {
 	if (reportcard_remove(P_CARD, P_USERDATA)) fprintf(stderr, "report: the card's logs removed, sent\n");
+}
+
+bool reportsend_has_saved(void)
+{
+	return g_rs.with_saved;
+}
+
+void reportsend_card_aside(void)
+{
+	if (reportcard_aside(P_CARD, P_USERDATA))
+		fprintf(stderr, "report: the card's logs went with these, and are %s/%s now\n", REPORT_CARD_DIR, REPORT_CARD_SENT);
 }
 
 static void *tidy_run(void *arg)
@@ -203,6 +217,7 @@ rs_stage reportsend_step(void)
 		pthread_mutex_lock(&g_rw.mu);
 		done = g_rw.done;
 		ok = g_rw.ok;
+		g_rs.with_saved = done && g_rw.with_saved;
 		if (done) g_rw.done = false;
 		pthread_mutex_unlock(&g_rw.mu);
 		if (!done) return g_rs.stage;

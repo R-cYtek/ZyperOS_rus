@@ -50,6 +50,8 @@ void store_end(app *a);
  * made, the list and the card's apps read again when either changed. True
  * when what is drawn changed. */
 bool store_pump(app *a);
+/* How many times the kept list was read: it steps after each look for it */
+unsigned store_reads(void);
 /* Whether this pass of a store screen's loop draws (src/pace.h): a button
  * down or a pop-up up, something that moves on the picture and asked for
  * its next frame (redraw_at), `key`, what the screen itself shows, or what

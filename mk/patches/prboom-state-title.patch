@@ -1,0 +1,35 @@
+prboom (libretro/libretro-prboom 4849268): a level's save state ends the
+title's loop.
+
+D_StartTitle leaves the title's first page pending (advancedemo) for the first
+tic. A state loaded before that tic, as a frontend that resumes a game at its
+start loads it, brought the level back whole, and the tic then put the title
+over it: the player saw the main menu, and the next state was the title's. And
+a state loaded while a title's demo played left demoplayback set, so the
+demo's commands moved the player and the buttons did nothing. The core's own
+Load Game clears demoplayback for the same reason (G_LoadGame).
+
+A state of a level a demo was playing (demo_offset) is part of that loop and
+leaves it as it is, so on a core just started it still opens the title.
+
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -3292,6 +3292,18 @@
+         (void)I_MusicUnserialize(extra->music_state, extra->music_state_size);
+ 
+      G_SetDemoReadOffset(extra->demo_offset);
++  }
++
++  /* The title's loop ends where a game begins.  A core just started has
++   * its first page pending (D_StartTitle), and the next tic would put it
++   * over the level loaded here; a title's demo that is playing would go on
++   * giving the player's commands.  A level saved out of a demo is part of
++   * the loop itself, and stays with it. */
++  if (!gameless
++      && !(extra->extra_size == sizeof(*extra) && extra->demo_offset != 0))
++  {
++     advancedemo  = FALSE;
++     demoplayback = FALSE;
+   }
+ 
+   return true;

@@ -16,6 +16,9 @@
  *                                            second on, and nothing new after that
  *     ZYCAP_FAKE_MOVE=S                      after S seconds the sound is another card's,
  *                                            which counts from its own start
+ *     ZYCAP_FAKE_HEADSET=FILE                what a Bluetooth headset was sent (src/zycap/headset.h);
+ *                                            with it the codec has silence, as every program is on
+ *                                            the headset then
  *     ZYCAP_FAKE_NOISE=1                     no blue: 8 by 8 blocks of chance, new
  *                                            each time, for a file of a game's size
  *     ZYCAP_FAKE_SIGN=FILE                   a plane over the picture for as long as FILE is there:
@@ -86,6 +89,8 @@ static void hang(void)
 	while (access(f, F_OK) == 0) nanosleep(&(struct timespec){ 0, 2000000 }, NULL);
 }
 
+static bool g_looked;      /* since the last source_close */
+
 const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 {
 	static uint8_t px[FAKE_W * FAKE_H * 4];
@@ -94,6 +99,7 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 	const size_t n = (size_t)FAKE_W * FAKE_H / (half ? 4 : 1);
 
 	hang();
+	g_looked = true;
 	source_is(half, is);
 	*waited = atof(set("ZYCAP_FAKE_BUSY", "0"));
 	switch (is->fmt) {
@@ -145,7 +151,8 @@ bool source_signed(void)
 }
 
 void source_done(void) { }
-void source_close(void) { }
+const char *source_spent(void) { return g_looked ? FAKE_SPENT : ""; }
+void source_close(void) { g_looked = false; }
 bool source_arg(const char *arg) { (void)arg; return false; }
 const char *source_name(void) { return "made here"; }
 
@@ -162,7 +169,7 @@ static int64_t at(void *me)
 	(void)me;
 	if (p - g_was > RING) g_was = p - RING;
 	for (; g_was < p; g_was++) g_ring[2 * (g_was % RING)] = g_ring[2 * (g_was % RING) + 1] = 0;
-	for (; g_mixed < p + AHEAD; g_mixed++) g_ring[2 * (g_mixed % RING)] = g_ring[2 * (g_mixed % RING) + 1] = fake_tone(g_mixed);
+	for (; g_mixed < p + AHEAD; g_mixed++) g_ring[2 * (g_mixed % RING)] = g_ring[2 * (g_mixed % RING) + 1] = getenv("ZYCAP_FAKE_HEADSET") ? 0 : fake_tone(g_mixed);
 	return p - g_base;
 }
 
@@ -182,6 +189,7 @@ bool source_sound(ear_codec *c, unsigned *rate)
 }
 
 void source_feed(void) { }
+const char *source_headset(void) { return set("ZYCAP_FAKE_HEADSET", "/nowhere/heard"); }
 bool source_moved(void)
 {
 	const double s = atof(set("ZYCAP_FAKE_MOVE", "0"));

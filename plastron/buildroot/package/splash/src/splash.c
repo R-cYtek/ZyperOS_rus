@@ -1062,7 +1062,14 @@ static int still(const char *path)
 	}
 	fclose(f);
 	if (drmModeSetCrtc(fd, crtc, b.fb, 0, 0, &conn->connector_id, 1, &mode)) return 1;
-	drmDropMaster(fd);
+	if (drmDropMaster(fd)) return 1;
+	/* launch.sh must not count any of our card opens as the port's.
+	 * On failure exit closes the pipe instead, also before the start. */
+	const char *ready = getenv("SPLASH_READY_FD");
+	if (ready && !strcmp(ready, "3")) {
+		if (write(3, "ready\n", 6) != 6) return 1;
+		close(3);
+	}
 	log_to_kernel("splash: holding a port's loading screen\n");
 	/* After a minute, the same screen saying how to leave, when launch.sh
 	 * gave one (see the top of the file): read whole first, so a short file

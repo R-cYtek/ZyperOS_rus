@@ -31,7 +31,7 @@ HAS_PORT_CLOCKS=1  # ondemand, as plastron's S01governor sets it
 APPS_KERNEL=1
 # The Board item of the first app that was started on an R36S, by hand.
 # Empty: none yet, and a release has no apps here (launch.sh's apps_open).
-APPS_TRIED=
+APPS_TRIED=124
 # Your PICO-8 (ZyperOS/pico8/PICO-8.sh): the joypad as SDL knows it, for the
 # mapping line that puts O and X where fake08 has them (src/p8pad.h): its
 # GUID with its name, the name's CRC-16, the d-pad's four from SDL's button

@@ -708,7 +708,7 @@ int main(void)
 
 		CHECK(f && strstr(f, "displayback_give(&px_splash, drm_fd,"),
 		      "src/device/pixel2.c: device_display_release stops the splash for a game (displayback_give)");
-		f = function_of("src/device/pixel2.c", "\nstatic void take_from_splash(void)\n{");
+		f = function_of("src/device/pixel2.c", "\nstatic bool take_from_splash(void)\n{");
 		CHECK(f && strstr(f, "displayback_splash_take(&px_splash, drm_fd,"),
 		      "  ...and take_from_splash, the first frame's, through the same splash (displayback_splash_take)");
 		CHECK(strstr(source("src/device/r36s.c"), "\n#include \"pixel2.c\"\n") != NULL,

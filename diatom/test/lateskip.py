@@ -182,6 +182,15 @@ check("PSP, on time again: every frame drawn, a few frames after the stretch",
 check("PSP: the summary names the mode", "(frameskip=late)" in psp_out,
       [l for l in psp_out.splitlines() if "left undrawn" in l])
 
+# A single stall while the PSP opens a scene. The loop resynchronizes
+# its clock. The new scene fits in its two periods from its first picture.
+for span in (1, 2):
+    resume, out = run(f"resume-{span}", "late", frames=190,
+                      schedule="0:2000,80:300000,81:2000",
+                      extra={"STUBCORE_NAME": "PPSSPP", "STUBCORE_SPAN": str(span)})
+    check(f"PSP, {span} period(s): no late skip left over after the stall",
+          every(resume[81:160]), resume[76:96])
+
 if fails:
     print(f"{len(fails)} failed")
     sys.exit(1)

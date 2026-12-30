@@ -456,6 +456,9 @@ void zy__round(zy_app *app, float x, float y, float w, float h, float r, float s
  * smooth at its edges: `n` pairs of x and y, ZY__CORNERS at most */
 #define ZY__CORNERS 64
 void zy__poly(zy_app *app, const float *xy, int n, zy_color c);
+/* The triangle that says a list goes on over its window (`up`) or under it,
+ * in text-dim: its middle and its box's top in units (details.c, sheet.c) */
+void zy__more(zy_app *app, int cx, int top, bool up);
 /* A box with round corners filled with a picture: `tex` over the whole box,
  * tinted with `c` (zy_image_draw_round) */
 struct SDL_Texture;
@@ -750,7 +753,7 @@ struct zy_app {
 	}                    cost;
 	int                  modals;    /* questions and keyboards open */
 	int                  keyboards; /* ...and the keyboards among them */
-	bool                 slide_drawn; /* a line slid in the frame being made */
+	bool                 slide_drawn; /* a line slid, or a sheet rose, in the frame being made */
 	bool                 slid;      /* ...and in the frame last shown */
 	bool                 drained;   /* zy_poll said there was no event, and no frame was shown since */
 	unsigned long        rounds;    /* how often it said so: the rounds of the app's loop */

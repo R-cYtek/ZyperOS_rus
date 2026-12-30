@@ -12,6 +12,8 @@ void start_early(void (*first)(void));
  * home is drawn from lies behind the image; -1 on an image that keeps no room
  * for it (START_ROOM), or whose end reaches into it, and at a charger's start */
 int start_state_open(void);
+/* A first picture is on the panel, which the home is drawn over */
+bool start_early_pic(void);
 /* This start came the early way, home there or not */
 bool start_early_was(void);
 /* The start's scripts have this launcher (launch.sh): always so when they

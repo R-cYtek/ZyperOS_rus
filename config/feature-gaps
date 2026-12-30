@@ -141,6 +141,7 @@ rgb20s | Share Screen | untried | it is built in, and nobody has shared the scre
 brickpro | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Brick Pro yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
 r46h | Share Screen | untried | it is built in, and nobody has shared the screen of an R46H yet | board/96
 r36hpromax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H Pro Max yet | board/96
+r36ultrax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36 Ultra X yet | board/96
 pixel2 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a Pixel 2 yet | board/96
 brick | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick yet | board/96
 smartpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Smart Pro yet | board/96
@@ -154,6 +155,7 @@ rgb20s | Share Screen on a TV | untried | it is built in, and no real TV has sho
 brickpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick Pro yet | board/96
 r46h | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R46H yet | board/96
 r36hpromax | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36H Pro Max yet | board/96
+r36ultrax | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of an R36 Ultra X yet | board/96
 pixel2 | Share Games | untried | it is built in, and nobody has sent a game from a Pixel 2 yet | board/19 pull/901
 brick | Share Games | untried | it is built in, and nobody has sent a game from a Brick yet | board/19 pull/901
 smartpro | Share Games | untried | it is built in, and nobody has sent a game from a Smart Pro yet | board/19 pull/901
@@ -166,6 +168,7 @@ r36h | Share Games | untried | it is built in, and nobody has sent a game from a
 rgb20s | Share Games | untried | it is built in, and nobody has sent a game from an RGB20S yet | board/19 pull/901
 brickpro | Share Games | untried | it is built in, and nobody has sent a game from a Brick Pro yet | board/19 pull/901
 r46h | Share Games | untried | it is built in, and nobody has sent a game from an R46H yet | board/19 pull/901
+r36ultrax | Share Games | untried | it is built in, and nobody has sent a game from an R36 Ultra X yet | board/19 pull/901
 * | USB Wi-Fi adapter turned off with the handheld | none | its Wi-Fi is built in, so it has no adapter to turn off
 r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R36H off with an adapter in it and looked yet | board/289 pull/1040
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040
@@ -265,20 +268,20 @@ r46h | Fast Forward Sound | untried | listening through speed changes still need
 rg35xxsp | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
 r36hpromax | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
 r36ultrax | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
-pixel2 | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-brick | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-brickpro | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-smartpro | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-smartpros | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36s | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-g350 | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36splus | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36h | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-rgb20s | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r46h | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-rg35xxsp | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36hpromax | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36ultrax | Music in Games | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+pixel2 | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+brick | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+brickpro | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+smartpro | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+smartpros | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36s | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+g350 | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36splus | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36h | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+rgb20s | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r46h | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+rg35xxsp | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36hpromax | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
+r36ultrax | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 pixel2 | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Pixel 2 yet | pull/1665
 brick | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Brick yet | pull/1665
 smartpro | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Smart Pro yet | pull/1665
@@ -318,6 +321,7 @@ brickpro | Shows and films in MP4 | untried | it is the same on every handheld, 
 r46h | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R46H yet
 r36ultrax | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R36 Ultra X yet
 r36hpromax | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R36H Pro Max yet
+* | Improved Speaker | unbuilt | nobody has made a tuning for its speaker yet // docs/speaker-tuning.md says how one is made
 r36s | Volume boost | part | four steps are as loud as its speaker goes and still sounds good
 
 # Power and lights
@@ -588,19 +592,12 @@ brickpro | Clock screensaver | untried | it is built in, and nobody has seen it 
 r46h | Clock screensaver | untried | it is built in, and nobody has seen it on an R46H yet | board/403
 r36hpromax | Clock screensaver | untried | it is built in, and nobody has seen it on an R36H Pro Max yet | board/403
 r36ultrax | Clock screensaver | untried | it is built in, and nobody has seen it on an R36 Ultra X yet | board/403
-r36s | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36S yet | board/343
-g350 | Recording the whole screen | untried | it is built in, and nobody has measured it on a G350 yet | board/343
-r36splus | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36S Plus yet | board/343
-r36h | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36H yet | board/343
-rgb20s | Recording the whole screen | untried | it is built in, and nobody has measured it on an RGB20S yet | board/343
-r46h | Recording the whole screen | untried | it is built in, and nobody has measured it on an R46H yet | board/343
-r36hpromax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36H Pro Max yet | board/343
-r36ultrax | Recording the whole screen | untried | it is built in, and nobody has measured it on an R36 Ultra X yet | board/343
-brick | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-brickpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Brick Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-smartpro | Recording the whole screen | untried | it is built in, and nobody has measured it on a TrimUI Smart Pro yet // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
-smartpros | Recording the whole screen | untried | it is built in, and nobody has recorded the screen of a Smart Pro S yet // `zycap` reads its DRM display | board/343
-rg35xxsp | Recording the whole screen | untried | it is built in, and nobody has recorded the screen of an RG35XX SP yet // `zycap` reads its DRM display | board/343
+* | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it | board/343
+brick | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+brickpro | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+smartpro | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
+smartpros | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // `zycap` reads its DRM display | board/343
+rg35xxsp | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // `zycap` reads its DRM display | board/343
 * | Screen recording | unbuilt | what a recording costs a game on it is to be measured first | board/343
 g350 | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
 r36splus | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343

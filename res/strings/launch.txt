@@ -447,3 +447,17 @@ it = Questo port è andato in crash.
 vi = Bản port này bị lỗi.
 ko = 이 포트 게임이 오류로 종료되었습니다.
 ru = Порт аварийно завершился.
+
+[launch.why_error]
+note = The question panel after a port closed as it started, the port's name its heading, one sentence and Close and Report a Bug under it. The port gave up by itself and gave no cause: often a file of the game's is missing. No crash.
+en = This port closed with an error.
+zh-Hans = 此移植游戏出错关闭了。
+es = Este port se cerró con un error.
+pt-BR = Este port fechou com um erro.
+fr = Ce portage s'est fermé sur une erreur.
+de = Dieser Port wurde mit einem Fehler beendet.
+ja = この移植ゲームはエラーで終了しました。
+it = Questo port si è chiuso con un errore.
+vi = Bản port này đã đóng do lỗi.
+ko = 이 포트 게임이 오류로 닫혔습니다.
+ru = Этот порт закрылся с ошибкой.

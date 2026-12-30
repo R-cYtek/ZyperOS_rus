@@ -40,6 +40,10 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -330,10 +334,12 @@ def charge_menus(binary, desk, tmp):
                ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(tmp / 'menu-limit-ctl'))
     env.pop('ZYPEROS_HEADLESS', None)
 
-    def disconnect():
+    def disconnect(rejected=False):
         msg = b'change@/devices/test\0SUBSYSTEM=power_supply\0POWER_SUPPLY_NAME=rk817-charger\0' \
               b'POWER_SUPPLY_ONLINE=0\0SEQNUM=41\0'
-        subprocess.run([ROOT / 'build-native/charging-check', '--cable-event'], cwd=flags, input=msg, check=True)
+        rc = subprocess.run([ROOT / 'build-native/charging-check', '--cable-event'], cwd=flags, input=msg).returncode
+        if rc != int(rejected):
+            check(False, f'charger event returned {rc}, expected {int(rejected)}')
 
     def offline_poll(w):
         # Deliver an offline sample only when the menu opens the gauge. The
@@ -356,8 +362,8 @@ def charge_menus(binary, desk, tmp):
     for saved in (80, 85, 90):
         rs.set_settings(card, {'chargelimit': str(saved)}, True)
         for tag, game in [('APPS', card / 'Apps/dice-tray'), ('PRT', card / 'Roms/Ports/test.sh')]:
-            for first in ('menu', 'gauge'):
-                name = f'{tag}-{saved}-{first}'
+            for first, reject in [('menu', False), ('gauge', False), ('menu', True), ('gauge', True)]:
+                name = f'{tag}-{saved}-{first}' + ('-rejected' if reject else '')
                 log = tmp / (name + '.log')
                 (flags / 'zyperos-port-menu-mem').unlink(missing_ok=True)
                 online.write_text('1\n')
@@ -374,18 +380,34 @@ def charge_menus(binary, desk, tmp):
                         return
                     check(mark.exists() and not writes(fds), f'{name}: continuous power keeps Y')
                     online.write_text('0\n')
+                    # Refuse the first writer without relying on permissions
+                    # (the check also runs as root). Keep its FIFO for later.
+                    out = outputs[first]
+                    parked = flags / 'parked-output'
+                    pending = flags / 'zyperos_charge_full.restore'
+                    if reject:
+                        out.rename(parked)
+                        out.mkdir()
                     if first == 'gauge':
-                        disconnect()
+                        disconnect(reject)
                     if not offline_poll(w):
                         check(False, f'{name}: menu did not read the cable')
                         return
                     if first == 'menu':
+                        if reject:
+                            check(not mark.exists() and pending.exists(), f'{name}: only the restore is pending')
                         disconnect()
+                    if reject:
+                        out.rmdir()
+                        parked.rename(out)
                     online.write_text('1\n')
                     dw.write_whole(gauge, '81 600 4100 wall 1\n')
+                    # A duplicate observation cannot apply a second restore.
+                    disconnect()
                     got = writes(fds)
-                    check(not mark.exists() and got == {first: [str(saved)]},
-                          f'{name} first: only that process restores {saved}% before the launcher returns ({got})')
+                    writer = ('gauge' if first == 'menu' else 'menu') if reject else first
+                    check(not mark.exists() and not pending.exists() and got == {writer: [str(saved)]},
+                          f'{name}: only {writer} restores {saved}% before the launcher returns ({got})')
                 finally:
                     for fd in fds.values():
                         os.close(fd)

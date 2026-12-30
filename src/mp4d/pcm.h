@@ -39,6 +39,11 @@ bool pcm_write(const int16_t *frames, int n);
  * old position after the new one had been asked for. */
 void pcm_drop(void);
 
+/* The play is over, or held: with one output for the game and the music a
+ * game over it is whole again. Not at a seek or between two songs, where the
+ * play goes on and pcm_drop alone is meant. */
+void pcm_rest(void);
+
 /* Frames queued but not yet heard, decoded ahead and in the output, so the
  * caller can say where the listener actually is rather than where the
  * decoder got to. */
@@ -49,6 +54,12 @@ long pcm_ahead(void);
 const char *pcm_error(void);
 /* Whether a device is open at all - pcm_open fails closed. */
 bool pcm_is_open(void);
+/* With one output for the game and the music (src/mixbus.h): the volume's
+ * boost, dB, handed on to it. False where this player has an output of its
+ * own, and boosts its sound itself. */
+bool pcm_boost(int db);
+/* ...and whether that output's worker has ended: open it again */
+bool pcm_lost(void);
 /* Whether the last open failed because another process holds the device -
  * the one failure worth waiting out. */
 bool pcm_busy(void);

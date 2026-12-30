@@ -4,9 +4,41 @@
  * put in its table as accept would.
  *
  * The first byte picks what the handler does, the second how many bytes go
- * in each packet; the rest is the client's. */
+ * in each packet; the rest is the client's.
+ *
+ * The card's line (src/cardwork.h) is one here without a thread, so that an
+ * input does the same every time: a job a poll. */
 #include "fuzz.h"
 #include "../../src/httpd.c"
+
+static cardwork *g_jobs, **g_jobs_end = &g_jobs;
+
+int cardwork_line(dev_t dev) { (void)dev; return 0; }
+bool cardwork_open(void) { return true; }
+
+void cardwork_add(int line, cardwork *w, void (*job)(cardwork *w), void (*over)(cardwork *w))
+{
+	(void)line;
+	*w = (cardwork){ .job = job, .over = over };
+	*g_jobs_end = w;
+	g_jobs_end = &w->next;
+}
+
+int cardwork_poll(void)
+{
+	cardwork *w = g_jobs;
+
+	if (!w) return 0;
+	if (!(g_jobs = w->next)) g_jobs_end = &g_jobs;
+	w->job(w);
+	w->over(w);
+	return 1;
+}
+
+int cardwork_write(int fd, const void *b, size_t n, off_t at)
+{
+	return pwrite(fd, b, n, at) == (ssize_t)n ? 0 : -1;
+}
 
 enum { SAY, REFUSE, MEM, SINK, RESUME, UPGRADE, MODES };
 
@@ -132,6 +164,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 		httpd_poll(handler, ended, NULL);
 		drain(sv[1]);
 	}
+	while (cardwork_poll()) ;
 	FUZZ_CHECK(httpd_conn_count() == 0);
 	FUZZ_CHECK(g_seen == g_ended);
 	close(sv[1]);

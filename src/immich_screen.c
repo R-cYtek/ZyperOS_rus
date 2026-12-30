@@ -4,6 +4,7 @@
 
 #include "album_screen.h"
 #include "aout_route.h"
+#include "codepage.h"
 #include "confirmq.h"
 #include "device/desk.h"
 #include "ds/layout.h"
@@ -436,15 +437,18 @@ static void account_line(pages *p, char *out, size_t n)
 
 /* What it takes, for a player with no server, and the guide's section */
 #define GUIDE "zyperos.com/immich"   /* site/_redirects */
-static void need_draw(SDL_Renderer *r, const ds_page_frame *pf)
+static void need_draw(app *a, unsigned now)
 {
-	char text[3][160], line[192];
+	codepage p = { .title = T(S_MESH_NEED_HEADING), .sub = T(S_IMMICH_NEED_LINE), .qr = "https://" GUIDE, .open = true };
+	char line[192];
 
-	snprintf(text[0], sizeof text[0], "%s", T(S_IMMICH_NEED_SERVER));
-	snprintf(text[1], sizeof text[1], "%s", T(S_IMMICH_NEED_ACCOUNT));
-	snprintf(text[2], sizeof text[2], "%s", T(S_IMMICH_NEED_THEN));
-	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), GUIDE);
-	need_line_draw(r, pf, line, need_steps_draw(r, pf, "https://" GUIDE, true, text), false);
+	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_IMMICH_NEED_SERVER), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_IMMICH_NEED_ACCOUNT), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_IMMICH_NEED_THEN), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_LINK, line, GUIDE, NULL };
+	p.legend = keyhints_legend((key_hint[]){ { "B", T(S_GAMES_BACK) } }, 1);
+	codepage_draw(a, &p, now);
 }
 
 /* It has the server's name and says that device is not connected now */
@@ -460,7 +464,7 @@ static void page_draw(pages *p)
 {
 	app *a = p->a;
 	unsigned now = anim_now();
-	ds_page_frame pf = page_top(a, p->page == P_FAIL ? 0.0f : 1.0f);
+	ds_page_frame pf;
 	const char *head = NAME, *sub = NULL, *line = NULL, *K[3] = { "B" }, *W[3] = { T(S_GAMES_BACK) };
 	char words[512], at[3][IMM_URL_MAX], key[160], keyline[256], stat[160], note[256];
 	int nk = 1;
@@ -469,6 +473,11 @@ static void page_draw(pages *p)
 	/* A server's address, an account, the names of its albums: all but the
 	 * first page and the one for a player with no server, which have none */
 	if (p->page != P_INTRO && p->page != P_NEED) private_mark();
+	if (p->page == P_NEED) {
+		need_draw(a, now);
+		return;
+	}
+	pf = codepage_ground(a);
 	switch (p->page) {
 	case P_INTRO:
 		sub = T(S_IMMICH_INTRO_SUB);
@@ -480,9 +489,6 @@ static void page_draw(pages *p)
 		K[nk] = "A", W[nk++] = T(S_KEYHINT_CONNECT);
 		break;
 	case P_NEED:
-		head = T(S_MESH_NEED_HEADING);
-		sub = T(S_IMMICH_NEED_LINE);
-		need_draw(a->r, &pf);
 		break;
 	case P_FIND:
 		if (p->looking && !p->nfound) {
@@ -504,7 +510,7 @@ static void page_draw(pages *p)
 				t[n++] = (tile){ at[i], T(S_IMMICH_FOUND_HERE), SPR_SERVER };
 			}
 			for (int i = 0; !p->nfound && i < p->ndev; i++)
-				t[n++] = (tile){ p->dev[i].name, T(p->dev[i].on ? S_IMMICH_ON_PRIVATE : S_ABOUT_NOT_CONNECTED), SPR_SERVER };
+				t[n++] = (tile){ p->dev[i].name, T(p->dev[i].on ? S_MESH_ROW : S_ABOUT_NOT_CONNECTED), SPR_SERVER };
 			t[n++] = (tile){ T(S_IMMICH_ANOTHER), T(S_IMMICH_ANOTHER_SUB), SPR_ADDRESS };
 			tiles_draw(p, &pf, t, n);
 			line = T(S_IMMICH_GREETING);
@@ -605,7 +611,7 @@ static void page_draw(pages *p)
 		break;
 	}
 	}
-	ds_page_head(a->r, &pf, DS_HEAD_SUB, head, sub, UI_GLYPH_COUNT, now);
+	codepage_head(a, head, sub, p->page == P_FAIL ? CODEPAGE_WARN : CODEPAGE_STILL, now);
 	if (line) line_fit(a->r, line, ZYPEROS_SCREEN_W / 2, pf.line_y, pf.x1 - pf.x0, 28, 24, 0, UI_TEXT_SOFT);
 	ds_page_foot(a->r, &pf, K, W, nk, DS_PAGE_FOOT_GAP, DS_PAGE_FOOT_GAP_TIGHT);
 }

@@ -30,6 +30,10 @@ import importlib.util, json, os, shutil, socket, sqlite3, subprocess, sys, tempf
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 _sp = importlib.util.spec_from_file_location("gblink_desk", ROOT / "tools/gblink-desk.py")
 gk = importlib.util.module_from_spec(_sp)

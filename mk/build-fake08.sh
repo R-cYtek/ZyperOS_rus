@@ -34,7 +34,11 @@
 # And one of ours, mk/patches/fake08-input-taps.patch (1.0.6): a 30 fps cart
 # lost short taps (btnp) begun on the frame its loop yields on, and a held
 # button's btnp repeat was mostly lost, as the buttons were read twice a
-# frame. The patch says how. SHA below is its build of the four, 2026-11-15.
+# frame. The patch says how.
+#
+# And mk/patches/fake08-save-whole.patch (1.1.3): what a cart keeps with
+# cartdata() is written while it plays too, and by src/wholesave.h. SHA below
+# is the build of the five, 2026-12-29.
 #
 # The pin is upstream master on 2026-11-03, unchanged since 2026-06-13 and
 # the commit ROCKNIX ships. z8lua is a submodule.
@@ -52,7 +56,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-fake08}
 PIN=814991a2571ad3970e386cef48f3b148aa1c27b9   # jtothebell/fake-08 master, 2026-06-13
-SHA=3ac703df87444d003876c652ea6c437697fa5cd9f313190b72778a216f978387
+SHA=8b869f85618d2a77fa6f534e802afee92c05afe545ae36351acea7c43b6f40e0
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 docker build --platform linux/arm64 -q -f "$ROOT/mk/fake08.Dockerfile" -t zyperos-fake08 "$ROOT/mk" >/dev/null
@@ -63,11 +67,13 @@ fi
 cd "$SRC"
 git fetch -q origin "$PIN" 2>/dev/null || git fetch -q origin
 git checkout -q -f "$PIN"
+git clean -q -fd         # a file that a patch of ours adds, from an earlier run
 git submodule update -q --init --recursive
 git apply "$ROOT/mk/patches/fake08-load.patch"
 git apply "$ROOT/mk/patches/fake08-states.patch"
 git apply "$ROOT/mk/patches/fake08-bound-lua.patch"
 git apply "$ROOT/mk/patches/fake08-input-taps.patch"
+git apply "$ROOT/mk/patches/fake08-save-whole.patch"
 EPOCH=$(git log -1 --format=%ct)
 
 # Flags through the environment: the Makefile appends to CFLAGS and CXXFLAGS.

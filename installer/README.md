@@ -142,9 +142,11 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    before going on. Where the name printed on a board and its tree disagree
    about the panel, the tree is right, as it drives that screen. The stock
    card is never the card written unless its own checkbox is selected.
-   A ZyperOS card is read by its own `r36s-boot.txt`: the board it names is
-   selected, and one that names only its screen panel shows the boards that
-   have it. It can still be the card written.
+   The Installer reads `r36s-boot.txt` on a ZyperOS card. It selects the
+   board named there, except on the card you chose for **New Install**.
+   That card may belong to another handheld. If the file names only a
+   panel, choose a board from the matching rows. **Read Again** replaces
+   an automatic selection. It keeps a matching board you chose by hand.
 6. **Choose your ZyperOS.** **Latest release**, downloaded from GitHub and
    checked against the release's `SHA256SUMS`; or **Image file**, an
    `.img.xz` or `.img` on this computer. A file with a `SHA256SUMS` beside

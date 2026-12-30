@@ -46,6 +46,16 @@ size_t captive_dns_answer(const uint8_t *q, size_t n, const uint8_t ip[4],
  * with no Host (HTTP/1.0) is taken as the handheld's. */
 bool captive_host_is(const char *host, const char *addr);
 
+/* An address of the handheld's as a person types it, and a phone's sheet
+ * opens it: port 80 needs no colon */
+void captive_typed(char *out, size_t n, const char *addr, int port);
+
+/* The answer to that check, whichever server of the handheld's has port 80
+ * (hare, Share Screen's door, Player 2's): a 302 with these head lines, to
+ * `page` ("/") at `typed` (captive_typed). It names no key and no PIN, and
+ * is not to be kept: the same address is another page's the next time. */
+void captive_way(char *out, size_t n, const char *typed, const char *page);
+
 /* The text of the QR code that joins a WPA network (the "WIFI:" form phones'
  * cameras read): WIFI:T:WPA;S:<ssid>;P:<password>;; with \ ; , : and "
  * escaped by a backslash. False if it does not fit. */

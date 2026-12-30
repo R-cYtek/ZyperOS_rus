@@ -1274,6 +1274,9 @@ static void draw_foot(reader *a, const zy_theme *th)
 /* The Text panel's rows */
 enum { ROW_SIZE, ROW_FACE, ROW_LEAD, ROW_MARGINS, ROW_EDGES, ROW_PAPER, ROW_FOOT, ROWS };
 
+/* The system's bottom sheet over the page (zy_sheet_draw): the page is drawn
+ * first, so what a row changes is seen as it changes. The size is no word
+ * but a scale, which is drawn here in the row's place. */
 static void draw_panel(reader *a)
 {
 	static const char *const labels[ROWS] = { "Size", "Typeface", "Line Space", "Margins", "Text Edges", "Page", "Page Foot" };
@@ -1281,47 +1284,43 @@ static void draw_panel(reader *a)
 	static const char *const foot_names[FOOTS] = { "Progress", "Page Number", "Time Left in Chapter", "Time Left in Book", "Nothing" };
 	static const char *const lead_names[3] = { "Tight", "Normal", "Loose" }, *const side_names[3] = { "Narrow", "Normal", "Wide" };
 	static const char *const paper_names[3] = { "As ZyperOS", "Light", "Dark" };
-	const zy_theme *th = zy_theme_of(a->app);
-	const zy_screen *sc = zy_screen_of(a->app);
 	const settings *s = &a->st.set;
-	int h = 124 + 3 * 72 + 40, x = (sc->units_w - ui_panel_w(a)) / 2, y = sc->units_h - 24 - h;
+	zy_sheet_row rows[ROWS];
+	zy_sheet sheet = { .title = T("Text"), .rows = rows, .n = ROWS, .cursor = a->panel, .top = a->panel_top, .at = a->panel_at,
+	                   /* (once: the scale is put on its row as the sheet rises) */
+	                   .now = zy_time(a->app) };
+	int x, y, w, h;
 
-	if (a->panel < a->panel_top)
-		a->panel_top = a->panel;
-	if (a->panel > a->panel_top + 2)
-		a->panel_top = a->panel - 2;
-	ui_panel(a, x, y, ui_panel_w(a), h, T("Text"));
-	for (int k = 0; k < 3; k++) {
-		int row = a->panel_top + k, ry = y + 124 + k * 72;
-		bool focus = row == a->panel;
+	for (int row = 0; row < ROWS; row++) {
 		const char *value = row == ROW_FACE ? (s->face == FACE_BOOK ? "Literata" : "Lexend")
 		                  : row == ROW_LEAD ? T(lead_names[s->lead]) : row == ROW_MARGINS ? T(side_names[s->margins])
 		                  : row == ROW_EDGES ? (s->edges == EDGES_LEFT ? T("Left") : s->size < 4 ? T("Justified") : T("Left at this size"))
 		                  : row == ROW_PAPER ? T(paper_names[s->paper]) : row == ROW_FOOT ? T(foot_names[s->foot]) : NULL;
 
-		ui_row(a, x + 26, ry, ui_panel_w(a) - 52, T(labels[row]), value, focus);
-		if (row == ROW_SIZE) {
-			/* A small A, a dot a size with the chosen one large, a large A */
-			zy_color ink = focus ? th->on_accent : th->text_dim;
-			int rx = x + ui_panel_w(a) - 26 - 26 - 40, wa = 0;
-
-			zy_text(a->app, ZY_TEXT_MENU, x + ui_panel_w(a) - 26 - 26 - 34, ry + 36 - ZY_TYPE_MENU * 2 / 5, ink, "A");
-			for (int i = SIZES - 1; i >= 0; i--) {
-				int big = i == s->size;
-
-				rx -= big ? 28 : 10;
-				zy_fill_round(a->app, rx, ry + 36 - (big ? 14 : 5), big ? 28 : 10, big ? 28 : 10, big ? 14 : 5, big ? ink : ui_fade(ink, 0.45f));
-				rx -= 14;
-			}
-			zy_text_size(a->app, ZY_TEXT_SUPPORT, "A", &wa, NULL);
-			zy_text(a->app, ZY_TEXT_SUPPORT, rx - wa - 6, ry + 36 - ZY_TYPE_SUPPORT * 2 / 5, ink, "A");
-		}
+		rows[row] = (zy_sheet_row){ .word = T(labels[row]), .value = value };
 	}
-	/* More rows above, more under */
-	if (a->panel_top > 0)
-		zy_fill_round(a->app, x + ui_panel_w(a) / 2 - 12, y + 112, 24, 6, 3, th->text_dim);
-	if (a->panel_top + 3 < ROWS)
-		zy_fill_round(a->app, x + ui_panel_w(a) / 2 - 12, y + h - 22, 24, 6, 3, th->text_dim);
+	a->panel_top = zy_sheet_draw(a->app, &sheet);
+	if (a->panel_top < 0)
+		a->panel_top = 0;
+	if (zy_sheet_row_box(a->app, &sheet, ROW_SIZE, &x, &y, &w, &h)) {
+		/* A small A, a dot a size with the chosen one large, a large A */
+		const zy_theme *th = zy_theme_of(a->app);
+		const zy_color ink = a->panel == ROW_SIZE ? th->on_accent : th->text_dim;
+		const int mid = y + h / 2;
+		int rx = x + w, wa = 0;
+
+		zy_text_size(a->app, ZY_TEXT_META, "A", &wa, NULL);
+		rx -= wa;
+		zy_text(a->app, ZY_TEXT_META, rx, mid - ZY_TYPE_META * 2 / 5, ink, "A");
+		for (int i = SIZES - 1; i >= 0; i--) {
+			const int dot = i == s->size ? 24 : 10;
+
+			rx -= 14 + dot;
+			zy_fill_round(a->app, rx, mid - dot / 2, dot, dot, dot / 2, dot > 10 ? ink : ui_fade(ink, 0.45f));
+		}
+		zy_text_size(a->app, ZY_TEXT_CHROME, "A", &wa, NULL);
+		zy_text(a->app, ZY_TEXT_CHROME, rx - 14 - wa, mid - ZY_TYPE_CHROME * 2 / 5, ink, "A");
+	}
 }
 
 /* A link's place, read without going there: its words in a panel over the
@@ -1871,6 +1870,8 @@ static void page_menu(reader *a)
 	case 0:
 		a->panel = 0;
 		a->panel_top = 0;
+		/* (0 is a sheet at rest) */
+		a->panel_at = zy_time(a->app) ? zy_time(a->app) : 1;
 		break;
 	case 1:
 		if (at >= 0) {

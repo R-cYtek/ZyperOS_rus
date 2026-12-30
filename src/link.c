@@ -522,11 +522,11 @@ bool link_host_cable(const char *game)
 	snprintf(g.game, sizeof g.game, "%s", game ? game : "");
 	g.role = LINK_ROLE_SERVER;
 	g.host_addr = g_cable_self;
-	g.cable_host = true;
 	if (!g_cable_self[0]) {
 		fail(LINK_FAIL_CABLE, "this handheld has no address of its own on the cable");
 		return false;
 	}
+	g.cable_host = true;   /* the call below, even a failed one, owes one close */
 	if (!g_ops->cable_host_up()) {
 		fail(LINK_FAIL_CABLE, "the cable's network did not come up");
 		return false;
@@ -945,7 +945,8 @@ const char  *link_host_name(int i)  { return i >= 0 && i < g.nhosts ? g.hosts[i]
 bool         link_scanned(void)     { return g.scanned; }
 const char  *link_joining_name(void) { return g.joining; }
 bool         link_owes_wifi(void)   { return g.joined; }
-bool         link_holds_radio(void) { return g.hot || g.joined || g.looked; }
+bool         link_private_network(void) { return g.hot || g.joined; }
+bool         link_holds_radio(void) { return link_private_network() || g.looked; }
 link_medium  link_medium_now(void)
 {
 	if (g.st == LINK_OFF) return LINK_NONE;

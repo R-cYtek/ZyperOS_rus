@@ -3,4 +3,5 @@ CHECKS += check-status
 #| signal's steps and `wpa_cli signal_poll` read for them, and the marks drawn as DESIGN.md 11.12
 #| says, probed in both themes; the battery with its charge in it: the digits cut out of the
 #| fill and in its ink past it, grown for 100, the bolt or the plug beside it, all in warning when
-#| low (no SDL)
+#| low (no SDL); and Wi-Fi's mark stays while a hotspot runs for File Transfer, Player 2 or Share
+#| Screen, and is Wi-Fi's own again after it

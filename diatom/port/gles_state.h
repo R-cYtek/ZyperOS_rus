@@ -134,6 +134,8 @@ static GLuint     g_gpu_read_fb;                 /* gpu_read's, for any slot */
 static int        g_gpu_attached = -1;           /* the slot whose texture g_gpu_fb holds */
 static EGLSyncKHR g_gpu_done[MAILBOX_FRAMES];    /* under g_mx */
 static int        g_gpu_w, g_gpu_h;
+static int        g_gpu_tex_w[MAILBOX_FRAMES], g_gpu_tex_h[MAILBOX_FRAMES];  /* each slot's, now */
+static GLenum     g_gpu_depth_fmt;
 static bool       g_gpu_top_down;                /* the core draws its first row at the top */
 static int        g_gpu_drawing = -1;            /* the slot the core draws into; under g_mx */
 static int        g_gpu_last = -1;               /* the slot of the last GPU frame presented */

@@ -84,7 +84,7 @@ libnghttp2.so.14           no-few        5  enigma meandmyshadow moonlightnew ne
 libswresample.so.3         listed        5  chicoryact ctp2 fares jimmyslostfruits ...
 libudev.so.1               listed        5  moonlight moonlightnew openhexagon tomb.raider.1 ...
 libGLESv1_CM.so.1          gpu           4  bzflag descent descent2 magicalbroom
-libgmp.so.10               no-few        4  enigma meandmyshadow netsurf warzone2100
+libgmp.so.10               listed        4  enigma meandmyshadow netsurf warzone2100
 libgomp.so.1               listed        4  doomengines icytower openmw wargus
 libidn2.so.0               no-few        4  enigma hurrican meandmyshadow netsurf
 libEGL.so                  system        3  avp moonlight tomb.raider.1

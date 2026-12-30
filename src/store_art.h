@@ -18,8 +18,10 @@
 /* The store opened; and closed, every texture freed */
 void store_art_begin(void);
 void store_art_end(void);
-/* Once a pass: the look changed, or a look for an app's pictures ended,
- * and what is drawn next is asked for again. True then: draw. */
+/* The kept list is another: its apps' pictures may be too */
+void store_art_list_new(void);
+/* Once a pass: the look changed, a picture came or a look for pictures
+ * ended, and what is drawn next is asked for again. True then: draw. */
 bool store_art_tick(app *a);
 /* A picture the thread made (stw_take's STW_ICON or STW_SHOT) becomes a
  * texture, on the frame; true when one was made. Its surface is freed. */
@@ -36,8 +38,9 @@ SDL_Texture *store_shot(app *a, const stm_app *ap, int n, int w, int h);
 void store_plate(SDL_Renderer *r, SDL_Rect q, int radius);
 
 /* zystore asked for the pictures of these apps, the first first: the app
- * under the cursor and the ones around it. Each is asked once while the
- * store is open; what was asked before and has not started is dropped. */
+ * in front of the player and the ones around it, STQ_ART_APPS at the most.
+ * Each is asked once while the store is open; what was asked before and has
+ * not started is dropped. */
 void store_art_want(const stm_app *const *apps, int n);
 
 #endif

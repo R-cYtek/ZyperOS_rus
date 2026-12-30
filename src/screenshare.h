@@ -44,8 +44,10 @@
 #define SCREENSHARE_DOOR  "/tmp/zyperos-share.door"
 
 /* The ports tried in their order: not File Transfer's or Player 2's 80, so
- * the three can run at once */
-#define SCREENSHARE_PORTS { 8096, 8097, 8098 }
+ * the three can run at once. While none of the two needs it, 80 leads here
+ * (src/sharefront.h). Low, as a person may have to type one: zystream runs as
+ * root, as p2d does on 80, and browsers refuse none of them. */
+#define SCREENSHARE_PORTS { 81, 82, 83 }
 
 #define SCREENSHARE_KEY_LEN 16
 #define SCREENSHARE_PIN_LEN 4
@@ -149,6 +151,15 @@ int  screenshare_viewers(void);
  * it (with the key), as a person types it (without), and the PIN */
 const char *screenshare_code(void);
 const char *screenshare_address(void);
+/* Where zystream is, "" and 0 while off; and by what the handheld is reached
+ * there: `name` ("zyperos.local", NULL for none), and whether port 80 leads to
+ * the page (src/sharefront.h). The address a person types is then
+ * "zyperos.local", or "zyperos.local:81". The QR code keeps the number and
+ * the port: some phones open no .local name, and what it says stays true when
+ * the name or port 80 goes to somebody else. */
+const char *screenshare_host(void);
+int screenshare_port(void);
+void screenshare_known_as(const char *name, bool front);
 /* The picture is the smaller one now, by a heavy game's wish or by zystream's own */
 bool screenshare_smaller(void);
 const char *screenshare_pin(void);       /* "" also once the PIN is off for this share */

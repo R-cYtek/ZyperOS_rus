@@ -26,6 +26,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 FAILS = []
 WAS = {'up_threshold': '80', 'sampling_down_factor': '1'}

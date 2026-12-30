@@ -46,6 +46,10 @@ import tempfile
 import time
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 DIATOM = ROOT / 'diatom/build/desktop/diatom'
@@ -356,7 +360,7 @@ def main():
     check('snes9x2010' in cores and NO_PHONE not in cores,
           f'src/p2.c offers a phone on snes9x2010 and not on {NO_PHONE} ({", ".join(cores) or "no list found"})')
     desk = desk_module()
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-samebuttons-'))
+    tmp = Path(scratch.folder('zyperos-samebuttons-'))
     try:
         # Every handheld desk mode runs (tools/desk's PANEL); the Smart Pro
         # is the Brick's board, its page in check-i18n-shots

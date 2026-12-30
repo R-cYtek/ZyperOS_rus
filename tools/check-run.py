@@ -23,7 +23,8 @@ may be slow).
 as CI's Linux job does on ten runners at once: the checks dealt out by their
 times in tools/check-times.tsv, the longest first, each to the part with the
 least so far, so every part's own copy of this script deals the same hand
-whatever its runner's last run took. A check in SPLIT runs in every part and
+whatever its runner's last run took. A quiet one (below) has the runner to
+itself, so it counts for as many as run at once beside each other. A check in SPLIT runs in every part and
 does its own I-th of N (CHECK_SHARD is in its environment): check-i18n-shots,
 one launcher a screen, a language and a handheld, was 1546 of a 1941 s run on
 CI's three cores (2026-11-21), longer than every other check together.
@@ -223,6 +224,11 @@ TIMES = LOGS / 'times.tsv'
 CI_TIMES = ROOT / 'tools' / 'check-times.tsv'
 # A check the table has not met yet: as long as a middling one
 NEW_CHECK = 15.0
+# The checks a runner of CI's runs at once, one a processor
+RUNNER = 4
+# A shot of check-i18n-shots there, in seconds of one processor: 0.15 to 0.25
+# by how fast a runner it is (2026-12-29)
+SHOT = 0.2
 
 # In every part, each doing its own share (CHECK_SHARD=I/N)
 SPLIT = {'check-i18n-shots'}
@@ -613,17 +619,32 @@ def parse_shard(s):
     return int(m.group(1)), int(m.group(2))
 
 
-def shard(checks, i, n, times):
+def shots_of(n):
+    """How long each of N parts' own shots of check-i18n-shots take, as the
+    times of the others are counted: the first part has fewer than the rest
+    (tools/i18n-shots.py, first_as). A part none is said of begins with 0"""
+    r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'i18n-shots.py'), '--parts', str(n)],
+                       capture_output=True, text=True)
+    said = {int(m.group(1)): int(m.group(2)) * SHOT
+            for m in re.finditer(r'^shots: part (\d+)/\d+: .* (\d+) shots, sum ', r.stdout, re.M)}
+    return [said.get(i, 0.0) for i in range(1, n + 1)]
+
+
+def shard(checks, i, n, times, quiet=(), begun=None):
     """The I-th of N parts of checks, in their own order: the SPLIT ones and
     those dealt to it, longest first, each to the part with the least time so
-    far (the lowest part on a tie). Depends on nothing but the list and the
+    far (the lowest part on a tie), what it does of the SPLIT ones (begun)
+    counted first. A quiet one, with the runner to itself while it runs, takes
+    as long as RUNNER of the others that run beside each other. Depends on
+    nothing but the list, what the checks say of themselves, the shots and the
     table, so every part deals the same."""
-    rest = sorted((c for c in checks if c not in SPLIT), key=lambda c: (-times.get(c, NEW_CHECK), c))
-    loads = [0.0] * n
+    times = {c: times.get(c, NEW_CHECK) * (RUNNER if c in quiet else 1) for c in checks}
+    rest = sorted((c for c in checks if c not in SPLIT), key=lambda c: (-times[c], c))
+    loads = list(begun or [0.0] * n)
     mine = {c for c in checks if c in SPLIT}
     for c in rest:
         k = min(range(n), key=lambda k: (loads[k], k))
-        loads[k] += times.get(c, NEW_CHECK)
+        loads[k] += times[c]
         if k == i - 1:
             mine.add(c)
     return [c for c in checks if c in mine]
@@ -966,18 +987,27 @@ def first_said(check):
 
 def times_from(logs):
     """CI's per-check times from its job logs into tools/check-times.tsv; a
-    check in more than one log (a SPLIT one) at its longest"""
-    got = {}
+    check in more than one log (a SPLIT one) at its longest. A failed one's
+    time is how long it took to fail, and a hung one's the runner's patience:
+    neither is the check's, so it keeps the row it had"""
+    got, failed = {}, set()
     for name in logs:
         text = sys.stdin.read() if name == '-' else Path(name).read_text(errors='replace')
-        for m in re.finditer(r'(?:ok  |FAIL) (\S+)\s+([\d.]+) s(?:  \(waited .*\))?\s*$', text, re.M):
-            got[m.group(1)] = max(got.get(m.group(1), 0.0), float(m.group(2)))
+        for m in re.finditer(r'(ok  |FAIL) (\S+)\s+([\d.]+) s(?:  \(.*\))?\s*$', text, re.M):
+            if m.group(1) == 'FAIL':
+                failed.add(m.group(2))
+            else:
+                got[m.group(2)] = max(got.get(m.group(2), 0.0), float(m.group(3)))
     if not got:
         print('check-run: no "ok  check-x  12.3 s" lines in ' + ', '.join(logs), file=sys.stderr)
         return 1
+    had = read_times(CI_TIMES)
+    kept = sorted(c for c in failed - set(got) if c in had)
+    got.update({c: had[c] for c in kept})
     CI_TIMES.write_text(''.join(f'{c}\t{got[c]:.1f}\n' for c in sorted(got)))
     print(f'check-run: wrote {CI_TIMES.relative_to(ROOT)}: {len(got)} checks, '
-          f'{sum(got.values()):.0f} s in all')
+          f'{sum(got.values()):.0f} s in all'
+          + (f'; failed there, its row as it was: {" ".join(kept)}' if kept else ''))
     return 0
 
 
@@ -1050,8 +1080,9 @@ def main(argv=None):
     if a.shard:
         i, n = a.shard
         whole = checks
-        checks = shard(whole, i, n, read_times(CI_TIMES))
-        split = [c for c in checks if c in SPLIT]
+        split = [c for c in whole if c in SPLIT]
+        checks = shard(whole, i, n, read_times(CI_TIMES), {c for c in whole if 'quiet' in decl[c]},
+                       shots_of(n) if split else None)
         env['CHECK_SHARD'] = f'{i}/{n}'
         print(f'check-run: part {i} of {n}: {len(checks)} of {len(whole)} checks'
               + (f' ({", ".join(split)} its own part {i}/{n})' if split else ''), flush=True)

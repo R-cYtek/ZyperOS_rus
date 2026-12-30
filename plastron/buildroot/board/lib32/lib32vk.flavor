@@ -1,0 +1,5 @@
+# The same armhf libraries as lib32, for an image that also ships PanVK.
+# The image and its 32-bit build each have their own loader and ICD.
+DEFCONFIG=lib32_defconfig
+FRAGMENTS=lib32/panvk.config
+OUTPUT=/work/output-lib32vk

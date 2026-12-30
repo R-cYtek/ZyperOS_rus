@@ -414,6 +414,7 @@ static void sticks(void)
 
 static void s_hold(void *c, in_button b, bool d) { ((seen *)c)->down[b] = d; }
 static void s_press(void *c, in_button b) { ((seen *)c)->downs[b]++; }
+static void s_unpress(void *c, in_button b) { ((seen *)c)->downs[b]--; }
 static void s_hand(void *c, in_button b, bool d) { (void)c; (void)b; (void)d; }
 static int owned;
 static void own(void) { owned++; }
@@ -423,7 +424,7 @@ static void engine(void)
 {
 	static inengine e;
 	seen s;
-	const ie_sink k = { .ctx = &s, .set = say, .hold = s_hold, .press = s_press, .hand = s_hand };
+	const ie_sink k = { .ctx = &s, .set = say, .hold = s_hold, .press = s_press, .unpress = s_unpress, .hand = s_hand };
 	int i;
 
 	memset(&s, 0, sizeof s);

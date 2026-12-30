@@ -40,11 +40,14 @@
 
 #include <zlib.h>
 
+#include "joins.h"
 #include "../src/card2io.h"
 #include "../src/card2.h"
 #include "../src/card2lib.h"
+#include "../src/cardwork.h"
 #include "../src/gamern_ask.h"
 #include "../src/hare.h"
+#include "../src/httpd.h"
 #include "../src/i18n.h"
 #include "../src/monoclock.h"
 #include "../src/xfer.h"
@@ -433,6 +436,24 @@ static int host_req(const char *method, const char *host, const char *path,
 	return status;
 }
 
+/* `say` as it is, and the whole answer into `out` */
+static void raw_req(const char *say, char *out, size_t n)
+{
+	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((unsigned short)hare_port()) };
+	struct timeval tv = { WAIT_MS / 1000, 0 };
+	const int fd = socket(AF_INET, SOCK_STREAM, 0);
+	size_t got = 0;
+	ssize_t r;
+
+	out[0] = '\0';
+	a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+	if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0 && write(fd, say, strlen(say)) == (ssize_t)strlen(say))
+		while (got + 1 < n && !complete(out, got) && (r = recv(fd, out + got, n - got - 1, 0)) > 0)
+			out[got += (size_t)r] = '\0';
+	close(fd);
+}
+
 /* A file's bytes into `out`: how many, or -1 when it is not there or is
  * bigger than `n` */
 static long file_bytes(const char *path, char *out, size_t n)
@@ -812,6 +833,27 @@ static void polls_pause(void)
 	if (g_thread) { g_stop = 1; pthread_join(g_thread, NULL); g_thread = 0; }
 }
 
+/* What is on a card once its line comes to a job added now, as cardslot finds it
+ * at Eject (src/storage_screen.c's store_let_go) */
+typedef struct {
+	cardwork    w;
+	const char *plain, *kept;
+	bool        plain_there;
+	long long   kept_size;
+	bool        over;
+} seen_at;
+
+static void seen_job(cardwork *w)
+{
+	seen_at *at = (seen_at *)w;
+	struct stat st;
+
+	at->plain_there = exists(at->plain);
+	at->kept_size = stat(at->kept, &st) == 0 ? (long long)st.st_size : -1;
+}
+
+static void seen_over(cardwork *w) { ((seen_at *)w)->over = true; }
+
 /* File Transfer opened, and signed in to */
 static bool open_in(void)
 {
@@ -1141,6 +1183,10 @@ static void game_rename_rows(void)
 	snprintf(p, sizeof p, "%s/card/Roms/Game Boy/Other.gb", g_root);
 	CHECK(exists(p), "closing renamed the file");
 }
+
+/* hare_start's word before it takes its port */
+static int g_told;
+static void before_start(void) { g_told += httpd_running() ? 100 : 1; }
 
 int main(void)
 {
@@ -2043,6 +2089,19 @@ int main(void)
 		      "the page itself was redirected");
 		CHECK(host_req("GET", "10.42.1.1:80", "/web/captive.js", NULL, NULL, 0, b, sizeof b) == 200 &&
 		      !strcmp(b, "note();"), "on the hotspot, captive.js is not the file");
+		/* What a phone and a computer ask as they join, each answer to
+		 * the byte, on port 80 and on another */
+		for (int k = 0; k < 2 * JOINS_N; k++) {
+			static char ask[2048], want[2048], got[4096];
+			const char *who = JOINS_ASKED[k / 2];
+
+			hare_set_captive(k % 2 ? "10.42.1.1:8080" : "10.42.1.1");
+			CHECK(joins_part("ask", who, "", 0, ask, sizeof ask) &&
+			      joins_part("answer", "files", "10.42.1.1", k % 2 ? 8080 : 80, want, sizeof want),
+			      "tools/fixtures/phone-joins.txt has no %s", who);
+			raw_req(ask, got, sizeof got);
+			CHECK(!strcmp(got, want), "%s was answered\n%s\nwanted\n%s", who, got, want);
+		}
 		hare_set_captive(NULL);
 		CHECK(host_req("GET", "captive.apple.com", "/", NULL, loc, sizeof loc, NULL, 0) == 200,
 		      "off the hotspot, another host is still redirected");
@@ -2531,8 +2590,9 @@ int main(void)
 		g_cookie[0] = '\0';
 		snprintf(b, sizeof b, "%s", hare_pin());
 		CHECK(req("POST", "/api/auth", NULL, b, 4, NULL, 0) == 200 && g_cookie[0], "no session after opening again");
-		CHECK(!exists(stray), "a dead transfer's listed part outlived opening again");
-		CHECK(!listed(stray), "a part the open removed is still listed");
+		/* At once, or after what the close left on the card's line */
+		CHECK(wait_gone(stray), "a dead transfer's listed part outlived opening again");
+		CHECK(wait_listed(stray, false), "a part the open removed is still listed");
 		CHECK(exists(part) && upload_have(K, NULL, NULL) == 300000,
 		      "the kept part did not outlive closing and opening again");
 		CHECK(listed(part), "the kept part is off the list after opening again");
@@ -2726,7 +2786,11 @@ int main(void)
 		list_path(p, sizeof p);
 		CHECK(remove(p) == 0, "no list to take away: %s", strerror(errno));
 		serve_down();
+		/* Who has port 80 till then is told before it is taken */
+		hare_before_start(before_start);
 		CHECK(hare_start(g_roms, g_card, g_shared, g_web), "File Transfer did not open again");
+		hare_before_start(NULL);
+		CHECK(g_told == 1, "a start said %d times that it takes its port, wanted once, before it does", g_told);
 		hare_stop();
 		CHECK(exists(plain) && list_has(NULL, NULL) == -1, "a walk cut short left a list: %d lines",
 		      list_has(NULL, NULL));
@@ -3446,9 +3510,11 @@ int main(void)
 			snprintf(kpart, sizeof kpart, "%s/roms/psx/Kept.chd.part", c2);
 			do {
 				hare_status(&hs);
-				/* both parts made (their bytes are in the server's buffers
-				 * until it closes them) and the download on its way */
-				if (hs.uploads == 2 && hs.sends == 1 && exists(ppart) && exists(kpart)) break;
+				/* both parts made, the kept one's bytes on the card (what still
+				 * waits for the card at a let go is dropped, for the page to
+				 * send again) and the download on its way */
+				if (hs.uploads == 2 && hs.sends == 1 && exists(ppart) &&
+				    stat(kpart, &sb) == 0 && sb.st_size == 2000) break;
 				usleep(10000);
 			} while ((int)(until - now_ms32()) > 0);
 			CHECK(hs.uploads == 2 && hs.sends == 1, "the transfers did not start: %d up, %d down",
@@ -3459,8 +3525,25 @@ int main(void)
 			CHECK(hs.uploads == 0 && hs.sends == 0, "let go of, the card still has %d up, %d down",
 			      hs.uploads, hs.sends);
 			CHECK(hare_paused() == 1, "the upload that said which file it is did not pause: %d", hare_paused());
-			CHECK(!exists(ppart), "a plain upload's part is still on the card");
-			CHECK(stat(kpart, &sb) == 0 && sb.st_size == 2000, "the paused upload's part is not kept on the card");
+			/* What the two still had to do on the card is done on its line,
+			 * ahead of the next job there, as Eject's request is */
+			{
+				static seen_at at;
+				unsigned end = now_ms32() + WAIT_MS;
+
+				at.plain = ppart;
+				at.kept = kpart;
+				CHECK(stat(c2, &sb) == 0, "the second card's folder is not there");
+				cardwork_add(cardwork_line(sb.st_dev), &at.w, seen_job, seen_over);
+				while (!at.over && (int)(end - now_ms32()) > 0) {
+					cardwork_poll();
+					usleep(1000);
+				}
+				CHECK(at.over, "the card's line did not come to its end");
+				CHECK(!at.plain_there, "a plain upload's part is still on the card");
+				CHECK(at.kept_size == 2000, "the paused upload's part is not kept on the card: %lld", at.kept_size);
+				CHECK(cardwork_idle(), "the let go of card still has a job on its line");
+			}
 			serve_polls();
 			{
 				char c;

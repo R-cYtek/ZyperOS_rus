@@ -28,10 +28,15 @@ import shutil
 import sqlite3
 from contextlib import closing
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 import fakediatom
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build-native/homesys-setup'
@@ -193,7 +198,7 @@ log = run(env, '--shot', str(OUT / 'shot.png'), '--screen', 'systems')
 check(setup.exists() and hidden(base) is None, 'a shot read the installer\'s file')
 
 if fails:
-    raise SystemExit(f'homesys-setup: {len(fails)} failed')
+    sys.exit(f'homesys-setup: {len(fails)} failed')
 print('homesys-setup: the installer\'s systems set home.hidden once at the first start, '
       'a card\'s own setting kept, no line or a shot changes nothing, '
       'every system off and no group shows them rather than the empty home')

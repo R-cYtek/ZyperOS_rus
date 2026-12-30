@@ -650,26 +650,28 @@ void usb_drive(app *a)
 		fprintf(stderr, "usb: USB Drive: no brightness for its page\n");
 		unlink(txt);
 	}
+	/* Do not release any cable service until the request can be made. */
+	if (!(f = fopen(USB_DRIVE_ASK, "w"))) return;
+	fclose(f);
 	/* What it was doing comes back after, as from a power-off. From File
 	 * Transfer over the cable on a port that is a host by default, its
 	 * close hands the port's hold on to launch.sh, which becomes usbdrive,
-	 * so the port stays the computer's device (usbport_hand_over) */
+	 * so the port stays the computer's device (usbport_hand_over).
+	 * From the cable's list, with File Transfer not on, such a port rests as
+	 * a host: held first, and then handed on the same way */
+	if (usbport_rests()) usbport_hold(true);
 	usbport_hand_over();
 	xs_end();
+	/* The last cable service unbinds the gadget before the role is handed
+	 * on. Both senders and the page's files must be off the card. */
+	screenshare_leave(SCREENSHARE_WAY_DRIVE);
+	usbport_hold(false);
 	/* What of the launcher still uses the second card lets go of it, so
 	 * cardslot can lend it to usbdrive (card2.h) */
 	if (plat_card_slots() > 1) card2_let_go();
 	snap_off();
 	remember_place(a);
 	book_keep(true);
-	if (!(f = fopen(USB_DRIVE_ASK, "w"))) {
-		/* no usbdrive after all: the hold handed on is let go */
-		usbport_reset();
-		return;
-	}
-	fclose(f);
-	/* zystream, zycast and the page's files are on the card */
-	screenshare_leave(SCREENSHARE_WAY_DRIVE);
 	/* usbdrive steps the backlight on these rungs but sets no gamma table:
 	 * the light at the two under the floor is the floor's there, and the
 	 * others are right only with no table on */
@@ -1102,6 +1104,13 @@ void usb_computer_look(void)
 	}
 }
 
+/* What a computer on the cable does before the person chooses: nothing to say
+ * where it does not charge */
+const char *usb_computer_line(void)
+{
+	return usb_cable_charges() ? T(S_XFER_TOAST_CHARGE_ONLY) : "";
+}
+
 void usb_computer_say(app *a, bool key)
 {
 	const char *ssh;
@@ -1116,7 +1125,7 @@ void usb_computer_say(app *a, bool key)
 	putdown_home_light("a computer was plugged in");
 	/* What to type, alone: with words before it, it is cut in five languages */
 	if (ssh) snprintf(line, sizeof line, "ssh root@%s", ssh);
-	else snprintf(line, sizeof line, "%s", T(S_XFER_TOAST_CHARGE_ONLY));
+	else snprintf(line, sizeof line, "%s", usb_computer_line());
 	/* Its button where a press of it finds the USB Cable tile: not on a page
 	 * the sheet itself opened, nor while File Transfer over Wi-Fi has the
 	 * tile's place */

@@ -55,7 +55,8 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx);
 typedef enum {
 	SHEET_ASKS_NOTHING,
 	SHEET_ASKS_NOW,     /* its Song tile: Now Playing, until sheet_mp4_now */
-	SHEET_ASKS_CLOSE    /* a recording that begins with the paused game: MP4 closes */
+	SHEET_ASKS_CLOSE    /* MP4 closes: a recording begins with the paused game, or the
+	                     * shelf is wanted (sheet_shelf) */
 } sheet_asks;
 sheet_asks sheet_mp4_asks(void);
 void sheet_mp4_now(void);
@@ -73,6 +74,10 @@ void sheet_power(app *a);
  * with its power rule, as SELECT opens it with no sheet. On a sheet over MP4
  * it is MP4's Now Playing */
 void sheet_mp4(void);
+/* A page that ran after the sheet goes on on the shelf itself (Share Games'
+ * Send, which picks games there): every page and menu the sheet was over
+ * closes, MP4 too */
+void sheet_shelf(void);
 /* Auto Off was changed on the sheet: a paused game counts its own time, so it
  * is told the new one */
 void sheet_auto_off(const app *a);

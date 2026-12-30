@@ -148,7 +148,8 @@ static int server_fail(const char *r, const char *c)
 
 static void png(const char *path)
 {
-	static const unsigned char sig[] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0 };
+	/* Its first bytes and its last chunk, all that a fetch looks for */
+	static const unsigned char sig[] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 0, 'I', 'E', 'N', 'D', 0xae, 'B', 0x60, 0x82 };
 	FILE *f = fopen(path, "wb");
 
 	if (f) { fwrite(sig, 1, sizeof sig, f); fclose(f); }

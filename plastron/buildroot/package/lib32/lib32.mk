@@ -11,8 +11,8 @@ LIB32_SOURCE =
 LIB32_LICENSE = the 32-bit build's packages' (its legal-info)
 
 # That build's output, beside this one: scripts/build.sh builds it there
-# first (FLAVOR=lib32), and empties this package's build when it has
-# built it again, so the copy follows it
+# first (lib32, lib32vk or lib32gl), and empties this package's build
+# when it has built it again, so the copy follows it
 LIB32_WORLD = $(BASE_DIR)-lib32/target
 
 # Buildroot's checks of the image's programs are for the image's own
@@ -20,6 +20,14 @@ LIB32_WORLD = $(BASE_DIR)-lib32/target
 # build. Its check takes folders only, so the loader's file is in
 # /usr/lib32 too, and /lib has a link to it
 LIB32_BIN_ARCH_EXCLUDE = /usr/lib32
+
+# The Vulkan loader picks an ICD by its library_arch. Both builds use
+# /usr/lib in their own roots, and only this one moves to /usr/lib32.
+ifeq ($(BR2_PACKAGE_LIB32_PANVK):$(BR2_PACKAGE_MESA3D_PX2_PANVK):$(BR2_PACKAGE_LIB32_GL32),y:y:)
+LIB32_PANVK = on
+else
+LIB32_PANVK = off
+endif
 
 # The libraries in /usr/lib32, where the 32-bit loader looks for them
 # (glibc's slibdir there, external.mk), and the loader beside them, with
@@ -58,6 +66,7 @@ define LIB32_INSTALL_TARGET_CMDS
 		else echo "lib32: $$l points nowhere ($$(readlink "$$l"))" >&2; exit 1; fi; \
 	done
 	$(LIB32_THEORA_LINK)
+	python3 -I $(BR2_EXTERNAL_PX2_PATH)/package/lib32/panvk.py $(LIB32_WORLD) $(TARGET_DIR) $(LIB32_PANVK)
 endef
 
 # libtheoradec.so.1, the name the ports ask for, as the 64-bit system has

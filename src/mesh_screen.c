@@ -19,7 +19,6 @@
 #include "hare.h"
 #include "meshseal.h"
 #include "taskhold.h"
-#include "hotpanel.h"
 #include "httpd.h"
 #include "i18n.h"
 #include "keyboard.h"
@@ -277,42 +276,54 @@ static void picture(const mesh_view *v, const ds_page_frame *pf, bool moves, con
 	if (l1) line_at(v, pf, l1, y, warn ? ui_col(theme()->warning, 255) : UI_TEXT_SOFT);
 }
 
-static void code_draw(const mesh_view *v, const ds_page_frame *pf)
+/* The code's page (src/codepage.h): the steps, and under them the other way
+ * in, or why there is no code yet */
+static void code_draw(const mesh_view *v, unsigned now)
 {
 	const char *at = strstr(v->url, "://");
 	const bool silent = v->svc->by_link && !at && v->st.why == MW_OFFLINE;
-	char text[3][160], line[192];
-	int cy;
+	char title[128], sub[256], line[192] = "";
+	codepage p = { .title = title, .sub = sub, .state = CODEPAGE_WAITS, .qr = v->url };
 
-	private_mark();         /* the page whole, before its code is there too */
-	if (v->svc->by_link) {
-		snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_PHONE));
-		snprintf(text[1], sizeof text[1], "%s", T(v->server[0] ? S_MESH_STEP_THERE : S_MESH_STEP_CONNECT));
-	} else {
-		snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_SCAN));
-		snprintf(text[1], sizeof text[1], "%s", T(S_MESH_STEP_PASTE));
+	snprintf(title, sizeof title, T(S_MESH_SIGN_IN_TO), v->svc->name);
+	snprintf(sub, sizeof sub, "%s", T(v->url[0] ? S_MESH_WAITING : S_MESH_GETTING_CODE));
+	if (v->refused == MW_TOKEN) {
+		snprintf(sub, sizeof sub, T(v->svc->s_refused), whose(v));
+		p.state = CODEPAGE_WARN;
 	}
-	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_STEP_ON));
-	cy = need_steps_draw(v->a->r, pf, v->url, false, text);
-	/* the other way in, or why there is no code yet */
-	if (!v->svc->by_link) snprintf(line, sizeof line, T(S_MESH_COMPUTER), v->typed, v->pin);
-	else if (silent) snprintf(line, sizeof line, T(S_MESH_TRYING), whose(v));
-	else if (at) snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), at + 3);
-	else return;
-	need_line_draw(v->a->r, pf, line, cy, silent);
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(v->svc->by_link ? S_MESH_STEP_PHONE : S_MESH_STEP_SCAN), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL,
+	                                 T(!v->svc->by_link ? S_MESH_STEP_PASTE : v->server[0] ? S_MESH_STEP_THERE : S_MESH_STEP_CONNECT), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_MESH_STEP_ON), NULL };
+	if (at && v->svc->by_link) {
+		snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
+		p.part[p.n++] = (codepage_part){ CODEPAGE_LINK, line, at + 3, NULL };
+	} else if (!v->svc->by_link || silent) {
+		if (silent) snprintf(line, sizeof line, T(S_MESH_TRYING), whose(v));
+		else snprintf(line, sizeof line, T(S_MESH_COMPUTER), v->typed, v->pin);
+		p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, line, NULL };
+		if (silent) p.warn = p.n;
+	}
+	p.legend = keyhints_legend((key_hint[]){ { "Y", T(v->svc->by_link ? S_MESH_OTHER_WAYS : S_MESH_TYPE_IT) },
+	                                         { "B", T(S_KEYHINT_STOP) } }, 2);
+	private_mark();         /* the page whole, before its code is there too */
+	codepage_draw(v->a, &p, now);
 }
 
 /* What it takes, for a player with neither service, and the guide's page */
 #define GUIDE "zyperos.com/private-network"   /* site/_redirects */
-static void need_draw(const mesh_view *v, const ds_page_frame *pf)
+static void need_draw(const mesh_view *v, unsigned now)
 {
-	char text[3][160], line[192];
+	codepage p = { .title = T(S_MESH_NEED_HEADING), .sub = T(S_MESH_NEED_PRICES), .qr = "https://" GUIDE, .open = true };
+	char line[192];
 
-	snprintf(text[0], sizeof text[0], "%s", T(S_MESH_NEED_ACCOUNT));
-	snprintf(text[1], sizeof text[1], "%s", T(S_MESH_NEED_APP));
-	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_NEED_THEN));
-	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), GUIDE);
-	need_line_draw(v->a->r, pf, line, need_steps_draw(v->a->r, pf, "https://" GUIDE, true, text), false);
+	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_MESH_NEED_ACCOUNT), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_MESH_NEED_APP), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_MESH_NEED_THEN), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_LINK, line, GUIDE, NULL };
+	p.legend = keyhints_legend((key_hint[]){ { "B", T(S_DOWNLOADS_KEY_BACK) } }, 1);
+	codepage_draw(v->a, &p, now);
 }
 
 /* Two or three things to choose from, as the devices are drawn: a picture, a
@@ -496,33 +507,29 @@ static void view_draw(mesh_view *v, unsigned now)
 {
 	app *a = v->a;
 	const char *name = v->svc->name;
-	/* Zyper stops smiling at what went wrong, as on Flash Drive's page */
-	const bool bad = v->at == MP_FAILED || (v->refused != MW_NONE && (v->at == MP_INTRO || v->at == MP_CODE));
-	ds_page_frame pf = codepage_top(a, bad ? 0.0f : 1.0f);
-	char t[128], s[256], s2[256];
+	ds_page_frame pf;
+	char s[256], s2[256];
 
 	switch (v->at) {
+	case MP_CODE:
+		code_draw(v, now);
+		break;
 	case MP_PICK: {
 		const char *K[3] = { "A", "Y", "B" };
 		const char *W[3] = { T(S_KEYHINT_CHOOSE), T(S_MESH_NEITHER), T(S_DOWNLOADS_KEY_BACK) };
 
-		codepage_head(a->r, &pf, T(S_MESH_ROW), T(S_MESH_WHICH), CODEPAGE_STILL, now);
+		pf = codepage_page(a, T(S_MESH_ROW), T(S_MESH_WHICH), CODEPAGE_STILL, now);
 		choices_draw(v, &pf, now);
 		foot(v, &pf, K, W, 3);
 		break;
 	}
-	case MP_NEED: {
-		const char *K[1] = { "B" }, *W[1] = { T(S_DOWNLOADS_KEY_BACK) };
-
-		codepage_head(a->r, &pf, T(S_MESH_NEED_HEADING), T(S_MESH_NEED_PRICES), CODEPAGE_STILL, now);
-		need_draw(v, &pf);
-		foot(v, &pf, K, W, 1);
+	case MP_NEED:
+		need_draw(v, now);
 		break;
-	}
 	case MP_OTHER: {
 		const char *K[2] = { "A", "B" }, *W[2] = { T(S_KEYHINT_CHOOSE), T(S_DOWNLOADS_KEY_BACK) };
 
-		codepage_head(a->r, &pf, T(S_MESH_OTHER_HEADING), "", CODEPAGE_STILL, now);
+		pf = codepage_page(a, T(S_MESH_OTHER_HEADING), "", CODEPAGE_STILL, now);
 		choices_draw(v, &pf, now);
 		foot(v, &pf, K, W, 2);
 		break;
@@ -530,7 +537,7 @@ static void view_draw(mesh_view *v, unsigned now)
 	case MP_INTRO: {
 		const char *K[2] = { "A", "B" }, *W[2] = { T(S_RADL_KEY_SIGN_IN), T(S_DOWNLOADS_KEY_BACK) };
 
-		codepage_head(a->r, &pf, T(S_MESH_INTRO_HEADING), "", CODEPAGE_STILL, now);
+		pf = codepage_page(a, T(S_MESH_INTRO_HEADING), "", v->refused != MW_NONE ? CODEPAGE_WARN : CODEPAGE_STILL, now);
 		snprintf(s, sizeof s, T(S_MESH_INTRO_ACCOUNT), v->svc->account);
 		if (v->refused == MW_REMOVED) snprintf(s, sizeof s, T(S_MESH_REMOVED), v->svc->account);
 		else if (v->refused == MW_TOKEN) snprintf(s, sizeof s, T(v->svc->s_refused), whose(v));
@@ -541,18 +548,8 @@ static void view_draw(mesh_view *v, unsigned now)
 	case MP_NONET: {
 		const char *K[2] = { "A", "B" }, *W[2] = { T(S_MESH_OPEN_WIFI), T(S_DOWNLOADS_KEY_BACK) };
 
-		codepage_head(a->r, &pf, T(S_MESH_NONET_HEADING), "", CODEPAGE_STILL, now);
+		pf = codepage_page(a, T(S_MESH_NONET_HEADING), "", CODEPAGE_STILL, now);
 		picture(v, &pf, false, T(S_MESH_NONET_LINE), false, NULL, now);
-		foot(v, &pf, K, W, 2);
-		break;
-	}
-	case MP_CODE: {
-		const char *K[2] = { "Y", "B" }, *W[2] = { T(v->svc->by_link ? S_MESH_OTHER_WAYS : S_MESH_TYPE_IT), T(S_KEYHINT_STOP) };
-		snprintf(t, sizeof t, T(S_MESH_SIGN_IN_TO), name);
-		snprintf(s, sizeof s, T(v->svc->s_refused), whose(v));
-		if (v->refused == MW_TOKEN) ds_page_head(a->r, &pf, DS_HEAD_SUB_WARN, t, s, UI_GLYPH_COUNT, now);
-		else codepage_head(a->r, &pf, t, T(v->url[0] ? S_MESH_WAITING : S_MESH_GETTING_CODE), CODEPAGE_WAITS, now);
-		code_draw(v, &pf);
 		foot(v, &pf, K, W, 2);
 		break;
 	}
@@ -562,7 +559,7 @@ static void view_draw(mesh_view *v, unsigned now)
 		const char *K[1] = { "B" }, *W[1] = { T(approve ? S_DOWNLOADS_KEY_BACK : S_KEYHINT_STOP) };
 		const bool trying = v->st.why == MW_OFFLINE || v->st.why == MW_SERVICE || approve;
 
-		codepage_head(a->r, &pf, T(S_MESH_JOINING), "", CODEPAGE_STILL, now);
+		pf = codepage_page(a, T(S_MESH_JOINING), "", CODEPAGE_STILL, now);
 		snprintf(s, sizeof s, T(approve ? S_MESH_APPROVE : S_MESH_TRYING), whose(v));
 		/* what it waits for, in the row's words, and the ways still */
 		if (!runs) snprintf(s, sizeof s, "%s", v->run == MR_CLASH ? T(S_MESH_CLASH) : home_words(v));
@@ -573,7 +570,7 @@ static void view_draw(mesh_view *v, unsigned now)
 	case MP_DONE: {
 		const char *K[1] = { "A" }, *W[1] = { T(S_SCRAPER_DONE) };
 
-		codepage_head(a->r, &pf, T(S_MESH_JOINED_HEADING), "", CODEPAGE_STILL, now);
+		pf = codepage_page(a, T(S_MESH_JOINED_HEADING), "", CODEPAGE_STILL, now);
 		snprintf(s, sizeof s, T(S_MESH_JOINED_NAME), own_name(v));
 		snprintf(s2, sizeof s2, T(S_MESH_JOINED_NEXT), name);
 		picture(v, &pf, true, s, false, s2, now);
@@ -584,7 +581,7 @@ static void view_draw(mesh_view *v, unsigned now)
 		const char *K[3] = { "A", "X", "B" };
 		const char *W[3] = { T(S_UPDATE_TRY_AGAIN), T(S_GAMES_DETAILS), T(S_DOWNLOADS_KEY_BACK) };
 
-		codepage_head(a->r, &pf, T(S_MESH_FAILED_HEADING), "", CODEPAGE_STILL, now);
+		pf = codepage_page(a, T(S_MESH_FAILED_HEADING), "", CODEPAGE_WARN, now);
 		failed_words(v, s, sizeof s);
 		picture(v, &pf, false, s, true, NULL, now);
 		foot(v, &pf, K, W, 3);
@@ -596,7 +593,7 @@ static void view_draw(mesh_view *v, unsigned now)
 
 		snprintf(s, sizeof s, T(S_MESH_ENDED_BY), whose(v));
 		/* a server's address needs the page's whole width */
-		codepage_head(a->r, &pf, T(S_MESH_ENDED_HEADING), v->server[0] ? "" : s, CODEPAGE_STILL, now);
+		pf = codepage_page(a, T(S_MESH_ENDED_HEADING), v->server[0] ? "" : s, CODEPAGE_STILL, now);
 		picture(v, &pf, false, v->server[0] ? s : T(S_MESH_ENDED_WHY), false, NULL, now);
 		foot(v, &pf, K, W, 3);
 		break;
@@ -605,7 +602,7 @@ static void view_draw(mesh_view *v, unsigned now)
 		/* A opens the same details, and the foot names them once */
 		const char *K[2] = { "X", "B" }, *W[2] = { T(S_GAMES_DETAILS), T(S_DOWNLOADS_KEY_BACK) };
 
-		codepage_head(a->r, &pf, name, home_words(v), CODEPAGE_STILL, now);
+		pf = codepage_page(a, name, home_words(v), CODEPAGE_STILL, now);
 		devices_draw(v, &pf, now);
 		if (v->run == MR_CLASH) line_at(v, &pf, T(S_MESH_CLASH), pf.line_y, ui_col(theme()->warning, 255));
 		else if (again(v)) line_at(v, &pf, T(S_MESH_AGAIN), pf.line_y, ui_col(theme()->warning, 255));

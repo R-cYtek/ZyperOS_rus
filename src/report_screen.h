@@ -4,8 +4,8 @@
 
 /* MENU > Help > Report a Bug (DESIGN.md 11.84): a screen with one job, a
  * QR code a phone scans to open the Board's bug form filled in with what
- * About already shows (src/reportlink.h), as large as the panel allows on
- * the smallest screen ZyperOS runs on (src/reportpanel.h).
+ * About already shows (src/reportlink.h): the page with a code every such
+ * screen has (src/codepage.h), how the logs go under its title.
  *
  * With Wi-Fi on, the logs go too, always, as soon as it opens: the pack
  * Wi-Fi File Transfer's Download logs makes (src/logpack.h, the names in it
@@ -35,8 +35,6 @@
  * their size once sent, or once on the card with where the file is. B goes
  * back. */
 #include "app.h"
-#include "menu.h"
-#include "menumotion.h"
 
 void report_screen(app *a);
 /* MENU > Help > Suggest an Idea (DESIGN.md 11.86): the same screen, its
@@ -44,10 +42,6 @@ void report_screen(app *a);
  * the Board's form on an idea (&k=i), with no restart code; no logs, no
  * What It Sends, B alone */
 void idea_screen(app *a);
-
-/* The screen's panel from its rows (report_rows' order), as panel_show and
- * the panel's copy draw it (PANEL_REPORT), at `pose` */
-void report_panel(app *a, const menu_row *rows, int n, mm_pose pose);
 
 /* A host shot of it (--report STATE): "off" (nothing started), "sending",
  * "sent", "failed", "limit" (the Board's 429), "saving", "saved" (on the

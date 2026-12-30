@@ -44,7 +44,7 @@ bool scraper_run(app *a, scraper_kinds k);
  * from the games and the rules of the run that would get it: the system
  * card's files, the covers of a shelf a run has a source for, the videos and
  * names of a system ScreenScraper knows. A directory read or two and a look
- * at the library's titles: the Downloads page counts a system a frame, after
+ * at the library's titles: Downloads resumes within the folder, after
  * scraper_count_begin. `box_art` counts the covers whatever the switch. */
 #include "artscrape.h"
 #include "snaps.h"
@@ -55,6 +55,25 @@ typedef struct {
 	unsigned long long vroom, cover_bytes;   /* cover_bytes: ncovers' bytes, a sample */
 	bool cov, vid, ss_named;
 } scraper_sys_count;
+/* The folder listing belongs to the count. Only the listing reads the card,
+ * the covers it lacks and the media it has (esmedia.h's es_take, NULL with
+ * no memory); the page takes one game per step from it and the shelf.
+ * `go_on` (NULL: always) is asked between two folders, and a listing it ends
+ * has a part of its answers: free it, and count nothing from it. */
+typedef struct {
+	const struct es_index *es;
+	char **mp4, **png;
+	int nmp4, npng, ncov, miss, at;
+	unsigned long long vroom, cover_bytes;
+	db_titles titles, misses;
+	bool named, known, details;
+} scraper_part;
+bool scraper_takes(const app *a, int sys, const game_entry *g, int card);
+void scraper_part_list(scraper_part *p, const char *root, const char *folder, const char *exts,
+                       const struct dl_apart *apart, bool (*go_on)(void));
+bool scraper_part_next(scraper_part *p, app *a, int i, int card, const char *folder,
+                       bool ss_in, long long now, scraper_sys_count *s);
+void scraper_part_free(scraper_part *p);
 /* The videos of every folder a system's shelf shows on the system card
  * (src/library.h), `folder` its own: their bytes, `del` deleting them */
 unsigned long long snaps_shelf_bytes(const char *folder, bool del);

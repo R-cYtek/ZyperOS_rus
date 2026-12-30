@@ -96,3 +96,16 @@ usb_peer udc_peer_step(udc_peer *p, const char *state, unsigned now, const char 
 	if (why) *why = changed ? says : NULL;
 	return peer;
 }
+
+usb_peer udc_peer_phy(bool *took, int power, bool host, bool data, bool dcp, int configured)
+{
+	/* No wall charger configures a gadget, whatever was read on the lines */
+	if (!power || host) *took = false;
+	else if (configured == 1) *took = true;
+	else if (dcp) *took = false;
+	/* Where the power cannot be read nothing would end what is kept */
+	else if (power < 0) *took = false;
+	if (!power || host) return USB_PEER_NONE;
+	if (data || *took) return USB_PEER_COMPUTER;
+	return dcp ? USB_PEER_CHARGER : USB_PEER_NONE;
+}

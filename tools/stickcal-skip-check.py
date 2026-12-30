@@ -226,7 +226,7 @@ def tutorial(binary, desk, tmp, base, both):
             return
         to()
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
-                          ('b', 'x'), ('x', 'fav'), ('a', 'menu'), ('menu', 'quit')):
+                          ('b', 'x'), ('x', 'fav'), ('y', 'menu'), ('menu', 'quit')):
             tap(key)
             if then:
                 to(then)

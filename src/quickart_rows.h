@@ -1157,4 +1157,114 @@ static const char *const PIXEL_COLOR_SPEAKER_BOOST[] = {
 	"................",
 };
 
+/* color/game-speaker-0: 16 x 16 cells */
+#define PIXEL_COLOR_GAME_SPEAKER_0_W 16
+#define PIXEL_COLOR_GAME_SPEAKER_0_H 16
+static const char *const PIXEL_COLOR_GAME_SPEAKER_0[] = {
+	"................",
+	"..........k.....",
+	".........kWk....",
+	"........k1Wk....",
+	"....kkkk11Wk....",
+	"...k000111Wk....",
+	"...kddd111Wk....",
+	"...kddd111Wk....",
+	".kkkkkkkk1Wk....",
+	"kWWWWWWWWkWk....",
+	"kW2WWWWoWkWk....",
+	"k222WWoWWkWk....",
+	"kW2WWWWWWkWk....",
+	"kWWkkkkWWkWk....",
+	".kk....kk.k.....",
+	"................",
+};
+
+/* color/game-speaker-1: 16 x 16 cells */
+#define PIXEL_COLOR_GAME_SPEAKER_1_W 16
+#define PIXEL_COLOR_GAME_SPEAKER_1_H 16
+static const char *const PIXEL_COLOR_GAME_SPEAKER_1[] = {
+	"................",
+	"..........k.....",
+	".........kWk....",
+	"........k1Wk....",
+	"....kkkk11Wk....",
+	"...k000111Wk....",
+	"...kddd111Wk.8..",
+	"...kddd111Wk.8..",
+	".kkkkkkkk1Wk.8..",
+	"kWWWWWWWWkWk.8..",
+	"kW2WWWWoWkWk....",
+	"k222WWoWWkWk....",
+	"kW2WWWWWWkWk....",
+	"kWWkkkkWWkWk....",
+	".kk....kk.k.....",
+	"................",
+};
+
+/* color/game-speaker-2: 16 x 16 cells */
+#define PIXEL_COLOR_GAME_SPEAKER_2_W 16
+#define PIXEL_COLOR_GAME_SPEAKER_2_H 16
+static const char *const PIXEL_COLOR_GAME_SPEAKER_2[] = {
+	"................",
+	"..........k.....",
+	".........kWk....",
+	"........k1Wk....",
+	"....kkkk11Wk....",
+	"...k000111Wk8...",
+	"...kddd111Wk.8..",
+	"...kddd111Wk.8..",
+	".kkkkkkkk1Wk.8..",
+	"kWWWWWWWWkWk.8..",
+	"kW2WWWWoWkWk8...",
+	"k222WWoWWkWk....",
+	"kW2WWWWWWkWk....",
+	"kWWkkkkWWkWk....",
+	".kk....kk.k.....",
+	"................",
+};
+
+/* color/game-speaker-3: 16 x 16 cells */
+#define PIXEL_COLOR_GAME_SPEAKER_3_W 16
+#define PIXEL_COLOR_GAME_SPEAKER_3_H 16
+static const char *const PIXEL_COLOR_GAME_SPEAKER_3[] = {
+	"................",
+	"..........k.....",
+	".........kWk....",
+	"........k1Wk....",
+	"....kkkk11Wk....",
+	"...k000111Wk8...",
+	"...kddd111Wk.8.8",
+	"...kddd111Wk.8.8",
+	".kkkkkkkk1Wk.8.8",
+	"kWWWWWWWWkWk.8.8",
+	"kW2WWWWoWkWk8...",
+	"k222WWoWWkWk....",
+	"kW2WWWWWWkWk....",
+	"kWWkkkkWWkWk....",
+	".kk....kk.k.....",
+	"................",
+};
+
+/* color/game-speaker-4: 16 x 16 cells */
+#define PIXEL_COLOR_GAME_SPEAKER_4_W 16
+#define PIXEL_COLOR_GAME_SPEAKER_4_H 16
+static const char *const PIXEL_COLOR_GAME_SPEAKER_4[] = {
+	"................",
+	"..........k.....",
+	".........kWk....",
+	"........k1Wk..8.",
+	"....kkkk11Wk...8",
+	"...k000111Wk8..8",
+	"...kddd111Wk.8.8",
+	"...kddd111Wk.8.8",
+	".kkkkkkkk1Wk.8.8",
+	"kWWWWWWWWkWk.8.8",
+	"kW2WWWWoWkWk8..8",
+	"k222WWoWWkWk...8",
+	"kW2WWWWWWkWk..8.",
+	"kWWkkkkWWkWk....",
+	".kk....kk.k.....",
+	"................",
+};
+
 #endif /* ZYPEROS_QUICKART_ROWS_H */

@@ -138,7 +138,7 @@ programs, unless a line says otherwise.
 | FN switch | PL11, polled; TrimUI sends it as SW_TABLET_MODE. Here: MENU > System > FN Switch picks its job, Mute on a new card, as the Brick's | trimui_inputd, trimui_scened |
 | Rumble | pwm-vibrator, PWM0 channel 7 (PK23), 50000 ns | TrimUI's tree |
 | LEDs | 17 on the LED controller (PH19), power PK18: the middle one (0), the left stick's ring (1-8), the right's (9-16); TrimUI's frames are red-first words, each channel at 60 at most | TrimUI's tree and kernel (its LED thread) |
-| Fan | pwm-fan, PWM0 channel 10 (PB6), 40000 ns, inverted. TrimUI's `thermald` sets it every 5 s from the hottest of three zones: off under 42 C, states 11 to 21 at 42, 48, 51, 54, 57, 60, 63, 66, 70 and 75 C. Here the kernel's thermal zones do the same with active trips | thermald |
+| Fan | pwm-fan, PWM0 channel 10 (PB6), 40000 ns, inverted. TrimUI's `thermald` sets it every 5 s from the hottest of three zones: off under 42 C, states 11 to 21 at 42, 48, 51, 54, 57, 60, 63, 66, 70 and 75 C. Here the kernel's thermal zones do the same with active trips, each let go 3 C under where it starts (`linux/patches/0011`), so a zone that stays near one does not start and stop the fan each second (`make check-fan-steps`; not tried on a unit yet) | thermald |
 | Sound | the A523's own codec: line out to the speakers' amplifier (PH6), HPOUT to the jack, the jack read by the codec. TrimUI sets LINEOUT Gain to 23 at each start | TrimUI's tree, runtrimui.sh |
 | Wi-Fi, Bluetooth | AIC8800D80 on SDIO1 (PG0-PG5), enables PL7, PM5 and PM1; the bus at up to 150 MHz, the D80's clock in AIC's own driver (TrimUI's tree allows 208 MHz, where some units lose the chip's firmware upload to write CRC errors); Bluetooth on UART1 at 1500000 | TrimUI's tree and scripts, AIC's driver |
 | Battery | 5000 mAh, 4.2 V, 1000 mA charge | TrimUI's tree |
@@ -258,6 +258,11 @@ partition's `closed/`. Without it (a card written from the image by another
 tool) the splash shows the missing-files picture in the boot screen's
 language, with a QR code to zyperos.com/fix/, until POWER turns it off, and
 the card's `zyperos-no-start.txt` says what to do and why.
+The start checks the library's size alone, and it is read whole ten seconds
+after the home. One that does not read gives the same picture once nothing
+runs: ZyperOS answers from the home, never over a game, a port or USB Drive.
+A power-off before that leaves a word on the card, and the next start reads
+the file first.
 
 ### What to send back
 
@@ -299,4 +304,10 @@ the card's `zyperos-no-start.txt` says what to do and why.
 Which way the panel's quarter turn goes; which panel module each unit has;
 whether linux-firmware's AIC8800D80 files (v6.9.1.1) suit the BSP's driver,
 whose own firmware in TrimUI's system is another build; how warm the fan's
-curve keeps it.
+curve keeps it, and what warms it on the charger. Off on a charger, it is
+awake on the charging screen, as this kernel has no sleep yet. battery.log
+(in **Download logs**) says which part it is: with the cable in it has a line
+every ten minutes, with the battery's temperature (`temp`, tenths of a
+degree), the power chip's (`chip`, the same), the processor's (`cpub`,
+`cpul`, `gpu`, thousandths), the fan's step, the current into the battery in
+mA, the charger's voltage in mV and its current limit in mA.

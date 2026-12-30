@@ -668,6 +668,83 @@ int main(void)
 	es_forget_folder(roms, "no such folder");
 	es_forget_folder(roms, NULL);
 
+	/* A count's answers for a whole shelf (es_take): es_media's for each
+	 * game, with a picture and a video that only the list names, there and
+	 * gone; the same after the index is forgotten, until it is dropped */
+	printf("a whole shelf from one read of its folders:\n");
+	{
+		static const struct { const char *name; bool cover, video; } G[] = {
+			{ "Ember Keep", true, true }, { "Lumen Drift", true, true }, { "Moss Knight", false, false },
+			{ "Paper Comet", true, false }, { "Salt Runner", false, false },
+		};
+		const es_index *x, *y;
+
+		for (size_t i = 0; i < sizeof G / sizeof G[0]; i++) {
+			snprintf(out, sizeof out, "Roms/gba/%s.gba", G[i].name);
+			put(out, "rom");
+		}
+		put("Roms/gba/images/Ember Keep-image.png", "png");
+		put("Roms/gba/videos/Ember Keep-video.mp4", "mp4");
+		put("Roms/gba/art/boxes/drift.png", "png");
+		put("Roms/gba/art/drift.mp4", "mp4");
+		put("Roms/gba/art/shared.png", "png");
+		put("Roms/gba/gamelist.xml",
+		    "<gameList>\n"
+		    "<game><path>./Ember Keep.gba</path><image>./art/shared.png</image></game>\n"
+		    "<game><path>./Lumen Drift.gba</path><image>./art/boxes/drift.png</image><video>./art/drift.mp4</video></game>\n"
+		    "<game><path>./Moss Knight.gba</path><image>./art/boxes/moss.png</image><video>./clips/moss.mp4</video></game>\n"
+		    "<game><path>./Paper Comet.gba</path><thumbnail>./art/gone.png</thumbnail><image>./art/shared.png</image></game>\n"
+		    "</gameList>\n");
+		x = es_take(roms, "gba");
+		CHECK(x && es_ready(roms, "gba"));
+		for (int turn = 0; turn < 2; turn++) {
+			for (size_t i = 0; i < sizeof G / sizeof G[0]; i++) {
+				char file[64];
+
+				snprintf(file, sizeof file, "%s.gba", G[i].name);
+				CHECK(es_index_has(x, file, G[i].name, ES_COVER) == G[i].cover);
+				CHECK(es_index_has(x, file, G[i].name, ES_VIDEO) == G[i].video);
+				if (turn) continue;
+				CHECK(es_media(roms, "gba", file, G[i].name, ES_COVER, true, out, sizeof out) == G[i].cover);
+				CHECK(es_media(roms, "gba", file, G[i].name, ES_VIDEO, true, out, sizeof out) == G[i].video);
+			}
+			es_forget_root("/another/card/Roms");
+			CHECK(es_ready(roms, "gba") == !turn);
+			es_forget_root(roms);
+			CHECK(!es_ready(roms, "gba") && !es_ready(roms, "nds"));
+		}
+		y = es_take(roms, "gba");
+		CHECK(y && y != x);
+		es_drop(x);
+		CHECK(es_index_has(y, "Ember Keep.gba", "Ember Keep", ES_COVER));
+		es_drop(y);
+		CHECK(es_ready(roms, "gba"));
+		CHECK(!es_index_has(NULL, "Ember Keep.gba", "Ember Keep", ES_COVER));
+		CHECK(!es_take(roms, "") && !es_take(NULL, "gba"));
+		es_drop(NULL);
+
+		/* A game with nothing in the folders' listing is not looked for on
+		 * the card again: what is put there later is found once the folder
+		 * is forgotten, as whatever puts it there has it */
+		CHECK(!es_media(roms, "gba", "Salt Runner.gba", "Salt Runner", ES_COVER, true, out, sizeof out));
+		put("Roms/gba/images/Salt Runner-image.png", "png");
+		CHECK(!es_media(roms, "gba", "Salt Runner.gba", "Salt Runner", ES_COVER, true, out, sizeof out));
+		es_forget_folder(roms, "gba");
+		CHECK(es_media(roms, "gba", "Salt Runner.gba", "Salt Runner", ES_COVER, true, out, sizeof out) &&
+		      ends(out, "/images/Salt Runner-image.png"));
+		/* and a rename has it forgotten, with no entry in the list to move */
+		{
+			char from[400], to[400];
+
+			snprintf(from, sizeof from, "%s/gba/images/Salt Runner-image.png", roms);
+			snprintf(to, sizeof to, "%s/gba/images/Salt Run-image.png", roms);
+			CHECK(!rename(from, to));
+			CHECK(!es_list_rename(roms, "gba", "Salt Runner.gba", "Salt Runner", "Salt Run.gba", NULL, NULL, 0));
+			CHECK(es_media(roms, "gba", "Salt Run.gba", "Salt Run", ES_COVER, true, out, sizeof out) &&
+			      ends(out, "/images/Salt Run-image.png"));
+		}
+	}
+
 	printf("details:\n");
 	CHECK(es_details(roms, "nds", "Mario Kart DS (USA).nds", "Mario Kart DS (USA)", &m, &fav));
 	CHECK(!strcmp(m.title, "Mario Kart DS"));

@@ -9,6 +9,7 @@
 #include "link.h"
 #include "link_screen.h"
 #include "menukeys_screen.h"
+#include "mixbus.h"
 #include "platform.h"
 #include "shareview_screen.h"
 #include "stats.h"
@@ -129,11 +130,13 @@ static unsigned lid_off_s(void *ctx) { (void)ctx; return g_kept ? LID_OFF_NEVER 
 
 static unsigned lid_clock_s(void *ctx) { (void)ctx; return lid_boot_ms() / 1000u; }
 
-/* Each wake said: what the kernel counted, how long, and what came between */
+/* The sound's output tried again if it failed on the way down (src/mixbus.h),
+ * and each wake said: what the kernel counted, how long, and what came between */
 static void lid_woke(void *ctx, const lid_slept *r)
 {
 	(void)ctx;
 	wdog_feed();
+	if (r->slept) mix_wake();
 	if (r->opened)
 		fprintf(stderr, "lid: open again before the sleep\n");
 	else if (r->power && !r->slept)

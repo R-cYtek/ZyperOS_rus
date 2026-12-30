@@ -145,7 +145,7 @@ const char *shot_folder, *shot_game, *shot_view;
  * update_games, as the device's loop makes them (never A on a game: that
  * starts it) */
 const char *shot_shelf_press;
-int shot_menu, shot_menu_sel, shot_console_tab;
+int shot_menu, shot_menu_sel;
 /* --menu-steps N: N presses of Down (Up when N is negative) on --menu's
  * list before the shot, a second apart on a held clock, so a list that
  * goes round can be looked at past its end (DESIGN.md 11.3) */
@@ -423,6 +423,12 @@ const char *shot_boardtest;
  * Down would leave it, where it is taller than the panel. Left alone it is
  * the top, where it opens. */
 float shot_about_scroll = -1;
+/* --about-window N: the same page's N-th window from its top (0), each
+ * beginning where the one before ended and the last one at the page's end; or
+ * `all`: every one of them in turn, each a frame of its own whose words are
+ * measured, the picture the last one's, and it says how many there were */
+int shot_about_window = -1;
+bool shot_about_walk;
 /* --language [ROW]: MENU > Language's panel over the shelf, the cursor on
  * ROW (the language that is on when none is given) */
 int shot_language = -2;
@@ -450,7 +456,8 @@ int shot_dev = -1;   /* --dev-page [N]: Developer Mode's page on the cable with 
                       * on (5); over Wi-Fi with no key (6); Wi-Fi up with SSH over Wi-Fi off (7); the cursor on
                       * the page's last switch (8); with SSH over USB's row where the port is a host by default
                       * (--device r36s; 9 draws it on any): on, the cursor on it (9); its message as it is turned on (10);
-                      * the message About's hold leaves as it turns Developer Mode off (11) */
+                      * the message About's hold leaves as it turns Developer Mode off (11); Quick Settings' as SSH is
+                      * turned on and what is in the port keeps it off over USB (12) */
 bool shot_usb_ssh;          /* --usb-cable N ssh: Developer Mode's SSH on the cable */
 /* --usb-power [N]: What did you plug in?, row N focused (1, Computer,
  * where it starts; 2, Phone); --usb-power said: the message after
@@ -751,6 +758,8 @@ int shot_flip;
  * two wrong pictures cannot see is one it must not pass. */
 int shot_failed;
 bool shot_unread;
+int shot_still;
+unsigned shot_still_step;
 
 /* The frame into --shot's file; an empty one with --shot-unread */
 static void shot_save(SDL_Surface *out)
@@ -1230,8 +1239,7 @@ static void shot_draw_gamemenu(app *a)
 		if (bg) SDL_DestroyTexture(bg);
 		return;
 	}
-	n = tabs.at == GT_SOUND ? mix_menu_rows(g_mix_levels, rows, b.choice, b.sound, NULL)
-	                        : gm_rows(&u, (gm_tab)tabs.at, rows, &b);
+	n = gm_rows(&u, (gm_tab)tabs.at, rows, &b);
 	if (n == 0) rows[n++] = MENU_NOTE("");
 	g_menu_tabs = &tabs;
 	/* The handheld leaving with the Controls tab's name, where it has one */
@@ -1245,7 +1253,6 @@ static void shot_draw_gamemenu(app *a)
 		int ni = gm_tab_rows(&u, (gm_tab)tabs.at, ids), sel = shot_gamemenu_sel < n ? shot_gamemenu_sel : n - 1;
 		const menu_choice *ch = sel >= 0 && sel < ni ? &gm_choices(a, &u)[ids[sel]] : NULL;
 
-		if (tabs.at == GT_SOUND) ch = menu_choice_at(b.choice, n, sel);
 		if (ch && (ch->n > 2 || ch->list)) {
 			SDL_Texture *p8 = u.port ? port_screen_of(a, bg, owner_view(a)->dmode) : NULL;
 
@@ -1394,26 +1401,36 @@ const char *shot_ask_item;
 const char *shot_ask_window;
 const char *shot_ask_rows_spec;
 bool shot_confirm_fit;
+bool shot_sendto_fit;
 int shot_quick_fit;
 int shot_quick = -1;
 bool shot_quick_game;
+static bool shot_quick_no_wifi;   /* no-wifi: a handheld whose adapter is out */
 const char *shot_quick_net;
 const char *shot_quick_headset;
 int shot_quick_down;
 static int shot_quick_level, shot_quick_boost;   /* level=volume:3: that level at its top, the cursor on it, 3 boost cells filled */
+static int shot_quick_split = -1;   /* split=10: Game Volume at 10 beside Volume, over a game with a song */
 static int shot_quick_turning;   /* turning=on, turning=off: both radios on their way */
 
+static const char *shot_quick_on;   /* on=wifi: the cursor on that tile */
+static bool shot_quick_paced;       /* paced: how often it is drawn, said */
 static char shot_quick_from[24], shot_quick_to[24];
 static int shot_quick_way;       /* glide=wifi:bluetooth:50: the cursor half way from one to the other */
 
 bool shot_quick_word(const char *w)
 {
 	if (!strcmp(w, "game")) shot_quick_game = true;
+	else if (!strcmp(w, "no-wifi")) shot_quick_no_wifi = true;
+	else if (!strcmp(w, "cable")) g_usb_cable_shot = true;
 	else if (!strncmp(w, "net=", 4)) shot_quick_net = w + 4;
 	else if (!strncmp(w, "headset=", 8)) shot_quick_headset = w + 8;
 	else if (!strcmp(w, "turning=on")) shot_quick_turning = 1;
 	else if (!strcmp(w, "turning=off")) shot_quick_turning = -1;
+	else if (!strncmp(w, "split=", 6)) shot_quick_split = atoi(w + 6);
 	else if (!strncmp(w, "down=", 5)) shot_quick_down = atoi(w + 5);
+	else if (!strncmp(w, "on=", 3)) shot_quick_on = w + 3;
+	else if (!strcmp(w, "paced")) shot_quick_paced = true;
 	else if (!strncmp(w, "glide=", 6)) return sscanf(w + 6, "%23[a-z-]:%23[a-z-]:%d", shot_quick_from, shot_quick_to, &shot_quick_way) == 3;
 	else if (!strncmp(w, "level=volume:", 13)) shot_quick_level = OSDBAR_VOLUME, shot_quick_boost = atoi(w + 13);
 	else if (!strncmp(w, "level=brightness:", 17)) shot_quick_level = OSDBAR_BRIGHT, shot_quick_boost = atoi(w + 17);
@@ -1463,15 +1480,16 @@ static void quick_shot_draw(app *a)
 {
 	const bool said = shot_st.set && (shot_st.m.wifi >= 0 || shot_st.m.bt);
 	const quick_made made = {
-		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .bt = shot_st.set && shot_st.m.bt,
+		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .no_wifi = shot_quick_no_wifi, .bt = shot_st.set && shot_st.m.bt,
 		.net = pose_name(shot_quick_net), .headset = pose_name(shot_quick_headset), .under = shot_quick_game ? quick_shot_under : NULL,
 		.down = shot_quick_down, .level = shot_quick_level, .turning = shot_quick_turning,
 		.from = shot_quick_from, .to = shot_quick_to[0] ? shot_quick_to : NULL, .way = shot_quick_way,
+		.split = shot_quick_split >= 0, .game_volume = shot_quick_split, .on = shot_quick_on, .paced = shot_quick_paced,
 	};
 
 	quick_shot_song();
 	if (shot_quick_level) levels_shot(shot_quick_level, shot_osd_max(shot_quick_level), shot_quick_boost);
-	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] ? &made : NULL);
+	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_no_wifi || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] || shot_quick_on ? &made : NULL);
 }
 
 /* A question's words for a shot: the inventory's own examples (the confirm
@@ -1835,7 +1853,7 @@ static int controls_fit_ports(app *a, const char *dev, int *pages)
 static void controls_fit_report(app *a)
 {
 	static systems_cfg all;
-	char path[CFG_STR * 2], where[96], head[80], count[CTL_COUNT_MAX];
+	char path[CFG_STR * 2], where[96], count[CTL_COUNT_MAX];
 	menu_row rows[CTL_MAX_ROWS];
 	bool home = strcmp(shot_controls_fit, "game") != 0;
 	bool game = strcmp(shot_controls_fit, "home") != 0;
@@ -1860,11 +1878,16 @@ static void controls_fit_report(app *a)
 			/* measured as drawn, the buttons as glyphs */
 			ctl_glyph_rows(rows, n, keys);
 
-			snprintf(head, sizeof head, "Controls: %s", ctl_page_name((ctl_page)p));
-			snprintf(count, sizeof count, "%d / %d", p + 1, CTL_PAGES);
 			snprintf(where, sizeof where, "%s, the home's %s", pd->name,
 			         ctl_page_name((ctl_page)p));
-			bad += controls_fit_one(a, where, head, count, rows, n);
+			/* the page's name, whole between the L1 and R1 of the tab row
+			 * (ds_tabs_draw: glyphs of 40, 12 clear of them) */
+			if (ui_text_width(ui_font(UI_F_LABEL), ctl_page_name((ctl_page)p)) >
+			    menu_std_width(a) - ui_button_width("L1", 40) - ui_button_width("R1", 40) - 24) {
+				fprintf(stderr, "CONTROLS-FIT: %s: its name is wider than the tab row\n", where);
+				bad++;
+			}
+			bad += controls_fit_one(a, where, ctl_page_name((ctl_page)p), NULL, rows, n);
 			pages++;
 		}
 		for (i = 0; game && i < all.count; i++) {
@@ -2243,6 +2266,15 @@ static void shot_compose(app *a)
 		SDL_RenderClear(a->r);
 		shot_compose_once(a);
 	}
+	if (shot_about_walk) {
+		while (shot_about_window + 1 < g_menu_scroll_windows) {
+			shot_about_window++;
+			SDL_SetRenderDrawColor(a->r, 0, 0, 0, 255);
+			SDL_RenderClear(a->r);
+			shot_compose_once(a);
+		}
+		fprintf(stderr, "about: %d windows of the page drawn\n", shot_about_window + 1);
+	}
 }
 
 /* --popup's pills of a recording or a share, over what is drawn: as Diatom
@@ -2360,8 +2392,7 @@ static void shot_compose_once(app *a)
 		c.screen = a->screen;
 		/* The rows a key acts on are the ones built (menu_bufs's id), as
 		 * the runner builds them before it sends one */
-		zyperos_menu_style(&c);
-		mn = sysmenu_build(&c, mr, MENU_MAX_ROWS, &mh);
+		mn = menu_build(a, a->screen, a->sys_cursor, mr, &c.bufs, &mh);
 		/* A on an option row, as the runner answers it (menu_choose): its
 		 * list over the shelf for more than two, the other one for two */
 		if (shot_key == IN_ACCEPT) {
@@ -2376,7 +2407,6 @@ static void shot_compose_once(app *a)
 			}
 		}
 		if (!ch) sysmenu_key(a, &c, (in_button)shot_key, shot_menu_sel);
-		shot_console_tab = c.console.at;
 		shot_key = -1;   /* once: --flip composes the shot more than once */
 		/* L1 or R1 moved MENU's tab and its cursor, as the runner would;
 		 * the shot is the tab at rest */
@@ -2584,9 +2614,11 @@ static void shot_compose_once(app *a)
 		 * share of its span, which is the panel's to measure */
 		if (shot_about != 2 && shot_about < ABOUT_WALKED && shot_about_scroll >= 0)
 			g_menu_scroll_frac = shot_about_scroll;
+		if (shot_about != 2 && shot_about < ABOUT_WALKED) g_menu_scroll_window = shot_about_window;
 		v.tabs = about_tabs(shot_about);
 		about_draw(a, &v);
 		g_menu_scroll_frac = -1;
+		g_menu_scroll_window = -1;
 		return;
 	}
 	if (shot_menu && shot_tab_from >= 0) {
@@ -2658,11 +2690,15 @@ static void shot_compose_once(app *a)
 	if (shot_slots) shot_draw_slots(a);
 	if (shot_cheats_crash) cheats_crash_shot(a);
 	if (shot_gamemenu && a->sys.count > 0 && !shot_look_over_game(a)) shot_draw_gamemenu(a);
-	else if (g_shot_p2 && a->sys.count > 0) shot_draw_player2(a);
+	else if (g_shot_p2 && a->sys.count > 0 && shot_quick < 0) shot_draw_player2(a);
 	else if (g_shot_link && a->sys.count > 0) shot_draw_link(a);
 	if (shot_gamecontrols >= 0 && a->sys.count > 0) shot_draw_gamecontrols(a);
 	if (shot_controls_fit) controls_fit_report(a);
 	if (shot_ask) shot_ask_draw(a);
+	if (shot_sendto_fit) {
+		share_fit_report(a);
+		shot_sendto_fit = false;   /* once, as below */
+	}
 	if (shot_confirm_fit) {
 		confirm_fit_report(a);
 		shot_confirm_fit = false;   /* once: --flip composes the shot twice */
@@ -2789,25 +2825,14 @@ static void shot_compose_once(app *a)
 	}
 	if (g_p8_said_shot >= 0) p8_said_shot(a, g_p8_said_shot);
 	if (shot_controls >= 0 && (shot_press != SHOT_SWAP || shot_pressed)) {
-		menu_row rows[CTL_MAX_ROWS];
-		char head[80], count[16];
-		ctl_page p = (ctl_page)(shot_controls % CTL_PAGES);
+		ds_tabs tabs = controls_tabs(shot_controls % CTL_PAGES);
 		float k = 1.0f;
-		int n;
-
-		char keys[CTL_MAX_ROWS][CTL_KEYS_MAX];
 
 		ctl_set_chords(&plat_profile()->chords);
-		n = ctl_rows(p, rows);
-		ctl_glyph_rows(rows, n, keys);
-
-		snprintf(head, sizeof head, T(S_CONTROLS_HEADING), ctl_page_name(p));
-		snprintf(count, sizeof count, "%d / %d", (int)p + 1, CTL_PAGES);
 		/* --swap's page, arriving over the menu that gave way to it */
 		if (shot_press == SHOT_SWAP && shot_lv) panel_frame(a, shot_lv, &k);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw_caption(a, head, rows, n, -1, menu_std_width(a), MENU_ZYPEROS, NULL, false,
-		                  0, count);
+		controls_draw(a, &tabs);
 	}
 	/* MENU > System > Sticks: the calibration over the shelf */
 	if (shot_stickcal >= 0 && !shot_gamemenu) {
@@ -2817,7 +2842,7 @@ static void shot_compose_once(app *a)
 	if (shot_menu_lock >= 0) mk_lock_shot(a, shot_menu_lock);
 	if (shot_menu_notice) mk_notice_shot(a);
 	if (shot_cable_toast) {
-		usb_computer_toast(shot_cable_toast == 3 ? "ssh root@zyperos.local" : T(S_XFER_TOAST_CHARGE_ONLY), shot_cable_toast != 2);
+		usb_computer_toast(shot_cable_toast == 3 ? "ssh root@zyperos.local" : usb_computer_line(), shot_cable_toast != 2);
 		draw_shelf(a);          /* its clock and battery as the toast has them */
 		hometoast_shot(a->r);
 	}
@@ -3044,6 +3069,9 @@ static void shot_compose_once(app *a)
 			 * about_screen leaves it */
 			rows[0] = (menu_row){ T(S_DEVMODE_IS_OFF), NULL, false };
 			menu_draw(a, T(S_SYSMENU_DEVELOPER), rows, 1, -1, 0, MENU_ZYPEROS);
+		} else if (shot_dev == 12) {
+			/* ssh_press's (src/quick_radio.c) */
+			result_preview(a, T(S_DEVMODE_USB), T(S_DEVMODE_USB_LATER));
 		} else {
 			rows[0] = (menu_row){ T(S_DEVMODE_IS_ON), NULL, false };
 			rows[1] = (menu_row){ T(S_DEVMODE_WHERE), NULL, false };
@@ -3086,6 +3114,8 @@ static void shot_compose_once(app *a)
 			{ "replug",     LS_LINK,    4, LH_REPLUG },
 			/* the page open in a browser, its PIN not in yet */
 			{ "pin",        LS_DONE,    0, LH_NONE },
+			/* the network just gone, the step still the one before */
+			{ "gone",       LS_BROWSER, 0, LH_NONE },
 		};
 		const bool phone = !strcmp(shot_steps_way, "phone");
 		const bool cable = strcmp(shot_steps_way, "wifi") != 0 && !phone;
@@ -3104,7 +3134,10 @@ static void shot_compose_once(app *a)
 			}
 		/* Off Wi-Fi the heading says so, with no name, as the screen does;
 		 * the name is one on the cable and on Wi-Fi (mdns_name) */
-		const char *name = shot_steps_noname || phone ? "" : "zyperos.local";
+		const bool there = cable || (st.step != LS_LINK && strcmp(shot_steps_state, "gone") != 0);
+		const char *name = shot_steps_noname || phone || !there ? "" : "zyperos.local";
+
+		if (!there) addr = T(phone ? S_XFER_CABLE_UNPLUGGED : S_XFER_WIFI_GONE);
 
 		/* the steps' heading, in a menu's panel */
 		if (!cable && st.step == LS_LINK) hare_head(head, sizeof head, 0, false, NULL, T(S_XFER_WIFI_GONE), pose_code("4071"));
@@ -3118,7 +3151,7 @@ static void shot_compose_once(app *a)
 			                 xs_way_legend());
 			xs_view_draw(a, XS_VIEW_STEPS, head, rows, n, 0.0f);
 		} else {
-			xs_way_set(cable, phone, name, shot_steps_addr ? pose_name(shot_steps_addr) : addr, pose_name(shot_steps_away), pose_code("4071"));
+			xs_way_set(cable, phone, there, name, shot_steps_addr && there ? pose_name(shot_steps_addr) : addr, pose_name(shot_steps_away), pose_code("4071"));
 			n = xs_way_rows(rows, &st, cable || phone,
 			                cable && shot_steps_cable_note ? T(S_XFER_CABLE_A_TO_C) : NULL,
 			                xs_way_legend());
@@ -3201,7 +3234,8 @@ static void shot_compose_once(app *a)
 		}
 	} else if (shot_hot)
 		hot_preview(a, pose_name(shot_hot_ssid ? shot_hot_ssid : "ZyperOS-7A2B"),
-		            pose_name(shot_hot_pass ? shot_hot_pass : "q7mx-3kpa"), shot_hot_phones, shot_hot_now);
+		            pose_name(shot_hot_pass ? shot_hot_pass : "q7mx-3kpa"), atoi(shot_hot_phones),
+		            strcmp(shot_hot_now, "waiting") ? shot_hot_now : NULL);
 	/* The synopsis card, from the card's own games table - so a shot of it is a
 	 * picture of real scraped text rather than a fixture. */
 	if (shot_syn) {
@@ -4163,7 +4197,10 @@ static void shot_charging_draw(app *a)
 	              : shot_charging_kind == 8 ? "92 1480 4150 wall 1" : "62 1480 4120 wall 1", &g_chg.r);
 	if (shot_charging_kind >= 5 && shot_charging_kind != 8) g_chg.r.limit = 85;
 	/* The limit saved in MENU, for Y's hint: 85 but for soon's, which has
-	 * none; tofull, Y pressed: the limit off this time, to 100% */
+	 * none; tofull, Y pressed: the limit off this time, to 100%. A
+	 * computer has no charger that stops short, so the shot says that this
+	 * handheld's does, where its profile does not say that it cannot */
+	g_limit_shot = !plat_profile()->no_charge_limit;
 	g_charge_limit = shot_charging_kind == 8 ? 0 : 85;
 	if (shot_charging_kind == 9) { g_full_shot = true; g_chg.r.limit = 0; }
 	/* pending: the PHY has not named the charger yet */
@@ -4223,6 +4260,28 @@ static void shot_lowbatt_draw(app *a)
 	zr_tick(&g_lb.rig, now);
 	g_lb.pose = zr_pose_at(&g_lb.rig, now);
 	lowbatt_draw(a, now, &g_lb.pose, 0.0f, 1.0f, bar_k);
+}
+
+/* --shot-still's frames, after the shot */
+static void shot_stand_still(app *a)
+{
+#ifdef ZYPEROS_DESK
+	enum { SETTLE = 20 };
+	unsigned was = 0;
+
+	if (!g_clock_held) g_clock_at = plat_now_ms();
+	g_clock_held = true;
+	for (int i = 0; i < SETTLE + shot_still; i++) {
+		if (i == SETTLE) was = ui_text_work();
+		g_clock_at += 1000 / 60;
+		shot_still_step = (unsigned)i / 16;
+		shot_compose(a);
+		plat_present();
+	}
+	fprintf(stderr, "still: %u texts made in %d frames\n", ui_text_work() - was, shot_still);
+#else
+	(void)a;
+#endif
 }
 
 void take_shot(app *a)
@@ -4324,4 +4383,5 @@ void take_shot(app *a)
 			}
 		}
 	}
+	if (shot_still > 0) shot_stand_still(a);
 }

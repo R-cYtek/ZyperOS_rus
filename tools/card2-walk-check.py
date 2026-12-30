@@ -42,6 +42,8 @@ Then:
     cardslot gone, "No games yet";
   - a start with the card out: no Game Boy Color on the home, the GBA shelf
     without the second card's games, no question;
+  - Play Time opened while the card is checked, and while its games are read:
+    the top bar's mark of the card, gone once that is over with the page open;
   - a start with the card in: "Second card ready: 3 games joined", asked no
     more; with the place left on the Game Boy Color (the second card's own
     shelf, not on the home until its games join), the home goes there as
@@ -89,6 +91,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 import fakediatom  # noqa: E402
+
+import scratch
 
 ASK = 'A second card is in TF2'
 # The line for a card put in while the handheld runs, its first line as the
@@ -171,6 +175,20 @@ def shelf_games(w):
     return seen
 
 
+def marks_at(w, shot, pixels):
+    """The first column of the top bar's marks, the row at its right (src/topbar.h's
+    TOPBAR_TOP, 30 units high on a canvas of 768): a mark more moves it to the left"""
+    if not dw.ask(w.sock, f'shot {shot}').get('ok'):
+        raise OSError('no picture of the panel')
+    wide, high, rows = pixels(shot)
+    band = rows[49 * high // 768:79 * high // 768]
+    for x in range(wide // 2, wide):
+        lit = [sum(row[x]) // 3 for row in band]
+        if max(lit) - min(lit) > 12:
+            return x
+    return wide
+
+
 def played(card):
     """The play sessions written for this card's games (src/stats.h)"""
     out = []
@@ -192,7 +210,7 @@ def main():
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
     storage = module('storage_walk', ROOT / 'tools/storage-walk-check.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-card2-'))
+    tmp = Path(scratch.folder('zyperos-card2-'))
     starts, fifos = [], []
 
     def start(device, name, other=None):
@@ -417,6 +435,37 @@ def main():
         env.pop('ZYPEROS_CARD2_READ_GATE', None)
         game.write_bytes(b'\0' * 4096)
         env.pop('ZYPEROS_CARD2_KEEP', None)
+
+        print('the top bar\'s mark of the card, with Play Time open:')
+        # The mark says what is done with the card now, on every page that has
+        # the top bar: one opened while the card is checked, or its games read,
+        # shows it, and without it once that is over. Play Time asks nothing
+        # about the card itself; MENU does, for its Storage row
+        env['ZYPEROS_CARD2_READ_GATE'] = str(gate)
+        dw.write_whole(state, 'seq 1\nstate absent\nslot TF2\ndisk mmcblk1\n')
+        s = start('r36s', 'mark')
+        w = s.walk
+        shot = tmp / 'mark.png'
+        pixels = module('loadstate_check', ROOT / 'tools/loadstate-check.py').png_pixels
+        page = lambda: (w.step('menu', 'Games') and w.to('down', 'Play Time', 'Games', most=24) and
+                        w.step('a', 'Play Time'))
+        home = lambda: w.step('b', 'Games') and w.step('b', 'systems')
+        there = lambda: marks_at(w, shot, pixels) < rest - 8
+        gone = lambda: abs(marks_at(w, shot, pixels) - rest) < 3
+        check(w.up('systems') and page(), 'the home with no card in, MENU > Games > Play Time')
+        rest = marks_at(w, shot, pixels)
+        check(home(), 'B, B: the home')
+        dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 2').replace('state mounted', 'state checking'))
+        check(dw.until(there, 10) and page() and dw.until(there, 10), 'the card being checked: its mark, on Play Time too')
+        dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 3'))
+        check(dw.until(gone, 10), 'checked and mounted: the mark goes, Play Time still open')
+        check(home() and dw.until(lambda: 'read waiting for the walk' in log(), 10) and page() and
+              dw.until(there, 10), 'the home, its games being read, Play Time: the mark')
+        check(dw.until(release_read, 10) and dw.until(gone, 10) and 'games read in' not in log(),
+              'read: the mark goes, Play Time still open')
+        check(home() and dw.until(lambda: 'card2: 3 games read in' in log(), 10), 'B, B: its games come in')
+        s.stop()
+        env.pop('ZYPEROS_CARD2_READ_GATE', None)
 
         print('a start with the card in, the place left on its own shelf:')
         # The power-off left the home on the Game Boy Color, a shelf the

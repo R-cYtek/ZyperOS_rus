@@ -95,11 +95,22 @@ fi
 # removed here. Not the image's own ZyperOS folder, which a new system's
 # first start stages: that folder goes with its system. No copy (a launcher
 # from before the channel): as before.
+# An interrupted change needs the launcher's database before a decision.
+# Keep the checked folder until the launcher has reconciled the two stores.
+channel_pending() {
+	case $1 in *-*) ;; *) return 1 ;; esac
+	[ "$1" != "$SYS_VER" ] || return 1
+	[ -e "$STATE/update_channel.pending" ] || [ -L "$STATE/update_channel.pending" ]
+}
+
 stable_refuses() {
 	case $1 in *-*) ;; *) return 1 ;; esac
 	[ "$1" != "$SYS_VER" ] || return 1
-	[ -f "$STATE/update_channel" ] && read -r chan < "$STATE/update_channel" || return 1
-	[ "$chan" = stable ]
+	ch=$STATE/update_channel
+	[ ! -L "$ch" ] || return 0
+	[ -e "$ch" ] || return 1
+	[ -f "$ch" ] && [ "$(wc -c < "$ch")" -eq 5 ] && read -r chan < "$ch" && [ "$chan" = test ] && return 1
+	return 0
 }
 
 # A version that may be gone back to: has a VERSION, not older than the image's
@@ -141,7 +152,9 @@ card_extras() {
 
 # 1. A switch cut short: put a folder back where the init script looks
 if [ ! -d "$LIVE" ]; then
-	if [ -f "$NEXT/.ready" ]; then
+	if [ -f "$NEXT/.ready" ] && read -r want < "$NEXT/.ready" &&
+	   [ "$want" = "$(cat "$NEXT/VERSION" 2>/dev/null)" ] &&
+	   ! channel_pending "$want" && ! stable_refuses "$want"; then
 		mv "$NEXT" "$LIVE" && rm -f "$LIVE/.ready" && echo 0 > "$LIVE/.trial"
 		say "finished a cut-short switch to $(cat "$LIVE/VERSION" 2>/dev/null)"
 		result "updated $(cat "$PREV/VERSION" 2>/dev/null) $(cat "$LIVE/VERSION" 2>/dev/null)"
@@ -213,6 +226,8 @@ if [ -f "$NEXT/.ready" ] && [ -d "$LIVE" ]; then
 	if [ "$want" != "$have" ]; then
 		say "the staged update says $want but holds $have: removed"
 		rm -rf "$NEXT"
+	elif channel_pending "$want"; then
+		say "the staged test build waits for the saved update channel"
 	elif stable_refuses "$want"; then
 		say "the staged update $want is a test build and Update Channel is Stable: removed"
 		rm -rf "$NEXT"

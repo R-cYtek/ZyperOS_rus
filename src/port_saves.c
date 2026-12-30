@@ -54,7 +54,8 @@ bool port_saves_resume(const system_cfg *s, const char *folder, const char *file
 	return keep_ready(stem);
 }
 
-void port_saves_hand(const system_cfg *s, const char *folder, const char *file, bool fresh)
+bool port_saves_hand(const system_cfg *s, const char *folder, const char *file, bool fresh, bool back,
+                     const char *record)
 {
 	char stem[LIB_PATH * 2], state[KEEP_PATH], dir[LIB_PATH * 2];
 	bool ready, ok;
@@ -63,7 +64,8 @@ void port_saves_hand(const system_cfg *s, const char *folder, const char *file, 
 	g_taken[0] = '\0';
 	unlink(plat_flag(PORT_STATES_FILE));
 	unlink(plat_flag(PORT_STATES_GAME));
-	if (strcmp(s->core, PORT_CORE)) return;
+	unlink(plat_flag(PORT_BACK_FILE));
+	if (strcmp(s->core, PORT_CORE)) return false;
 	stem_of(folder, file, stem, sizeof stem);
 	ready = keep_ready(stem);
 	/* Taken by this start whether or not it is resumed, and whether or not
@@ -81,28 +83,50 @@ void port_saves_hand(const system_cfg *s, const char *folder, const char *file, 
 	} else {
 		ok = !ready || keep_take(stem);
 		if (ok && ready) snprintf(g_taken, sizeof g_taken, "%s", stem);
-		if (ok) return;
+		if (ok) return false;
 	}
 	if (!ok) {
 		fprintf(stderr, "port states: %s.auto.state cannot be marked as used; no states this time\n", stem);
-		return;
+		return false;
 	}
 	if (ready) snprintf(g_taken, sizeof g_taken, "%s", stem);
 	f = fopen(plat_flag(PORT_STATES_FILE ".tmp"), "w");
-	ok = f && fprintf(f, "%s\n%s\n%s\n", stem, ready && !fresh ? keep_path(stem, "auto", state) : "",
-	                  ready ? "taken" : "") > 0;
+	back = back && ready && !fresh;
+	ok = f && fprintf(f, "%s\n%s\n%s\n%s\n%s\n", stem, ready && !fresh ? keep_path(stem, "auto", state) : "",
+	                  ready ? "taken" : "", back ? "back" : "", record) > 0;
 	if (f && fclose(f) != 0) ok = false;
 	if (!ok || rename(plat_flag(PORT_STATES_FILE ".tmp"), plat_flag(PORT_STATES_FILE)) != 0) {
 		fprintf(stderr, "port states: couldn't write %s\n", PORT_STATES_FILE);
 		unlink(plat_flag(PORT_STATES_FILE ".tmp"));
-		return;
+		return false;
 	}
-	fprintf(stderr, "port states: %s%s\n", stem, ready && !fresh ? ", resumed" : "");
+	fprintf(stderr, "port states: %s%s\n", stem, back ? ", back after the power-off" : ready && !fresh ? ", resumed" : "");
+	return true;
+}
+
+bool port_saves_back(void) { return ps_back(plat_flag(PORT_STATES_FILE)); }
+
+bool port_saves_back_failed(ps_code *code)
+{
+	char word[32], line[64], stem[LIB_PATH * 2];
+
+	if (!ps_back_failed(plat_flag(PORT_BACK_FILE), word, sizeof word, stem, sizeof stem)) return false;
+	snprintf(line, sizeof line, "no %s", word);
+	*code = ps_code_of(line);
+	/* Nothing ran: what this start took is there for the next A */
+	if (stem[0]) keep_give(stem);
+	return true;
+}
+
+void port_saves_off(void)
+{
+	if (g_here && ps_off(plat_flag(PORT_STATES_FILE))) fprintf(stderr, "port states: the next start goes back into it\n");
 }
 
 void port_saves_unhand(void)
 {
 	unlink(plat_flag(PORT_STATES_FILE));
+	unlink(plat_flag(PORT_STATES_GAME));
 	if (g_taken[0]) keep_give(g_taken);
 	g_taken[0] = '\0';
 }

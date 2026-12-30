@@ -168,8 +168,13 @@ static int moving(menu_row *out)
 	out[n++] = (menu_row){ "L1/R1", T(S_CONTROLS_JUMP_SYSTEMS), false };
 	/* The songs, on the home and the shelf alike: MP4's while it plays
 	 * behind them, else the menu music's. Here and not on the shelf's page,
-	 * which the Pixel 2's L2+R2 fills. */
+	 * which Favorite fills. */
 	out[n++] = (menu_row){ "L2/R2", T(S_CONTROLS_SONGS), false };
+	/* Here rather than on Anywhere, which is full: it works outside a game,
+	 * and in one L2 and R2 are the game's. On the shelf's page until
+	 * 2026-12-28, when Favorite took its row */
+	if (dev_role_keys(&chords, DEV_ROLE_BATTERY))
+		out[n++] = (menu_row){ dev_role_keys(&chords, DEV_ROLE_BATTERY), T(S_CONTROLS_BATTERY), false };
 	return n;
 }
 
@@ -180,14 +185,12 @@ static int shelf(menu_row *out)
 	out[n++] = (menu_row){ "A", T(S_CONTROLS_OPEN_PLAY), false };
 	out[n++] = (menu_row){ "B", T(S_CONTROLS_BACK), false };
 	out[n++] = (menu_row){ "X", T(S_CONTROLS_DETAILS), false };
+	/* One after the other: Y in the details X opened */
+	out[n++] = (menu_row){ "X, Y", T(S_CONTROLS_FAVORITE), false };
 	out[n++] = (menu_row){ "Y", T(S_CONTROLS_FRESH), false };
 	/* MENU > View, at a press (2026-11-13), and on the home MENU > Home
 	 * Screen (2026-11-17): the two rows' names, the home's first */
 	out[n++] = (menu_row){ "START", T(S_CONTROLS_VIEW), false };
-	/* Here rather than on Anywhere, which is full: it works outside a game,
-	 * and in one L2 and R2 are the game's */
-	if (dev_role_keys(&chords, DEV_ROLE_BATTERY))
-		out[n++] = (menu_row){ dev_role_keys(&chords, DEV_ROLE_BATTERY), T(S_CONTROLS_BATTERY), false };
 	return n;
 }
 

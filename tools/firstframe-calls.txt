@@ -18,7 +18,6 @@ apps_closed back from a port, whether Apps has a shelf to come back to: two look
 apps_no_say why an app did not start, said once: only after a frame of the home (last_render), so none of it is before the first
 apps_tick before the start is over it only compares the look's number in memory: the store, the card and the packs' files wait for late_work_start_over() inside it
 art_begin
-art_es_media
 art_status
 art_step
 atof
@@ -100,6 +99,7 @@ dlq_wait
 downloads_test
 ds_keys_set
 empty_watch
+es_art_hooks Box Art's questions about EmulationStation's pictures, set once at the start, before a page or a run can ask: function pointers kept in memory, no look at the card
 fav_load
 fclose
 fgetc
@@ -140,7 +140,6 @@ icons_kept_begin after the first picture: the next start's icons
 idle_due_home the empty battery's stop, asked each pass
 immich_start  copies the names of the systems, and asks nothing of a card or a network
 immichd_load  a few settings: Album is on the home for a server's photos alone, too
-is_add a new card's home stands on Add your games: a comparison of the shelf's own tag
 is_apps back from a port, whether it was one of Apps: a tag compared
 jumppop_hide behind a MENU press on the home only: no work in a start
 kfollow_main
@@ -289,6 +288,7 @@ ra_news_watch
 ra_playing_load by the account just read, so beside it: one more look in the settings already in memory
 ra_sent_news
 ram_idle_set
+record_shot a flag of --shot: --recording, the time its pill says
 recsign_share_shot a flag of --shot
 recsign_shot a flag of --shot
 redraw_now
@@ -343,6 +343,7 @@ song_watch
 sort_all
 sort_load
 sounds_start after the first picture, or as ever
+spktune_init the speaker's tuning, before the shared output opens its device and looks for its file: one small file read, one mapped in /run; no more where the handheld has none
 ss_creds_load
 ss_run_videos
 ss_signed_in
@@ -351,6 +352,7 @@ sshlink_stop
 start_early the start before the scripts, its gate
 start_early_mark the log's times and the home's word
 start_early_on whether it is such a start
+start_early_pic whether a first picture is on the panel, for the home to be drawn over: a look at a file in memory
 start_early_thread the scan's thread, with an early start's priority
 start_early_threads_end their priority given back
 start_early_video the display's thread, joined

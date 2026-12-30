@@ -136,6 +136,7 @@ static void client_start(const char *ifname, int index)
 			int null = open("/dev/null", O_RDWR);
 
 			if (null >= 0) { dup2(null, 1); dup2(null, 2); }
+			spawn_unblock();
 			execv(argv[0], argv);
 			_exit(127);
 		}

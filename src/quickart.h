@@ -31,7 +31,8 @@ int quickart_count(void);
 int quickart_at(const char *name);
 const quickart *quickart_get(int i);
 
-/* A level's drawing: "sun" (0 to 5) or "speaker" (0 to 7). The first only at
+/* A level's drawing: "sun" (0 to 5), "speaker" (0 to 7) or
+ * "game-speaker" (0 to 4: the pad in front of it). The first only at
  * 0, the last only at the top, the rest in equal parts between them; crossed
  * out while muted, and its own past the top (`boost`). -1 for another name. */
 int quickart_level(const char *name, int level, int max, bool muted, bool boost);

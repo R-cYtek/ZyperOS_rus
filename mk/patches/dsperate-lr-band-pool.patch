@@ -1,0 +1,80 @@
+diff --git a/patches/0006-bands-at-load.patch b/patches/0006-bands-at-load.patch
+new file mode 100644
+index 0000000..51a2335
+--- /dev/null
++++ b/patches/0006-bands-at-load.patch
+@@ -0,0 +1,34 @@
++diff --git a/src/core/gpu/render3d.cpp b/src/core/gpu/render3d.cpp
++index ae8d8512..92eaaa49 100644
++--- a/src/core/gpu/render3d.cpp
+++++ b/src/core/gpu/render3d.cpp
++@@ -3469,6 +3469,13 @@ u32 Renderer3D::band_count(u32 polygons) {
++   return cores >= 3 ? 3 : cores >= 2 ? 2 : 0;
++ }
++ 
+++// The pool render() makes at its first dispatch, made ahead. A frame that wants
+++// more workers than this (the online cores moved) still gets a larger one there.
+++void Renderer3D::start_bands() {
+++  if (pool_ || !thread_layout_on()) return;
+++  if (const u32 nb = band_count(2)) pool_ = std::make_unique<Pool>(nb);
+++}
+++
++ // Set up a worker to render a band of the frame the coordinator has latched.
++ void Renderer3D::prepare_worker(const Gpu3D& gx, const Polygon* const* polys, u32 npoly, const std::vector<const u32*>* texels, const RenderState* rs) {
++   gx_ = &gx;
++diff --git a/src/core/gpu/render3d.h b/src/core/gpu/render3d.h
++index a7e86761..26101528 100644
++--- a/src/core/gpu/render3d.h
+++++ b/src/core/gpu/render3d.h
++@@ -97,6 +97,11 @@ public:
++   bool set_gpu(bool on, std::string* why = nullptr);
++   bool gpu_active() const { return gpu_on_; }
++   const char* gpu_api() const;   // the backend drawing (gpu_active()), else ""
+++  // Under the thread layout: the band workers made now, not by the first
+++  // frame with 3D. For a frontend to call before its emulation thread is
+++  // placed: a thread starts on the cores of the one that makes it, and one
+++  // made by a placed emulation thread has only that thread's core to start on.
+++  void start_bands();
++ private:
++   NDS& nds_;
++   // Holds a whole chunk of scanlines at once (render_chunk draws chunk at a
+diff --git a/patches/README.md b/patches/README.md
+index 8a6a6cb..7ecacca 100644
+--- a/patches/README.md
++++ b/patches/README.md
+@@ -33,3 +33,15 @@ how it was checked. Drop a patch once the submodule moves past its fix.
+   2D engines) or cost Mario Kart 2.8 ms a frame (beside the emulation
+   thread). `DS_R3D_BANDS=n` still overrides. A raster with a VBlank
+   deadline (Guitar Hero: On Tour with CPU AA) does without the third band.
++- `0006-bands-at-load.patch` - `Renderer3D::start_bands()` makes the band
++  workers ahead of the first frame with 3D. The wrapper calls it as a game
++  loads, before its emulation thread is tied to one core
++  (`layout_begin`/`layout_frame`). Made by that thread later, the workers
++  began on its core alone, at normal priority below its SCHED_RR, and moved
++  to their own only once it slept. It did not sleep where a game writes to
++  engine A's VRAM while a picture is drawn: it waits for engine A's worker,
++  which waits for a band. From a state with 3D on the screen the third
++  picture took 0.95 s, until the kernel's limit for real-time threads ended
++  it; Linux 4.9 lends a core the others' share of that limit, so nothing
++  ends it there. Only the time at which the threads are made changes.
++  ZyperOS's mk/dsperate-bands-check.sh holds a built core to it.
+diff --git a/src/libretro.cpp b/src/libretro.cpp
+index 6b4b1c8..c513015 100644
+--- a/src/libretro.cpp
++++ b/src/libretro.cpp
+@@ -809,6 +809,15 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
+   rom_path = game->path;
+   layout_begin();
+   nds = std::make_unique<ds::NDS>();
++  // The 3D raster's workers too, while this thread may still run on every
++  // core. DSperate makes them at the first frame with 3D, which is after
++  // layout_frame() has tied this thread to one core: they started there, at
++  // normal priority behind this thread, and placed themselves only once it
++  // slept. A game that writes to engine A's video memory while a picture is
++  // drawn makes this thread wait for engine A, which waits for the raster:
++  // the workers never ran, and the game stood still in the first pictures
++  // after a state was loaded, when nothing here sleeps.
++  nds->gpu3d.renderer().start_bands();
+   // A zipped game is inflated once into .dsperate beside its zip and kept
+   // (cart/zip_cache.h). DSperate's own frontend keeps that folder under
+   // cart.cache_mb, 2048 by default, the least recently launched going first;

@@ -30,9 +30,10 @@ it loads are read (the ELF header, PT_DYNAMIC and its strings).
 Each program of the selected architecture is followed through the libraries its port carries, as
 the loader does; a library neither the port nor LIBS has is counted once a
 port. A program with a RUNPATH elsewhere, a library loaded by name
-(dlopen), a runtime's own (Mono, Java, Westonpack) and a port outside that
-repository are not seen: a list of ports at risk, and each one's log has the
-last word.
+(dlopen), a runtime's own (Mono, Java, Westonpack), a program inside an
+archive the port unpacks at its first start (Minetest's data.tar.gz) and a
+port outside that repository are not seen: a list of ports at risk, and each
+one's log has the last word.
 """
 import collections
 import concurrent.futures

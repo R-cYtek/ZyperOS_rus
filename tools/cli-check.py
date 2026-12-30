@@ -27,6 +27,10 @@ import tempfile
 import time
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 BIN = Path(sys.argv[1]).resolve()
 OWN_NS = ['unshare', '--user', '--map-root-user', '--mount', '--propagation', 'unchanged']

@@ -12,7 +12,9 @@
  * under the cursor, a level's steps. A frame of the curtain, of a page's
  * turn or of the cursor's glide is copies of those and a few fills. A
  * texture is made again only when what it shows changed (quick_draw_ready),
- * so a press costs the one tile it switched. */
+ * so a press costs the one tile it switched. A line of the tile under the
+ * cursor that is too long for its place is the one text a frame draws: it
+ * slides (ui_text_marquee). */
 
 #include "quick.h"
 #include "tween.h"
@@ -59,6 +61,9 @@ bool quick_draw_ready(quick_view *v, int most, quick_make what);
 /* What the frame at `now` would show, as one number: the loop draws a frame
  * only when it changed (src/pace.h) */
 unsigned quick_draw_picture(quick_view *v, unsigned now);
+/* A line of the tile under the cursor is on its way through its place now, so
+ * every frame counts; false in the marquee's two rests, and where all fits */
+bool quick_draw_slides(const quick_view *v);
 /* One frame, at `now` on the motion's clock; the caller presents it */
 void quick_draw_frame(quick_view *v, unsigned now);
 /* The same frame as a small picture: drawn at the canvas's size and set

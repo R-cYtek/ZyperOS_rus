@@ -1,0 +1,125 @@
+Glide64: a new texture looks only at the textures it replaces
+
+The renderer names a texture by its address in a texture memory of its own,
+and a new texture takes out every old one that lay in its place. For that it
+walked the whole list of textures, up to 4096 of them and more, and took
+memory for as many, on every new texture.
+
+Most scenes make few new textures and never show it. A menu whose picture is
+drawn new each time does: the fighter screen of Super Smash Bros. makes 12
+in each picture, and this walk was 65% of all the processor time of the
+picture (Linux on arm64, a GL driver that draws nothing).
+
+The entries now also know their neighbours by address, and the search starts
+at the entry that was looked at last. The memory is filled from the bottom
+up, so that is the right place or the one beside it. When the renderer
+starts again at the bottom, one search goes the whole way back.
+
+Which textures are deleted and which name an address finds stay the same:
+tools/n64-texture-list-check.c runs 300000 uploads through the list as it
+was and as it is. The calls to GL stay the same too (the names in one delete
+can come in another order), also the one that deletes nothing. Nothing of the
+list is in a save state.
+
+--- a/glide2gl/src/Glitch64/glitch64_textures.c
++++ b/glide2gl/src/Glitch64/glitch64_textures.c
+@@ -54,33 +54,60 @@
+ {
+    unsigned int id;
+    GLuint tex_id;
++   struct _texlist *below, *above; /* the next lower and the next higher id */
+    UT_hash_handle hh;
+ } texlist;
+ 
+ static texlist *list = NULL;
+ 
++/* The entry that was looked at last. An id is an address in the texture
++ * memory, which is filled from the bottom up, so the next one is beside it. */
++static texlist *near_tex = NULL;
++
++/* The entry with the lowest id from `id` on, NULL when all are lower */
++static texlist *tex_from(unsigned int id)
++{
++   texlist *e = near_tex;
++
++   if (!e)
++      return NULL;
++   while (e->id >= id && e->below)
++      e = e->below;
++   while (e->id < id && e->above)
++      e = e->above;
++   near_tex = e;
++   return e->id < id ? NULL : e;
++}
++
+ //#define LOG_TEXTUREMEM 1
+ 
+ static void remove_tex(unsigned int idmin, unsigned int idmax)
+ {
+    GLuint *t;
+-   unsigned int n = 0;
+-   texlist *current, *tmp;
++   unsigned int n = 0, count = 0;
++   texlist *first, *current;
+ 
+-   unsigned count = HASH_COUNT(list);
+-
+-   if (!count)
++   if (!list)
+        return;
+ 
+-   t = (GLuint*)malloc(count * sizeof(GLuint));
+-   HASH_ITER(hh, list, current, tmp)
++   first = tex_from(idmin);
++   for (current = first; current && current->id < idmax; current = current->above)
++      count++;
++
++   t = count ? (GLuint*)malloc(count * sizeof(GLuint)) : NULL;
++   for (current = first; n < count; )
+    {
+-      if (current->id >= idmin && current->id < idmax)
+-      {
+-         t[n++] = current->tex_id;
+-         HASH_DEL(list, current);
+-         free(current);
+-      }
++      texlist *above = current->above;
++
++      if (current->below)
++         current->below->above = above;
++      if (above)
++         above->below = current->below;
++      near_tex = above ? above : current->below;
++      t[n++] = current->tex_id;
++      HASH_DEL(list, current);
++      free(current);
++      current = above;
+    }
+    glDeleteTextures(n, t);
+    free(t);
+@@ -99,8 +126,17 @@
+ 
+    if (!entry)
+    {
++      texlist *above = tex_from(id);
++
+       entry = malloc(sizeof(texlist));
+       entry->id = id;
++      entry->above = above;
++      entry->below = above ? above->below : near_tex;
++      if (entry->below)
++         entry->below->above = entry;
++      if (above)
++         above->below = entry;
++      near_tex = entry;
+       glGenTextures(1, &entry->tex_id);
+       HASH_ADD_INT(list, id, entry);
+    }
+@@ -132,6 +168,7 @@
+ void init_textures(void)
+ {
+    list = NULL;
++   near_tex = NULL;
+ }
+ 
+ void free_textures(void)

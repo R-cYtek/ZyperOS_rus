@@ -141,7 +141,7 @@ static void programs(void)
 
 	if (fd < 0) { CHECK(!"a scratch file"); return; }
 	close(fd);
-	snprintf(text, sizeof text, "pid %ld\nport 8096\n", (long)getpid());
+	snprintf(text, sizeof text, "pid %ld\nport 81\n", (long)getpid());
 	put(file, text);
 #ifdef __linux__
 	CHECK(!screenshare_pid_in(file, "zystream"));       /* it lives, and is not ours */
@@ -155,7 +155,7 @@ static void programs(void)
 	CHECK(!screenshare_pid_in(file, "zystream"));
 	put(file, "pid -1\n");
 	CHECK(!screenshare_pid_in(file, "zystream"));
-	put(file, "port 8096\n");
+	put(file, "port 81\n");
 	CHECK(!screenshare_pid_in(file, "zystream"));
 	put(file, "");
 	CHECK(!screenshare_pid_in(file, "zystream"));

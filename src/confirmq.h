@@ -108,7 +108,7 @@ typedef enum {
 	CQ_WHY_RETROARCH, CQ_WHY_MEMORY, CQ_WHY_PORTMASTER, CQ_WHY_FILES,
 	CQ_WHY_ROOM,
 	CQ_WHY_LIBRARY, CQ_WHY_OLD_SYSTEM, CQ_WHY_OLD_PORT, CQ_WHY_BAD_LIBRARY,
-	CQ_WHY_BAD_RUNTIME, CQ_WHY_PROGRAM, CQ_WHY_CRASH,
+	CQ_WHY_BAD_RUNTIME, CQ_WHY_PROGRAM, CQ_WHY_CRASH, CQ_WHY_ERROR,
 	CQ_DL_METERED,           /* Downloads and Get What's Missing, online through a phone's tethering */
 	CQ_APP_REMOVE,           /* Remove App (DESIGN.md 11.105) */
 	CQ_APP_REMOVE_FOLDER,    /* ...on an app with a card folder: the player's files in it stay */

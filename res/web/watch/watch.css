@@ -1,32 +1,104 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Share Screen's page: only what the frame (res/web/play/frame.css) does not
- * have. The picture, large: the whole width under the bar on a phone held
- * upright, the whole height on its side, on a computer and on a TV. */
-/* The frame's .page is the whole window; in it the bar, the picture, the foot */
-.watch { position: fixed; inset: 0; display: flex; flex-direction: column; }
+/* The frame's bar and the picture fill the window, under a sign-in sheet's
+ * note (captive.js) where there is one. */
+.watch { position: fixed; inset: var(--note, 0px) 0 0; display: flex; flex-direction: column; }
 .watch .view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 12px; }
 .watch video {
 	display: block;
-	/* As wide as the page, or as the height lets a picture of its shape be */
 	width: 100%;
-	max-width: calc((100dvh - 124px) * var(--shape, 1.3333));
+	max-width: calc((100dvh - 124px - var(--note, 0px)) * var(--shape, 1.3333));
 	height: auto;
 	aspect-ratio: var(--shape, 1.3333);
-	/* The handheld's corners: rounded, or Square (theme.css's --corner over the frame's radius) */
-	border-radius: calc(var(--radius-panel, 12px) * var(--corner, 1));
+	border-radius: calc(var(--radius-panel) * var(--corner, 1));
 	background: #000;
 }
-/* Before the first picture and after the last, the picture's place stays, dim */
-.watch:not([data-state="live"]) video { opacity: .25; }
-.watch .foot { margin: 0; padding: 12px; min-height: 44px; text-align: center; }
-/* The button is for a picture that is there; under the PIN's boxes nothing of the page shows */
-.watch:not([data-state="live"]) .foot, .watch[data-state="gate"] .view, .watch[data-state="gate"] .bar { visibility: hidden; }
-/* On its side there is no room under the picture: the button sits in the bar's row */
+/* Keep the picture in its original place on a TV with a remote. */
+.watch:not(.has-full) .view { margin-bottom: 44px; }
 @media (orientation: landscape) and (max-height: 520px) {
-	.watch video { max-width: calc((100dvh - 64px) * var(--shape, 1.3333)); }
-	.watch .foot { display: none; }
+	.watch:not(.has-full) .view { margin-bottom: 0; }
+	.watch:not(.has-full) video { max-width: calc((100dvh - 64px - var(--note, 0px)) * var(--shape, 1.3333)); }
 }
-/* Full screen: the picture alone */
-.watch:fullscreen { background: #000; }
-.watch:fullscreen .bar, .watch:fullscreen .foot { display: none; }
+.watch:not([data-state="live"]) video { opacity: .25; }
+.watch:not([data-state="live"]) #full { display: none; }
+/* The whole page, not its parts: it lies over the PIN's boxes, and unseen it takes no tap from them */
+.watch[data-state="gate"] { visibility: hidden; }
+.gate { min-height: calc(100vh - var(--note, 0px)); min-height: calc(100dvh - var(--note, 0px)); }
+
+/* One group on the right, at the same height on either side of a turn. */
+.watch.has-full .bar {
+	gap: 8px;
+	padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(var(--gut), env(safe-area-inset-left));
+}
+.watch.has-full .state { min-width: 0; }
+.watch.has-full .state span { overflow: hidden; text-overflow: ellipsis; }
+.watch.has-full .controls {
+	display: flex;
+	align-items: center;
+	flex: none;
+	border-radius: calc(24px * var(--corner, 1));
+	background: var(--surface);
+	box-shadow: inset 0 0 0 1px rgba(var(--text-rgb), .08);
+}
+.watch.has-full .switch { min-height: 44px; padding: 0 14px 0 11px; gap: 8px; }
+#full {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 48px;
+	height: 44px;
+	border-radius: 0 calc(24px * var(--corner, 1)) calc(24px * var(--corner, 1)) 0;
+	pointer-events: auto;
+	touch-action: manipulation;
+}
+#full::before { content: ""; position: absolute; left: 0; height: 22px; width: 1px; background: var(--edge); }
+#full svg { pointer-events: none; }
+#full[aria-pressed="false"] .collapse, #full[aria-pressed="true"] .expand { display: none; }
+@media (hover: hover) {
+	#full:hover { background: var(--raised); }
+}
+#full:active { background: var(--accent); color: var(--on-accent); }
+
+/* Fit the actual room below the bar, including a phone's safe areas. */
+.watch.has-full .view {
+	container-type: size;
+	padding: 0 max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.watch.has-full video {
+	max-width: calc((100dvh - 64px - var(--note, 0px)) * var(--shape, 1.3333));
+	max-width: calc(100cqh * var(--shape, 1.3333));
+	max-height: 100%;
+	object-fit: contain;
+}
+/* A tap shows the same controls over the picture. Leave the middle clear. */
+.watch:fullscreen { inset: 0; background: #000; }
+.watch:fullscreen .view { padding: 0; }
 .watch:fullscreen video { max-width: calc(100dvh * var(--shape, 1.3333)); border-radius: 0; }
+.watch:fullscreen .state {
+	background: rgba(var(--ground-rgb), .9);
+	border-radius: calc(20px * var(--corner, 1));
+	padding: 6px 12px;
+}
+/* In a wide phone's side margin use the small switch, still 44px to tap. */
+@media (orientation: landscape) and (max-height: 520px) {
+	.watch:fullscreen .bar { padding-right: max(6px, env(safe-area-inset-right)); }
+	.watch:fullscreen .switch { padding: 0 5px 0 7px; gap: 5px; font-size: 13px; }
+	.watch:fullscreen .switch i { width: 30px; height: 18px; }
+	.watch:fullscreen .switch i::after { top: 2px; left: 2px; width: 14px; height: 14px; }
+	.watch:fullscreen .switch input:checked + i::after { transform: translateX(12px); }
+	.watch:fullscreen #full { width: 44px; }
+}
+.watch:fullscreen .bar {
+	position: absolute;
+	inset: 0 0 auto;
+	visibility: hidden;
+	opacity: 0;
+	transition: opacity var(--t-quick) var(--ease-out), visibility var(--t-quick);
+}
+/* Make controls focusable before the fade-in. Keyboard focus keeps them
+ * visible after the timer ends. */
+.watch:fullscreen:is(.lit, :has(:focus-visible)) .bar {
+	visibility: visible;
+	opacity: 1;
+	transition-property: opacity;
+}
+.watch:fullscreen:not(.lit)[data-state="live"] { cursor: none; }

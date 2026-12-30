@@ -61,7 +61,7 @@ command -v "$CROSS_COMPILE"gcc >/dev/null 2>&1 || {
 	exit 1
 }
 command -v patch >/dev/null 2>&1 || {
-	echo "rg35xxsp-bootloader: no patch(1): the board's two U-Boot patches are applied with it" >&2
+	echo "rg35xxsp-bootloader: no patch(1): the board's four U-Boot patches are applied with it" >&2
 	exit 1
 }
 command -v swig >/dev/null 2>&1 || {

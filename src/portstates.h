@@ -20,11 +20,21 @@
  *
  * Which ports have states: the ones on portstates.txt beside launch.sh, on a
  * handheld with the helper and a kernel that can (src/procstates.h). The
- * launcher says so in PORT_STATES_FILE as it hands a port over, three lines:
+ * launcher says so in PORT_STATES_FILE as it hands a port over, five lines:
  * where its states go, less ".<slot>.state", the state to resume ("" for a
- * start from the beginning), and "taken" when this start took the Auto state
- * (src/portkeep.h). Without the file nothing here is done, and the port has
- * the menu it always had.
+ * start from the beginning), "taken" when this start took the Auto state
+ * (src/portkeep.h), "back" when the handheld was turned off over the port and
+ * this start goes back into it by itself, and the "playing" record it is in
+ * (src/playrec.h, "" for none). Without the file nothing here is done, and
+ * the port has the menu it always had.
+ *
+ * Back after a power-off: whoever saved the port as POWER or an empty battery
+ * ended it writes "off" under the record (ps_off), and only then does the next
+ * start go back into it (src/place.c), its menu up at its first frame
+ * (portkeys). A state that does not load then starts nothing: the helper says
+ * why in PORT_BACK_FILE and ends, and the launcher says it over the shelf
+ * (port_after_run). The record loses its "off" before the port is handed
+ * over, so one power-off is tried once, whatever becomes of the try.
  *
  * What becomes of the states is src/portkeep.h's, all of it. */
 
@@ -47,6 +57,9 @@
 
 #define PORT_STATES_FILE   "/tmp/zyperos-port-states"
 #define PORT_STATES_GAME   "/tmp/zyperos-port-states-game"   /* portkeep.h's keep_game */
+/* Two lines: why the state a start went back into did not load, its code, and
+ * the state */
+#define PORT_BACK_FILE     "/tmp/zyperos-port-back"
 #define PORT_STATES_HELPER "/usr/lib/zyperos/portstate"
 #define PORT_STATES_SOCK   "/run/zyperos/portstate.sock"
 
@@ -223,6 +236,59 @@ static inline bool ps_handed(const char *file, char *stem, size_t n, bool *took)
 		*took = ok && fgets(line, sizeof line, f) && fgets(line, sizeof line, f) && !strncmp(line, "taken", 5);
 	if (f) fclose(f);
 	return ok;
+}
+
+/* The hand-over's line `nr`, from 1, less its end; false with none, or with
+ * nothing in it */
+static inline bool ps_hand_line(const char *file, int nr, char *out, size_t n)
+{
+	FILE *f = fopen(file, "r");
+	bool ok = f != NULL;
+
+	while (ok && nr-- > 0) ok = fgets(out, (int)n, f) != NULL;
+	if (ok) out[strcspn(out, "\n")] = '\0';
+	if (f) fclose(f);
+	return ok && out[0];
+}
+
+/* This start goes back into the port by itself, after a power-off */
+static inline bool ps_back(const char *file)
+{
+	char line[1200];
+
+	return ps_hand_line(file, 4, line, sizeof line) && !strcmp(line, "back");
+}
+
+/* The port is saved as the handheld turns off: the next start goes back into
+ * it. Under a record that is there alone; none is made here. On the card when
+ * this returns, as the power goes soon after */
+static inline bool ps_off(const char *file)
+{
+	char rec[1200];
+	int  fd;
+	bool ok;
+
+	if (!ps_hand_line(file, 5, rec, sizeof rec) || rec[0] != '/') return false;
+	if ((fd = open(rec, O_WRONLY | O_APPEND | O_CLOEXEC)) < 0) return false;
+	ok = write(fd, "off\n", 4) == 4 && fsync(fd) == 0;
+	close(fd);
+	return ok;
+}
+
+/* PORT_BACK_FILE read, and gone: the code, and the state's stem ("" when it
+ * is no Auto state) */
+static inline bool ps_back_failed(const char *file, char *code, size_t cn, char *stem, size_t sn)
+{
+	static const char end[] = ".auto.state";
+	size_t k;
+
+	if (!ps_hand_line(file, 1, code, cn)) return false;
+	if (!ps_hand_line(file, 2, stem, sn)) stem[0] = '\0';
+	unlink(file);
+	k = strlen(stem);
+	if (stem[0] == '/' && k > sizeof end - 1 && !strcmp(stem + k - (sizeof end - 1), end)) stem[k - (sizeof end - 1)] = '\0';
+	else stem[0] = '\0';
+	return true;
 }
 
 /* `file` is on `list` (portstates.txt), a script's name a line, "#" a note */

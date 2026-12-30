@@ -209,7 +209,7 @@ bool eq_share_write(const int8_t db[EQ_BANDS])
 	eq_share *map = share_map();
 
 	if (!map) return false;
-	if (!memcmp(map->db, db, EQ_BANDS)) return true;
+	if (!(__atomic_load_n(&map->seq, __ATOMIC_ACQUIRE) & 1) && !memcmp(map->db, db, EQ_BANDS)) return true;
 	/* Odd while the bands change, even after: a reader that sees either
 	 * odd or a change reads again (eq_share_read) */
 	eq_share_put(map, db, -1);
@@ -221,7 +221,7 @@ bool eq_share_gain(int db)
 	eq_share *map = share_map();
 
 	if (!map) return false;
-	if (map->gain != db) eq_share_put(map, NULL, db < 0 ? 0 : db);
+	if (__atomic_load_n(&map->gain, __ATOMIC_RELAXED) != db) eq_share_put(map, NULL, db < 0 ? 0 : db);
 	return true;
 }
 
@@ -233,6 +233,13 @@ int eq_share_gain_get(void)
 	if (!map || !eq_share_read(map, db, &gain)) return -1;
 	return gain < 0 ? 0 : gain > EQ_GAIN_MAX ? EQ_GAIN_MAX : gain;
 }
+
+void eq_share_port_set(int level, bool muted, bool wired)
+{
+	eq_port_put(share_map(), level, muted, wired);
+}
+
+unsigned eq_share_port_get(void) { return eq_port_get(share_map()); }
 
 bool eq_share_cut(bool cut)
 {
@@ -293,8 +300,8 @@ static eq_share *share_map(void)
 		map = m;
 		failed_for[0] = '\0';
 		snprintf(mapped, sizeof mapped, "%s", path);
-		if (map->magic != EQ_SHARE_MAGIC || (map->seq & 1)) {
-			/* A new file, or one a writer left half done: whole, flat */
+		if (map->magic != EQ_SHARE_MAGIC) {
+			/* An odd count on an existing file can be a live band write. */
 			map->seq = 0;
 			memset(map->db, 0, sizeof map->db);
 			map->gain = 0;

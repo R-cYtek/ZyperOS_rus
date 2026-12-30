@@ -22,6 +22,10 @@
  * card either. */
 
 #include <stdbool.h>
+#include <stdint.h>
+
+/* A volume step on the mix's UI input, once even with several game lines. */
+bool pkshutter_pop(const int16_t *mono, int frames, float scale);
 
 /* The shutter of every voice, from `dir` (design/sounds); false when none of
  * them could be read */

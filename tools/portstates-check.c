@@ -125,6 +125,49 @@ static void answers(void)
 	gone(p);
 }
 
+/* Every line of it, where is() has the first */
+static bool whole(const char *name, const char *text)
+{
+	char b[256];
+	FILE *f = fopen(in(name), "r");
+	size_t n = f ? fread(b, 1, sizeof b - 1, f) : 0;
+
+	if (f) fclose(f);
+	b[n] = '\0';
+	return f && !strcmp(b, text);
+}
+
+/* The way back into a port after a power-off: the hand-over's fourth and
+ * fifth lines, the record's "off", and the helper's word for a state that did
+ * not load */
+static void back_after_off(void)
+{
+	char b[1200], rec[256], code[32], stem[256];
+
+	snprintf(rec, sizeof rec, "%s", in("playing"));
+	put("hand", "/card/Ports/A b.sh\n/card/Ports/A b.sh.auto.state\ntaken\n");
+	ck(!ps_back(in("hand")) && !ps_off(in("hand")), "a hand-over of three lines goes back into nothing");
+	snprintf(b, sizeof b, "/card/A b.sh\n/card/A b.sh.auto.state\ntaken\n\n%s\n", rec);
+	put("hand", b);
+	ck(!ps_back(in("hand")), "A on the port: no start by itself");
+	unlink(rec);
+	ck(!ps_off(in("hand")) && access(rec, F_OK) != 0, "off with no record: none is made");
+	put("playing", "PORTS\nA b.sh\n");
+	ck(ps_off(in("hand")) && whole("playing", "PORTS\nA b.sh\noff\n"), "off goes under the record, its lines kept");
+	snprintf(b, sizeof b, "/card/A b.sh\n/card/A b.sh.auto.state\ntaken\nback\n%s\n", rec);
+	put("hand", b);
+	ck(ps_back(in("hand")), "a start that goes back by itself");
+	put("hand", "/card/A b.sh\n/card/A b.sh.auto.state\ntaken\nback\n\n");
+	ck(ps_back(in("hand")) && !ps_off(in("hand")), "no record named: no off");
+
+	put("back", "damaged\n/card/A b.sh.auto.state\n");
+	ck(ps_back_failed(in("back"), code, sizeof code, stem, sizeof stem) && !strcmp(code, "damaged") &&
+	   !strcmp(stem, "/card/A b.sh"), "why it did not load, and whose state");
+	ck(access(in("back"), F_OK) != 0 && !ps_back_failed(in("back"), code, sizeof code, stem, sizeof stem), "said once");
+	put("back", "damaged\n/card/A b.sh.2.state\n");
+	ck(ps_back_failed(in("back"), code, sizeof code, stem, sizeof stem) && !stem[0], "not an Auto state: none is given back");
+}
+
 static void files(void)
 {
 	char stem[256];
@@ -139,6 +182,7 @@ static void files(void)
 	ck(ps_handed(in("hand"), stem, sizeof stem, &took) && !took, "a start from the beginning took none");
 	put("hand", "/card/Por");
 	ck(!ps_handed(in("hand"), stem, sizeof stem, &took), "one cut short: no states, not a wrong place");
+	back_after_off();
 	put("list", "# Tile World.sh\nStar Farm.sh\r\n");
 	ck(ps_listed(in("list"), "/x/Star Farm.sh") && !ps_listed(in("list"), "Star Farm") &&
 	   !ps_listed(in("list"), "# Tile World.sh") && !ps_listed(in("none"), "Star Farm.sh"),

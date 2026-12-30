@@ -68,6 +68,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 GUID = '190043d2010000000221000000010000,gkd_pixel2_joypad,'
@@ -574,7 +576,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-pico8-keys-'))
+    tmp = Path(scratch.folder('zyperos-pico8-keys-'))
     try:
         script(tmp)
         if BINARY.is_file():

@@ -366,7 +366,7 @@ static void system_says(void)
 	static const char GOOD[] =
 		"ZY_FACTS /usr/share/zyperos/sdk/facts/r36s.txt\nZY_THEME dark\nZY_TONE deepblue\nZY_ACCENT teal\n"
 		"ZY_LANG pt-BR\nZY_SOUNDS /usr/share/zyperos/card/ZyperOS/res/sounds/wood\nZY_SOUND_LEVEL 80\n"
-		"ZY_CLOCK 12\nZY_RUMBLE_LEVEL 35\nZY_BATTERY_ICON bars\ncard2 1A2B-3C4D\n";
+		"ZY_CLOCK 12\nTZ America/Sao_Paulo\nZY_RUMBLE_LEVEL 35\nZY_BATTERY_ICON bars\ncard2 1A2B-3C4D\n";
 	static const struct {
 		const char *line, *what;
 	} BAD[] = {
@@ -390,6 +390,13 @@ static void system_says(void)
 		{ "ZY_SOUND_LEVEL -1\n", "a level under 0" },
 		{ "ZY_SOUND_LEVEL 080\n", "a level with a 0 before it" },
 		{ "ZY_RUMBLE_LEVEL 3.5\n", "a level that is no whole number" },
+		{ "TZ :/data/zone\n", "a zone that names a file" },
+		{ "TZ /etc/shadow\n", "a zone that is a path" },
+		{ "TZ America/../../x\n", "a zone that steps out by .." },
+		{ "TZ <-03>3\n", "a zone that is a rule" },
+		{ "TZ America/\n", "a zone ending in a slash" },
+		{ "TZ America//Sao_Paulo\n", "a zone with an empty part" },
+		{ "TZ America/Sao Paulo\n", "a zone of two words" },
 		{ "ZY_CLOCK 25\n", "a clock that is neither" },
 		{ "ZY_BATTERY_ICON \n", "a name with a space and no value" },
 		{ "ZY_THEME\n", "a name with no value" },
@@ -418,12 +425,31 @@ static void system_says(void)
 	      !strcmp(e.value[ZYAPP_ENV_ACCENT], "teal") && !strcmp(e.value[ZYAPP_ENV_LANG], "pt-BR") &&
 	      !strcmp(e.value[ZYAPP_ENV_SOUNDS], "/usr/share/zyperos/card/ZyperOS/res/sounds/wood") &&
 	      !strcmp(e.value[ZYAPP_ENV_SOUND_LEVEL], "80") && !strcmp(e.value[ZYAPP_ENV_CLOCK], "12") &&
-	      !strcmp(e.value[ZYAPP_ENV_RUMBLE_LEVEL], "35") && !strcmp(e.value[ZYAPP_ENV_BATTERY_ICON], "bars") &&
+	      !strcmp(e.value[ZYAPP_ENV_ZONE], "America/Sao_Paulo") && !strcmp(e.value[ZYAPP_ENV_RUMBLE_LEVEL], "35") && !strcmp(e.value[ZYAPP_ENV_BATTERY_ICON], "bars") &&
 	      !strcmp(e.card2, "1A2B-3C4D") && e.passed == 0,
 	      "every name with a value inside its rule: each read, and the second card's serial");
 	check(!strcmp(zyapp_env_name(ZYAPP_ENV_FACTS), "ZY_FACTS") &&
 	      !strcmp(zyapp_env_name(ZYAPP_ENV_BATTERY_ICON), "ZY_BATTERY_ICON") && !zyapp_env_name(ZYAPP_ENV_KEYS)[0] &&
 	      !zyapp_env_name(-1)[0], "each is a variable of the SDK's, by its name");
+	{
+		/* What the launcher writes is what zyapp takes; a zone the
+		 * launcher does not know is not said */
+		static const char *const ZONE[] = { "America/Argentina/Buenos_Aires", "Etc/GMT-3", "UTC", "Asia/Ho_Chi_Minh" };
+		appenv a = { .device = "r36s", .lang = "ja" };
+		char text[1024];
+
+		ok = 1;
+		for (i = 0; i < sizeof ZONE / sizeof ZONE[0]; i++) {
+			a.zone = ZONE[i];
+			appenv_text(&a, text, sizeof text);
+			zyapp_env_read(text, strlen(text), &e);
+			if (strcmp(e.value[ZYAPP_ENV_ZONE], ZONE[i]) || e.passed) ok = 0;
+		}
+		a.zone = NULL;
+		appenv_text(&a, text, sizeof text);
+		check(ok && !strstr(text, "TZ") && !strcmp(zyapp_env_name(ZYAPP_ENV_ZONE), "TZ"),
+		      "the player's time zone, as the launcher names it, is the app's TZ; with none, none is said");
+	}
 	ok = 1;
 	for (i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
 		char text[512];

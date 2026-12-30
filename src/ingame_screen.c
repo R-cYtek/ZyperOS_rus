@@ -758,12 +758,18 @@ static void menu_oom(const char *score)
 #endif
 }
 
+/* Player 2 has something to offer for a game of `q` on this handheld (a shot
+ * draws the phone's on the host) */
+static bool p2_row_offered(const system_cfg *q)
+{
+	return p2_same_offered(q->tag) || p2_offered(q->core, plat_player2() || g_shot_p2);
+}
+
 void gm_gather(app *a, gm_ui *out)
 {
 	gm_ui u;
 
 	memset(&u, 0, sizeof u);
-	u.no_mix = !mix_menu_available();
 	/* The owner's, as the shader's: the game's own system's, which launch
 	 * sent and the row sets (gm_cycle_display). The shelf's read Stretch
 	 * over every favorite until 1.0.6: nothing sets Favorites' own mode. */
@@ -828,7 +834,7 @@ void gm_gather(app *a, gm_ui *out)
 		 * handheld, since it needs no radio; and NES Player 2 on a phone,
 		 * on the cores the system table offers it on and on a device that
 		 * has it (a shot draws it on the host) */
-		if (p2_same_offered(q->tag) || p2_offered(q->core, plat_player2() || g_shot_p2)) {
+		if (p2_row_offered(q)) {
 			u.player2 = true;
 			u.player2_value = gm_player2_value(p2_row_choice(), p2_row_state(), p2_row_link());
 		}
@@ -1112,7 +1118,7 @@ static bool cheevo_detail_screen(app *a, SDL_Texture *bg, bool over_shelf,
 		/* Only over the shelf. Over a game this card is the in-game menu's,
 		 * and MP4 would need that menu's power rule, which this screen does
 		 * not have to give it. SELECT from the in-game menu itself works. */
-		if (over_shelf) page_select(a, NULL);
+		if (over_shelf && page_select(a, NULL) == SELECT_RESUME) { done = 1; close_all = true; }
 		/* Same reasoning as the list below: this screen is not inside
 		 * plat_resident_wait, so nothing else is watching power for it. Over
 		 * the shelf there is no game to stop, and stopping one is not what
@@ -1772,14 +1778,6 @@ static int gm_ids(app *a, gm_ctx *c, const gm_ui *u, int tab, int *ids, int max)
 	gm_row r[GM_MAX_ROWS];
 	int n, i;
 
-	if (tab == GT_SOUND) {
-		pm_row sound[MIX_ROWS];
-
-		n = mix_menu_ids(g_mix_levels, sound);
-		if (n > max) n = max;
-		for (i = 0; i < n; i++) ids[i] = sound[i];
-		return n;
-	}
 	if (gm_ctltab(u) && tab == GT_CONTROLS) {
 		ctlscr_game g;
 		menu_row rows[CT_MAX_ROWS];
@@ -1825,6 +1823,21 @@ static SDL_Texture *g_gm_frame;
 void gm_preview_frame(SDL_Texture *bg)
 {
 	g_gm_frame = bg;
+}
+
+bool gm_player2_here(app *a)
+{
+	return p2_row_offered(&a->sys.systems[shelf_owner(a, a->sys_cursor, a->view[a->sys_cursor].cursor)]);
+}
+
+bool gm_player2_page(app *a, const menu_style *over, void *ctx)
+{
+	if (player2_page(a, g_gm_frame, over, ctx)) {
+		/* Its X: Quit, and every menu over the game closes with it */
+		gm_quit();
+		g_ctl_close_menu = true;
+	}
+	return g_ctl_close_menu || !a->running || plat_run_power_pressed();
 }
 
 /* --gm-source WxH[@ASPECT]: the core's picture a shot's frame stands for */
@@ -2218,6 +2231,18 @@ const menu_choice *gm_choices(app *a, const gm_ui *u)
 	return g_gm_choice;
 }
 
+/* B can leave the phone waiting on the Player 2 row. Only a join while
+ * that row has focus goes back to the game, never one in another screen. */
+static void gm_player2_take(app *a, void *ctx, int sel)
+{
+	gm_ctx *c = ctx;
+	gm_ui u;
+
+	if (c->p2_joins == p2_joins() || c->tabs.at != GT_GAME || a->in.pressed[IN_X]) return;
+	gm_gather(a, &u);
+	if (sel == gm_row_at(&u, GT_GAME, GM_PLAYER2)) g_menu_closing = true;
+}
+
 static int gm_menu_build(void *ctx, menu_row *rows, int max,
                          const char **heading)
 {
@@ -2225,6 +2250,7 @@ static int gm_menu_build(void *ctx, menu_row *rows, int max,
 	gm_ui u;
 	int n;
 
+	c->p2_joins = p2_joins();
 	gm_gather(c->a, &u);
 	/* The menu names its tab in the heading's place (menu_draw draws the
 	 * tab row there, which MENU's does the same), a program's as a game's */
@@ -2268,8 +2294,6 @@ static int gm_menu_build(void *ctx, menu_row *rows, int max,
 	c->st.vcolors = NULL;
 	c->st.side_w = 0;
 	c->st.sel_out = &c->seen;
-	if (c->tabs.at == GT_SOUND)
-		return mix_menu_rows(g_mix_levels, rows, c->bufs.choice, c->bufs.sound, NULL);
 	gm_choices(c->a, &u);
 	u.choice = g_gm_choice;
 	n = gm_rows(&u, (gm_tab)c->tabs.at, rows, &c->bufs);
@@ -2556,21 +2580,20 @@ static int port_buttons_close(app *a, gm_ctx *c)
 }
 
 /* The menu's memory over your PICO-8 (src/portmenu.h's PORT_MENU_MEM): read
- * as it opens, written as it ends. Keep the fourth, unused slot in its
- * six-field file. A standalone program only has the first three tabs. */
-_Static_assert(GT_ACHIEVEMENTS == 3, "PORT_MENU_MEM stores the three program tabs");
+ * as it opens, written as it ends; a row for each of the four tabs */
+_Static_assert(GT_TABS == 4, "PORT_MENU_MEM's line holds a row for each of four tabs");
 
 static void port_mem_load(void)
 {
 	FILE *f = fopen(plat_flag(PORT_MENU_MEM), "r");
-	int v[5], i, scope;
+	int v[GT_TABS + 2], i, scope;
 
 	gm_mem_reset();
 	if (!f) return;
 	if (fscanf(f, "%d %d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4], &scope) == 6 &&
-	    v[0] >= 0 && v[0] < GT_ACHIEVEMENTS) {
+	    v[0] >= 0 && v[0] < GT_TABS) {
 		g_gm_mem.tab = v[0];
-		for (i = 0; i < GT_ACHIEVEMENTS; i++) g_gm_mem.row[i] = v[1 + i];
+		for (i = 0; i < GT_TABS; i++) g_gm_mem.row[i] = v[1 + i];
 		g_gm_mem.scope_all = scope == 1;
 	}
 	fclose(f);
@@ -2582,7 +2605,7 @@ static void port_mem_save(void)
 	bool ok;
 
 	ok = f && fprintf(f, "%d %d %d %d %d %d\n", g_gm_mem.tab, g_gm_mem.row[0], g_gm_mem.row[1],
-	                  g_gm_mem.row[2], -1, g_gm_mem.scope_all ? 1 : 0) > 0;
+	                  g_gm_mem.row[2], g_gm_mem.row[3], g_gm_mem.scope_all ? 1 : 0) > 0;
 	if (f && fclose(f) != 0) ok = false;
 	if (!ok || rename(plat_flag(PORT_MENU_MEM ".tmp"), plat_flag(PORT_MENU_MEM)) != 0)
 		unlink(plat_flag(PORT_MENU_MEM ".tmp"));
@@ -2618,8 +2641,6 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 			redraw_now();
 			return MENU_STAY;
 		}
-		if (c->tabs.at == GT_SOUND && key != IN_X)
-			return sel >= 0 && sel < n ? mix_menu_key(key, ids[sel]) : MENU_STAY;
 		/* The Achievements tab: A on an achievement opens it, as the list
 		 * over the shelf does; nothing else but X, which quits from any tab */
 		if (!u.port && c->tabs.at == GT_ACHIEVEMENTS && key != IN_X) {
@@ -2920,14 +2941,15 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 			return MENU_DONE;
 		}
 		break;
-	/* The Game row goes straight to Achievements even when Sound is last. */
+	/* The Achievements tab, one L1 away: the row turns to it, the list
+		 * or the sentence that says why there is none (1.0.5). It opened the
+		 * list as a screen of its own before the tab. */
 	case GM_CHEEVOS: {
 		gm_ui u;
 		int ids[GM_IDS_MAX], n, k;
 
 		gm_gather(a, &u);
 		tabs_turn(&c->tabs, -1);
-		c->tabs.at = GT_ACHIEVEMENTS;
 		g_gm_mem.tab = c->tabs.at;
 		n = gm_ids(a, c, &u, c->tabs.at, ids, GM_IDS_MAX);
 		for (k = 0; k < n && ids[k] != g_gm_mem.row[c->tabs.at]; k++) ;
@@ -3088,20 +3110,21 @@ void game_menu(app *a)
 	c.st.on_power    = gm_power;
 	gm_disc_ask();
 	/* MENU's tab row, opened where this game's menu was last closed */
+	c.tabs = (menu_tabs){ .count = GT_TABS, .name = gm_tab_name_i };
+	if (g_gm_mem.tab < 0 || g_gm_mem.tab >= GT_TABS) g_gm_mem.tab = GT_GAME;
+	c.tabs.at = c.tabs.from = g_gm_mem.tab;
 	if (!g_port_menu) {
 		gm_ui u;
 		int ids[GM_IDS_MAX];
 		int n, k;
 
 		c.st.tabs = &c.tabs;
+		c.st.take = gm_player2_take;
 		c.st.sel_out = &c.seen;
 		/* The handheld beside the Controls tab's rows, and as it leaves */
 		c.st.side = ctlscr_side;
 		ctlscr_open();
 		gm_gather(a, &u);
-		c.tabs = (menu_tabs){ .count = gm_tab_count(&u), .name = gm_tab_name_i };
-		if (g_gm_mem.tab < 0 || g_gm_mem.tab >= c.tabs.count) g_gm_mem.tab = GT_GAME;
-		c.tabs.at = c.tabs.from = g_gm_mem.tab;
 		n = gm_ids(a, &c, &u, c.tabs.at, ids, GM_IDS_MAX);
 		for (k = 0; k < n && ids[k] != g_gm_mem.row[c.tabs.at]; k++) ;
 		c.st.start_sel = k < n ? k : 0;
@@ -3728,6 +3751,7 @@ int port_end_save(app *a, int how)
 	saved = port_saves_auto(g_port_waiting, port_work_draw, &w, &code);
 	if (w.bg) SDL_DestroyTexture(w.bg);
 	if (w.power) how = PORT_MENU_POWER;       /* pressed while it was saved */
+	if (saved && how == PORT_MENU_POWER) port_saves_off();
 	/* Nothing was played yet, or the system ends it: nobody to ask */
 	if (saved || g_port_waiting || code == PS_starting || want_quit || !a->running) return how;
 	return port_unsaved_ask(a, code, how);

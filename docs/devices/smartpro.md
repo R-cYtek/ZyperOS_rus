@@ -19,6 +19,10 @@ more updates this list.
 
 - Wi-Fi of its own, its own hotspot for File Transfer, and Bluetooth
   headphones for game sound.
+- A tuning for its two speakers, `res/speaker/smartpro.tune`, which MENU >
+  Sound > Improved Speaker turns off and on
+  ([speaker tuning](../speaker-tuning.md)). Made by ear on a unit on 1.1.2,
+  not measured with a microphone.
 - Its 1280x720 panel, mounted turned, filled in 16:9; both sticks reach games,
   and **Sticks** calibrates them (below).
   The kernel turns each page of fb0 onto the panel with the G2D, which probes
@@ -201,6 +205,15 @@ it (`arch/arm/mach-sunxi/dram_sun50i_a133_dxrec.h` in the patch, which
    it back. A sector that is neither empty nor a record is never written. A
    partial scan is never saved, so the next start scans again.
 
+The card driver allocates its state, and SPL has no memory for that at this
+point: with `SPL_STACK_R` and `SPL_SYS_MALLOC_SIMPLE`, `spl_init()` leaves the
+early pool's size (`gd->malloc_limit`) at 0 until SPL moves its stack into
+DRAM, after all of the above. `dxrec_card()` gives the pool the 8 KiB SPL
+keeps for it in SRAM. The boot loaders up to 1.1.3-rc.1's did not: the card
+was never found, no record was ever read or saved, and every start scanned
+(their packs say 2.37 to 2.49 s before the kernel). Those need ZyperOS
+Installer's Update to change, as System Update does not write the boot loader.
+
 So a new card, a card written again, a new boot loader, or a card moved to
 another Smart Pro scans once, on its first start.
 
@@ -277,6 +290,12 @@ carries:
 ```
 dram: 792 MHz, dram_tpr11 0x211b151e, dram_tpr12 0x14141312
 ```
+
+After ZyperOS's first frame the script adds what the boot loader did, for the
+same pack: `dram record: this boot loader's, in use` (the saved delays, or the
+start that scanned and saved them), `none, this start scanned`, or whose
+record is there and not in use; and U-Boot's own times, `uboot board_init_f`
+first, which is where SPL ended, with or without a scan.
 
 ## What two units showed
 

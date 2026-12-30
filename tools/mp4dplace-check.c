@@ -25,7 +25,7 @@ static int fails;
 
 /* A file is its name: "100" a hundred seconds, "0" nothing in it, "broken" one
  * the card does not give */
-struct dec { double at, len; int sound; bool broken, gave; };
+struct dec { double at, len; int sound; bool broken, gave, cut, song; };
 
 #define STEP 10.0                    /* seconds of the file a read gives */
 static char opened[200];             /* where each open was, "5000 0" */
@@ -39,6 +39,8 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
 	snprintf(opened + strlen(opened), sizeof opened - strlen(opened), "%s%.0f", opened[0] ? " " : "", at);
 	if (!d) return NULL;
 	d->broken = !strcmp(path, "broken");
+	d->cut = strstr(path, "-cut") != NULL;
+	d->song = strstr(path, "-song") != NULL;
 	d->len = d->broken ? 100 : atof(path);
 	d->at = at;
 	d->sound = sound >= 0 ? sound : 1;
@@ -46,7 +48,7 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
 }
 int dec_read(dec *d, int16_t *buf, int max)
 {
-	if (d->broken) return -1;
+	if (d->broken || (d->cut && d->gave)) return -1;
 	if (d->at >= d->len) return 0;
 	memset(buf, 0, (size_t)max * DEC_CHANNELS * sizeof *buf);
 	d->at += STEP;
@@ -57,7 +59,7 @@ int dec_read(dec *d, int16_t *buf, int max)
 bool dec_gave(const dec *d) { return d->gave; }
 double dec_pos(const dec *d) { return d->at; }
 double dec_len(const dec *d) { return d->len; }
-bool dec_video(const dec *d, int *w, int *h) { (void)d; *w = 640; *h = 360; return true; }
+bool dec_video(const dec *d, int *w, int *h) { *w = d->song ? 0 : 640; *h = d->song ? 0 : 360; return !d->song; }
 int dec_sound(const dec *d) { return d->sound; }
 const char *dec_tag(const dec *d, const char *key) { (void)d; (void)key; return ""; }
 int dec_chapters(const dec *d) { (void)d; return 0; }
@@ -67,7 +69,11 @@ void dec_close(dec *d) { free(d); }
 
 bool pcm_open(const char *device) { (void)device; return true; }
 void pcm_close(void) {}
-bool pcm_write(const int16_t *frames, int n) { (void)frames; (void)n; return true; }
+static bool playing;
+bool pcm_write(const int16_t *frames, int n) { (void)frames; (void)n; playing = true; return true; }
+void pcm_rest(void) { playing = false; }
+bool pcm_lost(void) { return false; }
+bool pcm_boost(int db) { (void)db; return false; }
 void pcm_drop(void) {}
 long pcm_queued(void) { return 0; }
 /* A command that comes while a file's last sound plays out; the player asks
@@ -95,6 +101,7 @@ bool vid_sub_take(vid_sub *out) { (void)out; return false; }
 void vid_close(void) {}
 void vid_clock(double at, bool playing, double speed) { (void)at; (void)playing; (void)speed; }
 void vid_show(bool on) { (void)on; }
+bool vid_ready(void) { return true; }
 bool far_is(const char *path) { (void)path; return false; }
 bool far_waits(void) { return false; }
 bool (*dec_stop)(void *ctx);
@@ -194,6 +201,14 @@ int main(void)
 	begin("broken", 5000, false);
 	ends("a card that cannot be read is an error, not a start over", "ERROR", "5000", 0);
 
+	/* Only the launcher knows whether another song follows a broken one.
+	 * A failed video has no next episode, even with a launcher listening. */
+	pthread_mutex_lock(&S.mu);
+	S.client = true;
+	pthread_mutex_unlock(&S.mu);
+	begin("100-cut", 0, false);
+	ends("a video fails after the first sound", "ERROR", "0", 10);
+	CHECK(!playing, "a broken video leaves the next game quiet");
 	/* No announce between the failure and the replacement local PLAY.
 	 * The daemon must not send the old error with the new file's STATE. */
 	command(-1, "PLAY\tpath=50\tpaused=1\tplay=77");
@@ -214,6 +229,15 @@ int main(void)
 	response[bytes] = 0;
 	CHECK(strstr(response, "STATE\tstate=paused\tpath=50\tplay=77") && !strstr(response, "ERROR"),
 	      "an old error followed a new local PLAY: %s", response);
+	begin("100-song-cut", 0, false);
+	ends("a song fails after the first sound", "ERROR", "0", 10);
+	CHECK(playing, "a broken song lets the game through before the next track");
+	pthread_mutex_lock(&S.mu);
+	S.client = false;
+	pthread_mutex_unlock(&S.mu);
+	begin("100-song-cut", 0, false);
+	ends("no launcher to advance the song", "ERROR", "0", 10);
+	CHECK(!playing, "a broken song with no listener leaves the next game quiet");
 
 	/* Held where it opened (after a power-off), and then let go */
 	begin("100", 5000, true);

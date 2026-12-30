@@ -26,7 +26,6 @@ enum { LK_ACCENT, LK_LIGHT, LK_DARK, LK_FOLDERS, LK_CORNERS, LK_HIGHLIGHT, LK_ZY
 /* What main.c uses of it; each is described where it is defined */
 int usb_auto_lines(app *a, char lines[4][LB_LINE], menu_row rows[4]);
 void cheevos_unchecked_message(app *a);
-menu_result mix_menu_key(in_button key, pm_row id);
 int menu_build(app *a, screen_id screen, int sys,
                menu_row *out, menu_bufs *b, const char **heading);
 void look_bar_colors(void);

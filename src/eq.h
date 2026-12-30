@@ -83,6 +83,29 @@ bool      eq_share_gain(int db);
  * while it is being written. MP4's follower beside your PICO-8 passes it on
  * to MP4, which hears the boost only from its socket. */
 int       eq_share_gain_get(void);
+
+/* The spare byte in the original 16-byte header belongs to portkeys.
+ * One atomic snapshot lets MP4's follower route the shared output without
+ * opening input devices or applying the codec's level a second time. */
+#define EQ_PORT_VALID 128u
+#define EQ_PORT_MUTE  64u
+#define EQ_PORT_JACK  32u
+#define EQ_PORT_LEVEL 31u  /* 0..20, or 31 if no level was set */
+static inline void eq_port_put(volatile eq_share *s, int level, int mute, int jack)
+{
+	if (!s || s->magic != EQ_SHARE_MAGIC) return;
+	unsigned v = EQ_PORT_VALID | (mute ? EQ_PORT_MUTE : 0) | (jack ? EQ_PORT_JACK : 0);
+	v |= level < 0 ? EQ_PORT_LEVEL : (unsigned)level & EQ_PORT_LEVEL;
+	__atomic_store_n(&s->pad, (uint8_t)v, __ATOMIC_RELEASE);
+}
+
+static inline unsigned eq_port_get(const volatile eq_share *s)
+{
+	return s && s->magic == EQ_SHARE_MAGIC ? __atomic_load_n(&s->pad, __ATOMIC_ACQUIRE) : 0;
+}
+
+void      eq_share_port_set(int level, bool muted, bool wired);
+unsigned  eq_share_port_get(void);
 /* Your PICO-8's quiet while MP4 plays (DESIGN.md 11.55): the shared file's
  * cut, which the port's plugin plays silence for (eqdsp.h). Written by MP4's
  * follower beside PICO-8 and by the in-game menu over it, and put back to 0

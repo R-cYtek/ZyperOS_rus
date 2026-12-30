@@ -1209,7 +1209,7 @@
 	// ---- one motion for a page of steps: they open and shut, and the page scrolls, along one curve. The scroll is read off
 	// the opening's own progress, so the open step only ever moves one way
 	const SLIDE_MS = 640, SLIDE = Array.from({ length: 41 }, (_, i) => i === 40 ? 1 : 1 - (1 + 9 * i / 40) * Math.exp(-9 * i / 40));
-	const SLIDE_CSS = "linear(" + SLIDE.map((v) => v.toFixed(4)).join(", ") + ")";
+	const SLIDE_CSS = sampledEase(SLIDE.map((v) => v.toFixed(4)).join(", "));
 	document.documentElement.style.setProperty("--slide", SLIDE_CSS);
 	const slideAt = (t) => { const x = Math.min(1, Math.max(0, t)) * 40, i = Math.min(39, Math.floor(x)); return SLIDE[i] + (SLIDE[i + 1] - SLIDE[i]) * (x - i); };
 	// how high something's insides are, whatever it's cut to for now; and a step, as high as it will be
@@ -2984,7 +2984,7 @@
 	// ---- How It Works: the steps with two SD card readers and with one, over the page, on the shared spring. Opens
 	// on its own the first time the Migration tab opens during a migration (the user, 2026-12-20)
 	let how = null, howSeen = false;
-	const SPRING = (() => { const z = 0.6, wn = 8.5, wd = wn * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push((1 - Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z * wn / wd) * Math.sin(wd * t))).toFixed(4)); } pts[60] = "1"; return "linear(" + pts.join(", ") + ")"; })();
+	const SPRING = REF_SPRING;
 	async function howOpen() {
 		if (how) return;
 		howSeen = true;

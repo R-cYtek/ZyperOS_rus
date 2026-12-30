@@ -17,6 +17,20 @@ vi = MP4
 ko = MP4
 ru = MP4
 
+[quick.record]
+note = A tile's name: A on it records the screen as a video, or stops the recording. Title Case, as a row's name; beside screenshare.row, which shares the screen. tight: half of the screen's width
+en = Record Screen
+zh-Hans = 录制屏幕
+es = Grabar pantalla
+pt-BR = Gravar tela
+fr = Enregistrer l'écran
+de = Bildschirm aufnehmen
+ja = 画面を録画
+it = Registra schermo
+vi = Quay màn hình
+ko = 화면 녹화
+ru = Запись экрана
+
 [quick.brightness]
 note = The name of the tile with the screen's brightness as a row of steps. tight
 en = Brightness
@@ -44,6 +58,20 @@ it = Volume
 vi = Âm lượng
 ko = 음량
 ru = Громкость
+
+[quick.game_volume]
+note = Quick Settings over a game while a song plays in MP4: how loud the game is under the song, beside Volume. 0 reads Off (menu.off_title).
+en = Game Volume
+zh-Hans = 游戏音量
+es = Volumen del juego
+pt-BR = Volume do jogo
+fr = Volume du jeu
+de = Spiellautstärke
+ja = ゲーム音量
+it = Volume di gioco
+vi = Âm lượng trò chơi
+ko = 게임 음량
+ru = Громкость игры
 
 [quick.date]
 note = The sheet's top line, beside the clock: the day of the week, the month and the day, in the language's own order and with its own marks. %1$s is the weekday (quick.day_...), %2$s the month (quick.month_...), %3$d the day's number.

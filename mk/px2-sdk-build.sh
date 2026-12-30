@@ -81,6 +81,10 @@ strip_as_image --strip-unneeded "$S/usr/lib/ladspa/zyperos_eq.so"
 	-o "$S/usr/lib/alsa-lib/libasound_module_pcm_zyrelay.so" \
 	$PL/package/zyperos-eq/src/zyrelay.c -lasound -ldl -lpthread
 strip_as_image --strip-unneeded "$S/usr/lib/alsa-lib/libasound_module_pcm_zyrelay.so"
+"$CC" -std=gnu11 -O2 -fPIC -DPIC -shared -Wall -Wextra -iquote src \
+	-o "$S/usr/lib/alsa-lib/libasound_module_pcm_zymix.so" \
+	$PL/package/zyperos-eq/src/zymix.c -lasound -lm -latomic
+strip_as_image --strip-unneeded "$S/usr/lib/alsa-lib/libasound_module_pcm_zymix.so"
 "$CC" -O2 -Wall -Wextra -o "$S/usr/sbin/gauge" $PL/package/gauge/src/gauge.c $PL/package/gauge/src/lights.c
 strip_as_image "$S/usr/sbin/gauge"
 cp $PL/board/px2/rootfs-overlay/etc/asound.conf "$S/etc/asound.conf"

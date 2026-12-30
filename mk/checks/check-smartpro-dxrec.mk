@@ -7,5 +7,6 @@ CHECKS += check-smartpro-dxrec
 #| fail the check, a scan at once from the configured values, saved when it passes, never when
 #| partial; FEL or no chip ID, no card I/O), and failing when changed to scan at every start,
 #| take another unit's record, not scan again when the saved values fail, or scan again from
-#| them; the record on in the defconfig, in sector 8191 between the boot loader and the boot
+#| them; the card's driver has memory before the DRAM is up, SPL's early pool given its size, in the
+#| patch and in the committed boot loader; the record on in the defconfig, in sector 8191 between the boot loader and the boot
 #| partition, none of it in the Brick's boot loader

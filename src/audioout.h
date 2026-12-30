@@ -16,6 +16,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 /* What the player asked for. Two positions, not three.
  *
@@ -93,7 +94,10 @@ const char *aout_port_headset(const aout_state *s, bool mp4_stays);
 /* Whether the system mixes a device for any number of programs at once: the
  * codec's default ("" or "default", a dmix) and the DAC's AOUT_USB_DEVICE.
  * Anything else is a headset's PCM, one program's at a time. */
-bool aout_device_mixed(const char *dev);
+static inline bool aout_device_mixed(const char *dev)
+{
+	return !dev || !dev[0] || !strcmp(dev, "default") || !strcmp(dev, AOUT_USB_DEVICE);
+}
 
 /* For the menu: "Auto" / "Speaker", and what Auto currently resolves to:
  * aout_dest_name in English, for the log, and aout_dest_label in the

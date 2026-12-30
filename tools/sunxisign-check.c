@@ -148,6 +148,21 @@ static int fb_ioctl(int fd, unsigned long request, void *arg)
 	return -1;
 }
 
+/* The capture's clock: each time it is asked it is one of these further */
+static const int *steps;
+static int nstep;
+
+static int f_clock(struct timespec *t)
+{
+	static int64_t ms;
+
+	ms += steps ? steps[nstep++ % 16] : 1;
+	*t = (struct timespec){ .tv_sec = ms / 1000, .tv_nsec = ms % 1000 * 1000000 };
+	return 0;
+}
+
+#define ZYPEROS_VERSION "check"
+#define clock_gettime(id, t) f_clock(t)
 #define open(path, flags) f_open(path, flags)
 #define close(fd) f_close(fd)
 #define ioctl(fd, request, arg) fb_ioctl(fd, (unsigned long)(request), arg)
@@ -155,6 +170,7 @@ static int fb_ioctl(int fd, unsigned long request, void *arg)
 #define munmap(p, len) ((void)(p), (void)(len))
 #define opendir(path) ((void)(path), (DIR *)NULL)
 #include "../src/zycap/fb/fbdev.c"
+#undef clock_gettime
 #undef open
 #undef close
 #undef ioctl
@@ -385,6 +401,65 @@ int main(void)
 		at_geom = flip_once;
 		CHECK(source_look(false, &is, &waited) && ngeom == 3, "one flip after a copy with none: copied once more");
 		at_geom = NULL;
+	}
+
+	/* What the pictures cost, for the log */
+	{
+		/* A picture: until fb0 is asked, its answer; until a copy, the copy; the
+		 * answer after it; until its NV12, NV12 */
+		static const int took[16] = { 5, 3, 700, 26, 5, 1, 700, 9,   5, 17, 700, 48, 5, 13, 700, 14 };
+		static uint32_t whole[1024 * 768], turned[1024 * 768];
+
+		source_close();
+		CHECK(!strcmp(source_spent(), ""), "nothing read since it was closed: nothing said");
+		steps = took;
+		for (int i = 0; i < 2; i++) source_look(false, &is, &waited);
+		CHECK(!strcmp(source_spent(), "; fb0's copy 37.0 ms, 48.0 at most, 0 of 2 met a flip; NV12 11.5 ms, 14.0 at most; "
+		                              "the wait for flips 17.0 ms a picture, 30.0 at most"),
+		      "the copy's time, NV12's and the wait for fb0's lock, each its own");
+		steps = NULL;
+		source_close();
+		at_geom = flips;
+		for (int i = 0; i < 10; i++) source_look(false, &is, &waited);
+		at_geom = NULL;
+		source_look(false, &is, &waited);
+		CHECK(strstr(source_spent(), ", 11 of 12 met a flip;"), "each copy, and those a flip met");
+
+		/* Two cores, in a test version: three times in one recording, the page as
+		 * one core reads it. A picture here takes 2 s, eight looks at the clock,
+		 * and a trial half a second, two of its own */
+		for (size_t i = 0; i < sizeof fbmem / sizeof fbmem[0]; i++) fbmem[i] = (uint32_t)(i * 2654435761u) & 0xffffff;
+		for (int half = 0; half < 2; half++) {
+			static const int quarter[16] = { 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250, 250 };
+			const uint32_t *one;
+			fbread_geom g;
+			int at[4] = { 0 }, n = 0;
+
+			source_close();
+			steps = quarter;
+			g_version = "1.1.3-rc.2";
+			for (int i = 0; i < 45; i++) {
+				const uint32_t before = g_two.n;
+
+				source_look(half, &is, &waited);
+				if (g_two.n != before && n < 4) at[n++] = i;
+			}
+			CHECK(n == 3 && at[0] == 5 && at[1] == 20 && at[2] == 35, "a trial by two cores at 10, 40 and 70 seconds, and no other");
+			CHECK(strstr(source_spent(), "; a trial by two cores 250.0 ms, 250.0 at most, 3 times; NV12"), "said as a trial, with its time");
+			source_close();
+			for (int i = 0; i < 7; i++) source_look(half, &is, &waited);
+			CHECK(g_two.n == 1, "from the start again in the next recording");
+			source_close();
+			g_version = "1.1.3";
+			for (int i = 0; i < 45; i++) source_look(half, &is, &waited);
+			CHECK(!g_two.n && strstr(source_spent(), " met a flip; NV12 "), "never in a release, whose line has no trial");
+			steps = NULL;
+			one = geom(&g) ? fbread_copy(g_map, &g, half, whole, turned, g_a, g_b) : NULL;
+			memset(g_panel, 0xee, (size_t)is.w * is.h * 4);
+			by_two(&g, half);
+			CHECK(one && !memcmp(g_panel, one, (size_t)is.w * is.h * 4), half ? "and at half size" : "two cores read the whole page, as one does");
+		}
+		memset(fbmem, 0, sizeof fbmem);
 	}
 	source_close();
 

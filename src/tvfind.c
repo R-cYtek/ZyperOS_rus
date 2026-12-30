@@ -142,6 +142,16 @@ static void ask(unsigned now)
 	g.asked_at = now;
 }
 
+/* An answer is sent with TTL 255 (RFC 6762, 11) and every router takes one
+ * off: with less it came from beyond one, whatever address it says it is from.
+ * A sender's address can be forged by a device of the network itself, and this
+ * does not stop that. */
+static void take(const uint8_t *p, size_t n, const uint8_t src[4], int ttl)
+{
+	if (ttl == 255 && tvfind_take(&g.found, p, n, src, g.own, g.mask))
+		fprintf(stderr, "tvfind: %d found\n", g.found.n);
+}
+
 bool tvfind_start(const char *ifname, unsigned now_ms)
 {
 	struct sockaddr_in any;
@@ -157,9 +167,10 @@ bool tvfind_start(const char *ifname, unsigned now_ms)
 	if ((g.fd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) return false;
 	fcntl(g.fd, F_SETFD, FD_CLOEXEC);
 	fcntl(g.fd, F_SETFL, fcntl(g.fd, F_GETFL) | O_NONBLOCK);
-	/* On the group's own port, beside File Transfer's name (mdns.c) when that
-	 * runs: a TV answers to the handheld alone or to the whole group, as it
-	 * finds right (RFC 6762, 5.4), and both come here */
+	/* On the group's own port, beside zyperos.local (mdns.c) when that runs: a
+	 * TV answers to the handheld alone or to the whole group, as it finds
+	 * right (RFC 6762, 5.4). The group's come here; one to the handheld alone
+	 * comes here or to the name's socket, which hands it on. */
 	setsockopt(g.fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 #ifdef SO_REUSEPORT
 	setsockopt(g.fd, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
@@ -192,6 +203,7 @@ bool tvfind_start(const char *ifname, unsigned now_ms)
 	setsockopt(g.fd, IPPROTO_IP, IP_MULTICAST_LOOP, &loop, sizeof loop);
 	/* Each answer's TTL: one that crossed a router has less than 255 (tvfind_poll) */
 	setsockopt(g.fd, IPPROTO_IP, IP_RECVTTL, &one, sizeof one);
+	mdns_answers_to(take);
 	g.asked = 0;
 	ask(now_ms);
 	return true;
@@ -253,20 +265,15 @@ void tvfind_poll(unsigned now_ms)
 			if (c->cmsg_type == IP_RECVTTL) ttl = *(unsigned char *)CMSG_DATA(c);
 #endif
 		}
-		/* An answer is sent with TTL 255 (RFC 6762, 11) and every router
-		 * takes one off: with less it came from beyond one, whatever
-		 * address it says it is from. A sender's address can be forged by
-		 * a device of the network itself, and this does not stop that. */
-		if (ttl != 255) continue;
 		memcpy(src, &from.sin_addr, 4);
-		if (tvfind_take(&g.found, in, (size_t)got, src, g.own, g.mask))
-			fprintf(stderr, "tvfind: %d found\n", g.found.n);
+		take(in, (size_t)got, src, ttl);
 	}
 	if (g.asked < ASKS && now_ms - g.asked_at >= ASK_AGAIN_MS) ask(now_ms);
 }
 
 void tvfind_stop(void)
 {
+	mdns_answers_to(NULL);
 	if (g.fd >= 0) close(g.fd);
 	g.fd = -1;
 }

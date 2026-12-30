@@ -65,6 +65,7 @@ libWildMidi.so.2    wildmidi     BR2_PACKAGE_WILDMIDI    Fade to Black (f2bgl)
 libbsd.so.0         libbsd       BR2_PACKAGE_LIBBSD      Hades (hdloader, aarch64)
 libmd.so.0          libmd        -                       libbsd.so.0
 libzip.so.5         libzip       BR2_PACKAGE_LIBZIP      Native aarch64 ZIP support for port loaders including the Hades setup
+libgmp.so.10        gmp          BR2_PACKAGE_GMP         Minetest's bin/luanti, in the data.tar.gz it unpacks at its first start ("./bin/luanti: error while loading shared libraries: libgmp.so.10")
 libpixman-1.so.0    pixman       BR2_PACKAGE_PIXMAN      RPG Maker ports' mkxp-z, Pokemon Reborn's and Hylics' among them (1.1.2: "./mkxp-z.aarch64: error while loading shared libraries: libpixman-1.so.0")
 libcairo.so.2       cairo        BR2_PACKAGE_CAIRO       the libtheora 19 ports carry from Debian and Ubuntu, To the Moon's and Bos Wars' among them
 libxml2.so.2        libxml2-compat BR2_PACKAGE_LIBXML2_COMPAT Armagetron Advanced (1.1.2: "./armagetronad.aarch64: error while loading shared libraries: libxml2.so.2"), X-Moto and mReader

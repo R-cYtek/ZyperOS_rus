@@ -32,7 +32,10 @@ CHECKS += check-zystore
 #| app's pack, no pack, no zyapp), and with no stop line for it a pack is not even opened; with no
 #| list a handheld starts its apps;
 #| `remove` takes the folder with its data, leaves the card folder and follows no link; `art`
-#| fetches the icon and pictures once, each checked; `auto` asks for the list once a day, installs
+#| fetches the icon and pictures once, each checked, and for several apps every icon before any
+#| picture and then the first app's pictures, four files at once at the most over connections it
+#| keeps, each file on the card when it is whole while a slower one is held, what came staying
+#| when it is told to stop or the network goes; `auto` asks for the list once a day, installs
 #| the updates that ask for nothing new, passes a running app by, and stops at the card's floor
 #| and with no network; the whole card as a word (`asks card` read from a list and kept, an install
 #| and an update answered with status 6 until `--allow` has `card`, whatever other words it has,

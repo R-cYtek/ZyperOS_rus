@@ -18,14 +18,14 @@
 #include "hwreport.h"       /* hw_klog_text */
 #include "lastboot.h"
 #include "panel.h"
+#include "reportcard.h"     /* reportcard_put */
 #include "uisound.h"
+#include "wdog.h"
 #include "xfer_screen.h"    /* xfer_logs_pack */
 
 #include <dirent.h>
-#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #define LG_TEXT   (1 << 18)
@@ -350,32 +350,26 @@ static void enter(void)
 
 static void leave(void) { g_lg.open = false; }
 
-/* START: the log pack, copied from /tmp into the card's Developer folder */
+/* START: the log pack, copied from /tmp into the card's Developer folder.
+ * "Saved" once it is written out: a handheld that hangs is what the pack is
+ * taken for, and a RESET soon after left one of 0 bytes (an R36S, 2026-12-29).
+ * The card is waited for as long as it takes (wdog.h) */
 static void pack_save(void)
 {
-	char tmp[512], name[128], dir[512], out[700], buf[1 << 15];
-	FILE *in, *o;
-	size_t n;
-	bool ok = false;
+	char tmp[512], name[128], dir[400];
+	bool ok;
 
-	snprintf(dir, sizeof dir, "%s/%s", P_CARD, DEVMODE_KEYS_DIR);
-	if (!xfer_logs_pack(tmp, sizeof tmp, name, sizeof name) || (mkdir(dir, 0755) != 0 && errno != EEXIST)) {
+	if (!xfer_logs_pack(tmp, sizeof tmp, name, sizeof name)) {
 		uisound_play(DS_SOUND_DENY);
 		snprintf(g_lg.saved, sizeof g_lg.saved, "The log pack could not be made");
 		return;
 	}
-	snprintf(out, sizeof out, "%s/%s", dir, name);
-	if ((in = fopen(tmp, "rb"))) {
-		if ((o = fopen(out, "wb"))) {
-			ok = true;
-			while ((n = fread(buf, 1, sizeof buf, in)) > 0)
-				if (fwrite(buf, 1, n, o) != n) ok = false;
-			if (fclose(o) != 0) ok = false;
-		}
-		fclose(in);
-	}
+	snprintf(dir, sizeof dir, "%s/%s", P_CARD, DEVMODE_KEYS_DIR);
+	wdog_hold("Log pack");
+	ok = reportcard_put(tmp, dir, name);
+	wdog_release();
 	unlink(tmp);
-	fprintf(stderr, "devtools: log pack %s%s\n", out, ok ? "" : ": not written");
+	fprintf(stderr, "devtools: log pack %s/%s%s\n", dir, name, ok ? "" : ": not written");
 	snprintf(g_lg.saved, sizeof g_lg.saved, ok ? "Saved %s/%s" : "Not saved: %s/%s", DEVMODE_KEYS_DIR, name);
 	uisound_play(ok ? DS_SOUND_REWARD : DS_SOUND_DENY);
 }

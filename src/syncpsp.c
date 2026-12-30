@@ -17,6 +17,7 @@
 #include "saveone.h"
 #include "syncfile.h"
 #include "syncolder.h"
+#include "wholesave.h"
 
 #define DIR_ "SAVEDATA"
 #define PATH_ (SYNCHOLD_NAME * 2)
@@ -103,9 +104,11 @@ int syncpsp_hold(const char *root, long long since)
 	char *held, save[SYNCHOLD_NAME];
 	struct dirent *e;
 	int more = 0;
-	DIR *d = open_save(root, DIR_);
+	DIR *d;
 
-	if (!d) return 0;
+	/* One that the core copied before the cut is made whole first, and is not held for it */
+	wholesave_mend(root, false);
+	if (!(d = open_save(root, DIR_))) return 0;
 	if (!(held = synchold_load(root))) {
 		closedir(d);
 		return -1;
@@ -275,6 +278,8 @@ int syncpsp_end(const char *root, long long since, const syncpsp_marks *m)
 	bool whole;
 
 	if (snprintf(p, sizeof p, "%s/" DIR_, root) >= (int)sizeof p) return -1;
+	/* The core can have ended in the middle of one */
+	wholesave_mend(root, false);
 	synchold_sync_new(p, since, 1);
 	for (i = 0; i < m->n; i++)
 		if (is_now(root, m->m[i].save, &whole) != m->m[i].is && whole) done[n++] = m->m[i].save;

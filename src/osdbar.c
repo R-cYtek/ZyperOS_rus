@@ -764,10 +764,14 @@ void osdbar_render_tile(uint32_t *px, int w, int h, int stride, float scale,
 		if ((h - ch) & 1) ch++;
 		y = (h - ch) / 2;
 		if (ink) {
+			/* the frame a mark's cell thick, and thinner on a cell too narrow
+			 * for it: a level with half a row has them so */
+			const int e = imax(1, cw < 4 * p ? cw / 4 : p);
+
 			tile_box(&t, x, y, cw, ch, *ink,
 			         (unsigned)lroundf(OSDBAR_THIN + (255 - OSDBAR_THIN) * (big > 0 ? 1 : full)));
-			tile_box(&t, x + p, y + p, cw - 2 * p, ch - 2 * p, *ink, 0);
-			tile_box(&t, x + p, y + p, (int)lroundf((cw - 2 * p) * full), ch - 2 * p, warn, 255);
+			tile_box(&t, x + e, y + e, cw - 2 * e, ch - 2 * e, *ink, 0);
+			tile_box(&t, x + e, y + e, (int)lroundf((cw - 2 * e) * full), ch - 2 * e, warn, 255);
 		} else {
 			ds_rgb dim = warn;
 

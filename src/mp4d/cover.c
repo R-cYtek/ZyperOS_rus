@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See cover.h. */
 #include "cover.h"
+#include "turn.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -42,13 +43,44 @@ static AVStream *pick(AVFormatContext *fmt, const char **ext)
 	return first;
 }
 
+/* The small YUV420 picture, in clockwise quarters: its two color planes
+ * turn with its light plane, at half the width and height. The full frame
+ * never needs a second copy. */
+static int turn_frame(AVFrame **frame, uint32_t turn)
+{
+	AVFrame *src = *frame, *dst;
+
+	if (!turn) return 1;
+	dst = av_frame_alloc();
+	if (!dst) return 0;
+	dst->format = src->format;
+	dst->width = turn & 1 ? src->height : src->width;
+	dst->height = turn & 1 ? src->width : src->height;
+	if (av_frame_get_buffer(dst, 0) < 0) { av_frame_free(&dst); return 0; }
+	for (int p = 0; p < 3; p++) {
+		const int w = src->width >> (p != 0), h = src->height >> (p != 0);
+
+		for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++) {
+				const int dx = turn == 1 ? h - 1 - y : turn == 2 ? w - 1 - x : y;
+				const int dy = turn == 1 ? x : turn == 2 ? h - 1 - y : w - 1 - x;
+
+				dst->data[p][dy * dst->linesize[p] + dx] = src->data[p][y * src->linesize[p] + x];
+			}
+	}
+	av_frame_free(frame);
+	*frame = dst;
+	return 1;
+}
+
 /* A VIDEO'S COVER, when it carries none: one of its own frames, MP4's poster
  * for the card on the shelf. A tenth of the way in, between 10 s and 2 min,
  * past the black of a fade-in and short of anything spoiled; the keyframe at
  * or before it, which needs no frames before it decoded. Scaled to 480 high
- * at most - the shelf draws a cover 461 high, and crops it square - and
- * written as a JPEG at high quality by FFmpeg's own encoder. A few hundred ms
- * on this CPU for a 1080p film, once: the launcher keeps the file.
+ * at most after its turn - the shelf draws a cover 461 high, and crops it
+ * square - then turned and written as a JPEG at high quality by FFmpeg's
+ * own encoder. A few hundred ms on this CPU for a 1080p film, once: the
+ * launcher keeps the file.
  *
  * 1 written, 0 no picture to take, -1 an error, as cover_extract. */
 static int poster(AVFormatContext *fmt, const char *base, char *out, size_t n)
@@ -60,6 +92,8 @@ static int poster(AVFormatContext *fmt, const char *base, char *out, size_t n)
 	struct SwsContext *sws = NULL;
 	char dir[1024], part[1100], *slash;
 	double len = fmt->duration > 0 ? fmt->duration / (double)AV_TIME_BASE : 0, at;
+	double w, h, high, scale;
+	uint32_t turn;
 	int si = -1, rc = -1, got = 0, tries = 0, ow, oh;
 	unsigned i;
 	FILE *f;
@@ -98,11 +132,17 @@ static int poster(AVFormatContext *fmt, const char *base, char *out, size_t n)
 	}
 	if (!got) goto done;
 
-	oh = fr->height > 480 ? 480 : fr->height;
-	ow = (int)((double)fr->width * oh / fr->height + 0.5) & ~1;
-	oh &= ~1;
+	turn = turn_of(fmt->streams[si]->codecpar);
+	w = fr->width;
+	h = fr->height;
 	if (fr->sample_aspect_ratio.num > 0 && fr->sample_aspect_ratio.den > 0)
-		ow = (int)(ow * av_q2d(fr->sample_aspect_ratio) + 0.5) & ~1;
+		w *= av_q2d(fr->sample_aspect_ratio);
+	/* The height seen is the stored width for a quarter turn. Square
+	 * pixels before the turn, and even sides for the two color planes. */
+	high = turn & 1 ? w : h;
+	scale = high > 480 ? 480 / high : 1;
+	ow = (int)(w * scale + 0.5) & ~1;
+	oh = (int)(h * scale + 0.5) & ~1;
 	sc->format = AV_PIX_FMT_YUVJ420P;
 	sc->width = ow;
 	sc->height = oh;
@@ -112,10 +152,11 @@ static int poster(AVFormatContext *fmt, const char *base, char *out, size_t n)
 	if (!sws) goto done;
 	sws_scale(sws, (const uint8_t *const *)fr->data, fr->linesize, 0, fr->height,
 	          sc->data, sc->linesize);
+	if (!turn_frame(&sc, turn)) goto done;
 
 	if (!(ec = avcodec_alloc_context3(enc))) goto done;
-	ec->width = ow;
-	ec->height = oh;
+	ec->width = sc->width;
+	ec->height = sc->height;
 	ec->pix_fmt = AV_PIX_FMT_YUVJ420P;
 	ec->time_base = (AVRational){ 1, 25 };
 	ec->flags |= AV_CODEC_FLAG_QSCALE;

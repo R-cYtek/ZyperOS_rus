@@ -74,4 +74,6 @@ if [ "$fails" != 0 ]; then
 	exit 1
 fi
 echo "ok: a port's sound lets go of the card for a save state and comes back"
+sh "$REPO/tools/mixpcm-check.sh" "$W"
+sh "$REPO/tools/freej2me-sound-check.sh"
 DONE=1

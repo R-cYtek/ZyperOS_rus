@@ -79,6 +79,7 @@ typedef enum {
 	 * the screen's backing rather than glowing white. Which systems it is
 	 * for is the host's to say (ZyperOS: the Game Boy's three). */
 	DIATOM_FILTER_LCD_UNLIT,
+	DIATOM_FILTER_GB_DMG,
 	DIATOM_FILTER_COUNT
 } diatom_filter;
 
@@ -369,6 +370,13 @@ void diatom_port_vk_env(bool on);
 
 bool  diatom_port_gpu_begin(const diatom_gpu_spec *spec);
 void  diatom_port_gpu_end(void);
+/* The largest frame changed in the middle of a game, up or down, as the core
+ * said before it draws one (PPSSPP's Rendering Resolution): the area made that
+ * size, on the same context, under the same framebuffer name. Only on the
+ * thread the context is current on, from inside the core's frame or between
+ * two. Frames already presented stay whole. False, with the area as it was,
+ * when it cannot be made. */
+bool  diatom_port_gpu_resize(int max_w, int max_h);
 /* The framebuffer to draw into, as a GL name: always the same one, with the
  * frame's own texture put under it here. The host calls it before every
  * frame, on its thread, since a core may read the name once and keep it; a
@@ -400,6 +408,15 @@ size_t diatom_port_audio_queued(void);
 /* Drop only the outstanding game following a load, reset or game exit.
  * Other sources on a shared device keep playing. */
 void diatom_port_audio_discard(void);
+
+/* An output that other sources share with the game boosts what they make
+ * together (the volume past its top): true, and the host leaves the game's
+ * own sound as it is. False from a port whose output is the game's alone. */
+bool diatom_port_audio_boost(int db);
+/* A short sound beside the game's, `n` mono frames at 48 kHz, each side's
+ * share given: true when the port plays it. False, and the host mixes it
+ * into the game's. */
+bool diatom_port_audio_aside(const int16_t *mono, size_t n, float left, float right);
 
 /* WHERE the sound goes, named the way this port's audio system names a device -
  * an ALSA device string on the Brick, an SDL device name on the desktop.

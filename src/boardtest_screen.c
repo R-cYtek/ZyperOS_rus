@@ -717,7 +717,8 @@ static void read_draw(app *a, read_build build, int sel)
 }
 
 /* A page with something to decide, or to read: A or B, whichever was pressed;
- * IN_COUNT when the handheld goes off or the launcher ends. B is a key of it
+ * IN_COUNT when the handheld goes off, the launcher ends or Quick Settings
+ * wants the shelf, which decide nothing. B is a key of it
  * unless `one`, and MENU leaves nothing undecided: it is B on a page with one
  * key, and denied on one with two */
 static in_button read_page(app *a, read_build build, bool one)
@@ -741,7 +742,8 @@ static in_button read_page(app *a, read_build build, bool one)
 		} else if (a->in.pressed[IN_MENU] || a->in.pressed[IN_X] || a->in.pressed[IN_Y]) {
 			uisound_play(DS_SOUND_DENY);
 		}
-		page_select(a, NULL);
+		/* The shelf is wanted (sheet_shelf): nothing decided, as on POWER */
+		if (page_select(a, NULL) == SELECT_RESUME) break;
 		if (build == answers_build && read_long(a))
 			for (b = IN_UP; b <= IN_DOWN; b += IN_DOWN - IN_UP)
 				if (in_repeat(&a->in, (in_button)b)) sel = list_step_heard(a, (in_button)b, g_bt.nkey, sel);

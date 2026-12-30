@@ -10,7 +10,9 @@ START on Logs asks for, and a test's, which A starts and which ends as it
 began (Hardware Check's lights). So every call that could write - a file
 opened to write, a write, an ioctl, a mount that is not read-only, a sysfs
 value set - is held here to those functions (SNAPSHOT, TESTED), and a
-mount to MS_RDONLY.
+mount to MS_RDONLY. The log pack goes on the card by reportcard_put alone
+(src/reportcard.h), whose answer is that it is written out: "Saved" was said
+of one that was still in memory, and a RESET soon after left 0 bytes.
 
 A page that comes to write (a clock step, a GPIO level) does it through a
 question, and that function joins ASKED with its question's row in
@@ -25,9 +27,10 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "src").glob("devtools*.c"))
 # The snapshot's text and picture, in the card's Developer folder: the
 # shell's alone
-SNAPSHOT = {"src/devtools_screen.c": {"snapshot", "snap_write", "snap_text", "mkdir_p"},
-            # ...and the log pack, START on Logs, copied there from /tmp
-            "src/devtools_logs.c": {"pack_save"}}
+SNAPSHOT = {"src/devtools_screen.c": {"snapshot", "snap_write", "snap_text", "mkdir_p"}}
+# ...and the log pack, START on Logs: made in /tmp and removed there, and put
+# in that folder by reportcard_put
+PACK = ("src/devtools_logs.c", "pack_save")
 # Writes a question asked for first (none yet)
 ASKED = set()
 # A test's writes, which A alone starts and which end as they began
@@ -74,6 +77,13 @@ fails = 0
 for rel in FILES:
     code = strip((ROOT / rel).read_text(encoding="utf-8"))
     for name, body in functions(code):
+        if (rel, name) == PACK:
+            put = re.search(r'\bok = reportcard_put\(tmp, dir, name\);', body)
+            said = re.search(r'\bok \? "Saved ', body)
+            if not (put and said and put.start() < said.start()):
+                print("  FAIL %s: %s() says Saved with no reportcard_put before it" % (rel, name))
+                fails += 1
+            body = body.replace("unlink(tmp)", "")
         for rx, what in WRITES:
             for m in rx.finditer(body):
                 # fprintf(stderr, ...) is a log line, not a write

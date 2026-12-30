@@ -1,6 +1,7 @@
 # plastron's battery log (package/zyperos/zyperos-battlog) on the TrimUI
-# Brick, and on the Brick Pro, the Smart Pro and the Smart Pro S, which run
-# its system with the same AXP2202. Sourced by the script.
+# Brick, and on the Brick Pro and the Smart Pro, which run its system with
+# the same AXP2202 (the Smart Pro S has a file of its own). Sourced by the
+# script.
 #
 # The log beside the crash reports, in the device's logs folder that
 # Download logs packs, and the AXP2202's register file: crashlog's own

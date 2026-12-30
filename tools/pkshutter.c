@@ -10,6 +10,7 @@
 
 #include "fileio.h"
 #include "pcm_out.h"
+#include "mixbus.h"
 #include "uisound.h"
 
 /* A slice, mixed and written at a time: 10 ms, as the launcher's player */
@@ -62,17 +63,50 @@ static void *player(void *unused)
 	bool ok;
 
 	(void)unused;
-	ok = pcm_out_open(&g_out, g_job.device);
+#ifdef __linux__
+	const bool shared = mix_enabled() && getenv("ZYPEROS_MIX_PCM");
+	mix_client bus = { 0 };
+	if (shared) ok = mix_join(&bus, MIX_UI);
+	else
+#endif
+		ok = pcm_out_open(&g_out, g_job.device);
 	while (ok && nv) {
 		nv = uisound_mix(&x, nv, slice, SLICE, g_job.left, g_job.right);
-		ok = pcm_out_write(&g_out, slice, SLICE);
+#ifdef __linux__
+		if (shared) ok = mix_write_all(&bus, slice, SLICE);
+		else
+#endif
+			ok = pcm_out_write(&g_out, slice, SLICE);
 	}
+#ifdef __linux__
+	if (shared) mix_leave(&bus, ok);
+#endif
 	/* Drained, so its end is heard: a close drops what is still buffered */
 	if (g_out.pcm || g_out.dev) pcm_out_close(&g_out, ok);
 	fprintf(stderr, "portkeys: the shutter %s on %s\n", ok ? "played" : "did not play", g_job.device);
 	__sync_synchronize();
 	g_busy = 0;
 	return NULL;
+}
+
+bool pkshutter_pop(const int16_t *mono, int frames, float scale)
+{
+#ifdef __linux__
+	static mix_client pop;
+	static int16_t samples[2 * MIX_CAP];
+	if (!mono || frames <= 0 || frames > (int)MIX_CAP) return false;
+	if (mix_lost(&pop)) mix_leave(&pop, false);
+	if (!mix_join(&pop, MIX_UI)) return false;
+	for (int i = 0; i < frames; i++) {
+		float v = mono[i] * scale;
+		samples[2*i] = samples[2*i+1] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+	}
+	mix_discard(&pop);
+	return mix_write(&pop, samples, (unsigned)frames) == (unsigned)frames;
+#else
+	(void)mono; (void)frames; (void)scale;
+	return false;
+#endif
 }
 
 bool pkshutter_play(int voice, const char *device, bool left, bool right)

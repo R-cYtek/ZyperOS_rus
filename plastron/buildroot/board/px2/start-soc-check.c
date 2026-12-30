@@ -18,18 +18,26 @@
  * patches/linux/9-px2-rk817-wear6-external-status.patch) with the launcher's
  * CH_MA_OVER (src/charging.h), a charge while off (rk817_charged_while_off
  * and RK817_OFF_CHARGE_SOC,
- * patches/linux/9-px2-rk817-wear6-off-charge.patch), and the Pixel 2's
- * OCV table, internal resistance, design minimum and maximum and charge's end
- * current, taken out of its device tree (dts/rk3326s-gkd-pixel2.dts), with
+ * patches/linux/9-px2-rk817-wear6-off-charge.patch), a level the voltage rules
+ * out (rk817_most_uv, rk817_ruled_out_due, rk817_follow_due and the
+ * RK817_RULED_OUT_ limits, patches/linux/9-px2-rk817-wear7-ruled-out.patch)
+ * with the OCV table and the resistance of every RK3326 device tree, the
+ * driver's own update with the marks it keeps (rk817_empty_cal and the rest
+ * of driver.c, scripts/rk817-text.py), and the
+ * Pixel 2's OCV table, internal resistance, design minimum and maximum and
+ * charge's end current, taken out of its device tree
+ * (dts/rk3326s-gkd-pixel2.dts), with
  * the R36S's design maximum, resistance and OCV table, and the voltage it
  * calls 100% (../r36s/dts/rk3326-gameconsole-r3xs.dtsi) and the clones' design
  * maximum (../r36s/dts/rk3326-gameconsole-eeclone.dts) into battery.h. plastron's
- * `make start-soc-check` makes both and runs this; no Docker, no kernel, no
+ * `make start-soc-check` makes all three and runs this; no Docker, no kernel, no
  * device. Every check states the rule it holds, so a failure says which one
  * broke.
  */
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 typedef long long s64;
 
@@ -177,6 +185,357 @@ static int updates(int *run, int n, int rest_true, int ua, int r_uohm, int count
 	while (n-- > 0)
 		due += update(run, rest_true, ua, r_uohm, counter, plugged_in, held);
 	return due;
+}
+
+/* The driver's own update (driver.c), on the little of the kernel it needs: a
+ * charger with a battery, the last line it logged and the flags it recorded */
+typedef unsigned char u8;
+
+struct rk817_charger {
+	int volt_avg_uv, cur_avg_ua, soc, fcc_mah, charge_now_uah, bat_charge_full_design_uah, res_div;
+	bool battery_present, plugged_in, held;
+	const int (*ocv_table)[2];
+	int ocv_table_size, r_uohm, empty_run, ruled_run, follow_run;
+	u8 nv_flags, nv_ruled_out;
+	u8 recorded;		/* RK817_GAS_GAUGE_DATA2 */
+};
+
+struct device_node {
+	bool asks;		/* zyperos,level-ruled-out in the charger's node */
+};
+
+static char logged[400];
+
+static bool of_property_read_bool(const struct device_node *node, const char *name)
+{
+	return node->asks && !strcmp(name, "zyperos,level-ruled-out");
+}
+
+static void rk817_record_battery_nvram_values(struct rk817_charger *charger)
+{
+	charger->recorded = charger->nv_flags;
+}
+
+#define BIT(n) (1U << (n))
+#define min(a, b) ((a) < (b) ? (a) : (b))
+#define CHARGE_TO_ADC(capacity, res_div) ((capacity) * (res_div))
+#define put_unaligned_be32(val, p) ((void)(val), (void)(p))
+#define regmap_bulk_write(map, reg, val, count) ((void)(val))
+#define power_supply_ocv2cap_simple(table, size, uv) table2cap(table, size, uv)
+#define power_supply_changed(psy) ((void)0)
+#define dev_info(dev, ...) ((void)snprintf(logged, sizeof(logged), __VA_ARGS__))
+
+#include "driver.c"
+
+/* The driver as its probe leaves it on a tree's battery, the level at `soc`
+ * thousandths of a percent. `asks`: on a board whose tree asks for the rule,
+ * or the empty end alone. */
+static struct rk817_charger gauge(const struct tree *t, int soc, bool asks)
+{
+	struct rk817_charger g = {
+		.soc = soc, .fcc_mah = 3000, .charge_now_uah = soc * 30, .bat_charge_full_design_uah = 3000000,
+		.res_div = 1, .battery_present = true, .ocv_table = t->ocv, .ocv_table_size = TREE_OCV,
+		.r_uohm = t->r_uohm,
+	};
+	struct device_node node = { asks };
+
+	rk817_probe_marks(&g, &node);
+	return g;
+}
+
+/* One 8 s update: the battery reads `uv` with `ua` flowing (+ into it),
+ * `plugged_in` on the RK817's own charger. Whether the level was ruled out. */
+static bool gauge_update(struct rk817_charger *g, bool plugged_in, int uv, int ua)
+{
+	g->plugged_in = plugged_in;
+	g->volt_avg_uv = uv;
+	g->cur_avg_ua = ua;
+	logged[0] = 0;
+	rk817_empty_cal(g);
+	return !strncmp(logged, "battery level ruled out", strlen("battery level ruled out"));
+}
+
+/* `n` updates in a row with the same reading: the level after them, in percent */
+static int gauge_after(const struct tree *t, bool plugged_in, int mv, int ma, int soc, int n, bool asks)
+{
+	struct rk817_charger g = gauge(t, soc * 1000, asks);
+
+	while (n--)
+		gauge_update(&g, plugged_in, mv * 1000, ma * 1000);
+	return (g.soc + 500) / 1000;
+}
+
+/* A usual 4.2 V cell at rest, in mV and percent: nearly none of the trees' tables is this one */
+static const int CELL[][2] = {
+	{ 4180, 100 }, { 4120, 95 }, { 4070, 90 }, { 3990, 80 }, { 3920, 70 }, { 3860, 60 }, { 3820, 50 },
+	{ 3790, 40 }, { 3765, 30 }, { 3735, 20 }, { 3690, 10 }, { 3600, 5 }, { 3400, 2 }, { 3000, 0 },
+};
+#define N_CELL ((int)(sizeof(CELL) / sizeof(CELL[0])))
+
+/* A cell's voltage at rest, in uV, at `soc` thousandths of a percent; `unit`
+ * the table's own, in uV */
+static int cell_at(const int (*t)[2], int n, int unit, int soc)
+{
+	int i, high, low;
+
+	for (i = 0; i + 1 < n; i++) {
+		high = t[i][1] * 1000;
+		low = t[i + 1][1] * 1000;
+		if (low <= soc)
+			return t[i + 1][0] * unit + (int)((s64)(t[i][0] - t[i + 1][0]) * unit * (soc - low) / (high - low));
+	}
+	return t[n - 1][0] * unit;
+}
+
+/* An empty battery whose level says `said`, `real` percent in it, put on a
+ * charger for `minutes` (the RK817's `own`, or the R36S's DC port), then
+ * played at `load` mA to its end */
+struct life {
+	int said, real, minutes, load, times, cut;
+	bool own;
+};
+
+/* Whether ZyperOS saves the game and powers off (BATT_EMPTY_PCT; the
+ * launcher's own voltage rule is the Pixel 2's alone) before the battery falls
+ * under the life's `cut` mV. `high`: the most the level said on the charger
+ * from the fourth update on. */
+static bool saved(const struct tree *t, const struct life *l, bool asks, int *high)
+{
+	struct rk817_charger g = gauge(t, l->said * 1000, asks);
+	int mah = 3000, soc = l->real * 1000, i;
+
+	for (i = 0; i < 20000; i++) {
+		bool cable = i < l->minutes * 60 / 8;
+		int ma = cable ? 1100 : -l->load, uv, in = ma * 2000 / 9 / mah;	/* 8 s of it, thousandths of a percent */
+
+		soc = soc + in < 0 ? 0 : soc + in;
+		g.soc = g.soc + in < 0 ? 0 : g.soc + in > 100000 ? 100000 : g.soc + in;
+		uv = sampled(cell_at(CELL, N_CELL, 1000, soc), ma * 1000, 130000 * l->times);
+		if (!cable && uv < l->cut * 1000)
+			return false;
+		gauge_update(&g, cable && l->own, uv, ma * 1000);
+		if (cable && i >= RK817_EMPTY_UPDATES && g.soc / 1000 > *high)
+			*high = g.soc / 1000;
+		if (!cable && (g.soc + 500) / 1000 <= ZYPEROS_BATT_EMPTY_PCT)
+			return true;
+	}
+	return false;
+}
+
+static const struct tree *tree(const char *name)
+{
+	int i;
+
+	for (i = 0; i < N_TREES; i++)
+		if (!strcmp(TREES[i].name, name))
+			return &TREES[i];
+	printf("FAIL no battery in a device tree %s\n", name);
+	exit(1);
+}
+
+static void ruled_out_starts(void)
+{
+	/* An R36S clone's starts as its logs have them (ZyperOS 1.1.2 and
+	 * 1.1.3-rc.1, 2026-12): the kernel's reading right after the start, and
+	 * the level it said. low, high: where 24 s of the same reading must
+	 * leave the level, in every tree. */
+	static const struct {
+		int mv, ma, said, low, high;
+	} r[] = {
+		/* Empty, on the charger */
+		{ 3417, 1027, 81, 0, 10 },
+		{ 3415, 1656, 80, 0, 10 },
+		/* Charged, and too low: no level is raised */
+		{ 4109, 682, 0, 0, 0 },
+		{ 3954, 184, 0, 0, 0 },
+		{ 4166, 684, 3, 3, 3 },
+		{ 3965, -44, 1, 1, 1 },
+		/* Right, or only doubted: left alone */
+		{ 3957, -185, 99, 99, 99 },
+		{ 3940, -183, 88, 88, 88 },
+		{ 3857, -288, 100, 100, 100 },
+		{ 3828, -225, 81, 81, 81 },
+		{ 3939, -170, 90, 90, 90 },
+		{ 3991, 63, 100, 100, 100 },
+		/* An R36S restarted on its charger */
+		{ 3962, 1434, 21, 21, 21 },
+		{ 4049, 1446, 8, 8, 8 },
+		{ 4100, 789, 73, 73, 73 },
+	};
+	int i, k, got;
+
+	for (k = 0; k < N_TREES; k++)
+		for (i = 0; i < (int)(sizeof r / sizeof r[0]); i++) {
+			got = gauge_after(&TREES[k], r[i].ma > 0, r[i].mv, r[i].ma, r[i].said, RK817_EMPTY_UPDATES, true);
+			CHECK(got >= r[i].low && got <= r[i].high,
+			      "%s: %d%% said, %d mV read at %d mA: %d to %d%% after 24 s (%d%%)", TREES[k].name,
+			      r[i].said, r[i].mv, r[i].ma, r[i].low, r[i].high, got);
+		}
+	got = gauge_after(tree("rk3326-gameconsole-eeclone"), true, r[0].mv, r[0].ma, r[0].said, RK817_EMPTY_UPDATES, false);
+	CHECK(got == r[0].said, "the empty end alone keeps such a start's %d%% on the charger (%d%%)", r[0].said, got);
+}
+
+static void ruled_out_right(void)
+{
+	/* Batteries whose counter is right, giving up to 1.2 A or taking up to
+	 * 2 A, not settled by 40 mV either way, in every tree: the usual cell,
+	 * from new to four times the device tree's resistance (worn, or cold),
+	 * and the one of the tree's own table, to the three times the rule
+	 * counts in, where it rests over the empty end's voltage (on a rough
+	 * table such as the R36S's, 30% rests at 3.48 V, which no cell does) */
+	int k, own, pct, times, ma, off, i, bad = 0, n = 0;
+
+	for (k = 0; k < N_TREES; k++)
+		for (own = 0; own < 2; own++)
+			for (pct = 0; pct <= 100; pct++)
+				for (times = 1; times <= 4; times++)
+					for (ma = -1200; ma <= 2000; ma += 100)
+						for (off = -40; off <= 40; off += 40) {
+							const struct tree *t = &TREES[k];
+							struct rk817_charger g = gauge(t, pct * 1000, true);
+							int uv = own ? cell_at(t->ocv, TREE_OCV, 1, pct * 1000) :
+								 cell_at(CELL, N_CELL, 1000, pct * 1000);
+
+							if (own && (times > 3 || uv < RK817_EMPTY_REST_UV))
+								continue;
+							uv = sampled(uv + off * 1000, ma * 1000, t->r_uohm * times);
+							if (ma > 0 && uv > 4350000)
+								uv = 4350000;
+							for (i = 0; i < RK817_EMPTY_UPDATES; i++)
+								bad += gauge_update(&g, ma > 0, uv, ma * 1000);
+							n++;
+						}
+	CHECK(!bad, "a level that is right is never ruled out, whatever the battery's resistance and load (%d of %d were)", bad, n);
+}
+
+static void ruled_out_any(void)
+{
+	/* Any level with any reading */
+	int k, mv, ma, said, i, n = 0, up = 0, off = 0;
+
+	for (k = 0; k < N_TREES; k++)
+		for (mv = 2800; mv <= 4400; mv += 10)
+			for (ma = -1200; ma <= 1800; ma += 100)
+				for (said = 0; said <= 100; said += 5) {
+					struct rk817_charger g = gauge(&TREES[k], said * 1000, true);
+					struct rk817_charger alone = gauge(&TREES[k], said * 1000, false);
+
+					for (i = 0; i < RK817_EMPTY_UPDATES; i++, n++) {
+						int was = g.soc;
+						bool ruled = gauge_update(&g, ma > 0, mv * 1000, ma * 1000);
+
+						gauge_update(&alone, ma > 0, mv * 1000, ma * 1000);
+						up += g.soc > was;
+						off += ma <= 0 && ruled && alone.soc == said * 1000 &&
+						       (g.soc + 500) / 1000 <= ZYPEROS_BATT_EMPTY_PCT;
+					}
+				}
+	CHECK(!up, "no level is ever raised (%d of %d updates)", up, n);
+	CHECK(!off, "off the charger only the empty end sets the power-off's level (%d of %d updates)", off, n);
+}
+
+/* Every game that the empty end alone saves is saved, in every tree, on both
+ * chargers and from every wrong level: in each group, and each game in it */
+static void ruled_out_saves(void)
+{
+	static const int saids[] = { 32, 45, 81 }, minutes[] = { 1, 2, 5, 10, 20 }, loads[] = { 100, 200, 300, 450 };
+	static const int cuts[] = { 3000, 3200, 3300 };
+	int groups = 0, fewer = 0, n = 0, lost = 0, all_before = 0, all_after = 0, high = 0, i, j;
+
+	for (i = 0; i < N_TREES * 2 * 3; i++) {
+		const struct tree *t = &TREES[i / 6];
+		int before = 0, after = 0;
+
+		for (j = 0; j < 4 * 5 * 4 * 2 * 3; j++) {
+			struct life l = {
+				.own = i / 3 % 2, .said = saids[i % 3], .real = j / 120, .minutes = minutes[j / 24 % 5],
+				.load = loads[j / 6 % 4], .times = 1 + j / 3 % 2, .cut = cuts[j % 3],
+			};
+			int none = 0;
+			bool was = saved(t, &l, false, &none), is = saved(t, &l, true, l.real || l.times > 1 ? &none : &high);
+
+			before += was;
+			after += is;
+			lost += was && !is;
+			n++;
+		}
+		groups++;
+		fewer += after < before;
+		all_before += before;
+		all_after += after;
+	}
+	CHECK(!fewer, "no group of a tree, a charger and a wrong level saves fewer games than the empty end alone (%d of %d do)", fewer, groups);
+	CHECK(!lost, "each game the empty end alone saves is saved (%d of %d lost)", lost, n);
+	CHECK(all_after > all_before, "and more are: %d of %d, %d before", all_after, n, all_before);
+	CHECK(high < 30, "an empty battery reads low on its charger from the fourth update on, for 20 minutes (%d%% at the most)", high);
+	printf("start-soc-check: an empty battery with a wrong high level, played to its end in %d trees: saved %d of %d, %d without the rule\n",
+	       N_TREES, all_after, n, all_before);
+}
+
+static void ruled_out(void)
+{
+	const struct tree *g350 = tree("rk3326-batlexp-g350-zyperos"), *r36s = tree("rk3326-gameconsole-r3xs");
+	struct rk817_charger g;
+	int i, k, full = sizeof(rk817_full_charges) / sizeof(rk817_full_charges[0]);
+
+	printf("start-soc-check: a level the voltage rules out (9-px2-rk817-wear7-ruled-out.patch)\n");
+	CHECK(N_TREES >= 29, "the battery of every RK3326 device tree is here (%d)", N_TREES);
+	CHECK(R36S_ASKS && CLONE_ASKS && G350_ASKS && !PX2_ASKS,
+	      "the R36S's, the clones' and the G350's trees ask for it (zyperos,level-ruled-out: %d, %d, %d), the Pixel 2's does not (%d)",
+	      R36S_ASKS, CLONE_ASKS, G350_ASKS, PX2_ASKS);
+	CHECK(RK817_RULED_OUT_SOC - RK817_RULED_OUT_MOST_SOC >= RK817_EMPTY_GAP_SOC,
+	      "what a level is lowered to (%d at most) is well under what it is lowered from (%d)",
+	      RK817_RULED_OUT_MOST_SOC, RK817_RULED_OUT_SOC);
+	ruled_out_starts();
+	CHECK(gauge_after(g350, true, 3400, 900, 60, RK817_EMPTY_UPDATES - 1, true) == 60 &&
+	      gauge_after(g350, true, 3400, 900, 60, RK817_EMPTY_UPDATES, true) == 0,
+	      "an empty G350 on its charger at 60%%: not on the first two updates, the voltage's 0%% on the third");
+	CHECK(gauge_after(r36s, true, 3490, 100, 81, RK817_EMPTY_UPDATES, true) == 10,
+	      "an empty battery whose rough table gives %d%%: 10%% at most",
+	      r36s_ocv2cap(rk817_rest_uv(3490000, 100000, R36S_R_UOHM)));
+	g = gauge(g350, 60000, true);
+	for (i = 0; i < 30; i++)
+		gauge_update(&g, true, i % 3 == 2 ? 3700000 : 3400000, 900000);
+	CHECK(g.soc == 60000, "a run broken by one reading that allows the level starts again (%d)", g.soc);
+	g = gauge(g350, 8000, true);
+	for (i = 0; i < 20; i++)
+		gauge_update(&g, false, 3400000, -100000);
+	CHECK(g.soc == 8000, "with no level ruled out before, one near the voltage's does not follow it (%d)", g.soc);
+
+	/* The mark, from a level ruled out to the next full charge */
+	g = gauge(g350, 81000, true);
+	g.nv_flags = 5 << RK817_NV_LEARNS_SHIFT;
+	for (i = 0; i < RK817_EMPTY_UPDATES; i++)
+		gauge_update(&g, true, 3400000, 900000);
+	CHECK(g.nv_flags == (RK817_NV_RULED_OUT | 5 << RK817_NV_LEARNS_SHIFT) && g.recorded == g.nv_flags,
+	      "a level ruled out is marked, its battery's 5 measures kept, and recorded (0x%02x, 0x%02x)", g.nv_flags, g.recorded);
+	rk817_start_flags(&g, RK817_START_VOLTAGE, false);
+	rk817_start_flags(&g, RK817_START_COUNTER, false);
+	CHECK(g.nv_flags == (RK817_NV_RULED_OUT | 5 << RK817_NV_LEARNS_SHIFT),
+	      "and starts keep both (0x%02x)", g.nv_flags);
+	g.soc = 8000;
+	for (i = 0; i < RK817_EMPTY_UPDATES - 1; i++)
+		gauge_update(&g, false, 3300000, -100000);
+	CHECK(g.soc == 8000, "off the cable the level does not follow the voltage on the first two updates (%d)", g.soc);
+	gauge_update(&g, false, 3300000, -100000);
+	CHECK(g.soc < 8000, "it does on the third (%d)", g.soc);
+	g.soc = 8000;
+	for (i = 0; i < RK817_EMPTY_UPDATES * 2; i++)
+		gauge_update(&g, true, 3300000, 100000);
+	CHECK(g.soc == 8000, "never on the charger (%d)", g.soc);
+	for (i = 0; i < RK817_EMPTY_UPDATES * 2 - 1; i++)
+		gauge_update(&g, false, i == RK817_EMPTY_UPDATES - 1 ? 2600000 : 3300000, -100000);
+	CHECK(g.soc == 8000, "and after it, or a reading that is none (2.6 V), three updates are counted again (%d)", g.soc);
+	CHECK(full == 2, "a full charge ends in two places, the RK817's charger and another one (%d)", full);
+	for (k = 0; k < full; k++) {
+		g.nv_flags = RK817_NV_RULED_OUT | 5 << RK817_NV_LEARNS_SHIFT;
+		rk817_full_charges[k](&g);
+		CHECK(g.nv_flags == (RK817_NV_FULL | 5 << RK817_NV_LEARNS_SHIFT),
+		      "a full charge takes the mark away and keeps the measures (0x%02x)", g.nv_flags);
+	}
+	ruled_out_right();
+	ruled_out_any();
+	ruled_out_saves();
 }
 
 int main(void)
@@ -774,6 +1133,8 @@ int main(void)
 	CHECK(!rk817_charged_while_off(100000, -1), "no level kept: nothing to compare");
 	CHECK(!rk817_charged_while_off(95000, 100000) && !rk817_charged_while_off(97000, 100000),
 	      "a Pixel 2 charged full rests under the level kept: no charge while off");
+
+	ruled_out();
 
 	printf("start-soc-check: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;

@@ -37,6 +37,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = 'zyperos-p8fx-gl'
 # Well inside the 2 s the group's TERM waits, and far over the device's

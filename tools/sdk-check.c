@@ -6643,6 +6643,133 @@ static void keyboard_lines(const char *facts_dir, const char *scratch)
 	unsetenv("ZY_THEME");
 }
 
+/* The bottom sheet (zy_sheet_draw): the launcher's own (src/ds/bottom_menu.h,
+ * make check-bottom-menu), from the same tokens, with its scroll bar */
+static void bottom_sheet(const char *facts_dir, const char *scratch)
+{
+	static const struct { const char *facts, *what; } SCREEN[] = {
+		{ "pixel2.txt", "4:3" }, { "smartpro.txt", "16:9" }, { "r36splus.txt", "1:1" },
+	};
+	static const zy_sheet_row ROW[] = { { .word = "Size" }, { .word = "Typeface", .value = "Lexend" }, { .word = "Line Space", .value = "Normal" },
+		{ .word = "Margins", .value = "Normal" }, { .word = "Text Edges", .value = "Left" }, { .word = "Page", .value = "Dark" },
+		{ .word = "Page Foot", .value = "Progress" } };
+	const int rows_h = ZY_BOTTOM_ROWS * ZY_BOTTOM_ROW;
+	const int head = ZY_BOTTOM_TOP + ZY_BOTTOM_TITLE + ZY_BOTTOM_ROWS_AT, high = head + rows_h + ZY_BOTTOM_FOOT;
+	zy_sheet s = { .title = "Text", .rows = ROW, .n = 7 };
+	char bmp[700], err[700];
+	int i, k, ok = 0, bars = 0, x, y, w, h, was, rose;
+	zy_event ev;
+	zy_app *app;
+
+	printf("the bottom sheet\n");
+	for (i = 0; i < 3; i++) {
+		int px, pw, py, row_y, mid, bar;
+
+		if (!(app = open_scripted(facts_dir, SCREEN[i].facts, scratch, "2 shot sheet-0\n4 shot sheet-6\n6 shot sheet-six\n600 quit\n"))) continue;
+		px = ZY_BOTTOM_SIDE;
+		pw = zy_screen_of(app)->units_w - 2 * ZY_BOTTOM_SIDE;
+		py = 768 - high;
+		row_y = py + head;
+		mid = px + pw / 2;
+		bar = px + pw - ZY_BOTTOM_BAR_IN - ZY_BAR;
+		for (k = 1; k <= 7; k++) {
+			while (zy_poll(app, &ev))
+				;
+			s.n = k > 4 ? 6 : 7;
+			s.cursor = k > 2 && k <= 4 ? 6 : 0;
+			s.top = k > 4 ? 0 : s.top;
+			clear(app);
+			s.top = zy_sheet_draw(app, &s);
+			zy_present(app);
+		}
+		/* At rest: the panel from the launcher's side to its other, its
+		 * foot the screen's, the fill on the cursor's row alone */
+		path_in(bmp, sizeof bmp, scratch, "sheet-0.bmp");
+		if (surface_at(app, bmp, px + 8, 768 - 4) && surface_at(app, bmp, px + pw - 5, 768 - 4) && !surface_at(app, bmp, px - 4, 700) &&
+		    surface_at(app, bmp, mid, py + 8) && !surface_at(app, bmp, mid, py - 4) &&
+		    in_box(app, bmp, px + ZY_BOTTOM_FILL_IN, row_y, pw - 2 * ZY_BOTTOM_FILL_IN, ZY_BOTTOM_ROW, ZY_LIGHT_ACCENT) > 1000 &&
+		    in_box(app, bmp, px, row_y + ZY_BOTTOM_ROW + 2, pw, rows_h - ZY_BOTTOM_ROW - 2, ZY_LIGHT_ACCENT) == 0)
+			ok++;
+		/* Seven rows, six in sight: the bar's thumb six sevenths long, at
+		 * the top with the cursor on the first row and at the foot with it
+		 * on the last, a mark on the side with more; six rows, neither */
+		k = in_box(app, bmp, bar + 3, row_y + 8, 3, rows_h * 6 / 7 - 16, ZY_LIGHT_TEXT_DIM) > 0 &&
+		    in_box(app, bmp, bar, row_y + rows_h * 6 / 7 + 4, ZY_BAR, rows_h / 7 - 4, ZY_LIGHT_TEXT_DIM) == 0 &&
+		    in_box(app, bmp, bar + 3, row_y + rows_h * 6 / 7 + 8, 3, rows_h / 7 - 16, ZY_LIGHT_TRACK) > 0 &&
+		    in_box(app, bmp, mid - 12, row_y + rows_h + ZY_BOTTOM_MORE_DOWN, ZY_MORE_W, ZY_MORE_H, ZY_LIGHT_TEXT_DIM) > 0;
+		path_in(bmp, sizeof bmp, scratch, "sheet-6.bmp");
+		k = k && in_box(app, bmp, bar, row_y, ZY_BAR, rows_h / 7 - 4, ZY_LIGHT_TEXT_DIM) == 0 &&
+		    in_box(app, bmp, bar + 3, row_y + rows_h / 7 + 8, 3, rows_h * 6 / 7 - 16, ZY_LIGHT_TEXT_DIM) > 0 &&
+		    in_box(app, bmp, px + ZY_BOTTOM_FILL_IN, row_y + 5 * ZY_BOTTOM_ROW, pw - 2 * ZY_BOTTOM_FILL_IN, ZY_BOTTOM_ROW, ZY_LIGHT_ACCENT) > 1000 &&
+		    in_box(app, bmp, mid - 12, row_y + rows_h + ZY_BOTTOM_MORE_DOWN, ZY_MORE_W, ZY_MORE_H, ZY_LIGHT_TEXT_DIM) == 0;
+		path_in(bmp, sizeof bmp, scratch, "sheet-six.bmp");
+		k = k && in_box(app, bmp, bar, row_y, ZY_BAR, rows_h, ZY_LIGHT_TEXT_DIM) == 0 && in_box(app, bmp, bar, row_y, ZY_BAR, rows_h, ZY_LIGHT_TRACK) == 0;
+		bars += k;
+		zy_close(app);
+	}
+	OK(ok == 3, "on a 4:3, a 16:9 and a 1:1 screen the panel is the launcher's: %d units from both sides, its foot the screen's, %d high for "
+	            "six rows, the fill on the cursor's row alone (%d of 3)", ZY_BOTTOM_SIDE, high, ok);
+	OK(bars == 3, "a seventh row: the bar at the panel's right side, its thumb six sevenths of it, at the top and then at the foot, and the "
+	              "mark on the side with more; six rows have neither (%d of 3)", bars);
+
+	if (!(app = open_scripted(facts_dir, "pixel2.txt", scratch, "600 quit\n"))) { OK(false, "zy_open: %s", zy_error()); return; }
+	s = (zy_sheet){ .title = "Text", .rows = ROW, .n = 7 };
+	was = zy_sheet_draw(app, &s);
+	for (s.top = was, k = 0; k < 6; k++) {
+		s.cursor = k;
+		if ((s.top = zy_sheet_draw(app, &s)) != 0) break;
+	}
+	s.cursor = 6;
+	was = s.top = zy_sheet_draw(app, &s);
+	s.cursor = 1;
+	OK(k == 6 && was == 1 && zy_sheet_draw(app, &s) == 1 && (s.cursor = 0, zy_sheet_draw(app, &s)) == 0,
+	   "the window holds still until the cursor leaves it, and then goes a row");
+	s.top = 1;
+	s.cursor = 3;
+	OK(zy_sheet_row_box(app, &s, 3, &x, &y, &w, &h) && x == ZY_BOTTOM_SIDE + ZY_BOTTOM_PAD && w == 1024 - 2 * x &&
+	   y == 768 - high + head + 2 * ZY_BOTTOM_ROW && h == ZY_BOTTOM_ROW && !zy_sheet_row_box(app, &s, 0, &x, &y, &w, &h) &&
+	   zy_sheet_row_box(app, &s, 6, NULL, NULL, NULL, NULL), "a row in sight has its place, for a value the app draws, and one out of sight none");
+	/* One reading of the clock for a frame's two calls: the row's place is
+	 * the sheet's as it was drawn, whatever the time is by then */
+	zy_present(app);
+	s.at = zy_time(app);
+	s.now = s.at + ZY_MS_MOVE / 3;
+	zy_sheet_row_box(app, &s, 1, NULL, &was, NULL, NULL);
+	for (k = 0; k < 4; k++) zy_present(app);
+	zy_sheet_row_box(app, &s, 1, NULL, &y, NULL, NULL);
+	OK(y == was && y > 768 - high + head && y < 768 - high + head + ZY_BOTTOM_RISE,
+	   "a sheet told the frame's time stands where that time has it, though the clock has gone on (%d and %d)", was, y);
+	s.now = 0;
+	/* It rises to its place, and says it moves for that long alone */
+	s.at = zy_time(app);
+	rose = 1;
+	was = 768 - high + ZY_BOTTOM_RISE + 1000;
+	for (k = 0; k < FRAMES_OF(ZY_MS_MOVE) + 4; k++) {
+		const unsigned since = zy_time(app) - s.at;
+
+		zy_sheet_row_box(app, &s, 1, NULL, &y, NULL, NULL);
+		if (k == 0 && y != 768 - high + head + ZY_BOTTOM_RISE) rose = 0;
+		if (y > was || y < 768 - high + head) rose = 0;
+		was = y;
+		zy_sheet_draw(app, &s);
+		zy_present(app);
+		if (zy_sliding(app) != (since < ZY_MS_MOVE)) rose = 0;
+		while (zy_poll(app, &ev))
+			;
+	}
+	OK(rose && was == 768 - high + head, "it opens %d units under its place, only rises, and is there after %d ms; zy_sliding is true for that long",
+	   ZY_BOTTOM_RISE, ZY_MS_MOVE);
+	path_in(err, sizeof err, scratch, "sheet.err");
+	quiet_start(err);
+	s = (zy_sheet){ .title = "Text" };
+	k = zy_sheet_draw(app, &s) == -1 && zy_sheet_draw(app, NULL) == -1 && zy_sheet_draw(NULL, &s) == -1;
+	s = (zy_sheet){ .title = "Text", .rows = ROW, .n = 7, .cursor = 7 };
+	k = k && zy_sheet_draw(app, &s) == -1 && strstr(zy_error(), "zy_sheet_draw") != NULL;
+	quiet_end(err);
+	OK(k, "no rows, no sheet, no app or a cursor on no row: nothing drawn, -1, and why (%s)", zy_error());
+	zy_close(app);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc != 10) {
@@ -6720,6 +6847,7 @@ int main(int argc, char **argv)
 	art(argv[1], argv[2], argv[8]);
 	details_menu(argv[1], argv[2]);
 	details_rows_and_note(argv[1], argv[2]);
+	bottom_sheet(argv[1], argv[2]);
 	if (fails) printf("sdk: %d failed\n", fails);
 	return fails ? 1 : 0;
 }

@@ -41,22 +41,27 @@ extern const int XS_MARKS[2][3];
 const char *const *xs_words(int which);
 /* Download logs' pack (src/logpack.h), as File Transfer makes it: written
  * to /tmp, its path and its file's name into `path` and `name`; false where
- * it could not be made. Developer Tools' Logs page saves the same pack. */
+ * it could not be made. Developer Tools' Logs page saves the same pack. The
+ * one Report a Bug saved on the card is in it (src/reportcard.h) until that is
+ * with the Board; where it does not fit, the file's name says so. */
 bool xfer_logs_pack(char *path, size_t pn, char *name, size_t nn);
 /* The same pack in two halves, for a pack made on a thread of its own
  * (MENU > Help > Report a Bug): what goes in, gathered on the screens'
  * thread (the names to hide, about.txt, the kernel's and the system's
  * logs: the launcher's state); then the pack written to `out` from it, on
  * any thread, tar as long as it takes; then freed. The pack's file name is
- * xfer_logs_name's. */
+ * xfer_logs_name's, once it is made. `with_saved`: the pack Report a Bug saved
+ * on the card goes in too, if there is one; xfer_logs_has_saved, once made,
+ * whether it did. */
 typedef struct xfer_logs_kit xfer_logs_kit;
-xfer_logs_kit *xfer_logs_gather(void);
+xfer_logs_kit *xfer_logs_gather(bool with_saved);
+bool xfer_logs_has_saved(const xfer_logs_kit *k);
 const char *xfer_logs_name(const xfer_logs_kit *k);
 bool xfer_logs_build(xfer_logs_kit *k, const char *out);
 void xfer_logs_free(xfer_logs_kit *k);
 void hare_head(char *out, size_t n, int room, bool cable, const char *name, const char *addr,
                const char *pin);
-void xs_way_set(bool cable, bool phone, const char *name, const char *addr, const char *away, const char *pin);
+void xs_way_set(bool cable, bool phone, bool there, const char *name, const char *addr, const char *away, const char *pin);
 /* The way in's rows; `cable_note`, a line under the Cable row while it
  * waits (the port's cable_hint, usbport.h), NULL for none */
 int xs_way_rows(menu_row *out, const link_steps *s, bool cable, const char *cable_note,
@@ -73,8 +78,7 @@ int xs_step_rows(app *a, menu_row *out, char lines[3][LB_LINE], char *hint, size
                  const link_steps *s, int h, bool cable, const char *legend);
 void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
                mm_pose pose);
-void hot_preview(app *a, const char *ssid, const char *pass,
-                 const char *phones, const char *now);
+void hot_preview(app *a, const char *ssid, const char *pass, int joined, const char *now);
 void xs_move_set(const xs_flow flow[2], long long got, long long of);
 int xs_page_rows(menu_row *out, const char *who, const char *ssh, const char *now, str_id word);
 void move_page(app *a, const char *heading, const menu_row *rows, int n, mm_pose pose);

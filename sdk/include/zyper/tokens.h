@@ -135,6 +135,24 @@
 #define ZY_CONFIRM_GLYPH           40    /* B's glyph in the answer B gives */
 #define ZY_CONFIRM_GLYPH_GAP       14    /* between that glyph and the answer's word */
 #define ZY_CONFIRM_PRESS           94    /* a pressed answer's slab, percent of its size */
+#define ZY_BOTTOM_SIDE             64    /* the bottom menu's panel from the screen's sides, as a shelf's row */
+#define ZY_BOTTOM_PAD              40    /* ...its title, its lines, its rule and its rows' words from the panel's sides */
+#define ZY_BOTTOM_TOP              26    /* ...its title's line from the panel's top */
+#define ZY_BOTTOM_TITLE            46    /* ...the title's line */
+#define ZY_BOTTOM_TITLE_SIZE       37    /* ...its size, semibold */
+#define ZY_BOTTOM_LINE             38    /* ...a line under it, in meta */
+#define ZY_BOTTOM_RULE_AT          12    /* ...the rule, under the last of them */
+#define ZY_BOTTOM_ROWS_AT          26    /* ...the first row, under the last of them */
+#define ZY_BOTTOM_ROW              60    /* ...a row */
+#define ZY_BOTTOM_ROW_SIZE         37    /* ...its words' size */
+#define ZY_BOTTOM_FILL_IN          26    /* ...the focus fill from the panel's sides */
+#define ZY_BOTTOM_FOOT             18    /* ...the room under the last row */
+#define ZY_BOTTOM_ROWS             6     /* ...the most rows in sight */
+#define ZY_BOTTOM_MORE_UP          1     /* ...the more mark's top under the rule */
+#define ZY_BOTTOM_MORE_DOWN        3     /* ...and the other's under the last row */
+#define ZY_BOTTOM_VALUE_GAP        24    /* ...between a row's words and its value, at the least */
+#define ZY_BOTTOM_BAR_IN           9     /* ...an app's scroll bar (as wide as the rail) from the panel's right side, clear of the fill */
+#define ZY_BOTTOM_RISE             90    /* ...how far under its place it starts as it opens */
 #define ZY_MORE_W                  24    /* the more-above or more-below triangle's width */
 #define ZY_MORE_H                  12    /* its height */
 

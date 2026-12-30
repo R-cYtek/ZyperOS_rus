@@ -355,6 +355,12 @@ bool     p2_joining(void);
 const char *p2_pin(void);
 /* The guests as last read, bit k for player k+2 */
 unsigned p2_guests(void);
+/* Goes up each time player 2 joins: a friend's phone or handheld, also one
+ * back after it was said to have left, or a USB controller taken as player 2
+ * or plugged in while it is. A link back within the grace is no join. Compare
+ * across the page's own input and tick only: a guest already playing never
+ * closes a reopened menu. */
+unsigned p2_joins(void);
 /* How many play at once, the handheld's player too: 2 on the NES; 0 off */
 int      p2_players(void);
 /* The page's address on the link it is on, the same for every player:

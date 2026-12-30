@@ -46,6 +46,14 @@
 };
 
 /*
+ * A battery level that the battery's voltage rules out is set right, as on
+ * the genuine boards (rk3326-gameconsole-r36s-zyperos.dts).
+ */
+&rk817_charger {
+	zyperos,level-ruled-out;
+};
+
+/*
  * No eMMC: disabled in all six stock trees. The V12 clones boot from the SD
  * card, as the genuine R36S does. The K36's and the R36 Ultra's stock trees
  * turn theirs on, and both start ZyperOS from the card with it off (a K36

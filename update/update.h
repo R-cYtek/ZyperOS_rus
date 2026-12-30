@@ -145,6 +145,7 @@ void up_status_write(up_status *s);
 
 /* The two system slots (update/slots.c, docs/updates.md layer 2) */
 typedef struct { char slot[4], trial[8], try_[8], fell[4], a[32], b[32]; } up_bootstate;
+int up_slots_probe(void);              /* 1 slots, 0 single root, -1 could not tell */
 bool up_slots_init(void);              /* true on a card with slots, booted by them */
 char up_slot_running(void);            /* 'a' or 'b'; 0 when not booted by slots */
 char up_slot_other(void);
@@ -152,6 +153,7 @@ bool up_slot_trial(void);              /* this start is a trial (zyperos.trial=1
 bool up_slot_once(void);               /* this slot for one time (zyperos.once=1) */
 const char *up_slot_part(char slot);   /* its root partition */
 bool up_slot_size(char slot, uint64_t *out);  /* how many bytes it holds */
+const char *up_boot_try_open(char *err, size_t errn);  /* channel save: require the lock now */
 const char *up_boot_open(char *err, size_t errn);  /* the boot partition, mounted */
 bool up_boot_fast_lz4(void);            /* U-Boot unpacks an LZ4 kernel at speed */
 void up_boot_close(void);

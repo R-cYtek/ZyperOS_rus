@@ -13,8 +13,9 @@
  * - MENU held is held, and opens nothing until it is let go; a button
  *   pressed under it is MENU's chord when the launcher takes it (src/
  *   menukeys.h), its press and its let-go the chord's alone, and MENU then
- *   opens nothing; the volume keys under it are brightness where the
- *   profile says so (DEV_BRIGHT_MENU_VOL);
+ *   opens nothing; so is one that went down just before MENU and is held yet
+ *   (IE_TOGETHER_MS), as two fingers land in either order; the volume keys
+ *   under it are brightness where the profile says so (DEV_BRIGHT_MENU_VOL);
  * - L2 and R2 as taps let go where the profile says so (lr2_taps), both
  *   together the battery's lights (battery_chord);
  * - a stick's four directions as buttons, at stickpad's lines past its dead
@@ -44,6 +45,14 @@
  * pad or a keyboard), and a pad or a keyboard plugged in (src/outpad.h) */
 enum { IE_SRC_PAD, IE_SRC_KEYS, IE_SRC_STICK_L, IE_SRC_STICK_R, IE_SRC_AS, IE_SRC_OUT };
 
+/* A button down for less than this as MENU comes is one press with it: two
+ * fingers meant together land within about a tenth of a second. Longer, and
+ * it was pressed for what it does, MENU then for its menu: a page turned with
+ * L1 and MENU after it must not take a screenshot. A pad that is read in
+ * turns (the Brick's, every 10 ms) says two buttons of one turn in the order
+ * of its table, L1 before MENU, however they were pressed. */
+#define IE_TOGETHER_MS 150
+
 /* What the engine says, as it goes */
 typedef struct {
 	void *ctx;
@@ -52,6 +61,8 @@ typedef struct {
 	/* MENU held or let go, no press: its press is `press`, as it is let go */
 	void (*hold)(void *ctx, in_button b, bool down);
 	void (*press)(void *ctx, in_button b);
+	/* A press `set` said in this same poll was MENU's chord: it was none */
+	void (*unpress)(void *ctx, in_button b);
 	/* What the hand holds, whatever the button does with it */
 	void (*hand)(void *ctx, in_button b, bool down);
 } ie_sink;
@@ -72,6 +83,8 @@ typedef struct {
 	in_button vol_as[2];            /* what VOL+ and VOL- went down as */
 	bool      taken[IN_COUNT];      /* gone down as MENU's chord */
 	in_button due;                  /* the chord to carry out, once */
+	uint32_t  down_at[IN_COUNT];    /* when each went down, on ie_tick's clock */
+	bool      fresh[IN_COUNT];      /* pressed in this poll, read by nobody yet */
 	bool      lr2[2], lr2_chorded;  /* L2 and R2 held, as taps */
 	bool      tap[IN_COUNT];        /* down for this poll alone */
 	struct { int value, min, max, flat; bool known; } axis[DEV_STICKS][2];

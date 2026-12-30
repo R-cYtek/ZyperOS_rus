@@ -13,7 +13,6 @@
 #include <stddef.h>
 
 #include "app.h"
-#include "codepage.h"   /* need_steps_draw, for whoever includes this */
 
 /* Once at the start, after the library and the profile */
 void mesh_start(void);

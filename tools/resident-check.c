@@ -80,8 +80,12 @@ bool plat_display_changed(void) { return false; }
 bool plat_power_by_music(void) { return false; }
 int  plat_brightness_get(void) { return -1; }
 void plat_brightness_set(int level) { (void)level; }
-int  plat_coreopt_count(const char *tag) { (void)tag; return 0; }
-const char *plat_coreopt(const char *tag, int i) { (void)tag; (void)i; return NULL; }
+int  plat_coreopt_count(const char *tag) { return !strcmp(tag, "N64"); }
+const char *plat_coreopt(const char *tag, int i)
+{
+	(void)tag; (void)i;
+	return "parallel-n64-framerate=fullspeed";
+}
 void plat_coreopts_invalidate(void) {}
 bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 /* The FN switch (src/fnswitch.h): none here */
@@ -487,6 +491,7 @@ static void option_line(const char *line, void *ctx)
 /* What the fake below says to a STEP line (a check's own, no command of
  * Diatom's): nothing, unless a check sets it before the fork */
 static const char *refusing_later = "";
+static const char *want_rate;
 /* It dies right after its answer to a RUN, as a crash does (_exit) */
 static bool refusing_dies;
 /* Its READY: a Diatom from before SHOWN, unless a check says otherwise */
@@ -497,6 +502,8 @@ static const char *refusing_ready = "READY\tproto=14\tstate=idle\n";
  * any other line with nothing */
 static void fake_refusing(int listener, const char *error)
 {
+	bool pak = false;
+	const char *rate = "";
 	char buf[1024];
 	size_t used = 0;
 	int c = accept(listener, NULL, NULL);
@@ -512,7 +519,14 @@ static void fake_refusing(int listener, const char *error)
 		while ((nl = memchr(buf, '\n', used))) {
 			size_t len = (size_t)(nl - buf) + 1;
 
+			if (want_rate && !strncmp(buf, "SETOPT\t", 7)) {
+				*nl = 0;
+				if (!strcmp(buf, "SETOPT\tkey=parallel-n64-pak1\tvalue=memory")) pak = true;
+				if (!strcmp(buf, "SETOPT\tkey=parallel-n64-framerate\tvalue=original")) rate = "original";
+				if (!strcmp(buf, "SETOPT\tkey=parallel-n64-framerate\tvalue=fullspeed")) rate = "fullspeed";
+			}
 			if (!strncmp(buf, "RUN\t", 4)) {
+				if (want_rate && (!pak || strcmp(rate, want_rate))) _exit(1);
 				if (write(c, error, strlen(error)) != (ssize_t)strlen(error)) _exit(1);
 				if (refusing_dies) _exit(0);
 			} else if (!strncmp(buf, "STEP\n", 5)) {
@@ -578,6 +592,16 @@ static int refused_by(const char *error, plat_start_error *e, bool *got, int mod
 	run.tag = "SNES";
 	run.core = "/mnt/SDCARD/ZyperOS/cores/bsnes_libretro.so";
 	run.rom = "/mnt/SDCARD/Roms/SNES/Game.sfc";
+	if (want_rate) {
+		run.tag = "N64";
+		run.core = "/tmp/parallel_n64_libretro.so";
+		run.rom = "/tmp/test.z64";
+		if (!strcmp(want_rate, "original")) {
+			run.option_key = "parallel-n64-framerate";
+			run.option_value = "original";
+		}
+		plat_resident_opt("parallel-n64-pak1", "memory");
+	}
 	if (!plat_resident_send(&run)) { printf("FAIL: the game was not sent\n"); failures++; r = -1; }
 	else {
 		if (mode >= 3) {
@@ -1071,6 +1095,18 @@ int main(int argc, char **argv)
 		r = way_out(true, true, 0);
 		CHECK(r == RES_DEAD && way_at == 'w' && way_passes >= 30 && way_passes <= 31,
 		      "and one that says it writes and never ends is ended after 30 s");
+	}
+
+	{
+		plat_start_error e;
+		bool got;
+		want_rate = "original";
+		CHECK(refused_by("RUNNING\nEXIT\treason=user\n", &e, &got, 0) == RES_EXIT,
+		      "N64: game timing wins and the Controller Pak arrives before RUN");
+		want_rate = "fullspeed";
+		CHECK(refused_by("RUNNING\nEXIT\treason=user\n", &e, &got, 0) == RES_EXIT,
+		      "N64: next game keeps the shelf timing and its Pak");
+		want_rate = NULL;
 	}
 
 	/* A core that would not load: Diatom's ERROR before RUNNING says why, and

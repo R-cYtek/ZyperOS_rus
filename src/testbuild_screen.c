@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MENU > Help > Test This Build. See testbuild_screen.h; the panel is
- * src/reportpanel.c's, the link src/reportlink.c's, the logs
+/* MENU > Help > Test This Build. See testbuild_screen.h; the page is
+ * src/codepage.c's, the link src/reportlink.c's, the logs
  * src/reportsend.c's: Report a Bug's own. */
 #include "testbuild_screen.h"
 
 #include "aout_route.h"
-#include "config.h"      /* CFG_NO_COLOR */
+#include "codepage.h"
 #include "confirmq.h"
 #include "db.h"
 #include "keyhints.h"
@@ -14,8 +14,8 @@
 #include "platform.h"
 #include "posename.h"
 #include "reportlink.h"
-#include "reportpanel.h"
 #include "reportsend.h"
+#include "shots.h"
 #include "ui.h"
 #include "uisound.h"
 #include "xfer_screen.h" /* g_logs_app: about.txt's shelves */
@@ -33,8 +33,6 @@
  * without logs) */
 #define TB_ASKED_KEY "testbuild.asked"
 #define TB_LAST_KEY  "testbuild.last"
-/* What a logs ticket looks like in the link, for the tile's size */
-#define TB_TICKET_SHAPE "abcdefghjk"
 /* A shot's send, part way */
 #define TB_SHOT_PERCENT 42
 
@@ -83,8 +81,8 @@ static struct {
 	rs_stage err;         /* the last send's refusal, said on step 3 until A */
 	bool     sending;     /* I'm Done's send under way */
 	char     board[64];   /* zyperos.board= of the kernel's line, "" none */
-	char     link[320], most[320];
-	char     status[96], percent[8];
+	char     link[320];
+	char     status[96];
 } g_tb;
 
 static void tb_load(void)
@@ -135,9 +133,6 @@ static void tb_link(void)
 
 	if (report_link(report_board_base(), &rf, g_tb.link, sizeof g_tb.link) < 0)
 		snprintf(g_tb.link, sizeof g_tb.link, "%s", report_board_base());
-	rf.ticket = TB_TICKET_SHAPE;
-	if (report_link(report_board_base(), &rf, g_tb.most, sizeof g_tb.most) < 0)
-		snprintf(g_tb.most, sizeof g_tb.most, "%s", g_tb.link);
 }
 
 /* ---- the logs ------------------------------------------------------------ */
@@ -166,7 +161,7 @@ static void tb_send(void)
 {
 	g_tb.err = RS_NONE;
 	g_tb.sending = true;
-	reportsend_start();
+	reportsend_start(false);
 	if (reportsend_stage() == RS_FAILED) {
 		g_tb.err = RS_FAILED;
 		g_tb.sending = false;
@@ -209,11 +204,6 @@ static void tb_done(app *a)
 
 /* ---- the screen ---------------------------------------------------------- */
 
-/* The panel's rows: the code's text and the longest it becomes, the name and
- * the legend, the three steps (the one lit `live`), the status line's kind
- * and words, the bar's percent and whether the code is faded */
-enum { TR_QR, TR_HEAD, TR_STEP, TR_STATUS = TR_STEP + REPORT_STEPS, TR_BAR, TR_ROWS };
-
 static const char *tb_legend(void)
 {
 	static char packed[256];
@@ -226,94 +216,43 @@ static const char *tb_legend(void)
 	return packed;
 }
 
-static int tb_rows(menu_row *rows)
+/* The page (src/codepage.h): under the title how the logs go, or with nothing
+ * to say of them the build, and beside the code the three steps. The code is
+ * anybody's until the logs' ticket is in it. */
+static codepage tb_page(void)
 {
 	/* The Last Step from I'm Done's yes, the logs still going under it (the
-	 * code faded until it has their ticket); after a send the Board did not
-	 * take, step 3 lit again, with why */
+	 * code faded until it has their ticket, a bar at its foot); after a send
+	 * the Board did not take, step 3 lit again, with why */
 	const bool last = g_tb.step == TB_LAST || g_tb.sending, again = !last && g_tb.err != RS_NONE;
-	const char *status = NULL, *kind = "";
-	int i;
+	codepage p = { .title = T(last ? S_REPORT_TEST_LAST : S_REPORT_TEST_ROW), .sub = tb_version(), .legend = tb_legend(),
+	               .qr = g_tb.link, .open = !g_tb.ticket[0], .step_now = last || again ? 3 : 1 };
 
 	if (g_tb.sending) {
-		snprintf(g_tb.status, sizeof g_tb.status, T(S_REPORT_TEST_SENDING), reportsend_percent());
-		status = g_tb.status;
-		kind = "sending";
+		p.dim = true;
+		p.percent = reportsend_percent();
+		snprintf(g_tb.status, sizeof g_tb.status, T(S_REPORT_TEST_SENDING), p.percent);
+		p.sub = g_tb.status;
+		p.state = CODEPAGE_WAITS;
 	} else if (last && g_tb.ticket[0]) {
-		status = T(S_REPORT_SENT);
-		kind = "sent";
-	} else if (!last && g_tb.err == RS_LIMIT) {
-		status = T(S_REPORT_LIMIT);
-		kind = "limit";
-	} else if (!last && g_tb.err == RS_FAILED) {
-		status = T(S_REPORT_NOT_SENT);
-		kind = "failed";
+		p.sub = T(S_REPORT_SENT);
+		p.state = CODEPAGE_HERE;
+	} else if (again && (g_tb.err == RS_LIMIT || g_tb.err == RS_FAILED)) {
+		p.sub = T(g_tb.err == RS_LIMIT ? S_REPORT_LIMIT : S_REPORT_NOT_SENT);
+		p.state = CODEPAGE_WARN;
 	}
-	snprintf(g_tb.percent, sizeof g_tb.percent, "%d", g_tb.sending ? reportsend_percent() : 0);
-	rows[TR_QR] = (menu_row){ g_tb.link, g_tb.most, !g_tb.ticket[0] };   /* live: open */
-	rows[TR_HEAD] = (menu_row){ last ? T(S_REPORT_TEST_LAST) : T(S_REPORT_TEST_ROW), tb_legend(), false };
-	rows[TR_STEP + 0] = (menu_row){ T(S_REPORT_TEST_SCAN), NULL, !last && !again };
-	rows[TR_STEP + 1] = (menu_row){ T(S_REPORT_TEST_TEST), NULL, false };
-	rows[TR_STEP + 2] = (menu_row){ last ? T(S_REPORT_TEST_AGAIN) : T(S_REPORT_TEST_BACK), NULL, last || again };
-	rows[TR_STATUS] = (menu_row){ kind, status, false };
-	rows[TR_BAR] = (menu_row){ g_tb.percent, NULL, g_tb.sending };
-	for (i = 0; i < TR_ROWS; i++)
-		if (!rows[i].label) rows[i].label = "";
-	return TR_ROWS;
-}
-
-void testbuild_panel(app *a, const menu_row *rows, int n, mm_pose pose)
-{
-	bool posed = pose.scale != 1.0f || pose.alpha != 1.0f, lifted = false;
-	const char *kind;
-	reportpanel p;
-	SDL_Rect q;
-	int i;
-
-	if (n < TR_ROWS) return;
-	memset(&p, 0, sizeof p);
-	p.qr = rows[TR_QR].label;
-	p.qr_most = rows[TR_QR].value;
-	p.open = rows[TR_QR].live;
-	p.title = rows[TR_HEAD].label;
-	p.legend = rows[TR_HEAD].value;
-	/* the column as wide as Report a Bug's, so the code is as large */
-	p.addr = "zyperos.com/board";
-	p.nsteps = REPORT_STEPS;
-	p.step_now = REPORT_STEPS - 1;
-	for (i = 0; i < REPORT_STEPS; i++) {
-		p.step[i] = rows[TR_STEP + i].label;
-		if (rows[TR_STEP + i].live && i < p.step_now) p.step_now = i;
-	}
-	kind = rows[TR_STATUS].label ? rows[TR_STATUS].label : "";
-	p.status = rows[TR_STATUS].value;
-	p.logs = !p.status ? REPORT_LOGS_NONE
-	       : !strcmp(kind, "sent") ? REPORT_LOGS_SENT
-	       : !strcmp(kind, "limit") ? REPORT_LOGS_LIMIT
-	       : !strcmp(kind, "failed") ? REPORT_LOGS_FAILED
-	       : REPORT_LOGS_SENDING;
-	p.bar = true;
-	p.percent = atoi(rows[TR_BAR].label ? rows[TR_BAR].label : "0");
-	p.code_dim = rows[TR_BAR].live;
-	q = reportpanel_rect(&p);
-	if (posed) {
-		SDL_FRect f = panel_scaled(&q, pose.scale);
-		SDL_Rect fq = { (int)(f.x + 0.5f), (int)(f.y + 0.5f), (int)(f.w + 0.5f), (int)(f.h + 0.5f) };
-
-		ui_lift_k(a->r, &fq, CFG_NO_COLOR, UI_LIFT_PANEL, pose.alpha);
-		lifted = true;
-		posed = panel_pass_begin(a);
-	}
-	reportpanel_draw(a->r, &p, !lifted);
-	if (posed) panel_pass_end(a, &q, pose);
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_REPORT_TEST_SCAN), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(S_REPORT_TEST_TEST), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_STEP, NULL, T(last ? S_REPORT_TEST_AGAIN : S_REPORT_TEST_BACK),
+	                                 T(last ? S_REPORT_TEST_BACK : S_REPORT_TEST_AGAIN) };
+	return p;
 }
 
 static void tb_show(app *a)
 {
-	menu_row rows[TR_ROWS];
-	int n = tb_rows(rows);
+	const codepage p = tb_page();
 
-	panel_show(a, PANEL_TEST, rows[TR_HEAD].label, rows, n, -1, 0, MENU_ZYPEROS, NULL, false, 0, NULL);
+	codepage_show(a, &p);
 }
 
 static void tb_leave(void)
@@ -369,10 +308,9 @@ void testbuild_screen(app *a)
 		/* tools/desk's `state`: the screen's name, and the status line as
 		 * its focus ("" with none) */
 		{
-			menu_row rows[TR_ROWS];
+			const codepage pg = tb_page();
 
-			tb_rows(rows);
-			desk_note_focus(rows[TR_HEAD].label, 0, rows[TR_STATUS].value ? rows[TR_STATUS].value : "");
+			desk_note_focus(pg.title, 0, pg.sub == tb_version() ? "" : pg.sub);
 		}
 #endif
 		plat_draw_osd(a->r);
@@ -423,7 +361,7 @@ bool testbuild_shot(app *a, const char *state)
 	if (!strcmp(state, "start")) {
 	} else if (!strcmp(state, "sending")) {
 		g_tb.sending = true;
-		reportsend_pose(RS_SENDING, 0, NULL, TB_SHOT_PERCENT);
+		reportsend_pose(RS_SENDING, 0, NULL, TB_SHOT_PERCENT + (int)shot_still_step);
 	} else if (!strcmp(state, "failed")) {
 		g_tb.err = RS_FAILED;
 	} else if (!strcmp(state, "limit")) {

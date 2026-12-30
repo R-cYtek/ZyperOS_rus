@@ -6,7 +6,8 @@ CHECKS += check-ssh-game
 #| the home; nothing bound and the port a host with SSH over USB or Developer Mode off; and the Pixel
 #| 2, whose start asks for the link itself; and Quick Settings' SSH, one switch for both ways, as the
 #| R36S and the Pixel 2: off, SSH over Wi-Fi and over USB are, the link let go and the port a host;
-#| on, both, but not over USB on an R36S with something in its port
+#| on, both, but not over USB on an R36S with something in its port, which is said, and the tile
+#| is SSH over USB once the port is empty
 
 # On an R36S back in its game, SSH over USB had kept the port for the
 # computer and bound no link, so the computer saw nothing and SSH waited

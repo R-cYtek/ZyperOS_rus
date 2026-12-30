@@ -244,7 +244,7 @@ def tour(tmp, env):
         until(step, bool, CEILING)
         time.sleep(DEAF)
         for key, then in (('a', 'welcome'), ('a', 'move'), ('right', None), ('left', 'a'), ('a', 'b'),
-                          ('b', 'x'), ('x', 'fav'), ('a', 'menu'), ('menu', 'quit')):
+                          ('b', 'x'), ('x', 'fav'), ('y', 'menu'), ('menu', 'quit')):
             tap(key)
             if then:
                 to(then)
@@ -871,6 +871,56 @@ def main():
         opened = until(lambda: logfile.read_text().count('lock: unlocked'), lambda x: x > n0, CEILING)
         ask(sock, 'release select+start')
         check(opened > n0, 'and SELECT+START held still opens it')
+
+        # The two fingers land together and R1, which the screenshot is on
+        # since its capture above, is said first, as a pad read in turns has
+        # it (the Brick's): the screenshot all the same, R1 no jump along the
+        # home's row and MENU no menu. And R1 a moment before MENU (the
+        # engine's clock stands still between, whatever the machine's load):
+        # R1 has jumped, and the home goes back. From Album's card, there
+        # again once it has a screenshot
+        on(sock, ('systems', 'games'))
+        if ask(sock, 'state').get('screen') == 'games':
+            ask(sock, 'tap b 40')
+        on(sock, ('systems',))
+        had = set(shots.glob('ZyperOS *.png'))
+        chord(sock, 'r1')
+        new = until(lambda: set(shots.glob('ZyperOS *.png')) - had, bool, CEILING)
+        check(len(new) == 1 and ask(sock, 'state').get('screen') == 'systems',
+              f'MENU, then R1: the moved shortcut takes the screenshot ({len(new)})')
+
+        def at_album():
+            if ask(sock, 'state').get('focus') != 'SHOT':
+                ask(sock, 'tap left 40')
+                reads(sock, [])
+            return ask(sock, 'state').get('focus') == 'SHOT'
+        check(until(at_album, bool, CEILING), 'the home on Album, with a screenshot in it again')
+        for before_menu in (False, True):
+            # The last one's notice gone, and its second over: a file is
+            # named by the second
+            time.sleep(1.1)
+            until(lambda: ask(sock, 'state').get('message'), lambda m: not m, 10.0)
+            how = 'R1 a moment before MENU' if before_menu else 'R1 and MENU at once, R1 first'
+            had = set(shots.glob('ZyperOS *.png'))
+            if before_menu:
+                ask(sock, 'menu-clock 0')
+                ask(sock, 'press r1')
+                to = until(lambda: ask(sock, 'state').get('focus'), lambda f: f != 'SHOT', CEILING)
+                check(to != 'SHOT', f'R1 alone jumps along the home (to {to})')
+                ask(sock, 'press menu')
+            else:
+                ask(sock, 'press r1+menu')
+            reads(sock, ['r1', 'menu'])
+            ask(sock, 'menu-clock 1')
+            ask(sock, 'release r1+menu')
+            reads(sock, [])
+            new = until(lambda: set(shots.glob('ZyperOS *.png')) - had, bool, 5.0)
+            check(len(new) == 1, f'{how}: one screenshot ({len(new)})')
+            ask(sock, 'wait-frames 4', CEILING)
+            st = until(lambda: ask(sock, 'state'),
+                       lambda s: (s.get('screen'), s.get('focus')) == ('systems', 'SHOT'), 3.0)
+            check((st.get('screen'), st.get('focus')) == ('systems', 'SHOT'),
+                  f'{how}: the home where it was, no menu ({st.get("screen")}, {st.get("focus")})')
     finally:
         try:
             ask(sock, 'quit')

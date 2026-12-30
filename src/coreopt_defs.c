@@ -228,6 +228,7 @@ bool codef_parse_line(const char *line, codef *o)
 	copy_field(o->key, sizeof o->key, line, "key");
 	if (!o->key[0]) return false;
 	copy_field(o->value, sizeof o->value, line, "value");
+	copy_field(o->active, sizeof o->active, line, "active");
 	copy_field(o->deflt, sizeof o->deflt, line, "default");
 	copy_field(o->desc, sizeof o->desc, line, "desc");
 	copy_field(vals, sizeof vals, line, "values");

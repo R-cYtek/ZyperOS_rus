@@ -66,7 +66,7 @@ def main():
             if mesa:
                 files["libgallium-26.2.6.so", "gallium"] = library(wide, ["libdrm.so.2", "libc.so.6"], ["dri_loader_get_extensions"])
                 files["libGLESv2.so.2", "gles"] = library(wide, ["libc.so.6"], GL + OES)
-                if vulkan and wide:
+                if vulkan:
                     files["libvulkan_panfrost.so", "vulkan"] = library(wide, ["libdrm.so.2"], ["vk_icdGetInstanceProcAddr"])
             if openal:
                 # what it takes from the C library is C++'s by name, and not an offer
@@ -110,7 +110,11 @@ def main():
     passes("no 32-bit loader, not asked for the 32-bit ones", root("only64", armhf=False), "/usr/lib/libgallium")
     passes("no Mesa of plastron's (the A133 and A523 handhelds'), OpenAL alone", root("nomesa", mesa=False, armhf=False),
            "/usr/lib/libopenal.so.1")
-    passes("with Mesa's Vulkan driver", root("vulkan", vulkan=True), "/usr/lib/libvulkan_panfrost.so")
+    passes("with both Mesa Vulkan drivers", root("vulkan", vulkan=True),
+           "/usr/lib/libvulkan_panfrost.so", "/usr/lib32/libvulkan_panfrost.so")
+    faults("the 32-bit Vulkan driver asking for libstdc++.so.6",
+           root("vk32-old", vulkan=True, vulkan32=library(False, [CXX], ["vk_icdGetInstanceProcAddr"])),
+           "/usr/lib32/libvulkan_panfrost.so (Mesa's Vulkan driver) asks for libstdc++.so.6")
     faults("the Vulkan driver asking for libstdc++.so.6",
            root("vulkan-old", vulkan=True, vulkan64=library(True, [CXX], ["vk_icdGetInstanceProcAddr"])),
            "/usr/lib/libvulkan_panfrost.so (Mesa's Vulkan driver) asks for libstdc++.so.6")

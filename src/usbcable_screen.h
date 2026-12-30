@@ -16,7 +16,15 @@
  * does now. Cheap: the port is a few small reads (plat_usb_peer). */
 bool usb_cable_here(void);
 usbcable_choice usb_cable_now(void);
+/* The same as the list's row for it looks (usbcable_face): Developer (SSH)
+ * where the port does not charge and SSH has it */
+usbcable_choice usb_cable_face_now(void);
+/* --quick's word cable: a computer on it, for a host shot */
+extern bool g_usb_cable_shot;
 /* A choice's name, in the language that is on */
+/* Whether a computer on the port charges the battery (its profile, no_charge):
+ * where not, the cable that does nothing says Off for Charge Only */
+bool usb_cable_charges(void);
 const char *usb_cable_name(usbcable_choice c);
 
 /* The list over the shelf, or over `over`'s backdrop with its power rule

@@ -107,8 +107,10 @@ void usblink_after_transfer(db *dev);
 
 /* Before USB File Transfer opens from MENU: the link on for this plug. On a
  * port that is a host by default, held first, the link asked for once the
- * role reads "device" (usbport_hold). */
-void usblink_for_transfer(void);
+ * role reads "device" (usbport_hold). Share Screen and Player 2 can be on
+ * this same link. Each open owes one close. Only the first opener gets true
+ * and may refresh the link; the last close alone can give it up. */
+bool usblink_for_transfer(void);
 
 /* One look of USB File Transfer's watch on the cable, from its loop while it
  * is open over the cable (five looks a second at most; it ends with

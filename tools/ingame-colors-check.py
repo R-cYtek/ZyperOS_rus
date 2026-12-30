@@ -58,6 +58,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from handhelds import ids  # noqa: E402
+
+import scratch
 # The game a power-off left running, its auto state beside it: the next
 # start goes back into it with the menu up (src/place.c's playing_restore)
 GAME_TAG, GAME_FOLDER, GAME = 'GBC', 'Game Boy Color', 'Colors Test.gbc'
@@ -101,6 +103,8 @@ class Diatom:
     READY to a connection, RUNNING to RUN, PAUSED to PAUSE, RUNNING to
     RESUME, EXIT to STOP. Every line it was sent is kept, in `lines`."""
 
+    ready = b'READY\n'
+
     def __init__(self, path):
         self.lines = []
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -121,7 +125,7 @@ class Diatom:
                    'STOP': b'EXIT\treason=user\n'}
         buf = b''
         try:
-            c.sendall(b'READY\n')
+            c.sendall(self.ready)
             while True:
                 got = c.recv(4096)
                 if not got:
@@ -372,7 +376,7 @@ def main():
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-gmcolors-'))
+    tmp = Path(scratch.folder('zyperos-gmcolors-'))
     try:
         base = tmp / 'base'
         rs.demo_card(base, None, {'artwork': {}})

@@ -170,6 +170,9 @@ static void share(void)
 	 * on to MP4: what portkeys wrote, written by another process into the
 	 * same file in place (its own map, eqdsp.h's eq_share_put) */
 	report(eq_share_gain_get() == 8, "the_boost_read_back_for_mp4");
+	eq_share_port_set(12, true, false);
+	report(eq_share_port_get() == (EQ_PORT_VALID | EQ_PORT_MUTE | 12),
+	       "the_follower_sees_mute_and_the_real_volume_together");
 	{
 		int mfd = open(path, O_RDWR);
 		eq_share *m = mfd < 0 ? NULL : mmap(NULL, sizeof *m, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, 0);
@@ -177,11 +180,20 @@ static void share(void)
 		if (mfd >= 0) close(mfd);
 		if (m && m != MAP_FAILED) {
 			eq_share_put(m, NULL, 4);
+			eq_port_put(m, 0, false, true);
+			report(eq_share_port_get() == (EQ_PORT_VALID | EQ_PORT_JACK) &&
+			       eq_share_read(m, got, NULL) && same(got, bass), "portkeys_reports_the_jack_without_changing_bands");
 			report(eq_share_gain_get() == 4, "a_gain_another_writer_put_is_read_at_once");
 			m->seq++;   /* that writer halfway through its next write */
 			report(eq_share_gain_get() == -1, "none_while_it_is_being_written");
 			m->seq++;
 			report(eq_share_gain_get() == 4, "and_again_once_written");
+			/* If the previous band writer died mid-update, only a full
+			 * band write can make the file readable again. */
+			m->seq++;
+			report(eq_share_gain(9) && eq_share_gain_get() == -1, "gain_does_not_publish_partial_bands");
+			report(eq_share_write(bass) && eq_share_read(m, got, NULL) && same(got, bass) &&
+			       eq_share_gain_get() == 9, "full_band_write_repairs_an_interrupted_update_even_if_bands_match");
 			munmap(m, sizeof *m);
 		} else {
 			report(0, "a_gain_another_writer_put_is_read_at_once");

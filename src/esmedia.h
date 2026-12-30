@@ -55,6 +55,9 @@
 
 typedef enum { ES_COVER, ES_VIDEO } es_kind;
 
+/* A folder's index */
+typedef struct es_index es_index;
+
 /* The game's picture or video in Roms/<folder>, its full path into `out`:
  * the game is `file`, the shelf's launch path, and `name`, its stem. False
  * when the folder has none for it. With `wait` false it answers false while
@@ -70,9 +73,9 @@ bool es_media(const char *roms, const char *folder, const char *file, const char
 bool es_has_video(const char *roms, const char *folder, const char *file, const char *name);
 
 /* Whether the game has an EmulationStation cover, as es_has_video: a
- * picture gamelist.xml names for it (thumbnail, image, marquee), or one of
- * es_media's names in the folder's picture folders. From the index alone;
- * false while it is not built. */
+ * picture gamelist.xml names for it (thumbnail, image, marquee) that was
+ * there as the index was built, or one of es_media's names in the folder's
+ * picture folders. From the index alone; false while it is not built. */
 bool es_has_cover(const char *roms, const char *folder, const char *file, const char *name);
 
 /* Whether `folder`'s index is built, so es_media without `wait` answers */
@@ -80,6 +83,19 @@ bool es_ready(const char *roms, const char *folder);
 
 /* The folder's index, built now when it is not (es_media's `wait`) */
 void es_build(const char *roms, const char *folder);
+
+/* For a count of a whole shelf: the folder's index, built now when it is not,
+ * and kept until es_drop, whatever forgets it meanwhile. One read of each
+ * folder that holds its media answers for every game, where es_media looks
+ * for each game's files: on exFAT and FAT32 a name that is not there is a
+ * read of the whole folder, several for each game, and a shelf of 7,842
+ * games held the launcher for over a minute (#519). Taken where a read of
+ * the card may take its time, not on the launcher's loop. NULL with no
+ * memory. es_index_has: es_has_cover's and es_has_video's answer from it,
+ * with no lock and no look at the card. */
+const es_index *es_take(const char *roms, const char *folder);
+bool es_index_has(const es_index *x, const char *file, const char *name, es_kind kind);
+void es_drop(const es_index *x);
 
 /* What gamelist.xml says of the game, as ZyperOS's details: its name as the
  * title, <desc> the synopsis, <releasedate>'s year, <genre>, <players>,
@@ -92,6 +108,10 @@ bool es_details(const char *roms, const char *folder, const char *file, const ch
 
 /* Every index dropped: the card changed under them (a rescan) */
 void es_forget(void);
+
+/* Every index under one games root dropped: another card may be in the
+ * second slot, with folders of the same names */
+void es_forget_root(const char *roms);
 
 /* One folder's index dropped, to be built again when a game of it next asks:
  * the File Transfer page wrote its gamelist.xml or into one of its media

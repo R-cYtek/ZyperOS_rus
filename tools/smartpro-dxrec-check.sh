@@ -5,7 +5,9 @@
 # code, dram_sun50i_a133_dxrec.h as the patch adds it, runs on the host with
 # a made-up unit and card (tools/smartpro-dxrec-check.c), and again changed
 # so it scans at every start, takes another unit's record, or does not scan
-# again when the saved values fail the check, which has to fail. The patch, the defconfig and the card's layout: the record on, only
+# again when the saved values fail the check, which has to fail. The card's
+# driver has memory that early, in the patch and in the committed boot loader.
+# The patch, the defconfig and the card's layout: the record on, only
 # from the card, in a sector of the gap between the boot loader and the boot
 # partition that the installer's update writes with the image's zeros, and
 # none of it in the Brick's boot loader.
@@ -100,6 +102,74 @@ grep -q '^+	return mctl_dx_init_saved(&config);' "$P" &&
 	grep -q '^+#include "dram_sun50i_a133_dxrec.h"' "$P" &&
 	ok "SPL starts through the record, only from the card's 128 KiB, on the configured sector" ||
 	bad "the DRAM driver does not start through mctl_dx_init_saved() from the card's 128 KiB"
+
+# 3b. The card's driver has memory: dxrec_card() as the patch adds it, on
+# SPL's own early allocator (common/malloc_simple.c: gd's malloc_base, limit
+# and ptr) as spl_init() leaves it with SPL_STACK_R and
+# SPL_SYS_MALLOC_SIMPLE, its limit 0, which mmc_create()'s calloc() fails on.
+# Called twice, as a start that scans and saves does
+mkdir -p "$T/card"
+sed -n 's/^+//p' "$P" | awk '/^static void \*dxrec_card\(void\)/ { on = 1 } on { print } on && /^}/ { exit }' > "$T/card/dxrec_card.h"
+cat > "$T/card/card.c" <<'EOF'
+#include <stdio.h>
+#include <string.h>
+#define CONFIG_VAL(x) 0x2000
+static struct { unsigned long malloc_base; unsigned int malloc_limit, malloc_ptr; } gdata, *gd = &gdata;
+static char pool[0x2000], __bss_start[0x1c0], *const __bss_end = __bss_start + sizeof __bss_start;
+struct mmc { char blk[0x218]; };
+static struct mmc *card;
+static void *spl_calloc(unsigned int n)
+{
+	unsigned int at = gd->malloc_ptr;
+
+	if (at + n > gd->malloc_limit) return NULL;
+	gd->malloc_ptr = (at + n + 7) & ~7u;
+	return memset((char *)gd->malloc_base + at, 0, n);
+}
+static int mmc_initialize(void *bis) { (void)bis; card = spl_calloc(sizeof *card); return 0; }
+static struct mmc *find_mmc_device(int n) { (void)n; return card; }
+static int mmc_init(struct mmc *m) { (void)m; return 0; }
+static void *mmc_get_blk_desc(struct mmc *m) { return m->blk; }
+#include "dxrec_card.h"
+int main(void)
+{
+	int i;
+
+	gd->malloc_base = (unsigned long)pool;
+	for (i = 0; i < 40; i++)
+		if (dxrec_card() != (void *)pool) {
+			printf("time %d: no card\n", i + 1);
+			return 1;
+		}
+	return 0;
+}
+EOF
+if $CC -std=gnu11 -w -I"$T/card" -o "$T/card/card" "$T/card/card.c" 2> "$T/cc" && "$T/card/card" > "$T/out"; then
+	ok "the card's driver gets its memory before DRAM is set up: SPL's early pool has its size, empty each time"
+else
+	bad "the card is never found: mmc_create() has no memory while SPL's early pool has no size ($(cat "$T/cc" "$T/out" 2> /dev/null | head -1))"
+fi
+
+# 3c. The committed boot loader too: in its SPL (the eGON image's length), a
+# store to gd's malloc_limit (x18 + 0xe0) beside spl_relocate_stack_gd()'s,
+# which writes malloc_base with it (x18 + 0xd8) and comes after the DRAM
+if python3 -I - $B/smartpro/bootloader/u-boot-sunxi-with-spl.bin <<'EOF'
+import struct, sys
+b = open(sys.argv[1], "rb").read()
+n = struct.unpack_from("<I", b, 16)[0]
+assert b[4:12] == b"eGON.BT0" and 0 < n <= len(b)
+gd = 18 << 5
+# str w, str x and stp w at [x18, #0xe0], any register stored
+stores = ((0xb9000000 | 0xe0 // 4 << 10, 0xffffffe0), (0xf9000000 | 0xe0 // 8 << 10, 0xffffffe0),
+          (0x29000000 | 0xe0 // 4 << 15, 0xffff83e0))
+words = struct.unpack("<%dI" % (n // 4), b[:n // 4 * 4])
+sys.exit(not any(w & m == v | gd for w in words for v, m in stores))
+EOF
+then
+	ok "the committed boot loader gives SPL's early pool its size before DRAM is set up"
+else
+	bad "the committed boot loader never reads or saves the record, its card driver has no memory: make smartpro-bootloader"
+fi
 
 # 4. The sector: past the committed boot loader at 128 KiB, before the boot
 # partition at 4 MiB, in the span an update writes (128 KiB to the root)

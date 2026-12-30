@@ -13,6 +13,10 @@ src/logcap.h, src/logpack.h, launch.sh's count of boots and the crash
 reports' (plastron's crashlog). A log src/logpack.c packs that has no row
 here fails too: give it one, with the most it can hold.
 
+Two packs in one (what Report a Bug saved on the card goes in the next one) can
+be more than that. src/logpack.c holds those to the Board's numbers itself, and
+its copies of them, LOGPACK_BOARD_*, must be the Board's.
+
 The Board's own suite packs the same files for real
 (portal/test/log-secrets.test.js), but runs only for a change to the Board."""
 import re
@@ -24,6 +28,7 @@ CAP, PACK, PACK_C = 'src/logcap.h', 'src/logpack.h', 'src/logpack.c'
 LAUNCH = 'sd/zyperos/launch.sh'
 CRASH = 'plastron/buildroot/board/px2/rootfs-overlay/usr/sbin/crashlog'
 MB, FILES = 'portal/src/log-secrets.js', 'portal/src/scrub.js'
+TICKET, ADDED = 'portal/src/tickets.js', 'portal/src/media.js'
 # What has no size of its own in the pack: a system log's buffer (1 << 16 in
 # src/logpack.c), and what is far smaller (usb.log is 50 lines of 320)
 SMALL = 65536
@@ -45,6 +50,14 @@ def size(path, name):
         if not re.fullmatch(r'\d+[uUlL]*', part):
             sys.exit(f'check-log-room: {name} in {path} is "{text}", no plain product of numbers')
         n *= int(part.rstrip('uUlL'))
+    return n
+
+
+def product(path, name):
+    """A number the Board writes as factors: 10 * 1024 * 1024"""
+    n = 1
+    for part in find(path, rf'^const {name} = ([\d* ]+)', name).split('*'):
+        n *= int(part)
     return n
 
 
@@ -74,6 +87,13 @@ def main():
     code = re.sub(r'/\*.*?\*/', '', (ROOT / PACK_C).read_text(), flags=re.S)
     named = set(re.findall(r'"(?:%s/)?([\w-]+\.(?:log|txt)(?:\.\d+)?)"', code))
     bad = [f'{PACK_C} packs {n}, which has no row in tools/log-room-check.py' for n in sorted(named - set(rows))]
+
+    # A handheld's own report and logs added to a post have a size each
+    for name, board, where in (('LOGPACK_BOARD_SIZE', product(TICKET, 'MAX'), TICKET),
+                               ('LOGPACK_BOARD_SIZE', product(ADDED, 'LOG_MAX'), ADDED),
+                               ('LOGPACK_BOARD_TEXT', room, MB), ('LOGPACK_BOARD_FILES', files_max, FILES)):
+        if size(PACK, name) != board:
+            bad.append(f'{name} in {PACK} is {size(PACK, name)}, and the Board takes {board} ({where})')
 
     # The folders are entries too: the pack's, ports/ and one for each port
     entries = sum(n for n, _ in rows.values()) + 2 + ports

@@ -168,6 +168,19 @@ static inline int latework_hook_start(const char *fifo)
 	return ok ? 1 : -1;
 }
 
+/* May ZyperOS be stopped now? A device's late work that found it cannot go
+ * on (a file of the system's that does not read) asks on a FIFO of its own,
+ * and the launcher answers when nobody loses anything by it: the home shows
+ * (`home`), nothing else is at work (`busy`: a download, a transfer, an
+ * update, Sync), and work that can wait may run, so no game, no recording,
+ * and ten seconds since the last. A port, an app and USB Drive end the
+ * launcher, and the next one answers. Looked at every LATEWORK_STOP_MS */
+#define LATEWORK_STOP_MS 1000u
+static inline bool latework_stop_may(const latework *l, unsigned now, unsigned after, bool home, bool busy)
+{
+	return home && !busy && latework_may_after(l, now, after);
+}
+
 /* The home's first frame, said to launch.sh as a file (`mark`, in /run): a
  * launcher that ends with the file not there drew no home, and the script
  * then gives the hook its word itself, since no launcher may ever do it.

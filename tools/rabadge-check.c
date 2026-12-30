@@ -18,10 +18,12 @@
  * - with -K and a config - it answers each url/output pair as the server it
  * plays does, which STANDIN in its environment chooses: `fast` writes a 64
  * pixel PNG for every name but "gone", which gets a 404 page; `held` is `fast`
- * once the check lets it go (the file GO), so the fetch is in flight for as
- * long as the check says, and a call that waited for it is one that came back
- * only after it was done. Each run writes "call" as it starts and "done" as it
- * ends.
+ * once the check lets it go (the file GO); `cut` ends by a signal with its
+ * second file cut in the middle, and `short` cuts 10002, goes on to the next
+ * and says that all went well, as curl does; `none` is `fast` with nothing
+ * written for 10002. So a held fetch is in flight for as long as the check
+ * says, and a call that waited for it is one that came back only after it was
+ * done. Each run writes "call" and its pid as it starts and "done" as it ends.
  *
  * Then the two pictures the launcher draws itself (src/noticeart.h): the
  * plain badge in both looks and both themes, and Zyper, in his own colors,
@@ -31,6 +33,7 @@
 #include <SDL_image.h>
 #include <dirent.h>
 #include <limits.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -122,7 +125,7 @@ static int standin(int argc, char **argv)
 	int pairs = 0;
 
 	if (!log || argc != 3 || strcmp(argv[1], "-qK") || !(cfg = fopen(argv[2], "r"))) return 99;
-	fputs("call\n", log);
+	fprintf(log, "call\npid %ld\n", (long)getpid());
 	fflush(log);
 	/* Held until the check lets go, or 20 s, so a launcher that waits for the
 	 * fetch is a failing check rather than a hung one; under net.c's own 30 s
@@ -138,6 +141,7 @@ static int standin(int argc, char **argv)
 		if (!cfg_value(line, "output", out, sizeof out)) continue;
 		pairs++;
 		fprintf(log, "url %s\n", url);
+		if (mode && !strcmp(mode, "none") && strstr(url, "10002")) continue;
 		if (strstr(url, "gone")) {
 			/* RetroAchievements' answer to a name it does not know */
 			FILE *f = fopen(out, "w");
@@ -145,6 +149,13 @@ static int standin(int argc, char **argv)
 			if (f) { fputs("<!doctype html><title>404</title>Not Found\r\n", f); fclose(f); }
 		} else {
 			write_png(out);
+		}
+		if (pairs == 2 && mode && !strcmp(mode, "cut") && fflush(log) == 0 && truncate(out, 40) == 0) raise(SIGKILL);
+		/* All but its last byte: only the end tells it from a whole one */
+		if (mode && !strcmp(mode, "short") && strstr(url, "10002")) {
+			struct stat st;
+
+			if (stat(out, &st) != 0 || truncate(out, st.st_size - 1) != 0) return 97;
 		}
 	}
 	fclose(cfg);
@@ -265,6 +276,57 @@ static void paths(void)
 	CHECK(!rb_path("/c/x.set", "", p, sizeof p) && !p[0], "no name, no path");
 	CHECK(!rb_path(NULL, "1", p, sizeof p), "no set, no path");
 	CHECK(!rb_path("/c/x.set", "1", p, 0), "no room, no path");
+}
+
+/* A fetch still going as the handheld turns off, as after a game ended by
+ * POWER: the system's SIGTERM ends it, so that the card can be unmounted. The
+ * fetch's thread is SDL's, which has the signal blocked, and a program started
+ * from it had it blocked too: it kept the card until the power was gone, and
+ * the next start had the whole card to check */
+static void turned_off(void)
+{
+	char line[64];
+	long pid = 0, until;
+	FILE *f;
+
+	sh("rm -f '%s'", LOG);
+	remove(GO);
+	setenv("STANDIN", "held", 1);
+	rb_fetch_loaded();
+	for (until = now_ms() + WAIT_MS; !pid && now_ms() < until; usleep(10 * 1000)) {
+		if (!(f = fopen(LOG, "r"))) continue;
+		while (fgets(line, sizeof line, f))
+			if (!strncmp(line, "pid ", 4) && strchr(line, '\n')) pid = atol(line + 4);
+		fclose(f);
+	}
+	CHECK(pid > 0, "the fetch never started");
+	if (pid > 0) {
+		kill((pid_t)pid, SIGTERM);
+		for (until = now_ms() + 5000; kill((pid_t)pid, 0) == 0 && now_ms() < until; ) usleep(10 * 1000);
+		CHECK(kill((pid_t)pid, 0) != 0, "a fetch going on as the handheld turns off is not ended by SIGTERM: it keeps the card");
+	}
+	sh("touch '%s'", GO);
+	for (until = now_ms() + WAIT_MS; pid > 0 && kill((pid_t)pid, 0) == 0 && now_ms() < until; ) usleep(10 * 1000);
+	usleep(300 * 1000);     /* its thread's own end */
+
+	/* A badge cut in the middle begins as a PNG and is none: by the fetch's
+	 * own end, with the launcher still there, or by a time limit or a lost
+	 * line, after which curl goes on and says that all went well. Those that
+	 * came whole beside it stay, and the next fetch asks for that one alone */
+	for (int i = 0; i < 2; i++) {
+		sh("rm -f '%s'", LOG);
+		setenv("STANDIN", i ? "short" : "cut", 1);
+		rb_fetch_loaded();
+		for (until = now_ms() + WAIT_MS; !(i ? log_has("done") : log_count("url ") >= 2) && now_ms() < until; ) usleep(10 * 1000);
+		usleep(500 * 1000);
+		CHECK(log_count("url ") == 2, "the %s fetch: %d files asked for", i ? "short" : "cut", log_count("url "));
+		CHECK(!rb_have(g_set, "10002"), "a badge cut by %s is kept as a whole one", i ? "a time limit" : "the end of its fetch");
+		CHECK(rb_have(g_set, "10001"), "a badge that came whole beside a cut one is thrown away");
+	}
+	rb_landed();
+	remove(GO);
+	sh("rm -rf '%s/Roms/GBA/.cheevos/badges'", ROOT);
+	sh("rm -f '%s/Roms/GBA/.cheevos/'*.badges", ROOT);
 }
 
 static void textures(SDL_Renderer *r, const ds_theme *light, const ds_theme *dark)
@@ -449,7 +511,11 @@ static void second_card(void)
 	card2io_mount(CARD2);
 	CHECK(chv_load(set) && chv_count() == 3, "the second card's set loads");
 	g_online = true;
-	setenv("STANDIN", "fast", 1);
+	/* Where its second badge comes to RAM, a whole one that a fetch for
+	 * another set left there: with nothing brought for it, no badge */
+	mkdir(RB_TMP, 0755);
+	write_png(RB_TMP "/fetch-1.png.part");
+	setenv("STANDIN", "none", 1);
 	rb_landed();
 	rb_fetch_loaded();
 	for (until = now_ms() + WAIT_MS; !rb_landed() && now_ms() < until; ) usleep(10 * 1000);
@@ -463,6 +529,7 @@ static void second_card(void)
 	CHECK(rb_have(set, "10001") &&
 	      (lstat(CARD2 "/roms/gba/.cheevos/badges/10001.png", &st) != 0 || !S_ISLNK(st.st_mode)),
 	      "and the badge the second card's own, the link gone");
+	CHECK(!rb_have(set, "10002"), "a file left by an earlier fetch is kept as this set's badge");
 	sh("rm -rf '%s'", CARD2);
 	sh("rm -rf '%s'", SYS2);
 
@@ -519,6 +586,7 @@ int main(int argc, char **argv)
 	if (!r) { printf("no software renderer: %s\n", SDL_GetError()); return 2; }
 
 	paths();
+	turned_off();
 	textures(r, &DS_THEME[DS_LIGHT], &DS_THEME[DS_DARK]);
 	second_card();
 	art(&DS_THEME[DS_LIGHT], &DS_THEME[DS_DARK]);
@@ -532,6 +600,7 @@ int main(int argc, char **argv)
 	SDL_Quit();
 	if (failures) { printf("%d failed\n", failures); return 1; }
 	printf("ok: badges are kept beside their set, fetched off the frame in one curl for what is missing,\n"
+	       "a fetch going on as the handheld turns off is ended by it,\n"
 	       "and a badge that has not come is a plain one of the same size; a 404 page is never one\n");
 	return 0;
 }

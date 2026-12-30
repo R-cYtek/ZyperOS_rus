@@ -38,13 +38,14 @@ def check(name, ok, got=None):
     print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"\n         got  {got}"))
     if not ok: fails.append(name)
 
-def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2", then=()):
+def run(tag, script, rewinds, frames, words="rewind=30\thotkeys=rewind:l2", then=(), core={}):
     """A game under `script` until `rewinds` of them are over and the stub has
     run past `frames`. Its frames as (number, pad), and Diatom's log."""
     sock, out, log = f"{TMP}/{tag}.sock", f"{TMP}/{tag}.out", f"{TMP}/{tag}.log"
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software",
                SDL_AUDIODRIVER="dummy", DIATOM_TEST_CLOCK="0",
                DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=log)
+    env.update(core)
     with open(out, "w") as f:
         p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
                              env=env, stdout=f, stderr=subprocess.STDOUT)
@@ -157,6 +158,40 @@ ran, text = run("last-c", "20:a;26:;", 0, 700, KEEP + f"\tresume={TMP}/last.auto
 check("and a button skips it", "last time on: skipped" in text, text[-900:])
 ran, text = run("set", "300:select;303:select+l2;423:", 1, 500, ALL, ((320, SETS),))
 check("a setting does not end a rewind", len(jumps(ran)) == 1 and 100 < jumps(ran)[0][0] - jumps(ran)[0][1] < 290, jumps(ran))
+
+# A core hands over no picture for a screen that stands still, and none for most
+# of fast forward: the tape's last one is old, and the game goes back from where
+# it is all the same. Tekken 3 at 2x on the R36S went back to before fast
+# forward, some 500 frames, by a tap (2026-12-30)
+back_by = lambda ran: [a - b for a, b in jumps(ran)]
+STILL = "700:select;703:select+l2;823:"
+ran, text = run("still-screen", STILL, 1, 900, ALL, core={"STUBCORE_DUPE": "400"})
+check("a screen that stood still goes back no further", len(jumps(ran)) == 1 and 100 < back_by(ran)[0] < 290, (jumps(ran), text[-600:]))
+ran, text = run("no-picture", STILL, 1, 900, ALL, core={"STUBCORE_DUPE": "5000"})
+check("and as far with no picture on the tape at all", " 0 pictures " in text and len(jumps(ran)) == 1 and 100 < back_by(ran)[0] < 290, (jumps(ran), text[-600:]))
+for n in range(4):     # wherever the core's pictures fall among those that are shown
+    ran, text = run(f"fast-still-{n}", TAP_R % at(300 + n) + "600:select;603:select+l2;633:", 1, 900, ALL,
+                    core={"STUBCORE_DUPE": "4", "STUBCORE_SKIPPABLE": "1"})
+    check(f"nor does fast forward, which had few pictures ({n})", speeds[:1] == ["2"] and len(jumps(ran)) == 1 and 0 < back_by(ran)[0] < 120,
+          (speeds, jumps(ran), text[-600:]))
+
+# A turn of the rewind that takes 0.4 s, as a long walk back did there, does not
+# make a hold of a tap: what counts is how long the key was seen held
+SLOW_L = "%d:select;%d:select+l2;%d:select+l2+slow=400;%d:;"
+held = []
+for n in (1, 2):
+    ran, text = run(f"slow-tap-{n}", SLOW_L % (300, 303, 303 + n, 304 + n), 1, 500, ALL)
+    held.append("rewind held 0.4s, a tap" in text)
+    check(f"a tap is one in a turn of 0.4 s too ({n})", speeds == ["0.5"] and not jumps(ran) and "a tap" in text, (speeds, jumps(ran), text[-600:]))
+check("and that turn was one of the rewind's", any(held), text[-600:])
+held = []
+for n in range(4):     # the tap in each frame of a fast turn: one is its last, which the rewind follows
+    ran, text = run(f"slow-tap-fast-{n}", TAP_R % at(300 + n) + SLOW_L % (480, 483, 484, 485), 0, 700, ALL,
+                    core={"STUBCORE_DUPE": "290", "STUBCORE_SKIPPABLE": "1"})
+    held.append("rewind held 0.4s, a tap" in text)
+    check(f"in fast forward with no new picture as well: normal speed, and nothing goes back ({n})", speeds == ["2", "1"] and not jumps(ran),
+          (speeds, jumps(ran), text[-600:]))
+check("and that turn was the rewind's there", any(held), text[-600:])
 
 # The words in the player's language: a file the launcher drew (src/tapewords.h),
 # here one line of it, and one that is not such a file

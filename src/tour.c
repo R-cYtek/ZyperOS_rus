@@ -53,7 +53,7 @@ static const tour_loop LOOP_A = {
 static const tour_loop LOOP_B = {
 	TP_B, 700, 860, 700, DS_MS_MOVE, TC_OUT, 2400, false, 260, TC_FADE, 3200 };
 static const tour_loop LOOP_FAV = {
-	TP_A, 600, 760, 600, DS_MS_QUICK, TC_OUT, 2200, false, DS_MS_FADE_OUT, TC_FADE, 3000 };
+	TP_Y, 600, 760, 600, DS_MS_QUICK, TC_OUT, 2200, false, DS_MS_FADE_OUT, TC_FADE, 3000 };
 static const tour_loop LOOP_X = {
 	TP_X, 600, 760, 600, DS_MS_TURN, TC_TURN, 2600, true, DS_MS_TURN, TC_TURN, 3600 };
 /* The menu opens at MENU's release: on the Pixel 2 that is when MENU comes
@@ -116,10 +116,10 @@ static const step_def STEPS[TOUR_STEPS] = {
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "B", NO_TEXT, "B", NULL, &LOOP_B },
 	[TOUR_X]       = { S_TOUR_X_TITLE, S_TOUR_X_LINE,
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "X", NO_TEXT, "X", NULL, &LOOP_X },
-	/* After the details, since Favorite is a row of theirs, and A on it
-	 * marks the game: no button of its own (DESIGN.md 11.4) */
+	/* After the details, since Y there marks the game, from any of their
+	 * rows (DESIGN.md 11.4); on the shelf Y is From the Start */
 	[TOUR_FAV]     = { S_TOUR_FAV_TITLE, S_TOUR_FAV_LINE,
-	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "A", NO_TEXT, "A", NULL, &LOOP_FAV },
+	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "Y", NO_TEXT, "Y", NULL, &LOOP_FAV },
 	/* No note of its own (2026-12-22: the screenshot's went): the line
 	 * says what MENU does, and the note's row is the offer's */
 	[TOUR_MENU]    = { S_TOUR_MENU_TITLE, S_TOUR_MENU_LINE,
@@ -393,6 +393,11 @@ int tour_choice_count(tour_step s)
 	const int c = tour_choice_of(s);
 
 	return c < 0 ? 0 : CHOICES[c].n;
+}
+
+bool tour_a_chooses(tour_step s)
+{
+	return tour_choice_count(s) > 0;
 }
 
 const char *tour_choice_name(tour_step s, int i)
@@ -1145,7 +1150,7 @@ static const unsigned ANSWERS[TOUR_STEPS] = {
 	[TOUR_A]      = K(TK_A),
 	[TOUR_B]      = K(TK_B),
 	[TOUR_X]      = K(TK_X),
-	[TOUR_FAV]    = K(TK_A),
+	[TOUR_FAV]    = K(TK_Y),
 	[TOUR_MENU]   = K(TK_MENU),
 	[TOUR_SELECT] = K(TK_SELECT),
 	[TOUR_VOL]    = K(TK_VOL),

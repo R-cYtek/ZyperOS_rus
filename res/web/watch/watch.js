@@ -43,6 +43,8 @@ function show(s) {
 	state = s;
 	F.dot(page, s === 'live' ? 'on' : s === 'connecting' ? 'wait' : s === 'full' ? 'warn' : 'off');
 	page.dataset.state = s;
+	/* The exit button goes away with the picture. Leave either kind of full screen with it. */
+	if (s !== 'live') fullLeave();
 	$('state').textContent = s === 'live' ? (name || F.t('watch.name')) : s === 'gate' || s === 'unsupported' ? F.t('watch.name')
 		: s === 'full' ? F.t('watch.state.full') : s === 'ended' ? F.t('watch.state.ended') : F.t('watch.state.connecting');
 	if (s === 'ended') F.fullPage(F.t('watch.state.ended'), F.t('watch.ended_line'));
@@ -65,14 +67,93 @@ function firstTouch() { if (wantSound && sound && sound.paused) soundApply(); }
 document.addEventListener('pointerdown', firstTouch);
 /* A TV's remote has no pointer: Enter is the tap, and turns the switch */
 document.addEventListener('keydown', (e) => {
+	lightUp();
 	if (e.key === 'Enter' && !gateShown && e.target === document.body) $('sound').click();
 	else firstTouch();
 });
 
-/* ---- full screen, where there is room to want it -------------------------- */
-if (page.requestFullscreen && matchMedia('(hover: hover)').matches) {
-	$('full').hidden = false;
-	$('full').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : page.requestFullscreen()));
+/* ---- full screen ------------------------------------------------------------
+ * For a finger or a mouse, never for a TV's remote, whose browser has nothing
+ * around the page. The page takes the screen, and turns to the picture's side
+ * where a phone's browser lets a page ask that. An iPhone's has no full screen
+ * for a page, only for a video, in its own player with its own way out. It
+ * can stop the picture on return, so resume a live share. A browser with
+ * neither gets no button. */
+const fullButton = $('full'), view = document.querySelector('.watch .view');
+const FULL_LIT_MS = 3000;       /* the bar and the way out, after a tap (--t-hold-controls) */
+const TWICE_MS = 350;           /* two taps are a double tap (frame.js's DOUBLE_TAP_MS) */
+const finger = navigator.maxTouchPoints > 0 && matchMedia('(any-pointer: coarse)').matches;
+const fullWay = !(finger || matchMedia('(hover: hover)').matches) ? null
+	: page.requestFullscreen && document.fullscreenEnabled ? 'page'
+	: video.webkitEnterFullscreen && video.webkitExitFullscreen ? 'video' : null;
+let unlit = 0, tapped = -TWICE_MS;
+
+function fullOn() { return document.fullscreenElement === page || video.webkitDisplayingFullscreen === true; }
+function lightUp() {
+	if (document.fullscreenElement !== page) return;
+	clearTimeout(unlit);
+	page.classList.add('lit');
+	unlit = setTimeout(() => page.classList.remove('lit'), FULL_LIT_MS);
+}
+function fullLeave() {
+	if (document.fullscreenElement === page) document.exitFullscreen().catch((e) => console.warn('exitFullscreen', e));
+	else if (video.webkitDisplayingFullscreen) video.webkitExitFullscreen();
+}
+async function fullEnter() {
+	if (state !== 'live' || fullButton.hidden) return;
+	try {
+		if (fullWay === 'video') { video.webkitEnterFullscreen(); return; }
+		await page.requestFullscreen();
+	} catch (e) { console.warn('Full screen', e); return; }
+	/* The share may have ended while the browser handled the request. */
+	if (state !== 'live') { fullLeave(); return; }
+	if (finger && video.videoWidth > video.videoHeight && screen.orientation && screen.orientation.lock) {
+		/* If the phone refuses the turn, keep full screen the way it is. */
+		try { await screen.orientation.lock('landscape'); }
+		catch (e) { console.debug('Landscape unavailable', e); }
+	}
+}
+function fullToggle() { if (fullOn()) fullLeave(); else fullEnter(); }
+/* The picture as it runs: a browser may have stopped it */
+function pictureOn() {
+	if (state === 'live' && video.srcObject && video.paused)
+		video.play().catch((e) => console.warn('Resume video', e));
+}
+
+if (fullWay) {
+	/* Keep the translated name of the toggle stable. aria-pressed gives its state. */
+	fullButton.title = fullButton.getAttribute('aria-label');
+	/* The native player's answer depends on the stream, after metadata. */
+	function offerFull(available) {
+		fullButton.hidden = !available;
+		page.classList.toggle('has-full', available);
+	}
+	if (fullWay === 'page') offerFull(true);
+	else video.addEventListener('loadedmetadata', () => offerFull(video.webkitSupportsFullscreen));
+	fullButton.addEventListener('click', fullToggle);
+	document.addEventListener('fullscreenchange', () => {
+		tapped = -TWICE_MS;
+		fullButton.setAttribute('aria-pressed', String(fullOn()));
+		lightUp();
+	});
+	video.addEventListener('webkitbeginfullscreen', () => {
+		if (state !== 'live') fullLeave();
+		else fullButton.setAttribute('aria-pressed', 'true');
+	});
+	video.addEventListener('webkitendfullscreen', () => {
+		fullButton.setAttribute('aria-pressed', 'false');
+		if (state === 'live') { pictureOn(); soundApply(); }
+	});
+	document.addEventListener('pointerdown', pictureOn);
+	/* One tap on the picture shows the bar and the way out for a moment, two
+	 * are the button; a mouse shows them as it moves */
+	view.addEventListener('pointerup', (e) => {
+		if (state !== 'live' || fullButton.hidden || !e.isPrimary || e.button) return;
+		if (e.timeStamp - tapped < TWICE_MS) { tapped = -TWICE_MS; fullToggle(); return; }
+		tapped = e.timeStamp;
+		lightUp();
+	});
+	page.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') lightUp(); });
 }
 
 /* ---- the gate: the frame's, with this page's way through it --------------- */

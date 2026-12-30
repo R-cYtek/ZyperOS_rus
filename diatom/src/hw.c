@@ -25,6 +25,9 @@ static bool g_vulkan;           /* and for Vulkan (src/vkhw.c) */
 static bool g_live;             /* the context is up and the core was told */
 static bool g_vk_failed;        /* this load asked for Vulkan and did not get its frames shown */
 
+/* The largest frame the core said, which the port's area is for */
+static unsigned g_max_w, g_max_h;
+
 /* The core's own retro_run, while hw_run stands in for it */
 static diatom_core *g_core;
 static void       (*g_core_run)(void);
@@ -154,8 +157,10 @@ bool diatom_hw_start(diatom_core *c)
 	spec.major   = g_hw.context_type == RETRO_HW_CONTEXT_OPENGLES2 ? 2
 	             : g_hw.context_type == RETRO_HW_CONTEXT_OPENGLES3 ? 3
 	             : (int)g_hw.version_major;
-	spec.max_w   = (int)av.geometry.max_width;
-	spec.max_h   = (int)av.geometry.max_height;
+	g_max_w = av.geometry.max_width;
+	g_max_h = av.geometry.max_height;
+	spec.max_w   = (int)g_max_w;
+	spec.max_h   = (int)g_max_h;
 	spec.depth   = g_hw.depth;
 	spec.stencil = g_hw.stencil;
 	/* libretro's flag, true for GL's own way up (Flycast's), false for a
@@ -177,6 +182,27 @@ bool diatom_hw_start(diatom_core *c)
 	/* For a core that asks as its context comes up, before its first frame */
 	g_fb = diatom_port_gpu_target();
 	if (g_hw.context_reset) g_hw.context_reset();
+	return true;
+}
+
+/* libretro's rule: a core that needs a larger max_width or max_height than it
+ * said at the start calls SET_SYSTEM_AV_INFO, and the frontend's frames have
+ * the new size when the call returns, in the same retro_run. PPSSPP does it
+ * when Rendering Resolution moves, both ways. The size was taken at the start
+ * alone until 2026-12-29: 960x544 went into 480x272, and a quarter of the
+ * picture filled the screen until the game was started again.
+ *
+ * Before the start there is no area, and the start takes the size the core has
+ * then. A Vulkan core's images are its own: it hands over new ones when it
+ * makes them (diatom_vk_frame). */
+bool diatom_hw_resize(const struct retro_game_geometry *g)
+{
+	if (!g_live || g_vulkan || !g->max_width || !g->max_height) return true;
+	/* Said again for its other half, a new frame rate or sound rate */
+	if (g->max_width == g_max_w && g->max_height == g_max_h) return true;
+	if (!diatom_port_gpu_resize((int)g->max_width, (int)g->max_height)) return false;
+	g_max_w = g->max_width;
+	g_max_h = g->max_height;
 	return true;
 }
 

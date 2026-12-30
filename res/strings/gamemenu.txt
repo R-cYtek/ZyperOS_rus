@@ -627,7 +627,7 @@ ko = 이 게임
 ru = Эта игра
 
 [gamemenu.graphics]
-note = A port's details page row: what the port draws with, its value OpenGL or Vulkan (product names, not translated). Tight, one word.
+note = Every port's details page: Default (controls.default) when fixed, otherwise OpenGL or Vulkan (product names, not translated). Tight, one word.
 en = Graphics
 zh-Hans = 图形
 es = Gráficos
@@ -1402,6 +1402,20 @@ it = LCD senza luce
 vi = LCD không đèn nền
 ko = LCD No Backlight
 ru = LCD без подсветки
+
+[gamemenu.shader_gb_dmg]
+note = Model name of the original Game Boy. Keep the name in every language.
+en = Game Boy DMG
+zh-Hans = Game Boy DMG
+es = Game Boy DMG
+pt-BR = Game Boy DMG
+fr = Game Boy DMG
+de = Game Boy DMG
+ja = Game Boy DMG
+it = Game Boy DMG
+vi = Game Boy DMG
+ko = Game Boy DMG
+ru = Game Boy DMG
 
 [gamemenu.shader_off_note]
 note = Under the Shader list's picture: what Off does to a game's pixels at a size the screen cannot divide evenly. One short line.

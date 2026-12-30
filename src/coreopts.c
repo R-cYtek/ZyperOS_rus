@@ -285,6 +285,71 @@ bool coreopt_at_default(const char *zyperos, const char *core, const char *value
 	return d && value && !strcmp(value, d);
 }
 
+/* The Framerate row also sets the CPU's Count step. With fullspeed the
+ * step is always 1. With original the core uses the cartridge table or 2.
+ * Keep this choice with the game, like the controller Pak. Never send a
+ * string from the database verbatim to the resident. */
+#define N64_RATE_PREFIX "n64timing.N64."
+#define RATE_KEY_SIZE 640
+static bool rate_key(const char *file, char *out, size_t n)
+{
+	return file && *file && snprintf(out, n, N64_RATE_PREFIX "%s", file) < (int)n;
+}
+
+const char *n64_framerate(db *lib, const char *tag, const char *core, const char *file)
+{
+	char key[RATE_KEY_SIZE], v[32];
+
+	if (!lib || !tag || strcmp(tag, "N64") || !core || strcmp(core, "parallel_n64") ||
+	    !rate_key(file, key, sizeof key) || !db_get_str(lib, key, v, sizeof v, NULL)) return NULL;
+	if (!strcmp(v, "original")) return "original";
+	if (!strcmp(v, "fullspeed")) return "fullspeed";
+	return NULL;
+}
+
+bool n64_framerate_put(db *lib, const char *file, const char *value, const char *inherited)
+{
+	char key[RATE_KEY_SIZE], stored[32];
+
+	if (!lib || !value || (strcmp(value, "original") && strcmp(value, "fullspeed")) ||
+	    !rate_key(file, key, sizeof key)) return false;
+	/* SQLite can finish a statement without changing the row. Only
+	 * confirm what a fresh start of this game would actually read. */
+	if (inherited && !strcmp(inherited, value)) return db_del(lib, key) && !db_has(lib, key);
+	return db_set_str(lib, key, value) && db_get_str(lib, key, stored, sizeof stored, NULL) &&
+	       !strcmp(stored, value);
+}
+
+/* Finish the read before deleting a row: db_del drops the library cache. */
+static bool first_rate(const char *key, const char *value, void *ctx)
+{
+	(void)value;
+	if (!key[sizeof N64_RATE_PREFIX - 1] || strlen(key) >= RATE_KEY_SIZE) return true;
+	snprintf(ctx, RATE_KEY_SIZE, "%s", key);
+	return false;
+}
+
+bool n64_framerate_any(db *lib)
+{
+	char key[RATE_KEY_SIZE] = "";
+
+	db_each_prefix(lib, N64_RATE_PREFIX, first_rate, key);
+	return key[0] != 0;
+}
+
+static int reset_rates(db *lib)
+{
+	int gone = 0;
+
+	for (;;) {
+		char key[RATE_KEY_SIZE] = "";
+
+		db_each_prefix(lib, N64_RATE_PREFIX, first_rate, key);
+		if (!key[0] || !db_del(lib, key) || db_has(lib, key)) return gone;
+		gone++;
+	}
+}
+
 /* "coreopt.<tag>.<opt>" into `out`: false for no tag, no option or no room */
 static bool own_key(const char *tag, const char *opt, char *out, size_t n)
 {
@@ -298,8 +363,11 @@ int coreopts_own(db *lib, const char *tag, const char *const *opts, int n)
 	int i, own = 0;
 
 	if (!lib) return 0;
-	for (i = 0; i < n; i++)
-		if (own_key(tag, opts[i], key, sizeof key) && db_has(lib, key)) own++;
+	for (i = 0; i < n; i++) {
+		if (!own_key(tag, opts[i], key, sizeof key)) continue;
+		if (db_has(lib, key) || (!strcmp(tag, "N64") && !strcmp(opts[i], N64_FRAMERATE) &&
+		                         n64_framerate_any(lib))) own++;
+	}
 	return own;
 }
 
@@ -309,8 +377,11 @@ int coreopts_reset(db *lib, const char *tag, const char *const *opts, int n)
 	int i, gone = 0;
 
 	if (!lib) return 0;
-	for (i = 0; i < n; i++)
-		if (own_key(tag, opts[i], key, sizeof key) && db_has(lib, key) && db_del(lib, key)) gone++;
+	for (i = 0; i < n; i++) {
+		if (!own_key(tag, opts[i], key, sizeof key)) continue;
+		if (!strcmp(tag, "N64") && !strcmp(opts[i], N64_FRAMERATE)) gone += reset_rates(lib);
+		if (db_has(lib, key) && db_del(lib, key)) gone++;
+	}
 	return gone;
 }
 
@@ -446,7 +517,8 @@ int coreopts_core_picks(db *lib, const char *tag, const char *core, const char *
 }
 
 /* The picks, values and all, as one number: FNV-1a over "option=value" a line */
-static unsigned long long picks_print(db *lib, const char *tag, char (*picks)[COREOPTS_KEY], int n)
+static unsigned long long picks_print(db *lib, const char *tag, const char *core, const char *file,
+                                      char (*picks)[COREOPTS_KEY], int n)
 {
 	unsigned long long h = 1469598103934665603ULL;
 	char key[192], v[192];
@@ -454,7 +526,9 @@ static unsigned long long picks_print(db *lib, const char *tag, char (*picks)[CO
 	int i;
 
 	for (i = 0; i < n; i++) {
-		if (!own_key(tag, picks[i], key, sizeof key) || !db_get_str(lib, key, v, sizeof v, "")) v[0] = '\0';
+		const char *rate = !strcmp(picks[i], N64_FRAMERATE) ? n64_framerate(lib, tag, core, file) : NULL;
+		if (rate) snprintf(v, sizeof v, "%s", rate);
+		else if (!own_key(tag, picks[i], key, sizeof key) || !db_get_str(lib, key, v, sizeof v, "")) v[0] = '\0';
 		for (p = picks[i]; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211ULL;
 		h = (h ^ '=') * 1099511628211ULL;
 		for (p = v; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211ULL;
@@ -469,21 +543,23 @@ static bool kept_key(const char *tag, const char *core, char *out, size_t n)
 	return snprintf(out, n, COREOPTS_KEPT_KEY "%s.%s", tag, core) < (int)n;
 }
 
-bool coreopts_start_asks(db *lib, const char *tag, const char *core, char (*picks)[COREOPTS_KEY], int n)
+bool coreopts_start_asks(db *lib, const char *tag, const char *core, const char *file,
+                         char (*picks)[COREOPTS_KEY], int n)
 {
 	char key[192], was[24], now[24];
 
 	if (!lib || n <= 0 || !kept_key(tag, core, key, sizeof key)) return false;
 	if (!db_get_str(lib, key, was, sizeof was, NULL)) return true;
-	snprintf(now, sizeof now, "%016llx", picks_print(lib, tag, picks, n));
+	snprintf(now, sizeof now, "%016llx", picks_print(lib, tag, core, file, picks, n));
 	return strcmp(was, now) != 0;
 }
 
-void coreopts_start_kept(db *lib, const char *tag, const char *core, char (*picks)[COREOPTS_KEY], int n)
+void coreopts_start_kept(db *lib, const char *tag, const char *core, const char *file,
+                         char (*picks)[COREOPTS_KEY], int n)
 {
 	char key[192], now[24];
 
 	if (!lib || n <= 0 || !kept_key(tag, core, key, sizeof key)) return;
-	snprintf(now, sizeof now, "%016llx", picks_print(lib, tag, picks, n));
+	snprintf(now, sizeof now, "%016llx", picks_print(lib, tag, core, file, picks, n));
 	db_set_str(lib, key, now);
 }

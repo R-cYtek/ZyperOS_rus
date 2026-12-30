@@ -45,6 +45,9 @@ typedef enum { DB_DEVICE, DB_LIBRARY } db_scope;
  * theme, language and light) must then stay as it is, as the defaults are not
  * the player's. */
 db *db_open(const char *path, db_scope scope);
+/* An immutable fallback reads only the main file. It cannot decide a
+ * recovery that depends on the most recent committed row. */
+bool db_sees_wal(const db *d);
 void db_close(db *d);
 
 /* A missing key is not an error: every getter takes what to say instead. That
@@ -240,6 +243,8 @@ bool db_key_copy(db *d, const char *from, const char *to);
  * then each write commits on its own, as without it. */
 bool db_begin(db *d);
 bool db_commit(db *d);
+/* End our own failed transaction, including one SQLite rolled back itself. */
+bool db_rollback(db *d);
 /* The same, and on the card before db_commit_kept is back: for the few rows
  * that a file's place depends on; `ok` false, or a card that does not take
  * them, and none of them is. An fsync, so never for a setting. False

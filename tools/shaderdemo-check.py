@@ -105,7 +105,7 @@ def sources():
 def offered():
     """The SHADERS' filter names, and which have a Strength row (the gpu ones)"""
     text = (ROOT / "src/app.h").read_text(encoding="utf-8")
-    return re.findall(r'\{\s*"([a-z-]+)",\s*S_[A-Z_]+,\s*(true|false)\s*\}', text)
+    return re.findall(r'\{\s*"([a-z-]+)",\s*S_[A-Z_]+,\s*(true|false)\s*,', text)
 
 
 def main():

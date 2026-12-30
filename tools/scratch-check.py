@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """The checks' scratch folders go when the checks pass (tools/scratch.py),
-and no two checks share a Diatom's pid file.
+their programs end however they end, and no two checks share a Diatom's
+pid file.
 
     make check-scratch
 
@@ -11,6 +12,13 @@ the folder; a failure (a status, a message, an exception, main()'s own
 status in sys.exit(main())) keeps it and says its path; a killed run's goes
 later, as do a prefix's fourth and one past its days; a folder that did not
 come from the helper, and one whose script still runs, are left alone.
+
+And its programs, of every shape that was left behind once: a job of a
+launch.sh that has ended, waiting on a FIFO; one with a session of its own;
+a sleep that names nothing. Each ends with the script, on a pass, a failure,
+an exception, SIGTERM, SIGHUP, Ctrl-C and SIGKILL; one that is not the
+script's lives on. And every check of tools/ that starts a program asks the
+helper for that.
 
 Then every Python file of the repository, read and not run: a folder from
 tempfile.mkdtemp has to be one that its own function takes away in a finally
@@ -105,6 +113,368 @@ def helper(top):
     script(top, '')
     check(not any((top / n).exists() for n in left), 'and takes those of three days ago')
     check(mine.exists() and other.exists(), 'never one that is not on the list, nor one whose script still runs')
+
+
+LEAVES = """
+import subprocess
+open(d + '/launch.sh', 'w').write('mkfifo "$1/late"\\n{ read -r _ < "$1/late"; } &\\necho $! >> "$1/pids"\\n')
+subprocess.run(['sh', d + '/launch.sh', d])
+own = subprocess.Popen([sys.executable, '-c', 'import os, time; os.setsid(); time.sleep(600)'])
+sh = subprocess.Popen(['sh', '-c', 'sleep 600 & echo $! >> "$1/pids"; wait', 'x', d])
+while len(open(d + '/pids').read().split()) < 2: time.sleep(0.02)
+print(*open(d + '/pids').read().split(), own.pid, sh.pid, flush=True)
+sys.stdin.readline()
+"""
+
+
+def programs(top):
+    """Each way a script ends, with four programs of its own running"""
+    other = subprocess.Popen(['sleep', '600'])
+    try:
+        for end, what in (('', 'a pass'), ('sys.exit(1)', 'a failure'), ('1 / 0', 'an exception'),
+                          (signal.SIGTERM, 'SIGTERM'), (signal.SIGHUP, 'SIGHUP'), (signal.SIGINT, 'Ctrl-C'),
+                          (signal.SIGKILL, 'SIGKILL')):
+            sig = end if isinstance(end, signal.Signals) else None
+            code = (f'import os, signal, sys, time\nsignal.signal(signal.SIGINT, signal.default_int_handler)\n'
+                    f'sys.path.insert(0, {str(ROOT / "tools")!r})\nimport scratch\n'
+                    f'd = scratch.folder("prog-")\n{LEAVES}\n{"" if sig else end}\n')
+            p = subprocess.Popen([sys.executable, '-c', code], env=dict(os.environ, TMPDIR=str(top)), text=True,
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            pids = [int(x) for x in p.stdout.readline().split()]
+            lived = [q for q in pids if living(q)]
+            if sig:
+                p.send_signal(sig)
+            else:
+                p.stdin.write('\n')
+            p.stdin.close()
+            p.wait(timeout=60)
+            p.stdout.close()
+            # at the script's end; a killed one's by its keeper, soon after
+            until = time.monotonic() + (30 if sig == signal.SIGKILL else 0)
+            while any(living(q) for q in pids) and time.monotonic() < until:
+                time.sleep(0.1)
+            left = [q for q in pids if living(q)]
+            ok_status = p.returncode == 0 if not end else p.returncode != 0
+            check(ok_status and len(pids) == 4 and lived == pids and not left,
+                  f'{what}: its four programs end with it ({len(lived)} ran, {len(left)} left)')
+        check(other.poll() is None, 'and a program that is not the script\'s lives on')
+    finally:
+        other.kill()
+        other.wait()
+
+
+def living(pid):
+    """Runs: a zombie, which its parent has not asked about, does not"""
+    out = subprocess.run(['ps', '-o', 'stat=', '-p', str(pid)], stdout=subprocess.PIPE, text=True).stdout.strip()
+    return bool(out) and not out.startswith('Z')
+
+
+def forks(top):
+    """A worker forked by Python must not delay cleanup, even on SIGKILL.
+    Keep its input open until the verdict, then release it even on failure."""
+    code = """
+import os, sys, signal
+sys.path.insert(0, "tools")
+import scratch
+scratch.programs()
+ready, started = os.pipe()
+if not os.fork():
+    os.close(ready)
+    print(os.getpid(), flush=True)
+    os.close(started)
+    os.read(0, 1)
+    os._exit(0)
+os.close(started)
+os.read(ready, 1)
+"""
+    for stop in ('pass', 'kill'):
+        body = code + ('os.kill(os.getpid(), signal.SIGKILL)\n' if stop == 'kill' else '')
+        with subprocess.Popen([sys.executable, '-c', body], cwd=ROOT, env=dict(os.environ, TMPDIR=str(top)),
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) as p:
+            child = int(p.stdout.readline())
+            try:
+                until = time.monotonic() + 5
+                while living(child) and time.monotonic() < until:
+                    time.sleep(0.02)
+                check(not living(child) and p.wait(timeout=5) == (0 if stop == 'pass' else -signal.SIGKILL),
+                      f'fork worker never holds up cleanup after {stop}')
+            finally:
+                p.stdin.close()
+                p.wait(timeout=10)
+
+
+def between_scans(top):
+    """The first ps snapshot contains the writer. Make it fork and leave
+    before the keeper sees that snapshot. Only the new child holds the pipe."""
+    import shutil
+    with tempfile.TemporaryDirectory(dir=top) as work:
+        d = Path(work)
+        for name in ('go', 'ready'):
+            os.mkfifo(d / name)
+        # Only the first scan pauses. The child sees EOF on its parent's
+        # separate pipe before releasing this snapshot to the keeper.
+        shim = d / 'ps'
+        shim.write_text(f"""#!{sys.executable}
+import os, subprocess, sys
+from pathlib import Path
+d = Path({work!r})
+rows = subprocess.check_output([{shutil.which('ps')!r}, *sys.argv[1:]])
+if not (d / 'pid').exists():
+    with open(d / 'go', 'w') as go:
+        go.write('go')
+    with open(d / 'ready') as ready:
+        assert ready.read() == 'forked'
+sys.stdout.buffer.write(rows)
+""")
+        shim.chmod(0o700)
+        child = f"""
+import os, sys
+from pathlib import Path
+d = Path({work!r})
+with open(d / 'go') as go:
+    assert go.read() == 'go'
+r, w = os.pipe()
+if os.fork():
+    os._exit(0)
+os.close(w)
+assert os.read(r, 1) == b''
+(d / 'pid').write_text(str(os.getpid()))
+with open(d / 'ready', 'w') as ready:
+    ready.write('forked')
+os.read(0, 1)
+"""
+        owner = ('import subprocess, sys\nsys.path.insert(0, "tools")\nimport scratch\nscratch.programs()\n'
+                 f'subprocess.Popen([sys.executable, "-c", {child!r}])\n')
+        env = dict(os.environ, TMPDIR=work, PATH=work + ':' + os.environ['PATH'])
+        with subprocess.Popen([sys.executable, '-c', owner], cwd=ROOT, env=env, stdin=subprocess.PIPE) as p:
+            try:
+                status = p.wait(timeout=30)
+                pid = int((d / 'pid').read_text())
+                check(not living(pid) and status == 0, 'a new writer after the process snapshot is found and stopped')
+            finally:
+                p.stdin.close()
+
+
+def detached_diatom():
+    """Like spawn_away, start the installed stand-in without any of the
+    owner's descriptors. It must acquire its run's writer before READY."""
+    import socket
+    for stop in ('pass', 'kill'):
+        with tempfile.TemporaryDirectory(prefix='zy-d-', dir='/tmp') as d:
+            code = ('import sys\nsys.path.insert(0, "tools")\nimport scratch, fakediatom\n'
+                    'from concurrent.futures import ThreadPoolExecutor\nfrom pathlib import Path\n'
+                    'scratch.programs()\nother = Path(sys.argv[1]) / "other"\nother.mkdir()\n'
+                    'with ThreadPoolExecutor(2) as pool: list(pool.map(fakediatom.install, [sys.argv[1], other]))\n'
+                    'assert (other / ".diatom-check").read_text() == (other.parent / ".diatom-check").read_text()\n'
+                    'print("installed", flush=True)\n'
+                    'sys.stdin.readline()\n')
+            with subprocess.Popen([sys.executable, '-c', code, d], cwd=ROOT, env=dict(os.environ, TMPDIR=d),
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as owner:
+                assert owner.stdout.readline() == b'installed\n'
+                with tempfile.TemporaryDirectory(prefix='d-', dir='/tmp') as addr:
+                    sock = str(Path(addr) / 'd')
+                    hook = Path(d) / 'hook'
+                    (Path(d) / 'diatom-plays').write_text(
+                        f'sleep 3 &\necho "$$ $!" > "{hook}.tmp"\nmv "{hook}.tmp" "{hook}"\nwait\n')
+                    with subprocess.Popen([str(Path(d) / 'diatom'), '--socket', sock], start_new_session=True) as fake, \
+                            subprocess.Popen(['sleep', '60']) as other:
+                        try:
+                            until = time.monotonic() + 10
+                            while not os.path.exists(sock) and time.monotonic() < until and fake.poll() is None:
+                                time.sleep(0.01)
+                            with socket.socket(socket.AF_UNIX) as c:
+                                c.settimeout(10)
+                                c.connect(sock)
+                                assert c.recv(100).startswith(b'READY')
+                                c.sendall(b'RUN\nSETIDLE\n')
+                                until = time.monotonic() + 10
+                                while not hook.exists() and time.monotonic() < until:
+                                    time.sleep(0.01)
+                                shell, command = map(int, hook.read_text().split())
+                                assert living(shell) and living(command)
+                            if stop == 'kill':
+                                owner.kill()
+                            _, err = owner.communicate(timeout=30)
+                            check(not err and owner.returncode == (0 if stop == 'pass' else -signal.SIGKILL)
+                                  and fake.poll() == -signal.SIGKILL,
+                                  f'a detached Diatom ends after {stop} even when the launcher closed its descriptors')
+                            check(not living(shell) and not living(command) and other.poll() is None,
+                                  f'{stop}: the play hook and its command end, an unrelated sleep stays')
+                            # The old hook exits on its own if the regression fails.
+                            until = time.monotonic() + 5
+                            while (living(shell) or living(command)) and time.monotonic() < until:
+                                time.sleep(0.02)
+                        finally:
+                            other.kill()
+                            other.wait()
+                            fake.kill()
+                            fake.wait()
+
+
+def ownership(top):
+    """Only a writer of this run's private pipe belongs to it. Simulate a
+    recycled PID by presenting a live stand-in after the old reference died."""
+    import scratch
+    from unittest.mock import patch
+    read, write = os.pipe()
+    with subprocess.Popen(['sleep', '60'], pass_fds=(write,)) as owned, \
+            subprocess.Popen(['sleep', '60']) as replacement:
+        try:
+            old = scratch._reference(owned.pid, read, write)
+            check(old is not None and scratch._reference(replacement.pid, read, write) is None,
+                  'a group peer without the inherited pipe is excluded')
+            owned.kill()
+            owned.wait()
+            # A recycled number now resolves to the replacement. A pidfd stays
+            # on the old process. A Mac must carry the old pid version too.
+            if sys.platform == 'darwin':
+                old[5] = replacement.pid
+            with patch.object(os, 'kill', side_effect=AssertionError('numeric signal')):
+                scratch._signal(old)
+            check(replacement.poll() is None, 'a recycled PID cannot redirect the signal')
+        finally:
+            for p in (owned, replacement):
+                p.kill()
+                p.wait()
+            os.close(read)
+            os.close(write)
+    rc, out, _ = script(top, 'scratch._keeper.kill()')
+    check(rc != 0 and 'keeper' in out, 'a keeper that dies fails its check')
+    code = ('import os, sys, subprocess\nsys.path.insert(0, "tools")\nimport scratch\n'
+            'd = scratch.folder("probe-")\nopen(d + "/log", "w").close()\n'
+            'p = subprocess.Popen(["sleep", "60"])\nprint(d, flush=True)\nprint(p.pid, flush=True)\n'
+            'sys.stdin.readline()\n')
+    with subprocess.Popen([sys.executable, '-c', code], env=dict(os.environ, TMPDIR=str(top)), cwd=ROOT,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as owner:
+        d = Path(owner.stdout.readline().strip())
+        child = int(owner.stdout.readline())
+        entries = top / 'zy-scratch-list'
+        old_name = 'probe-anotherrun'
+        old = entries / old_name
+        old.write_text(f'{owner.pid}\nprobe-\nold-run\n')
+        row = (entries / d.name).read_text().splitlines()
+        check(len(row) == 3 and row[2] and row[2] != 'old-run', 'the registry distinguishes runs with the same PID')
+        readers = []
+        try:
+            for path in (d / 'log', str(d) + '-other', top / old_name):
+                reader = ('import sys,time,os; p=sys.argv[1]; '
+                          'f=open(p) if os.path.isfile(p) else None; print("ready", flush=True); time.sleep(60)')
+                p = subprocess.Popen([sys.executable, '-c', reader, str(path)], stdout=subprocess.PIPE,
+                                     env=dict(os.environ, LOG=str(d)))
+                readers.append(p)
+                assert p.stdout.readline() == b'ready\n'
+            owner.kill()
+            # The keeper holds stderr until it has finished the scan.
+            _, err = owner.communicate(timeout=30)
+            check(not err and not living(child) and all(p.poll() is None for p in readers),
+                  'a reader, a similar folder and an older run survive the scan')
+        finally:
+            for p in readers:
+                p.kill()
+                p.wait()
+                p.stdout.close()
+    rc, out, d = script(top, 'from pathlib import Path\n'
+                        'entry = Path(d).parent / "zy-scratch-list" / Path(d).name\n'
+                        'entry.write_text(f"{os.getpid()}\\none-\\nother-run\\n")')
+    check(rc != 0 and d.exists(), 'a replacement registry entry prevents deletion and fails the check')
+
+
+def shells(top):
+    """Exercise the exact two entry points with a blocked shell subshell.
+    Replace only the check body to avoid touching any real device or card."""
+    for name in ('latehook', 'launch-start'):
+        original = (ROOT / 'tools' / (name + '-check.sh')).read_text()
+        setup = original[:original.index('fails=0')]
+        script = top / (name + '.sh')
+        setup = setup.replace('$(dirname "$0")/scratch.py', str(ROOT / 'tools/scratch.py'))
+        setup = setup.replace('cd "$(dirname "$0")/.."', 'cd "$PWD"')
+        script.write_text(setup + 'mkfifo "$TMPDIR/blocked" || exit 1\n'
+                          '( read -r _ < "$TMPDIR/blocked" ) &\n'
+                          'echo "$$ $!"\nread -r word\nif [ "$word" = kill ]; then kill -9 $$; fi\n')
+        for stop in ('shell', 'wrapper', 'pass', 'failure'):
+            with tempfile.TemporaryDirectory(dir=top) as t:
+                env = dict(os.environ, TMPDIR=t)
+                if stop == 'failure':
+                    ps = Path(t) / 'ps'
+                    ps.write_text('#!/bin/sh\nexit 1\n')
+                    ps.chmod(0o700)
+                    env['PATH'] = t + ':' + os.environ['PATH']
+                with subprocess.Popen(['sh', str(script)], cwd=ROOT, env=env, text=True, stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+                    shell, fifo = map(int, p.stdout.readline().split())
+                    check(p.pid != shell and living(fifo), f'{name} starts under the keeper with a FIFO reader')
+                    if stop == 'shell':
+                        # Ask the shell to kill itself while it still owns the FIFO.
+                        p.stdin.write('kill\n')
+                    elif stop == 'wrapper':
+                        p.kill()
+                    else:
+                        p.stdin.write('done\n')
+                    p.stdin.close()
+                    status = p.wait(timeout=30)
+                    if stop == 'failure':
+                        check(status != 0, f'{name} passes a failed scan back to make')
+                    else:
+                        until = time.monotonic() + 10
+                        while living(fifo) and time.monotonic() < until:
+                            time.sleep(0.02)
+                        check(not living(fifo) and (status == 0) == (stop == 'pass'),
+                              f'{name} {stop}: the FIFO reader ends and the status is correct')
+                    # Release the synthetic reader even if the injected scan failed.
+                    try:
+                        fd = os.open(Path(t) / 'blocked', os.O_RDWR | os.O_NONBLOCK)
+                    except FileNotFoundError:
+                        pass
+                    else:
+                        os.write(fd, b'done\n')
+                        os.close(fd)
+                    until = time.monotonic() + 10
+                    while living(fifo) and time.monotonic() < until:
+                        time.sleep(0.02)
+                    check(not living(fifo), f'{name} {stop}: no synthetic reader stays')
+
+
+STARTS = {'check-run.py', 'merge-train-check.py', 'check-run-check.py', 'scratch-check.py'}
+
+
+def registered(text):
+    """Look for a call or a real walk import, never a comment or a bare
+    scratch import. Some walks load deskwalk by file name."""
+    for n in ast.walk(ast.parse(text)):
+        if isinstance(n, ast.Import) and any(a.name == 'deskwalk' for a in n.names):
+            return True
+        if isinstance(n, ast.ImportFrom) and n.module == 'deskwalk':
+            return True
+        if isinstance(n, ast.Call):
+            if ast.unparse(n.func) in ('scratch.folder', 'scratch.programs', 'programs'):
+                return True
+            if called(n, 'module') and n.args and isinstance(n.args[0], ast.Constant) and \
+                    n.args[0].value in ('deskwalk', 'mp4quit_check'):
+                return True
+    return False
+
+
+def asks():
+    """Those of STARTS start programs to end them, or to see them ended"""
+    check(not registered("import scratch\n# see deskwalk\n"), 'an import or a comment alone is insufficient')
+    bad = []
+    for path in sorted((ROOT / 'tools').glob('*check*.py')):
+        text = path.read_text(encoding='utf-8', errors='replace')
+        if 'Popen(' in text and path.name not in STARTS and not registered(text):
+            bad.append(path.name)
+    check(not bad, f'every check that starts a program ends it with tools/scratch.py ({", ".join(bad) or "all"})')
+    # python3 -I leaves a script's own folder off its path
+    rules = (ROOT / 'Makefile').read_text() + ''.join(p.read_text() for p in sorted((ROOT / 'mk/checks').glob('*.mk')))
+    lost = []
+    isolated = r'(?:python3|\$\(PYIMG\))\s+-I\s+(tools/[\w-]+\.py)'
+    check(re.findall(isolated, '$(PYIMG) -I tools/saver-choice-check.py') == ['tools/saver-choice-check.py'],
+          'a check run by the image interpreter in isolated mode is found')
+    for name in sorted(set(re.findall(isolated, rules))):
+        text = (ROOT / name).read_text(encoding='utf-8')
+        asked = re.search(r'^(?:import|from) (?:scratch|deskwalk)\b', text, re.M)
+        if asked and 'sys.path.insert(' not in text[:asked.start()]:
+            lost.append(name)
+    check(not lost, f'one run with python3 -I puts tools/ on its path first ({", ".join(lost) or "all"})')
 
 
 def called(n, *names):
@@ -248,6 +618,13 @@ def pid_rule():
 def main():
     with tempfile.TemporaryDirectory(prefix='zyperos-scratch-check-') as top:
         helper(Path(top).resolve())
+        programs(Path(top).resolve())
+        forks(Path(top).resolve())
+        between_scans(Path(top).resolve())
+        detached_diatom()
+        ownership(Path(top).resolve())
+        shells(Path(top).resolve())
+    asks()
     rule()
     pid_rule()
     print('check-scratch:', f'FAIL {len(fails)}' if fails else 'ok')

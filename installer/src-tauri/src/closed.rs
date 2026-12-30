@@ -720,7 +720,10 @@ pub(crate) mod tests {
         let init = concat!(env!("CARGO_MANIFEST_DIR"), "/../../plastron/buildroot/board/brick/rootfs-overlay/etc/init.d/brick");
         let out = std::process::Command::new("sh")
             .arg("-c")
-            .arg(format!(". '{init}'; closed_check"))
+            // The start's `stat -c`, by a Mac's own stat where that is the one there
+            .arg(format!(
+                ". '{init}'; stat -c %s / > /dev/null 2>&1 || stat() {{ shift 3; command stat -f '%z %N' -- \"$@\"; }}; closed_check"
+            ))
             .env("BRICK_INIT_TEST", "1")
             .env("CLOSED_LISTS", dir.join("lists"))
             .env("CLOSED_DIR", dir.join("closed"))

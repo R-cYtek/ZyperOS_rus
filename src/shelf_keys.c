@@ -132,6 +132,33 @@ static void album_from_home(app *a)
 	memset(&a->in, 0, sizeof a->in);
 }
 
+/* The home's L1 or R1 pressed, and the system it jumped from */
+static struct {
+	in_button b;
+	int from;
+} g_jumped = { IN_NONE, 0 };
+
+/* L1 or R1 down just before MENU was MENU's chord (src/inengine.h): the
+ * system to go back to and in `dir` the way there, the cursor's own and 0 for
+ * no such jump. Once: the chord is held for many frames. */
+static int jump_back(app *a, int n, int *dir)
+{
+	const in_button b = g_jumped.b;
+
+	*dir = 0;
+	if (a->in.pressed[IN_L1] || a->in.pressed[IN_R1]) {
+		g_jumped.b = a->in.pressed[IN_L1] ? IN_L1 : IN_R1;
+		g_jumped.from = a->sys_cursor;
+		return a->sys_cursor;
+	}
+	if (b == IN_NONE || a->in.down[b]) return a->sys_cursor;
+	g_jumped.b = IN_NONE;
+	if (!plat_menu_holds(b) || g_jumped.from >= n || g_jumped.from == a->sys_cursor) return a->sys_cursor;
+	*dir = b == IN_L1 ? +1 : -1;
+	a->home.grid_ax = -1;
+	return g_jumped.from;
+}
+
 void update_systems(app *a)
 {
 	int n = a->sys.count;
@@ -173,6 +200,7 @@ void update_systems(app *a)
 	 * on every layout */
 	bool grid = a->home_layout == HOME_GRID;
 
+	a->sys_cursor = jump_back(a, n, &dir);
 	if (in_repeat_even(&a->in, back)) {
 		sb = back;
 		if (!grid || a->sys_cursor > 0 || a->in.pressed[back]) {

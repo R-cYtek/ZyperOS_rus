@@ -62,6 +62,18 @@ chmod +x "$T/seven.sh" "$T/sleeps.sh"
 rc=$?
 [ "$rc" = 7 ] && ok "its exit status is the script's (7), started as this user" || bad "its exit status was $rc, not the script's 7"
 
+# Back after a power-off (--back): a state that does not load starts nothing, and says why. With no --back the script starts
+printf '#!/bin/bash\necho ran > "%s/ran"\nexit 7\n' "$T" > "$T/ran.sh"
+"$PWD/$B/portstate" run --resume "$T/No.sh.auto.state" --back "$T/back" --sock "$T/s.sock" --work "$T/work" -- /bin/bash "$T/ran.sh" 2> "$T/back.err"
+rc=$?
+[ "$rc" = 76 ] && [ ! -e "$T/ran" ] && ok "back into a state that is not there: the script is not started" || bad "back into nothing: exit status $rc, not 76$([ -e "$T/ran" ] && echo ", and the script ran")"
+[ -n "$(sed -n 1p "$T/back" 2> /dev/null)" ] && [ "$(sed -n 2p "$T/back")" = "$T/No.sh.auto.state" ] && ok "and why, with the state, is left for the launcher" || bad "back into nothing left \"$(tr '\n' '|' < "$T/back" 2> /dev/null)\""
+[ ! -e "$T/s.sock" ] && [ ! -e "$T/s.sock.pid" ] && ok "and no socket stays" || bad "back into nothing left its socket"
+rm -f "$T/back"
+"$PWD/$B/portstate" run --resume "$T/No.sh.auto.state" --sock "$T/s.sock" --work "$T/work" -- /bin/bash "$T/ran.sh" 2> "$T/back.err"
+rc=$?
+[ "$rc" = 7 ] && [ -e "$T/ran" ] && [ ! -e "$T/back" ] && ok "the same state from a press of A: the script starts" || bad "a press of A with no state: exit status $rc, not the script's 7"
+
 SUDO=
 [ "$(id -u)" = 0 ] || { sudo -n true 2> /dev/null && SUDO="sudo -n"; }
 if [ "$(id -u)" != 0 ] && [ -z "$SUDO" ]; then

@@ -7,8 +7,7 @@
 (function marquee() {
 	const $$ = (id) => document.getElementById(id);
 	const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-	// the shared spring, as addfiles.js makes it (mkSpring(0.6, 8.5))
-	const SPRING = (() => { const z = 0.6, wn = 8.5, wd = wn * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push((1 - Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z * wn / wd) * Math.sin(wd * t))).toFixed(4)); } pts[60] = "1"; return "linear(" + pts.join(", ") + ")"; })();
+	const SPRING = REF_SPRING;
 	const band = document.createElement("div"); band.className = "mq";
 	const view = document.createElement("div"); view.className = "mq-view"; band.append(view);
 	const track = document.createElement("div"); track.className = "mq-track"; view.append(track);
@@ -283,7 +282,7 @@
 	// spring, more at the edges that meet and less toward the middle): the last characters of the one hit and the first of
 	// the one coming in close up, the ones at the contact most; whatever follows moves up by as much; it all springs back,
 	// swinging a few times as it settles
-	const decay = (z) => { const wn = 18, wd = wn * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 80; i++) { const t = i / 80; pts.push((1 - Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z * wn / wd) * Math.sin(wd * t))).toFixed(4)); } pts[80] = "1"; return "linear(" + pts.join(", ") + ")"; };
+	const decay = (z) => { const wn = 18, wd = wn * Math.sqrt(1 - z * z), pts = []; for (let i = 0; i <= 80; i++) { const t = i / 80; pts.push((1 - Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z * wn / wd) * Math.sin(wd * t))).toFixed(4)); } pts[80] = "1"; return sampledEase(pts.join(", ")); };
 	const squish = (L, dotEl, R, followers) => {
 		const tail = L ? [...L.querySelectorAll(":scope > .mq-c.t")] : [], head = R ? [...R.querySelectorAll(":scope > .mq-c.h")] : [];
 		const g1 = tail.length ? SQ.give : 0, g2 = head.length ? SQ.give : 0;

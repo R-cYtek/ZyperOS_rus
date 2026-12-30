@@ -311,6 +311,7 @@ int start_state_open(void)
 	return state_open(&image, &part, &trial);
 }
 
+bool start_early_pic(void) { return access("/dev/early.pic", F_OK) == 0; }
 bool start_early_was(void) { return early_was; }
 
 bool start_scripts_have(void) { return !early_was || access("/dev/early.done", F_OK) == 0; }
@@ -401,9 +402,21 @@ bool start_early_video(bool *ok)
 SDL_Thread *start_early_thread(int (*fn)(void *), const char *name, void *ctx) { return SDL_CreateThread(fn, name, ctx); }
 void start_early_threads_end(void) { }
 void start_early_first(int nice_value) { (void)nice_value; }
-void start_early(void (*first)(void)) { (void)first; }
-int start_state_open(void) { return -1; }
-bool start_early_was(void) { return false; }
+/* Desk mode's early start (tools/starter-home-check.py): ZYPEROS_DESK_STATE is
+ * the file that stands in for the system's partition. No first picture is
+ * drawn; what one would be drawn from is kept there as on the handheld. */
+static const char *desk_state(void)
+{
+#ifdef ZYPEROS_DESK
+	return getenv("ZYPEROS_DESK_STATE");
+#else
+	return NULL;
+#endif
+}
+void start_early(void (*first)(void)) { (void)first; early = desk_state() != NULL; }
+int start_state_open(void) { return desk_state() ? open(desk_state(), O_RDWR | O_CLOEXEC) : -1; }
+bool start_early_pic(void) { return desk_state() != NULL; }
+bool start_early_was(void) { return desk_state() != NULL; }
 bool start_scripts_have(void) { return true; }
 bool start_word_give(bool died) { (void)died; return true; }
 bool start_word_due(void) { return false; }

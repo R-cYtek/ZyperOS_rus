@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only OR MPL-2.0 */
 /* portstate: a port's save states, from outside the port.
  *
- *     portstate run [--resume STATE] [--states DIR] --sock PATH --work DIR -- /bin/bash SCRIPT [ARGS]
+ *     portstate run [--resume STATE [--back FILE]] [--states DIR] --sock PATH --work DIR -- /bin/bash SCRIPT [ARGS]
  *
  * launch.sh starts it where it started the port's script. It starts the
  * script as the first process of a process number space and a clock space of
@@ -80,6 +80,7 @@
 #define KEYS_MS    3000        /* for a gptokeyb to make its keyboard */
 /* A tree that does not end by itself after TERM is ended */
 #define TERM_MS    3000
+#define BACK_FAILED 76   /* the end of a start that went back into nothing (back_failed) */
 #define NO_GROUPS  "--manage-cgroups=ignore"
 /* In the work folder beside CRIU's images */
 #define F_LINKS    "links"     /* what the tree's ways out were, for new ones to go in their places */
@@ -2734,6 +2735,26 @@ static int resume(const char *state)
 	return -1;
 }
 
+/* A start that goes back into the port by itself, after a power-off
+ * (src/portstates.h), and its state did not load: from its beginning nobody
+ * asked for the port. Why is left for the launcher, and nothing was started,
+ * so there is no port's end to note */
+static void back_failed(const char *file, const char *state)
+{
+	const char *why = !strncmp(g_note, "started ", 8) ? g_note + 8 : "failed";
+	FILE *f = fopen(file, "w");
+
+	if (f) {
+		fprintf(f, "%s\n%s\n", why, state);
+		fclose(f);
+	} else say("%s: %s", file, strerror(errno));
+	say("back after a power-off: the port is not started from its beginning");
+	keys_stop_ours();
+	unlink(g_sock);
+	unlink(g_pidfile);
+	exit(BACK_FAILED);
+}
+
 static int serve(const char *path)
 {
 	struct sockaddr_un a = { .sun_family = AF_UNIX };
@@ -2748,7 +2769,7 @@ static int serve(const char *path)
 
 static int run(int argc, char **argv)
 {
-	const char *state = NULL, *states = NULL;
+	const char *state = NULL, *states = NULL, *back = NULL, *asked;
 	char   line[1200], out[256];
 	size_t len = 0;
 	int    i, lfd, cfd = -1;
@@ -2756,6 +2777,7 @@ static int run(int argc, char **argv)
 
 	for (i = 0; i < argc && strcmp(argv[i], "--"); i++) {
 		if (!strcmp(argv[i], "--resume") && i + 1 < argc) state = argv[++i];
+		else if (!strcmp(argv[i], "--back") && i + 1 < argc) back = argv[++i];
 		else if (!strcmp(argv[i], "--sock") && i + 1 < argc) g_sock = argv[++i];
 		else if (!strcmp(argv[i], "--work") && i + 1 < argc) g_work = argv[++i];
 		else if (!strcmp(argv[i], "--states") && i + 1 < argc) states = argv[++i];
@@ -2763,6 +2785,7 @@ static int run(int argc, char **argv)
 	}
 	if (!g_sock || !g_work || i + 1 >= argc) return 2;
 	argv += i + 1;
+	asked = state;
 	g_script = argv[1] ? argv[1] : argv[0];
 	g_cmd = argv;
 	snprintf(g_work_old, sizeof g_work_old, "%s.old", g_work);
@@ -2817,7 +2840,9 @@ static int run(int argc, char **argv)
 	/* Before a resume puts the state's files back */
 	g_roots_late = true;
 	if ((lfd = serve(g_sock)) < 0) say("no socket at %s: %s; the port has no states", g_sock, strerror(errno));
-	if ((!state || resume(state)) && !port_start(argv)) {
+	i = !state || resume(state);
+	if (i && back && asked) back_failed(back, asked);
+	if (i && !port_start(argv)) {
 		/* No number space here: the port as it always started */
 		execv(argv[0], argv);
 		return 127;
@@ -2885,6 +2910,6 @@ static int run(int argc, char **argv)
 int main(int argc, char **argv)
 {
 	if (argc > 2 && !strcmp(argv[1], "run")) return run(argc - 2, argv + 2);
-	fprintf(stderr, "portstate run [--resume STATE] [--states DIR] --sock PATH --work DIR -- /bin/bash SCRIPT [ARGS]\n");
+	fprintf(stderr, "portstate run [--resume STATE [--back FILE]] [--states DIR] --sock PATH --work DIR -- /bin/bash SCRIPT [ARGS]\n");
 	return 2;
 }

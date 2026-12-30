@@ -71,7 +71,9 @@ static int           shown;
 static void wdog_feed(void) { }
 static void plat_grab_frame(SDL_Renderer *r, const plat_under *u) { (void)r; (void)u; }
 static void plat_overlay_present(SDL_Renderer *r) { (void)r; }
-static void take_from_splash(void) { }
+static bool take_from_splash(void) { return true; }
+/* The first home out of the kernel's frame buffer (tools/kernelfb-check.c) */
+static bool kernelfb_black(void) { return true; }
 /* The first picture's own way to the screen, before the display is taken
  * (plat_soft_begin): never on here, soft_ren stays NULL */
 static SDL_Renderer *soft_ren __attribute__((unused));

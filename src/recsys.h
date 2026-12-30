@@ -16,6 +16,26 @@
  * a version with no suffix has there neither the list nor the whole screen's
  * recording.
  *
+ * What "measured to lose nothing" is, the same for every handheld:
+ *
+ *   REC_GAMES   five recordings on it of a minute or more, inside the game: two
+ *               of the SNES, one of a game with its 3D chip and two of the
+ *               Game Boy Advance. No picture and no piece of sound dropped, and
+ *               the game at 99.5% of its speed or more; Diatom's "recording
+ *               saved" line says all of it.
+ *   REC_SCREEN  a 2D game and a 3D one, each for a minute without a recording,
+ *               with one, and without one again. With it the game keeps 99.5%
+ *               of the speed it had in the slower of the other two, no sound is
+ *               dropped, and the file is whole. In the 2D game the panel loses
+ *               2% of its pictures at most, against the same slower one. In the
+ *               3D game the recorder gives way by design (src/zycap/pace.h):
+ *               the pictures lost there are written down, and are no limit.
+ *
+ * Both limits come from the scripts that measured the games' recorder first, not
+ * from a number of the whole screen's: 99.5% is what a game's recording was held
+ * to, 2% what the panel of an R36S could lose beside one. A handheld that misses
+ * one keeps its bit unset. They are not moved to let one in.
+ *
  * Pure but for the flag below, so tools/recsys-check.c holds it. */
 #include <stdbool.h>
 

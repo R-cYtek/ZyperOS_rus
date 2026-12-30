@@ -7,9 +7,12 @@
  * nothing; and the pack an older version left at the card's top, or an
  * update in ZyperOS.prev, moved, or gone when the one in the folder is
  * newer, and half a pack a power cut left at the top gone, with every other file there as it was, on this card and on the
- * second. */
+ * second. And that "saved" means written out, for that pack and for
+ * Developer Tools' (reportcard_put): each fsync in its order, and none that
+ * fails taken for one that did not. */
 #include "../src/reportcard.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
@@ -27,6 +30,47 @@ static int failures;
 #define LINK "https://zyperos.com/board/r?h=pixel2&v=1.1.3&r=K1W"
 
 static char top[256], card[300], user[340];
+
+/* What the code writes out, by name and in order, and the nth of it refused.
+ * The Makefile builds this check with -Dfsync=check_fsync */
+static char g_out[600];
+static int g_nth, g_fail, g_fail_as;
+#undef fsync
+int fsync(int fd);
+int check_fsync(int fd);
+int check_fsync(int fd)
+{
+	char path[1024] = "?";
+	const char *name;
+	size_t n = strlen(g_out);
+
+#ifdef __APPLE__
+	if (fcntl(fd, F_GETPATH, path) != 0) failures++;
+#else
+	char link[64];
+	ssize_t got;
+
+	snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+	if ((got = readlink(link, path, sizeof path - 1)) < 0) failures++;
+	else path[got] = '\0';
+#endif
+	name = strrchr(path, '/');
+	/* A list that does not fit would be compared cut */
+	if (snprintf(g_out + n, sizeof g_out - n, "%s%s", n ? " " : "", name ? name + 1 : path) >= (int)(sizeof g_out - n)) failures++;
+	if (++g_nth == g_fail) {
+		errno = g_fail_as;
+		return -1;
+	}
+	return fsync(fd);
+}
+
+static void record(int fail, int as)
+{
+	g_out[0] = '\0';
+	g_nth = 0;
+	g_fail = fail;
+	g_fail_as = as;
+}
 
 static const char *at(const char *rel)
 {
@@ -83,6 +127,7 @@ static void fresh(const char *name)
 #define PACK "ZyperOS/logs/zyperos-logs.tar.gz"
 #define OLD  "zyperos-logs.tar.gz"
 #define PREV "ZyperOS.prev/logs/zyperos-logs.tar.gz"
+#define SENT "ZyperOS/logs/zyperos-logs-sent.tar.gz"
 
 static void saved(const char *from)
 {
@@ -103,6 +148,53 @@ static void saved(const char *from)
 	CHECK(reportcard_keep(card, user, from, LINK) && !strcmp(text(at(PACK)), "the pack"), "replaced by the next");
 	CHECK(reportcard_remove(card, user) && !there(at(PACK)) && !there(at(".userdata/report-logs.txt")),
 	      "both gone once sent");
+}
+
+/* One that went to the Board inside a later report's logs: offered no more,
+ * and there still, one file */
+static void aside(const char *from)
+{
+	fresh("aside");
+	CHECK(!reportcard_aside(card, user), "none to put aside on a new card");
+	CHECK(reportcard_keep(card, user, from, LINK) && reportcard_aside(card, user), "put aside");
+	CHECK(!reportcard_info(card, user, NULL, 0, NULL, NULL) && !there(at(PACK)) && !there(at(".userdata/report-logs.txt")),
+	      "the page has none to offer");
+	CHECK(!strcmp(text(at(SENT)), "the pack"), "and it is there still");
+	CHECK(reportcard_tidy(card, user) == 0 && there(at(SENT)) && !there(at(PACK)), "a start leaves it so");
+	put(at(PACK), "the next", 0);
+	CHECK(reportcard_aside(card, user) && !strcmp(text(at(SENT)), "the next") && !there(at(PACK)), "the next takes its place");
+	mkdir(at(PACK), 0755);
+	CHECK(!reportcard_aside(card, user) && !strcmp(text(at(SENT)), "the next"), "a folder of that name is no pack");
+}
+
+/* A power cut right after "saved": the pack was written out before it was
+ * said, then its new name, its folder, and that folder's own name */
+static void written_out(const char *from)
+{
+	char dir[340], what[80];
+
+	fresh("written");
+	snprintf(dir, sizeof dir, "%s/Developer", card);
+	record(0, 0);
+	CHECK(reportcard_put(from, dir, "pack.tar.gz") && !strcmp(text(at("Developer/pack.tar.gz")), "the pack"), "put on the card");
+	CHECK(!strcmp(g_out, "pack.tar.gz.new pack.tar.gz Developer written"), g_out);
+	for (int i = 1; i <= 4; i++) {
+		snprintf(what, sizeof what, "a card that fails at write-out %d: not saved", i);
+		record(i, EIO);
+		CHECK(!reportcard_put(from, dir, "next.tar.gz") && g_nth >= i, what);
+		if (i == 1) CHECK(!there(at("Developer/next.tar.gz")) && !there(at("Developer/next.tar.gz.new")), "and none left there");
+	}
+	record(3, EINVAL);
+	CHECK(reportcard_put(from, dir, "next.tar.gz"), "a filesystem that has no write-out for a folder alone is no failure");
+
+	record(0, 0);
+	CHECK(reportcard_keep(card, user, from, LINK), "Report a Bug's");
+	CHECK(!strcmp(g_out, "zyperos-logs.tar.gz.new zyperos-logs.tar.gz logs ZyperOS "
+	                     "report-logs.txt.new report-logs.txt .userdata"), g_out);
+	record(2, EIO);
+	CHECK(!reportcard_keep(card, user, from, LINK), "one the card did not take is not said to be saved");
+	record(0, 0);
+	CHECK(reportcard_aside(card, user) && !strncmp(g_out, "zyperos-logs-sent.tar.gz logs", 29), g_out);
 }
 
 /* A write that finds no room: the file's size held under the pack's */
@@ -292,6 +384,9 @@ int main(void)
 	fclose(f);
 
 	saved(small);
+	aside(small);
+	written_out(small);
+	record(0, 0);
 	full(big);
 	none(small);
 	pulled();

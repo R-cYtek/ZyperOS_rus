@@ -62,8 +62,10 @@ ticks, is the boundary between the kernel's share and userspace's; the
 launcher's log line `boot: first frame` marks the other end, in the same clock,
 as `docs/device-test-ab.md` uses it. The kernel's first edge - the instant the
 kernel takes over from U-Boot - is in neither: stamping it needs a program as
-the initramfs's `/rdinit`, and that tool is not in this tree yet. Until it
-lands, "BROM, boot0 and U-Boot" is the stopwatch's total minus the two inner
+the initramfs's `/rdinit`, and that tool is not in this tree yet. The log pack
+has the time without a stopwatch: `about.txt`'s `before the kernel`, from the
+processor's counter, which runs from reset (`src/device/startmarks.h`). Until
+the tool lands, "BROM, boot0 and U-Boot" is the stopwatch's total minus the two inner
 edges, and the table says so.
 
 ### What the kernel leaves out
@@ -144,6 +146,7 @@ time (it runs only where the card has already failed to boot).
 | The launcher's device file and Diatom's port | built and checked on the host; not run on a unit | `src/device/rg35xxsp.c`, `diatom/port/rg35xxsp.c` (the Pixel 2's, with the SP's keys, GPU node and codec) |
 | The buttons | the codes are the unit's tree's; not pressed under ZyperOS yet | `src/device/rg35xxsp_input.h`, below, "The face buttons' codes" |
 | Sound | the H616 codec's route is set at the start, its line out at 0 dB; the volume window is walked by ear on one unit (2026-12-24): positions 1 and 20, speaker and headphones | `src/device/rg35xxsp_levels.h` |
+| Improved Speaker | a tuning made by ear on a unit on 1.1.2, with the line out at 0 dB | `res/speaker/rg35xxsp.tune`, [speaker tuning](../speaker-tuning.md) |
 | The headphone jack | works on one unit (2026-12-24, this change on 1.1.2): the speaker goes quiet as headphones go in, they play, and it returns as they come out, through restarts. Their volume window is the speaker's, walked by ear at both ends with the line out at 0 dB | below, "The hardware" and "The headphone jack" |
 | Wi-Fi, the hotspot | on one unit (2026-12-24) it joined a home network, and the hotspot came up in 1.4 s. On another (2026-12-26, [Board 449](https://zyperos.com/board/449)) a phone joined that hotspot and used Wi-Fi File Transfer on it | `board/rg35xxsp/rg35xxsp.config` |
 | Player 2 (NES and Super Nintendo), the Link Cable over Wi-Fi | built: p2d in the payload, the kernel's `INET_DIAG_DESTROY` for the link's cut; not tried | the profile's `player2` and `link_wifi`; below, "Player 2 and the Link Cable" |
@@ -662,6 +665,13 @@ On a card with SSH, `R=$(ls -d /sys/kernel/debug/regmap/*lcd-controller* | head 
   0166: Charging, then Full at the end of a charge that stops at 4.1 V, and
   still Full after 22 hours on the charger. Not seen: this kernel, a charge to
   ZyperOS's own 4.2 V, and the cable pulled out at Full.
+- Whether the percentage is right at the end of a charge. It is the AXP717's
+  own number, and no battery model is given to the chip. battery.log (in
+  **Download logs**, `/etc/default/battlog`) holds it beside the voltage and
+  the current: at the start, every ten minutes with the cable in, when the
+  charger's status changes, at each step of 3 points and at the power-off.
+  Not while the lid is shut: the unit sleeps then. Wanted: a charge to Full
+  with the lid open, the cable out, and half an hour of play after it.
 - Whether the lid suspends and wakes the unit, and whether a computer on
   the USB-C cable is recognised as a device (the 3 s probe).
 - That TF2 works as the second card: with a card of games in it, the launcher

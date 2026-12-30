@@ -6,6 +6,7 @@
 #include "../covertile.h"  /* cover_tile_made: `state`'s tiles */
 #include "../device.h"
 #include "../db.h"         /* db_reads: `stats`' lib_reads */
+#include "../startearly.h"
 #include "../texload.h"    /* texload_idle: `state`'s art */
 #include "../ui.h"         /* ui_fit_afresh */
 #include "../kbtype.h"     /* `type`: its text, kept for the on-screen keyboard */
@@ -428,6 +429,7 @@ static void compose(SDL_Renderer *r, bool launcher)
 	SDL_RenderPresent(r);
 	g_dirty = false;
 	g_last_present = SDL_GetPerformanceCounter();
+	if (launcher && start_early_on()) start_early_mark("display-taken");
 	if (launcher) {
 		double t = now_ms();
 

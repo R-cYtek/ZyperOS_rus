@@ -41,9 +41,19 @@ bool lyr_parse(const char *text, lyr_text *out);
 char *lyr_text_of(const char *bytes, size_t len);
 void lyr_free(lyr_text *l);
 
-/* The line sung at `ms` of a timed text: the last whose time has come; -1
- * before the first, and for a text with no times */
+/* How long before its time a line is shown as the one that is sung: words
+ * that turn as they are heard are read late. The one place that has it;
+ * a line's own `ms` stays when it is sung, for a jump to it. */
+#define LYR_LEAD_MS 500
+
+/* The line to show as sung with a timed text's song at `ms`: the last whose
+ * time comes within the lead; -1 before the first, and for a text with no
+ * times */
 int lyr_at(const lyr_text *l, int ms);
+
+/* How long from `ms` until lyr_at gives another line than `at`, the one it
+ * gave: -1 for never, with no line after it */
+int lyr_next_in(const lyr_text *l, int at, int ms);
 
 /* Where a song's own .lrc file is: `song` with its end changed
  * ("01 First Light.mp3" to "01 First Light.lrc"). False when it does not

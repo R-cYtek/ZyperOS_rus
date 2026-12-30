@@ -1426,7 +1426,7 @@ void gr_plan_run(const gr_plan *p, gr_done *d)
  * Stick as D-pad and cheats (src/hkstore.h, src/rumble.h, src/lstick.h,
  * src/cheats.h). "fav.<tag>\t<file>" and the sessions beside them, and its
  * Core choice in the device's (gr_follow_core) */
-static const char *const PER_GAME[] = { "pak", "map", "stick", "hotkeys", "hotkeys2", "rumble", "lstick", "rate",
+static const char *const PER_GAME[] = { "pak", "map", "stick", "hotkeys", "hotkeys2", "rumble", "lstick", "rate", "n64timing",
                                         "cheats", "cheats-asked", "cheats-crash" };
 #define PER_GAME_N ((int)(sizeof PER_GAME / sizeof PER_GAME[0]))
 

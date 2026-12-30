@@ -109,6 +109,9 @@ void power_follow(void);
  * leaves the word for the lit screen. */
 void usb_computer_look(void);
 void usb_computer_say(app *a, bool key);
+/* What the cable does by itself, the toast's second line: "" on a port that
+ * does not charge (usb_cable_charges) */
+const char *usb_computer_line(void);
 /* The toast itself, `line` under its news */
 void usb_computer_toast(const char *line, bool key);
 /* What a plug on the USB port asks, from any screen that waits on the

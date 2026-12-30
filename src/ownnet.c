@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Another handheld's own network, looked for and joined (src/ownnet.h) */
 #include "ownnet.h"
+#include "hotspotuse.h"
 
 #include "platform.h"
 #include "wdog.h"
@@ -18,12 +19,16 @@ static bool g_scan_owed;
 
 static bool scan_begin(void)
 {
+	/* Check here as well as at entry. A queued scan can outlast the menu
+	 * that requested it. A refusal must not owe a later wifi_down(). */
+	if (hotspot_in_use()) return false;
 	g_radio_raised = true;
 	return wifi_up() && wifi_scan_start();
 }
 
 bool ownnet_scan_start(void)
 {
+	if (hotspot_in_use()) return false;
 	if (!g_radio_known) {
 		g_radio_was_off = !wifi_to_be_on();
 		g_radio_known = true;

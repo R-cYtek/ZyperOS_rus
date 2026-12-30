@@ -32,6 +32,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("rs", ROOT / "tools" / "readme-shots.py")
 R = importlib.util.module_from_spec(spec)

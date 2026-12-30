@@ -27,13 +27,12 @@ typedef struct {
 #define ICONS 40
 #define SHOTS 12
 static art g_icon[ICONS], g_shot[SHOTS];
-static unsigned g_clock, g_look, g_art_gen;
+static unsigned g_clock, g_look, g_art_gen, g_looks_gen;
 static int g_theme = -1;
 /* The apps whose pictures zystore has looked for while the store is open:
  * each is asked once */
 static char g_looked[128][ZYPACK_ID_MAX + 1];
 static int g_nlooked;
-static unsigned g_list_gen;
 
 static void drop(art *e)
 {
@@ -54,7 +53,12 @@ void store_art_begin(void)
 	g_look = look_gen();
 	g_theme = theme_index();
 	g_art_gen = stq_gen_art();
-	g_list_gen = stq_gen_list();
+	g_looks_gen = stq_gen_looks();
+}
+
+void store_art_list_new(void)
+{
+	g_nlooked = 0;
 }
 
 void store_art_end(void)
@@ -95,7 +99,7 @@ static void ask(art *e)
 {
 	stw_req q = { .kind = e->n ? STW_SHOT : STW_ICON, .installed = e->installed, .grey = e->grey,
 	              .square = look_square(), .plate = ui_rgb(theme()->raised), .n = e->n, .w = e->w, .h = e->h,
-	              .radius = DS_RADIUS_CARD, .gen = g_look };
+	              .radius = DS_RADIUS_CARD, .gen = g_look, .art = g_art_gen };
 
 	snprintf(q.id, sizeof q.id, "%s", e->id);
 	e->state = ART_ASKED;
@@ -114,24 +118,22 @@ bool store_art_tick(app *a)
 		g_theme = theme_index();
 		came = true;
 	}
-	/* A look for an app's pictures ended: what was missing is asked again */
-	if (g_art_gen != stq_gen_art()) {
-		const char *id = stq_art_id();
+	if (g_looks_gen != stq_gen_looks()) {
+		const char *id;
 
-		g_art_gen = stq_gen_art();
-		if (g_nlooked < (int)(sizeof g_looked / sizeof g_looked[0]))
+		g_looks_gen = stq_gen_looks();
+		for (int k = 0; (id = stq_art_looked(k)) && g_nlooked < (int)(sizeof g_looked / sizeof g_looked[0]); k++)
 			snprintf(g_looked[g_nlooked++], sizeof g_looked[0], "%s", id);
-		for (int i = 0; i < ICONS; i++)
-			if (g_icon[i].state != ART_NONE && !strcmp(g_icon[i].id, id) &&
-			    (g_icon[i].state == ART_MISSING || g_icon[i].plain)) drop(&g_icon[i]);
-		for (int i = 0; i < SHOTS; i++)
-			if (g_shot[i].state == ART_MISSING && !strcmp(g_shot[i].id, id)) drop(&g_shot[i]);
-		came = true;
 	}
-	/* A new list: its apps' pictures may be others */
-	if (g_list_gen != stq_gen_list()) {
-		g_list_gen = stq_gen_list();
-		g_nlooked = 0;
+	/* A picture came, or the look ended: what was missing of its apps is
+	 * asked again */
+	if (g_art_gen != stq_gen_art()) {
+		g_art_gen = stq_gen_art();
+		for (int i = 0; i < ICONS; i++)
+			if ((g_icon[i].state == ART_MISSING || g_icon[i].plain) && stq_art_for(g_icon[i].id)) drop(&g_icon[i]);
+		for (int i = 0; i < SHOTS; i++)
+			if (g_shot[i].state == ART_MISSING && stq_art_for(g_shot[i].id)) drop(&g_shot[i]);
+		came = true;
 	}
 	return came;
 }
@@ -145,7 +147,11 @@ bool store_art_put(app *a, stw_req *q)
 	for (int i = 0; i < max && !e; i++)
 		if (v[i].state == ART_ASKED && !strcmp(v[i].id, q->id) && v[i].grey == q->grey &&
 		    v[i].installed == q->installed && v[i].n == q->n && v[i].w == q->w && v[i].h == q->h) e = &v[i];
-	if (e && q->gen == g_look && q->surf) {
+	if (e && q->art != g_art_gen && (!q->surf || q->plain)) {
+		/* not there when it was read, and files came since */
+		e->state = ART_NONE;
+		made = true;
+	} else if (e && q->gen == g_look && q->surf) {
 		e->tex = SDL_CreateTextureFromSurface(a->r, q->surf);
 		if (e->tex) SDL_SetTextureBlendMode(e->tex, SDL_BLENDMODE_BLEND);
 		e->state = e->tex ? ART_THERE : ART_MISSING;
@@ -188,11 +194,11 @@ SDL_Texture *store_shot(app *a, const stm_app *ap, int n, int w, int h)
 
 void store_art_want(const stm_app *const *apps, int n)
 {
-	/* What was asked before and has not started gives way: the cursor
-	 * moved. The last asked is the first started (stq_ask), so the
-	 * cursor's own goes in last. */
-	stq_drop_art();
-	for (int i = n - 1; i >= 0; i--) {
+	const char *ids[STQ_ART_APPS];
+	bool front = false;
+	int m = 0;
+
+	for (int i = 0; i < n && m < STQ_ART_APPS; i++) {
 		const stm_app *ap = apps[i];
 		bool looked = false;
 
@@ -200,6 +206,9 @@ void store_art_want(const stm_app *const *apps, int n)
 		 * with no icon line and no picture has nothing */
 		if (!ap || !ap->rec || (!ap->rec->icon.sha256[0] && !ap->rec->nshots)) continue;
 		for (int k = 0; k < g_nlooked && !looked; k++) looked = !strcmp(g_looked[k], ap->id);
-		if (!looked) stq_ask(STM_CMD_ART, ap->id, NULL);
+		if (looked) continue;
+		front = front || i == 0;
+		ids[m++] = ap->id;
 	}
+	stq_ask_art(ids, m, front);
 }

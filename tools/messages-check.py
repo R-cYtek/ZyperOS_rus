@@ -55,7 +55,7 @@ def function(name):
                 return raw[match.start():token.end()]
     raise AssertionError(f"unclosed function: {name}")
 
-# The planned source guard holds coverage of all 23 sites. The C harness below
+# Count each message where it is displayed. The C harness below
 # then executes the actual loop, with the real timer, motion and snapshots.
 sites = {
     # Turning on and connecting are the toast's (src/hometoast.c)
@@ -67,8 +67,8 @@ sites = {
     # MENU > Scraper's page: A with no network, and A with too little room
     "scp_page": (0, 2), "album_art": (1, 0),
     # A port whose brought files are gone (your PICO-8's, src/pico8.h) and a
-    # port that could not start, including a failed audio handoff to the
-    # port. Splore with no network joined. A second
+    # port that could not start or restore. A failed audio handoff has its
+    # own helper. Splore with no network joined. A second
     # card's game that is no plain file there (src/card2lib.h), a game whose
     # own file is empty or cut short (src/gamefile.h), a zip packed with a
     # method Diatom cannot read, a game's firmware fixed by itself, the
@@ -78,13 +78,20 @@ sites = {
     # is launch's body, launch the game's own core around it, and
     # launch_on_run is what launch_on runs inside the game's span
     # (src/latework.h)
-    "launch_port_core": (0, 3), "splore_open": (0, 1), "launch_on_run": (0, 7),
+    "launch_port_core": (0, 3), "output_refused": (0, 1),
+    "splore_open": (0, 1), "launch_on_run": (0, 7),
 }
 for name, counts in sites.items():
     body = function(name)
     actual = tuple(len(re.findall(r'\b' + call + r'\(', body))
                    for call in ("timed_message", "result_message"))
     assert actual == counts, (name, actual, counts)
+# Both port refusals (saving the queue and releasing audio) and the app
+# handoff must still reach the shared message, with their own request.
+for name, request, count in (("launch_port_core", "PORT_REQUEST", 2), ("launch_app", "APP_REQUEST", 1)):
+    body = function(name)
+    calls = re.findall(r'\boutput_refused\(\s*a,\s*(\w+),', body)
+    assert calls == [request] * count, (name, calls, request, count)
 wait = function("wait_panel")
 assert wait.count("plat_present()") == 1 and "SDL_Delay" not in wait
 assert "timed_message" not in wait and "result_message" not in wait

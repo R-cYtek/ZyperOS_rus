@@ -31,6 +31,10 @@ import tempfile
 import time
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("rs", ROOT / "tools" / "readme-shots.py")
 R = importlib.util.module_from_spec(spec)
@@ -64,7 +68,7 @@ def card_pico8(card):
     (card / "ZyperOS" / "cores" / "fake08_libretro.so").write_bytes(b"")
 
 
-def walk(binary, make, script, theme):
+def walk(binary, make, script, theme, deny_list=None):
     """The page on a card `make` made: each step's state, the hub's words,
     and how long the launch took to the page's count"""
     steps, hubs, out = [], [], []
@@ -75,6 +79,8 @@ def walk(binary, make, script, theme):
         # the theme as the card's setting: --theme is a shot's alone
         R.set_settings(card, {"appearance": theme}, True)
         env = dict(R.env_for(card), ZYPEROS_DOWNLOADS_TEST=script)
+        if deny_list:
+            env["ZYPEROS_TEST_DL_NO_LIST"] = str(deny_list)
         t0 = time.monotonic()
         p = subprocess.Popen([str(binary), "--lang", "en"], cwd=ROOT, env=env, text=True,
                              errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -158,6 +164,22 @@ def main():
         need(not h["empty"] and h["sub"] != "Counting…" and h["sub"] != "No games yet",
              "one game: the hub's second line is %r" % h["sub"])
         need(h["kinds"][0] == "1 missing", "one game: Covers says %r, not 1 missing" % h["kinds"][0])
+
+    # A failed first listing has no result. A failed refresh must leave
+    # the last whole generation in place. The next opening counts normally.
+    for deny, generations in ((1, [0, 1, 2]), (2, [1, 1, 2])):
+        script = "count,sums,B,open,count,sums,B,open,count,sums"
+        code, _, _, _, log = walk(binary, card_one, script, "dark", deny)
+        logs.append(log)
+        got = [int(n) for n in re.findall(r"downloads-test: generation=(\d+)", log)]
+        need(code == 0 and got == generations, "denied list %d: generations %s" % (deny, got))
+        need(log.count("downloads: no memory for cover list") == 1, "list failure never reached the count")
+        need(log.count("downloads-test: sums none") == (deny == 1), "incorrect result after list failure")
+        n = 2 if deny == 1 else 3
+        need(log.count("downloads-test: sum covers todo=1 have=0 ") == n,
+             "denied list %d: count lost the missing cover" % deny)
+        need(len(re.findall(r"downloads-test: plan n=\d+ covers=1 ", log)) == n,
+             "denied list %d: plan lost the missing cover" % deny)
 
     code, steps, hubs, at, log = walk(binary, card_pico8, "counted,hub", "dark")
     logs.append(log)

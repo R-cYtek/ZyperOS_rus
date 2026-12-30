@@ -4,6 +4,7 @@
  * folders finds, and what becomes of the save on both devices.
  *
  *   build-native/synchold-check tools/sync-fake.py */
+#include "../src/wholesave.h"
 #include "../src/db.h"
 #include "../src/i18n.h"
 #include "../src/spawn.h"
@@ -1043,6 +1044,31 @@ static void check_psp(void)
 	CHECK(looked("LOOK HELD SAVEDATA/PART[1]/PARAM.SFO") && psp_count(part, "") == 5 && !psp_older("DATA"),
 	      "no other one anywhere: held on, and left as it is");
 	stop();
+	/* The same cut, with the core's copy of the whole save on the card first
+	 * (src/wholesave.h): made whole before the first look, and not held */
+	{
+		static const char SFO[20] = { 0, 'P', 'S', 'F', 1, 1, 0, 0, 20, 0, 0, 0, 20 };
+		const wholesave_file f[] = { { "SAVEDATA/PART[1]/PARAM.SFO", SFO, sizeof SFO }, { "SAVEDATA/PART[1]/DATA.BIN", "new data", 8 }, { "SAVEDATA/PART[1]/ICON0.PNG", "icon", 4 } };
+		wholesave w;
+		char cmd[900];
+
+		psp = 1;
+		fresh();
+		cmdf(cmd, sizeof cmd, "cd '%s/Saves' && rm -rf PSP && mkdir -p 'PSP/SAVEDATA/PART[1]'", card);
+		if (system(cmd)) { }
+		psp_write("PART[1]", "old data", 7200, false);
+		boot();
+		psp_play();
+		CHECK(wholesave_copy(&w, dir, f, 3) && wholesave_count(&w), "the core's copy: %s", strerror(errno));
+		wholesave_close(&w);
+		psp_write("PART[1]", NULL, 0, false);
+		stop();
+		world("gold", true);
+		boot();
+		CHECK(!strcmp(text_of(in(part, "DATA.BIN")), "new data") && !looked("LOOK HELD SAVEDATA/PART[1]") && !looked("LOOK EMPTY SAVEDATA"),
+		      "a PSP save cut with its copy on the card: whole before the first look, and it goes");
+		stop();
+	}
 	/* Let go of, and the other one gone with only a part of it come */
 	psp_half(1, true, false);
 	unlink(in(part, "DATA.BIN"));

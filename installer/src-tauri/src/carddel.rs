@@ -169,18 +169,6 @@ impl Builder {
             self.paths.push((path, kind));
         }
     }
-    /// A save, a state or its picture, and the older ones kept beside it (<name>.bak, .bak2...: the Migration
-    /// Assistant's and a game's Saves section's, cardsaves.rs)
-    fn save(&mut self, path: PathBuf) {
-        let dir = path.parent().map(Path::to_path_buf);
-        let baks = crate::cardinfo::backups_beside(&path);
-        self.add(Kind::File, path);
-        if let Some(dir) = dir {
-            for (n, _) in baks {
-                self.add(Kind::File, dir.join(n));
-            }
-        }
-    }
 }
 
 /// The plan of what goes with it (gamedel.c, gd_plan_make)
@@ -291,16 +279,18 @@ fn plan_of(card: &Card, g: &Game, others: &[Other], only_game: bool) -> Result<P
         return Ok(Plan { paths: b.paths, kept: b.kept });
     }
 
-    // 2. Its saves, flat in Saves/ by the stem, and the cores' own
+    // 2. Its saves, flat in Saves/ by the stem, and the cores' own.
+    // Only the active files here and in step 3. A .bak suffix says nothing
+    // about who made the copy, and Restore can put the newest save there.
     if card.keep_saves {
     } else if shares_stem(stem) {
         b.kept += 1;
     } else {
         for e in ["srm", "sav", "dsv"] {
-            b.save(card.saves.join(format!("{stem}.{e}")));
+            b.add(Kind::File, card.saves.join(format!("{stem}.{e}")));
         }
         for e in ["srm", "rtc"] {
-            b.save(card.saves.join(g.folder).join(format!("{stem}.{e}")));
+            b.add(Kind::File, card.saves.join(g.folder).join(format!("{stem}.{e}")));
         }
         if g.core == "fbneo" {
             for e in ["nv", "hi", "fs", "memcard"] {
@@ -331,8 +321,8 @@ fn plan_of(card: &Card, g: &Game, others: &[Other], only_game: bool) -> Result<P
         b.kept += 1;
     } else {
         for s in SLOTS {
-            b.save(states.join(format!("{sbase}.{s}.state")));
-            b.save(states.join(format!("{sbase}.{s}.bmp")));
+            b.add(Kind::File, states.join(format!("{sbase}.{s}.state")));
+            b.add(Kind::File, states.join(format!("{sbase}.{s}.bmp")));
         }
         b.add(Kind::File, states.join(format!("{sbase}.auto.lang")));
     }
@@ -760,8 +750,8 @@ mod tests {
         for f in ["A (Track 1).bin", "shared.bin", ".media/A.png", ".media/A.mp4", ".cheevos/A.set", "A.sbi"] {
             touch(&ps.join(f));
         }
-        for f in ["Saves/A.srm", "Saves/A.srm.bak", "Saves/A.srm.bak2", "Saves/PS/A.rtc", ".userdata/shared/.zyperos/PS/A.cue.1.state",
-                  ".userdata/shared/.zyperos/PS/A.cue.1.state.bak", ".userdata/shared/.zyperos/PS/A.cue.1.bmp.bak", ".userdata/shared/.zyperos/PS/A.cue.auto.state"] {
+        for f in ["Saves/A.srm", "Saves/PS/A.rtc", ".userdata/shared/.zyperos/PS/A.cue.1.state",
+                  ".userdata/shared/.zyperos/PS/A.cue.auto.state"] {
             touch(&v.join(f));
         }
         let card = Card::of(&v, false);
@@ -773,10 +763,6 @@ mod tests {
         assert!(rel.contains(&"Roms/PS/A (Track 1).bin".into()) && !rel.contains(&"Roms/PS/shared.bin".into()), "{rel:?}");
         assert!(rel.contains(&"Roms/PS/A.sbi".into()) && rel.contains(&"Saves/A.srm".into()) && rel.contains(&"Saves/PS/A.rtc".into()));
         assert!(rel.contains(&".userdata/shared/.zyperos/PS/A.cue.1.state".into()) && rel.contains(&"Roms/PS/.cheevos/A.set".into()));
-        // with the older saves and states kept beside them
-        for f in ["Saves/A.srm.bak", "Saves/A.srm.bak2", ".userdata/shared/.zyperos/PS/A.cue.1.state.bak", ".userdata/shared/.zyperos/PS/A.cue.1.bmp.bak"] {
-            assert!(rel.contains(&f.to_string()), "{f}: {rel:?}");
-        }
         // a path whose folder isn't there is no part of the plan (no
         // Cheats/ here); one whose folder is stays, gone or not
         assert!(!rel.iter().any(|r| r.starts_with("Cheats")) && rel.contains(&"Saves/A.sav".into()));
@@ -794,6 +780,53 @@ mod tests {
         run(&p);
         assert!(!ps.join("C.gb").exists() && v.join("Saves/C.srm").exists());
         let _ = std::fs::remove_dir_all(&v);
+    }
+
+    #[test]
+    fn delete_keeps_the_players_and_the_installers_backups() {
+        let root = std::env::temp_dir().join(format!("zyperos-carddel-backups-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for sync in [false, true] {
+            let v = root.join(if sync { "sync" } else { "local" });
+            let game = Game { folder: "GB", tag: "GB", core: "gambatte", file: "A.gb", name: "A", dir: 0, hooked: false };
+            touch(&v.join("Roms/GB/A.gb"));
+            let saves = v.join("Saves");
+            let states = v.join(".userdata/shared/.zyperos/GB");
+            std::fs::create_dir_all(saves.join("GB")).unwrap();
+            std::fs::create_dir_all(&states).unwrap();
+            std::fs::write(saves.join("A.srm.bak"), b"player").unwrap();
+            std::fs::write(saves.join("A.srm"), b"original").unwrap();
+            let from = root.join("new.srm");
+            std::fs::write(&from, b"newest").unwrap();
+            let rel = crate::cardsaves::add_save(&v, "GB", "A.gb", &from).unwrap();
+            // Restore swaps the files. The installer's numbered backup now holds the latest progress.
+            crate::cardsaves::restore(&v, &rel, "Saves/A.srm.bak2").unwrap();
+            let backups = [
+                (saves.join("A.srm.bak"), "player"),
+                (saves.join("A.srm.bak2"), "newest"),
+                (saves.join("GB/A.srm.bak"), "only copy"),
+                (saves.join("GB/A.rtc.bak7"), "clock"),
+                (states.join("A.gb.1.state.bak"), "state"),
+                (states.join("A.gb.1.bmp.bak"), "picture"),
+                (states.join("A.gb.auto.state.bak3"), "auto"),
+            ];
+            for (path, contents) in &backups[2..] {
+                std::fs::write(path, contents).unwrap();
+            }
+            touch(&states.join("A.gb.1.state"));
+            touch(&states.join("A.gb.1.bmp"));
+            let p = plan(&Card::of(&v, sync), &game, &[]).unwrap();
+            let done = run(&p);
+            assert!(done.game_gone && done.failed == 0 && !v.join("Roms/GB/A.gb").exists(), "{done:?}");
+            for active in [saves.join("A.srm"), states.join("A.gb.1.state"), states.join("A.gb.1.bmp")] {
+                assert_eq!(active.exists(), sync, "{active:?}");
+            }
+            for (path, contents) in backups {
+                assert_eq!(std::fs::read_to_string(&path).as_deref().ok(), Some(contents), "{path:?}");
+                assert!(!p.paths.iter().any(|(p, _)| p == &path), "{path:?}");
+            }
+        }
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     /// A folder that is the game goes whole; a BIOS set, a sheet leading

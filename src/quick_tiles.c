@@ -1,15 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Quick Settings' tiles that wait for nothing (src/quick.h): the song, the
- * two levels, Night Mode, Rumble, LED Lights, Lock Screen, Power Off,
- * Appearance and Auto Off. Each is a second door to a value MENU already
+ * two levels, Night Mode, Rumble, LED Lights, Record Screen, Lock Screen,
+ * Power Off, Appearance, Auto Off and Player 2. Each is a second door to a value MENU already
  * has: it reads what the launcher holds and writes as the row does. */
 #include "quick.h"
 
 #include <stdio.h>
 #include <time.h>
 
+#include "aout_route.h"
 #include "device/profile.h"
 #include "fnswitch.h"
+#include "game_menu.h"
 #include "ingame_screen.h"
 #include "levels.h"
 #include "lights_screen.h"
@@ -22,11 +24,13 @@
 #include "platform.h"
 #include "portmenu.h"
 #include "powerask.h"
+#include "record.h"
 #include "rumble.h"
 #include "sheetdoor.h"
 #include "sys_menu.h"
 #include "sysmenu_screen.h"
 #include "theme.h"
+#include "uisound.h"
 
 static bool always(app *a, quick_where where)
 {
@@ -153,6 +157,48 @@ const quick_tile quick_tile_brightness = {
 const quick_tile quick_tile_volume = {
 	.id = QUICK_VOLUME, .kind = QUICK_KIND_LEVEL, .name = S_QUICK_VOLUME, .mark = "speaker",
 	.has = always, .state = volume_state, .step = volume_step,
+};
+
+/* ---- Game Volume ---------------------------------------------------- */
+
+/* While a song plays over a game and the two share the output: how loud the
+ * game is under it, 0 for the music alone. It stands beside Volume, which
+ * stays the output's and is the one with a boost. */
+static bool gamevol_has(app *a, quick_where where)
+{
+	const bool port = where == QUICK_OVER_PORT && getenv("ZYPEROS_MIX_PCM") && port_mp4_ready(a);
+	return (where == QUICK_OVER_GAME || port) && aout_game_volume_here() && mp4c_playing();
+}
+
+void quick_gamevol_at(int level, quick_state *out)
+{
+	osdbar_look_plain(&out->bar, OSDBAR_VOLUME, level, MIX_LEVELS);
+	out->level = out->bar.level;
+	out->max = out->bar.max;
+	out->phase = out->level > 0 ? QUICK_ON : QUICK_OFF;
+	/* no step is lit at 0: the word stands in their place */
+	out->line = out->level ? NULL : T(S_MENU_OFF_TITLE);
+}
+
+static void gamevol_state(app *a, quick_where where, quick_state *out)
+{
+	(void)a;
+	(void)where;
+	quick_gamevol_at(aout_game_volume(), out);
+}
+
+static bool gamevol_step(app *a, int dir, bool held)
+{
+	(void)a;
+	(void)held;
+	return aout_game_volume_set(aout_game_volume() + dir);
+}
+
+static const str_id GAMEVOL_SAYS[] = { S_MENU_OFF_TITLE, S_COUNT };
+
+const quick_tile quick_tile_gamevol = {
+	.id = QUICK_GAMEVOL, .kind = QUICK_KIND_LEVEL, .name = S_QUICK_GAME_VOLUME, .mark = "game-speaker",
+	.says = GAMEVOL_SAYS, .beside = true, .has = gamevol_has, .state = gamevol_state, .step = gamevol_step,
 };
 
 /* ---- Night Mode ----------------------------------------------------- */
@@ -284,6 +330,75 @@ const quick_tile quick_tile_lights = {
 	.has = lights_has, .state = lights_state, .press = lights_press, .details = lights_details,
 };
 
+/* ---- Record Screen --------------------------------------------------- */
+
+/* Where the screenshot's hold records, and nowhere else */
+static bool record_has(app *a, quick_where where)
+{
+	long ms;
+
+	(void)a;
+	(void)where;
+	return record_can_here() || record_now(&ms);
+}
+
+/* Its time in whole seconds, as the pill counts */
+static void record_time(long secs, char *out, size_t n)
+{
+	if (secs >= 3600) snprintf(out, n, "%ld:%02ld:%02ld", secs / 3600, secs / 60 % 60, secs % 60);
+	else snprintf(out, n, "%ld:%02ld", secs / 60, secs % 60);
+}
+
+static void record_state(app *a, quick_where where, quick_state *out)
+{
+	long ms;
+
+	(void)a;
+	(void)where;
+	if (!record_now(&ms)) {
+		out->line = T(S_MENU_OFF_TITLE);
+		return;
+	}
+	out->phase = QUICK_ON;
+	/* A Diatom from before it says how long: On */
+	if (ms < 0) {
+		out->line = T(S_MENU_ON_TITLE);
+		return;
+	}
+	out->seconds = (int)(ms / 1000);
+	record_time(ms / 1000, out->buf, sizeof out->buf);
+	out->line = out->buf;
+}
+
+static int record_says(app *a)
+{
+	(void)a;
+	return quick_word_w("0:00:00");
+}
+
+/* One that runs ends at the press, as at the screenshot's button */
+static quick_result record_press(app *a, quick_where where)
+{
+	(void)a;
+	(void)where;
+	return record_pressed() ? QUICK_DONE : QUICK_LEAVE;
+}
+
+/* With the sheet gone: at once at home, with the game's or the port's first
+ * frame over one (src/record_begin.c), so the sheet is not in the video */
+static void record_after(app *a, quick_where where)
+{
+	(void)a;
+	(void)where;
+	(void)record_begin();
+}
+
+const quick_tile quick_tile_record = {
+	.id = QUICK_RECORD, .kind = QUICK_KIND_ACTION, .name = S_QUICK_RECORD, .mark = "record",
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_MENU_ON_TITLE, S_COUNT }, .says_w = record_says,
+	.has = record_has, .state = record_state, .press = record_press, .after = record_after,
+};
+
 /* ---- Lock Screen and Power Off -------------------------------------- */
 
 static void no_state(app *a, quick_where where, quick_state *out)
@@ -359,7 +474,6 @@ static quick_result appearance_press(app *a, quick_where where)
 const quick_tile quick_tile_appearance = {
 	.id = QUICK_APPEARANCE, .kind = QUICK_KIND_VALUE, .name = S_SYSMENU_APPEARANCE, .mark = "appearance",
 	.says = (const str_id[]){ S_THEME_LIGHT, S_THEME_DARK, S_THEME_AUTO, S_COUNT },
-	.filler = true,
 	.has = always, .state = appearance_state, .press = appearance_press,
 };
 
@@ -402,7 +516,58 @@ static quick_result auto_off_press(app *a, quick_where where)
 
 const quick_tile quick_tile_auto_off = {
 	.id = QUICK_AUTO_OFF, .kind = QUICK_KIND_VALUE, .name = S_SYSMENU_AUTO_OFF, .mark = "clock",
-	.filler = true,
 	.says_w = auto_off_says,
 	.has = not_over_port, .state = auto_off_state, .press = auto_off_press,
+};
+
+/* ---- Player 2 --------------------------------------------------------- */
+
+static bool player2_has(app *a, quick_where where)
+{
+	return where == QUICK_OVER_GAME && gm_player2_here(a);
+}
+
+static void player2_state(app *a, quick_where where, quick_state *out)
+{
+	const p2_choice who = p2_row_choice();
+	const p2_state st = p2_row_state();
+
+	(void)a;
+	(void)where;
+	out->phase = who == P2_CHOICE_OFF ? QUICK_OFF : QUICK_ON;
+	out->line = gm_player2_value(who, st, p2_row_link());
+}
+
+/* The longest that the row says of a friend's phone or of the cable, with
+ * the state after it */
+static int player2_slides(app *a)
+{
+	static const p2_link LINK[] = { P2_NETWORK, P2_CABLE };
+	static const p2_state STATE[] = { P2_WAITING, P2_CONNECTED };
+	int l, s, w, most = 0;
+
+	(void)a;
+	for (l = 0; l < 2; l++)
+		for (s = 0; s < 2; s++)
+			if ((w = quick_word_w(gm_player2_value(P2_CHOICE_PHONE, STATE[s], LINK[l]))) > most) most = w;
+	return most;
+}
+
+/* The row's page over the game. X on it is Quit, as from the menu's row; left
+ * with B, the sheet is there again. */
+static quick_result player2_press(app *a, quick_where where)
+{
+	void *ctx;
+	const menu_style *over = sheet_over(&ctx);
+
+	(void)where;
+	uisound_play(DS_SOUND_ACCEPT);
+	return gm_player2_page(a, over, ctx) ? QUICK_PAGE : QUICK_PANEL;
+}
+
+const quick_tile quick_tile_player2 = {
+	.id = QUICK_PLAYER2, .kind = QUICK_KIND_ACTION, .name = S_PLAYER2_ROW, .mark = "pad",
+	.says = (const str_id[]){ S_MENU_OFF_TITLE, S_PLAYER2_SAME, S_PLAYER2_USB, S_COUNT },
+	.slides_w = player2_slides,
+	.has = player2_has, .state = player2_state, .press = player2_press,
 };

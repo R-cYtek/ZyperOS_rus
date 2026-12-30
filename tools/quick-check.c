@@ -29,8 +29,10 @@ static void ck(int ok, const char *what)
 }
 
 /* The canvases there are (src/canvasfit.h): 4:3, the square one, 16:9 at
- * the least height and a larger 16:9 */
-static const int CANVAS[][2] = { { 1024, 768 }, { 1056, 1056 }, { 1368, 768 }, { 1624, 912 } };
+ * the least height and a larger 16:9, and 4:3 on the larger glass of the
+ * Brick Pro, the R36H Pro Max and the R36 Ultra X */
+static const int CANVAS[][2] = { { 1024, 768 }, { 1056, 1056 }, { 1368, 768 }, { 1624, 912 }, { 1184, 888 },
+                                  { 1256, 944 }, { 1344, 1008 } };
 #define CANVASES (int)(sizeof CANVAS / sizeof CANVAS[0])
 
 #define SHORT_W 150   /* "Rumble": fits a small tile on every canvas */
@@ -48,7 +50,6 @@ static quick_item item(quick_id id, int name_w, int two_w)
 		.level = level, .song = song,
 		.gauge = id == QUICK_WIFI || id == QUICK_BLUETOOTH || id == QUICK_NIGHT || id == QUICK_RUMBLE
 		      || id == QUICK_LIGHTS || id == QUICK_NETWORK || id == QUICK_SSH,
-		.filler = id == QUICK_APPEARANCE || id == QUICK_AUTO_OFF,
 	};
 }
 
@@ -58,7 +59,9 @@ enum {
 	P_WIFI = 1, P_BT = 2, P_NIGHT = 4, P_RUMBLE = 8, P_LIGHTS = 16, P_RECORD = 32, P_DEV = 64, P_SONG = 128,
 	P_CABLE = 256,   /* a computer on the cable */
 	P_SHARE = 512,   /* Share Screen; over a port only while one runs */
-	PARTS_ALL = 1023
+	P_GAMES = 1024,  /* Share Games: a radio, or a port that two handhelds' cable works on */
+	P_NETWORK = 2048,  /* Private Network, signed in */
+	PARTS_ALL = 4095
 };
 
 static int card(unsigned parts, quick_item *out)
@@ -67,8 +70,9 @@ static int card(unsigned parts, quick_item *out)
 		{ QUICK_SONG, P_SONG, 0 }, { QUICK_CABLE, P_CABLE, 0 },
 		{ QUICK_WIFI, P_WIFI, 0 }, { QUICK_BRIGHTNESS, 0, 0 }, { QUICK_VOLUME, 0, 0 },
 		{ QUICK_BLUETOOTH, P_BT, 0 }, { QUICK_NIGHT, P_NIGHT, 0 }, { QUICK_RUMBLE, P_RUMBLE, 0 },
-		{ QUICK_LIGHTS, P_LIGHTS, 0 }, { QUICK_RECORD, P_RECORD, 0 }, { QUICK_NETWORK, P_WIFI, 0 },
-		{ QUICK_TRANSFER, 0, P_CABLE }, { QUICK_SHARE_SCREEN, P_SHARE, 0 }, { QUICK_LOCK, 0, 0 }, { QUICK_POWER, 0, 0 }, { QUICK_SSH, P_WIFI | P_DEV, 0 },
+		{ QUICK_LIGHTS, P_LIGHTS, 0 }, { QUICK_RECORD, P_RECORD, 0 }, { QUICK_NETWORK, P_NETWORK, 0 },
+		{ QUICK_TRANSFER, 0, P_CABLE }, { QUICK_SHARE_GAMES, P_GAMES, 0 }, { QUICK_SHARE_SCREEN, P_SHARE, 0 },
+		{ QUICK_LOCK, 0, 0 }, { QUICK_POWER, 0, 0 }, { QUICK_SSH, P_WIFI | P_DEV, 0 },
 		{ QUICK_APPEARANCE, 0, 0 }, { QUICK_AUTO_OFF, 0, 0 },
 	};
 	int n = 0;
@@ -172,17 +176,17 @@ static void longest_words(void)
 	ck(wide > 0, "...and stands beside its mark on two lines");
 }
 
-/* Every set of parts, every canvas, no long name, one, and each pair; and
- * with no long name and with one, every state's word long */
 /* Where a page's tiles stand in its height, by the rule written out here and
- * not asked of the layout. With pages: what is free between the top line
- * and the foot's dots stands half above, on the step of 8 under the half,
- * which is where every such page always stood. One page, whose foot has no
+ * not asked of the layout. With pages: every page begins at one height, so
+ * nothing jumps as a page turns; what the tallest one leaves free between
+ * the top line and the foot's dots stands half above, on the step of 8 under
+ * the half. One page, whose foot has no
  * dots: its upper half is room too, and the room above and below the tiles
  * differs by one step at most. NULL, or what is wrong. */
 static const char *room_fault(int canvas_h, const quick_plan *p)
 {
 	const int to_foot = canvas_h - QUICK_PEEK - QUICK_DOTS_H - QUICK_TOP_H;
+	int first = -1, most = 0;
 
 	for (int pg = 0; pg < p->pages; pg++) {
 		int top = -1, bottom = 0;
@@ -195,17 +199,71 @@ static const char *room_fault(int canvas_h, const quick_plan *p)
 		if (top < 0) continue;
 		const int above = top - QUICK_TOP_H;
 		if (p->pages > 1) {
-			const int free_h = to_foot - (bottom - top);
-			if (above != (free_h > 0 ? free_h / 16 * 8 : 0)) return "a page of a sheet with pages is not at its place";
+			if (first < 0) first = above;
+			if (above != first) return "a page begins higher or lower than the first one";
+			if (bottom - top > most) most = bottom - top;
 		} else {
 			const int below = QUICK_TOP_H + to_foot + QUICK_DOTS_H / 2 - bottom;
 			if (above - below > 8 || below - above > 8)
 				return "one page's room above its tiles and below them differ by more than a step";
 		}
 	}
+	if (p->pages > 1 && first != (to_foot > most ? (to_foot - most) / 16 * 8 : 0))
+		return "the pages do not begin where the tallest one stands in the middle";
 	return NULL;
 }
 
+/* Every tile that is given stands on the sheet, in the order it was given:
+ * never on an earlier page than the one before it, and from left to right in
+ * its row. NULL, or what is wrong. */
+static const char *order_fault(const quick_item *it, int n, const quick_plan *p)
+{
+	int page = 0;
+
+	if (p->n != n) return "a tile that the handheld has is not on the sheet";
+	for (int k = 0; k < n; k++) {
+		const quick_place *a = NULL;
+		for (int i = 0; i < p->n; i++)
+			if (p->at[i].id == it[k].id) a = &p->at[i];
+		if (!a) return "a tile that the handheld has is not on the sheet";
+		if (a->page < page) return "a tile stands on an earlier page than the one before it";
+		page = a->page;
+		for (int m = 0; m < k; m++)
+			for (int i = 0; i < p->n; i++)
+				if (p->at[i].id == it[m].id && p->at[i].page == a->page && p->at[i].row == a->row && p->at[i].x > a->x)
+					return "a row's tiles are not in the card's order";
+	}
+	return NULL;
+}
+
+/* Wi-Fi's adapter taken out of an R36S, and put in again: Appearance and Auto
+ * Off are there each time */
+static void without_wifi(void)
+{
+	const unsigned r36s = P_SONG | P_NIGHT | P_GAMES | P_SHARE;
+	quick_item it[QUICK_TILES];
+	quick_plan p;
+
+	for (int c = 0; c < CANVASES; c++)
+		for (int k = 0; k < 4; k++) {
+			const unsigned parts = r36s | (k & 1 ? P_WIFI : 0) | (k & 2 ? P_CABLE : 0);
+			const int n = card(parts, it);
+			bool looks = false, off = false;
+			char line[160];
+
+			(void)quick_layout(CANVAS[c][0], CANVAS[c][1], it, n, &p);
+			for (int i = 0; i < p.n; i++) {
+				looks |= p.at[i].id == QUICK_APPEARANCE;
+				off |= p.at[i].id == QUICK_AUTO_OFF;
+			}
+			snprintf(line, sizeof line, "canvas %dx%d, an R36S %s Wi-Fi%s: Appearance and Auto Off are there (%d of %d tiles)",
+			         CANVAS[c][0], CANVAS[c][1], k & 1 ? "with" : "without", k & 2 ? ", on a computer" : "", p.n, n);
+			ck(looks && off && p.n == n, line);
+		}
+}
+
+/* Every set of parts, every canvas, no long name, one, and each pair; and
+ * with no long name and with one, every state's word long */
 static void every_card(void)
 {
 	quick_item it[QUICK_TILES], base[QUICK_TILES];
@@ -229,6 +287,7 @@ static void every_card(void)
 						plans++;
 						bool ok = quick_layout(CANVAS[c][0], CANVAS[c][1], it, n, &p);
 						const char *fault = quick_plan_fault(CANVAS[c][0], CANVAS[c][1], it, n, &p);
+						if (!fault) fault = order_fault(it, n, &p);
 						of[(a >= 0) + (b > a)]++;
 						if (ok && !fault) {
 							const char *room = room_fault(CANVAS[c][1], &p);
@@ -248,10 +307,10 @@ static void every_card(void)
 		}
 	checks++;
 	if (bad) { fails++; printf("  FAIL %d of %d cards break a rule\n", bad, plans); }
-	else printf("  %d cards: no hole, no cut name or word, nothing off the page\n", plans);
+	else printf("  %d cards: every tile there in its order, no hole, no cut name or word, nothing off the page\n", plans);
 	checks++;
 	if (off) { fails++; printf("  FAIL %d cards have a page's tiles at a wrong height\n", off); }
-	else printf("  %d cards of one page: the room above the tiles and below them within a step; %d with pages: every page at its place\n", one, more);
+	else printf("  %d cards of one page: the room above the tiles and below them within a step; %d with pages: every page begins at one height\n", one, more);
 	/* A row that shares its width is no fault; how often it comes is said,
 	 * so a change that makes it common is seen */
 	for (int k = 0; k < 3; k++) printf("  with %d long names: %d of %d cards have a row of fewer tiles\n", k, uneven[k], of[k]);
@@ -331,6 +390,70 @@ static void full_row_to_first(void)
 	ck(steps > 1000 && bad == 0, "up and down from a tile of a whole row go to the first tile of the next");
 }
 
+static int at_id(const quick_plan *p, quick_id id)
+{
+	for (int i = 0; i < p->n; i++)
+		if (p->at[i].id == id) return i;
+	return -1;
+}
+
+/* Game Volume beside Volume, on every card and canvas, against the same card
+ * without it: as many pages, every other tile where it was, the two halves
+ * equal and as high as the row, and up and down through both of them */
+static void split_row(void)
+{
+	quick_item it[QUICK_TILES + 1], with[QUICK_TILES + 1];
+	quick_plan a, b;
+	int bad = 0, moved = 0, halves = 0, order = 0, cards = 0, cut = 0;
+
+	for (int c = 0; c < CANVASES; c++)
+		for (unsigned parts = 0; parts <= PARTS_ALL; parts++) {
+			const int n = card(parts, it);
+			int m = 0;
+
+			for (int k = 0; k < n; k++) {
+				with[m++] = it[k];
+				if (it[k].id != QUICK_VOLUME) continue;
+				with[m++] = (quick_item){ .id = QUICK_GAMEVOL, .level = true, .beside = true, .name_w = SHORT_W,
+				                          .two_w = SHORT_W, .say_w = SAY_W };
+			}
+			cards++;
+			if (!quick_layout(CANVAS[c][0], CANVAS[c][1], it, n, &a)
+			    || !quick_layout(CANVAS[c][0], CANVAS[c][1], with, m, &b)) { bad++; continue; }
+			moved += a.pages != b.pages || b.n != a.n + 1;
+			for (int i = 0; i < a.n; i++) {
+				const quick_place *was = &a.at[i], *is = &b.at[at_id(&b, was->id)];
+
+				if (was->id == QUICK_VOLUME) continue;
+				moved += was->x != is->x || was->y != is->y || was->w != is->w || was->h != is->h
+				      || was->page != is->page || was->form != is->form || was->row != is->row;
+			}
+			const int l = at_id(&b, QUICK_VOLUME), g = at_id(&b, QUICK_GAMEVOL), w = at_id(&a, QUICK_VOLUME);
+			const int br = at_id(&b, QUICK_BRIGHTNESS), under = quick_step(&a, w, 0, 1);
+			const quick_place *v = &b.at[l], *gv = &b.at[g], *whole = &a.at[w];
+			const int d = v->w - gv->w;
+
+			halves += v->x != whole->x || gv->x + gv->w != whole->x + whole->w || v->y != whole->y || gv->y != whole->y
+			       || v->h != whole->h || gv->h != whole->h || d > 1 || d < -1 || gv->x != v->x + v->w + QUICK_GAP;
+			order += quick_step(&b, br, 0, 1) != l || quick_step(&b, l, 0, 1) != g || quick_step(&b, g, 0, -1) != l
+			      || quick_step(&b, l, 0, -1) != br;
+			if (under < 0) { order += quick_step(&b, g, 0, 1) >= 0; continue; }
+			const int next = quick_step(&b, g, 0, 1);
+			order += next < 0 || b.at[next].row != a.at[under].row;
+			/* from every tile of the row under them */
+			for (int i = 0; next >= 0 && i < b.n; i++)
+				if (b.at[i].page == b.at[next].page && b.at[i].row == b.at[next].row) order += quick_step(&b, i, 0, -1) != g;
+			for (int k = 0; k < m; k++)
+				if (with[k].id == QUICK_GAMEVOL) with[k].say_w = gv->w;
+			cut += quick_plan_fault(CANVAS[c][0], CANVAS[c][1], with, m, &b) == NULL;
+		}
+	ck(cards > 0 && !bad, "Volume's row in two halves lays out on every card");
+	ck(!moved, "...with as many pages, and no other tile moves");
+	ck(!halves, "...the halves equal, with the gap between them, at the row's own place and height");
+	ck(!order, "...and up and down go through both: Brightness, Volume, Game Volume, the tiles, and back the same way");
+	ck(!cut, "red: a level's word cut in its half");
+}
+
 static void words(void)
 {
 	int bad = 0;
@@ -346,9 +469,11 @@ int main(void)
 {
 	rules_are_red();
 	longest_words();
+	without_wifi();
 	every_card();
 	cursor_walks();
 	full_row_to_first();
+	split_row();
 	words();
 	printf("check-quick: %d checks, %d failed\n", checks, fails);
 	return fails ? 1 : 0;

@@ -7,7 +7,8 @@ kernel, U-Boot and BusyBox are under their GPL, as the code they change is.
 Patches to SDL2 (`buildroot/board/zyperos/patches/sdl2`,
 `buildroot/board/brick/patches/sdl2` and `buildroot/package/sdl2-states`) are under SDL2's zlib license for the
 same reason, so SDL2 stays under its own terms for every program that loads
-it, PortMaster's closed-source ports among them.
+it, PortMaster's closed-source ports among them. The patch to bluez-alsa
+(`buildroot/board/zyperos/patches/bluez-alsa`) is under its MIT license.
 
 The images plastron builds carry a great deal that isn't plastron's: the
 Linux kernel, boot loaders, Buildroot's system and the libraries ZyperOS runs
@@ -210,6 +211,8 @@ Diatom's.
 - **WildMIDI** 0.5.2 (LGPL-3.0+), https://github.com/Mindwerks/wildmidi,
   provides the MIDI library for Fade to Black. The build excludes the
   player and the optional SF2 and MA-series synthesizers.
+- **GMP** 6.3.0 (LGPL-3.0+ or GPL-2.0+), https://gmplib.org: `libgmp.so.10`,
+  which Minetest's engine loads. Buildroot's package, unchanged.
 - **FNA3D** 22.03 (Zlib), https://github.com/FNA-XNA/FNA3D, with
   **MojoShader** (Zlib), https://github.com/icculus/mojoshader, and built
   against **Vulkan-Headers** (Apache-2.0 or MIT),
@@ -227,6 +230,12 @@ Diatom's.
 - **rsync** 3.4.3 (GPL-3.0+ with exceptions), https://rsync.samba.org, with
   **popt** 1.19 (MIT), http://ftp.rpm.org/popt/releases: ports' scripts copy
   their files into place with it.
+- **GNU Wget** 1.25.0 (GPL-3.0+), https://www.gnu.org/software/wget, over the
+  image's OpenSSL: ports' scripts download with it. Buildroot's package,
+  unchanged.
+- **jq** 1.8.1 (MIT, with ICU's license for decNumber and BSD-2-Clause for its
+  `strptime`), https://jqlang.org: ports' scripts read their JSON files with
+  it. Buildroot's package, unchanged, without Oniguruma.
 
 ## Anbernic RG35XX SP
 
@@ -248,8 +257,9 @@ Diatom's.
 - **U-Boot** v2026.04 (GPL-2.0-or-later), https://u-boot.org, at commit
   `88dc2788777babfd6322fa655df549a019aa1e69`, with ROCKNIX's H700 U-Boot
   patches (`0001-Update-dram_sun50i_h616.c.patch`, GPL-2.0, and
-  `0002-sunxi-axp717-charge-only-boot.patch`, GPL-2.0) and plastron's fragment
-  (`buildroot/board/rg35xxsp/u-boot`). The committed
+  `0002-sunxi-axp717-charge-only-boot.patch`, GPL-2.0), the Brick's
+  `0003-sunxi-arm64-early-icache.patch` and `0004-lz4-decoder-at-speed.patch`,
+  and plastron's fragment (`buildroot/board/rg35xxsp/u-boot`). The committed
   `buildroot/board/rg35xxsp/bootloader/u-boot-sunxi-with-spl.bin` is these two
   built together.
 - **The panel descriptors**, `anbernic,rg35xx-plus-panel.panel` and
@@ -534,9 +544,10 @@ Diatom's.
                    ROCKNIX's patches add. GPL-2.0 or MIT, as each file states.
 
   buildroot/board/rg35xxsp/u-boot/
-                   U-Boot's configuration fragment and two patches for the
-                   SP: ROCKNIX's H700 U-Boot patches and our own. GPL-2.0+,
-                   as U-Boot is.
+                   U-Boot's configuration fragment and four patches for the
+                   SP: ROCKNIX's two H700 U-Boot patches and the Brick's two
+                   for the early cache and the LZ4 decoder. GPL-2.0+, as
+                   U-Boot is.
 
   buildroot/board/rg35xxsp/bootloader/
                    The SP's boot loader, made by make rg35xxsp-bootloader:

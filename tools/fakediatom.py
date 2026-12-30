@@ -21,8 +21,10 @@ the root it is installed in:
   reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
   a kill), "quit" (played until STOP comes, then as "crash"), "vulkan" (as
   "crash", in the core's first Vulkan frame: only a game that was not sent
-  novulkan=1), or "held" (played until STOP comes, then EXIT reason=user, with
-  PAUSED to a PAUSE and RUNNING to a RESUME: a game whose menu a check opens);
+  novulkan=1), "held" (played until STOP comes, then EXIT reason=user, with
+  PAUSED to a PAUSE and RUNNING to a RESUME: a game whose menu a check opens),
+  or "stuck" (it stands still: no word to STOP and no end at a TERM, until the
+  launcher kills it);
 - diatom-plays: a shell command, run as each game is played, before it ends: a
   play that takes its time, or something done to the card meanwhile;
 - diatom-idle: nobody plays the game: IDLE, as MENU > Auto Off says it, and
@@ -34,8 +36,8 @@ the root it is installed in:
   code=rom_unreadable in RUNNING's place, a new process's too;
 - diatom-err.txt: what it says itself, a fault of its own among it.
 
-It ends by itself when nothing has asked anything of it for 20 s, so a check
-that is stopped leaves none behind."""
+It rejoins its check through a private socket before it says READY. The
+launcher closed the original writer when it started this stand-in."""
 import os
 import shutil
 import signal
@@ -43,11 +45,14 @@ import socket
 import subprocess
 import struct
 import sys
+import time
 from pathlib import Path
 
 
 def install(root):
+    import scratch
     to = Path(root) / 'diatom'
+    to.with_name('.diatom-check').write_text(scratch.detached_writer())
     shutil.copy(__file__, to)
     to.chmod(0o755)
     return to
@@ -84,6 +89,14 @@ def main():
         with open(root / 'diatom-lines.txt', 'a') as f:
             f.write('NO SOCKET\t' + '\t'.join(sys.argv[1:]) + '\n')
         return 0
+    # spawn_away closes the check's writer along with the launcher's own
+    # descriptors. Get this run's pipe back, even after a double fork.
+    with socket.socket(socket.AF_UNIX) as client:
+        client.connect((root / '.diatom-check').read_text())
+        number, (writer,), _, _ = socket.recv_fds(client, 32, 1)
+        if writer != int(number):
+            os.dup2(writer, int(number))
+            os.close(writer)
     # Not the launcher's own output: it stays up after the launcher, and a check
     # that reads that output to its end would wait for this one's end too
     with open(root / 'diatom-err.txt', 'a') as f:
@@ -166,6 +179,10 @@ def main():
                     how = how.read_text() if how.exists() else ''
                     if how in ('quit', 'held') and verb == 'SETIDLE':
                         continue
+                    if how == 'stuck':
+                        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                        time.sleep(60)          # far past the launcher's kill
+                        os._exit(1)
                     if how == 'vulkan' and vulkan:
                         c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\tdraw=vulkan\n')
                         os._exit(139)
@@ -175,7 +192,7 @@ def main():
                         os._exit(139)
                     plays = root / 'diatom-plays'
                     if plays.exists() and (verb == 'SETIDLE' or (root / 'diatom-idle').exists()):
-                        subprocess.run(['sh', str(plays)])
+                        subprocess.run(['sh', str(plays)], pass_fds=(int(number),))
                     playing = False
                     c.sendall(b'EXIT\treason=user\n')
         c.close()

@@ -41,6 +41,15 @@ static bool word(const char *s)
 	return true;
 }
 
+/* A time zone's name, as zyapp holds it to its rule once more */
+static bool zone(const char *s)
+{
+	static const char OF[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_+-/";
+	const size_t k = s ? strlen(s) : 0;
+
+	return k >= 1 && k <= 63 && strspn(s, OF) == k && s[0] != '/';
+}
+
 /* A word zyapp takes for a tone, an accent or a battery icon: 1 to 16 lower
  * case letters */
 static bool small_word(const char *s)
@@ -78,6 +87,8 @@ size_t appenv_text(const appenv *e, char *out, size_t n)
 		line(out, n, &at, "ZY_SOUND_LEVEL %d\n", e->sound_level > 100 ? 100 : e->sound_level);
 	}
 	line(out, n, &at, "ZY_CLOCK %s\n", e->clock24 ? "24" : "12");
+	/* An app's clock is the C library's, and with no zone that is UTC */
+	if (zone(e->zone)) line(out, n, &at, "TZ %s\n", e->zone);
 	line(out, n, &at, "ZY_RUMBLE_LEVEL %d\n", e->rumble_pct < 0 ? 0 : e->rumble_pct > 100 ? 100 : e->rumble_pct);
 	if (small_word(e->battery_icon)) line(out, n, &at, "ZY_BATTERY_ICON %s\n", e->battery_icon);
 	if (word(e->card2)) line(out, n, &at, "card2 %s\n", e->card2);

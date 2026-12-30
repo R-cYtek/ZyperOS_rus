@@ -24,6 +24,8 @@ static const char *const BUTTONS[] = {
 	"MENU+START",
 	/* One after the other: X in the in-game menu, its Quit (2026-11-08) */
 	"MENU, X", "MENU, SELECT",
+	/* ...and X on a shelf, then Y in the details it opens (2026-12-28) */
+	"X, Y",
 	/* The hotkeys in a game: SELECT held and a shoulder (2026-11-07) */
 	"SELECT+R1", "SELECT+L1", "SELECT+R2", "SELECT+L2",
 };

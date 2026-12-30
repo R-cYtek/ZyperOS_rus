@@ -30,6 +30,7 @@
 #include "tapelook.h"
 #include "tapewords.h"
 #include "autorate.h"
+#include "framerate.h"
 #include "cheats.h"
 #include "cheevos.h"
 #include "chord.h"
@@ -1768,8 +1769,14 @@ static double sound_rate(const struct retro_system_info *si,
  * turns and from the clock (2026-11-19). What the clock says is the step
  * less what was lost: reached = step x (held - lost - at most one turn) /
  * held. test/hudspeed.py and test/fastforward.py judge a step only where
- * little was lost. */
-struct step_sleep { double us, short_us, lost_us; long turns, short_turns; };
+ * little was lost.
+ *
+ * `made_us` and `pictures`, of a core paced by its sound: the game's time by
+ * the sound it made, and the turns whose picture the panel got. PPSSPP's frames
+ * above are calls, and one call can be one, two or four refreshes of the game,
+ * so "reached" does not say how fast the game ran. `way`: its speed in the last
+ * try of each way to call it, all drawn and one left out (pace.h). */
+struct step_sleep { double us, short_us, lost_us, made_us, way[2]; long turns, short_turns, pictures; };
 
 static void step_report(int half, long frames, double turns_us, uint64_t held_us,
                         uint64_t paused, double frame_us, uint64_t dropped,
@@ -1789,6 +1796,12 @@ static void step_report(int half, long frames, double turns_us, uint64_t held_us
 	       ran_us > 0.0 ? (double)frames * frame_us / ran_us : 0.0,
 	       (unsigned long long)dropped, sl->us / 1000000.0, sl->short_us / 1000000.0,
 	       sl->short_turns, sl->turns, sl->lost_us / 1000000.0);
+	if (sl->made_us > 0.0 && ran_us > 0.0)
+		printf("diatom: speed %s: the game ran at %.2fx by its sound, %.1f pictures a second\n",
+		       step, sl->made_us / ran_us, sl->pictures * 1000000.0 / ran_us);
+	if (sl->way[0] > 0.0 && sl->way[1] > 0.0)
+		printf("diatom: speed %s: %.2fx with every picture drawn, %.2fx with one left out in a call\n",
+		       step, sl->way[0], sl->way[1]);
 	fflush(stdout);
 }
 
@@ -1940,10 +1953,14 @@ static const void *rec_picture(void)
 static bool rec_begin(bool held)
 {
 	rec_spec s = { .bin = g_rec_bin, .base = g_shots, .rate = g_rec_rate, .fps = g_rec_fps,
-	               .aspect = g_base_aspect, .max_w = g_rec_max_w, .max_h = g_rec_max_h };
+	               .max_w = g_rec_max_w, .max_h = g_rec_max_h };
 	const void *px;
 
 	if (!g_rec_bin[0] || (diatom_hw_active() && !g_rec_gpu) || !(px = rec_picture())) return false;
+	/* Keep the whole frame, at the shape apply_display gave it after rotation
+	 * and before the port clips it. A DS recording keeps the core's stacked
+	 * pair, independent of where the layout puts each screen. */
+	s.aspect = !g_dual && g_dst.w > 0 && g_dst.h > 0 ? (double)g_dst.w / g_dst.h : g_base_aspect;
 	s.w = g_frame_w;
 	s.h = g_frame_h;
 	s.fmt = g_policy.pixfmt;
@@ -3296,13 +3313,9 @@ static void bg_report(bool wait, bool apply)
 		say_saved(path, ok);
 		break;
 	case DIATOM_BG_LOAD:
-		if (apply && ok) {
-			diatom_port_audio_discard();
-			diatom_audio_rebase();
-			diatom_rumble_forget();
-			autorate_moved();
-			tape_cut(RW_LOAD);
-		}
+		if (apply && ok) diatom_rumble_forget();
+		if (apply && ok) autorate_moved();
+		if (apply && ok) tape_cut(RW_LOAD);
 		/* A state may carry the core's codes away: handed again */
 		if (apply && ok) diatom_cheats_apply(g_core);
 		if (apply)
@@ -3355,8 +3368,6 @@ static bool game_msg(const diatom_msg *m)
 			return true;
 		}
 		if (diatom_state_load(g_core, m->path)) {
-			diatom_port_audio_discard();
-			diatom_audio_rebase();
 			diatom_rumble_forget();
 			autorate_moved();
 			tape_cut(RW_LOAD);
@@ -3372,8 +3383,6 @@ static bool game_msg(const diatom_msg *m)
 		 * display and sends RESUME when it is done. */
 		g_core->reset();
 		tape_cut(RW_RESET);
-		diatom_port_audio_discard();
-		diatom_audio_rebase();
 		/* Same reason as a state load, one step further: the game is back at
 		 * the title screen and nothing in progress survived. */
 		diatom_cheevos_runtime_reset();
@@ -4359,6 +4368,7 @@ static void clip_begin(double fps)
 #define STEP_FIRST_MS 350        /* left or right held: the next picture after this, */
 #define STEP_NEXT_MS  70         /* and then after this */
 #define STILL_MS  1000           /* a still picture's noise and words */
+#define SEEN_FAR  30             /* frames: a picture further from the tape's place is not its own */
 
 /* Last Time On...: the saved tape played through at 2x, the machine run
  * again with the answers it had, before the game goes on from its end. Any
@@ -4546,7 +4556,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	const uint32_t left = DIATOM_BIT(DIATOM_BTN_LEFT), right = DIATOM_BIT(DIATOM_BTN_RIGHT);
 	const uint32_t up = DIATOM_BIT(DIATOM_BTN_UP), dn = DIATOM_BIT(DIATOM_BTN_DOWN);
 	const double frame_us = 1000000.0 / fps;
-	uint64_t t0, began, still_ms = 0, step_ms = 0, catch_ms = 0;
+	uint64_t t0, began, seen, still_ms = 0, step_ms = 0, catch_ms = 0;
 	double next, pos, at, k = 0.0, worn = 0.0, heard = .35, still_y = .5;
 	uint32_t was = diatom_env_input_state();
 	char name[64], ago[16];
@@ -4571,7 +4581,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	diatom_audio_tape_cue(0, g_ff_mute);
 	tape_begin();
 	g_pop.up = false;
-	began = t0 = diatom_port_now_us();
+	began = seen = t0 = diatom_port_now_us();
 	next = (double)t0;
 	pos = at = (double)rw_last();
 	while (!diatom_port_should_quit() && !g_terminate && !stop && !owed) {
@@ -4586,6 +4596,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		down = pad & ~was;
 		was = pad;
 		if (!(pad & key)) break;
+		seen = now;
 		if (down & back) { undo = used = true; break; }
 		if (down & again) {
 			used = true;
@@ -4720,7 +4731,12 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			}
 		}
 		have = rw_show(lround(pos), &pic);
-		if (have) at = (double)pic.at;
+		/* The game goes on from the moment that is seen. A picture from long
+		 * before is still seen where the core had no newer one (a screen that
+		 * stood still, fast forward's frames): there the tape's place counts,
+		 * and the machine is not walked back to that picture in one go. So it
+		 * does with none on the tape at all. */
+		at = have && fabs((double)pic.at - pos) <= SEEN_FAR ? (double)pic.at : pos;
 		if (stands) {
 			at = pos;
 			/* The very picture: not while the button runs on, as it is run for */
@@ -4806,8 +4822,10 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		const uint64_t l0 = diatom_port_now_us();
 		const char *how;
 
-		/* A tap of the chord: the game goes on from where it was */
-		*tap = !bare && !used && !owed && !stop && g_slow > 0 && l0 - began < TAP_MS * 1000;
+		/* A tap of the chord: the game goes on from where it was. As long as
+		 * the key was seen held: one let go in a turn that took long (a walk
+		 * back over many states) is noticed late, and no hold for it. */
+		*tap = !bare && !used && !owed && !stop && g_slow > 0 && seen - began < TAP_MS * 1000;
 		diatom_save_put_back();
 		if (to_mark) {
 			long mark_at = 0, took;
@@ -5009,6 +5027,8 @@ static int run_session_inner(const diatom_session *sn)
 	 * has fallen behind the sound they brought (the frame loop, below) */
 	double   sound_debt_us = 0.0;
 	int      late_row = 0;
+	pace_leave leave = { 0 };          /* fast, a core paced by its sound: one picture left out in a call, or none */
+	double   call_us[2] = { 0 }, call_made[2] = { 0 };   /* ... and what a call of each took and made */
 	/* frameskip=steady: frames still to go at every second one drawn, from
 	 * the last that started late */
 	int      steady_left = 0;
@@ -5228,6 +5248,16 @@ static int run_session_inner(const diatom_session *sn)
 		diatom_options_list();
 		diatom_core_stop(g_core);
 		return 0;
+	}
+
+	/* After the context is up, including a clean fallback. An in-game
+	 * choice alone does not tell which backend produced a bad picture. */
+	{
+		const char *pick = diatom_options_get("ppsspp_backend");
+
+		if (pick)
+			printf("diatom: PSP backend %s, requested %s\n",
+			       !diatom_hw_active() ? "none" : diatom_vk_interface() ? "vulkan" : "opengl", pick);
 	}
 
 	/* THE PLAIN JOYPAD, WHICH IS NOT THE THREE-BUTTON PAD. This comment used
@@ -5689,17 +5719,33 @@ static int run_session_inner(const diatom_session *sn)
 		 * the wall clock, as the old rule's always was. */
 		const bool skips = fast && diatom_env_frame_skippable();
 		for (;;) {
-			bool     shown = true;
+			bool     shown = true, left = false;
+			const uint64_t sound0 = g_turn_sound;
 			uint64_t s0 = diatom_port_now_us();
 			double   cost;
 
 			if (!fast && (double)s0 > next_us + frame_us)
 				power_trouble("a late frame", s0);
 
+			/* A core paced by its sound (PPSSPP) ends every call on a
+			 * drawn picture. Its call can be the turn's two refreshes by
+			 * itself, or more, so a turn is counted in the game's time, not
+			 * in calls: a heavy game's turn is one call, and every picture
+			 * it draws is shown. Two calls at least, as below, showed one
+			 * in two of a game already held at 30. */
+			if (skips && sound_paced) {
+				const double made = (double)g_turn_sound * 1000000.0 / audio_rate;
+
+				left = pace_leave_next(&leave, sound_debt_us > frame_us * 0.5, late_row);
+				late_row = left ? late_row + 1 : 0;
+				shown = ran + 1 >= speed_half() || (sn->limit > 0 && frames + 1 >= sn->limit) ||
+				        made + 2.0 * call_made[left] > (speed_half() + 0.5) * frame_us ||
+				        (double)(s0 - batch_t0) + 2.0 * call_us[left] > budget;
+			}
 			/* Never fewer frames than the turn's periods, whatever the
 			 * budget says: below them a fast turn is slower than 1x. The
 			 * budget only decides how far past 1x a turn goes. */
-			if (skips && ran + 1 < speed_half() &&
+			else if (skips && ran + 1 < speed_half() &&
 			    !(sn->limit > 0 && frames + 1 >= sn->limit))
 				shown = ran + 1 >= periods &&
 				        (double)(s0 - batch_t0) + unshown_us + shown_us > budget;
@@ -5752,7 +5798,7 @@ static int run_session_inner(const diatom_session *sn)
 					else { late_row++; late_unshown++; }
 				}
 			}
-			diatom_env_frame_shown(!pace_leave_out(shown, fast, diatom_vk_interface() != NULL));
+			diatom_env_frame_shown(skips && sound_paced ? !left : shown);
 			last_shown = shown;
 
 			/* What the turn has over by the last frames' cost, for a state
@@ -5803,6 +5849,10 @@ static int run_session_inner(const diatom_session *sn)
 			if (shown) shown_us = shown_us > 0.0 ? shown_us + (cost - shown_us) / 8.0 : cost;
 			else       unshown_us = unshown_us + (cost - unshown_us) / 8.0;
 			if (unshown_us <= 0.0) unshown_us = shown_us;
+			if (skips && sound_paced) {
+				call_us[left] += (cost - call_us[left]) / (call_us[left] > 0.0 ? 8.0 : 1.0);
+				call_made[left] = (double)(g_turn_sound - sound0) * 1000000.0 / audio_rate;
+			}
 
 			if (skips) {
 				if (!shown) fast_unshown++;
@@ -5941,6 +5991,7 @@ static int run_session_inner(const diatom_session *sn)
 			 * GPU frame at 1x under frameskip=late, drawn ahead by a core on
 			 * a thread of its own (pace.h, pace_present_undrawn). */
 			present_frame(drawn);
+			if (drawn) step_sleep.pictures++;
 			t_shown = diatom_port_now_us();
 			g_present_us += t_shown - p0;
 			g_present_frames++;
@@ -6469,24 +6520,32 @@ static int run_session_inner(const diatom_session *sn)
 		}
 		if (!slow) diatom_audio_sync();
 
-		if (sound_paced && !fast && g_turn_sound) {
-			double us = (double)g_turn_sound * 1000000.0 / audio_rate;
+		const double sound_us = sound_paced ? (double)g_turn_sound * 1000000.0 / audio_rate : 0.0;
 
+		if (sound_us > 0.0) {
 			/* The work's lateness, for frameskip=late (above): what this turn
 			 * took, less its sound's wait for room, past what its sound
 			 * lasts, carried; never below nothing (time spare is not banked)
-			 * and never more than four frames, the schedule's own stall rule */
-			{
-				const double busy = (double)(diatom_port_now_us() - batch_t0) -
-				                    (double)(diatom_audio_held_us() - held_us0);
+			 * and never more than four frames, the schedule's own stall rule.
+			 * Fast too: the calls of a game with no speed to spare are told
+			 * as at 1x (pace.h) */
+			const double busy = (double)(diatom_port_now_us() - batch_t0) -
+			                    (double)(diatom_audio_held_us() - held_us0);
 
+			sound_debt_us += busy - sound_us;
+			if (sound_debt_us < 0.0) sound_debt_us = 0.0;
+			if (sound_debt_us > frame_us * 4.0) sound_debt_us = frame_us * 4.0;
+			step_sleep.made_us += sound_us;
+			if (fast) {
+				pace_leave_turn(&leave, busy, sound_us, frame_us);
+				memcpy(step_sleep.way, leave.speed, sizeof step_sleep.way);
+			} else {
 				turn_busy = busy;
-				turn_made = us;
-				sound_debt_us += busy - us;
-				if (sound_debt_us < 0.0) sound_debt_us = 0.0;
-				if (sound_debt_us > frame_us * 4.0) sound_debt_us = frame_us * 4.0;
+				turn_made = sound_us;
 			}
-			next_us += us < frame_us * 4.0 ? us : frame_us * 4.0;
+		}
+		if (sound_us > 0.0 && !fast) {
+			next_us += fmin(sound_us, frame_us * 4.0);
 			/* A turn whose sound waited for room (audio.c, HOLD) left the
 			 * queue full: the next one waits until it is back at its
 			 * target, so the sound is no later than before the burst, where
@@ -6507,8 +6566,12 @@ static int run_session_inner(const diatom_session *sn)
 			 * fitted 2 frames in a turn and went 1.0x at every step past
 			 * 1.5x, the emulation thread idle a fifth of the time
 			 * (2026-11-16); flat out it is 1/12 ms, 1.39x. Never over the
-			 * step for long: one turn of debt at most (below). */
-			next_us += frame_us * 2.0 * ran / turn_half;
+			 * step for long: one turn of debt at most (below). A core
+			 * paced by its sound makes one to four refreshes for a
+			 * picture, twice that with one left out, and ten on a still
+			 * screen, so its turn stands for its sound, ten a call at
+			 * most. */
+			next_us += (sound_us > 0.0 ? fmin(sound_us, frame_us * 10.0 * ran) : frame_us * ran) * 2.0 / turn_half;
 			/* Max holds to no step: the next turn at once, no debt kept
 			 * and none given up, since there is no schedule to be behind */
 			if (turn_half == SPEED_MAX_HALVES) next_us = (double)diatom_port_now_us();
@@ -6572,6 +6635,11 @@ static int run_session_inner(const diatom_session *sn)
 
 			switch (pace_when_late((double)now - next_us, frame_us, depth_us, &keep_us)) {
 			case PACE_RESYNC:
+				/* A sleep or file stall is no picture's work (framerate.h).
+				 * Discard its sound debt with its deadline. Otherwise even
+				 * the first on-time pictures of a movie are skipped. Short
+				 * runs of slow frames still pay down their own debt. */
+				if (turn_busy > FR_STALL_US) sound_debt_us = 0.0;
 				next_us = (double)now;
 				resyncs++;
 				if (g_speed_ix == 0) power_trouble("a stall", now);

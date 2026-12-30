@@ -7,6 +7,10 @@ CHECKS += check-zycap
 #| screens at its door: hidden, and silent, until a screen says it may be seen, from the answer on when
 #| it hides, and when it crashes; one that hung in the middle of a picture gives nobody what went up
 #| without its answer, also with another screen there that may be seen; the launcher's
-#| card on it at any size and in each format, and a plain one with none; a picture that stands still once a second; readers that want
+#| card on it at any size and in each format, and a plain one with none; a picture that stands still once a second; one line in
+#| the log as its last reader goes, of what was read, given and what it took, how long from one to the next, and how many cores were busy; readers that want
 #| different things; it leaves with its last reader, and the next one has the place of one that was killed, or is leaving, and one that the next one found there stays for its reader; the sound
-#| gone to another card in the middle
+#| gone to another card in the middle; and what plays to a Bluetooth headset, by the daemon's own code
+#| out of its patch (plastron's bluez-alsa): every frame of it once and as it was, no click on a clock that
+#| drifts, its last frame and the next one's first, a daemon that began again, and a recording that
+#| has a game's sound with everything on the headset

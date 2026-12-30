@@ -39,6 +39,7 @@ static void note(char what)
 static bool refuse;
 bool diatom_port_gpu_begin(const diatom_gpu_spec *spec) { (void)spec; return context_up = !refuse; }
 void diatom_port_gpu_end(void) { note('x'); context_up = false; }
+bool diatom_port_gpu_resize(int max_w, int max_h) { (void)max_w; (void)max_h; return true; }
 uintptr_t diatom_port_gpu_target(void) { return 1; }
 void *diatom_port_gpu_proc(const char *sym) { (void)sym; return NULL; }
 
@@ -54,6 +55,7 @@ void diatom_loading_progress(double frac) { (void)frac; }
 void diatom_loading_stage(loadpic_stage stage) { (void)stage; }
 void diatom_mic_reset(void) {}
 void diatom_options_forget(const void *owner) { (void)owner; }
+const char *diatom_options_get(const char *key) { (void)key; return NULL; }
 void diatom_rumble_reset(void) {}
 void diatom_sgb_apply(const unsigned char *rom, size_t size) { (void)rom; (void)size; }
 bool diatom_zip_damaged(void) { return false; }

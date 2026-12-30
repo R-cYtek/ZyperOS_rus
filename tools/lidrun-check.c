@@ -12,6 +12,9 @@
 #include "../src/lid.h"
 static unsigned check_boot_ms(void);
 #define lid_boot_ms check_boot_ms     /* the clock below, not the machine's */
+#include "mixbus.h"
+#define mix_wake mix_told
+static void mix_told(void);
 #include "../src/lidrun.c"
 
 #include <stdarg.h>
@@ -28,7 +31,7 @@ static int checks, failures;
 static struct {
 	int      lid, pct;
 	unsigned now, slept_ms, away;
-	int      sleeps, saves, paused_asks, stops, locks, shares;
+	int      sleeps, saves, paused_asks, stops, locks, shares, sounds;
 	int      wakes_open;         /* the lid open as this sleep ends */
 	unsigned power_after;        /* POWER wakes the next one after this long, ms */
 	bool     charging, busy, music, click, started, lit, off, says_yes, refuses;
@@ -70,6 +73,7 @@ void bgm_hold(unsigned who, bool on) { (void)who; (void)on; }
 void mk_lock_by_lid(in_state *st) { (void)st; H.locks++; }
 void screenshare_leave(screenshare_way way) { if (way == SCREENSHARE_WAY_LID && !H.lit) H.shares++; }
 void wdog_feed(void) { }
+static void mix_told(void) { H.sounds++; }
 void stats_away(unsigned ms) { H.away += ms; }
 bool long_task_busy(void) { return H.busy; }
 bool link_desk_holds_idle(void) { return false; }
@@ -95,7 +99,7 @@ static const char *marked(void)
 static bool save(void *ctx) { (void)ctx; H.saves++; return !H.refuses; }
 
 /* One poll of a screen, `ms` after the last, with `k` pressed */
-static in_state poll(unsigned ms, int k)
+static in_state look(unsigned ms, int k)
 {
 	in_state st;
 
@@ -144,6 +148,9 @@ static void ticks(unsigned ms)
 static void check_game(void)
 {
 	printf("  a game under it\n");
+	fresh();
+	lid_woke(NULL, &(lid_slept){ .opened = true });
+	CK(!H.sounds, "a lid opened before sleep triggered an audio restart");
 	/* Paused in time: saved once, asleep, and on */
 	fresh();
 	H.started = true;
@@ -152,12 +159,13 @@ static void check_game(void)
 	lid_game_tick();
 	CK(H.paused_asks == 1 && !H.saves && !H.sleeps, "shut: %d pauses asked", H.paused_asks);
 	lid_game_held(true);
-	poll(30, -1);
+	look(30, -1);
 	CK(H.saves == 1 && !H.sleeps && !H.lit, "paused: %d saves, %d sleeps", H.saves, H.sleeps);
 	H.wakes_open = 1;
-	poll(30, -1);
-	poll(30, -1);
+	look(30, -1);
+	look(30, -1);
 	CK(H.sleeps == 1 && H.lit && !lid_is_shut && H.saves == 1, "opened: %d sleeps, lit %d", H.sleeps, H.lit);
+	CK(H.sounds >= 1, "awake: the sound's output is asked for again (%d)", H.sounds);
 	lid_game_held(false);
 
 	/* Paused late: asleep as it is, then saved as it does pause */
@@ -167,19 +175,19 @@ static void check_game(void)
 	ticks(LID_PAUSE_MS + 500);
 	CK(lid_is_shut && !H.saves && g_unsaved, "no answer: shut %d, %d saves", lid_is_shut, H.saves);
 	lid_game_held(true);
-	poll(30, -1);
+	look(30, -1);
 	CK(H.saves == 1 && !g_unsaved, "paused late: %d saves", H.saves);
-	poll(30, -1);
+	look(30, -1);
 	CK(H.saves == 1, "saved again at each frame: %d", H.saves);
 	H.lid = LID_OPEN;
-	poll(30, -1);
+	look(30, -1);
 	lid_game_held(false);
 	/* ...and the next close saves as the first did */
 	H.busy = false;
 	H.lid = LID_CLOSED;
 	lid_game_tick();
 	lid_game_held(true);
-	poll(30, -1);
+	look(30, -1);
 	CK(H.saves == 2, "the close after a late pause: %d saves", H.saves);
 
 	/* Never paused, and the battery goes: asked once more, then off */
@@ -200,9 +208,9 @@ static void check_game(void)
 	H.lid = LID_CLOSED;
 	lid_on_save(save, NULL);
 	lid_game_held(true);
-	poll(30, -1);
+	look(30, -1);
 	H.pct = LID_LOW_PCT;
-	poll(30, -1);
+	look(30, -1);
 	CK(H.saves == 1 && H.off, "low, saved already: %d saves, off %d", H.saves, H.off);
 }
 
@@ -215,16 +223,16 @@ static void check_away(void)
 	fresh();
 	H.lid = LID_CLOSED;
 	H.busy = true;
-	poll(30, -1);
+	look(30, -1);
 	t0 = H.now;
-	poll(5000, -1);
-	poll(7000, -1);
+	look(5000, -1);
+	look(7000, -1);
 	H.busy = false;
 	H.wakes_open = 1;
-	poll(30, -1);                        /* a look's sleep */
-	poll(30, -1);
+	look(30, -1);                        /* a look's sleep */
+	look(30, -1);
 	CK(H.sleeps == 1 && H.away == H.now - t0, "%u ms told of %u", H.away, H.now - t0);
-	poll(9000, -1);
+	look(9000, -1);
 	CK(H.away < H.now - t0, "told with the lid open too");
 }
 
@@ -237,26 +245,26 @@ static void check_stay(void)
 	H.lid = LID_CLOSED;
 	H.charging = true;
 	lid_stay_up(true);
-	poll(30, -1);
-	poll(30, -1);
+	look(30, -1);
+	look(30, -1);
 	H.charging = false;                  /* the charger out */
-	poll(30, -1);
+	look(30, -1);
 	CK(!H.sleeps, "off on its charger: asleep, and never turned off");
 	lid_stay_up(false);
 	H.wakes_open = 1;
-	poll(30, -1);
+	look(30, -1);
 	CK(H.sleeps == 1, "the charging screen gone: still awake");
 
 	fresh();
 	H.lid = LID_CLOSED;
 	H.music = true;
-	poll(30, -1);
-	poll(30, -1);
+	look(30, -1);
+	look(30, -1);
 	CK(H.locks == 1 && !H.sleeps, "music: %d locks, %d sleeps", H.locks, H.sleeps);
 	CK(H.shares == 1, "a shut lid ends a share once, with the panel dark: %d", H.shares);
 	H.music = false;
 	H.wakes_open = 1;
-	poll(30, -1);
+	look(30, -1);
 	CK(H.sleeps == 1, "the music over: awake");
 }
 
@@ -271,49 +279,49 @@ static void check_off(void)
 	/* On the shelf, and over a game that was saved */
 	fresh();
 	H.lid = LID_CLOSED;
-	poll(30, -1);
+	look(30, -1);
 	t0 = H.now;
-	poll(30, -1);
+	look(30, -1);
 	CK(H.off && H.now - t0 >= 300000 && H.now - t0 < 302000, "the shelf: off %d after %u ms", H.off, H.now - t0);
 	fresh();
 	H.started = true;
 	H.lid = LID_CLOSED;
 	lid_on_save(save, NULL);
 	lid_game_held(true);
-	poll(30, -1);
+	look(30, -1);
 	t0 = H.now;
-	poll(30, -1);
+	look(30, -1);
 	CK(H.off && H.saves == 1 && H.now - t0 < 302000, "a saved game: off %d, %d saves", H.off, H.saves);
 
 	/* A download: awake, and the time from its end */
 	fresh();
 	H.lid = LID_CLOSED;
 	H.busy = true;
-	for (i = 0; i < 400; i++) poll(1500, -1);
+	for (i = 0; i < 400; i++) look(1500, -1);
 	CK(!H.off && !H.sleeps, "ten minutes of a download: off %d, %d sleeps", H.off, H.sleeps);
 	H.busy = false;
 	t0 = H.now;
-	poll(30, -1);
+	look(30, -1);
 	CK(H.off && H.now - t0 >= 300000, "the download over: off after %u ms", H.now - t0);
 	/* ...one that starts after a while asleep: the time anew from its end */
 	fresh();
 	H.lid = LID_CLOSED;
 	H.power_after = 200000;
-	poll(30, -1);
-	poll(30, -1);
+	look(30, -1);
+	look(30, -1);
 	H.busy = true;
-	poll(30, -1);
-	poll(30, -1);
+	look(30, -1);
+	look(30, -1);
 	H.busy = false;
-	poll(LID_LIT_MS + 100, -1);          /* the light over */
+	look(LID_LIT_MS + 100, -1);          /* the light over */
 	t0 = H.now;
-	for (i = 0; i < 5 && !H.off; i++) poll(30, -1);
+	for (i = 0; i < 5 && !H.off; i++) look(30, -1);
 	CK(H.off && H.now - t0 >= 290000, "a download after 200 s asleep: off after %u ms more", H.now - t0);
 	/* A game linked to another handheld's */
 	fresh();
 	H.link = LINK_LINKED;
 	H.lid = LID_CLOSED;
-	for (i = 0; i < 400; i++) poll(1500, -1);
+	for (i = 0; i < 400; i++) look(1500, -1);
 	CK(!H.off && !H.sleeps, "a linked game: off %d, %d sleeps", H.off, H.sleeps);
 
 	/* A game with no state, or a card that takes none: asked once more, kept
@@ -323,15 +331,15 @@ static void check_off(void)
 	H.lid = LID_CLOSED;
 	lid_on_save(save, NULL);
 	lid_game_held(true);
-	poll(30, -1);
+	look(30, -1);
 	t0 = H.now;
-	poll(30, -1);
+	look(30, -1);
 	CK(!H.off && H.saves == 2 && g_kept, "not saved: off %d, %d asks", H.off, H.saves);
-	for (i = 0; i < 4; i++) { H.sleeps = 0; H.wakes_open = 0; H.power_after = LID_LOOK_S * 1000u * 100u; poll(30, -1); poll(LID_LIT_MS + 1, -1); }
+	for (i = 0; i < 4; i++) { H.sleeps = 0; H.wakes_open = 0; H.power_after = LID_LOOK_S * 1000u * 100u; look(30, -1); look(LID_LIT_MS + 1, -1); }
 	CK(!H.off && lid_is_shut, "not saved: off %d after %u s", H.off, (H.now - t0) / 1000u);
 	H.sleeps = 0;
 	H.pct = LID_LOW_PCT;
-	poll(30, -1);
+	look(30, -1);
 	CK(H.off && H.saves >= 3, "not saved, the battery low: off %d, %d asks", H.off, H.saves);
 	/* ...and saved at the second asking: off at the short one */
 	fresh();
@@ -339,10 +347,10 @@ static void check_off(void)
 	H.lid = LID_CLOSED;
 	lid_on_save(save, NULL);
 	lid_game_held(true);
-	poll(30, -1);
+	look(30, -1);
 	H.refuses = false;
 	t0 = H.now;
-	poll(30, -1);
+	look(30, -1);
 	CK(H.off && H.saves == 2 && H.now - t0 < 302000, "saved at the second asking: off %d, %d asks", H.off, H.saves);
 
 	/* On the charger it sleeps on */
@@ -350,10 +358,10 @@ static void check_off(void)
 	H.lid = LID_CLOSED;
 	H.charging = true;
 	H.wakes_open = 100;
-	poll(30, -1);
+	look(30, -1);
 	t0 = H.now;
-	poll(30, -1);
-	poll(30, -1);
+	look(30, -1);
+	look(30, -1);
 	CK(!H.off && H.sleeps == 100 && H.now - t0 >= 8u * 3600u * 1000u, "on the charger: off %d after %u s", H.off,
 	   (H.now - t0) / 1000u);
 }
@@ -369,13 +377,13 @@ static void check_switch(void)
 	fresh();
 	H.lid = LID_CLOSED;
 	H.busy = true;                       /* awake: the kernel's sleep is not this test's */
-	poll(30, -1);
-	st = poll(30, IN_ACCEPT);
+	look(30, -1);
+	st = look(30, IN_ACCEPT);
 	CK(!st.pressed[IN_ACCEPT], "a key under a shut lid reached the screen");
-	for (i = 0; i < 30 && lid_is_shut; i++) poll(4000, i & 1 ? IN_UP : IN_ACCEPT);
+	for (i = 0; i < 30 && lid_is_shut; i++) look(4000, i & 1 ? IN_UP : IN_ACCEPT);
 	CK(!strcmp(marked(), "wrong"), "found wrong: \"%s\" kept for the next launcher", marked());
 	CK(!lid_is_shut && H.lit && i * 4 >= 60 && i * 4 < 70, "keys for %d s: shut %d, lit %d", i * 4, lid_is_shut, H.lit);
-	st = poll(30, IN_ACCEPT);
+	st = look(30, IN_ACCEPT);
 	CK(st.pressed[IN_ACCEPT] && H.lit, "found wrong: the key still dead");
 	/* Over a game: it is not paused for it again */
 	H.started = true;
@@ -389,28 +397,28 @@ static void check_switch(void)
 	lid_game_tick();
 	CK(!H.paused_asks, "found wrong, then open and shut: listened to again");
 	starts(LID_CLOSED, false);
-	poll(30, -1);
+	look(30, -1);
 	CK(!lid_is_shut && H.lit, "found wrong, the launcher started again: dark");
 
 	/* A handheld that starts with a switch stuck at shut comes up lit */
 	starts(LID_CLOSED, true);
-	for (i = 0; i < 100; i++) poll(1000, -1);
+	for (i = 0; i < 100; i++) look(1000, -1);
 	CK(!lid_is_shut && H.lit && !H.sleeps, "shut since the start: shut %d, lit %d", lid_is_shut, H.lit);
 	H.lid = LID_OPEN;
-	poll(30, -1);
+	look(30, -1);
 	H.lid = LID_CLOSED;
-	poll(30, -1);
+	look(30, -1);
 	CK(lid_is_shut && !H.lit, "open once, then shut: not listened to");
 
 	/* A launcher that starts again with the lid shut (a TV went): dark, and
 	 * asleep only after the time in which the TV's signal can be back */
 	starts(LID_CLOSED, false);
-	poll(30, -1);
+	look(30, -1);
 	CK(lid_is_shut && !H.lit, "started again, the lid shut: lit");
 	H.wakes_open = 1;
-	poll(LID_START_MS / 2, -1);
+	look(LID_START_MS / 2, -1);
 	CK(!H.sleeps, "started again: asleep at once");
-	poll(LID_START_MS, -1);
+	look(LID_START_MS, -1);
 	CK(H.sleeps == 1, "started again: %d sleeps", H.sleeps);
 
 	/* On a TV there is no lid: awake, lit, and the game goes on */
@@ -418,15 +426,15 @@ static void check_switch(void)
 	H.started = true;
 	H.lid = LID_NO_LID;
 	ticks(20000);
-	for (i = 0; i < 100; i++) poll(1000, -1);
+	for (i = 0; i < 100; i++) look(1000, -1);
 	CK(!H.paused_asks && !H.sleeps && H.lit && !H.off, "on a TV: %d pauses, %d sleeps", H.paused_asks, H.sleeps);
 
 	/* The keys that a bag or a hand reaches say nothing */
 	fresh();
 	H.lid = LID_CLOSED;
 	H.busy = true;
-	poll(30, -1);
-	for (i = 0; i < 60; i++) poll(2000, i % 3 == 0 ? IN_VOLUP : i % 3 == 1 ? IN_L1 : IN_R2);
+	look(30, -1);
+	for (i = 0; i < 60; i++) look(2000, i % 3 == 0 ? IN_VOLUP : i % 3 == 1 ? IN_L1 : IN_R2);
 	CK(lid_is_shut, "two minutes of volume and shoulders: the switch taken as wrong");
 }
 

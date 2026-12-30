@@ -87,6 +87,11 @@ zc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(zc)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from handhelds import ids  # noqa: E402
+from i18n import CODES  # noqa: E402
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 EAR, TONGUE = zc.EAR, zc.TONGUE
 ACCENT = (190, 242, 60)                       # **accent**, both themes
@@ -872,7 +877,7 @@ def saver_demos():
 # them (--tour-ids) and no other: **accent** or the ring's **accent-ink** on
 # the key's own face. The top edge's keys are too small to fill with accent;
 # their ring's ink is on them.
-R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
+R36H_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("y",), "x": ("x",),
             "menu": ("r3",), "quit": ("x", "r3"), "shot": ("l1", "r3"), "record": ("l1", "r3"), "lock": ("l2", "r3"), "unlock": ("select", "start"),
             "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
             "bright": ("voldn", "volup", "r3"), "power": ("power",)}
@@ -969,7 +974,7 @@ def r36hpromax():
 # shoulders on its back ledge. Each lesson's keys lit where the drawing puts
 # them and no other, the front at 2000 ms, then the shoulders' lessons
 # turned round to the back.
-BRICKPRO_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
+BRICKPRO_LIT = {"move": ("dpad", "l3"), "a": ("a",), "b": ("b",), "fav": ("y",), "x": ("x",),
                 "menu": ("menu",), "quit": ("x", "menu"), "shot": ("menu",), "record": ("menu",), "lock": ("menu",), "unlock": ("select", "start"),
                 "select": ("select",), "vol": ("voldn", "volup"), "bright": ("f1", "f2"),
                 "power": ("power",)}
@@ -989,7 +994,7 @@ def brickpro():
 # block's left edge, 448 on the block): its sticks are keys, L3 and R3, the left one lit with the
 # d-pad it moves as, and HOME stands on its top edge beside POWER. Each
 # lesson's keys, by name, lit where the drawing puts them and no other.
-SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("a",), "x": ("x",),
+SMARTPROS_LIT = {"move": ("dpad", "l3", "l1", "r1"), "a": ("a",), "b": ("b",), "fav": ("y",), "x": ("x",),
                  "menu": ("menu",), "quit": ("x", "menu"), "shot": ("l1", "menu"), "record": ("l1", "menu"), "lock": ("l2", "menu"), "unlock": ("select", "start"),
                  "select": ("select", "l2", "r2"), "vol": ("voldn", "volup"),
                  "bright": ("voldn", "volup", "menu"), "power": ("power",), "sticks": ("l3",)}
@@ -1012,6 +1017,75 @@ def has_model(dev):
         text = f.read()
     return (re.search(r"^\s*\.model\s*=\s*&td_model_\w+", text, re.M) is not None and
             re.search(r"^\s*\.model_borrowed\s*=\s*true", text, re.M) is None)
+
+
+def step_names():
+    """The steps' names on the command line, src/main.c's, in their order."""
+    with open(os.path.join(ROOT, "src", "main.c"), encoding="utf-8") as f:
+        block = re.search(r"TOUR_STEP_NAMES\[TOUR_STEPS\] = \{(.*?)\};", f.read(), re.S).group(1)
+    return re.findall(r'"([a-z]+)"', block)
+
+
+# The steps where A chooses what is in focus: "A Choose" at the foot, left of
+# START's. The language's row has an A of its own, and a lesson draws its key.
+CHOOSES = ("theme", "home", "saver", "sounds", "music")
+
+
+def choose_hint():
+    """Check both hints and the wrong answer in every language we ship."""
+    print("the foot: A Choose beside START and clear of the answer in %d languages" % len(CODES))
+
+    def ink(img, x0, x1, top=706):
+        return [x for x in range(x0, x1) if any(zc.px(img, x, y) != GROUND["light"] for y in range(top, 746))]
+
+    for lang in CODES:
+        args = ("--lang", lang, "--theme", "light", "--tour-music", "--tour")
+        lesson = shot("foot-%s-a" % lang, *args, "a", "2000")
+        if lesson is None:
+            continue
+        skip = ink(lesson, 500, 1024)
+        ck(skip, "%s: the A lesson has START's hint" % lang)
+        if not skip:
+            continue
+        start = min(skip)
+        # Which steps have no choice is independent of the language. Check
+        # them once, and use each language's own START position for the rest.
+        if lang == "en":
+            for step in step_names():
+                if step in CHOOSES or step in ("a", "finish", "sticks"):
+                    continue  # reference above, confetti, or the stick's Y hint
+                img = shot("foot-en-" + step, *args, step, "2000")
+                if img is not None:
+                    ck(not ink(img, 500, start - 4), "%s: no hint left of START" % step)
+
+        lefts = {}
+        for step in CHOOSES:
+            name = "foot-%s-%s" % (lang, step)
+            img = shot(name, *args, step, "2000")
+            wrong = shot(name + "-wrong", *args, step, "3000", "--tour-wrong", "b", "420")
+            if img is None or wrong is None:
+                continue
+            left = ink(img, 500, start - 4)
+            ck(left and max(left) < start - 12, "%s: A Choose clear of START at %d" % (name, start))
+            ck(ink(img, start, 1024) == skip, "%s: START stays in place" % name)
+            if not left:
+                continue
+            lefts[step] = min(left)
+            end = max(xs(wrong, TEXT["light"], (BUBBLE[0], 660, 1024, 690)), default=0)
+            ck(end, "%s: B gets an answer" % name)
+            # Each hint yields only when the bubble comes within 8 pixels
+            # (tourdraw.c, hint_left). Below its bottom at 716 we can see
+            # even a hint that the bubble would otherwise cover.
+            keep = min(left) if end + 8 <= min(left) else start if end + 8 <= start else 1024
+            ck(ink(wrong, 500, 1024, 720) == ink(img, keep, 1024, 720),
+               "%s: answer ends at %d, expected hints from %d" % (name, end, keep))
+            if lang == "en":
+                ck(keep == min(left), "%s: the short answer leaves both hints" % name)
+            if lang == "ru":
+                ck(end > 700 and not ink(wrong, end + 2, 1024),
+                   "%s: nothing beside the long answer ending at %d" % (name, end))
+        ck(len(lefts) == len(CHOOSES) and len(set(lefts.values())) == 1,
+           "%s: A Choose in the same place on each step (%s)" % (lang, lefts))
 
 
 def each_handheld():
@@ -1090,6 +1164,10 @@ def main():
     ck(st == 0, "--set tour.done=1 is a setting it knows")
     ck(first_start() == "shelf", "with tour.done set, the shelf comes first")
 
+    choose_hint()
+    if "--foot" in sys.argv:
+        print("%d failed" % fails)
+        return 1 if fails else 0
     each_handheld()
     quit_checks()
     choices()

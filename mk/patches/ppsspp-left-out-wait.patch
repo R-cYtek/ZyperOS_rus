@@ -1,0 +1,31 @@
+ZyperOS: no wait for PPSSPP's own clock after a frame left undrawn.
+
+PPSSPP paces a game against the real clock at each flip (DoFrameTiming). A
+drawn frame's wait is put off until its commands are handed over
+(DeferWaitUntil, PostSubmit), and the libretro core never makes that wait: the
+frontend paces the game. A frame left undrawn does not end the frame, and its
+wait was made at once: the call slept until the game's own time had passed.
+
+So a call with one frame left out took as long as it lasts in the game,
+however fast the handheld is. In fast forward every call has one, and the game
+ran at 1.0x: a light program that ran at 3.96x with every frame drawn ran at
+1.003x with every other frame left out (the Cortex-A35 core on a computer). At
+normal speed the sleep looked like the game's work to the frontend.
+
+Left out of the wait is only a frame the frontend asked to leave undrawn
+(ppsspp-frontend-frameskip.patch, and Frame Rate's 30 in
+ppsspp-frame-rate.patch). PPSSPP's own frameskip waits as upstream does, and a
+game with no frame left out runs as before.
+
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -482,7 +482,8 @@
+ 			// have been handed off to the render thread, for some more overlap.
+ 			if (endOfFrame) {
+ 				g_frameTiming.DeferWaitUntil(nextFrameTime, &curFrameTime);
+-			} else {
++			} else if (doFrameSkip || autoFrameSkip || !(gstate_c.skipDrawReason & SKIPDRAW_SKIPFRAME)) {
++				// Not after a frame the frontend had left undrawn: the frontend paces the game
+ 				WaitUntil(curFrameTime, nextFrameTime, "display-wait");
+ 				curFrameTime = time_now_d();  // I guess we could also just set it to nextFrameTime...
+ 			}

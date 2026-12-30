@@ -19,7 +19,7 @@ ko = 이동
 ru = Движение
 
 [keyhint.choose]
-note = Beside A: it chooses the tile in focus, or the choice under the cursor at the top of the Player 2 page (Off, Same Buttons).
+note = Beside A: it chooses the tile in focus, or the choice under the cursor at the top of the Player 2 page (Off, Same Buttons). In the tutorial, at the foot beside START's Skip, it keeps the choice in focus (Theme, Home Screen, Sounds).
 en = Choose
 zh-Hans = 选择
 es = Elegir

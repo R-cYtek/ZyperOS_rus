@@ -32,9 +32,18 @@ bool stq_there(void);
  * --folder) and holds the list to again. It waits its turn: an install or
  * an update goes first, and a look for pictures or `auto` that runs is told
  * to stop for it (SIGTERM keeps what came). The same thing asked twice
- * waits once, with the consent of the last ask. */
+ * waits once, with the consent of the last ask. Pictures have their own. */
 void stq_ask(stm_cmd cmd, const char *id, const stm_consent *consent);
-/* The pictures asked for and not started yet, forgotten: the cursor moved on */
+/* Ask for the icons and pictures of up to STQ_ART_APPS apps, the first
+ * first, in one copy (`zystore art ID ...`), after everything else. What was
+ * asked before and has not started is forgotten: the cursor moved on. What a
+ * running copy is at already is not asked for again. `front`: the first is
+ * the app in front of the player, and a running copy that has nothing of it
+ * is told to stop (each file that came is kept). A copy told to stop for an
+ * install goes on after it. */
+#define STQ_ART_APPS 9
+void stq_ask_art(const char *const *ids, int n, bool front);
+/* The pictures asked for and not started yet, forgotten */
 void stq_drop_art(void);
 
 /* Once a pass of a loop: the copy that ended is noted, the next started, a
@@ -70,12 +79,21 @@ bool stq_take_look(stm_status *st);
 
 /* Counters that step when something may have changed, for whoever keeps a
  * copy: the kept list (a refresh or auto ended), the apps on the card or
- * what the store says of them (state.txt), and an app's pictures (the id of
- * the last look that ended, in stq_art_id) */
+ * what the store says of them (state.txt), and pictures: at each file that
+ * came, and at a look's end */
 unsigned stq_gen_list(void);
 unsigned stq_gen_apps(void);
 unsigned stq_gen_art(void);
-const char *stq_art_id(void);
+/* Whether the look for pictures that runs, or the last that ended, has `id` */
+bool stq_art_for(const char *id);
+/* Steps when a look for pictures ended; app `k` of it, NULL past the last,
+ * and for one that was cut short or had no network: that is no look */
+unsigned stq_gen_looks(void);
+const char *stq_art_looked(int k);
+
+/* A look for the list (refresh, auto) ended with no network, and one came
+ * since: true once, for whoever asks for the list again (stm_again) */
+bool stq_look_again(void);
 
 /* The shelf was built (src/apps_screen.c): state.txt is asked for again
  * when it is older than the kept list, once for each list */
@@ -102,7 +120,7 @@ typedef enum { STW_LIST, STW_ICON, STW_SHOT, STW_TEXTS, STW_CONSENT } stw_kind;
 typedef struct {
 	stw_kind kind;
 	char id[ZYPACK_ID_MAX + 1];
-	unsigned gen;              /* the asker's own mark, handed back */
+	unsigned gen, art;         /* the asker's own marks, handed back */
 	/* STW_ICON: the app's own icon.png where it is installed, else the
 	 * store's copy; grey for a stopped app's; the plain plate's color.
 	 * STW_SHOT: picture `n` (1 to 5), made `w` x `h`, its corners `radius`. */

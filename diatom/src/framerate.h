@@ -35,14 +35,36 @@
  * 30's step can be 15% low (God of War's paused scene: 16.3 ms where a
  * picture at 60 took 18.9) */
 #define FR_ROOM        0.75
-/* Pictures lighter than this part of a period are a film, a logo or a menu:
- * they prove no room in the game, and take none away */
+/* In a game that makes the 30 itself (own_wait), pictures lighter than this
+ * part of a period are a film, a logo or a menu: they prove no room in the
+ * game, and take none away. In any other the core leaves nothing out of a
+ * film, so what it did leave out was the game's own, however light */
 #define FR_LIGHT       0.30
-/* Up: seconds of room with none short of it between them. A fall back within
- * FR_FAIL_S of a climb ends climbing for this play, and FR_CLIMBS is the most */
+/* On a still screen the core ends a turn each ten refreshes, and counts a
+ * picture as left out in it if the last two came one refresh apart. There was
+ * none, so a turn of this many refreshes left nothing out */
+#define FR_STILL       8.5
+/* The limit halves a game that shows 30 or fewer by itself when its pictures
+ * are one refresh and three apart in turn: the core leaves out the one after
+ * the short wait. This share of a second in such pairs, FR_OWN_FPS pictures
+ * or fewer in them, for so many seconds, and the limit is let go. A second
+ * of other pictures takes as many back */
+#define FR_HALVED      0.80
+#define FR_HALVED_S    5
+/* Up: seconds of room with none short of it between them, FR_CLIMBS times a
+ * play. A 60 that held for FR_HELD_S gives one of them back: the game is
+ * light, and a slow load took it down */
 #define FR_UP_S        60.0
-#define FR_FAIL_S      60.0
 #define FR_CLIMBS      2
+#define FR_HELD_S      180.0
+/* A fall back to 30 this soon after it went up. If it had climbed, that was
+ * the last climb of this play; a let go proves no room, so it ends none. And
+ * the next let go takes FR_AGAIN times the halved seconds, FR_WAIT_S at the
+ * most: 5, 40, 320, 320. There is always a next one, or a slow load at the
+ * wrong moment would leave a game of its own 30 at 15 */
+#define FR_FAIL_S      60.0
+#define FR_AGAIN       8
+#define FR_WAIT_S      320
 /* Seconds not judged after a start or a state */
 #define FR_SETTLE_S    3.0
 /* A turn this long is no picture's work: the handheld slept, or a file */
@@ -64,15 +86,17 @@ typedef struct {
 	int    rate;           /* 60 or 30 */
 	bool   own_wait;       /* 30 is the game's own wait, not a picture left out */
 	const char *why;       /* of the last change */
-	double t, since, climbed, settle;   /* seconds of play */
+	double t, up, settle;  /* seconds of play: now, the last way up, judged from */
 	int    climbs;
+	bool   climbed;        /* the last way up was a climb, not a let go */
 	bool   stay;           /* no climb any more in this play */
 	double room;           /* seconds of it so far */
-	unsigned bad, slow;    /* the last judged seconds, a bit each, the newest lowest */
-	int    judged;
-	double pair, drawn;    /* what the share below is learnt from */
+	int    halved, wait;   /* seconds that the limit halved, and how many let go */
+	unsigned bad, slow;    /* the last seconds, a bit each, the newest lowest */
+	double pair, drawn;    /* what a drawn picture's share is learnt from */
 	/* the open second */
 	double wall, sound;
+	double still, paired;  /* its sound on a still screen, and in `limited` turns */
 	int    turns, flips, undrawn, limited, n;
 	float  work[FR_WORKS];
 } framerate;
@@ -80,12 +104,18 @@ typedef struct {
 /* A game starts, at `rate` (60 or 30), a refresh of its machine `period_us` */
 void framerate_begin(framerate *f, int rate, double period_us, bool own_wait);
 
+/* Only a possible climb uses GPU time. */
+static inline bool framerate_can_climb(const framerate *f)
+{
+	return f->rate == 30 && !f->stay && f->climbs < FR_CLIMBS;
+}
+
 /* A turn at 1x. True when it closed a second: framerate_second is next */
 bool framerate_turn(framerate *f, const fr_turn *t);
 
 /* The second just closed judged. `gpu_us`: how long the GPU worked in it, or
- * less than 0 where that is not known, and then there is no climb. True when
- * the rate changed: `rate` and `why` say to what. */
+ * less than 0 where the kernel does not say. True when the rate changed:
+ * `rate` and `why` say to what. */
 bool framerate_second(framerate *f, double gpu_us);
 
 /* The game stood still or ran at another speed (the menu, fast forward,

@@ -55,6 +55,11 @@ int64_t ear_clock_at(const ear_clock *c, int64_t ns, unsigned rate)
 	return c->on ? (int64_t)(c->at + (double)(ns - c->ns) * rate / 1e9) : 0;
 }
 
+int64_t ear_clock_ns(const ear_clock *c, int64_t at, unsigned rate)
+{
+	return c->on ? c->ns + (int64_t)(((double)at - c->at) * 1e9 / rate) : 0;
+}
+
 void ear_clock_said(ear_clock *c, int64_t ns, int64_t at, unsigned rate)
 {
 	const double was = c->at + (double)(ns - c->ns) * rate / 1e9, off = (double)at - was;

@@ -10,7 +10,10 @@
 # mounted with no check; one the kernel refuses (a Mac's index on clusters
 # its bitmap called free) repaired with fsck.exfat -p, then mounted; one
 # still refused after it left unmounted after one repair, never a loop; a
-# dirty one repaired first, as ever.
+# dirty one repaired first, as ever. And the RK3326's whole start(), at the
+# handheld's start and once more after Flash Drive: a card that the start's
+# first program has mounted is left as it is there, and mounted again when
+# the computer has had it since.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d "${TMPDIR:-/tmp}/datapart-check.XXXXXX")
 fails=0
@@ -188,6 +191,46 @@ for c in "528000000|528000000|memory: at 528 MHz" \
 	got=$(said "$cur" "$steps")
 	[ "$got" = "rc=0 $want" ] && ok "px2: $want" || bad "px2: '$got', not '$want'"
 done
+
+# The RK3326's start() itself, run as init runs it and as usbdrive does once
+# the computer is done with the card. The start's first program (zystart) has
+# mounted a clean card and left /dev/early.card, which stays until the power
+# goes: after Flash Drive it is there still, and the card is not mounted. The
+# script as it ships, its paths moved, a plain file for the partition
+S=$T/start
+mkdir -p "$S/bin" "$S/dev" "$S/mnt" "$S/dmc" "$S/sys/queue"
+: > "$S/data"
+sed -e "s|/dev/early|$S/dev/early|g" -e "s|\[ ! -b \$DATA \]|[ ! -e \$DATA ]|" \
+	"$ROOT/plastron/buildroot/board/px2/rootfs-overlay/etc/init.d/datapart" > "$S/datapart"
+grep -q '\[ ! -e \$DATA \]' "$S/datapart" || bad "px2: start(): the partition's test is not where this check moves it"
+printf '#!/bin/sh\necho "mount $*" >> "$S/calls"\necho "$S/data $S/mnt exfat rw 0 0" >> "$S/mounts"\n' > "$S/bin/mount"
+printf '#!/bin/sh\necho "fsck $*" >> "$S/calls"\nexit 1\n' > "$S/bin/fsck.exfat"
+printf '#!/bin/sh\n' > "$S/bin/seedrng"
+chmod 755 "$S/bin/"*
+# start_run FLAGS: what one start() leaves
+start_run() {
+	: > "$S/calls"
+	(DATAPART_TEST=1 KMSG=$S/kmsg SPLASH_STAGE=$S/stage ZYBOOT_C1=$S/c1 DMC=$S/dmc MOUNTS=$S/mounts FLAGS=$1 PATH=$S/bin:$T/bin:$PATH
+	 export S FLAGS
+	 . "$S/datapart"
+	 DATA=$S/data PART=$S/p DISK=$S/sys MOUNT=$S/mnt CHECK_OUT=$S/check-out CARDCHECK=$S/none CHECK_LOG=check.txt CHECK_CPU_MAX=
+	 start) 2> "$S/stderr"
+	echo "rc=$? repairs=$(grep -c '^fsck' "$S/calls") mounts=$(grep -c '^mount' "$S/calls") there=$(grep -c " $S/mnt " "$S/mounts")"
+}
+start_is() { # FLAGS WANTED WHAT
+	got=$(start_run "$1")
+	[ "$got" = "$2" ] && ok "px2: $3" || bad "px2: $3: $got, not $2"
+}
+root="/dev/root / squashfs ro 0 0"
+echo "$root" > "$S/mounts"
+start_is 0 "rc=0 repairs=0 mounts=1 there=1" "a plain start mounts the card"
+: > "$S/dev/early.card"
+printf '%s\n' "$root" "$S/data $S/mnt exfat rw 0 0" > "$S/mounts"
+start_is 2 "rc=0 repairs=0 mounts=0 there=1" "a card the first program has mounted is left as it is"
+echo "$root" > "$S/mounts"
+start_is 0 "rc=0 repairs=0 mounts=1 there=1" "after Flash Drive the card is mounted again"
+echo "$root" > "$S/mounts"
+start_is 2 "rc=0 repairs=1 mounts=1 there=1" "after Flash Drive a card the computer left dirty is repaired, then mounted"
 
 rm -rf "$T"
 if [ $fails -gt 0 ]; then

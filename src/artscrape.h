@@ -167,6 +167,18 @@ int art_count_missing(const systems_cfg *sys, const char *roms_dir);
 void art_es_media(bool (*cover)(const char *dir, const char *file, const char *stem),
                   bool (*video)(const char *dir, const char *file, const char *stem));
 
+/* Both questions for a whole folder of games (art_missing, and a run as it
+ * begins with one): its media read once by `open`, then a game is asked about
+ * with no look at the card. Unset, or with nothing opened, each game is asked
+ * by art_es_media's. */
+typedef struct {
+	const void *(*open)(const char *dir);
+	bool (*cover)(const void *media, const char *file, const char *stem);
+	bool (*video)(const void *media, const char *file, const char *stem);
+	void (*close)(const void *media);
+} art_es_folder;
+void art_es_whole(const art_es_folder *how);
+
 /* Whether what was fetched to `path` is a cover: a file that starts as a PNG or
  * a JPEG does. For the runs here and SteamGridDB's (src/sgdbrun.c). */
 bool art_is_cover(const char *path);
@@ -232,8 +244,7 @@ bool art_rom_crc(const char *dir, const char *stem, const char *exts,
 const char *art_collection(const char *folder, int n);
 
 /* Every game in `dir` (games are the files `exts` allows) with no cover yet,
- * by stem, handed to `fn` in folder order. Returns how many. Not while a Box
- * Art run is going: it reads the folder into the same list a run uses. */
+ * by stem, handed to `fn` in folder order. Returns how many. */
 int art_missing(const char *dir, const char *exts,
                 void (*fn)(const char *stem, void *ctx), void *ctx);
 /* The same for one of a system's folders on either card, less the games that

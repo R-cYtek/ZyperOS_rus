@@ -181,11 +181,13 @@ static const char *SHIMMERLESS_SHADER =
 	"const vec3 LUMA = vec3(0.299, 0.587, 0.114);\n" \
 	"const vec2 SHADOW = vec2(0.4, 0.4);\n" \
 	"const float SHADE = 0.35;\n"
-#define UNLIT_LIGHT(amount) \
+#define LCD_SHADOW \
 	"	float l = dot(c, LUMA);\n" \
 	"	vec2 q = v_src - u_origin - SHADOW - 0.5, qp = floor(q);\n" \
 	"	q = qp + 0.5 + clamp((q - qp - 0.5) * 4.0 + 0.5, 0.0, 1.0);\n" \
-	"	float s = 1.0 - dot(texture(u_tex, (q + u_origin) / u_size).rgb, LUMA);\n" \
+	"	float s = 1.0 - dot(texture(u_tex, (q + u_origin) / u_size).rgb, LUMA);\n"
+#define UNLIT_LIGHT(amount) \
+	LCD_SHADOW \
 	"	c = mix(c, BACKING * (1.0 - " amount " * SHADE * s), " amount " * l * l);\n"
 #define LCD_UNLIT_SHADER_SRC \
 	GRID_SHADER_SRC("vec2(0.3, 0.3)", UNLIT_BACKING "const vec2 ALPHA = 1.0 - vec2(0.3, 0.3);\n", \
@@ -203,6 +205,22 @@ static const char *LCD_SOFT_SHADER = GRID_SHADER_SOFT("vec2(0.3, 0.3)", "vec2(0.
 static const char *SCANLINES_SOFT_SHADER = GRID_SHADER_SOFT("vec2(0.0, 0.3)", "vec2(0.0, 0.3)");
 static const char *LCD_UNLIT_SHADER = LCD_UNLIT_SHADER_SRC;
 static const char *LCD_UNLIT_SOFT_SHADER = LCD_UNLIT_SOFT_SHADER_SRC;
+
+/* The original Game Boy: use luminance for ink density. At lower
+ * strengths the source colors return as the grid and shadow fade. */
+#define DMG_BACKING \
+	"const vec3 BACKING = vec3(0.76, 0.81, 0.48);\n" \
+	"const vec3 LUMA = vec3(0.299, 0.587, 0.114);\n" \
+	"const vec2 SHADOW = vec2(0.28, 0.28);\n" \
+	"const float SHADE = 0.22;\n"
+#define DMG_COLOR "mix(vec3(0.075, 0.155, 0.105), BACKING * (1.0 - SHADE * s), l)"
+static const char *DMG_SHADER =
+	GRID_SHADER_SRC("vec2(0.23)", DMG_BACKING "const vec2 ALPHA = 1.0 - vec2(0.22);\n",
+	                LCD_SHADOW "	c = " DMG_COLOR ";\n");
+static const char *DMG_SOFT_SHADER =
+	GRID_SHADER_SRC("vec2(0.23)", DMG_BACKING "uniform float u_strength;\n"
+	                "#define ALPHA (1.0 - vec2(0.22) * u_strength)\n",
+	                LCD_SHADOW "	c = mix(c, " DMG_COLOR ", u_strength);\n");
 
 /* A CRT: Timothy Lottes's CRTS (public domain; libretro glsl-shaders'
  * crt/shaders/crt-lottes-fast.glsl, its 20180120b), its 2-tap filter: two
@@ -297,6 +315,7 @@ static const char *const *const FILTER_SHADER[DIATOM_FILTER_COUNT] = {
 	[DIATOM_FILTER_SCANLINES]   = &SCANLINES_SHADER,
 	[DIATOM_FILTER_LCD]         = &LCD_SHADER,
 	[DIATOM_FILTER_LCD_UNLIT]   = &LCD_UNLIT_SHADER,
+	[DIATOM_FILTER_GB_DMG]      = &DMG_SHADER,
 };
 /* And under 100% strength, for the filters that have an effect to weaken */
 static const char *const *const SOFT_SHADER[DIATOM_FILTER_COUNT] = {
@@ -305,6 +324,7 @@ static const char *const *const SOFT_SHADER[DIATOM_FILTER_COUNT] = {
 	[DIATOM_FILTER_SCANLINES]   = &SCANLINES_SOFT_SHADER,
 	[DIATOM_FILTER_LCD]         = &LCD_SOFT_SHADER,
 	[DIATOM_FILTER_LCD_UNLIT]   = &LCD_UNLIT_SOFT_SHADER,
+	[DIATOM_FILTER_GB_DMG]      = &DMG_SOFT_SHADER,
 };
 
 #endif

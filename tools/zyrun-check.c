@@ -1451,8 +1451,27 @@ static void filter(void)
 	check(zyrun_aarch64.arch == AARCH64, "the handhelds' is AUDIT_ARCH_AARCH64");
 }
 
+static void closed_libraries(void)
+{
+	check(zyrun_closed_library("libmali.so.0.32.0", "/boot/closed/c281fdb19a4384e4-libmali.so.0.32.0") &&
+	      zyrun_closed_library("libEGL.so", "/boot/closed/cd2a2ce9b2593eb9-libEGL.so") &&
+	      zyrun_closed_library("libpvrNULL_WSEGL.so", "/boot/closed/6313de319dac321e-libpvrNULL_WSEGL.so"),
+	      "the library's own link names its copy on the boot partition");
+	check(!zyrun_closed_library("libgbm.so.1", "libmali.so.0.32.0") &&
+	      !zyrun_closed_library("libEGL.so.1", "/boot/closed/cd2a2ce9b2593eb9-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/cd2a2ce9b2593eb9-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/closed/../cd2a2ce9b2593eb9-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/closed/cd2a2ce9b2593ebz-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/closed/cd2a2ce9b2593eb-libEGL.so") &&
+	      !zyrun_closed_library("libEGL.so", "/boot/closed/") &&
+	      !zyrun_closed_library("libEGL.so/other", "/boot/closed/cd2a2ce9b2593eb9-libEGL.so/other") &&
+	      !zyrun_closed_library("rgx.fw.22.102.54.38", "/boot/closed/262026355671bc0f-rgx.fw.22.102.54.38"),
+	      "no aliases, other paths, wrong sums, folders or firmware");
+}
+
 int main(void)
 {
+	closed_libraries();
 	command_lines();
 	probe_words();
 	levels();

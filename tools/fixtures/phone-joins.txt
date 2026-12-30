@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# What a phone or a computer asks as it joins a network, and what each of the
+# handheld's servers answers on port 80 of its own network (src/captive.h).
+# tools/joins.h and tools/p2d-check.py send every question to the real servers
+# and hold the answer to the bytes below. A name in brackets starts a part; a
+# head's lines go out with \r\n, and the empty line ends it. @ADDR@ is the
+# server's address, @PORT@ its page's port and @AT@ the address as it is typed:
+# with :PORT unless that is 80. The word after a status is src/httpd.c's, which
+# has one for the statuses its pages show and "Error" for the rest: browsers and
+# phones go by the number.
+
+[ask iphone-check]
+GET /hotspot-detect.html HTTP/1.0
+Host: captive.apple.com
+Connection: close
+User-Agent: CaptiveNetworkSupport-491.100.3 wispr
+
+[ask iphone-sheet]
+GET /hotspot-detect.html HTTP/1.1
+Host: captive.apple.com
+Upgrade-Insecure-Requests: 1
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148
+Accept-Language: pt-BR,pt;q=0.9
+Accept-Encoding: gzip, deflate
+Connection: keep-alive
+
+[ask android-check]
+GET /generate_204 HTTP/1.1
+User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36
+Host: connectivitycheck.gstatic.com
+Connection: Keep-Alive
+Accept-Encoding: gzip
+
+[ask android-fallback]
+GET /gen_204 HTTP/1.1
+User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.32 Safari/537.36
+Host: www.google.com
+Connection: Keep-Alive
+Accept-Encoding: gzip
+
+[ask windows-check]
+GET /connecttest.txt HTTP/1.1
+Connection: Close
+User-Agent: Microsoft NCSI
+Host: www.msftconnecttest.com
+
+# src/hare.c, File Transfer
+[answer files]
+HTTP/1.1 302 Error
+Content-Length: 36
+Content-Type: text/html; charset=utf-8
+X-Content-Type-Options: nosniff
+Location: http://@AT@/
+Cache-Control: no-store
+
+<a href="/">Wi-Fi File Transfer</a>
+
+# src/p2d/main.c, Player 2
+[answer player]
+HTTP/1.1 302 Error
+Content-Length: 0
+Content-Type: text/plain; charset=utf-8
+X-Content-Type-Options: nosniff
+Content-Security-Policy: frame-ancestors 'none'
+X-Frame-Options: DENY
+Location: http://@AT@/play/
+Cache-Control: no-store
+
+# src/sharefront.c, Share Screen, whose page is on a port of its own
+[answer share]
+HTTP/1.1 302 Found
+Location: http://@ADDR@:@PORT@/
+Cache-Control: no-store
+Content-Length: 0
+Connection: close
+
+# The same on the handheld's own network, whose sign-in sheet says the name to type
+[answer share-sheet]
+HTTP/1.1 302 Found
+Location: http://@ADDR@:@PORT@/?zyperos.local
+Cache-Control: no-store
+Content-Length: 0
+Connection: close
+

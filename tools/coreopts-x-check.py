@@ -78,6 +78,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from handhelds import ids  # noqa: E402
 import deskwalk as dw  # noqa: E402
+
+import scratch
 BINARY = ROOT / 'build-native/zyperos'
 DIATOM = ROOT / 'diatom/build/desktop/diatom'
 STUB = ROOT / 'diatom/build/desktop/stubcore.so'
@@ -606,7 +608,7 @@ def run(desk, tmp, name):
 
 def one(device):
     """One handheld's walk in this process: 1 when a step failed"""
-    tmp = Path(tempfile.mkdtemp(prefix=f'zyperos-coreoptsx-{device}-'))
+    tmp = Path(scratch.folder(f'zyperos-coreoptsx-{device}-'))
     print(f'{device}:', flush=True)
     failed = 1
     try:

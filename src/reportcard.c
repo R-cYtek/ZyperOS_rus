@@ -45,17 +45,34 @@ static bool plain(const char *path, struct stat *st)
  * it is there after a power cut. Not sync(), which waits for all that every
  * filesystem has to write, a game's copy to the card too, and the screen
  * removes a pack with somebody looking. A filesystem that cannot do it for a
- * folder alone gets the whole one */
-static void settle(const char *path)
+ * folder alone gets the whole one. False where the card did not take it */
+static bool settle(const char *path)
 {
 	const char *slash = strrchr(path, '/');
 	char dir[512];
+	bool ok = true;
 	int fd;
 
 	snprintf(dir, sizeof dir, "%.*s", slash ? (int)(slash - path) : 0, path);
-	if ((fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) return;   /* no such folder: nothing in it */
-	if (fsync(fd) != 0) sync();
+	if ((fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) return false;   /* no such folder: nothing in it */
+	if (fsync(fd) != 0) {
+		ok = errno == EINVAL || errno == ENOTSUP;
+		sync();
+	}
 	close(fd);
+	return ok;
+}
+
+/* A file that a rename has just put at `path`, on the card under that name:
+ * the file again, then its folder. FAT32 writes the new name with no size,
+ * and that only with the file's own write (src/safemove.h) */
+static bool written(const char *path)
+{
+	const int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	const bool ok = fd >= 0 && fsync(fd) == 0;
+
+	if (fd >= 0) close(fd);
+	return settle(path) && ok;
 }
 
 /* `from` copied to `to`, a temporary renamed into place (src/atomic.h) */
@@ -81,25 +98,30 @@ static bool copy(const char *from, const char *to)
 	return atomic_commit(out, to);
 }
 
+bool reportcard_put(const char *from, const char *dir, const char *name)
+{
+	char to[512];
+
+	if (snprintf(to, sizeof to, "%s/%s", dir, name) >= (int)sizeof to) return false;
+	if (mkdir(dir, 0755) != 0 && errno != EEXIST) return false;
+	/* and the folder in the one above it, when it is new */
+	return copy(from, to) && written(to) && settle(dir);
+}
+
 bool reportcard_keep(const char *card, const char *user, const char *from, const char *link)
 {
-	char to[512], side[512], dir[512];
+	char side[512], dir[512];
 	FILE *f;
 	bool ok;
 
-	reportcard_path(card, to, sizeof to);
+	snprintf(dir, sizeof dir, "%s/%s", card, REPORT_CARD_DIR);
 	link_path(user, side, sizeof side);
 	pthread_mutex_lock(&g_mu);
-	ok = folder(card) && copy(from, to);
-	if (ok) {
-		if ((f = atomic_open(side, 0644))) {
-			fprintf(f, "%s\n", link);
-			if (!atomic_commit(f, side)) unlink(side);
-		}
-		snprintf(dir, sizeof dir, "%s/%s", card, REPORT_CARD_DIR);
-		settle(dir);     /* the pack's folder in ZyperOS's, when it is new */
-		settle(to);
-		settle(side);
+	ok = reportcard_put(from, dir, REPORT_CARD_PACK);
+	if (ok && (f = atomic_open(side, 0644))) {
+		fprintf(f, "%s\n", link);
+		if (atomic_commit(f, side)) written(side);
+		else unlink(side);
 	}
 	pthread_mutex_unlock(&g_mu);
 	return ok;
@@ -137,6 +159,24 @@ bool reportcard_remove(const char *card, const char *user)
 	link_path(user, p, sizeof p);
 	if (unlink(p) == 0) settle(p);
 	return had;
+}
+
+bool reportcard_aside(const char *card, const char *user)
+{
+	char p[512], to[512];
+	struct stat st;
+	bool ok;
+
+	reportcard_path(card, p, sizeof p);
+	snprintf(to, sizeof to, "%s/%s/%s", card, REPORT_CARD_DIR, REPORT_CARD_SENT);
+	pthread_mutex_lock(&g_mu);
+	if ((ok = plain(p, &st) && rename(p, to) == 0)) {
+		written(to);
+		link_path(user, p, sizeof p);
+		if (unlink(p) == 0) settle(p);
+	}
+	pthread_mutex_unlock(&g_mu);
+	return ok;
 }
 
 /* A step back waits for the next start (zyperos-update's note, which
@@ -181,7 +221,7 @@ int reportcard_tidy(const char *card, const char *user)
 			if (ok) {
 				snprintf(dir, sizeof dir, "%s/%s", card, REPORT_CARD_DIR);
 				settle(dir);
-				settle(to);
+				written(to);
 			}
 			fprintf(stderr, "report: the logs at %s %s %s\n", OLD[i], ok ? "are now in" : "could not move to",
 			        REPORT_CARD_DIR);

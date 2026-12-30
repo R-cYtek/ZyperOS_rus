@@ -305,7 +305,8 @@ bool diatom_env_frame_skippable(void);
  * _start brings the context up after a successful load and tells the core;
  * _unload, after retro_unload_game, tells the core the context is going; _end,
  * after retro_deinit, takes it down. While _active, the core's frames are the
- * port's GPU frames, not pixels. */
+ * port's GPU frames, not pixels. _resize: the core's largest frame is another
+ * from now on (SET_SYSTEM_AV_INFO); false when the port cannot make it. */
 bool diatom_hw_request(struct retro_hw_render_callback *cb, const diatom_port_caps *caps);
 void diatom_hw_load_begin(void);
 
@@ -313,6 +314,7 @@ bool diatom_hw_start(diatom_core *c);
 /* The last start failed on Vulkan. The core is told no the next time it asks,
  * so the same game loads again on OpenGL ES (core.c). */
 bool diatom_hw_vulkan_failed(void);
+bool diatom_hw_resize(const struct retro_game_geometry *g);
 void diatom_hw_unload(void);
 void diatom_hw_end(void);
 bool diatom_hw_active(void);
@@ -977,7 +979,6 @@ uint64_t diatom_audio_dropped(void);
 void     diatom_audio_turn(bool fast, bool mute, bool hold);
 void     diatom_audio_ingest(const int16_t *f, size_t n, bool warmup);
 void     diatom_audio_fast_end(uint64_t begin, uint64_t now, double nominal_us, int step);
-void     diatom_audio_rebase(void);
 void     diatom_audio_fast_report(void);
 bool     diatom_audio_fast(void);
 /* The tape's sound (audio.c): what a rewind and slow motion play. Its frames

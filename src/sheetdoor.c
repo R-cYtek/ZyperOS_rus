@@ -19,6 +19,7 @@ static bool g_games;
 static struct {
 	bool up, gone;
 	bool mp4;                    /* its Song tile was pressed */
+	bool shelf;                  /* the shelf is wanted: sheet_shelf */
 	const menu_style *over;
 	void *ctx;
 	SDL_Texture *frame;          /* the page it came over */
@@ -71,7 +72,10 @@ void sheet_mp4(void)
 	if (mp4_up()) uisound_play(DS_SOUND_ACCEPT);
 }
 
-sheet_asks sheet_mp4_asks(void) { return g_asks; }
+void sheet_shelf(void) { g_sheet.shelf = true; }
+
+/* Of MP4's own screens alone: a close that ended MP4 is no other page's */
+sheet_asks sheet_mp4_asks(void) { return mp4_up() ? g_asks : SHEET_ASKS_NOTHING; }
 
 void sheet_mp4_now(void) { g_asks = SHEET_ASKS_NOTHING; }
 
@@ -145,12 +149,12 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx)
 {
 	const sheet_where w = sheet_place();
 	message_under was;
-	bool rec, gone, mp4, now = false;
+	bool rec, gone, mp4, shelf, now = false;
 
 	/* From a page that the sheet opened: it is up already */
 	if (g_sheet.up || !sheet_opens(w)) return SELECT_BACK;
 	g_sheet.up = true;
-	g_sheet.gone = g_sheet.mp4 = false;
+	g_sheet.gone = g_sheet.mp4 = g_sheet.shelf = false;
 	g_sheet.over = over;
 	g_sheet.ctx = ctx;
 	if (g_framed && mk_frame_there()) {
@@ -171,6 +175,7 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx)
 	rec = record_waits();
 	gone = sheet_ends(a);
 	mp4 = g_sheet.mp4 && !gone;
+	shelf = g_sheet.shelf && w == SHEET_HOME;
 	if (g_sheet.frame) SDL_DestroyTexture(g_sheet.frame);
 	g_sheet.frame = NULL;
 	g_sheet.secret = false;
@@ -186,17 +191,20 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx)
 		g_asks = SHEET_ASKS_NOTHING;
 		gone = mp4_open(a, over, ctx) || sheet_ends(a);
 		rec |= g_asks == SHEET_ASKS_CLOSE;
+		shelf = g_asks == SHEET_ASKS_CLOSE && w == SHEET_HOME;
 		g_asks = SHEET_ASKS_NOTHING;
 	}
-	/* A recording waits for the game that MP4 is over */
-	if (rec && w == SHEET_GAME && mp4_up()) g_asks = SHEET_ASKS_CLOSE;
+	/* A recording waits for the game or the port that MP4 is over, or the
+	 * shelf is wanted under it */
+	rec = rec && w != SHEET_HOME;
+	if ((shelf || rec) && mp4_up()) g_asks = SHEET_ASKS_CLOSE;
 	message_back(was);
 	/* Nothing on the sheet closes the menu it was opened over, MENU pressed on
 	 * a page of it neither */
 	g_menu_closing = false;
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
-	return gone ? SELECT_GONE : now || (rec && w == SHEET_GAME) ? SELECT_RESUME : SELECT_BACK;
+	return gone ? SELECT_GONE : now || shelf || rec ? SELECT_RESUME : SELECT_BACK;
 }
 
 select_end select_open(app *a, const menu_style *over, void *ctx)

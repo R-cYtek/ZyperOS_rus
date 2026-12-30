@@ -121,6 +121,17 @@
 };
 
 /*
+ * A battery level that the battery's voltage rules out is set right
+ * (rk817_charger.c, patches/linux/9-px2-rk817-wear7-ruled-out.patch). The
+ * boards of this tree and of the clones' come with batteries nobody can know
+ * and charge in two ways, so a wrong level can stay over a start. The Y3506's
+ * tree has it from here. Not in the Pixel 2's tree.
+ */
+&rk817_charger {
+	zyperos,level-ruled-out;
+};
+
+/*
  * The PX30's watchdog, px30.dtsi's, disabled there and in ROCKNIX's tree: on,
  * as on the Pixel 2 (rk3326s-gkd-pixel2.dts). The R36S boots the Pixel 2's
  * U-Boot, which starts it (board/px2/u-boot/px2.config: 30 s asked, one TOP

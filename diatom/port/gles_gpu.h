@@ -113,10 +113,50 @@ static void gpu_publish(int i, int w, int h, diatom_rect dst, diatom_filter filt
 /* ---------- GPU frames: the port interface ------------------------------------
  * See the GPU frames section near the top for the slots and the fences. */
 
+/* The area for frames up to w x h, no larger than the GPU's textures go */
+static void gpu_area(int w, int h)
+{
+	GLint max_tex = 0;
+
+	glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_tex);
+	g_gpu_w = w > 0 ? w : g_surface_w;
+	g_gpu_h = h > 0 ? h : g_surface_h;
+	if (max_tex > 0 && g_gpu_w > max_tex) g_gpu_w = max_tex;
+	if (max_tex > 0 && g_gpu_h > max_tex) g_gpu_h = max_tex;
+}
+
+/* Slot i's texture and the depth buffer at the area's size, the core's own
+ * bindings put back: its state cache expects them. The texture is a slot's
+ * with no role, or one this thread draws into: new storage loses what it
+ * held. */
+static void gpu_tex_fit(int i)
+{
+	GLint prev = 0;
+
+	if (g_gpu_tex_w[i] == g_gpu_w && g_gpu_tex_h[i] == g_gpu_h) return;
+	glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev);
+	glBindTexture(GL_TEXTURE_2D, g_gpu_tex[i]);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, g_gpu_w, g_gpu_h, 0,
+	             GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+	glBindTexture(GL_TEXTURE_2D, (GLuint)prev);
+	g_gpu_tex_w[i] = g_gpu_w;
+	g_gpu_tex_h[i] = g_gpu_h;
+}
+
+static void gpu_depth_fit(void)
+{
+	GLint prev = 0;
+
+	if (!g_gpu_depth) return;
+	glGetIntegerv(GL_RENDERBUFFER_BINDING, &prev);
+	glBindRenderbuffer(GL_RENDERBUFFER, g_gpu_depth);
+	glRenderbufferStorage(GL_RENDERBUFFER, g_gpu_depth_fmt, g_gpu_w, g_gpu_h);
+	glBindRenderbuffer(GL_RENDERBUFFER, (GLuint)prev);
+}
+
 bool diatom_port_gpu_begin(const diatom_gpu_spec *spec)
 {
 	EGLint attribs[] = { EGL_CONTEXT_MAJOR_VERSION, spec->major >= 3 ? 3 : 2, EGL_NONE };
-	GLint max_tex = 0;
 	int i;
 
 	if (g_gpu_ctx != EGL_NO_CONTEXT) diatom_port_gpu_end();
@@ -139,23 +179,17 @@ bool diatom_port_gpu_begin(const diatom_gpu_spec *spec)
 		return false;
 	}
 
-	glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_tex);
 	g_gpu_shared = spec->shared;
 	g_gpu_top_down = spec->top_down;
-	g_gpu_w = spec->max_w > 0 ? spec->max_w : g_surface_w;
-	g_gpu_h = spec->max_h > 0 ? spec->max_h : g_surface_h;
-	if (max_tex > 0 && g_gpu_w > max_tex) g_gpu_w = max_tex;
-	if (max_tex > 0 && g_gpu_h > max_tex) g_gpu_h = max_tex;
+	gpu_area(spec->max_w, spec->max_h);
 
 	/* One depth and stencil buffer for every slot: the core draws one frame
 	 * at a time, and nothing of a frame's depth outlives it. */
 	g_gpu_depth = 0;
 	if (!spec->shared && (spec->depth || spec->stencil)) {
 		glGenRenderbuffers(1, &g_gpu_depth);
-		glBindRenderbuffer(GL_RENDERBUFFER, g_gpu_depth);
-		glRenderbufferStorage(GL_RENDERBUFFER,
-		                      spec->stencil ? GL_DEPTH24_STENCIL8 : GL_DEPTH_COMPONENT16,
-		                      g_gpu_w, g_gpu_h);
+		g_gpu_depth_fmt = spec->stencil ? GL_DEPTH24_STENCIL8 : GL_DEPTH_COMPONENT16;
+		gpu_depth_fit();
 	}
 	glGenTextures(MAILBOX_FRAMES, g_gpu_tex);
 	for (i = 0; i < MAILBOX_FRAMES; i++) {
@@ -164,9 +198,8 @@ bool diatom_port_gpu_begin(const diatom_gpu_spec *spec)
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-		if (!spec->shared)
-			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, g_gpu_w, g_gpu_h, 0,
-			             GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+		g_gpu_tex_w[i] = g_gpu_tex_h[i] = 0;
+		if (!spec->shared) gpu_tex_fit(i);
 	}
 	glGenFramebuffers(1, &g_gpu_read_fb);
 	if (spec->shared) {
@@ -274,6 +307,7 @@ uintptr_t diatom_port_gpu_target(void)
 	if (g_gpu_ctx == EGL_NO_CONTEXT || g_gpu_shared) return 0;
 	i = gpu_take_slot(&done);
 	wait_sync(done);
+	gpu_tex_fit(i);                 /* the area changed since its last frame */
 	if (i != g_gpu_attached) {
 		/* The core's own binding put back: its state cache expects it */
 		GLint prev = 0;
@@ -286,6 +320,45 @@ uintptr_t diatom_port_gpu_target(void)
 		g_gpu_attached = i;
 	}
 	return g_gpu_fb;
+}
+
+bool diatom_port_gpu_resize(int max_w, int max_h)
+{
+	const int was_w = g_gpu_w, was_h = g_gpu_h;
+	GLint prev = 0;
+	bool drawing, whole = true;
+
+	/* Another thread has no context to do it with */
+	if (g_gpu_ctx == EGL_NO_CONTEXT || g_gpu_shared || eglGetCurrentContext() != g_gpu_ctx) return false;
+	gpu_area(max_w, max_h);
+	if (g_gpu_w == was_w && g_gpu_h == was_h) return true;
+	/* The slot under the framebuffer, now, while the core draws into it: its
+	 * frame goes on at the new size. Between two frames it can be the one on
+	 * the panel, which stays as it is. Every other slot follows as the core's
+	 * next frame takes it (diatom_port_gpu_target), its last frame off the
+	 * panel by then. */
+	pthread_mutex_lock(&g_mx);
+	drawing = g_gpu_drawing >= 0 && g_gpu_drawing == g_gpu_attached;
+	pthread_mutex_unlock(&g_mx);
+	gpu_depth_fit();
+	if (drawing) {
+		gpu_tex_fit(g_gpu_attached);
+		glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev);
+		glBindFramebuffer(GL_FRAMEBUFFER, g_gpu_fb);
+		whole = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+		glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prev);
+	}
+	if (!whole) {
+		port_logf(DIATOM_LOG_ERROR, PORT_NAME ": no GPU frames up to %dx%d, still %dx%d",
+		          g_gpu_w, g_gpu_h, was_w, was_h);
+		g_gpu_w = was_w;
+		g_gpu_h = was_h;
+		gpu_depth_fit();
+		gpu_tex_fit(g_gpu_attached);
+		return false;
+	}
+	port_logf(DIATOM_LOG_INFO, PORT_NAME ": GPU frames up to %dx%d from here", g_gpu_w, g_gpu_h);
+	return true;
 }
 
 void *diatom_port_gpu_proc(const char *name)

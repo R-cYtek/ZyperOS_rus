@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* MENU > Help > Report a Bug, and Suggest an Idea. See report_screen.h;
- * the panel is src/reportpanel.c's, the link src/reportlink.c's, the logs
+ * the page is src/codepage.c's, the link src/reportlink.c's, the logs
  * src/reportsend.c's. */
 #include "report_screen.h"
 
 #include "aout_route.h"
-#include "config.h"      /* CFG_NO_COLOR */
+#include "codepage.h"
 #include "confirmq.h"
-#include "hotpanel.h"
 #include "keyhints.h"
 #include "lastboot.h"
 #include "levels.h"
@@ -17,7 +16,6 @@
 #include "posename.h"
 #include "reportcard.h"
 #include "reportlink.h"
-#include "reportpanel.h"
 #include "reportsend.h"
 #include "sys_menu.h"    /* sys_menu_bytes */
 #include "ui.h"
@@ -36,9 +34,6 @@
 /* The address the screen shows under its line, to type where a code
  * cannot be read: the Board's, without its scheme */
 #define REPORT_ADDR "zyperos.com/board"
-/* What a logs ticket looks like in the link, for the tile's size (the
- * longest the link becomes, src/reportpanel.h) */
-#define REPORT_TICKET_SHAPE "abcdefghjk"
 
 /* ---- the facts ----------------------------------------------------------- */
 
@@ -47,7 +42,6 @@ typedef struct {
 	char restart[64];     /* the Last Restart code as About shows it, "" none */
 	char ticket[16];      /* the Board's ticket for the logs sent, "" none */
 	char link[320];
-	char most[320];       /* the link with a ticket's room */
 } report_facts_now;
 
 static void facts_read(report_facts_now *f)
@@ -77,9 +71,6 @@ static void facts_link(report_facts_now *f, bool idea)
 
 	if (report_link(report_board_base(), &rf, f->link, sizeof f->link) < 0)
 		snprintf(f->link, sizeof f->link, "%s", report_board_base());
-	if (!idea) rf.ticket = REPORT_TICKET_SHAPE;
-	if (report_link(report_board_base(), &rf, f->most, sizeof f->most) < 0)
-		snprintf(f->most, sizeof f->most, "%s", f->link);
 }
 
 /* ---- the logs (src/reportsend.h) ----------------------------------------- */
@@ -121,7 +112,7 @@ static bool logs_wifi(app *a)
 	if (reportsend_way() != RS_WAY_FREE) return false;
 	fprintf(stderr, "report: online now, the logs go to the Board\n");
 	g_rl.tried = true;
-	reportsend_start();
+	reportsend_start(!g_rl.saved_here);
 	return true;
 }
 
@@ -156,7 +147,7 @@ static void logs_step(void)
 	if (g_rl.idea) return;
 	if (!g_rl.tried && was == RS_NONE && reportsend_way() == RS_WAY_FREE) {
 		g_rl.tried = true;
-		reportsend_start();
+		reportsend_start(true);
 	}
 	if (reportsend_step() == RS_SENT && was != RS_SENT) {
 		/* the link with its ticket, and the code drawn again from it */
@@ -168,6 +159,10 @@ static void logs_step(void)
 		if (g_rl.saved_here) {
 			reportsend_card_remove();
 			g_rl.saved_here = false;
+		} else if (reportsend_has_saved()) {
+			/* a visit's before, which went in these: File Transfer's
+			 * page offers it no more */
+			reportsend_card_aside();
 		}
 	}
 	/* USB File Transfer's way, for Y, looked at twice a second while the
@@ -194,10 +189,6 @@ static void logs_end(void)
 
 /* ---- the screen ---------------------------------------------------------- */
 
-/* RR_LOGS's label, the status line's kind: "" none, "sending", "sent",
- * "failed", "limit" */
-enum { RR_QR, RR_WORDS, RR_ADDR, RR_LOGS, RR_LEGEND, RR_ROWS };
-
 static const char *screen_legend(void)
 {
 	static char packed[320];
@@ -216,80 +207,52 @@ static const char *screen_legend(void)
 	return packed;
 }
 
-/* The panel's rows: the code's text and the longest it becomes, the name
- * and its line, the address and the status line (live: sent), the legend */
-static int report_rows(menu_row *rows)
+/* The page (src/codepage.h): under the title how the logs go, and beside the
+ * code what to do and the Board's address for a computer. The code is
+ * anybody's until the logs' ticket is in it. */
+static codepage report_page(void)
 {
-	const char *status = NULL, *kind = "";
+	static char computer[96];
+	codepage p = { .title = T(g_rl.idea ? S_REPORT_IDEA_ROW : S_REPORT_ROW), .sub = "", .legend = screen_legend(),
+	               .qr = g_rl.f.link, .open = !g_rl.f.ticket[0] };
 
 	switch (g_rl.idea ? RS_NONE : reportsend_stage()) {
 	case RS_PACKING:
-		status = T(reportsend_to_card() ? S_REPORT_SAVING : S_REPORT_SENDING);
-		kind = "sending";
+	case RS_SENDING:
+		p.sub = T(reportsend_stage() == RS_PACKING && reportsend_to_card() ? S_REPORT_SAVING : S_REPORT_SENDING);
+		p.state = CODEPAGE_WAITS;
 		break;
-	case RS_SENDING: status = T(S_REPORT_SENDING); kind = "sending"; break;
-	case RS_SENT:    status = T(S_REPORT_SENT); kind = "sent"; break;
-	case RS_FAILED:  status = T(reportsend_to_card() ? S_REPORT_NOT_SAVED : S_REPORT_NOT_SENT); kind = "failed"; break;
-	case RS_LIMIT:   status = T(S_REPORT_LIMIT); kind = "limit"; break;
+	case RS_SENT:
+		p.sub = T(S_REPORT_SENT);
+		p.state = CODEPAGE_HERE;
+		break;
+	case RS_FAILED:
+		p.sub = T(reportsend_to_card() ? S_REPORT_NOT_SAVED : S_REPORT_NOT_SENT);
+		p.state = CODEPAGE_WARN;
+		break;
+	case RS_LIMIT:
+		p.sub = T(S_REPORT_LIMIT);
+		p.state = CODEPAGE_WARN;
+		break;
 	case RS_SAVED:
 		/* File Transfer's page sent them while it was open from here */
-		if (g_rl.page_sent) { status = T(S_REPORT_SENT); kind = "sent"; break; }
-		status = T(g_rl.why == WHY_RADIOLESS ? S_REPORT_SAVED : S_REPORT_SAVED_NO_WIFI);
-		kind = "saved";
+		p.sub = T(g_rl.page_sent ? S_REPORT_SENT : g_rl.why == WHY_RADIOLESS ? S_REPORT_SAVED : S_REPORT_SAVED_NO_WIFI);
+		p.state = CODEPAGE_HERE;
 		break;
-	case RS_NONE:    break;
+	case RS_NONE:
+		break;
 	}
-	rows[RR_QR] = (menu_row){ g_rl.f.link, g_rl.f.most, !g_rl.f.ticket[0] };   /* live: open */
-	rows[RR_WORDS] = g_rl.idea ? (menu_row){ T(S_REPORT_IDEA_ROW), T(S_REPORT_IDEA_SCAN), false }
-	                           : (menu_row){ T(S_REPORT_ROW), T(S_REPORT_SCAN), false };
-	rows[RR_ADDR] = (menu_row){ REPORT_ADDR, status, !g_rl.idea && reportsend_stage() == RS_SENT };
-	rows[RR_LOGS] = (menu_row){ kind, NULL, false };
-	rows[RR_LEGEND] = MENU_NOTE(screen_legend());
-	return RR_ROWS;
-}
-
-void report_panel(app *a, const menu_row *rows, int n, mm_pose pose)
-{
-	bool posed = pose.scale != 1.0f || pose.alpha != 1.0f, lifted = false;
-	reportpanel p;
-	SDL_Rect q;
-
-	if (n < RR_ROWS) return;
-	memset(&p, 0, sizeof p);
-	p.qr = rows[RR_QR].label;
-	p.qr_most = rows[RR_QR].value;
-	p.open = rows[RR_QR].live;
-	p.title = rows[RR_WORDS].label;
-	p.line = rows[RR_WORDS].value;
-	p.addr = rows[RR_ADDR].label;
-	p.status = rows[RR_ADDR].value;
-	p.logs = !p.status ? REPORT_LOGS_NONE
-	       : !strcmp(rows[RR_LOGS].label ? rows[RR_LOGS].label : "", "sent") ? REPORT_LOGS_SENT
-	       : !strcmp(rows[RR_LOGS].label ? rows[RR_LOGS].label : "", "limit") ? REPORT_LOGS_LIMIT
-	       : !strcmp(rows[RR_LOGS].label ? rows[RR_LOGS].label : "", "failed") ? REPORT_LOGS_FAILED
-	       : !strcmp(rows[RR_LOGS].label ? rows[RR_LOGS].label : "", "saved") ? REPORT_LOGS_SAVED
-	       : REPORT_LOGS_SENDING;
-	p.legend = rows[RR_LEGEND].label;
-	q = reportpanel_rect(&p);
-	if (posed) {
-		SDL_FRect f = panel_scaled(&q, pose.scale);
-		SDL_Rect fq = { (int)(f.x + 0.5f), (int)(f.y + 0.5f), (int)(f.w + 0.5f), (int)(f.h + 0.5f) };
-
-		ui_lift_k(a->r, &fq, CFG_NO_COLOR, UI_LIFT_PANEL, pose.alpha);
-		lifted = true;
-		posed = panel_pass_begin(a);
-	}
-	reportpanel_draw(a->r, &p, !lifted);
-	if (posed) panel_pass_end(a, &q, pose);
+	snprintf(computer, sizeof computer, T(S_MESH_COMPUTER_LINK), "");
+	p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, T(g_rl.idea ? S_REPORT_IDEA_SCAN : S_REPORT_SCAN), NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, computer, REPORT_ADDR, NULL };
+	return p;
 }
 
 static void report_show(app *a)
 {
-	menu_row rows[RR_ROWS];
-	int n = report_rows(rows);
+	const codepage p = report_page();
 
-	panel_show(a, PANEL_REPORT, g_rl.idea ? T(S_REPORT_IDEA_ROW) : T(S_REPORT_ROW), rows, n, -1, 0, MENU_ZYPEROS, NULL,
-	           false, 0, NULL);
+	codepage_show(a, &p);
 }
 
 /* ---- What It Sends ------------------------------------------------------- */
@@ -446,7 +409,7 @@ static void code_screen(app *a, bool idea)
 				cq_text(CQ_REPORT_METERED, text, sizeof text);
 				if (confirm_ask(a, CQ_REPORT_METERED, text)) {
 					fprintf(stderr, "report: the logs go over the phone's data, as asked\n");
-					reportsend_start();
+					reportsend_start(true);
 				} else if (a->running) {
 					fprintf(stderr, "report: not over the phone's data\n");
 					logs_save(WHY_PHONE);
@@ -475,10 +438,9 @@ static void code_screen(app *a, bool idea)
 		/* tools/desk's `state`: the screen's name, and the logs' line as
 		 * its focus ("" with none) */
 		{
-			menu_row rows[RR_ROWS];
+			const codepage pg = report_page();
 
-			report_rows(rows);
-			desk_note_focus(idea ? T(S_REPORT_IDEA_ROW) : T(S_REPORT_ROW), 0, rows[RR_ADDR].value ? rows[RR_ADDR].value : "");
+			desk_note_focus(pg.title, 0, pg.sub);
 		}
 #endif
 		plat_draw_osd(a->r);

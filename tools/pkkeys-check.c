@@ -1091,6 +1091,41 @@ static void the_boost_is_apply(void)
 	   "(%d differ)", bad);
 }
 
+/* Stop the follower halfway through changing bands. portkeys can attach
+ * or change the gain at that very point. Neither action owns the bands. */
+static void boost_during_route(void)
+{
+	const int8_t bands[EQ_BANDS] = { 4, -1, 2, 1, 3 };
+	int8_t got[EQ_BANDS];
+	pk_boost bo, other;
+	scratch sc;
+	rig r;
+
+	if (!scratch_make(&sc, VOL_MAX, 7, 2, -1) || !rig_boost(&r, &bo, &sc)) {
+		ck(0, "boost during a route change: setup");
+		return;
+	}
+	volatile eq_share *s = bo.share;
+	eq_share_put(s, bands, -1);
+	eq_share_cut_put(s, 1);
+	const uint32_t writing = ++s->seq;
+	s->db[0] = -3;
+	hold(&r, PK_KEY_VOLUMEDOWN, 80, 150);
+	ck(s->seq == writing && s->gain == BOOST_DB_CELL && file_gain(sc.share, NULL) == -1,
+	   "a volume step during a route change must not publish or change the band's counter");
+	pk_boost_init(&other, sc.share);
+	ck(pk_boost_share(&other) && s->seq == writing && s->db[0] == -3 && eq_share_cut_get(s),
+	   "a second mapping must not clear a band update in progress");
+	pk_boost_free(&other);
+	ck(pk_boost_share(&bo), "the running port can still write its gain");
+	s->db[1] = 5;
+	++s->seq;
+	ck(file_gain(sc.share, got) == BOOST_DB_CELL && got[0] == -3 && got[1] == 5 &&
+	   !memcmp(got + 2, bands + 2, EQ_BANDS - 2), "the new route and gain are both readable");
+	rig_done(&r);
+	scratch_drop(&sc);
+}
+
 /* Three presses on the top: open, the gain in the file, kept; a held key
  * then fills it, going down empties it and then folds it. `one_pass`: the
  * third press and its release read in one pass, which must free the stop the
@@ -2265,6 +2300,28 @@ static void the_menu_chords(void)
 	pass(&r, &e, 1, 113000);
 	acts = pkkeys_menu_acts(&r.k);
 	ck(acts == 1u << MK_LOCK && !pkkeys_menu_tapped(&r.k), "MENU+L2: the lock, and MENU opens nothing (%x)", acts);
+	/* The two in one report, L1 said first, as the Brick's pad has them */
+	{
+		pk_key both[2] = { ev(200000, l1, 1), ev(200000, PK_BTN_MENU, 1) };
+
+		r.now = 200;
+		pass(&r, both, 2, 200001);
+		acts = pkkeys_menu_acts(&r.k);
+		ck(acts == 1u << MK_SHOT && pkkeys_shot_hold(&r.k, 800) == 600,
+		   "L1 and MENU in one report, L1 first: the screenshot, held from there (%x)", acts);
+		both[0] = ev(210000, l1, 0);
+		both[1] = ev(210000, PK_BTN_MENU, 0);
+		pass(&r, both, 2, 210001);
+		ck(!pkkeys_menu_tapped(&r.k) && pkkeys_shot_hold(&r.k, 900) == -1, "and MENU opens nothing");
+		e = ev(220000, l1, 1);
+		pass(&r, &e, 1, 220001);
+		e = ev(230000, PK_BTN_MENU, 1);
+		pass(&r, &e, 1, 230001);
+		both[0] = ev(240000, l1, 0);
+		both[1] = ev(240000, PK_BTN_MENU, 0);
+		pass(&r, both, 2, 240001);
+		ck(!pkkeys_menu_acts(&r.k) && pkkeys_menu_tapped(&r.k), "L1 a report before MENU is the port's, and MENU the menu");
+	}
 	r.now = 300;
 	tap(&r, l1, 80);
 	ck(!pkkeys_menu_acts(&r.k) && !pkkeys_menu_tapped(&r.k), "L1 alone: nothing of MENU's");
@@ -2349,6 +2406,7 @@ int main(void)
 	the_boost_is_apply();
 	the_boost_taps(false);
 	the_boost_taps(true);
+	boost_during_route();
 	the_boost_hold();
 	the_boost_bright();
 	the_boost_closing();

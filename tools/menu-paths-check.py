@@ -53,8 +53,7 @@ def menu(text):
     src = (ROOT / "src/sys_menu.c").read_text(encoding="utf-8")
     header = (ROOT / "src/sys_menu.h").read_text(encoding="utf-8")
     xfer = [text[s] for s in re.findall(r"#define XFER_NAME_\w+\s+T\((S_\w+)\)", header)]
-    # Shared Sound rows are built as they become visible, outside full[].
-    names = {row: {text[key]} for row, key in re.findall(r"\[(PM_\w+)\]\s*=\s*(S_\w+)\b", src)}
+    names = {}
     for row, value in re.findall(r"full\[(PM_\w+)\]\s*=\s*([^;]+);", src):
         first = value[value.find("(menu_row){"):]
         m = re.match(r'\(menu_row\)\{\s*(?:T\((S_\w+)\)|"([^"]+)")', first)
@@ -147,8 +146,6 @@ def known(tabs, other, words):
     """The check on paths it must refuse and must take, before it judges a page"""
     for page, right in (("**MENU > System > About ZyperOS** shows it", True), ("MENU > Downloads, then A", True),
                         ("<b>MENU &gt; Display\n&gt; Night Mode</b>", True), ("**MENU > Disc** changes it", True),
-                        ("MENU > Sound > Music in Games", True), ("MENU > Sound > Game Volume", True),
-                        ("MENU > Sound > Music Volume", True), ("MENU > Display > Music Volume", False),
                         ("**MENU > About > Report a Bug**", False), ("MENU > Connections > Developer Mode.", False),
                         ("MENU > System > Storage > Nowhere", False), ("MENU > Nowhere", False)):
         got = [wrong(p, tabs, other, words) for _, p in paths(page)]

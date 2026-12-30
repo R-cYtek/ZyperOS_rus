@@ -9,6 +9,7 @@
 #include "bgm.h"
 #include "clock.h"
 #include "panel.h"
+#include "place.h"
 #include "quick.h"
 #include "shelf_draw.h"
 #include "stickcal.h"
@@ -475,6 +476,7 @@ void tour_run(app *a, bool first)
 		/* Seen once past the power step's press, so the second POWER in
 		 * its reward, which turns the handheld off, leaves it seen */
 		if (!saved && tour_seen(&t)) {
+			if (first) keep_first_place(a);
 			tour_save(db_dev(), &t);
 			saved = true;
 		}

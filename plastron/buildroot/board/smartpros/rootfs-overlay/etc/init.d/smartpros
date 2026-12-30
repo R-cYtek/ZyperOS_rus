@@ -9,27 +9,11 @@
 # Each step's time since the kernel started goes to /tmp/boot-times, which
 # the log pack carries (ZyperOS's src/device/hwfacts.h).
 
-# The Brick's closed files check and report (closed_check, closed_report)
-# and its marks (mark), from its script without running it; with this
-# board's lists, package/mali-g57's
+# The Brick's closed files check and report (closed_check, closed_report,
+# closed_read, closed_again), its marks (mark) and U-Boot's own times
+# (bootstage), from its script without running it; with this board's lists,
+# package/mali-g57's
 BRICK_INIT_TEST=1 . /etc/init.d/brick
-
-# U-Boot's own times, which it leaves in the kernel's device tree
-# (CONFIG_BOOTSTAGE_FDT, board/smartpros/u-boot): each record's name and
-# its time from reset, in microseconds on the timer that counts from
-# power-on, as "uboot <name> <seconds>" lines; nothing when it left none
-bootstage() {
-	d=${1:-/proc/device-tree/bootstage}
-	[ -d "$d" ] || return 0
-	for r in "$d"/*; do
-		[ -r "$r/name" ] && [ -r "$r/mark" ] || continue
-		# One big-endian cell: its four bytes, in order, as one number
-		hex=$(od -An -tx1 "$r/mark" 2> /dev/null | tr -d ' \n')
-		[ -n "$hex" ] || continue
-		us=$((0x$hex))
-		printf 'uboot %s %d.%06d\n' "$(tr -d '\0' < "$r/name")" $((us / 1000000)) $((us % 1000000))
-	done
-}
 
 start() {
 	# The card read ahead 2 MB at a time, as on the Brick (its script says
@@ -81,5 +65,9 @@ start() {
 
 case "$1" in
 start) start ;;
-*) echo "usage: $0 start" >&2; exit 1 ;;
+# The splash again: it finds closed_read's word and shows the picture
+closed) closed_read smartpros /etc/init.d/splash start ;;
+# At the start the splash is there already, and looks for that word itself
+again) closed_again smartpros true ;;
+*) echo "usage: $0 start|closed|again" >&2; exit 1 ;;
 esac

@@ -48,12 +48,14 @@ the follower until they have said or done the thing waited for. Each with a
 ceiling (CEILING) reached only when it never comes. A string drawn is found
 wherever its line begins (drawn_lines: ALSA's lines on Linux).
 """
+import contextlib
 import importlib.machinery
 import importlib.util
 import json
 import os
 import shutil
 import signal
+import sqlite3
 import socket
 import subprocess
 import sys
@@ -61,6 +63,8 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
+import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
@@ -105,6 +109,8 @@ def launch_sh(tmp):
         return (text.replace('/tmp/', f'{d}/tmp/').replace('/mnt/SDCARD', str(card)).replace('/sys/', f'{d}/sys/')
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg'))
                 .replace('/usr/lib/ladspa/zyperos_eq.so', str(d / 'zyperos_eq.so'))
+                .replace('/usr/lib/alsa-lib/libasound_module_pcm_zymix.so', str(d / 'zymix.so'))
+                .replace('/usr/lib32', str(d / 'lib32'))
                 .replace('/proc/asound/card1/usbid', str(d / 'card1-usbid'))
                 .replace('/etc/asound.conf', str(d / 'asound.conf')))
 
@@ -114,7 +120,7 @@ def launch_sh(tmp):
         if run:
             path.chmod(0o755)
 
-    def run(request, dac=False, usb_pcm=True, opens=True, headset=None):
+    def run(request, dac=False, usb_pcm=True, opens=True, headset=None, shared=False):
         shutil.rmtree(d, ignore_errors=True)
         for p in (zy, bin_, d / 'tmp', card / '.userdata/pixel2', card / 'Roms/PICO-8'):
             p.mkdir(parents=True, exist_ok=True)
@@ -124,6 +130,9 @@ def launch_sh(tmp):
         # it (the stand-in launcher's --alsa-try)
         put(zy / 'eq-port.sh', (ROOT / 'sd/zyperos/eq-port.sh').read_text(), False)
         put(d / 'zyperos_eq.so', 'plugin', False)
+        if shared:
+            put(zy / 'mix-v1', '1\n', False)
+            put(d / 'zymix.so', 'plugin', False)
         (d / 'eq').write_bytes(b'ZEQ1' + bytes(12))
         put(d / 'alsa-try-rc', '0\n' if opens else '1\n', False)
         # The system's ALSA config, the Pixel 2's (plastron's), with or
@@ -152,7 +161,7 @@ def launch_sh(tmp):
         put(bin_ / 'killall', f'#!/bin/sh\necho "killall $*" >> "{calls}"\n')
         # No setsid on a Mac: the program runs in launch.sh's group here
         put(bin_ / 'setsid', '#!/bin/sh\nexec "$@"\n')
-        put(zy / 'diatom', '#!/bin/sh\nexit 0\n')
+        put(zy / 'diatom', f'#!/bin/sh\necho "diatom $ALSA_CONFIG_PATH" >> "{calls}"\nexit 0\n')
         # The launcher: the request on its first run, a power-off on its
         # second; and the follower, which says it started and when it ends
         put(zy / 'zyperos.elf', f'''#!/bin/sh
@@ -283,6 +292,18 @@ exit 0
     lines = run(tab.join(port))
     check(any(l.startswith('program ') for l in lines) and chain() == rc3_chain('mixed'),
           'a handheld with no Bluetooth: its chain as before')
+    for requested in (pico8, tab.join(port[:4] + ('mp4',))):
+        lines = run(requested, dac=True, shared=True)
+        java = d / 'tmp/zyperos_game.conf'
+        check(java.exists() and 'type zymix' in java.read_text() and
+              any(l.startswith('diatom ') and 'zyperos_game.hook' in l for l in lines),
+              'the resident gives Java Sound its own shared PCM hook')
+        check('type zymix' in chain() and 'ladspa' not in chain() and
+              'zyperos_game.hook' in alsa(lines), 'the port reaches the worker without a second boost')
+        check((d / 'tmp/zyperos_port_bt.hook').read_text() == (d / 'tmp/zyperos_port_eq.hook').read_text(),
+              'both saved headset and codec paths select the current relay')
+        check('killall -TERM mp4d' not in lines and any('--follow' in l for l in lines) and
+              not any('alsa-try' in l for l in lines), 'MP4 stays and the worker owns the DAC')
 
 
 # A headset's PCM, as bt-alsa.sh's bt_pcm_name names it
@@ -397,7 +418,7 @@ class Daemon:
                     self.cfd.close()
                 self.cfd = c
                 self.got.append('<connect>')
-                self.send('READY\tproto=11')
+                self.send('READY\tproto=9')
                 if self.state != 'stopped':
                     self.send(f'META\ttitle={Path(self.file).stem[3:]}\tartist=\talbum=\tlen={self.len:.1f}'
                               '\tchapters=0\tvideo=0x0')
@@ -516,7 +537,7 @@ def boost_db_cell():
         f = line.split()
         if len(f) >= 3 and f[:2] == ['#define', 'BOOST_DB_CELL']:
             return int(f[2])
-    raise SystemExit('pico8-mp4: no BOOST_DB_CELL in src/boost.h')
+    sys.exit('pico8-mp4: no BOOST_DB_CELL in src/boost.h')
 
 
 def hand_text(card, pos, sleep=0, due=0):
@@ -774,6 +795,36 @@ def launcher(tmp):
         check(lines and all(l.startswith('port: ') for l in lines),
               'its every line a "port: " one, which splash passes over on the loading screen')
 
+        # Shared PCM images keep MP4 for ordinary ports as well. Exercise
+        # the real menu process and the follower handover, not just the tile.
+        env['ZYPEROS_MIX_PCM'] = '1'
+        for level, (tag, name) in enumerate([('OPENBOR', 'OpenBOR/x.pak'), ('PICO8', 'PICO-8/celeste.p8')], 1):
+            daemon.say('playing')
+            hand.write_text(hand_text(card, 2))
+            f = start('shared-follow-' + tag, ['--mp4-follow'])
+            check(wait_for(lambda: 'mp4 follow: beside the program' in logged('shared-follow-' + tag)),
+                  tag + ': shared follower took the queue')
+            f.send_signal(signal.SIGSTOP)
+            m = start('shared-' + tag, ['--port-menu', tag, f'{card}/Roms/{name}'])
+            check(desk_up(m, 'shared-' + tag, 'Continue'), tag + ': shared port menu starts')
+            key('select')
+            check(at('Quick Settings', 'MP4'), tag + ': a song in Quick Settings')
+            for _ in range(3):
+                key('down')
+            check(ask(dsock, 'state').get('focus') == 'Game Volume', tag + ': Game Volume beside Volume')
+            key('right')
+            key('select')
+            check(at('Game', 'Continue'), tag + ': the sheet closes before Continue')
+            key('b', last=True)
+            check(ended(m) == 10, tag + ': Continue returns to the running program')
+            with contextlib.closing(sqlite3.connect(card / 'userdata' / 'zyperos.db')) as db:
+                saved = db.execute("SELECT value FROM settings WHERE key='game_volume'").fetchone()
+            check(saved and int(saved[0]) == level, tag + ': the next program inherits the saved Game Volume')
+            f.send_signal(signal.SIGCONT)
+            f.send_signal(signal.SIGTERM)
+            check(ended(f) == 0 and field(hand.read_text(), 'pos') == '2', tag + ': same song after the menu')
+        env.pop('ZYPEROS_MIX_PCM')
+
         # The Sleep Timer is the memory of the process that polls MP4. It
         # was lost as the launcher ended for PICO-8, and the music played
         # until the battery was empty. It goes in the file with the queue.
@@ -846,7 +897,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-pico8-mp4-'))
+    tmp = Path(scratch.folder('zyperos-pico8-mp4-'))
     try:
         eq_port(tmp)
         launch_sh(tmp)

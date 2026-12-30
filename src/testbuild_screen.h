@@ -5,8 +5,9 @@
 /* MENU > Help > Test This Build (DESIGN.md 11.85): on a test build only, a
  * release candidate or a test card's build (report_test_build, src/
  * reportlink.h), the first row of Help, its value the build's name (rc.3)
- * in **accent-ink**. One screen, Report a Bug's panel (src/reportpanel.h)
- * with three numbered steps beside the code in place of its line:
+ * in **accent-ink**. One screen, the page with a code
+ * (src/codepage.h), the build's version under its title and three numbered
+ * steps beside the code:
  *
  *   1  Scan: your tests open        the code opens the Board's tests of this
  *                                   version (<board>/t?h=..&v=..&b=..); nothing
@@ -15,8 +16,8 @@
  *   3  Back here: I'm Done          A asks Done Testing (CQ_TEST_DONE): Send
  *                                   Logs sends Report a Bug's pack to the
  *                                   Board (src/reportsend.h), "Sending logs ·
- *                                   N%" and its bar under the steps, the code
- *                                   faded; over a phone's mobile data Report
+ *                                   N%" under the title, the code faded and a
+ *                                   bar at its tile's foot; over a phone's mobile data Report
  *                                   a Bug's question first (CQ_REPORT_METERED)
  *
  * From that yes the screen is the Last Step: steps 1 and 2 ticked, 3 "Scan
@@ -32,8 +33,6 @@
  * CQ_TEST_START: "This Is a Test Build", Start Testing opening the screen or
  * Later. Never in a shot, nor in a check's headless run. */
 #include "app.h"
-#include "menu.h"
-#include "menumotion.h"
 
 #include <stdbool.h>
 
@@ -42,10 +41,6 @@ bool testbuild_on(void);
 const char *testbuild_name(void);
 
 void testbuild_screen(app *a);
-
-/* The screen's panel from its rows, as panel_show and the panel's copy draw
- * it (PANEL_TEST), at `pose` */
-void testbuild_panel(app *a, const menu_row *rows, int n, mm_pose pose);
 
 /* The first start's question is due: a test build whose version has not
  * had it on this handheld */

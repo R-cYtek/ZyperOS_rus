@@ -68,6 +68,8 @@ const diatom_filter_info diatom_filters[DIATOM_FILTER_COUNT] = {
 	  "a handheld LCD's grid, Sharp-Shimmerless underneath" },
 	{ "lcd-unlit",   DIATOM_FILTER_LCD_UNLIT,
 	  "the LCD's grid with no backlight: light pixels show the backing" },
+	{ "gb-dmg",      DIATOM_FILTER_GB_DMG,
+	  "Game Boy DMG: dark ink on a green LCD with a fine grid" },
 };
 
 int diatom_filter_index(const char *name)

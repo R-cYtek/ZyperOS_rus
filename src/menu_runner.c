@@ -9,6 +9,7 @@
 #include "ctl_channel.h"
 #include "ctltab.h"
 #include "hometoast.h"
+#include "hotspotuse.h"
 #include "menu_panel.h"
 #include "morelist.h"
 #include "net.h"
@@ -995,6 +996,8 @@ static menu_result wifi_key(app *a, void *ctx, in_button key, int sel)
 	int k = wifi_net_index(w, sel);
 	bool net_row = k >= 0;
 
+	/* Quick Settings can start a hotspot above an already open Wi-Fi page. */
+	if (hotspot_in_use()) return MENU_DONE;
 	if (g_wifi_wait.what != WIFI_WAIT_NONE) return key == IN_START ? wifi_wait(w) : MENU_STAY;
 	if (key == IN_LEFT || key == IN_RIGHT) {
 		wifi_step_band(w, sel, key == IN_LEFT ? -1 : 1);
@@ -1108,6 +1111,7 @@ bool wifi_join_saved(app *a)
 {
 	unsigned until;
 
+	if (hotspot_in_use()) return false;
 	wait_panel(a, T(S_MENU_WIFI), T(S_WIFI_TURNING_ON));
 	wdog_hold("Wi-Fi");                 /* its waits have no end of their own */
 	if (!wifi_up()) {
@@ -1132,6 +1136,12 @@ void wifi_screen(app *a)
 {
 	wifi_ui w = { .via_phone = net_via_phone };
 
+	/* The MENU row and Quick Settings' Details both come here. Do not
+	 * start the supplicant on an access point that a browser still uses. */
+	if (hotspot_in_use()) {
+		uisound_play(DS_SOUND_DENY);
+		return;
+	}
 	/* Entering does not switch the radio on. It used to, which made the screen
 	 * impossible to leave in the off state: you opened it to turn wifi OFF and
 	 * the act of opening it turned wifi on. */

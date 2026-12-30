@@ -499,10 +499,6 @@ void link_panel(app *a, const char *heading, const menu_row *rows, int n, int se
 	p.dots = rows[1 + LINKPANEL_LINES].label != NULL;
 	p.code = rows[2 + LINKPANEL_LINES].label;
 	p.secret = rows[2 + LINKPANEL_LINES].live;
-	if (p.code && !strncmp(p.code, LINKPANEL_QR_MARK, 2)) {
-		p.qr = p.code + 2;
-		p.code = NULL;
-	}
 	for (i = LINKPANEL_ROWS - 1; i < n - 1 && p.nhosts < LINKPANEL_HOSTS; i++) p.hosts[p.nhosts++] = rows[i].label;
 	p.sel = sel;
 	p.legend = rows[n - 1].label ? rows[n - 1].label : "";

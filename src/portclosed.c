@@ -66,13 +66,16 @@ static bool read_log(const char *log, portwhy *w)
 
 cq_id port_closed_why(const port_ran *r, const char *log, const char *libs, long long room, char *name, int n)
 {
-	portwhy w = { 0 };
+	portwhy w = { .script = r->path };
 	portwhy_cause cause;
 
 	snprintf(name, (size_t)n, "%s", "");
 	if (!read_log(log, &w)) return CQ_COUNT;
 	cause = portwhy_say(&w, r->seconds);
-	if (cause == PORTWHY_NONE) return CQ_COUNT;
+	/* The record is this attempt's. A stale log cannot supply its exit
+	 * status. A specific diagnosis still stands even for a script that
+	 * returns success after its game fails. */
+	if (cause == PORTWHY_NONE || (cause == PORTWHY_ERROR && w.status != r->status)) return CQ_COUNT;
 	snprintf(name, (size_t)n, "%s", w.name);
 	switch (cause) {
 	case PORTWHY_NONE:        break;
@@ -89,6 +92,7 @@ cq_id port_closed_why(const port_ran *r, const char *log, const char *libs, long
 	case PORTWHY_FILES:       return CQ_WHY_FILES;
 	case PORTWHY_ROOM:        return room >= 0 && room <= PORT_ROOM ? CQ_WHY_ROOM : CQ_COUNT;
 	case PORTWHY_CRASH:       return room >= 0 && room <= PORT_ROOM_NONE ? CQ_WHY_ROOM : CQ_WHY_CRASH;
+	case PORTWHY_ERROR:       return CQ_WHY_ERROR;
 	}
 	return CQ_COUNT;
 }

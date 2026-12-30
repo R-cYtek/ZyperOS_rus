@@ -22,9 +22,6 @@
  * on by itself between two looks. Where the display is a game's, or has no
  * room beside the frame, nothing. */
 void recsign_tick(const sysrec *r);
-/* The same where nothing else asks after the recording: the menu over a
- * port. How it ended is left for portkeys to say. */
-void recsign_poll(void);
 /* The display has refused a share's pill for so long that the share is to end
  * (sharesign_refused, src/sharesign.h): said once, to src/shareview_screen.c,
  * which ends it. */

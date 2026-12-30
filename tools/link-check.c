@@ -560,6 +560,7 @@ static void host_side(void)
 	CHECK(!strcmp(pass, "0093"));
 	/* The radio is the link's while it hosts: nothing else listens there */
 	CHECK(link_holds_radio());
+	CHECK(link_private_network());
 	CHECK(link_state_now() == LINK_HOST_STARTING);
 	/* Nothing listens before the network is up */
 	run(500);
@@ -716,8 +717,10 @@ static void join_side(void)
 	CHECK(logged("scan") >= 1);
 	CHECK(!pick(5, "7310"));
 	CHECK(link_holds_radio());
+	CHECK(!link_private_network());  /* scanning leaves the current Wi-Fi in place */
 	/* The code as the player typed it, as the host made it */
 	CHECK(pick(0, "73 10"));
+	CHECK(link_private_network());
 	snprintf(pass, sizeof pass, "%s", "zyperlink7310");
 	snprintf(want, sizeof want, "join ZyperOS-Link-Pixel 2 0C11 %s", pass);
 	CHECK(at(want) >= 0);

@@ -101,6 +101,7 @@ import argparse
 import base64
 import http.server
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -109,11 +110,16 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
 from types import SimpleNamespace
 import urllib.request
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('readme_shots', ROOT / 'tools/readme-shots.py')
@@ -676,28 +682,88 @@ class Board:
         self.httpd.server_close()
 
 
+def saved_pack(path, folder, files):
+    """A pack as Report a Bug saves it (src/logpack.c): `files`, {name: text},
+    in the one folder it has"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(path, 'w:gz', format=tarfile.GNU_FORMAT) as t:
+        d = tarfile.TarInfo(folder)
+        d.type, d.mode = tarfile.DIRTYPE, 0o755
+        t.addfile(d)
+        for name, text in files.items():
+            f = tarfile.TarInfo(f'{folder}/{name}')
+            f.size, f.mtime = len(text), 1798495380
+            t.addfile(f, io.BytesIO(text.encode()))
+
+
+def pack_files(data):
+    """{name without the pack's own folder: text} of a pack the page gave, None
+    for what is no .tar.gz"""
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data)) as t:
+            return {m.name.partition('/')[2]: t.extractfile(m).read().decode() for m in t if m.isfile()}
+    except (tarfile.TarError, OSError, EOFError):
+        return None
+
+
+# "Download Them" as its link does it: the status, the file's name, its bytes
+DOWNLOAD_THEM = """(async () => {
+    const r = await fetch(document.getElementById('reportdl').href);
+    const b = new Uint8Array(await r.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+    return [r.status, (r.headers.get('content-disposition') || '').replace(/^.*filename="|"$/g, ''), btoa(s)];
+})()"""
+
+
 def report_logs(page, card, web):
     """Report a Bug's logs, saved on the card with no way out
     (src/reportsend.h): over the folders, sent to the Board through this
-    computer, the form opened with their ticket, the card's copy gone"""
+    computer, the form opened with their ticket, the card's copy gone. The box
+    can stay for days, so each of its buttons gives the logs of that moment,
+    the saved ones in them"""
     print("Report a Bug's logs on the card, sent through the computer:")
     board = Board()
+    os.environ['COPYFILE_DISABLE'] = '1'     # a Mac's tar: no ._ files beside the logs
     pack, link = card / 'ZyperOS/logs/zyperos-logs.tar.gz', card / '.userdata/pixel2/report-logs.txt'
-    data = bytes([0x1f, 0x8b]) + bytes(range(256)) * 40
+    log = card / '.userdata/pixel2/logs/zyperos.log'
+    then = 'zyperos-logs-2026-12-28-2203'
+    dated = r'zyperos-logs-\d{4}-\d\d-\d\d-\d{4}'
+
+    def download():
+        status, name, data = page.js(DOWNLOAD_THEM)
+        return status, name, pack_files(base64.b64decode(data))
     try:
         server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
         check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
               'with none on the card, nothing of it shows')
         server.stop()
-        pack.parent.mkdir(parents=True, exist_ok=True)
-        pack.write_bytes(data)
+        saved_pack(pack, then, {'zyperos.log': 'the crash of the 28th\n', 'kernel.log': 'the kernel at that moment\n'})
         link.parent.mkdir(parents=True, exist_ok=True)
         link.write_text(board.origin + '/board/r?h=pixel2&v=1.1.2&r=K1W\n')
+        log.parent.mkdir(parents=True, exist_ok=True)
         server = Server(card, web, 'usb', 'update=off', 'report=' + board.origin + '/board')
         check(signed_in(page, server) and page.until("!document.getElementById('report').hidden"),
               'the logs on the card show over the folders')
         msg = page.js("document.getElementById('reportmsg').textContent")
-        check('10 KB' in msg, f'with their size: {msg}')
+        check(page.js(f'human({pack.stat().st_size})') in msg, f'with their size: {msg}')
+
+        # A crash, a download, another crash, another download (Board 529:
+        # each gave the pack of the day before, the same bytes each time)
+        for crash in ('the first crash of the 29th\n', 'the second crash of the 29th\n'):
+            log.write_text(crash)
+            status, name, files = download()
+            check(status == 200 and files and files.get('zyperos.log') == crash,
+                  f'Download Them after {crash.strip()}: the logs of now, {files and files.get("zyperos.log")!r}')
+            check(re.fullmatch(dated + r'\.tar\.gz', name) and name[:23] != then[:23], f'named for the day: {name}')
+            check(files and files.get(then + '/zyperos.log') == 'the crash of the 28th\n' and
+                  files.get(then + '/kernel.log') == 'the kernel at that moment\n' and
+                  f'Saved by Report a Bug before: {then}\n' in files.get('about.txt', ''),
+                  f'the saved ones in it, and about.txt says where: {sorted(files or {})}')
+            # What the Board asks of every name in an archive (portal/src/scrub.js)
+            check(files and all(re.search(r'\.(log|txt)(\.\d{1,3})?$', n) for n in files), 'log files alone, no archive in it')
+        check(pack.exists() and link.exists(), 'a download takes nothing off the card')
+
         # The Board's limit first: said, and the logs stay
         board.status = 429
         page.js("document.getElementById('reportgo').click()")
@@ -707,7 +773,10 @@ def report_logs(page, card, web):
         board.status = 201
         page.js("document.getElementById('reportgo').click()")
         check(page.until("!document.getElementById('reportopen').hidden", 15), 'the Board took them')
-        check(board.preflight and board.got == data, 'sent as they are on the card, with the CORS preflight')
+        got = pack_files(board.got) or {}
+        check(board.preflight and got.get('zyperos.log') == crash and
+              got.get(then + '/zyperos.log') == 'the crash of the 28th\n',
+              f'sent with the logs of now and the saved ones, with the CORS preflight: {sorted(got)}')
         href = page.js("document.getElementById('reportlink').href")
         check(href == board.origin + '/board/r?h=pixel2&v=1.1.2&r=K1W&t=abcdefghjk', f'the form, with the ticket: {href}')
         for _ in range(50):
@@ -717,11 +786,35 @@ def report_logs(page, card, web):
         check(not pack.exists() and not link.exists(), 'the card keeps no copy once the Board has them')
         check(signed_in(page, server) and page.until("document.getElementById('report').hidden === true"),
               'and, loaded again, the page shows nothing of it')
+
+        # One that cannot go in: the logs of now all the same, the file's name
+        # says so, and the card keeps what the Board did not get
+        whole = bytes([0x1f, 0x8b]) + bytes(range(256)) * 40
+        pack.write_bytes(whole)
+        board.got = None
+        check(signed_in(page, server) and page.until("!document.getElementById('report').hidden"), 'a damaged one shows')
+        status, name, files = download()
+        check(status == 200 and files and files.get('zyperos.log') == crash and
+              re.fullmatch(dated + r'-without-saved\.tar\.gz', name) and
+              'not in this pack, still on the card in ZyperOS/logs' in files.get('about.txt', ''),
+              f'the logs of now, and the name says it is not in them: {name}')
+        page.js("document.getElementById('reportgo').click()")
+        check(page.until("!document.getElementById('reportopen').hidden", 15) and
+              (pack_files(board.got) or {}).get('zyperos.log') == crash, 'the Board took the logs of now')
+        check(signed_in(page, server) and page.until("!document.getElementById('report').hidden") and
+              pack.read_bytes() == whole, 'and the card keeps the one it did not get')
+
+        # None can be made: the handheld's words, not that the Board is away
+        log.unlink()
+        page.js("document.getElementById('reportgo').click()")
+        check(page.until("document.getElementById('reportmsg').textContent === 'the logs could not be packed'") or
+              print('   ', page.js("document.getElementById('reportmsg').textContent")), 'no pack made: said as it is')
         server.stop()
     finally:
         board.close()
         pack.unlink(missing_ok=True)
         link.unlink(missing_ok=True)
+        log.unlink(missing_ok=True)
 
 
 # The release list on the Test channel (docs/updates.md, "Channels"): rc.9
@@ -1248,6 +1341,7 @@ def main():
     ap.add_argument('--chrome', default=rs.CHROME)
     ap.add_argument('--album', action='store_true', help='the page\'s Album alone')
     ap.add_argument('--borders', action='store_true', help='the page\'s Borders alone')
+    ap.add_argument('--report', action='store_true', help='Report a Bug\'s logs alone')
     args = ap.parse_args()
     if not Path(args.chrome).is_file():
         print(f'FAIL: no browser at {args.chrome} (--chrome PATH)')
@@ -1265,6 +1359,9 @@ def main():
         (card / 'Roms/NES/.media').mkdir()
         page = Page(args.chrome, base)
         try:
+            if args.report:
+                report_logs(page, card, web)
+                return 1 if failures else 0
             if not args.borders:
                 album(page, card, web)
             if args.album:

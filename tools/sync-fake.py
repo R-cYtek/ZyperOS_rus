@@ -526,8 +526,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, {})
         if p == "/rest/db/browse" and q.get("folder") == ["zyperos-bios"]:
             g = world("bios_global") or {}
-            return self.answer(200, [{"name": k, "size": v["size"], "modTime": v.get("modTime", "2026-12-01T10:00:00Z"),
-                                      "type": "FILE_INFO_TYPE_FILE"} for k, v in g.items()])
+            def leaf(name, v):
+                return {"name": name, "size": v["size"], "modTime": v.get("modTime", "2026-12-01T10:00:00Z"),
+                        "type": "FILE_INFO_TYPE_FILE"}
+            tree, dirs = [leaf(k, v) for k, v in g.items() if "/" not in k], {}
+            for k, v in g.items():
+                if "/" in k:
+                    d, name = k.split("/", 1)
+                    dirs.setdefault(d, []).append(leaf(name, v))
+            return self.answer(200, tree + [{"name": d, "size": 0, "type": "FILE_INFO_TYPE_DIRECTORY", "children": c}
+                                            for d, c in dirs.items()])
         if p == "/rest/db/file" and q.get("folder") == ["zyperos-bios"]:
             g = (world("bios_global") or {}).get((q.get("file") or [""])[0])
             if not g:

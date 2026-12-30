@@ -33,8 +33,13 @@ int main(void)
 		CHECK(l.lines[2].ms == 21000 && !l.lines[2].text[0], "a pause between verses: %d '%s'", l.lines[2].ms, l.lines[2].text);
 		CHECK(l.lines[3].ms == 62345, "thousandths: %d", l.lines[3].ms);
 	}
-	CHECK(lyr_at(&l, 0) == -1 && lyr_at(&l, 7999) == -1 && lyr_at(&l, 8000) == 0 && lyr_at(&l, 14499) == 0 &&
-	      lyr_at(&l, 14500) == 1 && lyr_at(&l, 30000) == 2 && lyr_at(&l, 999999) == 3, "the line sung at a moment");
+	/* Half a second before it is sung, and its own time as the file has it */
+	CHECK(LYR_LEAD_MS == 500, "the lead is %d ms", LYR_LEAD_MS);
+	CHECK(lyr_at(&l, 0) == -1 && lyr_at(&l, 7499) == -1 && lyr_at(&l, 7500) == 0 && lyr_at(&l, 13999) == 0 &&
+	      lyr_at(&l, 14000) == 1 && lyr_at(&l, 30000) == 2 && lyr_at(&l, 999999) == 3, "the line shown at a moment");
+	CHECK(lyr_at(&l, l.lines[1].ms) == 1, "a jump to a line's own time does not show that line");
+	CHECK(lyr_next_in(&l, -1, 0) == 7500 && lyr_next_in(&l, 0, 7500) == 6500 && lyr_next_in(&l, 0, 14200) == 0 &&
+	      lyr_next_in(&l, 3, 70000) == -1, "how long until the next line");
 	lyr_free(&l);
 	CHECK(!l.lines && !l.buf && !l.n, "a freed text keeps something");
 
@@ -59,7 +64,7 @@ int main(void)
 	if (l.n == 4)
 		CHECK(l.lines[0].ms == -1 && !strcmp(l.lines[0].text, "Map is folded, tank is full") && !l.lines[2].text[0] &&
 		      !strcmp(l.lines[3].text, "Open road, carry me"), "plain words keep their order and their pause");
-	CHECK(lyr_at(&l, 5000) == -1, "plain words have a line sung");
+	CHECK(lyr_at(&l, 5000) == -1 && lyr_next_in(&l, -1, 0) == -1, "plain words have a line sung");
 	lyr_free(&l);
 	/* What looks like a time and is not one is words */
 	CHECK(lyr_parse("[Chorus]\n[1:2]\n[00:75.00]x\nla la\n", &l) && !l.timed && l.n == 4 && !strcmp(l.lines[0].text, "[Chorus]"),

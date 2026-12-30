@@ -216,6 +216,7 @@ static bool g_same;
 static bool g_usb;
 static int  g_usb_in = -1;
 static unsigned g_usb_at;
+static unsigned g_joins;
 #define USB_LOOK_MS 500
 
 static struct {
@@ -283,6 +284,7 @@ static void guests_now(unsigned bits, unsigned now_ms)
 			g.gone_at[k] = 0;
 			if (!(g.guests & b)) {
 				g.guests |= b;
+				if (k == 0) g_joins++;
 				if (g_ops->notice) g_ops->notice(P2_JOINED, (int)k + 2);
 			}
 		} else if (g.guests & b) {
@@ -336,8 +338,7 @@ static bool spawn_p2d(const char *addr, bool dns)
 
 /* What stops at once, from the tick or a start that failed: the guests are
  * gone, p2d is told to go (not waited for), and Diatom stops sharing the
- * game. The hotspot and the cable stay for p2_stop, whose wait for the Wi-Fi
- * to come back is no tick's to take. From the tick, during the game, one
+ * game. Hand DNS back once the child is gone. From the tick, during the game, one
  * notice says Player 2 stopped (its guests with it); a start that failed is
  * said by the page it was started from. */
 static void fail_now(const char *why, bool tell)
@@ -356,6 +357,10 @@ static void fail_now(const char *why, bool tell)
 	}
 	g.starting = g.joining = false;
 	g.st = P2_FAILED;
+	if (g.hot && g.pid <= 0) {
+		g_ops->hotspot_stop();
+		g.hot = false;
+	}
 }
 
 /* The network's address is there: zyperos.local on it, probed for first
@@ -567,6 +572,13 @@ void p2_tick(unsigned now_ms)
 
 	if (!g_ops) return;
 	usb_tick(now_ms);
+	/* A failed hotspot can still have a child on port 53. Do not wait in
+	 * a frame, and do not let its claim outlive the process. */
+	if (g.st == P2_FAILED && g.hot && g.pid > 0 && g_ops->ended(g.pid, &status)) {
+		g.pid = -1;
+		g_ops->hotspot_stop();
+		g.hot = false;
+	}
 	if (g.over || (g.st != P2_WAITING && g.st != P2_CONNECTED)) return;
 	if (g.link == P2_HOTSPOT) {
 		int hs = g_ops->hotspot_poll();
@@ -694,6 +706,7 @@ bool     p2_starting(void)  { return g.starting; }
 bool     p2_joining(void)   { return g.joining; }
 const char *p2_pin(void)    { return g_pin; }
 unsigned p2_guests(void)    { return g.guests; }
+unsigned p2_joins(void)     { return g_joins; }
 int      p2_players(void)   { return g.players; }
 
 const char *p2_join_url(void)
@@ -795,10 +808,12 @@ bool p2_same_on(void)     { return g_same; }
 
 bool p2_usb_set(bool on)
 {
+	const bool was = g_usb;
 	const bool ok = port1_set("USB2", "the usb pad", &g_usb, &g_same, on);
 
 	/* What is plugged in as it starts is not news; a change after it is */
 	g_usb_in = g_usb && g_ops && g_ops->usb_pad ? g_ops->usb_pad() > 0 : -1;
+	if (ok && on && !was && g_usb_in > 0) g_joins++;
 	return ok;
 }
 
@@ -820,7 +835,10 @@ static void usb_tick(unsigned now_ms)
 	if (!g_usb || !g_ops->usb_pad || now_ms - g_usb_at < USB_LOOK_MS) return;
 	g_usb_at = now_ms;
 	in = g_ops->usb_pad() > 0;
-	if (g_usb_in >= 0 && in != g_usb_in) g_ops->notice(in ? P2_JOINED : P2_LEFT, 2);
+	if (g_usb_in >= 0 && in != g_usb_in) {
+		if (in) g_joins++;
+		g_ops->notice(in ? P2_JOINED : P2_LEFT, 2);
+	}
 	g_usb_in = in;
 }
 

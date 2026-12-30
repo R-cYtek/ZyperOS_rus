@@ -1,0 +1,168 @@
+util/u_vbuf: indices read in the widest loads there are
+
+A driver whose GPU wants the lowest and highest index of a draw finds them by
+reading the draw's indices on the CPU (u_vbuf_get_minmax_index), from the
+buffer the GPU reads them from. Panfrost maps its buffers uncached
+(write-combined), and an uncached load is a trip to the memory of its own,
+whatever its size. The loops for 16 bit and 32 bit indices read one index a
+load: GCC does not turn them into vectors (it does for 8 bit ones).
+
+With NEON they now read 64 bytes a turn, in 16 byte loads, and the rest of the
+draw as before. The answer is the same, a restart index left out as before,
+and nothing past the draw's last index is read.
+
+diff --git a/src/gallium/auxiliary/util/u_vbuf.c b/src/gallium/auxiliary/util/u_vbuf.c
+index 882f683..464679d 100644
+--- a/src/gallium/auxiliary/util/u_vbuf.c
++++ b/src/gallium/auxiliary/util/u_vbuf.c
+@@ -101,6 +101,10 @@
+ #include "cso_cache/cso_cache.h"
+ #include "cso_cache/cso_hash.h"
+ 
++#if defined(__ARM_NEON)
++#include <arm_neon.h>
++#endif
++
+ struct u_vbuf_elements {
+    unsigned count;
+    struct pipe_vertex_element ve[PIPE_MAX_ATTRIBS];
+@@ -1274,6 +1278,89 @@ static bool u_vbuf_mapping_vertex_buffer_blocks(const struct u_vbuf *mgr, uint32
+             mgr->ve->nonzero_stride_vb_mask)) != 0;
+ }
+ 
++/* The lowest and highest index of a whole number of 64 byte blocks: where the
++ * rest starts. An index buffer is often mapped uncached, and there each load is
++ * a trip to the memory of its own, whatever its size. So it is read in the
++ * widest loads there are, not index by index.
++ */
++#if defined(__ARM_NEON)
++static unsigned
++minmax_blocks_u32(const uint32_t *indices, unsigned count, bool restart,
++                  uint32_t restart_index, unsigned *min, unsigned *max)
++{
++   uint32x4_t lo = vdupq_n_u32(~0u), hi = vdupq_n_u32(0);
++   uint32x4_t skip = vdupq_n_u32(restart_index);
++   unsigned i = 0;
++
++   for (; count - i >= 16; i += 16) {
++      uint32x4_t v[4] = {vld1q_u32(indices + i), vld1q_u32(indices + i + 4),
++                         vld1q_u32(indices + i + 8), vld1q_u32(indices + i + 12)};
++
++      for (unsigned j = 0; j < 4; j++) {
++         /* A restart index counts as the highest for min, as 0 for max */
++         uint32x4_t no = restart ? vceqq_u32(v[j], skip) : vdupq_n_u32(0);
++         lo = vminq_u32(lo, vorrq_u32(v[j], no));
++         hi = vmaxq_u32(hi, vbicq_u32(v[j], no));
++      }
++   }
++
++   uint32x2_t l = vpmin_u32(vget_low_u32(lo), vget_high_u32(lo));
++   uint32x2_t h = vpmax_u32(vget_low_u32(hi), vget_high_u32(hi));
++   *min = vget_lane_u32(vpmin_u32(l, l), 0);
++   *max = vget_lane_u32(vpmax_u32(h, h), 0);
++   return i;
++}
++
++static unsigned
++minmax_blocks_u16(const uint16_t *indices, unsigned count, bool restart,
++                  uint32_t restart_index, unsigned *min, unsigned *max)
++{
++   uint16x8_t lo = vdupq_n_u16(0xffff), hi = vdupq_n_u16(0);
++   uint16x8_t skip = vdupq_n_u16(restart_index);
++   unsigned i = 0;
++
++   /* No 16 bit index is a wider restart index */
++   restart = restart && restart_index <= 0xffff;
++
++   for (; count - i >= 32; i += 32) {
++      uint16x8_t v[4] = {vld1q_u16(indices + i), vld1q_u16(indices + i + 8),
++                         vld1q_u16(indices + i + 16), vld1q_u16(indices + i + 24)};
++
++      for (unsigned j = 0; j < 4; j++) {
++         uint16x8_t no = restart ? vceqq_u16(v[j], skip) : vdupq_n_u16(0);
++         lo = vminq_u16(lo, vorrq_u16(v[j], no));
++         hi = vmaxq_u16(hi, vbicq_u16(v[j], no));
++      }
++   }
++
++   uint16x4_t l = vpmin_u16(vget_low_u16(lo), vget_high_u16(lo));
++   uint16x4_t h = vpmax_u16(vget_low_u16(hi), vget_high_u16(hi));
++   l = vpmin_u16(l, l);
++   h = vpmax_u16(h, h);
++   *min = vget_lane_u16(vpmin_u16(l, l), 0);
++   *max = vget_lane_u16(vpmax_u16(h, h), 0);
++   return i;
++}
++#else
++static unsigned
++minmax_blocks_u32(const uint32_t *indices, unsigned count, bool restart,
++                  uint32_t restart_index, unsigned *min, unsigned *max)
++{
++   *min = ~0u;
++   *max = 0;
++   return 0;
++}
++
++static unsigned
++minmax_blocks_u16(const uint16_t *indices, unsigned count, bool restart,
++                  uint32_t restart_index, unsigned *min, unsigned *max)
++{
++   *min = 0xffff;
++   *max = 0;
++   return 0;
++}
++#endif
++
+ static void
+ u_vbuf_get_minmax_index_mapped(const struct pipe_draw_info *info,
+                                unsigned count,
+@@ -1289,10 +1376,12 @@ u_vbuf_get_minmax_index_mapped(const struct pipe_draw_info *info,
+    switch (info->index_size) {
+    case 4: {
+       const unsigned *ui_indices = (const unsigned*)indices;
+-      unsigned max = 0;
+-      unsigned min = ~0u;
++      unsigned max, min;
++      unsigned first = minmax_blocks_u32(ui_indices, count,
++                                         info->primitive_restart,
++                                         info->restart_index, &min, &max);
+       if (info->primitive_restart) {
+-         for (unsigned i = 0; i < count; i++) {
++         for (unsigned i = first; i < count; i++) {
+             if (ui_indices[i] != info->restart_index) {
+                if (ui_indices[i] > max) max = ui_indices[i];
+                if (ui_indices[i] < min) min = ui_indices[i];
+@@ -1300,7 +1389,7 @@ u_vbuf_get_minmax_index_mapped(const struct pipe_draw_info *info,
+          }
+       }
+       else {
+-         for (unsigned i = 0; i < count; i++) {
++         for (unsigned i = first; i < count; i++) {
+             if (ui_indices[i] > max) max = ui_indices[i];
+             if (ui_indices[i] < min) min = ui_indices[i];
+          }
+@@ -1311,10 +1400,12 @@ u_vbuf_get_minmax_index_mapped(const struct pipe_draw_info *info,
+    }
+    case 2: {
+       const unsigned short *us_indices = (const unsigned short*)indices;
+-      unsigned short max = 0;
+-      unsigned short min = ~((unsigned short)0);
++      unsigned max, min;
++      unsigned first = minmax_blocks_u16(us_indices, count,
++                                         info->primitive_restart,
++                                         info->restart_index, &min, &max);
+       if (info->primitive_restart) {
+-         for (unsigned i = 0; i < count; i++) {
++         for (unsigned i = first; i < count; i++) {
+             if (us_indices[i] != info->restart_index) {
+                if (us_indices[i] > max) max = us_indices[i];
+                if (us_indices[i] < min) min = us_indices[i];
+@@ -1322,7 +1413,7 @@ u_vbuf_get_minmax_index_mapped(const struct pipe_draw_info *info,
+          }
+       }
+       else {
+-         for (unsigned i = 0; i < count; i++) {
++         for (unsigned i = first; i < count; i++) {
+             if (us_indices[i] > max) max = us_indices[i];
+             if (us_indices[i] < min) min = us_indices[i];
+          }

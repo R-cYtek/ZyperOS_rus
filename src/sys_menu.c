@@ -43,16 +43,6 @@ const char *sys_menu_battery_name(int mode)
  * cannot be used teaches nobody why. */
 #define NEEDS_WIFI(on) ((on) ? NULL : T(S_MENU_NEEDS_WIFI))
 
-int mix_menu_ids(mix_levels levels, pm_row *ids)
-{
-	int n = 0;
-
-	ids[n++] = PM_MIX;
-	if (levels.mode != MIX_MUSIC_ONLY) ids[n++] = PM_GAME_LEVEL;
-	if (levels.mode != MIX_OFF) ids[n++] = PM_MP4_LEVEL;
-	return n;
-}
-
 int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 {
 	int n = 0, r;
@@ -93,13 +83,10 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_screen_colors && r == PM_SCREEN) continue;
 		/* Night Mode where the display has a table for it */
 		if (u->no_night && r == PM_NIGHT) continue;
-		if (r == PM_MIX) {
-			if (!u->no_mix) n += mix_menu_ids(u->mix, out + n);
-			r = PM_MP4_LEVEL;
-			continue;
-		}
 		/* Rumble where there is a motor ZyperOS runs */
 		if (u->no_rumble && r == PM_RUMBLE) continue;
+		/* Improved Speaker where a tuning was made for the handheld's speaker */
+		if (u->no_speaker_tune && r == PM_SPEAKER) continue;
 		/* Sticks where the driver can scale them */
 		if (u->no_sticks && r == PM_STICKS) continue;
 		/* FN Switch where the handheld has one */
@@ -119,8 +106,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_ORDER: case PM_HOMESYS: case PM_NAMES: case PM_BATTERY: case PM_SAVER: case PM_SHADER:
 	case PM_STRENGTH: case PM_SCREEN: case PM_NIGHT:
 		return PT_DISPLAY;
-	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC:
-	case PM_MIX: case PM_GAME_LEVEL: case PM_MP4_LEVEL: case PM_RUMBLE:
+	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SPEAKER: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
 	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_IMMICH: case PM_MESH: case PM_SHARE: case PM_SCREENSHARE: case PM_USB:
 	case PM_SS: case PM_RA:
@@ -445,12 +431,11 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	[PM_CHANNELS]   = MENU_SND_RING,
 	/* Its presets round, as Audio Channels' choices are; A opens the page */
 	[PM_EQ]         = MENU_SND_RING,
+	/* On and Off, round either way and with A */
+	[PM_SPEAKER]    = MENU_SND_RING,
 	[PM_SOUNDS]     = MENU_SND_OWN,
 	/* Off, Low, Medium, Full, stopping at Off and Full: heard after, by
 	 * whether it moved, as Auto Off; A opens its list */
-	[PM_MIX]        = MENU_SND_RING,
-	[PM_GAME_LEVEL] = MENU_SND_NO_A,
-	[PM_MP4_LEVEL]  = MENU_SND_NO_A,
 	[PM_RUMBLE]     = MENU_SND_NO_A,
 	/* Their page on A; Left and Right step the time they say, to its ends */
 	[PM_SLEEP]      = MENU_SND_ENDS,
@@ -518,61 +503,6 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out)
 	if (inside) out[n++] = SMC_REMOVE;
 	out[n++] = SMC_DELETE;
 	return n;
-}
-
-/* Keep the choices and their displayed values together. A list may remain
- * open after the build returns, so its labels must outlive the rows. */
-static menu_row mix_menu_row(mix_levels levels, pm_row id, menu_choice *choice)
-{
-	static const str_id label[PM_ROWS] = {
-		[PM_MIX]        = S_SYSMENU_MIX_GAMES,
-		[PM_GAME_LEVEL] = S_SYSMENU_GAME_LEVEL,
-		[PM_MP4_LEVEL]  = S_SYSMENU_MP4_LEVEL,
-	};
-	static const char *modes[MIX_MODES];
-	static const char *const percent[] = {
-		"0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"
-	};
-	_Static_assert(sizeof percent / sizeof *percent == MIX_LEVELS + 1, "one label per volume step");
-	if (id == PM_MIX) {
-		modes[MIX_MUSIC_ONLY] = T(S_SYSMENU_MUSIC_ONLY);
-		modes[MIX_BOTH] = T(S_SYSMENU_MIX);
-		modes[MIX_OFF] = T(S_MENU_OFF_TITLE);
-		*choice = (menu_choice){ .n = MIX_MODES, .cur = levels.mode, .labels = modes };
-	} else {
-		unsigned level = id == PM_GAME_LEVEL ? levels.game : levels.player;
-		*choice = (menu_choice){ .n = MIX_LEVELS + 1, .cur = level, .labels = percent };
-	}
-	return (menu_row){ T(label[id]), choice->labels[choice->cur], true };
-}
-
-int mix_menu_rows(mix_levels levels, menu_row *out, menu_choice *choices,
-                  unsigned char *sound, unsigned char *ids)
-{
-	pm_row visible[MIX_ROWS];
-	int n = mix_menu_ids(levels, visible);
-
-	for (int i = 0; i < n; i++) {
-		out[i] = mix_menu_row(levels, visible[i], &choices[i]);
-		sound[i] = PM_SOUND[visible[i]];
-		if (ids) ids[i] = visible[i];
-	}
-	return n;
-}
-
-bool mix_menu_step(mix_levels *levels, pm_row id, int dir)
-{
-	if (dir != -1 && dir != 1) return false;
-	if (id == PM_MIX) levels->mode = ((int)levels->mode + dir + MIX_MODES) % MIX_MODES;
-	else {
-		unsigned *level;
-		if (id == PM_GAME_LEVEL && levels->mode != MIX_MUSIC_ONLY) level = &levels->game;
-		else if (id == PM_MP4_LEVEL && levels->mode != MIX_OFF) level = &levels->player;
-		else return false;
-		if ((dir < 0 && !*level) || (dir > 0 && *level >= MIX_LEVELS)) return false;
-		*level = (unsigned)((int)*level + dir);
-	}
-	return true;
 }
 
 int sys_menu_find(const menu_row *rows, int n, str_id label)
@@ -872,6 +802,10 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The shape of the sound, for the output in use: its preset, Off on a
 	 * new card; A opens the page (src/eq.h) */
 	full[PM_EQ]           = (menu_row){ T(S_SYSMENU_EQUALIZER), u->eq ? u->eq : T(S_MENU_OFF_TITLE), true };
+	/* The speaker's tuning, on or off (src/spktune.h): the speaker's alone,
+	 * and the row says what was chosen with headphones in too */
+	full[PM_SPEAKER]      = (menu_row){ T(S_SYSMENU_IMPROVED_SPEAKER),
+	                                   u->speaker_tune ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	/* The launcher's own sounds: which of the three voices, or Off. Live on
 	 * every device and with every output; on a Bluetooth headset the sounds
 	 * are not played at all (src/uisound.h), and the row still says which
@@ -1075,15 +1009,11 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		               : sys_menu_tab_rows(u, (pm_tab)u->tab, ids);
 
 		for (k = 0; k < n; k++) {
+			out[k] = full[ids[k]];
 			b->id[k] = (unsigned char)ids[k];
 			b->sound[k] = PM_SOUND[ids[k]];
 			b->vcol[k] = ids[k] == PM_TEST ? SM_VCOL_INK : 0u;
-			if (ids[k] >= PM_MIX && ids[k] <= PM_MP4_LEVEL) {
-				out[k] = mix_menu_row(u->mix, ids[k], &b->choice[k]);
-			} else {
-				out[k] = full[ids[k]];
-				if (u->pm_choice) b->choice[k] = u->pm_choice[ids[k]];
-			}
+			if (u->pm_choice) b->choice[k] = u->pm_choice[ids[k]];
 		}
 		b->n_ids = n;
 		return n;

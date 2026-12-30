@@ -404,18 +404,18 @@ static void no_game(void)
 
 	/* The question after a start that failed: once for these picks */
 	n = coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS);
-	ck(coreopts_start_asks(lib, "DC", "flycast2021", picks, n), "picks, never kept: it asks");
-	ck(!coreopts_start_asks(lib, "DC", "flycast2021", picks, 0), "no picks: it never asks");
-	coreopts_start_kept(lib, "DC", "flycast2021", picks, n);
-	ck(!coreopts_start_asks(lib, "DC", "flycast2021", picks, n), "Cancel: not again for the same picks");
+	ck(coreopts_start_asks(lib, "DC", "flycast2021", NULL, picks, n), "picks, never kept: it asks");
+	ck(!coreopts_start_asks(lib, "DC", "flycast2021", NULL, picks, 0), "no picks: it never asks");
+	coreopts_start_kept(lib, "DC", "flycast2021", NULL, picks, n);
+	ck(!coreopts_start_asks(lib, "DC", "flycast2021", NULL, picks, n), "Cancel: not again for the same picks");
 	db_set_str(lib, "coreopt.DC.reicast_internal_resolution", "640x480");
-	ck(coreopts_start_asks(lib, "DC", "flycast2021", picks, n), "a value changed: it asks again");
-	coreopts_start_kept(lib, "DC", "flycast2021", picks, n);
+	ck(coreopts_start_asks(lib, "DC", "flycast2021", NULL, picks, n), "a value changed: it asks again");
+	coreopts_start_kept(lib, "DC", "flycast2021", NULL, picks, n);
 	db_set_str(lib, "coreopt.DC.reicast_widescreen_hack", "enabled");
 	n = coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS);
-	ck(n == 3 && coreopts_start_asks(lib, "DC", "flycast2021", picks, n), "a pick more: it asks again");
-	ck(coreopts_start_asks(lib, "DC", "flycast2021", picks, n) &&
-	   !coreopts_start_asks(lib, "GB", "mgba", picks, 0), "the kept picks are the core's and the system's own");
+	ck(n == 3 && coreopts_start_asks(lib, "DC", "flycast2021", NULL, picks, n), "a pick more: it asks again");
+	ck(coreopts_start_asks(lib, "DC", "flycast2021", NULL, picks, n) &&
+	   !coreopts_start_asks(lib, "GB", "mgba", NULL, picks, 0), "the kept picks are the core's and the system's own");
 	for (i = 0; i < n; i++) keys[i] = picks[i];
 	ck(coreopts_reset(lib, "DC", keys, n) == 3, "Reset forgets the three");
 	ck(coreopts_core_picks(lib, "DC", "flycast2021", NULL, 0, picks, COREOPTS_PICKS) == 0,

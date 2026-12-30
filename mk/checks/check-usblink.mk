@@ -4,7 +4,7 @@ CHECKS += check-usblink
 #| USB only charges until the player says otherwise: a computer is told of once per plug (where usbrole says, once it
 #| configured the gadget), and a charger and another ZyperOS handheld that powers this one never, every
 #| choice ends with its screen or its cable, and Developer Mode keeps the link; a port that is a host by default
-#| (src/usbport.h) is never told of and its Developer Mode binds nothing while nothing holds it,
+#| (src/usbport.h) binds nothing for Developer Mode, and tells of nothing usbrole does not read, while nothing holds it,
 #| File Transfer holds it (the request for usbrole written with the launcher's id) before it binds,
 #| and its close lets the link go first and the hold after, Developer Mode or not; the next launcher's start drops
 #| what a crash left (the hold, the link); a launcher's first look asks for a link it finds on, so one a

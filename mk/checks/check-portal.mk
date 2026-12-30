@@ -19,9 +19,14 @@ CHECKS += check-portal
 #| dim and refusing uploads with the handheld's words while it is out, today's page with no cardslot
 #| state, and in every language with its pictures, light and dark, in `build-native/portal-shots/`;
 #| Report a Bug's logs on the card sent through the computer to a stand-in Board (its CORS
-#| preflight, the limit said, the ticket in the form's link, the card's copy gone);
+#| preflight, the limit said, the ticket in the form's link, the card's copy gone), each button of
+#| its box giving the logs of that moment with the saved ones in them, one file named for the day,
+#| and the saved ones kept where the two are more than the Board takes;
 #| the page's Album: the card's pictures by day, one downloaded as it is and several as a ZIP that
 #| opens to the byte, no other file of the card sent and none without the PIN; its Borders: a PNG of
 #| another shape, a smaller one, a broken one and no PNG refused by the page and by the handheld with
 #| nothing written, one that fits in to the byte, changed under its name and removed, NextUI's never
 #| deleted (needs Chrome)
+
+# With the launcher's own log pack behind the page (tools/portal-serve.c)
+build-native/portal-serve: HARE_CARD2_LIB += src/logpack.c src/logsaved.c

@@ -12,6 +12,8 @@ stuck or as broken as an encoder can.
   - What is handed over: every frame the panel gets, the core's own, and all
     the core's sound, each at its place on the sound's clock, evenly, also
     where the core hands its sound over in bursts, or changes its size.
+  - The file keeps the frame's pixels and takes its shape from the display
+    mode at the start, including a turned game or a border's window.
   - The game never waits: with an encoder that takes four frames a second, or
     none at all until the game is long past the recording's end, the frame
     loop goes on, frames are dropped and counted, and no sound is. That it
@@ -488,6 +490,59 @@ if r:
         check("one recording, and the sheet's two seconds are not in it", len(r.recs) == 1 and g["end"] < 5.5 * RATE,
               (len(r.recs), g["end"] / RATE))
 
+def recording_shape(r):
+    """What the encoder was asked to show, and the frame it got."""
+    if len(r.recs) != 1: return None, None
+    g = r.recs[0]
+    args = dict(zip(g["argv"][::2], g["argv"][1::2]))
+    return float(args.get("--aspect", 0)), g["frames"][0][1:3] if g["frames"] else None
+
+# The file keeps the whole frame even in fill and overscale, so its shape
+# is the destination rect before clipping. The stub asks for 4:3
+# but draws 256x224. Each choice is made while paused, before the first frame.
+for mode, turn, w, h in (("integer", 2, 768, 672), ("square", 1, 630, 720),
+                         ("integer-vertical", 0, 896, 672), ("aspect", 0, 960, 720),
+                         ("fill", 0, 1280, 960), ("stretch", 1, 1280, 720),
+                         ("overscale", 0, 1280, 1120), ("native", 3, 224, 256)):
+    r = run(f"recording shape {mode}", f"40:{M};43:;", 90,
+            env=dict(PRESSED, DIATOM_SURFACE="1280x720", STUBCORE_ROTATION=str(turn)),
+            menu=f"SETDISPLAY\tmode={mode}\nSETREC\tbegin=1")
+    if r:
+        shown = lines(r, "DISPLAY")[-1]
+        aspect, frame = recording_shape(r)
+        check(f"{mode}: the frame turned {turn} times, in its displayed shape",
+              f"mode={mode}\t" in shown and f"rect={w}x{h}+" in shown and
+              frame == ([224, 256] if turn % 2 else [256, 224]) and abs(aspect - w / h) < 1e-6,
+              (shown, aspect, frame))
+
+# The hold starts the game's recorder where a whole-screen recording is
+# available but idle. The core's 10:9 still goes to the launcher's mode list.
+GB = dict(PRESSED, STUBCORE_GB="1", DIATOM_SURFACE="1024x768")
+r = run("recording shape Game Boy", f"40:{M};43:{ML};{43+HELD}:;", 120, env=GB, keys="\trecwhole=1")
+if r:
+    shown = lines(r, "DISPLAY")[-1]
+    aspect, frame = recording_shape(r)
+    check("stretch: 160x144 at 4:3, the core still says 10:9",
+          "rect=1024x768+" in shown and "source=160x144\taspect=1.11111" in shown and
+          frame == [160, 144] and abs(aspect - 4 / 3) < 1e-6, (shown, aspect, frame))
+
+r = run("recording shape border", f"40:{M};43:;", 90, env=GB,
+        menu=f"SETBORDER\tpath={words}\trect=720x600+152+84\nSETREC\tbegin=1")
+if r:
+    shown = lines(r, "DISPLAY")[-1]
+    aspect, frame = recording_shape(r)
+    check("the border's window sets the shape even on stretch",
+          "rect=720x600+152+84" in shown and frame == [160, 144] and abs(aspect - 720 / 600) < 1e-6,
+          (shown, aspect, frame))
+
+# A DS recording is the core's stacked pair even when only one screen is up.
+r = run("recording shape two screens", f"40:{M};43:;", 90, keys="\tscreens=2",
+        env=dict(PRESSED, DIATOM_SURFACE="1280x720"), menu="SETREC\tbegin=1")
+if r:
+    aspect, frame = recording_shape(r)
+    check("the stacked frame keeps the core's shape", "two screens of 256x112" in r.log and
+          frame == [256, 224] and abs(aspect - 4 / 3) < 1e-6, (r.got, aspect, frame))
+
 r = run("begun from the menu", f"100:{M};103:;160:{M};163:;", 260, resume=0.5, menu="SETREC\tbegin=1")
 if r:
     words = [l.split("\t")[0] for l in r.got]
@@ -535,6 +590,10 @@ if r:
 
 # The real one, where ZyperOS's check-zyrec built it: its file read back
 if os.environ.get("ZYREC"):
+    def read_mp4(r):
+        got = subprocess.run([os.environ["ZYREC_READ"], "--read", r.files[0]], capture_output=True, text=True).stdout if r.files else ""
+        return got, dict(x.split("=") for x in got.split())
+
     # The keys go by the game's frames and a hold by the clock, so on a busy
     # machine the hold is over some frames sooner, and the recording longer by
     # them. On Diatom's test clock (port/desktop.c) a frame takes its own time,
@@ -542,8 +601,7 @@ if os.environ.get("ZYREC"):
     LAST = 43 + 240 + F(HOLD)
     r = run("zyrec", f"40:{M};43:{ML};{43+HELD}:;{LAST-3}:{M};{LAST}:{ML};{LAST+HELD}:;", LAST + HELD + 10, rec=os.environ["ZYREC"],
             env={"DIATOM_TEST_CLOCK": "0"}, until=said("REC\t"))
-    got = subprocess.run([os.environ["ZYREC_READ"], "--read", r.files[0]], capture_output=True, text=True).stdout if r.files else ""
-    g = dict(x.split("=") for x in got.split())
+    got, g = read_mp4(r)
     check("a game recorded through zyrec is a file", bool(g) and len(lines(r, "REC\t")) == 1, (got, r.got, r.log[-600:]))
     if g:
         n, v, a = int(g["frames"]), float(g["v"]), float(g["a"])
@@ -554,6 +612,11 @@ if os.environ.get("ZYREC"):
         check("four seconds, picture and sound the same within 50 ms", abs(v - 240 / FPS) < 0.1 and abs(v - a) < 0.05, got)
         left = [f for f in os.listdir(os.path.dirname(r.files[0])) if f.startswith(".")]
         check("and nothing beside it", not left, left)
+
+    r = run("zyrec Game Boy", f"40:{M};43:;", 160, rec=os.environ["ZYREC"], env=GB, menu="SETREC\tbegin=1")
+    got, g = read_mp4(r)
+    check("a stretched Game Boy MP4 keeps 160x144 with 6:5 pixels for a 4:3 picture",
+          g and (g["w"], g["h"], g["sar"]) == ("160", "144", "6:5"), got or r.got)
 
 if fails:
     print(f"FAIL: {len(fails)} recording check(s)")

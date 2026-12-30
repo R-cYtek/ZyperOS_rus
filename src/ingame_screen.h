@@ -3,7 +3,7 @@
 #define ZYPEROS_INGAME_SCREEN_H
 
 /* The in-game menu (DESIGN.md 11.4): the menu over a paused game or a port,
- * its tabs (Game, Display, Controls, Achievements, Sound), the save slots' strip,
+ * its tabs (Game, Display, Controls, Achievements), the save slots' strip,
  * the Controls page, the achievement list and card, and a game's synopsis.
  * The screens are src/ingame_screen.c; the rows are src/game_menu.c's. */
 #include "confirmq.h"
@@ -37,13 +37,14 @@ typedef struct {
 	gm_bufs      bufs;
 	menu_style   st;
 	bool         resume;
+	unsigned     p2_joins; /* before this pass of the Game tab ticks Player 2 */
 	/* Over your PICO-8: a Display mode picked and agreed to, so the menu
 	 * ends with PORT_MENU_RESTART (port_restart_ask) */
 	bool         restart;
 	/* ...or Reset asked and agreed to: PORT_MENU_RESET, CTRL-R after it */
 	bool         reset;
-	menu_tabs    tabs;     /* Game, Display, Controls, Achievements, Sound.
-	                        * The first three over a port */
+	menu_tabs    tabs;     /* Game, Display, Controls, Achievements;
+	                        * none over a port */
 
 	int          seen;     /* the runner's cursor (menu_style.sel_out) */
 	/* The Controls tab's rows' value colors and sound classes, which are
@@ -112,6 +113,12 @@ void gm_backdrop(app *a, void *ctx, float k);
 /* The paused frame the Display list's picture draws (NULL: the stand-in),
  * and a shot's --gm-source */
 void gm_preview_frame(SDL_Texture *bg);
+/* Quick Settings' tile of Player 2 (src/quick_tiles.c): whether the paused
+ * game's menu has the row, and its page over that game's frame, `over` and
+ * `ctx` what the sheet is over (sheet_over). True: the game is on its way out,
+ * by the page's X, which is Quit, or by POWER. */
+bool gm_player2_here(app *a);
+bool gm_player2_page(app *a, const menu_style *over, void *ctx);
 extern int    shot_gm_src_w, shot_gm_src_h;
 extern double shot_gm_aspect;
 void game_menu(app *a);

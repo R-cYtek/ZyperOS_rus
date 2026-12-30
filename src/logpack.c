@@ -2,12 +2,16 @@
 /* See logpack.h. */
 #include "logpack.h"
 #include "boardtest.h"   /* BTEST_LOG_NAME */
+#include "logsaved.h"
+#include "reportcard.h"  /* REPORT_CARD_DIR */
 #include "pminstall.h"   /* PM_FOLDER, PM_LOG */
+#include "spawn.h"
 
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ftw.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -684,6 +688,7 @@ static bool run(char *const argv[])
 
 	if (pid < 0) return false;
 	if (pid == 0) {
+		spawn_unblock();
 		execvp(argv[0], argv);
 		_exit(127);
 	}
@@ -717,8 +722,9 @@ static void (*more_for(const char *name))(char *, size_t)
  * second card's (second-card-check.txt, plastron's cardslot: its check at
  * each mount and a Repair's, where a check that left errors is told), and the
  * battery's level and voltage at each start, jump and power-off (battery.log,
- * plastron's battlog on the Brick, the Brick Pro and the Smart Pro: whether a
- * battery runs down while the handheld is off is only there). The system log
+ * plastron's battlog on the Brick, the Brick Pro, the Smart Pro, the Smart
+ * Pro S and the RG35XX SP: whether a battery runs down while the handheld is
+ * off is only there, and on the last two what a charge does). The system log
  * is not one of them: logpack_build takes it as text, never from the card */
 static bool packed(const char *name)
 {
@@ -736,15 +742,89 @@ static bool packed(const char *name)
 	        !strcmp(name + strlen(name) - 4, ".txt"));
 }
 
+/* A folder and all in it, removed */
+static void gone(const char *path)
+{
+	char *argv[] = { (char *)"rm", (char *)"-rf", (char *)path, NULL };
+
+	run(argv);
+}
+
+/* What is in the pack so far, as the Board counts it: the bytes of its files,
+ * and its files and folders. One pack at a time (logpack_build) */
+static long long g_text;
+static int g_entries;
+
+static int count(const char *path, const struct stat *st, int type, struct FTW *at)
+{
+	(void)path;
+	(void)at;
+	if (type == FTW_F) g_text += (long long)st->st_size;
+	g_entries++;
+	return 0;
+}
+
+/* The pack saved before, into `dir` in its own folder, named in `had`: all of
+ * it, or none. about.txt is still to come, one file of a few KB (its caller's
+ * buffer, src/xfer_screen.c) */
+static bool pack_saved(const logpack_saved *s, const char *dir, char *had, size_t n)
+{
+	const long long about = 64L * 1024;
+	char path[1024];
+
+	g_text = 0;
+	g_entries = 0;
+	if (nftw(dir, count, 8, FTW_PHYS) != 0) return false;
+	if (logsaved_open(s->path, dir, LOGPACK_BOARD_TEXT - g_text - about, LOGPACK_BOARD_FILES - g_entries - 1, had, n))
+		return true;
+	if (had[0]) {
+		snprintf(path, sizeof path, "%s/%s", dir, had);
+		gone(path);
+	}
+	return false;
+}
+
+/* about.txt: the caller's lines, then the setup record's and the saved
+ * pack's. It names the same things a log does, so it is masked too. Line by
+ * line and blank lines kept: strtok ran two newlines into one and lost the
+ * gap before the shelves. */
+static void pack_about(const char *dir, const char *about, const logpack_setup *setup, const logpack_saved *saved,
+                       const char *had, const char *const *secrets, int n)
+{
+	const char *line = about ? about : "";
+	char path[1024];
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/about.txt", dir);
+	if (!(f = fopen(path, "w"))) return;
+	while (*line) {
+		const char *nl = strchr(line, '\n');
+		size_t len = nl ? (size_t)(nl - line) : strlen(line);
+		char buf[1024];
+
+		snprintf(buf, sizeof buf, "%.*s", (int)(len < sizeof buf ? len : sizeof buf - 1), line);
+		logpack_mask_line(buf, sizeof buf, secrets, n);
+		fprintf(f, "%s\n", buf);
+		line += len + (nl ? 1 : 0);
+	}
+	if (setup) fprintf(f, "\nSetup record: %s\n", setup->say);
+	if (saved && saved->in) fprintf(f, "\nSaved by Report a Bug before: %s\n", had);
+	else if (saved)
+		fprintf(f, "\nSaved by Report a Bug before: not in this pack, still on the card in %s\n", REPORT_CARD_DIR);
+	fclose(f);
+}
+
 const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS] = { "/tmp/sppad.log", NULL };
 
 static bool pack_build(const char *logs_dir, const char *update_dir, const char *ports_dir, const logpack_setup *setup,
-                       const char *about, const char *syslog, const char *const *secrets, int n,
+                       logpack_saved *saved, const char *about, const char *syslog, const char *const *secrets, int n,
                        const char *folder, const char *out, char *err, size_t en)
 {
 	char stage[] = "/tmp/zyperos-logpack.XXXXXX", dir[512], path[1024], from[1024];
 	DIR *d;
 	struct dirent *e;
+	char had[256];
+	struct stat st;
 	FILE *f;
 	int logs = 0;
 	bool ok;
@@ -804,26 +884,12 @@ static bool pack_build(const char *logs_dir, const char *update_dir, const char 
 	}
 	logs += pack_ports(ports_dir, dir, secrets, n);
 	if (pack_setup(setup, dir, secrets, n)) logs++;
-	snprintf(path, sizeof path, "%s/about.txt", dir);
-	if ((f = fopen(path, "w"))) {
-		const char *line = about ? about : "";
-
-		/* about.txt names the same things a log does, so it is masked too.
-		 * Line by line and blank lines kept: strtok ran two newlines into
-		 * one and lost the gap before the shelves. */
-		while (*line) {
-			const char *nl = strchr(line, '\n');
-			size_t len = nl ? (size_t)(nl - line) : strlen(line);
-			char buf[1024];
-
-			snprintf(buf, sizeof buf, "%.*s", (int)(len < sizeof buf ? len : sizeof buf - 1), line);
-			logpack_mask_line(buf, sizeof buf, secrets, n);
-			fprintf(f, "%s\n", buf);
-			line += len + (nl ? 1 : 0);
-		}
-		if (setup) fprintf(f, "\nSetup record: %s\n", setup->say);
-		fclose(f);
+	had[0] = '\0';
+	if (saved) {
+		saved->in = pack_saved(saved, dir, had, sizeof had);
+		if (saved->in) logs++;
 	}
+	pack_about(dir, about, setup, saved, had, secrets, n);
 	if (!logs) { snprintf(err, en, "no logs found"); ok = false; goto out; }
 
 	{
@@ -832,14 +898,20 @@ static bool pack_build(const char *logs_dir, const char *update_dir, const char 
 
 		remove(out);
 		ok = run(argv);
+		/* More than the Board takes, or no room in /tmp for the two: the
+		 * logs of now go without the ones saved before */
+		if (saved && saved->in && (!ok || stat(out, &st) != 0 || st.st_size > LOGPACK_BOARD_SIZE)) {
+			snprintf(path, sizeof path, "%s/%s", dir, had);
+			gone(path);
+			saved->in = false;
+			pack_about(dir, about, setup, saved, had, secrets, n);
+			remove(out);
+			ok = run(argv);
+		}
 		if (!ok) snprintf(err, en, "tar failed");
 	}
 out:
-	{
-		char *argv[] = { (char *)"rm", (char *)"-rf", stage, NULL };
-
-		run(argv);
-	}
+	gone(stage);
 	return ok;
 }
 
@@ -847,14 +919,14 @@ out:
  * Report a Bug packs on a thread of its own while File Transfer's Download
  * logs packs on the screens' (logpack.h) */
 bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir, const logpack_setup *setup,
-                   const char *about, const char *syslog, const char *const *secrets, int n,
+                   logpack_saved *saved, const char *about, const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en)
 {
 	static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
 	bool ok;
 
 	pthread_mutex_lock(&one);
-	ok = pack_build(logs_dir, update_dir, ports_dir, setup, about, syslog, secrets, n, folder, out, err, en);
+	ok = pack_build(logs_dir, update_dir, ports_dir, setup, saved, about, syslog, secrets, n, folder, out, err, en);
 	pthread_mutex_unlock(&one);
 	return ok;
 }

@@ -14,13 +14,13 @@
  * the thing it switches, so a new tile is a row here and one struct in its
  * own file, and no file of the sheet changes:
  *
- *     src/quick_tiles.c    the song, the levels, Night Mode, Rumble, LED
- *                          Lights, Lock Screen, Power Off, Appearance, Auto
- *                          Off
- *     src/quick_radio.c    Wi-Fi, Bluetooth, File Transfer, SSH
+ *     src/quick_tiles.c    the song, the levels, Game Volume, Night Mode, Rumble, LED
+ *                          Lights, Record Screen, Lock Screen, Power Off,
+ *                          Appearance, Auto Off, Player 2
+ *     src/quick_radio.c    Wi-Fi, Bluetooth, USB Cable, File Transfer,
+ *                          Private Network, Share Games, Share Screen, SSH
  *
- * Record Screen, Private Network, Share Screen, Share Games, Screen Colors,
- * Screensaver and Player 2 have a place of their own on the sheet
+ * Screen Colors and Screensaver have a place of their own on the sheet
  * (src/quick_layout.h) and no tile yet.
  *
  * NOTHING BLOCKS. `state` runs every frame the sheet is open, `has` once a
@@ -137,7 +137,7 @@ typedef struct quick_tile {
 	/* The mark: a sprite of design/pixel/marks without its step ("wifi",
 	 * "sun", "night", "lights") */
 	const char *mark;
-	/* The words its state's line can be, as string ids ending with
+	/* The words its state's line can be, whole in every language, as string ids ending with
 	 * S_COUNT: its place is made for the longest of them, so the tile
 	 * stands where it is when its state changes. NULL: the line is
 	 * measured as it is now. A name (`line_private`) is never listed. */
@@ -145,8 +145,13 @@ typedef struct quick_tile {
 	/* ...and where they are made and not strings (Auto Off's times): the
 	 * longest of them in units, measured with quick_word_w. NULL none. */
 	int (*says_w)(app *a);
+	/* A line of its state that says two things at once ("Phone ·
+	 * Connected"), at its longest, in units. Its tile has a wide place for
+	 * it, and where that is still too narrow the line slides while the
+	 * cursor is on the tile, as a name does. NULL none. */
+	int (*slides_w)(app *a);
+	bool beside;         /* a level in the row of the level before it (src/quick_layout.h) */
 	bool hidden_first;   /* not on a new card: Edit shows it */
-	bool filler;         /* may leave a page it would leave with a hole */
 
 	/* Whether this handheld has it NOW, where the sheet is open: the part
 	 * is there (the adapter is in), the feature is built for it, Developer
@@ -191,10 +196,12 @@ extern const quick_tile *const quick_tiles[QUICK_TILES];
 /* src/quick_tiles.c */
 extern const quick_tile quick_tile_song, quick_tile_brightness, quick_tile_volume, quick_tile_night,
        quick_tile_rumble, quick_tile_lights, quick_tile_lock, quick_tile_power, quick_tile_appearance,
-       quick_tile_auto_off;
+       quick_tile_auto_off, quick_tile_record, quick_tile_player2, quick_tile_gamevol;
+/* Game Volume's state at a level: its own, and a picture's */
+void quick_gamevol_at(int level, quick_state *out);
 /* src/quick_radio.c */
 extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transfer, quick_tile_ssh, quick_tile_cable,
-       quick_tile_share_screen;
+       quick_tile_network, quick_tile_share_games, quick_tile_share_screen;
 
 /* THE DOOR. Open the sheet over what is on the screen and run it until it
  * closes (B, SELECT, a tile that leaves). The caller has the screen under
@@ -237,6 +244,7 @@ typedef struct {
 	bool game;              /* over a paused game: the tiles that place has */
 	int  wifi;              /* --status's Wi-Fi: under 0 as the computer says, 0 on and not
 	                         * connected, 1 to 3 connected at that strength */
+	bool no_wifi;           /* no Wi-Fi in the handheld, or its adapter is out */
 	bool bt;                /* --status's bt: Bluetooth on */
 	const char *net;        /* the connected network's name; NULL none, and the tile says On */
 	const char *headset;    /* the connected headset's; NULL none, and the tile says On */
@@ -244,7 +252,11 @@ typedef struct {
 	int  down;              /* how far down the sheet is, in hundredths, for a frame of its way; 0 at rest */
 	int  turning;           /* both radios on their way: over 0 on, under 0 off; 0 at rest */
 	int  level;             /* the level the cursor stands on (OSDBAR_VOLUME, OSDBAR_BRIGHT); 0 the page's first tile */
+	bool split;             /* a song plays over the game: Volume's row has Game Volume in it */
+	int  game_volume;       /* ...at this level */
 	const char *from, *to;  /* the cursor on its way from one tile of the page to another, by quick_id_word; NULL at rest */
+	const char *on;         /* the cursor at rest on this tile, on whatever page it is; NULL as above */
+	bool paced;             /* and say on stderr how often the sheet is drawn while it stands (tools/quick-slide-check.py) */
 	int  way;               /* ...and how far on it, in hundredths of its time */
 } quick_made;
 /* --quick N: the sheet at rest on its page N (the last one for a larger N),

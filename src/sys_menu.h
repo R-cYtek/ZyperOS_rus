@@ -19,7 +19,6 @@
 #include <stddef.h>
 
 #include "menu.h"
-#include "mixlevels.h"
 #include "config.h"
 #include "wifi.h"
 #include "audioout.h"
@@ -111,7 +110,7 @@
  * settings together, as a phone keeps Language and Region (My pick in
  * the languages lab, 2026-11-07; DESIGN.md 11.30). Its value is the
  * language's own name; A opens the five. */
-/* PM_RUMBLE is Rumble, the Sound tab's last row: how hard
+/* PM_RUMBLE is Rumble, the Sound tab's last row, under Menu Music: how hard
  * the motor runs in every game, Off, Low, Medium or Full (src/rumble.h),
  * Full on a new card; each step buzzes once. Only where the handheld has a
  * motor ZyperOS runs (no_rumble). My picks in the Sound lab, 2026-11-19. */
@@ -119,6 +118,11 @@
  * sound reaches you, its shape. Its value is the preset of the output in use
  * (the speaker's or the headphones'), Off on a new card; A opens its page
  * (src/eq.h, DESIGN.md 11.60). My picks in the Sound lab, 2026-11-19. */
+/* PM_SPEAKER is Improved Speaker, under Equalizer: On or Off, Off for a new
+ * card. The handheld's speaker tuned by a profile made for it
+ * (src/spktune.h, docs/speaker-tuning.md), after the Equalizer and for the
+ * speaker only; where no profile was made for the handheld
+ * (no_speaker_tune), no row. */
 /* PM_STICKS is Sticks, under Hotkeys and Rewind and Speed: Calibrated or Default, A opens
  * Calibrate Sticks (src/stickcal_screen.h, DESIGN.md 11.74), the same as a
  * game's Controls tab's row; only where the sticks can be calibrated
@@ -203,7 +207,7 @@ typedef enum {
 	PM_SCREEN,
 	PM_NIGHT,
 	/* Sound */
-	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_MIX, PM_GAME_LEVEL, PM_MP4_LEVEL, PM_RUMBLE,
+	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SPEAKER, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
 	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_SYNC, PM_IMMICH, PM_MESH, PM_SHARE, PM_SCREENSHARE, PM_USB, PM_SS, PM_RA,
 	/* System */
@@ -341,6 +345,7 @@ int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi,
  * room again. The two accounts in Connections made 47, and 48 is room again.
  * Report a Bug (1.1.2) made 49, and 52 is room again; Test This
  * Build and Suggest an Idea (1.1.2) made 51. Slow Down At made 52, and 56 is
+ * room again. Improved Speaker made 59 and Rewind and Speed 60, and 62 is
  * room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
@@ -605,12 +610,14 @@ typedef struct {
 	/* Menu Music: "On", "Off" or "no tracks" - bgm_menu_value's. NULL reads
 	 * "Off". A label, for the reason ui_sounds is one. */
 	const char *menu_music;
-	bool no_mix;
-	mix_levels mix;
 	/* Rumble: the level's name, rumble_level_name's. NULL reads Full. And
 	 * no motor ZyperOS runs here (plat_has_rumble): no row. */
 	const char *rumble;
 	bool        no_rumble;
+	/* Improved Speaker: on or off (spktune_on), and no tuning made for this
+	 * handheld's speaker (spktune_here): no row */
+	bool        speaker_tune;
+	bool        no_speaker_tune;
 	/* Sticks: Calibrated or Default (stickcal_row_value), and no sticks the
 	 * driver can scale here (plat_stick_tuning_here): no row */
 	const char *sticks;
@@ -846,14 +853,6 @@ typedef struct {
 #define HS_COUNTED 4
 #define HS_ROWS (CFG_MAX_SYSTEMS + HS_GROUPS + 4)
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids);
-
-/* Home, consoles and games use the same Sound controls. The mode decides
- * which levels appear, so keys and cursor memory use pm_row. */
-enum { MIX_ROWS = PM_MP4_LEVEL - PM_MIX + 1 };
-int mix_menu_ids(mix_levels levels, pm_row *ids);
-int mix_menu_rows(mix_levels levels, menu_row *out, menu_choice *choices,
-                  unsigned char *sound, unsigned char *ids);
-bool mix_menu_step(mix_levels *levels, pm_row id, int dir);
 
 /* Find a translated label in this build, or -1 when the row is absent.
  * Call before changing language (T strings have stable addresses within it). */

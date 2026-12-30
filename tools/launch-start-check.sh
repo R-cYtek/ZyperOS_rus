@@ -44,8 +44,13 @@
 #      ZyperOS's replace the ones nobody changed; a copy that fails (a full
 #      card) leaves no half file and is made at the next start; and a start
 #      with nothing new copies nothing.
+if [ "${1-}" != --scratch-child ]; then
+    exec python3 "$(dirname "$0")/scratch.py" --shell "$0" "$@"
+fi
+shift
 D=${TMPDIR:-/tmp}/zyperos-launch-check.$$
-trap 'rm -rf "$D"' EXIT
+trap 'rm -rf "$D" || exit 1' EXIT
+trap 'exit 1' HUP INT TERM
 fails=0
 fail() { echo "FAIL $dev: $*"; fails=$((fails + 1)); }
 

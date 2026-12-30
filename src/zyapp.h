@@ -149,6 +149,10 @@ enum zyapp_bad zyapp_where(const char *apps_dir, const char *id, struct zyapp_wh
  *   ZY_SOUNDS        a path under /usr/share/zyperos/
  *   ZY_SOUND_LEVEL   0 to 100
  *   ZY_CLOCK         12 or 24
+ *   TZ               a zone's name in /usr/share/zoneinfo, which the box has:
+ *                    1 to 63 letters, digits and _ + - /, in parts that each
+ *                    start with a letter. The C library reads TZ as a file's
+ *                    name or as a rule of its own; only a name gets through
  *   ZY_RUMBLE_LEVEL  0 to 100
  *   ZY_BATTERY_ICON  1 to 16 lower case letters
  *   card2            not for the app: the serial of the second card that is
@@ -161,7 +165,7 @@ enum zyapp_bad zyapp_where(const char *apps_dir, const char *id, struct zyapp_wh
 
 enum {
 	ZYAPP_ENV_FACTS, ZYAPP_ENV_THEME, ZYAPP_ENV_TONE, ZYAPP_ENV_ACCENT, ZYAPP_ENV_LANG, ZYAPP_ENV_SOUNDS,
-	ZYAPP_ENV_SOUND_LEVEL, ZYAPP_ENV_CLOCK, ZYAPP_ENV_RUMBLE_LEVEL, ZYAPP_ENV_BATTERY_ICON, ZYAPP_ENV_KEYS
+	ZYAPP_ENV_SOUND_LEVEL, ZYAPP_ENV_CLOCK, ZYAPP_ENV_ZONE, ZYAPP_ENV_RUMBLE_LEVEL, ZYAPP_ENV_BATTERY_ICON, ZYAPP_ENV_KEYS
 };
 
 #define ZYAPP_SERIAL_MAX 39

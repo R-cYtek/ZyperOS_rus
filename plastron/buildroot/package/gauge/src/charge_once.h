@@ -52,7 +52,7 @@ static int charge_restore(const char *flag, const char *lock, const char *status
                           const char *online, unsigned long long unplug)
 {
 	const char *slash = strrchr(status, '/');
-	char path[256], text[32];
+	char path[256], pending[512], text[32];
 	unsigned long long since;
 	int guard, limit, fd, result = 0;
 	FILE *f;
@@ -62,16 +62,24 @@ static int charge_restore(const char *flag, const char *lock, const char *status
 	guard = open(lock, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
 	if (guard < 0) return -1;
 	if (flock(guard, LOCK_EX) < 0) { close(guard); return -1; }
-	/* At service start or after a missed notification, accept only a
-	 * definite offline reading, sampled under the same lock as Y. */
-	if (!unplug) {
-		f = fopen(online, "r");
-		if (!f) goto done;
-		int out = fgets(text, sizeof text, f) && (!strcmp(text, "0\n") || !strcmp(text, "0"));
-		fclose(f);
-		if (!out) goto done;
+	/* A pending restore belongs to the saved preference, not to a
+	 * connection. Even a new online reading must finish it. */
+	if (snprintf(pending, sizeof pending, "%s.restore", flag) >= (int)sizeof pending) {
+		result = -1;
+		goto done;
 	}
-	fd = open(flag, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	fd = open(pending, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	int restoring = fd >= 0;
+	if (!restoring && errno == ENOENT) {
+		if (!unplug) {
+			f = fopen(online, "r");
+			if (!f) goto done;
+			int out = fgets(text, sizeof text, f) && (!strcmp(text, "0\n") || !strcmp(text, "0"));
+			fclose(f);
+			if (!out) goto done;
+		}
+		fd = open(flag, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	}
 	if (fd < 0) {
 		if (errno != ENOENT) result = -1;
 		goto done;
@@ -79,25 +87,27 @@ static int charge_restore(const char *flag, const char *lock, const char *status
 	f = fdopen(fd, "r");
 	if (!f) { close(fd); result = -1; goto done; }
 	int valid = fscanf(f, "%d %llu", &limit, &since) == 2 &&
-	            (limit == 80 || limit == 85 || limit == 90);
+	            (limit == 80 || limit == 85 || limit == 90 ||
+	             (restoring && limit == 100 && since == 0));
 	fclose(f);
 	/* A queued disconnect from before this Y cannot cancel it. */
-	if (!valid || (unplug && unplug <= since)) goto done;
+	if (!valid || (!restoring && unplug && unplug <= since)) goto done;
 	if (snprintf(path, sizeof path, "%.*s/charge_control_end_threshold",
 	             (int)(slash - status), status) >= (int)sizeof path) {
 		result = -1;
 		goto done;
 	}
-	/* Retire the flag even on an I/O error: the returning launcher must
-	 * never reapply 100% for a connection that ended. */
-	if (unlink(flag) < 0) {
-		if (errno != ENOENT) result = -1;  /* the launcher may have seen it too */
+	/* End Y immediately, but retain the saved percentage until the
+	 * driver accepts it. The lock serializes this with the launcher. */
+	if (!restoring && rename(flag, pending) != 0) {
+		result = -1;
 		goto done;
 	}
 	fd = open(path, O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
 	int n = snprintf(text, sizeof text, "%d\n", limit);
 	result = fd >= 0 && write(fd, text, n) == n ? 1 : -1;
 	if (fd >= 0) close(fd);
+	if (result == 1 && unlink(pending) != 0) result = -1;
 done:
 	close(guard);
 	return result;

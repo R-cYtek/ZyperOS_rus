@@ -16,6 +16,11 @@ import time
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # python3 -I leaves it out
+import scratch  # noqa: E402
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 DROP = ROOT / "res/portmaster/pm-drop.py"
 fails = 0

@@ -344,7 +344,7 @@ static void tile_boost(int theme, float scale, int units, int kind, int max, int
 	snprintf(what, sizeof what, "%s: a thin mark at the top (%d), before the cells", name, tick);
 	ck(tick == p, what);
 	if (ok) {
-		int x = a.x0[max + 1], cell = (w - x + sg) / ncells - sg, good = cell >= 3 * p, k;
+		int x = a.x0[max + 1], cell = (w - x + sg) / ncells - sg, good = cell >= (units > 600 ? 3 * p : 3), k;
 
 		for (k = 0; k < ncells; k++, x += cell + sg) {
 			const uint32_t in = px[mid * w + x + cell / 2], edge = px[mid * w + x];
@@ -355,6 +355,14 @@ static void tile_boost(int theme, float scale, int units, int kind, int max, int
 				if (!is_rgb(edge, *ink) && (edge >> 24) != OSDBAR_THIN) good = 0;
 				if ((edge >> 24) != (k < filled ? 255u : OSDBAR_THIN)) good = 0;
 				if (k < filled ? !is_rgb(in, th->warning) : in != 0) good = 0;
+				/* the warning, not its frame, is what a cell shows: half of it and
+				 * more, on the row's half too (Game Volume beside it) */
+				if (k < filled) {
+					int red = 0, c;
+
+					for (c = 0; c < cell; c++) red += is_rgb(px[mid * w + x + c], th->warning);
+					if (red * 2 < cell) good = 0;
+				}
 			} else if (is_rgb(in, th->warning) != (k < filled) || !(in >> 24)) good = 0;
 		}
 		snprintf(what, sizeof what, "%s: %d cells of %d, %d full, the last at the end (%d left of %d)", name, ncells, cell,
@@ -369,11 +377,14 @@ static void tile_boost(int theme, float scale, int units, int kind, int max, int
 }
 
 /* The levels' pictures at the four screens' scales: the volume's six cells,
- * its four on a handheld with fewer, the brightness's three */
+ * its four on a handheld with fewer, the brightness's three; on a whole row
+ * and on the half of one that Volume has while a song plays over a game */
 static void tile_boosts(int theme)
 {
 	static const struct { float scale; int units; } at[] = {
 		{ 1.0f, 830 }, { 0.625f, 830 }, { 0.703125f, 830 }, { 0.9375f, 1430 },
+		/* half a row */
+		{ 1.0f, 370 }, { 0.625f, 370 }, { 0.703125f, 370 }, { 0.9375f, 670 },
 	};
 	size_t i;
 	int lit, n;

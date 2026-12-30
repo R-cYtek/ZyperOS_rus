@@ -40,6 +40,7 @@ the boot loader and the closed parts.
 | gcc-final (32-bit) | 15.2.0 | GPL-3.0-with-GCC-exception | https://ftpmirror.gnu.org/gcc/gcc-15.2.0 |
 | glibc | 2.42-67-g4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc | GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library) | https://sourceware.org/git/glibc.git |
 | glibc (32-bit) | 2.42-67-g4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc | GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library) | https://sourceware.org/git/glibc.git |
+| gmp | 6.3.0 | LGPL-3.0+ or GPL-2.0+ | https://ftpmirror.gnu.org/gmp |
 | grep | 3.12 | GPL-3.0+ | https://ftpmirror.gnu.org/grep |
 | harfbuzz | 12.3.2 | MIT, ISC (ucdn library) | https://github.com/harfbuzz/harfbuzz/releases/download/12.3.2 |
 | hostapd | 2.11 | BSD-3-Clause | http://w1.fi/releases |
@@ -49,6 +50,7 @@ the boot loader and the closed parts.
 | jimtcl | 0.83 | BSD-2-Clause | https://github.com/msteveb/jimtcl/archive/0.83 |
 | jpeg-turbo | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
 | jpeg-turbo (32-bit) | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
+| jq | 1.8.1 | MIT (code), ICU (decNumber), CC-BY-3.0 (documentation), BSD-2-Clause (strptime) | https://github.com/jqlang/jq/releases/download/jq-1.8.1 |
 | libass | 0.17.4 | ISC | https://github.com/libass/libass/releases/download/0.17.4 |
 | libbsd | 0.12.2 | BSD-2-Clause, BSD-3-Clause, BSD-5-Clause, MIT, ISC, Beerware | https://libbsd.freedesktop.org/releases |
 | libcap | 2.78 | GPL-2.0 or BSD-3-Clause | https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2 |
@@ -143,6 +145,7 @@ the boot loader and the closed parts.
 | vulkan-headers | 1.4.317 | Apache-2.0, MIT | https://github.com/KhronosGroup/Vulkan-Headers/archive/v1.4.317 |
 | webp | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
 | webp (32-bit) | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
+| wget | 1.25.0 | GPL-3.0+ | https://ftpmirror.gnu.org/wget |
 | wildmidi | 0.5.2 | LGPL-3.0+ | https://github.com/Mindwerks/wildmidi/releases/download/wildmidi-0.5.2 |
 | wireless-regdb | 2026.05.30 | ISC | https://cdn.kernel.org/pub/software/network/wireless-regdb |
 | wpa_supplicant | 2.11 | BSD-3-Clause | http://w1.fi/releases |

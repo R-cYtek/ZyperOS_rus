@@ -178,9 +178,12 @@ mfn() { awk -v f="$1" 'index($0, f) == 1 && !/;[[:space:]]*$/ { on = 1 } on { pr
 mfn 'bool charge_limit_offered(void)' | grep -q 'return !plat_profile()->no_charge_limit && plat_charge_limit_supported();' &&
 	ok "charge_limit_offered takes the profile's fact and the driver's file" ||
 	bad "main.c's charge_limit_offered does not read no_charge_limit and plat_charge_limit_supported"
-mfn 'static int charge_limit_load(void)' | grep -q 'if (!charge_limit_offered()) return 0;' &&
-	ok "a limit saved where none is offered loads as Off" ||
-	bad "charge_limit_load does not return 0 where no limit is offered"
+mfn 'static int charge_limit_load(void)' | grep -q 'if (plat_profile()->no_charge_limit) return 0;' &&
+	ok "a saved limit loads as Off on a board with an uncontrolled charger" ||
+	bad "charge_limit_load does not exclude a board with an uncontrolled charger"
+mfn 'int charge_limit_now(void)' | grep -q 'if (!charge_limit_offered()) return 0;' &&
+	ok "no effective limit without the driver, even with a saved preference" ||
+	bad "charge_limit_now does not return 0 when the driver is unavailable"
 mfn 'void charge_limit_apply(void)' | grep -q 'if (charge_limit_offered()) plat_charge_limit_set' &&
 	ok "charge_limit_apply sets the driver's limit only where it is offered" ||
 	bad "charge_limit_apply does not go through charge_limit_offered"

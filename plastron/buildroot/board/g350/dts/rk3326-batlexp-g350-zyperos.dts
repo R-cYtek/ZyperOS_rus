@@ -41,6 +41,14 @@
 };
 
 /*
+ * A battery level that the battery's voltage rules out is set right, as on
+ * the R36S (rk3326-gameconsole-r36s-zyperos.dts).
+ */
+&rk817_charger {
+	zyperos,level-ruled-out;
+};
+
+/*
  * Headphone jack detection: gpio2 PC6, active high as in ROCKNIX's
  * rk3326-gameconsole-r3xs.dtsi (inherited unchanged). Proven on real
  * BatleXP G350 hardware (2026-12-07): gpio2-22 has input pull-down and

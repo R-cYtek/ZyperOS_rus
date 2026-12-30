@@ -14,6 +14,14 @@
 
 #define HW_INPUTS 10
 
+/* The start's marks, whole (/tmp/boot-times). The most of them are U-Boot's
+ * own times on the TrimUI handhelds: 60 records at most
+ * (CONFIG_BOOTSTAGE_RECORD_COUNT), each a line of 50 at most, as the start
+ * script cuts a name at 31 (init.d/brick, bootstage): 3000. The start's other
+ * lines, about twenty, are under 1000 together. `make check-loadertime` fills
+ * it so and looks for the last line. */
+#define HW_BOOT_TIMES 4096
+
 typedef struct {
 	char panel[96];          /* which panel the kernel found, "" when it doesn't say */
 	char inputs[HW_INPUTS][64];
@@ -45,8 +53,12 @@ typedef struct {
 	char pmic_regs[6144];
 	char led_facts[2048];
 #endif
-	char boot_times[1024];   /* the start's own marks, a line each */
+	char boot_times[HW_BOOT_TIMES];   /* the start's own marks, a line each */
 } hw_facts;
+
+/* The room a report needs: the start's marks, each line of them two more for
+ * its place under "Boot times:", and the facts before them */
+#define HWREPORT_ROOM (HW_BOOT_TIMES + 3072 + HWREPORT_KIT_ROOM)
 
 /* Room a test kit's report needs past a release's (src/xfer_screen.c's
  * buffers): its PMIC registers, eight a line, and its lights' facts */

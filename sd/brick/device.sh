@@ -179,3 +179,13 @@ device_resident() {
 device_radios() {
 	{ [ "$WIFI" = 1 ] || [ "$BLUETOOTH" = 1 ]; } && radios_after_splash
 }
+
+# Once the home has stood for ten seconds with no game running, or as a
+# launcher ends that drew no home (launch.sh, late_no_home): the closed files
+# read whole, which the start leaves out (plastron's init.d/brick, closed_read:
+# a bad one stops ZyperOS and says so, as at the start, once the launcher
+# answers that nothing runs). At the lowest priority, and with nothing of the
+# card held open, the log neither: USB Drive may want the card meanwhile.
+device_late() {
+	nice -n 19 /etc/init.d/brick closed < /dev/null > /dev/null 2>&1
+}

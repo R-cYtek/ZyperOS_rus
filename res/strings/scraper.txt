@@ -30,27 +30,6 @@ vi = Đã đủ
 ko = 완료
 ru = Полностью
 
-[scraper.missing_n]
-note = MENU > Scraper's value: how many games have no box art; also one fact of the run's count ("37 found · 2 missing · 61 already").
-en.one = %d missing
-en.other = %d missing
-zh-Hans = 缺少 %d
-es.one = falta %d
-es.other = faltan %d
-pt-BR.one = %d faltando
-pt-BR.other = %d faltando
-fr.one = %d manquante
-fr.other = %d manquantes
-de.one = %d fehlt
-de.other = %d fehlen
-ja = %d 件不足
-it.one = %d mancante
-it.other = %d mancanti
-vi = Thiếu %d
-ko = 없는 항목 %d개
-ru.one = Не хватает: %d
-ru.other = Не хватает: %d
-
 [scraper.on]
 note = The Videos row of the Scraper page's Settings: on (they play on the shelf), then the room the snaps take ("on · 1.2 GB"). A value, begun with a capital.
 en = On

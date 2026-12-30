@@ -58,6 +58,7 @@ A or B another job, and its legend says the system's own word beside X
 | `zy_details_word` | The word by X, "Details", as the system says it in the player's language: what an app's legend has beside X, so every app says the same word and none translates it. |
 | `zy_details_menu`'s `values` | A value at the right end of a row of the app's own, as Favorite has its On or Off ("Bookmark", "On"): an array beside `rows`, NULL for a menu with none, so a plain menu stays one line. A row's words have the room its value leaves; too long for it they are set smaller, then slide under the cursor and are cut on the other rows. |
 | `zy_details_menu`'s `note` | One thing said under the rows, for what a row cannot say: why a row the player looks for is not there ("ZyperOS keeps this folder."). Under a rule, in meta, wrapped to as many lines as it needs and never cut; no row, and no cursor on it. A note with no row is no menu and is not shown. |
+| `zy_sheet_draw`, `zy_sheet_row_box` | The bottom sheet, for what the thing on the screen is set to, with that thing still in sight: a panel risen from the screen's foot over the app's own page, with a title, up to three lines, and rows with their values. Six rows are in sight; where there are more, a small triangle and a bar at the panel's side say so. It is a drawing and no loop: the app draws its page and then the sheet, and moves the cursor itself, so a row that changes the page shows at once what it changed. `zy_sheet_row_box` gives a row's place, for a value that is no word (Books' scale of text sizes). |
 | More rows than the panel holds | Eight rows with a heading are more than a screen has room for under the header's place. The panel then shows a window of whole rows (six, fewer over a note) and the list goes round in it as the system's long menus do: a seam after the last row, the rows giving a row as the window moves, a small triangle over and under the window. A held direction stops at the list's end. |
 
 ### The examples
@@ -254,6 +255,7 @@ says what it has through the environment. `libzyper` reads it; an app asks
 | `ZY_ACCENT` | The player's accent: `lime`, `green`, `teal`, `blue`, `purple`, `pink`, `red`, `orange`, `yellow` or `silver`. Not set: `lime`. |
 | `ZY_LANG` | The player's language as the system names it: `en`, `zh-Hans`, `es`, `pt-BR`, `fr`, `de`, `ja`, `it`, `vi`, `ko`. Not set: `en`. |
 | `ZY_CLOCK` | How the player writes the time: `12` or `24`. Not set: `24`. |
+| `TZ` | The player's time zone, `America/Sao_Paulo`: the C library's own variable, so `localtime_r` is the player's time with nothing asked for. Not set: UTC on a handheld. |
 | `ZY_SOUNDS` | The folder of the player's voice of the system's sounds, one WAV a sound (`move.wav`, `accept.wav`, `back.wav`, `deny.wav`, `edge.wav`, `reward.wav`). Not set: no sounds. |
 | `ZY_SOUND_LEVEL` | How loud they are, 0 to 100. Not set, or 0: no sounds. |
 | `ZY_RUMBLE_LEVEL` | The player's level for the motor as the app started, 0 to 100 percent of what an app asks: what an app may show. On a handheld the system reads the level itself at each run. Not set: 100. |

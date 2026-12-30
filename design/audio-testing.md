@@ -4,24 +4,17 @@
 Bluetooth. [Board #14](https://zyperos.com/board/14) covers fast-forward sound.
 Fast forward works independently of the shared output.
 
-## What to check after an upgrade
+## How the two are set
 
-Open **MENU > Sound** at Home, in a console list and in a game. Change
-**Music in Games** in one menu and check the other two. Existing playlists, settings and
-resume positions should still work.
+A game is silent under a song until **Game Volume** is turned up. The setting
+is in Quick Settings alone, over a game with a song playing, beside Volume:
+0 (**Off**) is the music by itself, 20 the game as loud as without music. With
+the song paused or over, the game is at its full level whatever the setting
+says. **VOL+** and **VOL-** move the output, for both.
 
-| Mode | While a game is open | Volume controls |
-|---|---|---|
-| Off | Pause MP4 during play. Resume on exit only if the song was playing. | Game Volume |
-| Music Only | Silence the game while MP4 plays. Bring game sound back when MP4 pauses. | Music Volume |
-| Mix | Play both sources. Fast forward changes only the game. | Game Volume and Music Volume |
-
-Set different levels in Mix, switch through all three modes, then return
-to Mix. Both levels should be unchanged. **VOL+** and **VOL−** adjust
-the output for both sources. Listen for a change on a Bluetooth headset
-that supports absolute volume and one that does not. On USB Bluetooth,
-ZyperOS uses BlueALSA software volume when the headset lacks native
-volume control. A moving volume bar alone cannot verify playback.
+Listen for a change on a Bluetooth headset that supports absolute volume and
+on one that does not. On USB Bluetooth, ZyperOS uses BlueALSA's software volume
+where the headset has no volume of its own. A bar that moves proves no sound.
 
 ## Try fast forward
 
@@ -41,10 +34,17 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy make -C diatom check-fastforward
 make check-hotkeys check-audioout check-pcmmix
 ~~~
 
-On Linux, check-pcmmix runs the actual worker with a simulated output.
-It checks simultaneous stereo inputs, cursor wrap, full rings, a player seek, mute,
-peaks, one output across source changes, a headset reconnect under the
-same name and an open failure affecting both producers.
+On Linux, check-pcmmix runs the actual worker with a simulated output:
+simultaneous stereo inputs, cursor wrap, full rings, a player's seek, mute,
+peaks, one output across source changes and a headset that reconnects under
+the same name. Then the worker's life: ended in the middle of a game it is
+started again and the game is heard; a port starts when none lives; a new
+launcher takes over the one that runs. An output that fails is tried again at
+the next event (a route, a device that comes, a source that starts, a wake)
+and at no other time. With nothing to play it is closed. Its priority is the
+one Diatom's own sound has. `MIX_SAY=1` prints the boost's levels: a song or a
+game alone is what it was before the mix, sample for sample, and both at once
+have one boost and one limiter over their sum.
 
 ## Try simultaneous music and game sound
 
@@ -52,34 +52,28 @@ Install a complete payload. The packaging script checks the launcher,
 Diatom and mp4d for the same shared audio protocol and includes
 `ZyperOS/mix-v1` when all three support it. The launcher script exports a
 session name to the matching programs. A legacy payload without that
-file keeps the individual outputs and hides the extra controls. The old
-userdata pilot file has no effect.
+file keeps the individual outputs and has no Game Volume.
 
-1. In **MENU > Sound**, leave **Music in Games** on **Music Only**.
-   Start MP4 and launch a game. Pause MP4 and listen for the game.
-2. Choose **Mix**, set **Game Volume** to 70% and **Music Volume** to 30%,
-   and launch the same game. Verify both sources and restart the handheld
-   to check that all three settings persist.
-3. With a game paused, press SELECT then A to open MP4. Seek inside the track,
-   resume the game and change speed. Only the game should change pitch.
-   Repeat with **Rewind and Speed > Sound** set to **Off**.
-4. With a song playing, choose **Off** at Home. The song should continue
-   until you launch a game. Only **Game Volume** should appear. Check the
-   song stays paused through the game and its menu, then resumes at the
-   same position on exit. Repeat with a song you paused before launch.
-   It should stay paused on exit.
-5. Switch from **Mix** to **Off** while a game is open, then back to
-   **Mix**. Check the music pauses and resumes, both levels are unchanged,
-   and the headset stays connected. Repeat after restarting with **Off** saved.
+1. Start a song and launch a game. The game is silent. In its menu press
+   SELECT: Volume and Game Volume share a row, and Game Volume is Off.
+2. Turn Game Volume up to the middle and resume. Both are heard. Restart the
+   handheld: the setting is kept.
+3. Step the speed. Only the game changes pitch. Repeat with **Rewind and
+   Speed > Sound** on **Off**.
+4. Pause the song with Y in Quick Settings. The row is Volume's alone at once,
+   and the game is at its full level. Play it again, and the row is split.
+5. Hold VOL+ past the top. The boost moves both sources, and nothing breaks up.
+   Do the same with the song alone, the game alone and a headset.
 
 The launcher binds a listener after the first draw on the home path or
 alongside a direct launch. The worker opens the selected PCM on demand.
 The game, player, menu music, UI and video previews each feed a separate
 48 kHz stereo ring.
 The worker sums corresponding channels, limits peaks and ramps in on the
-new device. EQ stays in the existing source paths. A failed output stops
-the mix for that route. Check the log for `mix:` errors. A producer must
-never open the speaker on its own after a failed headset connection.
+new device. The equalizer stays with each source; the boost and its limiter
+are the worker's, once, over the sum. A failed output rests until the next
+event. Check the log for `mix:` lines. A headset that is gone never moves the
+sound to the speaker by itself: the route does.
 
 ## Handheld release checks
 

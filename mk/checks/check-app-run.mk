@@ -79,7 +79,10 @@ CHECKS += check-app-run
 #| as the in-game menu over an app starts no UI sounds, and over a port does. An app's group of
 #| processes: its `cgroup.kill` written beside the signals where the kernel has that file, at
 #| the kill after a TERM and after every end; nothing made or written under `/sys/fs/cgroup`
-#| where it has none; and no group named by a port's start or end
+#| where it has none; and no group named by a port's start or end. What the panel shows between two
+#| programs (`src/kernelfb.h`), on a file for the frame buffer: the loading screen around the folder
+#| picker, the shelf from the app's end or refused start until the launcher draws, black at POWER, and
+#| nothing written where the handheld has no DRM splash
 
 check-app-run: native
 	@python3 tools/app-run-check.py

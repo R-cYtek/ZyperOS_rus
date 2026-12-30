@@ -45,6 +45,7 @@
  * tree's, not pressed under ZyperOS yet. docs/devices/rg35xxsp.md, "For a tester
  * with an RG35XX SP", says how. */
 #include "portpad.h"
+#include "startmarks.h"
 #include "rg35xxsp_levels.h"
 #include "rg35xxsp_usb.h"
 /* The board's cable facts and this device's plat_cable_link, in their own
@@ -350,6 +351,7 @@ static void take_from_splash(void)
 			if (hz)
 				fprintf(stderr, "start: first frame %.3f s after the chip's counter began, %.3f s "
 				        "after the kernel's\n", (double)ticks / (double)hz, now.tv_sec + now.tv_nsec / 1e9);
+			startmarks_write("/tmp/boot-times", ticks, hz, now.tv_sec + now.tv_nsec / 1e9);
 		}
 #endif
 	}
@@ -430,9 +432,7 @@ static void show_under(void)
 
 	SDL_SetRenderDrawColor(ren, under.bg.r, under.bg.g, under.bg.b, 255);
 	SDL_RenderClear(ren);
-	if (under.tex)
-		SDL_RenderCopyExF(ren, under.tex, under.src.w > 0 ? &under.src : NULL, &r, panel_turn,
-		                  NULL, SDL_FLIP_NONE);
+	if (under.tex) plat_copy_turned(ren, under.tex, under.src.w > 0 ? &under.src : NULL, r, panel_turn);
 }
 
 /* screen_tex at dest, the canvas scaled to it (pic) and turned onto the panel,
@@ -1639,13 +1639,15 @@ static int mixer_fd = -1;
 static int cur_vol = -1, cur_bright = -1;
 static int jack_was = -1;
 
-static void write_file(const char *path, const char *text)
+static bool write_file(const char *path, const char *text)
 {
 	int fd = open(path, O_WRONLY | O_CLOEXEC);
+	size_t n = strlen(text);
 
-	if (fd < 0) return;
-	if (write(fd, text, strlen(text)) < 0) { /* best effort */ }
+	if (fd < 0) return false;
+	bool ok = write(fd, text, n) == (ssize_t)n;
 	close(fd);
+	return ok;
 }
 
 static int read_int(const char *path)
@@ -2178,6 +2180,7 @@ void plat_audio_jack_poll(void)
 }
 
 bool plat_headphones_present(void) { return jack_present() != 0; }
+bool plat_headphones_unread(void) { return jack_state() < 0; }
 
 /* The H616 codec is card 0, so a card 1 that has a USB id is a USB-C DAC: the
  * port follows its ID pin and can be a host, and the kernel's USB audio driver
@@ -2991,30 +2994,33 @@ bool plat_charge_limit_supported(void)
 	return access(CHARGE_LIMIT, W_OK) == 0 || access("/tmp/zyperos_fake_charge", F_OK) == 0;
 }
 
-void plat_charge_limit_set(int pct)
+bool plat_charge_limit_set(int pct)
 {
 	char v[8];
 
 	if (pct < 50 || pct > 100) pct = 100;
 	snprintf(v, sizeof v, "%d\n", pct);
 	if (access(CHARGE_LIMIT, W_OK) == 0) {
-		write_file(CHARGE_LIMIT, v);
+		if (!write_file(CHARGE_LIMIT, v)) return false;
 		/* After the end: the driver checks the start against it, and
 		 * writing the end moves the start too. 100 is no limit, with no
 		 * start to keep. */
 		if (pct < 100) {
 			snprintf(v, sizeof v, "%d\n", pct - CHARGE_LIMIT_GAP);
-			write_file(CHARGE_START, v);
+			if (!write_file(CHARGE_START, v))
+				fprintf(stderr, "charge limit: could not set the start threshold\n");
 		}
+		return true;
 	} else if (access("/tmp/zyperos_fake_charge", F_OK) == 0) {
 		/* write_file is for sysfs, which has the file already */
 		FILE *f = fopen(CHARGE_LIMIT_FAKE, "w");
 
 		if (f) {
-			fputs(v, f);
-			fclose(f);
+			bool ok = fputs(v, f) >= 0;
+			return fclose(f) == 0 && ok;
 		}
 	}
+	return false;
 }
 
 /* ---- battery ---- */

@@ -715,10 +715,15 @@ charge-full-check:
 # RK817_EXT_FULL_ limits, rk817_external_full_known), the battery's status
 # on one out of the wear6-external-status patch (rk817_external_status and
 # RK817_EXT_OVER_UA, with the launcher's CH_MA_OVER beside it), a charge while
-# off out of the wear6-off-charge patch (rk817_charged_while_off), and the OCV
-# table, the internal resistance and
+# off out of the wear6-off-charge patch (rk817_charged_while_off), a level the
+# voltage rules out of the wear7-ruled-out patch (rk817_most_uv,
+# rk817_ruled_out_due, rk817_follow_due and the RK817_RULED_OUT_ limits), the
+# driver's own update with the marks it keeps, put together from all nine
+# (rk817_empty_cal and the rest, scripts/rk817-text.py), and the OCV table, the internal resistance and
 # the charge's end current out of its device tree, with the R36S's and the
-# clones' battery values out of theirs. No Docker, no kernel, no device.
+# clones' battery values out of theirs, every RK3326 tree's table and
+# resistance (one that names no resistance has the R36S's), and which trees ask
+# for the last rule (zyperos,level-ruled-out). No Docker, no kernel, no device.
 # Into out/.
 START_SOC_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-start-soc.patch
 START_SOC_DTS := buildroot/board/px2/dts/rk3326s-gkd-pixel2.dts
@@ -743,11 +748,20 @@ STATUS_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear6-external-sta
 # and a charge while off after such a full charge (rk817_charged_while_off),
 # which needs all seven before it
 OFF_CHARGE_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear6-off-charge.patch
+# and a level the voltage rules out (rk817_ruled_out_due), which needs all
+# eight before it
+RULED_OUT_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear7-ruled-out.patch
 # with the R36S's battery (its design maximum, resistance and the voltage its
 # own OCV table calls 100%) and the clones' design maximum, out of their trees
 R36S_BATTERY_DTSI := buildroot/board/r36s/dts/rk3326-gameconsole-r3xs.dtsi
 R36S_CLONE_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-eeclone.dts
-SOC_PATCH_ORDER := $(notdir $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH) $(STATUS_PATCH) $(OFF_CHARGE_PATCH))
+# with the trees each board's image boots, and every tree with a battery in it
+R36S_ZYPEROS_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-r36s-zyperos.dts
+CLONE_ZYPEROS_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-r36s-clone-zyperos.dts
+G350_ZYPEROS_DTS := buildroot/board/g350/dts/rk3326-batlexp-g350-zyperos.dts
+RK3326_TREES := $(sort $(wildcard $(foreach b,px2 g350 r36s,$(addprefix buildroot/board/$(b)/,dts/*.dts dts/*.dtsi overlays/*.dts))))
+SOC_PATCHES := $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH) $(STATUS_PATCH) $(OFF_CHARGE_PATCH) $(RULED_OUT_PATCH)
+SOC_PATCH_ORDER := $(notdir $(SOC_PATCHES))
 start-soc-check:
 	@[ "$$(printf '%s\n' $(SOC_PATCH_ORDER) | LC_ALL=C sort | tr '\n' ' ')" = "$(SOC_PATCH_ORDER) " ] || \
 		{ echo "start-soc-check: the battery's patches must sort in this order, each after what it" \
@@ -773,6 +787,10 @@ start-soc-check:
 			$(ZYPEROS_SRC)/src/charging.h && \
 		  sed -n 's/^+\(#define RK817_OFF_CHARGE_SOC[[:space:]]\)/\1/p' $(OFF_CHARGE_PATCH) && \
 		  sed -n '/^+static bool rk817_charged_while_off(/,/^+}/s/^+//p' $(OFF_CHARGE_PATCH) && \
+		  sed -n 's/^+\(#define RK817_RULED_OUT_[A-Z_]*[[:space:]]\)/\1/p' $(RULED_OUT_PATCH) && \
+		  for f in 'int rk817_most_uv' 'bool rk817_ruled_out_due' 'bool rk817_follow_due'; do \
+			sed -n "/^+static $$f(/,/^+}/s/^+//p" $(RULED_OUT_PATCH); \
+		  done && \
 		  sed -n 's/^#define BATT_EMPTY_PCT[[:space:]]/#define ZYPEROS_BATT_EMPTY_PCT /p' \
 			$(ZYPEROS_SRC)/src/status.h; \
 		} > $(START_SOC_OUT)/rule.c && \
@@ -791,8 +809,24 @@ start-soc-check:
 		  echo 'static const int R36S_OCV[][2] = {' && \
 		  sed -n '/ocv-capacity-table-0/,/;/p' $(R36S_BATTERY_DTSI) | grep -o '<[0-9]* [0-9]*>' | \
 			sed 's/<\([0-9]*\) \([0-9]*\)>/	{ \1, \2 },/' && \
-		  echo '};'; \
+		  echo '};' && \
+		  echo '#define TREE_OCV 21' && \
+		  echo 'static const struct tree { const char *name; int r_uohm, ocv[TREE_OCV][2]; } TREES[] = {' && \
+		  for f in $(RK3326_TREES); do \
+			grep -q 'ocv-capacity-table-0 *=' $$f || continue; \
+			n=$${f##*/}; r=$$(sed -n 's/.*factory-internal-resistance-micro-ohms = <\([0-9]*\)>;.*/\1/p' $$f); \
+			echo "	{ \"$${n%.*}\", $${r:-R36S_R_UOHM}, {"; \
+			sed -n '/ocv-capacity-table-0/,/;/p' $$f | grep -o '<[0-9]* [0-9]*>' | \
+				sed 's/<\([0-9]*\) \([0-9]*\)>/	{ \1, \2 },/'; \
+			echo '	} },'; \
+		  done && \
+		  echo '};' && \
+		  echo '#define N_TREES ((int)(sizeof(TREES) / sizeof(TREES[0])))' && \
+		  for f in PX2_ASKS=$(START_SOC_DTS) R36S_ASKS=$(R36S_ZYPEROS_DTS) CLONE_ASKS=$(CLONE_ZYPEROS_DTS) G350_ASKS=$(G350_ZYPEROS_DTS); do \
+			echo "#define $${f%%=*} $$(grep -c '^[[:space:]]*zyperos,level-ruled-out;' $${f#*=})"; \
+		  done; \
 		} > $(START_SOC_OUT)/battery.h && \
+		python3 scripts/rk817-text.py $(SOC_PATCHES) > $(START_SOC_OUT)/driver.c && \
 		cc -std=c11 -Wall -Wextra -Werror -O1 -I$(START_SOC_OUT) -o $(START_SOC_OUT)/check \
 			buildroot/board/px2/start-soc-check.c && \
 		$(START_SOC_OUT)/check

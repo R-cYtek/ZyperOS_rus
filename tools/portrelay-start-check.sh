@@ -20,7 +20,7 @@ trap on_exit EXIT
 fails=0
 fail() { echo "  FAIL $*"; fails=$((fails + 1)); }
 at() { grep -n "$1" "$L" | head -n 1 | cut -d: -f1; }
-from=$(at '^	local stem= resume=$'); to=$(at 'export ZYPEROS_RELAY=1$')
+from=$(at '^	local stem= resume= taken= back=$'); to=$(at 'export ZYPEROS_RELAY=1$')
 [ -n "$from" ] && [ -n "$to" ] && [ "$from" -lt "$to" ] || { echo "  FAIL run_port asks for no relay"; exit 1; }
 for use in 'if bt_port_sound "\$7"' 'if port_chain "\$into"'; do
 	n=$(at "$use")
@@ -36,7 +36,7 @@ ask() { # WHAT WANT ARGS...: the hand-over and the helper as they are now
 	said=$(W=$W sh -eu "$W/f.sh" "$@")
 	[ "$said" = "$want" ] && echo "  ok: $what: $said" || fail "$what: \"$said\", not \"$want\""
 }
-hand() { printf '%s\n\n' "$W/states/Port" > "$W/hand"; }
+hand() { printf '%s\n\n\n\n\n' "$W/states/Port" > "$W/hand"; }
 hand; ask "a hand-over, and an image with no helper" none /card/Port.sh ""
 printf '#!/bin/sh\n' > "$W/helper"; chmod 755 "$W/helper"
 ask "a port with no save states" none /card/Port.sh ""

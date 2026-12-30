@@ -4,7 +4,9 @@
  * my Pixel 2's exFAT card an entry is about 40 us (src/library.c, dir_read);
  * a cheap card with thousands of games copied on is far slower, and a start
  * then reads it again for many seconds. Nothing else is touched: a read
- * outside the root, a file's open and read, are the system's own.
+ * outside the root, a file's open and read, are the system's own. A folder
+ * opened by its descriptor, as every one of a second card is (src/card2io.c),
+ * is found by the path the system has for it.
  *
  * And a card that answers a removal late (tools/startwrites-walk.py): with
  * SLOWCARD_HOLD naming a file, the removal of a file whose name is in
@@ -20,6 +22,8 @@
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <dlfcn.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -39,6 +43,30 @@ static bool under_root(const char *path)
 	size_t n = root ? strlen(root) : 0;
 
 	return n && path && !strncmp(path, root, n) && (path[n] == '/' || !path[n]);
+}
+
+/* The folder open at `fd` is under the root, by its path with no link in it */
+static bool fd_under_root(int fd)
+{
+	const char *root = getenv("SLOWCARD_ROOT");
+	char path[PATH_MAX], whole[PATH_MAX];
+	size_t n;
+
+	if (!root || !realpath(root, whole)) return false;
+#ifdef __APPLE__
+	if (fcntl(fd, F_GETPATH, path)) return false;
+#else
+	{
+		char link[64];
+		ssize_t got;
+
+		snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+		if ((got = readlink(link, path, sizeof path - 1)) < 0) return false;
+		path[got] = '\0';
+	}
+#endif
+	n = strlen(whole);
+	return !strncmp(path, whole, n) && (path[n] == '/' || !path[n]);
 }
 
 static void note(DIR *d, bool slow)
@@ -99,6 +127,15 @@ static DIR *slow_opendir(const char *path)
 	return d;
 }
 
+static DIR *slow_fdopendir(int fd)
+{
+	const bool slow = fd_under_root(fd);
+	DIR *d = fdopendir(fd);
+
+	if (d && slow) note(d, true);
+	return d;
+}
+
 static struct dirent *slow_readdir(DIR *d)
 {
 	struct dirent *e = readdir(d);
@@ -129,6 +166,7 @@ static int slow_unlink(const char *path)
 	__attribute__((used)) static const struct { const void *a, *b; } interpose_##theirs \
 	__attribute__((section("__DATA,__interpose"))) = { (const void *)(mine), (const void *)(theirs) }
 INTERPOSE(slow_opendir, opendir);
+INTERPOSE(slow_fdopendir, fdopendir);
 INTERPOSE(slow_readdir, readdir);
 INTERPOSE(slow_closedir, closedir);
 INTERPOSE(slow_remove, remove);
@@ -146,6 +184,16 @@ DIR *opendir(const char *path)
 	DIR *d = real ? real(path) : NULL;
 
 	if (d && under_root(path)) note(d, true);
+	return d;
+}
+
+DIR *fdopendir(int fd)
+{
+	DIR *(*real)(int) = (DIR *(*)(int))next("fdopendir");
+	const bool slow = fd_under_root(fd);
+	DIR *d = real ? real(fd) : NULL;
+
+	if (d && slow) note(d, true);
 	return d;
 }
 

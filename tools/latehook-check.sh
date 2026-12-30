@@ -2,10 +2,15 @@
 # The card script's half of the device's late work (sd/zyperos/launch.sh): its own lines, taken from the script,
 # with a stand-in device_late and stand-ins for the launcher (its word on the FIFO, its home's mark).
 # device_late runs once a boot: on the launcher's word, or when a launcher ends with no home drawn; never twice.
+if [ "${1-}" != --scratch-child ]; then
+    exec python3 "$(dirname "$0")/scratch.py" --shell "$0" "$@"
+fi
+shift
 set -u
 cd "$(dirname "$0")/.."
 T=$(mktemp -d "${TMPDIR:-/tmp}/latehook.XXXXXX") || exit 1
-trap 'rm -rf "$T"' EXIT
+trap 'rm -rf "$T" || exit 1' EXIT
+trap 'exit 1' HUP INT TERM
 fails=0
 ck() { if [ "$1" = "$2" ]; then :; else echo "  FAIL $3 (got '$1', want '$2')"; fails=$((fails + 1)); fi; }
 # launch.sh's own lines: from LATE= to the last function's end, the FIFO's place given by each case
@@ -93,6 +98,15 @@ ck "$(ran "$D")" 1 "6: and the next launcher's word runs it, once"
 # 7. The job is gone and the FIFO is left (USB Drive stops this script's jobs): the word waits for nobody
 boot "$T/7"; mkfifo "$LATE"
 quick late_no_home; ck $? 0 "7: the script's word to a FIFO nobody reads does not wait"
+
+# 8. The device's work found that ZyperOS cannot go on, and asks on LATE.stop whether it may be stopped
+# (plastron's init.d/brick): a launcher that ends with no home drawn answers for it, each time it is asked
+boot "$T/8"; mkfifo "$LATE.stop"
+quick late_no_home; ck $? 0 "8: with nobody reading yet the answer does not wait"
+( read -r _ < "$LATE.stop"; echo stopped >> "$D/ran" ) &
+sleep 0.5; quick late_no_home; settle "$D" 1
+ck "$(ran "$D")" 1 "8: no home drawn: the launcher's end is the answer"
+ck "$(grep -c 'ZyperOS may be stopped' "$LOG")" 2 "8: and the log says so"
 wait 2> /dev/null
 if [ $fails -gt 0 ]; then echo "FAIL: $fails of the device's late hook in launch.sh"; exit 1; fi
 echo "ok: launch.sh runs device_late once a boot: on the launcher's word, or when it ends with no home drawn"

@@ -251,6 +251,12 @@ device() {
 		[ "$pkgs" = - ] || grep -q "^| $pkg |" "$pkgs" ||
 			echo "  FAIL $name: $so's package $pkg is not in $pkgs"
 	done > "$D.dev"
+	# glibc's converter for UTF-32, which no library names (Minetest's texts)
+	# shellcheck disable=SC2086
+	cat $configs | awk -F= '/BR2_TOOLCHAIN_GLIBC_GCONV_LIBS_COPY[= ]/ { copy = $2 }
+		$1 == "BR2_TOOLCHAIN_GLIBC_GCONV_LIBS_LIST" { gsub(/"/, "", $2); list = " " $2 " " }
+		END { exit !(copy == "y" && list ~ / UTF-32 /) }' ||
+		echo "  FAIL $name: glibc's converter for UTF-32 needs BR2_TOOLCHAIN_GLIBC_GCONV_LIBS_COPY=y and UTF-32 in BR2_TOOLCHAIN_GLIBC_GCONV_LIBS_LIST in$configs (Minetest's texts)" >> "$D.dev"
 	# shellcheck disable=SC2086
 	applets "$name" $configs >> "$D.dev"
 	if [ -s "$D.dev" ]; then
@@ -523,6 +529,12 @@ done < "$D/pynames"
 mkdir -p "$D/full/etc/fonts" "$D/full/usr/share/zyperos/card/ZyperOS"
 : > "$D/full/etc/fonts/fonts.conf"
 : > "$D/full/usr/share/zyperos/card/ZyperOS/menu.ttf"
+# glibc's converter for UTF-32 and the line that names it, as Buildroot's
+# expunge-gconv-modules writes it; glibc looks in /usr/lib64, a link to lib
+mkdir -p "$D/full/usr/lib/gconv"
+ln -s lib "$D/full/usr/lib64"
+echo UTF-32 > "$D/full/usr/lib/gconv/UTF-32.so"
+printf 'module\tINTERNAL\t\tUTF-32LE//\t\tUTF-32\t\t1\n' > "$D/full/usr/lib/gconv/gconv-modules"
 cp -R "$D/full" "$D/no-font"
 # On an aarch64 computer the post-build runs the ash it was given (make
 # check-ashwait), and this root's busybox and loader are only stand-ins. So
@@ -576,6 +588,27 @@ if [ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q 'no /etc/fonts/fonts.conf'; 
 else
 	fail "an image with fontconfig and no fonts.conf: exit $s, $out"
 fi
+
+# glibc with no converter for UTF-32 (every image up to 1.1.3-rc.1: each text
+# in Minetest was "<invalid UTF-8 string>"), with the module and no line that
+# names it, and with both where glibc does not look
+for how in module line place; do
+	cp -R "$D/full" "$D/no-utf32"
+	case $how in
+	module) rm -f "$D/no-utf32/usr/lib/gconv/UTF-32.so" ;;
+	line) echo '# Modules and aliases for: UTF-32' > "$D/no-utf32/usr/lib/gconv/gconv-modules" ;;
+	place) rm -f "$D/no-utf32/usr/lib64" ;;
+	esac
+	out=$(sh "$LIBS" "$D/no-utf32" 2>&1)
+	s=$?
+	if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] &&
+		printf '%s\n' "$out" | grep -q "glibc's converter for UTF-32 is not in the image .*Minetest"; then
+		ok "an image without glibc's UTF-32 converter (no $how): fails on it alone, and names Minetest"
+	else
+		fail "an image without glibc's UTF-32 converter (no $how): exit $s, $out"
+	fi
+	rm -rf "$D/no-utf32"
+done
 
 first=$(awk 'NR == 1 { print $1 }' "$D/names")
 last=$(awk 'END { print $1 }' "$D/names")
@@ -1098,7 +1131,7 @@ if [ -s "$D/root-stop.sh" ] && root_stop 460 > /dev/null && ! root_stop 461 > "$
 else
 	fail "$SLOTS does not stop an image with BR2_PACKAGE_LIB32_GL32 when its root passes 460 MiB"
 fi
-grep -q "lib32_flavor=lib32gl" plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
+grep -q 'lib32_flavor=$(flavor_lib32 "$OUTPUT/.config")' plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
 	fail "plastron/scripts/build.sh does not build lib32gl for an image with BR2_PACKAGE_LIB32_GL32"
 [ "$n32" -gt 0 ] && ok "$n32 32-bit libraries, each option set in configs/lib32_defconfig" || fail "$L32 lists no library"
 grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32" || fail "$F32 does not set BR2_PACKAGE_LIB32"
@@ -1287,7 +1320,13 @@ for so in libbsd.so.0 libmd.so.0 libzip.so.5; do
 	awk -v lib="$so" '$1 == lib { found=1 } END { exit !found }' "$LIST" ||
 		fail "$LIST omits the native port dependency $so"
 done
+# Minetest's engine is in an archive the port unpacks at its first start, so
+# the census of the ports' files does not see that it loads libgmp.so.10.
+awk '$1 == "libgmp.so.10" && $3 == "BR2_PACKAGE_GMP" { found=1 } END { exit !found }' "$LIST" ||
+	fail "$LIST omits libgmp.so.10, which Minetest loads"
 python3 -I tools/portlibs-census-check.py || fail "portlibs: separate ARM ELF classes"
+python3 -I tools/lib32-vulkan-check.py || fail "lib32: PanVK loader, driver and ICD"
+
 echo "plastron's scripts/ports-own-cxx.py over made-up roots"
 python3 -I tools/portcxx-check.py "$D.cxx" || fail "scripts/ports-own-cxx.py: the lines above"
 

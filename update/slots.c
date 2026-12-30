@@ -49,6 +49,7 @@ static bool read_line_file(const char *path, char *out, size_t n)
 	size_t got;
 	if (!f) return false;
 	got = fread(out, 1, n - 1, f);
+	if (ferror(f)) { out[0] = 0; fclose(f); return false; }
 	fclose(f);
 	out[got] = 0;
 	return true;
@@ -92,7 +93,7 @@ static int system_part(const char *text, const char *key, int fallback)
 	return fallback;
 }
 
-bool up_slots_init(void)
+int up_slots_probe(void)
 {
 	char text[2048], card[480] = "/dev/mmcblk0", sys[1024] = "";
 	const char *cmd = getenv("ZYPEROS_UPDATE_CMDLINE"), *s;
@@ -102,9 +103,10 @@ bool up_slots_init(void)
 
 	g_slot = 0;
 	g_trial = g_once = false;
-	if (!read_line_file(cmd ? cmd : "/proc/cmdline", text, sizeof text)) return false;
+	if (!read_line_file(cmd ? cmd : "/proc/cmdline", text, sizeof text) || !*text) return -1;
 	s = strstr(text, "zyperos.slot=");
-	if (!s || (s[13] != 'a' && s[13] != 'b')) return false;
+	if (!s) return 0;
+	if (s[13] != 'a' && s[13] != 'b') return -1;
 	g_slot = s[13];
 	s = strstr(text, "zyperos.trial=");
 	g_trial = s && s[14] == '1';
@@ -125,12 +127,12 @@ bool up_slots_init(void)
 	/* The card's device for the checks (tools/update-check.sh), as the
 	 * kernel's line and the system file have theirs */
 	if ((s = getenv("ZYPEROS_UPDATE_CARD"))) {
-		if (strlen(s) >= sizeof card) return false;
+		if (strlen(s) >= sizeof card) return -1;
 		snprintf(card, sizeof card, "%s", s);
 	}
 	/* Its partitions as the image says them (the boot partition, root A,
 	 * root B), or the Pixel 2's 1, 2 and 4 on an image from before */
-	read_line_file(sysfile ? sysfile : "/etc/zyperos/system", sys, sizeof sys);
+	if (!read_line_file(sysfile ? sysfile : "/etc/zyperos/system", sys, sizeof sys) && (sysfile || errno != ENOENT)) return -1;
 	boot = system_part(sys, "part-boot", 1);
 	root_a = system_part(sys, "part-root-a", 2);
 	root_b = system_part(sys, "part-root-b", 4);
@@ -138,16 +140,23 @@ bool up_slots_init(void)
 	 * no slots: its partition 4 is something else (the Brick's games, before
 	 * its own A/B), never a place for a new system */
 	if (system_part(sys, "part-root-a", 0) && !system_part(sys, "part-root-b", 0))
-		return false;
+		return 0;
 	if (!part_name(card, boot, g_bootdev, sizeof g_bootdev) ||
 	    !part_name(card, root_a, g_part[0], sizeof g_part[0]) ||
 	    !part_name(card, root_b, g_part[1], sizeof g_part[1]))
-		return false;
+		return -1;
 	if ((s = getenv("ZYPEROS_UPDATE_PART2"))) snprintf(g_part[0], sizeof g_part[0], "%s", s);
 	if ((s = getenv("ZYPEROS_UPDATE_PART4"))) snprintf(g_part[1], sizeof g_part[1], "%s", s);
-	/* A card from before the slots boots slot a and has no partition 4 */
-	return !stat(g_part[0], &sb) && !stat(g_part[1], &sb);
+	if (stat(g_part[0], &sb)) return -1;
+	if (!stat(g_part[1], &sb)) return 1;
+	/* An old, single-root card may boot A without a fourth partition.
+	 * A missing declared root, or any other lookup error, is inconclusive. */
+	if (errno == ENOENT && g_slot == 'a' && !system_part(sys, "part-root-b", 0) &&
+	    !getenv("ZYPEROS_UPDATE_PART4")) return 0;
+	return -1;
 }
+
+bool up_slots_init(void) { return up_slots_probe() == 1; }
 
 /* The running U-Boot unpacks an LZ4 kernel at speed: it says so in the
  * device tree it gives the kernel, /chosen/zyperos,fast-lz4 (the RK3326
@@ -193,6 +202,20 @@ static bool boot_mounted_ro_at(char *out, size_t n)
 	return bootmount_find(text, g_bootdev, NULL, out, n, &ro) && ro;
 }
 #endif
+
+/* The menu cannot wait for a boot writer, or proceed without the lock.
+ * A download checks the pending marker under this same lock before it
+ * can make a trial bootable. Tests use a private boot folder. */
+const char *up_boot_try_open(char *err, size_t errn)
+{
+#ifdef __linux__
+	if (!getenv("ZYPEROS_UPDATE_BOOT") && (g_bootlock = bootlock_take(0)) < 0) {
+		snprintf(err, errn, "cannot lock the boot partition: %s", strerror(errno));
+		return NULL;
+	}
+#endif
+	return up_boot_open(err, errn);
+}
 
 const char *up_boot_open(char *err, size_t errn)
 {

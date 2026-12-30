@@ -33,7 +33,10 @@
 #            no list a handheld starts its apps
 #   remove   the folder goes with its data, the card folder stays, a link is
 #            never followed
-#   art      the icon and pictures, each checked, none fetched twice
+#   art      the icon and pictures, each checked, none fetched twice; of
+#            several apps in one run every icon first, then the first app's
+#            pictures, each in place as it comes, four at once at the most
+#            and on connections that are kept
 #   auto     the list once a day, updates that ask for nothing new, never a
 #            running app's, stopped by the card's floor and by no network
 #   card     the whole card as a word: read and kept, never granted without
@@ -223,18 +226,25 @@ chmod +x "$T/zyapp-125"
 
 # The catalog's server: every request written down with its range, a pack
 # cut in the middle while $T/cut is there, and one that comes half and then
-# says nothing while $T/cut.stall is
+# says nothing while $T/cut.stall is. It keeps a connection for the next
+# request, as the catalog's does, and writes down which one each came on
+# ($T/cut.conns). A file waits while $T/cut.hold/<its name> is there
 cat > "$T/serve.py" <<'PY'
 import http.server, os, socket, sys
 import time
 root, portfile, log, cut = sys.argv[1:5]
 class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
     def do_GET(self):
         rel = self.path.lstrip('/')
         path = os.path.normpath(os.path.join(root, rel))
         rng = self.headers.get('Range', '')
         with open(log, 'a') as f:
             f.write('GET /%s %s\n' % (rel, rng[6:] if rng.startswith('bytes=') else '-'))
+        with open(cut + '.conns', 'a') as f:
+            f.write('%d /%s\n' % (self.client_address[1], rel))
+        while os.path.exists(os.path.join(cut + '.hold', os.path.basename(rel))):
+            time.sleep(0.02)
         if rel.startswith('broken/'):
             self.send_error(500); return
         if not path.startswith(root + os.sep) or not os.path.isfile(path):
@@ -257,11 +267,13 @@ class H(http.server.BaseHTTPRequestHandler):
             self.wfile.write(body[:len(body) // 2])
             self.wfile.flush()
             self.connection.shutdown(socket.SHUT_RDWR)
+            self.close_connection = True
             return
         if os.path.exists(cut + '.stall') and path.endswith('.zyper'):
             self.wfile.write(body[:len(body) // 2])
             self.wfile.flush()
             time.sleep(60)
+            self.close_connection = True
             return
         self.wfile.write(body)
     def log_message(self, *a): pass
@@ -963,6 +975,80 @@ run art block-drop
 expect "the right picture back at the catalog: fetched" "$rc:$(state)" "0:done"
 run art lap-timer
 expect "art of an app the list does not have" "$rc:$(state)" "2:unknown"
+
+# Three apps in one run, on a list of their own; the card's and the
+# catalog's are put back after
+PICS=$ST/art
+cp "$ST/apps-1.txt" "$T/art-kept.txt"; cp "$ST/refreshed" "$T/art-stamp"; cp "$WWW/apps-1.txt" "$T/art-www.txt"
+cp "$ST/state.txt" "$T/art-state.txt"
+seq=$(sed -n 's/^seq //p' "$ST/apps-1.txt")
+three() { # the list, each app with an icon and two pictures
+	for a in aa bb cc; do
+		rec spare-1 "app-$a" 1 1.0 "$(art icon "$a-icon")
+$(art shot "$a-1")
+$(art shot "$a-2")"
+	done
+}
+for a in aa bb cc; do for p in icon 1 2; do head -c 20000 /dev/urandom > "$WWW/art/$a-$p.png"; done; done
+three > "$T/records-three"
+publish $((seq + 1)) < "$T/records-three"
+run refresh
+expect "a list of three apps with pictures" "$rc:$(state)" "0:done"
+mkdir -p "$T/cut.hold"
+for a in aa bb cc; do for p in 1 2; do : > "$T/cut.hold/$a-$p.png"; done; done
+: > "$REQ"; : > "$T/cut.conns"
+there() { i=0; while [ $i -lt 100 ]; do [ -e "$1" ] && return 0; sleep 0.1; i=$((i + 1)); done; return 1; }
+asks() { i=0; while [ $i -lt 100 ]; do [ "$(grep -c . "$REQ")" -ge "$1" ] && return 0; sleep 0.1; i=$((i + 1)); done; return 1; }
+start art app-aa app-bb app-cc
+there "$PICS/app-aa/icon.png" && there "$PICS/app-bb/icon.png" && there "$PICS/app-cc/icon.png" &&
+	ok "three apps in one run: every icon is in place while no picture has come" ||
+	bad "three apps in one run: an icon waits for the pictures: $(cd "$PICS" && echo app-*/*)"
+asks 7
+# Four connections beside each other: which of them the catalog writes down
+# first is chance, so what was asked is held without its order. That the icons
+# go first is held above: four pictures that are held back would take every place
+expect "  ...the first apps' pictures are asked for next, four files at once at the most" \
+	"$(grep -c . "$REQ"):$(cut -d' ' -f2 "$REQ" | sort | tr '\n' ' ')" "7:/art/aa-1.png /art/aa-2.png /art/aa-icon.png /art/bb-1.png /art/bb-2.png /art/bb-icon.png /art/cc-icon.png "
+expect "  ...and the status counts each as it comes" "$(state):$(field files):$(field id)" "fetching:3 9:app-aa"
+rm "$T/cut.hold/aa-2.png"
+there "$PICS/app-aa/2.png" && [ ! -e "$PICS/app-aa/1.png" ] && ok "a picture that came is in place, and one that is slow holds up no other" ||
+	bad "a slow picture holds up the others: $(cd "$PICS" && echo app-aa/*)"
+rm -r "$T/cut.hold"
+wait $bg
+expect "  ...and all nine are fetched" "$?:$(state):$(field files):$(grep -c . "$REQ")" "0:done:9 9:9"
+same=0
+for a in aa bb cc; do for p in icon 1 2; do cmp -s "$WWW/art/$a-$p.png" "$PICS/app-$a/$p.png" && same=$((same + 1)); done; done
+expect "  ...each the catalog's, none half" "$same:$(find "$PICS" -name '*.part' | wc -l | tr -d ' ')" "9:0"
+n=$(cut -d' ' -f1 "$T/cut.conns" | sort -u | grep -c .)
+[ "$n" -le 4 ] && ok "  ...nine files on $n connections, kept from one file to the next" || bad "  ...nine files took $n connections"
+rm -r "$PICS/app-aa" "$PICS/app-bb"
+flip "$WWW/art/aa-1.png" 100
+rm "$WWW/art/bb-icon.png"
+: > "$REQ"
+run art app-aa app-bb app-aa no-such-app
+expect "one with a changed byte and one that is not there: refused, and the other four kept" \
+	"$rc:$(state):$(field files):$(cd "$PICS" && find app-aa app-bb -type f | sort | tr '\n' ' ')" "2:refused:4 6:app-aa/2.png app-aa/icon.png app-bb/1.png app-bb/2.png "
+expect "  ...an app named twice is fetched once" "$(asked art/aa-2.png)" "1"
+rm -r "$PICS/app-cc"
+mkdir -p "$T/cut.hold"; : > "$T/cut.hold/cc-1.png"
+start art app-cc
+there "$PICS/app-cc/2.png" && kill "$bg"
+wait $bg
+expect "told to stop in the middle: what came stays, nothing half" "$?:$(state):$(cd "$PICS" && find app-cc -type f | sort | tr '\n' ' ')" "8:paused:app-cc/2.png app-cc/icon.png "
+rm -r "$T/cut.hold"
+SAVED=$HERE; MIRROR=$NOWHERE
+run art app-cc
+expect "no network: offline, and what came stays" "$rc:$(state):$(cd "$PICS" && find app-cc -type f | sort | tr '\n' ' ')" "8:offline:app-cc/2.png app-cc/icon.png "
+MIRROR=$SAVED
+FREE=200010000
+run art app-cc
+expect "no room for a picture: said, and nothing asked for" "$rc:$(state):$(field need)" "7:space:200020000"
+FREE=
+run art app-cc ../x
+expect "an id that is a path among good ones: no command" "$rc" "64"
+rm -rf "$PICS/app-aa" "$PICS/app-bb" "$PICS/app-cc"
+cp "$T/art-kept.txt" "$ST/apps-1.txt"; cp "$T/art-stamp" "$ST/refreshed"; cp "$T/art-www.txt" "$WWW/apps-1.txt"
+cp "$T/art-state.txt" "$ST/state.txt"
 
 # --- auto ----------------------------------------------------------------------
 echo "auto"

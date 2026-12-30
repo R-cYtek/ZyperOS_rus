@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum mix_source { MIX_CONTROL, MIX_GAME, MIX_PLAYER, MIX_MENU, MIX_UI, MIX_PREVIEW, MIX_COUNT };
+enum mix_source { MIX_CONTROL, MIX_GAME, MIX_PLAYER, MIX_MENU, MIX_UI, MIX_PREVIEW, MIX_PCM, MIX_COUNT };
 #define MIX_CAP 4096u
 #define MIX_PERIOD 480u
 typedef struct {
@@ -18,19 +18,30 @@ typedef struct {
 	/* End of this source in the hardware queue, in monotonic 48 kHz
 	 * frames. No other producer can add to this time. */
 	uint64_t presented;
+	/* The volume's boost (src/boost.h) as this source was told it, dB. A
+	 * source never applies it: the worker does, once, to the game and the
+	 * music together. */
+	int boost;
+	unsigned playing;    /* music continues, or an ALSA line has started */
 	int16_t data[MIX_CAP * 2];
 } mix_ring;
 
 typedef struct {
 	mix_ring *q;
 	int fd;
+	int boost;   /* kept here too, for the ring of the next connection */
+	unsigned playing;   /* and this */
 } mix_client;
 
 #include "mixlevels.h"
+#include "btvol.h"
 
 typedef struct {
-	mix_levels levels;
-	unsigned source, mute;
+	unsigned source;
+	btvol_target bt;
+	unsigned game;    /* Game Volume, 0 to MIX_LEVELS (src/mixlevels.h) */
+	unsigned event;   /* counts what can bring an output back (mix_event) */
+	unsigned wake;    /* a sleep invalidates the open PCM even on the same route */
 	float local_gain;
 	char device[128], link[64];
 } mix_request;
@@ -53,9 +64,8 @@ static inline bool mix_enabled(void)
 	return name && name[0];
 }
 
-static inline int mix_socket(bool server)
+static inline int mix_socket_at(bool server, const char *name)
 {
-	const char *name = getenv("ZYPEROS_MIX_V1");
 	struct sockaddr_un addr = { .sun_family = AF_UNIX };
 	int fd;
 
@@ -67,12 +77,17 @@ static inline int mix_socket(bool server)
 	strcpy(addr.sun_path + 1, name);
 	fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 	if (fd < 0) return -1;
-	if (server ? (!bind(fd, (struct sockaddr *)&addr, sizeof addr) && !listen(fd, MIX_COUNT))
+	if (server ? (!bind(fd, (struct sockaddr *)&addr, sizeof addr) && !listen(fd, SOMAXCONN))
 	           : !connect(fd, (struct sockaddr *)&addr, sizeof addr)) return fd;
 	int err = errno;
 	close(fd);
 	errno = err;
 	return -1;
+}
+
+static inline int mix_socket(bool server)
+{
+	return mix_socket_at(server, getenv("ZYPEROS_MIX_V1"));
 }
 
 static inline int mix_send(int fd, const mix_request *req, int share)
@@ -93,19 +108,24 @@ static inline int mix_send(int fd, const mix_request *req, int share)
 	return sendmsg(fd, &msg, MSG_NOSIGNAL) == (ssize_t)sizeof *req ? 0 : -1;
 }
 
-static inline bool mix_join_gain(mix_client *s, enum mix_source source, float local_gain)
+#define MIX_LOAD(p) __atomic_load_n((p), __ATOMIC_ACQUIRE)
+#define MIX_STORE(p, x) __atomic_store_n((p), (x), __ATOMIC_RELEASE)
+
+static inline bool mix_join_at(mix_client *s, enum mix_source source, float local_gain, const char *name)
 {
 	mix_request req = { .source = source, .local_gain = local_gain };
 	int mem;
 
 	if (s->q) return !__atomic_load_n(&s->q->failed, __ATOMIC_ACQUIRE);
-	s->fd = mix_socket(false);
+	s->fd = mix_socket_at(false, name);
 	if (s->fd < 0) goto fail;
 	mem = (int)syscall(SYS_memfd_create, "zyperos-pcm", 1u /* MFD_CLOEXEC */);
 	if (mem < 0) goto fail;
 	if (!ftruncate(mem, sizeof(mix_ring))) {
 		mix_ring *q = mmap(NULL, sizeof *q, PROT_READ | PROT_WRITE, MAP_SHARED, mem, 0);
 		if (q != MAP_FAILED) {
+			q->boost = s->boost;
+			q->playing = s->playing;
 			if (!mix_send(s->fd, &req, mem)) {
 				close(mem);
 				s->q = q;
@@ -121,13 +141,42 @@ fail:
 	return false;
 }
 
+static inline bool mix_join_gain(mix_client *s, enum mix_source source, float local_gain)
+{
+	return mix_join_at(s, source, local_gain, getenv("ZYPEROS_MIX_V1"));
+}
+
 static inline bool mix_join(mix_client *s, enum mix_source source)
 {
 	return mix_join_gain(s, source, 1.0f);
 }
 
-#define MIX_LOAD(p) __atomic_load_n((p), __ATOMIC_ACQUIRE)
-#define MIX_STORE(p, x) __atomic_store_n((p), (x), __ATOMIC_RELEASE)
+/* The boost, told to the worker. It is heard from the next block on. */
+static inline void mix_boost(mix_client *s, int db)
+{
+	s->boost = db;
+	if (s->q) MIX_STORE(&s->q->boost, db);
+}
+
+/* The music plays: said with the first samples of a play, and taken back when
+ * it pauses, stops or has no next track. It is the play that goes on and not
+ * one track, so the end of a song and a seek leave it: the game stays at its
+ * level until the next samples are there. */
+static inline void mix_playing(mix_client *s, bool on)
+{
+	if (s->playing == on) return;
+	s->playing = on;
+	if (s->q) MIX_STORE(&s->q->playing, on);
+}
+
+/* The worker of this connection is gone. Nothing takes samples from the ring
+ * any more, and a new connection needs a new worker, which the launcher
+ * starts (mix_route) and then says to every source. */
+static inline bool mix_lost(const mix_client *s)
+{
+	struct pollfd fd = { .fd = s->fd };
+	return s->q && poll(&fd, 1, 0) > 0 && (fd.revents & (POLLHUP | POLLERR));
+}
 
 static inline unsigned mix_queued(const mix_client *s)
 {
@@ -171,6 +220,9 @@ static inline size_t mix_write(mix_client *s, const int16_t *in, size_t n)
 	unsigned at = w % MIX_CAP, first = MIX_CAP - at;
 
 	if (n > room) n = room;
+	/* Asked at each write: a worker that ended in the middle of a block has
+	 * left "sleeping" clear, and no write would ever wake it and find out. */
+	if (mix_lost(s)) MIX_STORE(&q->failed, 1);
 	if (!n || MIX_LOAD(&q->failed)) return 0;
 	if (first > n) first = (unsigned)n;
 	memcpy(q->data + 2 * at, in, first * 2 * sizeof *in);
@@ -234,13 +286,41 @@ static inline void mix_leave(mix_client *s, bool drain)
 	close(s->fd);
 }
 
-bool mix_route(const char *device, const char *link, bool mute, mix_levels levels);
+/* The launcher's side. mix_route says where the sound goes and starts the
+ * worker when none lives; mix_event says that something happened which can
+ * bring back an output that failed (a game's start, a PLAY). A wake also
+ * retires the pre-suspend stream. The next route carries either event.
+ * mix_restarted is true once after a worker took the
+ * place of one that ended: the sources have to be told to connect again.
+ * mix_failed: the output did not open or stopped taking sound, and nothing is
+ * heard until something is tried again (mix_event). */
+bool mix_route(const char *device, const char *link, btvol_target bt, unsigned game);
+void mix_event(void);
+void mix_wake(void);
+bool mix_restarted(void);
+bool mix_failed(void);
+/* Read by the launcher when routing Menu Music. A writer that lost its
+ * connection waits for a new worker or permission for a trial write. */
+unsigned mix_ready_generation(void);
 int mix_worker(int listener);
 bool mix_release(void);
+/* Keep the listener between the last launcher and the port follower,
+ * including when no track or other source currently holds the worker. */
+bool mix_handoff(void);
 
 #else
 static inline bool mix_enabled(void) { return false; }
 static inline bool mix_release(void) { return true; }
-static inline bool mix_route(const char *device, const char *link, bool mute, mix_levels levels) { return false; }
+static inline bool mix_handoff(void) { return true; }
+static inline void mix_event(void) { }
+static inline void mix_wake(void) { }
+static inline bool mix_restarted(void) { return false; }
+static inline bool mix_failed(void) { return false; }
+static inline unsigned mix_ready_generation(void) { return 0; }
+static inline bool mix_route(const char *device, const char *link, btvol_target bt, unsigned game)
+{
+	(void)device; (void)link; (void)bt; (void)game;
+	return false;
+}
 #endif
 #endif

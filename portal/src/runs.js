@@ -13,6 +13,7 @@ import { BOARD_IDS } from "./gen/boards.js";
 import { TICKET, takeHeld, askTicket } from "./tickets.js";
 import { handhelds, cutTitle, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
 import { award, release, giveToy, takeBack } from "./bones.js";
+import { linkPerson } from "./media.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
 import { unlimited } from "./limits.js";
@@ -410,8 +411,9 @@ export async function checkReport(req, env, ctx, v, id, ok) {
   return done("/board/control-room", "saved");
 }
 export async function reportLogs(req, env, id) {
-  const p = await currentPerson(req, env);
   const rep = await env.DB.prepare("SELECT person_id, logs_key FROM reports WHERE id = ?").bind(id).first();
+  // signed in, or with the link a tool was given (test_reports)
+  const p = await currentPerson(req, env) || (rep && rep.logs_key ? await linkPerson(req, env, rep.logs_key) : null);
   if (!p || !rep || !rep.logs_key || !(p.id === rep.person_id || p.roles.has("maint"))) return notFound();
   const o = await env.MEDIA.get(rep.logs_key);
   if (!o) return notFound();

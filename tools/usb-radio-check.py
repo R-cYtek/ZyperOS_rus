@@ -13,6 +13,10 @@ import sys
 import tempfile
 import time
 
+from scratch import programs
+
+programs()                     # those it starts end with it
+
 
 def check_word(root):
     """What the service leaves for the launcher (src/btjob.h) of a start and a stop"""

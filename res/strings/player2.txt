@@ -395,11 +395,11 @@ en = A friend plays on their phone, on a Wi-Fi network just for this game.
 zh-Hans = 朋友用手机加入本游戏专用的 Wi-Fi 即可一起玩。
 es = Un amigo juega en su celular, en una red Wi-Fi solo para este juego.
 pt-BR = Um amigo joga no celular, numa rede Wi-Fi só para este jogo.
-fr = Un ami joue sur son téléphone, sur un réseau Wi-Fi rien que pour ce jeu.
+fr = Un ami joue sur son téléphone, sur un Wi-Fi rien que pour ce jeu.
 de = Ein Freund spielt am Handy, in einem WLAN nur für dieses Spiel.
 ja = 友だちがスマホで参加できます。このゲーム専用の Wi-Fi を使います。
 it = Un amico gioca sul telefono, su una rete Wi-Fi solo per questo gioco.
-vi = Bạn bè chơi trên điện thoại, qua một mạng Wi-Fi riêng cho trò chơi này.
+vi = Bạn bè chơi trên điện thoại, qua mạng Wi-Fi riêng cho trò chơi này.
 ko = 게임 전용 Wi-Fi를 통해 친구가 휴대폰으로 참여합니다.
 ru = Друг играет на телефоне по сети Wi-Fi только для этой игры.
 
@@ -541,7 +541,7 @@ ja = コントローラーはプレイヤー 2、ボタンはプレイヤー 1 �
 it = Il controller gioca come giocatore 2, i tuoi tasti come giocatore 1.
 vi = Tay cầm là người chơi 2, nút của bạn là người chơi 1.
 ko = 컨트롤러는 2P, 내 버튼은 1P로 작동해요.
-ru = Геймпад управляет игроком 2, ваши кнопки — игроком 1.
+ru = Геймпад — игрок 2, ваши кнопки — игрок 1.
 
 [player2.usb_off]
 note = On the Player 2 page with Controller under the cursor and a controller plugged in, small, under player2.usb_body: what the controller does while Off is the choice; "Off" as menu.off_title says it, then what it means.

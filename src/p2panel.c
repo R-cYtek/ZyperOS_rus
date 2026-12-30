@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The Player 2 page. See p2panel.h; the code's tile, the line over it and
- * the column beside it are Wi-Fi File Transfer's (src/hotpanel.c, DESIGN.md
- * 11.16), on a panel over the paused game as the in-game menu's pages are
- * (11.3), its top the choice of who plays player 2 (11.43). */
+/* The Player 2 page. See p2panel.h; the code's tile and the column beside it
+ * are every page's with a code (src/codepage.h, DESIGN.md 11.16), on a panel
+ * over the paused game as the in-game menu's pages are (11.3), its top the
+ * choice of who plays player 2 (11.43). */
 #include <stdio.h>
 #include <string.h>
 
@@ -10,7 +10,7 @@
 #include "design.h"
 #include "ds/glyph.h"
 #include "ds/panel.h"
-#include "hotpanel.h"
+#include "codepage.h"
 #include "keyhints.h"
 #include "keyhints_draw.h"
 #include "p2panel.h"
@@ -18,21 +18,22 @@
 #include "tourdevice.h"   /* the handheld, and the friend's phone or computer */
 #include "ui.h"
 
-/* The panel's air and its gaps, on the grid. The code is 9 units a module:
- * the Wi-Fi's code (version 3, 29 modules, four of light each side) is 333
- * units, 4.1 cm on the Pixel 2, which a phone reads from arm's length, and
- * the panel with it and a line of two over it fits between the status
- * corner's row and the screen's foot. */
+/* The panel's air and its gaps, on the grid. The code is 10 units a module:
+ * the Wi-Fi's code (version 3, 29 modules, four of light each side) is 370
+ * units, 4.6 cm on the Pixel 2, which a phone reads from arm's length, and
+ * the panel with it and the line over it fits between the status corner's row
+ * and the screen's foot. A longer code has fewer units a module on the same
+ * tile. */
 #define P2P_PAD      (4 * DS_GRID)
 #define P2P_GAP      (2 * DS_GRID)
-#define P2P_MODULE   9
+#define P2P_MODULE   10
 #define P2P_COL_GAP  (6 * DS_GRID)       /* between the code and the column */
 #define P2P_W_CODE   944                 /* with the code: the screen less 40 a side */
 #define P2P_W        DS_PANEL_W          /* one column */
 #define P2P_TOP      96                  /* a grid step under the status corner's row */
 #define P2P_FOOT     24                  /* off the screen's foot */
-#define P2P_HOW_LINES 2                  /* the line under the top, always room for two */
-#define P2P_ADDR_LINES 2
+#define P2P_HOW_LINES 2                  /* the line under the top: one, or two smaller... */
+#define P2P_HOW_H    (5 * DS_GRID)       /* ...always in this much */
 #define P2P_COL_LINES 4                  /* the column's sentence, and the small one */
 /* The code's square with no code: a version 3 code's, the Wi-Fi's and the
  * network's (29 modules and four of light each side), so the panel is the
@@ -55,11 +56,10 @@ typedef struct {
 	bool     code;                      /* a code to draw (else the picture) */
 	ui_font_role role;                  /* the line's and the players' */
 	int      side, code_y, col_x, room;   /* room: the column's width */
-	int      head_y, rule_y, how_y, net_y, pass_y, addr_y, who_y, who_step, rule2_y, legend_cy;
+	int      head_y, rule_y, how_cy, who_y, who_step, rule2_y, legend_cy;
 	char     how[P2P_HOW_LINES][LB_LINE];
 	int      nhow;
-	char     addr[P2P_ADDR_LINES][LB_LINE];
-	int      naddr;
+	TTF_Font *how_font;
 	/* With no code, the column's sentence and the small one under it */
 	char     big[P2P_COL_LINES][LB_LINE], small[P2P_COL_LINES][LB_LINE];
 	int      nbig, nsmall, big_y, small_y;
@@ -139,11 +139,14 @@ static void geom(const p2panel *p, p2p_geom *g)
 	inner = g->panel.w - 2 * P2P_PAD;
 	g->role = UI_F_META;
 	line = ui_font_line(g->role);
-	g->nhow = p->how && *p->how
-	        ? ui_balance_lines(ui_font(g->role), p->how, inner, P2P_HOW_LINES, g->how)
-	        : 0;
+	/* The line in **meta**, or where it is wider than the panel in
+	 * **support**, on two lines past that */
+	g->how_font = ui_font(UI_F_META);
+	if (p->how && ui_text_width(g->how_font, p->how) > inner && ui_face_at(DS_TYPE_SUPPORT, false))
+		g->how_font = ui_face_at(DS_TYPE_SUPPORT, false);
+	g->nhow = p->how && *p->how ? ui_balance_lines(g->how_font, p->how, inner, P2P_HOW_LINES, g->how) : 0;
 	if (g->nhow > 1) ui_fit_drawn(p->how);    /* drawn in lines, said whole to the host's check */
-	g->who_step = line * 3 / 2;
+	g->who_step = line;
 	choices_geom(p, g->panel.w, g);
 
 	/* Offsets from the panel's top first: the choices' row (or the
@@ -151,31 +154,17 @@ static void geom(const p2panel *p, p2p_geom *g)
 	g->head_y = P2P_PAD;
 	g->rule_y = g->head_y + (p->nchoice > 0 ? P2P_CH_H : ui_font_line(UI_F_LABEL)) + P2P_GAP;
 	y = g->rule_y + DS_RULE + P2P_GAP;
-	/* Room for the line's two, whatever it says, so nothing under it moves
-	 * as the cursor goes from a choice to the next; a line of one in the
-	 * middle of that room, as far from the rule as from the body */
-	g->how_y = y + (P2P_HOW_LINES - (g->nhow ? g->nhow : P2P_HOW_LINES)) * line / 2;
-	y += P2P_HOW_LINES * line + P2P_GAP;
-	g->side = g->code ? hotpanel_code_side(p->qr, P2P_MODULE) : P2P_SIDE;
+	/* The same room whatever it says, so nothing under it moves as the
+	 * cursor goes from a choice to the next, the line in its middle */
+	g->how_cy = y + P2P_HOW_H / 2;
+	y += P2P_HOW_H + P2P_GAP;
+	g->side = P2P_SIDE;
 	g->code_y = y;
 	g->col_x = P2P_PAD + g->side + P2P_COL_GAP;
 	g->room = g->panel.w - P2P_PAD - g->col_x;
 	if (g->code) {
-		/* Beside the code the network and its password (or the game's
-		 * PIN, at title size), as the hot panel's entries (what it is in
-		 * **meta**, the value at menu size), the address under them in
-		 * **meta**, and the players at the column's foot */
-		g->net_y = y;
-		g->pass_y = g->net_y + meta + menu + P2P_GAP;
-		g->addr_y = g->pass_y + meta + (p->pass_big ? ui_font_line(UI_F_TITLE) : menu) + P2P_GAP;
-		/* The address on two lines when one is too narrow for it: the
-		 * network's can be 192.168.100.200, wider than the hotspot's
-		 * 10.42.1.1, and a friend types it, so it never slides */
-		g->naddr = p->addr && *p->addr
-		         ? ui_balance_lines(ui_font(UI_F_META), p->addr, g->room, P2P_ADDR_LINES, g->addr)
-		         : 0;
-		if (g->naddr > 1) ui_fit_drawn(p->addr);
-		col_h = g->addr_y + g->naddr * meta - y + P2P_GAP + p->nwho * g->who_step;
+		/* the column ends with the tile (codepage_column) */
+		col_h = g->side;
 	} else {
 		/* Beside the picture the sentence in **menu**, the small one under
 		 * it in **meta**, and the players at the foot */
@@ -198,8 +187,10 @@ static void geom(const p2panel *p, p2p_geom *g)
 		}
 	}
 	body_h = g->side > col_h ? g->side : col_h;
-	g->who_y = y + body_h - p->nwho * g->who_step;
-	g->rule2_y = y + body_h + P2P_GAP;
+	/* the last line on the tile's foot with its letters, as beside a code */
+	g->who_y = y + body_h + DS_GRID - p->nwho * g->who_step;
+	/* ...and as far from the rule under it as the tile is */
+	g->rule2_y = y + body_h + P2P_GAP + DS_GRID;
 	g->legend_cy = g->rule2_y + DS_RULE + P2P_GAP + meta / 2 + DS_GRID / 2;
 	g->panel.h = g->legend_cy + meta / 2 + P2P_PAD - DS_GRID;
 
@@ -211,11 +202,8 @@ static void geom(const p2panel *p, p2p_geom *g)
 	g->col_x += g->panel.x;
 	g->head_y += g->panel.y;
 	g->rule_y += g->panel.y;
-	g->how_y += g->panel.y;
+	g->how_cy += g->panel.y;
 	g->code_y += g->panel.y;
-	g->net_y += g->panel.y;
-	g->pass_y += g->panel.y;
-	g->addr_y += g->panel.y;
 	g->big_y += g->panel.y;
 	g->small_y += g->panel.y;
 	g->who_y += g->panel.y;
@@ -231,22 +219,20 @@ SDL_Rect p2panel_rect(const p2panel *p)
 	return g.panel;
 }
 
-/* One of the column's entries, as the hot panel's: what it is in **meta**
- * **text-dim**, and the value under it in **text** at menu size, or title
- * for the PIN; one wider than the column (a network's name of 32 letters)
- * slides, as the hot panel's does */
-static void entry(SDL_Renderer *r, int x, int y, int room, const char *what, const char *value,
-                  ui_font_role role)
+/* The code and what stands beside it: the network and its password or the
+ * game's PIN, the address to type instead, and a line a player */
+static codepage code_page(const p2panel *p)
 {
-	TTF_Font *fs = ui_font(UI_F_META), *fv = ui_font(role);
-	int vy = ui_line_y(role, y + ui_font_line(UI_F_META));
+	codepage c = { .qr = p->qr };
+	int i;
 
-	ui_text(r, fs, what ? what : "", x, ui_line_y(UI_F_META, y), -1, UI_TEXT_DIM);
-	if (!value) value = "";
-	if (ui_text_tabular_width(fv, value) <= room)
-		ui_text_tabular(r, fv, value, x, vy, -1, UI_TEXT);
-	else
-		ui_text_marquee(r, fv, value, x, vy, room, SDL_GetTicks(), UI_TEXT);
+	c.part[c.n++] = (codepage_part){ CODEPAGE_NAME, p->ssid_what ? p->ssid_what : T(S_HOTPANEL_NETWORK), p->ssid ? p->ssid : "", NULL };
+	c.part[c.n++] = (codepage_part){ p->pass_big ? CODEPAGE_CELLS : CODEPAGE_NAME, p->pass_what ? p->pass_what : T(S_PANEL_PASSWORD),
+	                                 p->pass ? p->pass : "", NULL };
+	if (p->addr && *p->addr) c.part[c.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, p->addr, NULL };
+	for (i = 0; i < p->nwho && c.n < CODEPAGE_PARTS; i++)
+		c.part[c.n++] = (codepage_part){ CODEPAGE_ROW, p->who[i] ? p->who[i] : "", p->state[i] ? p->state[i] : "", NULL };
+	return c;
 }
 
 /* ---- the pictures in the code's place ------------------------------------
@@ -544,18 +530,14 @@ void p2panel_draw(SDL_Renderer *r, const p2panel *p, bool lift)
 	 * is under its heading, its whole for the overflow check when it is
 	 * drawn in pieces */
 	for (i = 0; i < g.nhow; i++)
-		ui_text(r, f, g.how[i], x0, ui_line_y(g.role, g.how_y + i * line), -1, UI_TEXT_DIM);
+		ui_text(r, g.how_font, g.how[i], x0, ui_cap_y(g.how_font, g.how_cy + (2 * i - (g.nhow - 1)) * DS_LINE_CHROME / 2), -1, UI_TEXT_DIM);
 	if (g.nhow > 1) ui_fit_drawn(p->how);
 	if (g.code) {
-		hotpanel_code(r, x0, g.code_y, P2P_MODULE, p->qr);
-		entry(r, g.col_x, g.net_y, g.room, p->ssid_what ? p->ssid_what : T(S_HOTPANEL_NETWORK),
-		      p->ssid, UI_F_MENU);
-		entry(r, g.col_x, g.pass_y, g.room, p->pass_what ? p->pass_what : T(S_PANEL_PASSWORD),
-		      p->pass, p->pass_big ? UI_F_TITLE : UI_F_MENU);
-		for (i = 0; i < g.naddr; i++)
-			ui_text(r, ui_font(UI_F_META), g.addr[i], g.col_x,
-			        ui_line_y(UI_F_META, g.addr_y + i * ui_font_line(UI_F_META)), -1, UI_TEXT_DIM);
-		if (g.naddr > 1) ui_fit_drawn(p->addr);
+		codepage c = code_page(p);
+
+		codepage_close_up(&c, g.room, g.side);
+		codepage_tile(r, &c, x0, g.code_y, g.side);
+		codepage_column(r, &c, g.col_x, g.code_y, g.room, g.side, SDL_GetTicks());
 	} else {
 		if (p->pic != P2PIC_NONE) pic_draw(r, x0, g.code_y, g.side, p->pic, p->pic_dim);
 		for (i = 0; i < g.nbig; i++)
@@ -567,10 +549,10 @@ void p2panel_draw(SDL_Renderer *r, const p2panel *p, bool lift)
 			        ui_line_y(UI_F_META, g.small_y + i * ui_font_line(UI_F_META)), -1, UI_TEXT_DIM);
 		if (g.nsmall > 1) ui_fit_drawn(p->col_small);
 	}
-	/* A line per player: the name in **text-soft**, the state at the right
-	 * in **text-dim**, as the hot panel's status lines */
-	for (i = 0; i < p->nwho && i < P2PANEL_STATUS; i++) {
-		int y = ui_line_y(g.role, g.who_y + i * g.who_step);
+	/* A line per player beside a picture, where the code's column has them:
+	 * the name in **text-soft**, the state at the right in **text-dim** */
+	for (i = 0; !g.code && i < p->nwho && i < P2PANEL_STATUS; i++) {
+		int y = ui_cap_y(f, g.who_y + i * g.who_step + line / 2);
 
 		ui_text(r, f, p->who[i] ? p->who[i] : "", g.col_x, y, -1, UI_TEXT_SOFT);
 		ui_text(r, f, p->state[i] ? p->state[i] : "", x0 + w, y, 1, UI_TEXT_DIM);

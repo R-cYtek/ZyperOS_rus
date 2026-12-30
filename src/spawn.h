@@ -2,8 +2,24 @@
 #ifndef ZYPEROS_SPAWN_H
 #define ZYPEROS_SPAWN_H
 
+#include <signal.h>
 #include <stdbool.h>
 #include <stddef.h>
+
+/* In the child of a fork, before its exec: no signal blocked. The mask goes
+ * through fork and exec, and SDL blocks SIGTERM (and SIGHUP, SIGINT, SIGCHLD)
+ * in every thread it makes, so a program started from one never saw the
+ * SIGTERM of a power-off: a curl still fetching a game's badges ran on, the
+ * card could not be unmounted under it, and the next start checked the whole
+ * card. Every program the launcher starts goes through here:
+ * make check-spawn reads src/ for one that does not. */
+static inline void spawn_unblock(void)
+{
+	sigset_t none;
+
+	sigemptyset(&none);
+	sigprocmask(SIG_SETMASK, &none, NULL);
+}
 
 /* Run argv[0] with argv, by fork and execv and never a shell: what reaches
  * here is an SSID or a device name from the air, and this process is root
@@ -60,5 +76,12 @@ long spawn_own(char *const argv[], char *const envp[], const char *workdir);
 /* Whether the child `pid` has ended, reaped if so, with its exit status in
  * `*status` (-1 for one a signal ended). Never waits. */
 bool spawn_ended(long pid, int *status);
+
+/* Wait for the end of the child `pid`, as long as it takes, and reap it: its
+ * exit status, or -1 (one a signal ended, or no child). Nothing else is done
+ * meanwhile: no button is read (plat_run reads POWER's, for a program that
+ * has the screen) and no watchdog fed, so on the main thread the caller holds
+ * it (src/wdog.h). */
+int spawn_wait(long pid);
 
 #endif

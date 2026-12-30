@@ -120,6 +120,7 @@ static bool d_stylus, d_swap;
 /* The game's core asked for the motor, as its last PAUSED said (rumble=1):
  * the in-game Controls tab's Rumble row. Off at every RUN. */
 static bool d_rumble_asked;
+static long d_rec_ms = -1;              /* its last PAUSED's recms= (plat_resident_rec_ms) */
 
 /* The launcher has asked the game to stop: every way it does so is this line */
 static bool d_stop_asked;
@@ -824,6 +825,8 @@ bool plat_resident_send(const plat_game_run *run)
 			}
 			/* This game's own, after the system's, so it is the one that
 			 * stands */
+			if (run->option_key && run->option_value)
+				dsend("SETOPT\tkey=%s\tvalue=%s", run->option_key, run->option_value);
 			if (d_opt[0]) dsend("SETOPT\tkey=%s", d_opt);
 			d_opt[0] = '\0';
 		}
@@ -1240,6 +1243,7 @@ bool plat_resident_refused(char *out, size_t n)
 }
 
 bool plat_resident_begins(void) { return d_begins; }
+long plat_resident_rec_ms(void) { return d_rec_ms; }
 
 bool plat_resident_shown(void)
 {
@@ -1638,6 +1642,11 @@ static int diatom_wait(void)
 					d_pause_asked = NULL;
 				}
 				d_rumble_asked = strstr(l, "\trumble=1") != NULL;
+				{
+					const char *r = strstr(l, "\trecms=");
+
+					d_rec_ms = r ? strtol(r + 7, NULL, 10) : -1;
+				}
 				d_shown = false;        /* the launcher draws from here */
 				d_apply_levels();
 				return RES_PAUSED;

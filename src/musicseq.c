@@ -51,6 +51,7 @@ int musicseq_step(unsigned now_ms)
 	g_st.found[g_at] = s.found;
 	g_st.done = g_before + s.done;
 	snprintf(g_st.now, sizeof g_st.now, "%s", s.now);
+	g_st.wait_ms = s.going ? s.wait_ms : 0;
 	if (s.going) return 1;
 	if (s.problem[0]) {
 		snprintf(g_st.problem, sizeof g_st.problem, "%s", s.problem);
@@ -68,6 +69,7 @@ void musicseq_end(void)
 {
 	if (g_at >= 0) g_parts[g_at].cancel();
 	g_at = -1;
+	g_st.wait_ms = 0;
 	if (g_st.part) g_st.part = MUSICSEQ_PARTS + 1;
 }
 

@@ -155,7 +155,7 @@ device name to test, which is the launcher's own rule for device code
 | Buttons | The buttons as the profile maps them, and as printed. The library hands an app the buttons a game plays with and leaves out the system's (MENU, the volume keys, POWER). SELECT is handed over too, and an app gives it no job of its own; one that shows a game another computer runs sends it on to that game, whose button it is. An app that reads the pad's nodes itself sees every key of the pad, those too (The box, below): it can act on none of them for the system. | nothing | there |
 | Sticks | With the player's calibration; `zy_has` says whether there are any. | nothing | there |
 | Screen | The canvas, 768 units high and as wide as the panel's shape makes it (1024 units on 4:3, 1365 on 16:9, 768 on 1:1), with 24 units of safe room at each edge, already turned for a panel mounted turned. An app draws with SDL2's renderer on OpenGL ES 2, or with an OpenGL ES 2 context of its own. | nothing | there |
-| Glyphs and look | Each button's glyph as this handheld prints it, the tokens, Lexend, the theme and the language, the question with two answers, the key legend. | nothing | there |
+| Glyphs and look | Each button's glyph as this handheld prints it, the tokens, Lexend, the theme and the language, the question with two answers, the key legend, the bottom sheet over a page. | nothing | there |
 | Its own type | A TrueType or OpenType face of its pack, or the system's, at any size up to 400 pixels an em, bold and italic: measured, broken into lines and drawn a page at a time from one texture a face. A long line cut with its sign, or sliding under the cursor. | nothing | there |
 | Pictures | PNG, JPEG and BMP, made no larger than asked as they open; none over 8192 pixels a side or 64 megapixels. | nothing | there |
 | The keyboard | The system's own, over the app's frame: a text, a name's rules, a suffix that is not typed, characters to refuse, a longest length. | nothing | there |
@@ -437,6 +437,7 @@ and no app is built again for it.
 | `ZY_LANG` | The player's language, as the system names it (`pt-BR`). With none, English. |
 | `ZY_FONTS` | The folder of the system's faces. With none, the image's own copy, `/usr/share/zyperos/card/ZyperOS`. |
 | `ZY_CLOCK` | MENU > Clock: `12` or `24`. With none, 24. |
+| `TZ` | MENU > Clock's time zone, by its name in `/usr/share/zoneinfo`. With none, UTC. |
 | `ZY_SOUNDS`, `ZY_SOUND_LEVEL` | The folder of the voice MENU > UI Sounds has on (`.../res/sounds/wood`), and how loud its sounds are, 0 to 100. With either missing, or UI Sounds Off, an app's `zy_sound` is silent. |
 | `ZY_RUMBLE_LEVEL` | MENU > Sound > Rumble as a percent of what an app asks, as it was when the app started: 0, 35, 65 or 100. What an app may show; the system reads the level itself for each run of the motor. With none, 100. |
 | `ZY_BATTERY_ICON` | MENU > Battery Icon, in the setting's own words. With none, the charge in the battery. |
@@ -444,7 +445,7 @@ and no app is built again for it.
 The launcher says what the player set as it hands the app over, in one
 small file (`src/appenv.h`): the theme as it is at that moment, Auto already
 turned into light or dark, with its tone and accent, the language, the
-clock's form, UI Sounds' voice and level (neither with UI Sounds Off), the
+clock's form and zone, UI Sounds' voice and level (neither with UI Sounds Off), the
 motor's level, the battery icon, and the facts of the handheld it wears.
 `zyapp` makes the app's environment of it, in the system image where no
 card can change it. It takes a line only when its name is one of those
@@ -839,7 +840,8 @@ launcher shows what the image says. The probe
 gives up new rights and takes a system call filter in a process of its own,
 makes a mount namespace in a second one, looks for loop devices, squashfs
 and the limit on an app's processes, and reads the kernel's level (below).
-It mounts nothing, leaves nothing, takes milliseconds, and says
+The one thing it mounts is a procfs, over `/tmp` in that process alone, gone
+with it. It leaves nothing, takes milliseconds, and says
 what is missing in one line, which goes into the log. Where the
 answer is no, the launcher is given the system's file without `apps` and
 `store` in its "has" line: no store and no Apps in **MENU > Storage**, on a
@@ -1358,7 +1360,7 @@ and the status file's lines.
 | `zystore update ID --allow "WORDS" [--build N] [--folder NAME]` | Step 6, for one app, now, held to the record the same way. |
 | `zystore auto` | Step 6 by itself: the list once a day at most, then each update that asks for nothing new. |
 | `zystore remove ID` | Step 7. |
-| `zystore art ID` | Its icon and pictures into `Apps/.store/art/<id>/`, each checked. |
+| `zystore art ID [ID ...]` | Their icons and pictures into `Apps/.store/art/<id>/`, each checked: every app's icon first, then the pictures of the first app, then the next one's. |
 | `zystore gate ID` | Whether the app may start: status 0 for yes, which is the one status `launch.sh` starts an app on; 5 for a build the list stops, with the reason. |
 
 This program is built, with its check (`make check-zystore`). It has run on
@@ -1385,10 +1387,15 @@ leaves on the card, and wait for nothing in a frame:
   records of their kind whose level is at or under the handheld's, whose
   every `needs` word the handheld has (`stick`: a stick of either side, from
   its profile, never its name), and whose build the catalog did not stop.
-- **Pictures**: `zystore art ID` for the app under the cursor and the four
-  either side of it, the cursor's first, each app once while the store is
-  open. One call gets an app's icon and then its pictures; there is no call
-  for icons alone. They are read and decoded on a thread, each held to a
+- **Pictures**: one `zystore art` for the app under the cursor and the four
+  either side of it, the cursor's first, each app once while the list is
+  the same. It gets all their icons first and then the pictures, the
+  cursor's app before the others, up to four files at a time over
+  connections it keeps. Each file is held to its size and SHA-256 by itself
+  and gets its name when it passes, and the status file's count goes up, so
+  the launcher shows it then and does not wait for the look's end. A look
+  that has nothing of the app the cursor is on now is told to stop, and one
+  for that app starts. They are read and decoded on a thread, each held to a
   picture's size from its own header before it is decoded, as an icon is.
 - **A yes is for the rows that were on the screen, of the record they were
   made from, and nothing wider.** Install App and Update App are one rule
@@ -1437,7 +1444,15 @@ leaves on the card, and wait for nothing in a frame:
   System Update's look runs on), never from a game's: each time the network
   comes unless one was started in the last 5 minutes, once a day, and after
   the store was left with an update waiting. The last start is kept in the
-  handheld's settings (`store.auto_at`).
+  handheld's settings (`store.auto_at`); one that ended with no network does
+  not count, and the time before it is put back.
+- **A list that no network could bring is asked for once more**, by itself,
+  when the network comes: when the launcher sees the network gone and then
+  back, or when the handheld gets a new lease (its name servers are written
+  again, `/etc/resolv.conf`). An address comes a moment before the name
+  servers do, so with no name server there it does not ask. Nothing asks
+  again by the clock. It is the store's `refresh` while the store is open,
+  and `zystore auto` elsewhere.
 - **`zystore state`** is asked for when the Apps shelf is built and
   `state.txt` is older than the kept list, once for each list. The shelf is
   read again whenever zystore ends something that changes an app or what

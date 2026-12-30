@@ -250,6 +250,62 @@ for part, signal, hz in (("before", played[4800:19200], 440),
     observed = 48000 * sum(a <= 0 < b for a, b in zip(signal, signal[1:])) / len(signal)
     check(part + " the speed changes", near(observed, hz), observed)
 
+# A state loaded and a reset in play: what was queued plays out and the next
+# frame's sound stands behind it. A queue emptied there played nothing until
+# the next frame had filled it, 11 ms at the least.
+def moved(tag, line, answer):
+    sock, path, shown = (f"{TMP}/{tag}.{end}" for end in ("sock", "pcm", "shown"))
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
+               SDL_RENDER_DRIVER="software", DIATOM_TEST_CLOCK="0",
+               DIATOM_TEST_PLAYED=path, STUBCORE_FRAME_US="1000", STUBCORE_SHOWN_LOG=shown)
+    env.pop("DIATOM_INPUT_SCRIPT", None)
+    p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP], env=env,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    end = time.time() + 30
+    while not os.path.exists(sock) and time.time() < end: time.sleep(0.05)
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.connect(sock)
+    s.settimeout(0.05)
+    said = b""
+    def until(done, secs=30):
+        nonlocal said
+        stop = time.time() + secs
+        while not done() and time.time() < stop:
+            try: said += s.recv(65536)
+            except socket.timeout: pass
+        return done()
+    def frames():
+        try: return sum(1 for _ in open(shown))
+        except OSError: return 0
+    s.sendall(f"RUN\tcore={STUB}\n".encode())
+    until(lambda: frames() > 120)
+    s.sendall(f"SAVE\tpath={TMP}/{tag}.state\n".encode())
+    until(lambda: b"SAVED" in said)
+    count = 0
+    for _ in range(3):
+        want, before = frames() + 30, said.count(answer)
+        s.sendall(line.replace("STATE", f"{TMP}/{tag}.state").encode() + b"\n")
+        count += until(lambda: said.count(answer) > before)
+        until(lambda: frames() > want)
+    s.sendall(b"STOP\n")
+    until(lambda: b"ENDED" in said or b"EXIT" in said, 3)
+    s.sendall(b"QUIT\n")
+    try: p.wait(30)
+    except subprocess.TimeoutExpired: p.kill()
+    heard = array.array("h", open(path, "rb").read())[::2]
+    # Between the start's own silence and the stop's
+    first = next((i for i, v in enumerate(heard) if abs(v) > 1400), 0)
+    last = len(heard) - next((i for i, v in enumerate(reversed(heard)) if abs(v) > 1400), 0)
+    quiet = longest = 0
+    for v in heard[first:last]:
+        quiet = quiet + 1 if v == 0 else 0
+        longest = max(longest, quiet)
+    check(f"{tag}: three in play, and not a millisecond of silence", count == 3 and last - first > 48000 and longest < 48,
+          f"{count} answered, {longest / 48:.1f} ms of silence in {(last - first) / 48000:.1f} s")
+
+moved("a state loaded", "LOAD\tpath=STATE", b"LOADED")
+moved("a reset", "RESET", b"RESETDONE")
+
 # The wall clock, the real sleep: never over the step, a busy machine or
 # not, to the report's rounding and the one turn of debt the loop keeps
 r = run("wall3", 1000, 3, clock=False)

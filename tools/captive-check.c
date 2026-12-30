@@ -5,11 +5,19 @@
  * looks up gets, the Host check that tells a phone's internet check from a
  * request for the transfer page, the QR code's text and the password. Each is
  * a way the phone never opens its sign-in sheet, or opens it on the wrong
- * page, or cannot join at all - and none can be seen from the handheld. */
+ * page, or cannot join at all - and none can be seen from the handheld. And
+ * the one socket that answers (src/captivedns.c), on the loopback. */
 #include "../src/captive.h"
+#include "../src/captivedns.h"
 
+#include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <poll.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 static int failures;
 
@@ -173,6 +181,64 @@ static void ssid(void)
 	CHECK(!strcmp(s, "ZyperOS"), "too short");
 }
 
+/* The address as typed, and the head of the answer to a phone's check */
+static void way(void)
+{
+	char t[64], w[160];
+
+	puts("way");
+	captive_typed(t, sizeof t, "10.42.1.1", 80);
+	CHECK(!strcmp(t, "10.42.1.1"), "port 80 needs no colon");
+	captive_way(w, sizeof w, t, "/");
+	CHECK(!strcmp(w, "Location: http://10.42.1.1/\r\nCache-Control: no-store\r\n"), "the page at the root");
+	captive_typed(t, sizeof t, "10.42.1.1", 81);
+	CHECK(!strcmp(t, "10.42.1.1:81"), "any other port is said");
+	captive_way(w, sizeof w, t, "/play/");
+	CHECK(!strcmp(w, "Location: http://10.42.1.1:81/play/\r\nCache-Control: no-store\r\n"), "a page of its own");
+}
+
+/* Asks the socket, lets it answer, and gives the answer's length */
+static size_t ask(int fd, const struct sockaddr_in *to, const uint8_t *q, size_t n, uint8_t *r, size_t cap)
+{
+	struct pollfd p = { fd, POLLIN, 0 }, s = { captivedns_fd(), POLLIN, 0 };
+	ssize_t k;
+
+	if (sendto(fd, q, n, 0, (const struct sockaddr *)to, sizeof *to) != (ssize_t)n) return 0;
+	poll(&s, 1, 2000);
+	if (!captivedns_poll() || poll(&p, 1, 2000) <= 0) return 0;
+	k = recv(fd, r, cap, 0);
+	return k > 0 ? (size_t)k : 0;
+}
+
+static void sockets(void)
+{
+	static const uint8_t home[4] = { 127, 0, 0, 1 };
+	struct sockaddr_in to = { .sin_family = AF_INET };
+	uint8_t q[512], r[512], want[512];
+	const int fd = socket(AF_INET, SOCK_DGRAM, 0);
+	size_t n, k;
+	int port = 0;
+
+	puts("sockets");
+	CHECK(!captivedns_poll() && captivedns_fd() < 0 && !captivedns_port(), "closed: nothing to answer on");
+	CHECK(captivedns_open(home, 0) && (port = captivedns_port()) > 0, "opens on a free port and says which");
+	CHECK(captivedns_open(home, 0) && captivedns_port() == port, "asked for again: the same one");
+	to.sin_port = htons((unsigned short)port);
+	memcpy(&to.sin_addr, home, 4);
+	n = query(q, "captive.apple.com", 1, 1);
+	k = captive_dns_answer(q, n, home, want, sizeof want);
+	CHECK(ask(fd, &to, q, n, r, sizeof r) == k && !memcmp(r, want, k), "the answer on the wire is captive_dns_answer's");
+	CHECK(!captivedns_poll(), "nothing left waiting");
+	captivedns_close();
+	captivedns_close();
+	CHECK(captivedns_fd() < 0 && !captivedns_port(), "closed, twice over");
+	/* An address that is not the handheld's: said, and nothing left open */
+	errno = 0;
+	CHECK(!captivedns_open((const uint8_t[4]){ 192, 0, 2, 1 }, 0) && errno == EADDRNOTAVAIL && captivedns_fd() < 0,
+	      "no such address: why, and no socket");
+	close(fd);
+}
+
 int main(void)
 {
 	dns();
@@ -180,6 +246,8 @@ int main(void)
 	qr();
 	password();
 	ssid();
+	way();
+	sockets();
 	if (failures) { printf("captive: %d FAILED\n", failures); return 1; }
 	puts("captive: ok");
 	return 0;

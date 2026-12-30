@@ -210,6 +210,7 @@ static struct { int presses, sets, battery; bool held[IN_COUNT]; } g_sink;
 static void s_set(void *c, in_button b, bool down) { (void)c; (void)b; if (down) g_sink.sets++; }
 static void s_hold(void *c, in_button b, bool down) { (void)c; (void)b; (void)down; }
 static void s_press(void *c, in_button b) { (void)c; (void)b; g_sink.presses++; }
+static void s_unpress(void *c, in_button b) { (void)c; (void)b; g_sink.presses--; }
 static void s_hand(void *c, in_button b, bool down) { (void)c; g_sink.held[b] = down; }
 /* MENU's chords take every button, as the launcher's take X, Y, START... */
 static bool take_all(in_button b) { (void)b; return true; }
@@ -218,7 +219,7 @@ static void battery(void) { g_sink.battery++; }
 /* MENU and X together, then L2 and R2 together, on `p`'s keys: what fired */
 static void chords(const device_profile *p, bool capture, in_button *due)
 {
-	const ie_sink s = { NULL, s_set, s_hold, s_press, s_hand };
+	const ie_sink s = { NULL, s_set, s_hold, s_press, s_unpress, s_hand };
 	const int menu = dev_code_of(&p->input, IN_MENU), x = dev_code_of(&p->input, IN_X);
 	const int l2 = dev_code_of(&p->input, IN_L2), r2 = dev_code_of(&p->input, IN_R2);
 	inengine e;
@@ -248,7 +249,7 @@ static void chords(const device_profile *p, bool capture, in_button *due)
  * IN_L3 */
 static void stand_in(const device_profile *p, in_button as, bool capture, bool *menu, bool *self)
 {
-	const ie_sink s = { NULL, s_set, s_hold, s_press, s_hand };
+	const ie_sink s = { NULL, s_set, s_hold, s_press, s_unpress, s_hand };
 	const int code = dev_code_of(&p->input, as);
 	inengine e;
 

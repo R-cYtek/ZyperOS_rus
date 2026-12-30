@@ -80,7 +80,7 @@ const device_profile device_profile_r36h = {
 	 * R36S's image holds it a host (its usbrole's ROLE=host), so the
 	 * launcher must know it as one, and make it a computer's USB device
 	 * only while File Transfer over the cable or the Link Cable holds it */
-	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
+	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true },
 	/* Two card slots, the R36S's: TF1-OS (sdmmc, the system card) and
 	 * TF2-GAME (sdio), the words printed beside each on its bottom edge.
 	 * Both stock trees for its boards (dArkOSen-R36S at 28f5427f,

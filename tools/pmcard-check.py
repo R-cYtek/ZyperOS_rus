@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 
+import scratch
+
 fails = []
 
 
@@ -78,7 +80,7 @@ def launch_sh(tmp):
                 .replace('/mnt/SDCARD', str(card)).replace('/proc/mounts', str(d / 'mounts'))
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg')))
 
-    def run(script, folder, is_mounted):
+    def run(script, folder, is_mounted, keep_mp4=False):
         """What the script saw of the two, or None when it never ran"""
         shutil.rmtree(d, ignore_errors=True)
         for p in (zy, bin_, d / 'tmp', card2, card / '.userdata/r36s', ports / 'PortMaster'):
@@ -96,7 +98,7 @@ def launch_sh(tmp):
         put(zy / 'portkeys', '#!/bin/sh\ntrap "exit 0" TERM\nwhile :; do sleep 0.05; done\n', True)
         fields = [str(ports / script), '', 'PRT', 'stretch']
         if folder:
-            fields += ['', str(card2 / folder)]
+            fields += ['mp4' if keep_mp4 else '', str(card2 / folder)]
         put(d / 'request', '\t'.join(fields) + '\n')
         put(zy / 'zyperos.elf', f'''#!/bin/sh
 case $1 in -*) exit 0 ;; esac
@@ -121,6 +123,8 @@ exit 0
     got = run('PortMaster.sh', 'roms/ports', True)
     check(got == f'{want}|{want}', f'HM_PORTS_DIR and HM_SCRIPTS_DIR are that folder ({got})')
     check(Path(want).is_dir(), 'and it is made on a card that has none')
+    got = run('PortMaster.sh', 'roms/ports', True, keep_mp4=True)
+    check(got == f'{want}|{want}', f'MP4 in field five: both PortMaster folders still use TF2 ({got})')
     got = run('PortMaster.sh', 'roms/ports', False)
     check(got == 'none|none', f'no card mounted: the system card\'s, as it always was ({got})')
     check(not (card2 / 'roms').exists(), 'and nothing made under the empty mount')
@@ -196,11 +200,14 @@ def launcher(tmp):
     request = flags / 'zyperos_port'
     procs = []
 
-    def start(name):
+    def start(name, shared=False):
         sock = Path(tempfile.gettempdir()) / f'zypm-{os.getpid()}-{name}.sock'
         sock.unlink(missing_ok=True)
         log = tmp / f'{name}.log'
-        p = subprocess.Popen([str(binary), '--device', 'r36s'], env=dict(env, ZYPEROS_DESK_SOCK=str(sock)),
+        launch_env = dict(env, ZYPEROS_DESK_SOCK=str(sock))
+        if shared:
+            launch_env['ZYPEROS_MIX_PCM'] = '1'
+        p = subprocess.Popen([str(binary), '--device', 'r36s'], env=launch_env,
                              stdout=open(log, 'w'), stderr=subprocess.STDOUT)
         procs.append((p, sock))
         return dw.Walk(sock, p, log)
@@ -263,6 +270,11 @@ def launcher(tmp):
         check(len(got) == 6 and got[0].endswith('/PortMaster.sh') and got[4] == '' and got[5] == str(ports),
               f'A on PortMaster: the request has the second card\'s Ports folder ({got[1:]})')
 
+        w = start('mix', shared=True)
+        check(w.up('systems') and to_portmaster(w), 'PortMaster with the shared output')
+        got = asked(w)
+        check(got[4:] == ['mp4', str(ports)], f'MP4 and the selected TF2 folder travel together ({got[4:]})')
+
         print('the system card chosen:')
         w = start('two')
         check(w.up('systems') and to_portmaster(w) and w.step('x', 'PortMaster') and w.to('down', ON, most=24),
@@ -290,7 +302,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-pmcard-')).resolve()
+    tmp = Path(scratch.folder('zyperos-pmcard-')).resolve()
     try:
         launch_sh(tmp)
         launcher(tmp)

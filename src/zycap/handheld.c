@@ -71,6 +71,8 @@ void source_done(void)
 void source_sign(bool ask) { panel_sign(ask); }
 bool source_signed(void) { return panel_signed(); }
 
+const char *source_spent(void) { return ""; }
+
 void source_close(void)
 {
 	gpu_close();

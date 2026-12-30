@@ -574,7 +574,8 @@ static bool card_off(void)
 static void card_on(void)
 {
 	/* datapart's own start: checked first when the computer left it dirty */
-	if (system("/etc/init.d/datapart start > /dev/null 2>&1")) say("usbdrive: the card did not mount again\n", NULL);
+	if (system("/etc/init.d/datapart start > /dev/null 2>&1") || !mounted())
+		say("usbdrive: the card did not mount again\n", NULL);
 }
 
 /* Whether `dev` or a partition of it is mounted; true when /proc/mounts

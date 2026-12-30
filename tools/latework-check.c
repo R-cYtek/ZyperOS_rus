@@ -215,6 +215,25 @@ int main(void)
 		}
 	}
 
+	/* May ZyperOS be stopped, for a device whose late work found it cannot
+	 * go on: only from the home, with nothing at work */
+	{
+		latework s = { 0 };
+
+		ck(!latework_stop_may(&s, 60000, 0, true, false), "stopped: never before the first frame");
+		latework_first_frame(&s, 1000);
+		ck(latework_stop_may(&s, 11000, LATEWORK_AFTER_MS, true, false), "stopped: from the home, with nothing at work");
+		ck(!latework_stop_may(&s, 11000, LATEWORK_AFTER_MS, false, false), "not over a screen that is open");
+		ck(!latework_stop_may(&s, 11000, LATEWORK_AFTER_MS, true, true), "not while something is at work");
+		latework_game_open(&s);
+		ck(!latework_stop_may(&s, 3600000, LATEWORK_AFTER_MS, true, false), "not in a game, an hour long");
+		latework_game_close(&s, 3600000);
+		ck(!latework_stop_may(&s, 3609999, LATEWORK_AFTER_MS, true, false) &&
+		   latework_stop_may(&s, 3610000, LATEWORK_AFTER_MS, true, false), "and ten seconds after its end");
+		latework_hold(&s, true, 3620000);
+		ck(!latework_stop_may(&s, 3700000, LATEWORK_AFTER_MS, true, false), "not in a recording");
+	}
+
 	/* The home's mark for launch.sh: made at the first frame, nothing where
 	 * its folder is not there */
 	{

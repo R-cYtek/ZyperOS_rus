@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, person, releaseTicks } from "./helpers.js";
 import { parseTests, createRun } from "../src/runs.js";
+import { toolToken, session, tool, rpc } from "./oauth-helpers.js";
 
 const NOTES = `## What's new
 Stuff.
@@ -198,5 +199,39 @@ describe("for maintainers", () => {
     await releaseTicks({ ...env, GITHUB_TOKEN: "t" });
     expect((await one("SELECT COUNT(*) AS n FROM tests WHERE version = '1.1.4-rc.1'")).n).toBe(4);
     expect(await one("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'release_notes:%'")).toEqual({ n: 0 });
+  });
+});
+
+describe("a tool reads the reports", () => {
+  beforeEach(() => createRun(env, V, NOTES));
+  it("gives a maintainer each answer, its item, and a link for the logs", async () => {
+    const [c, p] = await signedIn("joshua");
+    await answer(c, 1, "ok");
+    await answer(c, 2, "bad", { note: "The keyboard is cut off." });
+    await logsTicket("t1", "no build named here");
+    const rep = (await one("SELECT id FROM reports WHERE person_id = ?", p)).id;
+    await env.DB.prepare("UPDATE reports SET logs_key = 'tk/t1' WHERE id = ?").bind(rep).run();
+    await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
+    const [, mc] = [m, await toolToken(m)];
+    const sid = (await session(mc)).id;
+    const out = (await tool(mc, sid, "test_reports", { version: V })).data;
+    expect(out.reports).toHaveLength(1);
+    const r = out.reports[0];
+    expect(r).toMatchObject({ id: rep, tester: "joshua", handheld: "R36S", bones: "waiting for a check", logs: "do not name the build" });
+    expect(r.answers[0]).toMatchObject({ n: 1, answer: "ok" });
+    expect(r.answers[1]).toMatchObject({ n: 2, answer: "bad", note: "The keyboard is cut off." });
+    expect(r.answers[1].item).toBeGreaterThan(0);
+    expect((await tool(mc, sid, "test_reports", { id: rep })).data.reports[0].id).toBe(rep);
+    const url = new URL(r.logs_url);
+    expect((await call(url.pathname + url.search)).status).toBe(200);
+    expect((await call(url.pathname)).status).toBe(404);
+    expect((await call(url.pathname + "?t=wrong")).status).toBe(404);
+  });
+  it("is not there for a tester", async () => {
+    const [c] = await signedIn("joshua");
+    const t = await toolToken(c), sid = (await session(t)).id;
+    const list = (await (await rpc(t, "tools/list", {}, { session: sid })).json()).result.tools.map(x => x.name);
+    expect(list).not.toContain("test_reports");
+    expect((await tool(t, sid, "test_reports", { version: V })).data).toBeUndefined();
   });
 });

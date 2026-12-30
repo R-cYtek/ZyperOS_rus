@@ -22,6 +22,7 @@
  * game nobody asked to end. */
 
 #include <stdbool.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define PORT_MENU_ARG      "--port-menu"
@@ -70,19 +71,17 @@ static inline bool port_menu_for(const char *core)
  * from the app. The app turns nothing on; the player does. */
 #define PORT_MENU_NET_ARG "--net-wanted"
 
-/* Of those, the programs MP4 keeps playing over, as over a Diatom game:
- * your PICO-8, by its script (src/pico8.h's P8_CORE; written out here,
- * which portkeys includes too). Mine, 2026-11-20: MP4 keeps playing while
- * PICO-8 runs, as over every other system. launch.sh stops MP4
- * for every other one, as a port such as Stardew Valley takes most of the
- * 1 GB; PICO-8 takes little of it. The launcher says so in the port request's
+/* All ports with the shared ALSA output. An older image keeps the original
+ * PICO-8 handover. App requests go through run_app, never this path.
+ * The launcher says so in the port request's
  * fifth field (PORT_KEEPS_MP4), hands MP4's queue over (src/mp4hand.h), and
  * launch.sh starts the follower beside the program (MP4_FOLLOW_ARG), which
  * portkeys stops while the in-game menu is up (--follow). SELECT in that
  * menu opens MP4. tools/pico8-mp4-check.py holds all of it. */
 static inline bool port_keeps_mp4(const char *core)
 {
-	return core && !strcmp(core, "run:ZyperOS/pico8/PICO-8.sh");
+	return port_menu_for(core) && (getenv("ZYPEROS_MIX_PCM") ||
+	       !strcmp(core, "run:ZyperOS/pico8/PICO-8.sh"));
 }
 #define PORT_KEEPS_MP4  "mp4"
 #define MP4_FOLLOW_ARG  "--mp4-follow"
@@ -201,6 +200,10 @@ static inline bool port_menu_pads(const char *tag)
 /* A Display mode over your PICO-8 (port_menu_display): the program starts
  * again with it */
 #define PORT_MENU_RESTART  14
+/* Continue, and the screen recorded from there: Quick Settings' tile. portkeys
+ * begins it once the program has the display again, so nothing of the menu is
+ * in it */
+#define PORT_MENU_RECORD   15
 /* The pages of an app's send to another handheld (PORT_MENU_SEND_ARG): how
  * it came out, for the app. The app goes on after each, as after
  * PORT_MENU_CONTINUE. */

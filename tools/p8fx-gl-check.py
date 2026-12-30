@@ -208,6 +208,7 @@ def run(cc, B):
         ("Off, Sharp Pixels", ["--sharp"], base_sharp, {"text": lookt()}),
         ("a shader of none", [], base, {"text": lookt("vhs")}),
         ("LCD No Backlight, the Game Boys'", [], base, {"text": lookt("lcd-unlit")}),
+        ("Game Boy DMG", [], base, {"text": lookt("gb-dmg")}),
         ("a border picture not there", [], base, {"text": lookt(border="picture", border_file="/nonexistent.dtov")}),
         ("OpenGL ES 2 only", [], base, {"text": lookt("lcd", border="blur"),
                                         "env": {"MESA_GLES_VERSION_OVERRIDE": "2.0"}}),

@@ -22,7 +22,9 @@
  * after each): "take", "no",
  * "card N", "close", "stopafter" (Stop After This, here), "peer ADDR" (the sender is there now), "cut" (every connection ended, as a network that went
  * ends them), "away" and "back" (nothing answered meanwhile, as a handheld
- * out of range). No SDL. */
+ * out of range), "cutclose N" (every connection ended, Cancel Now here as the
+ * Nth request after that is answered, and as the next one is, its server gone
+ * for good: by the requests alone, whatever the time between them). No SDL. */
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -96,6 +98,28 @@ static void cut_all(void)
 	}
 }
 
+/* "cutclose N": the requests still to answer before its next step, and those
+ * answered as it began. A request is answered once its connection is closed:
+ * the sender has one at a time, and says so in each */
+static int g_close_after, g_close_step;
+static unsigned long g_close_from;
+
+static unsigned long answered(void)
+{
+	hare_stats st;
+
+	hare_status(&st);
+	return st.requests;
+}
+
+static void close_step(void)
+{
+	if (!g_close_step || httpd_conn_count() || answered() - g_close_from < (unsigned long)g_close_after) return;
+	share_recv_close();                     /* Cancel Now, then the server gone */
+	g_close_after++;
+	g_close_step--;
+}
+
 int main(int argc, char **argv)
 {
 	static char said[32768], now_said[32768];
@@ -154,6 +178,7 @@ int main(int argc, char **argv)
 		if (!away) {
 			share_recv_tick(now_ms());
 			if (share_recv_serving()) hare_poll();
+			close_step();
 		}
 		/* What it shows, said once a change */
 		k += snprintf(now_said + k, sizeof now_said - (size_t)k, "stage\t%s\n", STAGE[share_recv_stage_now()]);
@@ -195,6 +220,11 @@ int main(int argc, char **argv)
 				g_refuse[g_nrefuse++] = strdup(b + 7);
 			}
 			if (strstr(b, "cut")) cut_all();
+			if (!strncmp(b, "cutclose ", 9)) {
+				g_close_after = atoi(b + 9);
+				g_close_step = 2;
+				g_close_from = answered();
+			}
 			if (strstr(b, "away")) away = true;
 			if (strstr(b, "back")) away = false;
 			/* What it shows now, said again after each line */

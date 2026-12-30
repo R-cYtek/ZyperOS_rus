@@ -42,8 +42,12 @@ typedef enum { RS_WAY_NONE, RS_WAY_FREE, RS_WAY_METERED } rs_way;
 const char *report_board_base(void);
 rs_way reportsend_way(void);
 
-/* The pack started (RS_PACKING), or RS_FAILED where it cannot be */
-void reportsend_start(void);
+/* The pack started (RS_PACKING), or RS_FAILED where it cannot be. It is made
+ * now, at each send; `with_saved`: what a visit before could only save on the
+ * card goes in it too (src/logpack.h) */
+void reportsend_start(bool with_saved);
+/* Whether it did, from the send on: the Board has both once RS_SENT */
+bool reportsend_has_saved(void);
 /* The pack started for the card (RS_PACKING, then RS_SAVED or RS_FAILED),
  * `link` the code's link, kept beside it */
 void reportsend_save(const char *link);
@@ -54,6 +58,8 @@ bool reportsend_to_card(void);
 bool reportsend_card_info(char *link, size_t ln, long *bytes, long long *when);
 /* Its two files gone: sent, through File Transfer's page or Wi-Fi */
 void reportsend_card_remove(void);
+/* Or offered no more, and still there under another name (reportcard_aside) */
+void reportsend_card_aside(void);
 /* The pack's path on the card */
 void reportsend_card_path(char *out, size_t n);
 /* Once a start, with the version off trial: a pack an older version or an

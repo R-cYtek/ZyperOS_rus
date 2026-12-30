@@ -293,30 +293,13 @@ static void tv_draw(SDL_Renderer *r, const ds_page_frame *f, const menu_row *row
 
 /* ---- the code ------------------------------------------------------------------ */
 
-static int address_width(void *ctx, bool small, const char *s)
+/* The page with a code to scan (src/codepage.h): the address, the PIN's cells
+ * or the words that say there is none, and what to do. Before the code is
+ * there they stand empty, and nothing moves when it comes. */
+static void code_draw(app *a, const char *title, const menu_row *top, const menu_row *rows, int n, unsigned look, unsigned now)
 {
-	(void)ctx;
-	return ui_text_tabular_width(ui_font(small ? UI_F_META : UI_F_MENU), s);
-}
-
-/* The address a person types, whole and still: on one line where the room lets
- * it, else broken after the host, and smaller only then (hotfit.h) */
-static void address_draw(SDL_Renderer *r, int x, int y, int room, const char *s)
-{
-	const hotfit f = hotfit_address(s, room, address_width, NULL);
-	const ui_font_role role = f.small ? UI_F_META : UI_F_MENU;
-
-	for (int i = 0; i < f.lines; i++)
-		ui_text_tabular(r, ui_font(role), f.line[i], x, ui_line_y(role, y + i * (f.small ? DS_LINE_META : DS_LINE_MENU)), -1, UI_TEXT);
-}
-
-/* The code at the left; beside it, from its top, the address, and down to its
- * foot the PIN's four keys; and a line under it */
-static void code_draw(SDL_Renderer *r, const ds_page_frame *f, const menu_row *rows, int n, const char *note, unsigned look)
-{
-	TTF_Font *fm = ui_font(UI_F_META);
-	const char *qr = n > 0 && rows[0].label ? rows[0].label : "";
-	int side, x, top = f->body.y, lm = ui_font_line(UI_F_META);
+	codepage p = { .title = title, .sub = top[AT_SUB].label, .state = look & SHAREPANEL_HERE ? CODEPAGE_HERE : CODEPAGE_WAITS,
+	               .qr = n > 0 ? rows[0].label : "", .open = true, .legend = top[AT_KEYS].label };
 
 	/* The code, the address and the PIN, before the code is there too: who
 	 * watches has them, a recording must not. Who sits before a TV did not
@@ -324,23 +307,11 @@ static void code_draw(SDL_Renderer *r, const ds_page_frame *f, const menu_row *r
 	 * while it closes */
 	if (look & SHAREPANEL_HIDE) private_mark();
 	private_mark_live();
-	side = codepage_code(r, f, qr, true);
-	x = codepage_beside(f, side);
-	if (n > 1 && rows[1].value) {
-		const int ky = top + side - CODEPAGE_KEY_H;
-
-		ui_text(r, fm, T(S_SCREENSHARE_ADDRESS), x, ui_line_y(UI_F_META, top), -1, UI_TEXT_DIM);
-		address_draw(r, x, top + lm, f->x1 - x, rows[0].value);
-		ui_text(r, fm, rows[1].label, x, ui_line_y(UI_F_META, ky - DS_GRID - lm), -1, UI_TEXT_DIM);
-		codepage_pin(r, x, ky, rows[1].value);
-	} else if (n > 1) {
-		char lines[CODEPAGE_NO_PIN_LINES][LB_LINE];
-		const int nl = ui_balance_lines(fm, rows[1].label, f->x1 - x, CODEPAGE_NO_PIN_LINES, lines);
-
-		for (int i = 0; i < nl; i++) ui_text(r, fm, lines[i], x, ui_line_y(UI_F_META, top + (side - nl * lm) / 2 + i * lm), -1, UI_TEXT_SOFT);
-		if (nl > 1) ui_fit_drawn(rows[1].label);
-	}
-	if (note) need_line_draw(r, f, note, top + side + 5 * DS_GRID, false);
+	if (n > 0) p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), rows[0].value, NULL };
+	if (n > 1 && rows[1].value) p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, rows[1].label, rows[1].value, NULL };
+	else if (n > 1) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, rows[1].label, NULL };
+	if (top[AT_NOTE].label) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, top[AT_NOTE].label, NULL };
+	codepage_draw(a, &p, now);
 }
 
 /* ---- the panel ---------------------------------------------------------------- */
@@ -358,16 +329,20 @@ void screenshare_panel(app *a, const char *heading, const menu_row *rows, int n,
 
 	if (n < AT_ROWS) return;
 	if (posed) posed = panel_pass_begin(a);
+	if ((look & (SHAREPANEL_CODE | SHAREPANEL_GONE)) == SHAREPANEL_CODE) {
+		code_draw(a, heading, rows, rows + AT_ROWS, n - AT_ROWS, look, now);
+		if (posed) panel_pass_end(a, &screen, pose);
+		return;
+	}
 	/* Zyper is glad, but not of a TV that does not answer */
-	f = (look & SHAREPANEL_CODE ? codepage_top : page_top)(a, look & SHAREPANEL_GONE ? 0.0f : 1.0f);
-	if ((look & (SHAREPANEL_CODE | SHAREPANEL_GONE)) == SHAREPANEL_CODE)
-		codepage_head(a->r, &f, heading, rows[AT_SUB].label,
-		              look & SHAREPANEL_HERE ? CODEPAGE_HERE : CODEPAGE_WAITS, now);
-	else
+	if (look & SHAREPANEL_CODE) {
+		/* where the code was: Zyper and the title stay as they are */
+		f = codepage_page(a, heading, rows[AT_SUB].label, look & SHAREPANEL_WARN ? CODEPAGE_WARN : CODEPAGE_STILL, now);
+	} else {
+		f = page_top(a, look & SHAREPANEL_GONE ? 0.0f : 1.0f);
 		head_draw(a->r, &f, heading, rows[AT_SUB].label, rows[AT_SUB].value, look, now);
-	if ((look & (SHAREPANEL_CODE | SHAREPANEL_GONE)) == SHAREPANEL_CODE)
-		code_draw(a->r, &f, rows + AT_ROWS, n - AT_ROWS, rows[AT_NOTE].label, look);
-	else if (look & (SHAREPANEL_TV | SHAREPANEL_CODE))
+	}
+	if (look & (SHAREPANEL_TV | SHAREPANEL_CODE))
 		tv_draw(a->r, &f, rows + AT_ROWS, n - AT_ROWS, sel, rows[AT_NOTE].label, look, now);
 	else
 		places_draw(a->r, &f, rows + AT_ROWS, n - AT_ROWS, sel, &rows[AT_NOTE], look, now);

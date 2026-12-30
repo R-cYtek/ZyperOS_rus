@@ -265,6 +265,7 @@ static const cq_def CQ[CQ_COUNT] = {
 	[CQ_WHY_BAD_RUNTIME] = { "why-bad-runtime", NONE, S_LAUNCH_WHY_BAD_RUNTIME, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	[CQ_WHY_PROGRAM] = { "why-program", NONE, S_LAUNCH_WHY_PROGRAM, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	[CQ_WHY_CRASH] = { "why-crash", NONE, S_LAUNCH_WHY_CRASH, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
+	[CQ_WHY_ERROR] = { "why-error", NONE, S_LAUNCH_WHY_ERROR, NONE, S_KEYHINT_CLOSE, S_REPORT_WHY_ROW, CQ_HEAD_NAME },
 	/* POWER's own way off, which saves a game that runs: nothing is lost. A
 	 * program of its own (a port) ends as POWER ends it, with no question. */
 	[CQ_POWER_OFF] = { "power-off", S_POWER_OFF, S_POWER_OFF_ASK, NONE, CANCEL, S_POWER_OFF, 0 },

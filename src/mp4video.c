@@ -91,6 +91,7 @@ bool mp4v_update(SDL_Renderer *r)
 	                     y + (size_t)st * h + (size_t)cst * mpf_chroma(h), (int)cst);
 	g_file = sl->file;
 	g_color = sl->color;
+	SDL_SetTextureUserData(g_tex, (void *)(uintptr_t)(g_head->turn & 3));
 	if (!mpf_still_good(g_head, s, seq)) return true;
 	g_seen = sl->serial;
 	return true;
@@ -109,14 +110,20 @@ SDL_Texture *mp4v_texture(SDL_Rect *src)
 	return g_tex;
 }
 
-/* The picture's shape, its pixels' own shape counted */
+/* On its side, as it is in the texture (plat_copy_turned) */
+static bool lies(void)
+{
+	return g_tex && ((uintptr_t)SDL_GetTextureUserData(g_tex) & 1);
+}
+
+/* The picture's shape as it is seen, its pixels' own shape counted */
 static double shape(void)
 {
 	double aspect = (double)g_tw / g_th;
 
 	if (g_head && g_head->sar_num > 0 && g_head->sar_den > 0)
 		aspect *= (double)g_head->sar_num / g_head->sar_den;
-	return aspect;
+	return lies() ? 1 / aspect : aspect;
 }
 
 void mp4v_cut(const SDL_Rect *box, SDL_Rect *src)
@@ -126,6 +133,8 @@ void mp4v_cut(const SDL_Rect *box, SDL_Rect *src)
 	if (!g_tex || g_th <= 0 || box->h <= 0) return;
 	aspect = shape();
 	k = (double)box->w / box->h;
+	/* Cut as it lies in the texture */
+	if (lies()) { aspect = 1 / aspect; k = 1 / k; }
 	/* Even at both ends: the colors are kept for every two pixels */
 	if (aspect > k) {
 		int cut = (int)(src->w * (1 - k / aspect) / 4 + 0.5) * 2;

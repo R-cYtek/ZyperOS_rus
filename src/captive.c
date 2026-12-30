@@ -94,6 +94,17 @@ bool captive_host_is(const char *host, const char *addr)
 	return true;
 }
 
+void captive_typed(char *out, size_t n, const char *addr, int port)
+{
+	if (port == 80) snprintf(out, n, "%s", addr);
+	else snprintf(out, n, "%s:%d", addr, port);
+}
+
+void captive_way(char *out, size_t n, const char *typed, const char *page)
+{
+	snprintf(out, n, "Location: http://%s%s\r\nCache-Control: no-store\r\n", typed, page);
+}
+
 /* One field of the WIFI: form, its specials escaped. */
 static bool put_field(char *out, size_t n, size_t *at, const char *s)
 {

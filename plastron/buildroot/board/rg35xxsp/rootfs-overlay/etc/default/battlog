@@ -1,0 +1,26 @@
+# plastron's battery log (package/zyperos/zyperos-battlog) on the RG35XX SP.
+# Sourced by the script, which /etc/init.d/S90battlog starts.
+#
+# The log beside the crash reports, in the device's logs folder that
+# Download logs packs (crashlog's own settings name it, CRASH_DIR)
+. /etc/default/crashlog
+LOG=$CRASH_DIR/battery.log
+# Written only while the card's games partition is mounted there (datapart)
+CARD=/mnt/SDCARD
+# The AXP717's, by its mainline drivers (axp20x_battery.c, axp20x_usb_power.c)
+CAPACITY=/sys/class/power_supply/battery/capacity
+VOLTAGE=/sys/class/power_supply/battery/voltage_now
+STATUS=/sys/class/power_supply/battery/status
+CABLE=/sys/class/power_supply/axp20x-usb/online
+# The percentage is the chip's own number, and it steps when a charge has
+# ended (Board 481). Beside it, to say whether the number or the battery
+# moved:
+#   ua   the current, microamperes, over 0 into the battery (where its zero
+#        lies is not documented)
+#   end  the voltage a charge ends at, microvolts
+#   cpu  the processor, thousandths of a degree
+EXTRA="ua=/sys/class/power_supply/battery/current_now end=/sys/class/power_supply/battery/voltage_max cpu=zone:cpu-thermal"
+# And a line every ten minutes while the cable is in, 144 a day, so the log is
+# kept longer than the script's 600 lines: ten days on a charger
+CHARGE_EVERY=600
+KEEP_LINES=1500

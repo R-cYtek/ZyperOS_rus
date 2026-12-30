@@ -18,13 +18,12 @@
  *
  * Under it the body of the choice under the cursor, always at the size of
  * the phone's page with its code (944 wide, the code's square at the left),
- * so the panel never changes size as the cursor moves: a line of two in
- * **meta** **text-dim** that says what it is; at the left the code, or in its
+ * so the panel never changes size as the cursor moves: a line in
+ * **meta** **text-dim** that says what it is (two smaller where it is long); at the left the code, or in its
  * place a tile with a picture of the choice (the handheld's own 3D model and
  * the friend's phone or computer beside it, src/tourdevice.h); beside it
- * the column. With the code, laid out as Wi-Fi File Transfer's screen lays
- * out its code (src/hotpanel.c): the network's name, its password or the
- * game's PIN (the PIN at title size, as the hot panel's), and the page's
+ * the column. With the code, every code's page has (src/codepage.h):
+ * the network's name, its password or the game's PIN in cells, and the page's
  * address under them. Without, a sentence in **menu** **text** and a smaller one in
  * **meta** **text-dim**. Under either, a line for each player a friend can
  * be, at the column's foot, and the key legend at the panel's foot.

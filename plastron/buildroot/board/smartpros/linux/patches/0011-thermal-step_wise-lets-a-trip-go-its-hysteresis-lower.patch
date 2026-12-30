@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Tue, 29 Dec 2026 18:00:00 -0300
+Subject: [PATCH] thermal: step_wise lets a trip go its hysteresis lower. This
+ kernel's step_wise compares a zone with the bare trip temperature both ways
+ and never reads the trip's hysteresis, so a value in the device tree did
+ nothing: with the Smart Pro S's zone at one of the fan's trips, a tenth of a
+ degree up and down starts and stops the fan each second. Newer kernels
+ compare with a threshold that is the trip's hysteresis lower once the trip is
+ crossed (Linux 6.12's td->threshold). The same here, by whether the trip's
+ own cooling is on. A trip whose hysteresis is 0, as the BSP's passive ones
+ are, is as before
+
+---
+--- a/drivers/thermal/gov_step_wise.c
++++ b/drivers/thermal/gov_step_wise.c
+@@ -113,9 +113,18 @@
+ 		tz->passive += value;
+ }
+ 
++/*
++ * Whether a trip asks for its cooling: from its temperature up, and once it
++ * does (`on`), until the zone is its hysteresis under that
++ */
++static bool step_wise_throttled(int temp, int trip_temp, int hyst, bool on)
++{
++	return temp >= trip_temp - (on ? hyst : 0);
++}
++
+ static void thermal_zone_trip_update(struct thermal_zone_device *tz, int trip)
+ {
+-	int trip_temp;
++	int trip_temp, hyst = 0;
+ 	enum thermal_trip_type trip_type;
+ 	enum thermal_trend trend;
+ 	struct thermal_instance *instance;
+@@ -124,6 +133,8 @@
+ 
+ 	tz->ops->get_trip_temp(tz, trip, &trip_temp);
+ 	tz->ops->get_trip_type(tz, trip, &trip_type);
++	if (tz->ops->get_trip_hyst)
++		tz->ops->get_trip_hyst(tz, trip, &hyst);
+ 
+ 	trend = get_tz_trend(tz, trip);
+ 
+@@ -142,6 +153,9 @@
+ 			continue;
+ 
+ 		old_target = instance->target;
++		throttle = step_wise_throttled(tz->temperature, trip_temp, hyst,
++					       instance->initialized &&
++					       old_target != THERMAL_NO_TARGET);
+ 		instance->target = get_target_state(instance, trend, throttle);
+ 		dev_dbg(&instance->cdev->device, "old_target=%d, target=%d\n",
+ 					old_target, (int)instance->target);

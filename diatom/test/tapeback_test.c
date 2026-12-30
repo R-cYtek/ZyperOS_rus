@@ -45,6 +45,8 @@ size_t   diatom_port_audio_write(const int16_t *f, size_t n)
 	out_n += n;
 	return n;
 }
+bool     diatom_port_audio_boost(int db) { (void)db; return false; }
+bool     diatom_port_audio_aside(const int16_t *m, size_t n, float l, float r) { (void)m; (void)n; (void)l; (void)r; return false; }
 
 /* ---- the game ------------------------------------------------------------ */
 

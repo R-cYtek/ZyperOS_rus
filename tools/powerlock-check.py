@@ -61,6 +61,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 OFF = 'power: a power-off asked of launch.sh'
@@ -621,7 +623,7 @@ def main():
         print(f'check-powerlock: {binary} missing (make native)')
         return 1
     desk = module('desk', ROOT / 'tools/desk')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-powerlock-'))
+    tmp = Path(scratch.folder('zyperos-powerlock-'))
     walks = {'np-press': now_playing_press, 'home-press': home_press, 'np-hold': now_playing_hold,
              'game-press': game_press, 'menu-press': game_menu_press, 'pico8-lock': pico8_lock, 'none-press': none_press, 'paused-press': paused_press,
              'video-press': video_press, 'video-paused': video_paused_press, 'none-hold': none_hold}

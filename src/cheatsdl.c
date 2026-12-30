@@ -151,7 +151,7 @@ int cheats_game_state(const char *folder, const char *rom_name)
 }
 
 /* The names in the .libretro folder of `folder`, sorted: one read of it */
-static char **checked_names(const char *folder, int *n)
+char **cheats_checked_names(const char *folder, int *n)
 {
 	char dir[1024], **names = NULL;
 	int cap = 0;
@@ -177,6 +177,27 @@ static char **checked_names(const char *folder, int *n)
 	return names;
 }
 
+void cheats_count_game(const char *folder, int sib, char **names, int nn, const game_entry *g, bool card2,
+                       cheats_count *out)
+{
+	const char *n = g->name;
+
+	/* A run lists the system card's Roms/<folder>, then the second
+	 * card's folder for the system when it was given the card
+	 * (next_folder): a second card's game on the shelf is one of its
+	 * only then. Counted with the card out, its thousands were "to
+	 * check" that no run checked (my R36S on 1.1.2-rc.2, a second
+	 * card of 12,317 games: 61 MB to download, and Download got
+	 * nothing) */
+	if (g->card && !card2) return;
+	/* a second card's are all under the system's own */
+	if ((g->card ? 0 : g->sib) != sib) return;
+	out->games++;
+	if (!nn || !bsearch(&n, names, (size_t)nn, sizeof *names, str_cmp)) { out->todo++; return; }
+	if (cheats_game_state(folder, n) < 0) out->none++;
+	else out->have++;
+}
+
 void cheats_count_sys(const system_cfg *s, const game_list *gl, bool card2, cheats_count *out)
 {
 	const char *folder;
@@ -188,27 +209,10 @@ void cheats_count_sys(const system_cfg *s, const game_list *gl, bool card2, chea
 	/* A folder of its shelf at a time: its games' cheats are under its name */
 	for (int k = 0; (folder = lib_shelf_folder(s->home, s->folder, k, &sib)); k++) {
 		int nn, i;
-		char **names = checked_names(folder, &nn);
+		char **names = cheats_checked_names(folder, &nn);
 
-		for (i = 0; i < gl->count; i++) {
-			const game_entry *g = &gl->items[i];
-			const char *n = g->name;
-
-			/* A run lists the system card's Roms/<folder>, then the second
-			 * card's folder for the system when it was given the card
-			 * (next_folder): a second card's game on the shelf is one of its
-			 * only then. Counted with the card out, its thousands were "to
-			 * check" that no run checked (my R36S on 1.1.2-rc.2, a second
-			 * card of 12,317 games: 61 MB to download, and Download got
-			 * nothing) */
-			if (g->card && !card2) continue;
-			/* a second card's are all under the system's own */
-			if ((g->card ? 0 : g->sib) != sib) continue;
-			out->games++;
-			if (!nn || !bsearch(&n, names, (size_t)nn, sizeof *names, str_cmp)) { out->todo++; continue; }
-			if (cheats_game_state(folder, n) < 0) out->none++;
-			else out->have++;
-		}
+		for (i = 0; i < gl->count; i++)
+			cheats_count_game(folder, sib, names, nn, &gl->items[i], card2, out);
 		for (i = 0; i < nn; i++) free(names[i]);
 		free(names);
 	}

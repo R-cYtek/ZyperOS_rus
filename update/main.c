@@ -1409,6 +1409,9 @@ static int rollback_system(void)
 	if (!(boot = up_boot_open(err, sizeof err))) { say("error", "%s", err); return 2; }
 	up_bootstate_read(boot, &bs);
 	ver = up_bootstate_version(&bs, other);
+	/* A paused trial is not an installed system to roll back to. */
+	snprintf(p, sizeof p, "%s/update_channel.pending/trial", C.state);
+	if (!access(p, F_OK) || errno != ENOENT) { up_boot_close(); say("error", "unfinished channel change"); return 2; }
 	if (!strcmp(ver, "-")) { up_boot_close(); return 1; }
 	snprintf(S.slot, sizeof S.slot, "%c", up_slot_running());
 	snprintf(S.other, sizeof S.other, "%s", ver);
@@ -1573,6 +1576,87 @@ static bool staged_version(const char *dir, char *out, size_t n)
 	return out[0] != 0;
 }
 
+/* U-Boot acts before apply.sh. For a change to Stable, pause a Test trial
+ * before committing, but keep its version and try count on the boot partition.
+ * A failed commit can then rearm that very trial. The receipt on the card
+ * can never supply a version to boot: it must match the slot itself. */
+enum trial_step { TRIAL_DROP, TRIAL_PAUSE, TRIAL_FINISH };
+
+static bool channel_trial(enum trial_step step, int pending)
+{
+	char err[200], id[48], saved[48], path[PATH_MAX];
+	const char *boot;
+	up_bootstate bs;
+	char other = up_slot_other();
+	bool ok = false;
+	int fd, n;
+
+	/* U-Boot borrowed the other slot for this start only. The normal
+	 * start decides which trial the channel change belongs to. */
+	if (up_slot_once()) return false;
+	boot = step == TRIAL_DROP ? up_boot_open(err, sizeof err) : up_boot_try_open(err, sizeof err);
+	if (!boot) { logf_("%s", err); return false; }
+	if (!up_bootstate_read(boot, &bs)) {
+		/* Without bootstate.txt U-Boot starts slot A, with no trial. */
+		snprintf(path, sizeof path, "%s/bootstate.txt", boot);
+		ok = step != TRIAL_FINISH && access(path, F_OK) && errno == ENOENT;
+		goto done;
+	}
+	n = snprintf(id, sizeof id, "%c %s\n", other, up_bootstate_version(&bs, other));
+	if (step == TRIAL_FINISH) {
+		struct stat st;
+		ssize_t got;
+
+		fd = openat(pending, "trial", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+		if (fd < 0) goto done;
+		got = read(fd, saved, sizeof saved);
+		if (got < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || got != st.st_size) {
+			close(fd);
+			goto done;
+		}
+		close(fd);
+		ok = got == n && !memcmp(saved, id, (size_t)n);
+		/* Never change a replacement system or a newer boot decision.
+		 * Repeating a completed step after a cut is harmless. */
+		if (ok && bs.slot[0] == up_slot_running() && !strcmp(bs.trial, "0") &&
+		    strchr(id, '-') && strcmp(id + 2, "-\n")) {
+			if (C.test) {
+				snprintf(bs.slot, sizeof bs.slot, "%c", other);
+				strcpy(bs.trial, "1");
+			} else {
+				up_bootstate_set_version(&bs, other, "-");
+				strcpy(bs.try_, "0");
+			}
+			if (up_bootstate_write(boot, &bs) != SAFEMOVE_DONE) { ok = false; goto done; }
+		}
+		ok = !unlinkat(pending, "trial", 0) && !fsync(pending);
+		goto done;
+	}
+	if (bs.slot[0] != other || strcmp(bs.trial, "1") || !strchr(id, '-')) {
+		ok = true;
+		goto done;
+	}
+	if (step == TRIAL_PAUSE) {
+		fd = openat(pending, "trial", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+		if (fd < 0) goto done;
+		ok = write(fd, id, (size_t)n) == n && !fsync(fd);
+		if (close(fd) || !ok || fsync(pending)) {
+			unlinkat(pending, "trial", 0);
+			ok = false;
+			goto done;
+		}
+	} else {
+		up_bootstate_set_version(&bs, other, "-");
+		strcpy(bs.try_, "0");
+	}
+	snprintf(bs.slot, sizeof bs.slot, "%c", up_slot_running());
+	strcpy(bs.trial, "0");
+	ok = up_bootstate_write(boot, &bs) == SAFEMOVE_DONE;
+done:
+	up_boot_close();
+	return ok;
+}
+
 /* Back on Stable: what Test brought that is not in yet goes, as Stable never
  * installs a release candidate. A candidate's folder staged in
  * ZyperOS.next or its system in .zyperos-system, and a candidate's system
@@ -1582,7 +1666,7 @@ static bool staged_version(const char *dir, char *out, size_t n)
 static void drop_test_builds(void)
 {
 	const char *dirs[2] = { g_next_folder, g_sysnext };
-	char v[32], err[200];
+	char v[32];
 	int i;
 
 	for (i = 0; i < 2; i++)
@@ -1590,27 +1674,7 @@ static void drop_test_builds(void)
 			rm_rf(dirs[i]);
 			logf_("stable channel: the staged test build %s goes (%s)", v, dirs[i]);
 		}
-	if (g_slots) {
-		const char *boot = up_boot_open(err, sizeof err);
-		up_bootstate bs;
-		char other = up_slot_other();
-
-		if (boot && up_bootstate_read(boot, &bs) && bs.slot[0] == other && !strcmp(bs.trial, "1") &&
-		    strchr(up_bootstate_version(&bs, other), '-')) {
-			snprintf(v, sizeof v, "%s", up_bootstate_version(&bs, other));
-			snprintf(bs.slot, sizeof bs.slot, "%c", up_slot_running());
-			strcpy(bs.trial, "0");
-			strcpy(bs.try_, "0");
-			up_bootstate_set_version(&bs, other, "-");
-			if (up_bootstate_write(boot, &bs) == SAFEMOVE_DONE)
-				logf_("stable channel: test system %s in slot %c will not start; slot %c starts next", v, other,
-				      up_slot_running());
-			else
-				logf_("stable channel: test system %s in slot %c still starts next: %s", v, other,
-				      write_why("cannot write bootstate.txt"));
-		}
-		if (boot) up_boot_close();
-	}
+	if (g_slots && !channel_trial(TRIAL_DROP, -1)) logf_("stable channel: cannot clear the pending trial");
 	sync();
 }
 
@@ -1640,22 +1704,32 @@ static bool channel_switch(void)
 	return true;
 }
 
-/* MENU > Update Channel as the launcher has it now: its copy of the
- * setting in the state folder ("update_channel", stable or test), written
- * at every change and at a start when it differs. A download started on
- * Test may end after the player went back to Stable, so what makes a test
- * build installable asks this, not the --channel it was started with. No
- * copy (a launcher from before it): --channel. */
+/* Neither a stale Test copy nor an older Test command may grant permission
+ * alone. A launcher from before the copy passes only --channel. */
 static bool channel_test_now(void)
 {
-	char p[PATH_MAX], v[16];
+	char p[PATH_MAX], pending[PATH_MAX], buf[8];
+	struct stat st, current;
+	int fd;
+	bool allowed = false;
 
+	if (!C.test) return false;
 	snprintf(p, sizeof p, "%s/update_channel", C.state);
-	if (read_small(p, v, sizeof v)) {
-		if (!strcmp(v, "test")) return true;
-		if (!strcmp(v, "stable")) return false;
+	snprintf(pending, sizeof pending, "%s/update_channel.pending", C.state);
+	fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+	if (fd < 0) {
+		/* Legacy card: still no copy after checking for a change. */
+		return errno == ENOENT && lstat(pending, &st) && errno == ENOENT &&
+		       lstat(p, &st) && errno == ENOENT;
 	}
-	return C.test;
+	/* Keep the descriptor until the last comparison. A whole change can
+	 * come and go during the read, leaving no marker but a new file. */
+	if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size == 5 &&
+	    read(fd, buf, sizeof buf) == 5 && !memcmp(buf, "test\n", 5) &&
+	    lstat(pending, &current) && errno == ENOENT && !lstat(p, &current) &&
+	    st.st_dev == current.st_dev && st.st_ino == current.st_ino) allowed = true;
+	close(fd);
+	return allowed;
 }
 
 /* A test build (a version with a suffix) goes in only on Test. On Stable a
@@ -1740,6 +1814,13 @@ static int do_check(up_manifest *m, bool keep)
 		}
 		say("uptodate", "%s is the newest release", m->version);
 		return 1;
+	}
+	/* A cable supplies its own list, and the channel can also have
+	 * changed during a look. Never offer a candidate we cannot stage. */
+	if (channel_refuses(m->version)) {
+		free(b.p);
+		say("error", "the saved update channel does not allow %s", m->version);
+		return 2;
 	}
 	if (!G_SYS && up_version_cmp(m->min_system, C.sys_version) > 0) {
 		free(b.p);
@@ -2687,6 +2768,25 @@ int main(int argc, char **argv)
 	snprintf(g_sysnext, sizeof g_sysnext, "%s/.zyperos-system", card);
 	snprintf(C.prev, sizeof C.prev, "%s/ZyperOS.prev", card);
 	snprintf(C.state, sizeof C.state, "%s/.userdata/%s/update", card, device);
+	/* Internal save step, before the database commit. It only needs the
+	 * boot lock, not the download lock. It never reads a release source. */
+	if (!strcmp(cmd, "prepare-stable") || !strcmp(cmd, "finish-channel")) {
+		bool finish = !strcmp(cmd, "finish-channel"), ok;
+		struct stat st;
+		char value[16];
+		int fd, slots;
+
+		snprintf(p, sizeof p, "%s/update_channel", C.state);
+		if ((!finish && C.test) || lstat(p, &st) || !S_ISREG(st.st_mode) || st.st_size != (C.test ? 5 : 7) ||
+		    !read_small(p, value, sizeof value) || strcmp(value, C.test ? "test" : "stable")) return 2;
+		snprintf(p, sizeof p, "%s/update_channel.pending", C.state);
+		fd = open(p, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+		if (fd < 0) return 2;
+		slots = up_slots_probe();
+		ok = slots == 1 ? channel_trial(finish ? TRIAL_FINISH : TRIAL_PAUSE, fd) : !finish && slots == 0;
+		close(fd);
+		return ok ? 0 : 2;
+	}
 	snprintf(C.keys, sizeof C.keys, "%s", keys ? keys : getenv("ZYPEROS_UPDATE_KEYS") ? getenv("ZYPEROS_UPDATE_KEYS") : "/etc/zyperos/update-keys");
 	snprintf(C.system, sizeof C.system, "%s", sys ? sys : getenv("ZYPEROS_UPDATE_SYSTEM") ? getenv("ZYPEROS_UPDATE_SYSTEM") : "/etc/zyperos/system");
 	snprintf(C.cacert, sizeof C.cacert, "%s/cacert.pem", C.live);

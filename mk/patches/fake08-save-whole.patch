@@ -1,0 +1,1014 @@
+ZyperOS: a cart's saved numbers go to the card whole, and while it plays.
+
+cartdata()'s file was written as the cart closed or changed, and only then.
+Now also in play, by a thread: once the numbers have stood still for a second,
+and each half minute for a cart that never lets them stand still. Each time
+by wholesave.h (ZyperOS's src/wholesave.h, the same file): the new file whole
+beside the others first, and once that is on the card over the save.
+
+As the core starts, a save that was cut off is made whole before a cart reads
+one. A closed cart's numbers are saved once: a core that stays in memory saved
+them again as the next cart closed.
+
+The file is the same as before.
+
+A save that the card did not take is told with RETRO_ENVIRONMENT_SET_MESSAGE,
+once in play and once as the cart closes: Diatom knows the words (SAVE_LOST in
+its src/env.c).
+
+And a cart whose own __gc function fails ended the whole program as a state
+was loaded, with what it had not saved: the collection after a restore
+(fake08-states.patch) is in a protected call now.
+
+diff --git a/platform/libretro/Makefile b/platform/libretro/Makefile
+index 1033395..cd27f5e 100644
+--- a/platform/libretro/Makefile
++++ b/platform/libretro/Makefile
+@@ -71,7 +71,7 @@ endif
+ ifeq ($(platform), unix)
+ 	EXT ?= so
+    TARGET := $(TARGET_NAME)_libretro.$(EXT)
+-   fpic := -fPIC
++   fpic := -fPIC -pthread
+    SHARED := -shared -Wl,--version-script=link.T -Wl,--no-undefined
+ else ifeq ($(platform), linux-portable)
+    TARGET := $(TARGET_NAME)_libretro.$(EXT)
+diff --git a/platform/libretro/libretro.cpp b/platform/libretro/libretro.cpp
+index 130b510..18ac40c 100644
+--- a/platform/libretro/libretro.cpp
++++ b/platform/libretro/libretro.cpp
+@@ -325,6 +325,16 @@ int drawModeScaleY = 1;
+ int textureAngle = 0;
+ int flip = 0;
+ 
++//The card did not take what the cart keeps: Diatom knows these words (its
++//src/env.c), and the player hears it in his own language
++static void tellCartDataFailed(bool closed)
++{
++    if (_host->cartDataFailed(closed)) {
++        struct retro_message msg = { "ZyperOS: the save failed", 240 };
++        enviro_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &msg);
++    }
++}
++
+ EXPORT void retro_run()
+ {
+  bool updated  = false;
+@@ -411,6 +421,8 @@ EXPORT void retro_run()
+     setInputState(currKDown, currKHeld, picoMouseX, picoMouseY, mouseBtnState);
+ 
+     _vm->Step();
++    _vm->SaveCartdataInPlay();
++    tellCartDataFailed(false);
+     //_vm->UpdateAndDraw();
+     kHeld = currKHeld;
+     kDown = currKDown;
+@@ -832,6 +844,7 @@ EXPORT bool retro_load_game_special(unsigned game_type,
+ EXPORT void retro_unload_game()
+ {
+     _vm->CloseCart();
++    tellCartDataFailed(true);
+ }
+ 
+ EXPORT unsigned retro_get_region()
+diff --git a/platform/libretro/libretrohost.cpp b/platform/libretro/libretrohost.cpp
+index 8e29455..a51e42c 100644
+--- a/platform/libretro/libretrohost.cpp
++++ b/platform/libretro/libretrohost.cpp
+@@ -13,6 +13,8 @@ using namespace std;
+ #include "../../source/host.h"
+ #include "../../source/hostVmShared.h"
+ #include "../../source/nibblehelpers.h"
++#include "../../source/logger.h"
++#include "../../source/wholesave.h"
+ 
+ 
+ 
+@@ -145,4 +147,8 @@ void Host::overrideLogFilePrefix(const char* newPrefix) {
+     if (stat(cartdatadir.c_str(), &st) == -1) {
+         mkdir(cartdatadir.c_str(), 0777);
+     }
++    //before a cart reads one: a save that a cut of the power stopped is made whole
++    if (wholesave_mend(cartdatadir.c_str(), true) < 0) {
++        Logger_Write("cart data that was cut off could not be made whole: %s\n", strerror(errno));
++    }
+ }
+diff --git a/source/host.h b/source/host.h
+index 6aceffb..f950adc 100644
+--- a/source/host.h
++++ b/source/host.h
+@@ -136,7 +136,14 @@ class Host {
+ 
+     std::string getCartDataFileContents(std::string cartDataKey);
+ 
++    //on the card when it returns
+     void saveCartData(std::string cartDataKey, std::string contents);
++    //on the way to the card; false while the one before still is
++    bool saveCartDataInPlay(std::string cartDataKey, std::string contents);
++    void finishCartData();
++    //the last of these saves failed: true once in play, until the card takes
++    //one again, and once more for a cart that has closed
++    bool cartDataFailed(bool closed);
+ 
+     size_t getFileContents(std::string fileName, char* buffer);
+     void writeBufferToFile(std::string cartDataKey, char* buffer, size_t length);
+diff --git a/source/hostCommonFunctions.cpp b/source/hostCommonFunctions.cpp
+index 96b255f..95703b1 100644
+--- a/source/hostCommonFunctions.cpp
++++ b/source/hostCommonFunctions.cpp
+@@ -1,5 +1,9 @@
+ #include <string>
++#include <atomic>
++#include <system_error>
++#include <thread>
+ 
++#include "wholesave.h"
+ #include "host.h"
+ #include "hostVmShared.h"
+ #include "filehelpers.h"
+@@ -205,16 +209,87 @@ std::string Host::getCartDataFileContents(std::string cartDataKey) {
+     return get_file_contents(getCartDataFile(cartDataKey));
+ }
+ 
++//One save over the one before: whole on the card, or the one before stays
++//(wholesave.h)
++static bool writeCartData(const std::string& dir, const std::string& name, const std::string& contents) {
++    wholesave w;
++    wholesave_file file = { name.c_str(), contents.data(), contents.size() };
++
++    if (!wholesave_copy(&w, dir.c_str(), &file, 1)) {
++        Logger_Write("cart data not saved, the save before stays: %s\n", strerror(errno));
++        return false;
++    }
++    //some cards answer no flush at all: written all the same then
++    if (!wholesave_count(&w)) {
++        Logger_Write("cart data: its copy is not known to be on the card: %s\n", strerror(errno));
++    }
++    if (!wholesave_put(&w) || !wholesave_done(&w)) {
++        Logger_Write("cart data is not on the card: %s\n", strerror(errno));
++        wholesave_close(&w);
++        return false;
++    }
++    return true;
++}
++
++//The card can take long, and the cart goes on meanwhile. One at a time
++static struct CartDataWriter {
++    std::thread thread;
++    void finish() {
++        if (thread.joinable()) {
++            thread.join();
++        }
++    }
++    //a program that ends with no cart closed
++    ~CartDataWriter() { finish(); }
++} cartDataWriter;
++static std::atomic<bool> cartDataWriting(false);
++//what the player is to hear
++static std::atomic<bool> cartDataLost(false);
++static bool cartDataTold = false;
++
++static void saveAndNote(const std::string& dir, const std::string& name, const std::string& contents) {
++    cartDataLost = !writeCartData(dir, name, contents);
++}
++
++void Host::finishCartData() {
++    cartDataWriter.finish();
++}
++
++bool Host::cartDataFailed(bool closed) {
++    const bool lost = cartDataLost;
++    const bool say = lost && (closed || !cartDataTold);
++    cartDataTold = lost && !closed;
++    if (closed) {
++        cartDataLost = false;
++    }
++    return say;
++}
++
+ void Host::saveCartData(std::string cartDataKey, std::string contents) {
+-    FILE * file = freopen(getCartDataFile(cartDataKey).c_str(), "w", stderr);
+-    if( file != NULL ) {
+-		//Initialize data
+-        fprintf(file, "%s", contents.c_str());
+-		
+-        fflush(file);
+-        
+-        fclose(file);
+-	}
++    finishCartData();
++    saveAndNote(_logFilePrefix + "cdata", cartDataKey + ".p8d.txt", contents);
++}
++
++bool Host::saveCartDataInPlay(std::string cartDataKey, std::string contents) {
++    if (cartDataWriting) {
++        return false;
++    }
++    finishCartData();
++    cartDataWriting = true;
++    std::string dir = _logFilePrefix + "cdata";
++    std::string name = cartDataKey + ".p8d.txt";
++    try {
++        cartDataWriter.thread = std::thread([dir, name, contents]() {
++            saveAndNote(dir, name, contents);
++            cartDataWriting = false;
++        });
++    }
++    catch (const std::system_error&) {
++        //no thread: the save at the cart's end has it
++        cartDataWriting = false;
++        return false;
++    }
++    return true;
+ }
+ 
+ size_t Host::getFileContents(std::string fileName, char* buffer) {
+diff --git a/source/vm.cpp b/source/vm.cpp
+index 35629ce..61426d9 100644
+--- a/source/vm.cpp
++++ b/source/vm.cpp
+@@ -760,8 +760,11 @@ void Vm::CloseCart() {
+     // }
+ 
+     Logger_Write("writing cart data\n");
++    _host->finishCartData();
+     if (_currentCartdataKey.length() > 0) {
+         _host->saveCartData(_currentCartdataKey, getSerializedCartData());
++        //saved once: the cart may play elsewhere before this core closes the next one
++        _currentCartdataKey = "";
+     }
+ 
+     Logger_Write("resetting state\n");
+@@ -769,6 +772,31 @@ void Vm::CloseCart() {
+     _picoFrameCount = 0;
+ }
+ 
++//Called once a frame. What the cart keeps is saved while it plays, and not at
++//its end alone: once it has stood still for a second, and each half minute
++//for a cart that never lets it stand still
++void Vm::SaveCartdataInPlay() {
++    const uint8_t* now = &_memory->data[0x5e00];
++
++    if (_currentCartdataKey.length() == 0 || memcmp(now, _cartdataSaved, sizeof(_cartdataSaved)) == 0) {
++        _cartdataChanged = 0;
++        _cartdataStill = 0;
++        return;
++    }
++    if (_cartdataChanged++ == 0 || memcmp(now, _cartdataLast, sizeof(_cartdataLast)) != 0) {
++        memcpy(_cartdataLast, now, sizeof(_cartdataLast));
++        _cartdataStill = 0;
++    }
++    else {
++        _cartdataStill++;
++    }
++    if ((_cartdataStill >= 60 || _cartdataChanged >= 30 * 60) &&
++        _host->saveCartDataInPlay(_currentCartdataKey, getSerializedCartData())) {
++        memcpy(_cartdataSaved, now, sizeof(_cartdataSaved));
++        _cartdataChanged = 0;
++    }
++}
++
+ void Vm::QueueCartChange(std::string filename){
+     _nextCartKey = filename;
+     _nextCartData = nullptr;
+@@ -1068,10 +1096,10 @@ bool Vm::vm_cartdata(string key) {
+     //todo: validate hex format
+     if (cartDataStr.length() > 0) {
+         deserializeCartDataToMemory(cartDataStr);
+-        return true;
+-    } else {
+-        return false;
+     }
++    memcpy(_cartdataSaved, &_memory->data[0x5e00], sizeof(_cartdataSaved));
++    _cartdataChanged = 0;
++    return cartDataStr.length() > 0;
+ }
+ 
+ fix32 Vm::vm_dget(uint8_t n) {
+@@ -1521,6 +1549,11 @@ size_t Vm::serializeLuaState(char* dest, size_t cap) {
+     return len;
+ }
+ 
++static int collectAll(lua_State* L) {
++    lua_gc(L, LUA_GCCOLLECT, 0);
++    return 0;
++}
++
+ void Vm::deserializeLuaState(const char* src, size_t len) {
+     // eris links half-built protos into objects the incremental GC may have
+     // already marked, with no write barrier, so a GC step mid-restore frees
+@@ -1536,8 +1569,13 @@ void Vm::deserializeLuaState(const char* src, size_t len) {
+ 	// a whole Lua heap - would never be paid for. Rewind restores every
+ 	// frame: the old heaps pile up as garbage the GC thinks it does not owe
+ 	// (Celeste: +170 MB per second of rewind, then multi-second collections).
+-	// Collect it now while it is all fresh garbage.
+-	lua_gc(_luaState, LUA_GCCOLLECT, 0);
++	// Collect it now while it is all fresh garbage. In a protected call: an
++	// error in a cart's own __gc function has nobody else to go to here, and
++	// ended the whole program. It is dropped, and the restore's own stays.
++	lua_pushcfunction(_luaState, collectAll);
++	if (lua_pcall(_luaState, 0, 0, 0) != 0) {
++		lua_pop(_luaState, 1);
++	}
+ 	if (status != 0) {
+ 		std::string e = lua_tostring(_luaState, -1);
+ 		lua_pop(_luaState, 1);
+diff --git a/source/vm.h b/source/vm.h
+index 4501538..f85ed04 100644
+--- a/source/vm.h
++++ b/source/vm.h
+@@ -52,6 +52,10 @@ class Vm {
+     string _cartdataKeys[4];
+     int _cartdataKeyCount;
+     string _currentCartdataKey;
++    uint8_t _cartdataSaved[0x100];  // as the save on the card has it
++    uint8_t _cartdataLast[0x100];   // as it was a frame ago
++    int _cartdataChanged = 0;       // frames since it is another one than the save's
++    int _cartdataStill = 0;         // frames since it last changed
+ 
+     string _cartBreadcrumb;
+     string _cartParam;
+@@ -87,6 +91,7 @@ class Vm {
+     void FillAudioBuffer(void *audioBuffer, size_t offset, size_t size);
+ 
+     void CloseCart();
++    void SaveCartdataInPlay();
+ 
+     void QueueCartChange(string newcart);
+     void QueueCartChange(const unsigned char* cartData, size_t size);
+diff --git a/source/wholesave.h b/source/wholesave.h
+new file mode 100644
+index 0000000..439c0a6
+--- /dev/null
++++ b/source/wholesave.h
+@@ -0,0 +1,670 @@
++/* SPDX-License-Identifier: GPL-3.0-only OR MPL-2.0 */
++#ifndef ZYPEROS_WHOLESAVE_H
++#define ZYPEROS_WHOLESAVE_H
++/* A save of one file or more, written over the one before: at every moment
++ * the card has one of the two whole.
++ *
++ * A core that writes a save in place, one file after another, leaves some of
++ * the new one and some of the old one when the power goes in between. So all
++ * that is new goes into one file beside the saves first, WHOLESAVE_NAME:
++ *
++ *   copy    the new files into it, one after another. Nothing of the save is
++ *           touched
++ *   count   its head, with the names, lengths and sums, and all of it out on
++ *           the card. From here on the new save counts
++ *   put     the save's own files written over, in place
++ *   done    those out on the card, then the head emptied, that out too
++ *
++ *   mend    at a start: a head whose sums are right belongs to a save that a
++ *           cut stopped after "count", and it is put again. Any other head
++ *           is one that never counted, and the save before is untouched
++ *
++ * No file is renamed and none is removed. On FAT32 and exFAT a rename is more
++ * than one write to the card, and a cut inside it can leave both names on one
++ * data, or neither (src/leftover.h); a removal gives places free that a name
++ * on the card may still have after a cut. So the file beside stays, and the
++ * next save writes over it: it is as long as the longest save was. Its name
++ * is one that Sync leaves alone, now and in every version before.
++ *
++ * It is there to add to what a card did for a save before, and takes nothing
++ * away. Where no copy can be made (a card with no room for one, a bad place in
++ * it), and on a card that answers no flush at all, the save is written as
++ * every version before did: not whole after a cut, but not refused. And a save
++ * that cannot be put stops no other one.
++ *
++ * The files themselves are what they always were: any version reads them.
++ *
++ * mk/patches/ppsspp-save-whole.patch and mk/patches/fake08-save-whole.patch
++ * have this file as it is here, for their cores (check-wholesave compares).
++ * C and C++, POSIX only. */
++
++#include <errno.h>
++#include <fcntl.h>
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++#include <strings.h>
++#include <sys/file.h>
++#include <sys/stat.h>
++#include <sys/statvfs.h>
++#include <sys/types.h>
++#include <time.h>
++#include <unistd.h>
++
++#define WHOLESAVE_NAME  ".save.zyperos-new"
++#define WHOLESAVE_FILES 15
++#define WHOLESAVE_REL   240
++#define WHOLESAVE_ROOT  1024
++#define WHOLESAVE_HEAD  4096                /* one head's room; there are two */
++#define WHOLESAVE_DATA  (2 * WHOLESAVE_HEAD)
++#define WHOLESAVE_BUF   16384
++/* "put" follows "count" within this many seconds (wholesave_other) */
++#define WHOLESAVE_SOON  120
++/* 1980: a card with FAT32 or exFAT keeps no time before it, and has this one for a clock that starts in 1970 */
++#define WHOLESAVE_FIRST 315532800
++
++/* One file of the save: its path below the root, and what is to be in it */
++typedef struct {
++	const char *rel;
++	const void *data;
++	size_t len;
++} wholesave_file;
++
++typedef struct {
++	char magic[8];
++	uint32_t n, turn;                   /* turn: how often a start has put it again */
++	int64_t at;                         /* when it counted, unix seconds, as the handheld's clock had it */
++	struct {
++		uint64_t len, sum;
++		int64_t was;                    /* the time that the save's own file had then */
++		char rel[WHOLESAVE_REL];
++	} f[WHOLESAVE_FILES];
++	uint64_t sum;                       /* of all before it */
++} wholesave_head;
++
++typedef struct {
++	int fd;                             /* the file beside; -1 nothing to do */
++	bool made;                          /* it was not there before */
++	bool grew;                          /* a file here has, since the last fsync */
++	bool counted;                       /* the card said that it has the head */
++	bool missed;                        /* and then that it does not have the save itself */
++	int slot;                           /* where its head goes */
++	int out[WHOLESAVE_FILES];           /* the save's files, open since "put" */
++	bool named[WHOLESAVE_FILES];        /* its name is new */
++	size_t up[WHOLESAVE_FILES];         /* how long the path is of the first folder made for it, 0 none */
++	char root[WHOLESAVE_ROOT];
++	wholesave_head head;
++} wholesave;
++
++static inline uint64_t wholesave_sum(uint64_t h, const void *data, size_t n)
++{
++	const unsigned char *p = (const unsigned char *)data;
++
++	while (n--) h = (h ^ *p++) * 1099511628211ull;
++	return h;
++}
++#define WHOLESAVE_SUM0 14695981039346656037ull
++
++static inline bool wholesave_write(int fd, const void *data, size_t n, off_t at)
++{
++	const char *p = (const char *)data;
++
++	while (n) {
++		ssize_t w = pwrite(fd, p, n, at);
++
++		if (w < 0 && errno == EINTR) continue;
++		if (w <= 0) {
++			if (!w) errno = ENOSPC;
++			return false;
++		}
++		p += w;
++		at += w;
++		n -= (size_t)w;
++	}
++	return true;
++}
++
++static inline bool wholesave_read(int fd, void *data, size_t n, off_t at)
++{
++	char *p = (char *)data;
++
++	while (n) {
++		ssize_t r = pread(fd, p, n, at);
++
++		if (r < 0 && errno == EINTR) continue;
++		if (r <= 0) return false;
++		p += r;
++		at += r;
++		n -= (size_t)r;
++	}
++	return true;
++}
++
++/* A path below the root and nowhere else: a head comes from a card */
++static inline bool wholesave_below(const char *rel)
++{
++	size_t l = strnlen(rel, WHOLESAVE_REL);
++	const char *p = rel;
++
++	if (!l || l == WHOLESAVE_REL || *rel == '/') return false;
++	for (;;) {
++		size_t k = strcspn(p, "/");
++
++		if (!k || (k == 1 && p[0] == '.') || (k == 2 && p[0] == '.' && p[1] == '.')) return false;
++		if (!p[k]) return true;
++		p += k + 1;
++	}
++}
++
++static inline bool wholesave_path(char *out, const char *root, const char *rel)
++{
++	if (snprintf(out, WHOLESAVE_ROOT + WHOLESAVE_REL, "%s/%s", root, rel) < WHOLESAVE_ROOT + WHOLESAVE_REL) return true;
++	errno = ENAMETOOLONG;
++	return false;
++}
++
++/* A folder's names out on the card */
++static inline bool wholesave_folder(const char *dir)
++{
++	int fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC), r, err;
++
++	if (fd < 0) return false;
++	r = fsync(fd);
++	err = errno;
++	close(fd);
++	errno = err;
++	return !r;
++}
++
++/* Before the fsync of a file that has grown. Linux writes a FAT32's or exFAT's
++ * table of the places in use after the entry of the file that is synced: cut
++ * in between, the file is on places that count as free, and the next save can
++ * get the same ones, or finds the card shut. A folder's fsync writes that
++ * table and no file's entry, so it goes first. No answer to it is no fault */
++static inline void wholesave_places(wholesave *w)
++{
++	if (w->grew && !wholesave_folder(w->root)) { }
++	w->grew = false;
++}
++
++/* Before a file of `size` bytes grows. A cut after wholesave_places leaves it
++ * more places on a FAT32 card than its length has, and Linux shuts the card
++ * when such a file grows. Cut to the length it has, it gives them back */
++static inline void wholesave_grows(int fd, off_t size)
++{
++	if (size && ftruncate(fd, size)) { }
++}
++
++/* The save's own files closed */
++static inline void wholesave_shut(wholesave *w)
++{
++	int i, err = errno;
++
++	for (i = 0; i < WHOLESAVE_FILES; i++) {
++		if (w->out[i] >= 0) close(w->out[i]);
++		w->out[i] = -1;
++		w->named[i] = false;
++		w->up[i] = 0;
++	}
++	errno = err;
++}
++
++static inline void wholesave_close(wholesave *w)
++{
++	int err = errno;
++
++	wholesave_shut(w);
++	if (w->fd >= 0) close(w->fd);       /* and its lock with it */
++	w->fd = -1;
++	errno = err;
++}
++
++/* Both heads emptied: no save waits */
++static inline bool wholesave_blank(int fd)
++{
++	static const char none[WHOLESAVE_DATA] = { 0 };
++
++	return wholesave_write(fd, none, sizeof none, 0);
++}
++
++/* And that out on the card, where it answers. errno as it was */
++static inline bool wholesave_empty(int fd)
++{
++	int err = errno;
++
++	if (!wholesave_blank(fd)) return false;
++	if (fsync(fd)) { }
++	errno = err;
++	return true;
++}
++
++/* The head in `slot`, true when it and all the data it names are whole */
++static inline bool wholesave_head_ok(int fd, int slot, wholesave_head *h)
++{
++	char b[WHOLESAVE_BUF];
++	off_t at = WHOLESAVE_DATA;
++	uint32_t i;
++
++	if (!wholesave_read(fd, h, sizeof *h, (off_t)slot * WHOLESAVE_HEAD) || memcmp(h->magic, "ZYSAVE1\n", 8) ||
++	    !h->n || h->n > WHOLESAVE_FILES || h->sum != wholesave_sum(WHOLESAVE_SUM0, h, offsetof(wholesave_head, sum)))
++		return false;
++	for (i = 0; i < h->n; i++) {
++		uint64_t sum = WHOLESAVE_SUM0, left = h->f[i].len;
++
++		if (!wholesave_below(h->f[i].rel)) return false;
++		while (left) {
++			size_t k = left < sizeof b ? (size_t)left : sizeof b;
++
++			if (!wholesave_read(fd, b, k, at)) return false;
++			sum = wholesave_sum(sum, b, k);
++			at += (off_t)k;
++			left -= k;
++		}
++		if (sum != h->f[i].sum) return false;
++	}
++	return true;
++}
++
++static inline int64_t wholesave_when(time_t t) { return t < WHOLESAVE_FIRST ? WHOLESAVE_FIRST : (int64_t)t; }
++
++/* w->head into its slot, and the whole file out on the card. False when that
++ * is not known: the save can be put all the same, as before there was a copy */
++static inline bool wholesave_count(wholesave *w)
++{
++	char up[WHOLESAVE_ROOT + 4];
++
++	if (w->fd < 0) return true;
++	wholesave_places(w);
++	w->head.at = wholesave_when(time(NULL));
++	w->head.sum = wholesave_sum(WHOLESAVE_SUM0, &w->head, offsetof(wholesave_head, sum));
++	w->counted = wholesave_write(w->fd, &w->head, sizeof w->head, (off_t)w->slot * WHOLESAVE_HEAD) && !fsync(w->fd);
++	if (w->counted && w->made) {
++		/* Its name is out since wholesave_places, and the root's own with this */
++		snprintf(up, sizeof up, "%s/..", w->root);
++		w->counted = wholesave_folder(up);
++	}
++	return w->counted;
++}
++
++/* The folders of `rel`, those that are not there made; *up as in wholesave */
++static inline bool wholesave_folders(const char *root, const char *rel, size_t *up)
++{
++	char dir[WHOLESAVE_ROOT + WHOLESAVE_REL];
++	size_t l = strlen(root) + 1;
++	char *p;
++
++	if (!wholesave_path(dir, root, rel)) return false;
++	for (p = dir + l; (p = strchr(p, '/')); *p++ = '/') {
++		*p = '\0';
++		if (!mkdir(dir, 0777)) *up = *up ? *up : strlen(dir);
++		else if (errno != EEXIST) return false;
++	}
++	return true;
++}
++
++/* The save's own files, all of them open and not a byte of one written */
++static inline bool wholesave_open(wholesave *w)
++{
++	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
++	uint32_t i;
++
++	for (i = 0; i < w->head.n; i++) {
++		if (!wholesave_path(p, w->root, w->head.f[i].rel) ||
++		    !wholesave_folders(w->root, w->head.f[i].rel, &w->up[i])) return false;
++		/* Not emptied: its places on the card stay its own */
++		w->out[i] = open(p, O_WRONLY | O_CLOEXEC | O_NOFOLLOW);
++		if (w->out[i] < 0 && errno == ENOENT) {
++			w->out[i] = open(p, O_WRONLY | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0666);
++			w->named[i] = true;
++		}
++		if (w->out[i] < 0) return false;
++	}
++	return true;
++}
++
++/* Written over: with what `f` has, or else the file beside */
++static inline bool wholesave_over(wholesave *w, const wholesave_file *f)
++{
++	char b[WHOLESAVE_BUF];
++	off_t at = WHOLESAVE_DATA;
++	struct stat st;
++	uint32_t i;
++
++	for (i = 0; i < w->head.n; i++) {
++		uint64_t left = w->head.f[i].len;
++		int fd = w->out[i];
++		off_t to = 0;
++
++		if (fstat(fd, &st)) return false;
++		if (left > (uint64_t)st.st_size) {
++			wholesave_grows(fd, st.st_size);
++			w->grew = true;
++		}
++		if (f) {
++			if (!wholesave_write(fd, f[i].data, f[i].len, 0)) return false;
++			to = (off_t)left;
++			left = 0;
++		}
++		while (left) {
++			size_t k = left < sizeof b ? (size_t)left : sizeof b;
++
++			if (!wholesave_read(w->fd, b, k, at)) {
++				errno = EIO;
++				return false;
++			}
++			if (!wholesave_write(fd, b, k, to)) return false;
++			at += (off_t)k;
++			to += (off_t)k;
++			left -= k;
++		}
++		if (fstat(fd, &st) || (st.st_size != to && ftruncate(fd, to))) return false;
++	}
++	return true;
++}
++
++/* The save's own files written over with what the file beside has. They stay
++ * open, and are not known to be on the card before wholesave_done. False with
++ * errno: one of them cannot be opened, and the save before is as it was; or
++ * the card stopped in the middle, and the next start puts it again */
++static inline bool wholesave_put(wholesave *w)
++{
++	if (w->fd < 0) return true;
++	if (wholesave_open(w)) return wholesave_over(w, NULL);
++	if (!wholesave_empty(w->fd)) { }
++	return false;
++}
++
++/* The save's files out on the card, each of them asked */
++static inline bool wholesave_flush(wholesave *w)
++{
++	char dir[WHOLESAVE_ROOT + WHOLESAVE_REL], last[WHOLESAVE_ROOT + WHOLESAVE_REL] = "";
++	bool ok = true;
++	uint32_t i;
++
++	wholesave_places(w);
++	for (i = 0; i < w->head.n; i++) ok = !fsync(w->out[i]) && ok;
++	for (i = 0; i < w->head.n; i++) {
++		if (!w->named[i] || !wholesave_path(dir, w->root, w->head.f[i].rel)) continue;
++		/* The folder that names it, once for all that it names now, and
++		 * above it each one that names a folder made for it */
++		*strrchr(dir, '/') = '\0';
++		if (strcmp(dir, last)) ok = wholesave_folder(dir) && ok;
++		snprintf(last, sizeof last, "%s", dir);
++		while (w->up[i] && strlen(dir) >= w->up[i]) {
++			*strrchr(dir, '/') = '\0';
++			ok = wholesave_folder(dir) && ok;
++		}
++	}
++	return ok;
++}
++
++/* The save's files out on the card, then the head emptied. False: the card has
++ * the copy and does not take the save itself, and the head stays for the next
++ * start, but not for a second try (`again`). A card that did not say that it
++ * has the copy answers no flush at all: its word on the files is none either */
++static inline bool wholesave_finish(wholesave *w, bool again)
++{
++	bool ok = wholesave_flush(w) || !w->counted;
++
++	if ((ok || again) && !wholesave_empty(w->fd)) { }
++	wholesave_shut(w);
++	w->missed = !ok;
++	return ok;
++}
++
++/* That, for a save that was put. Closes `w`. False: it failed, and the player has to hear it */
++static inline bool wholesave_done(wholesave *w)
++{
++	bool ok = w->fd < 0 || wholesave_finish(w, false);
++
++	wholesave_close(w);
++	return ok;
++}
++
++/* Whether the file at `path` has these bytes and no others */
++static inline bool wholesave_same(const char *path, const void *data, size_t len)
++{
++	char b[WHOLESAVE_BUF];
++	const char *p = (const char *)data;
++	struct stat st;
++	size_t at = 0;
++	int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
++	bool same = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) && (uint64_t)st.st_size == len;
++
++	while (same && at < len) {
++		size_t k = len - at < sizeof b ? len - at : sizeof b;
++
++		same = wholesave_read(fd, b, k, (off_t)at) && !memcmp(b, p + at, k);
++		at += k;
++	}
++	if (fd >= 0) close(fd);
++	return same;
++}
++
++/* Whether the save's file at `p` is one that this head knows nothing of: not
++ * the one that was there, and not one that "put" wrote. By their times, and
++ * the clock can have been wrong, ahead or behind: what it said then counts,
++ * two seconds more or less, as a card keeps it. It is of a version that has no
++ * copy, or of another handheld, and it stays */
++static inline bool wholesave_other(const char *p, const wholesave_head *h, uint32_t i)
++{
++	struct stat st;
++	int64_t t;
++
++	if (stat(p, &st)) return false;
++	t = wholesave_when(st.st_mtime);
++	return (t < h->f[i].was - 2 || t > h->f[i].was + 2) && (t < h->at - 2 || t > h->at + WHOLESAVE_SOON);
++}
++
++/* The times of the save's own files, for a head that is about to count */
++static inline void wholesave_times(wholesave *w)
++{
++	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
++	struct stat st;
++	uint32_t i;
++
++	for (i = 0; i < w->head.n; i++)
++		w->head.f[i].was = wholesave_path(p, w->root, w->head.f[i].rel) && !stat(p, &st) ? wholesave_when(st.st_mtime) : 0;
++}
++
++/* A save that waits in the open file beside, put. 1 when there was one, 0 when
++ * there was none or another one is there, -1 with errno when it could not be:
++ * it waits on. `again` as in wholesave_finish. `w` has root and fd, and keeps them */
++static inline int wholesave_mend_open(wholesave *w, bool again)
++{
++	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
++	wholesave_head h[2];
++	bool ok[2];
++	int s;
++	uint32_t i;
++
++	for (s = 0; s < 2; s++) ok[s] = wholesave_head_ok(w->fd, s, &h[s]);
++	if (!ok[0] && !ok[1]) return 0;
++	s = !ok[0] || (ok[1] && h[1].turn > h[0].turn);
++	w->head = h[s];
++	for (i = 0; i < h[s].n; i++)
++		if (wholesave_path(p, w->root, h[s].f[i].rel) && wholesave_other(p, &h[s], i))
++			return wholesave_empty(w->fd) ? 0 : -1;
++	/* In the other place, with the times of now: a second cut finds each file
++	 * as it is here, or as it is written now */
++	w->head.turn++;
++	w->slot = !s;
++	wholesave_times(w);
++	if (!wholesave_count(w)) { }
++	if (!wholesave_open(w) || !wholesave_over(w, NULL)) {
++		wholesave_shut(w);
++		return -1;
++	}
++	return wholesave_finish(w, again) || again ? 1 : -1;
++}
++
++static inline void wholesave_start(wholesave *w, const char *root)
++{
++	int i;
++
++	memset(w, 0, sizeof *w);
++	w->fd = -1;
++	for (i = 0; i < WHOLESAVE_FILES; i++) w->out[i] = -1;
++	snprintf(w->root, sizeof w->root, "%s", root);
++}
++
++/* The file beside, open and with no save in it that waits. False with errno
++ * when no copy can go into it; one that waits in it for better times stays,
++ * and w->head is its head then */
++static inline bool wholesave_beside(wholesave *w)
++{
++	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
++	struct stat st;
++
++	if (!wholesave_path(p, w->root, WHOLESAVE_NAME)) return false;
++	w->fd = open(p, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
++	if (w->fd < 0 && errno == ENOENT) {
++		w->fd = open(p, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0666);
++		w->made = true;
++	}
++	if (w->fd < 0) return false;
++	while (flock(w->fd, LOCK_EX))           /* one save at a time */
++		if (errno != EINTR) return false;
++	if (fstat(w->fd, &st)) return false;
++	if (st.st_size < WHOLESAVE_DATA) {
++		/* A new one. Its places can have been another such file's, whose
++		 * head is then there until they are written: no byte of a save
++		 * before the empty heads are out */
++		wholesave_grows(w->fd, st.st_size);
++		if (!wholesave_blank(w->fd)) return false;
++		w->grew = true;
++		wholesave_places(w);
++		if (fsync(w->fd)) { }
++		return true;
++	}
++	/* One that a cut or a full card stopped goes first */
++	if (wholesave_mend_open(w, true) >= 0) return true;
++	/* It waits for room, or for what this moment has too little of. Any other
++	 * fault is there tomorrow too, and it gives its place up */
++	if (errno == ENOSPC || errno == EROFS || errno == ENOMEM || errno == EMFILE || errno == ENFILE) return false;
++	w->head.n = 0;
++	return wholesave_blank(w->fd);
++}
++
++/* Whether the card has `more` places left, and some for its own names */
++static inline bool wholesave_room(const char *root, uint64_t more, uint64_t unit)
++{
++	struct statvfs fs;
++
++	/* Not asked for nothing: the first answer after a mount can read a FAT32 card's whole table */
++	return !more || statvfs(root, &fs) || (uint64_t)fs.f_bavail * fs.f_frsize >= (more + 8) * unit;
++}
++
++/* The new files into the file beside, with their sums into the head. What the
++ * save's own files grow by (wholesave_room) has to fit too, before one is touched */
++static inline bool wholesave_take(wholesave *w, const wholesave_file *f, uint64_t more, uint64_t unit)
++{
++	off_t at = WHOLESAVE_DATA;
++	uint64_t all = WHOLESAVE_DATA;
++	struct stat st;
++	uint32_t i;
++
++	if (fstat(w->fd, &st)) return false;
++	for (i = 0; i < w->head.n; i++) all += f[i].len;
++	w->grew = all > (uint64_t)st.st_size;
++	if (w->grew) wholesave_grows(w->fd, st.st_size);
++	for (i = 0; i < w->head.n; i++) {
++		w->head.f[i].sum = wholesave_sum(WHOLESAVE_SUM0, f[i].data, f[i].len);
++		if (!wholesave_write(w->fd, f[i].data, f[i].len, at)) break;
++		at += (off_t)f[i].len;
++	}
++	if (i == w->head.n && wholesave_room(w->root, more, unit)) return true;
++	if (w->grew && ftruncate(w->fd, st.st_size)) { }   /* a full card gets back what this took */
++	w->grew = false;
++	return false;
++}
++
++/* The `n` files of a new save into the file beside those of `root`, a folder
++ * that is there. Nothing when the save has all of it already; else all of
++ * them, so that the files of one save have one time. Nothing of the save is
++ * touched, but where there can be no copy: then it is written here and now, as
++ * before there was one, and nothing is left to do. False with errno when it
++ * does not fit, or could not be: `w` is closed then, and the save before is as
++ * it was where the card had no room */
++static inline bool wholesave_copy(wholesave *w, const char *root, const wholesave_file *f, int n)
++{
++	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
++	uint64_t more = 0, unit;
++	struct stat st;
++	bool beside, same, own = false;
++	uint32_t k;
++	int i;
++
++	wholesave_start(w, root);
++	if (strlen(root) >= WHOLESAVE_ROOT || n > WHOLESAVE_FILES) {
++		errno = ENAMETOOLONG;
++		return false;
++	}
++	for (i = 0; i < n; i++)
++		if (strlen(f[i].rel) >= WHOLESAVE_REL || !wholesave_below(f[i].rel)) {
++			errno = EINVAL;
++			return false;
++		}
++	beside = wholesave_beside(w);
++	same = !w->missed;                      /* what reads the same then is not on the card */
++	/* This save after one that waits, of the same files */
++	for (k = 0; !beside && k < w->head.n; k++)
++		for (i = 0; i < n; i++) own = own || !strcasecmp(w->head.f[k].rel, f[i].rel);
++	unit = !stat(root, &st) && st.st_blksize > 0 ? (uint64_t)st.st_blksize : 4096;   /* on FAT32 and exFAT a place of the card */
++	memset(&w->head, 0, sizeof w->head);
++	memcpy(w->head.magic, "ZYSAVE1\n", 8);
++	w->head.n = (uint32_t)n;
++	w->slot = 0;
++	for (i = 0; i < n; i++) {
++		uint64_t has = 0;
++
++		if (!wholesave_path(p, root, f[i].rel)) goto no;
++		same = same && wholesave_same(p, f[i].data, f[i].len);
++		if (!stat(p, &st)) has = (uint64_t)st.st_size;
++		if (f[i].len > has) more += (f[i].len + unit - 1) / unit - (has + unit - 1) / unit;
++		snprintf(w->head.f[i].rel, WHOLESAVE_REL, "%s", f[i].rel);
++		w->head.f[i].len = f[i].len;
++	}
++	if (same) {                             /* nothing new: it never counts */
++		wholesave_close(w);
++		return true;
++	}
++	wholesave_times(w);
++	if (beside && wholesave_take(w, f, more, unit)) return true;
++	if (!wholesave_room(root, more, unit)) {
++		errno = ENOSPC;
++		goto no;
++	}
++	if (!wholesave_open(w) || !wholesave_over(w, f)) goto no;
++	if (!wholesave_flush(w)) { }            /* no more is known of it than before */
++	if (own && !wholesave_empty(w->fd)) { }
++	wholesave_close(w);
++	return true;
++no:
++	wholesave_close(w);
++	return false;
++}
++
++/* At a start, with no game running: a save below `root` that a cut stopped is
++ * made whole. As wholesave_mend_open; 0 too when a game or another start is at
++ * it just now, but with `wait` that is waited for */
++static inline int wholesave_mend(const char *root, bool wait)
++{
++	char p[WHOLESAVE_ROOT + WHOLESAVE_REL];
++	wholesave w;
++	int r = 0;
++
++	wholesave_start(&w, root);
++	if (strlen(root) >= WHOLESAVE_ROOT || !wholesave_path(p, root, WHOLESAVE_NAME)) return -1;
++	w.fd = open(p, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
++	if (w.fd < 0) return errno == ENOENT || errno == ENOTDIR ? 0 : -1;
++	while ((r = flock(w.fd, wait ? LOCK_EX : LOCK_EX | LOCK_NB)) && errno == EINTR) { }
++	if (!r) r = wholesave_mend_open(&w, false);
++	else if (errno == EWOULDBLOCK) r = 0;
++	wholesave_close(&w);
++	return r;
++}
++
++#endif

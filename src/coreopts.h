@@ -16,6 +16,13 @@
 #include "db.h"
 #include "device/profile.h"   /* dev_default */
 
+/* ParallelN64 reads this at load. A game's choice is layered over old
+ * shelf picks, never over the option of a different core. */
+#define N64_FRAMERATE "parallel-n64-framerate"
+const char *n64_framerate(db *lib, const char *tag, const char *core, const char *file);
+bool n64_framerate_put(db *lib, const char *file, const char *value, const char *inherited);
+bool n64_framerate_any(db *lib);
+
 /* One option as it is sent: its system's tag ("" for every system) and
  * "option=value" */
 typedef struct { char tag[8]; char kv[192]; } coreopt;
@@ -107,9 +114,11 @@ int coreopts_core_picks(db *lib, const char *tag, const char *core, const char *
  * these `n` picks (coreopts_core_picks): whether to ask to put them back.
  * Not with none, and not again for the very picks, values and all, the
  * player kept after the question last time (coreopts_start_kept). */
-bool coreopts_start_asks(db *lib, const char *tag, const char *core, char (*picks)[COREOPTS_KEY], int n);
+bool coreopts_start_asks(db *lib, const char *tag, const char *core, const char *file,
+                         char (*picks)[COREOPTS_KEY], int n);
 /* The player kept them (Cancel): the question waits for picks that differ */
-void coreopts_start_kept(db *lib, const char *tag, const char *core, char (*picks)[COREOPTS_KEY], int n);
+void coreopts_start_kept(db *lib, const char *tag, const char *core, const char *file,
+                         char (*picks)[COREOPTS_KEY], int n);
 
 /* Once on a card (COREOPTS_MIGRATED_KEY says it was): the rows 1.0.5 seeded
  * and nobody changed - each "coreopt." row whose value is every device's

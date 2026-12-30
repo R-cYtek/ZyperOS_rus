@@ -9,8 +9,8 @@
 #include "app.h"
 #include "confirmq.h"
 #include "ds/confirm.h"
-#include "ds/tabs.h"
 #include "dslang.h"
+#include "esmedia.h"
 #include "pacing.h"
 #include "sys_menu.h"
 #include "sgbmode.h"
@@ -31,6 +31,7 @@
 #include "texload.h"
 #include "tour.h"
 #include "uisound.h"
+#include "webway.h"
 #include "wifi.h"
 #include "wifinow.h"
 
@@ -454,7 +455,7 @@ SDL_FRect panel_scaled(const SDL_Rect *q, float s);
  * clocks was never the two columns. It was the selected row against the rest,
  * and only one row is ever selected. */
 enum { MQ_SHELF, MQ_MENU, MQ_FIXED, MQ_NOTE0, MQ_NOTE1, MQ_VSCROLL,
-       MQ_HEAD, MQ_NP, MQ_SONG, MQ_ROWS, MQ_SLOTS };
+       MQ_HEAD, MQ_NP, MQ_SONG, MQ_ROWS, MQ_QUICK, MQ_SLOTS };
 unsigned mq_phase(int who, int key_a, int key_b);
 unsigned mq_row_phase(bool selected, const char *heading, int n, int sel);
 /* The last menu panel and its body (main.c) */
@@ -492,6 +493,7 @@ extern bool              g_mp4_gone;
 enum { SHOT_STEP, SHOT_OPEN, SHOT_CLOSE, SHOT_SWAP };
 extern bool g_loads_held;
 extern bool g_full_shot;
+extern bool g_limit_shot;
 extern bool shot_usb_said;
 extern bool shot_usb_offer;
 extern SDL_Rect g_clock_box;
@@ -536,6 +538,8 @@ extern const systems_cfg *g_snap_sys;
 extern bool g_snap_run_off;
 bool es_art_cover(const char *dir, const char *file, const char *stem);
 bool es_art_video(const char *dir, const char *file, const char *stem);
+/* Both for a whole shelf, from its folder's index (es_take): no look at the card */
+bool es_art_listed(const es_index *es, const char *file, const char *stem, es_kind kind);
 void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
                  const int *marks, int n, int sel, mm_pose pose);
 
@@ -581,14 +585,12 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_LINK: the Link Cable's page (src/linkpanel.h) */
 /* PANEL_CONFIRM a question with two answers (src/ds/confirm.h): its rows the
  * question, the left answer and the right, its marks theirs (confirm_show). */
-/* PANEL_REPORT: MENU > Help > Report a Bug's screen (src/reportpanel.h),
- * and Suggest an Idea's */
-/* PANEL_TEST: Help > Tests and Fixes > Test This Build's
- * (src/testbuild_screen.h) */
+/* PANEL_CODE: a page with a code to scan (src/codepage.h, codepage_show):
+ * Report a Bug's, Suggest an Idea's, Test This Build's, Pair From Away's */
 /* PANEL_SHARE: Share Screen's list of places and a TV's page
  * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
-       PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST, PANEL_SHARE };
+       PANEL_LINK, PANEL_CONFIRM, PANEL_CODE, PANEL_SHARE };
 typedef struct {
 	bool     run;            /* ours runs now, as `mode`, and has the name (mdns) */
 	bool     up;             /* sshlink_start or sshlink_start_net said yes */
@@ -680,6 +682,9 @@ void xs_tick_behind(app *a);
 void tick_behind(app *a);
 void xs_end(void);
 void xfer_screen_way(app *a, int way);
+/* A way of its: over the cable, Web Portal chosen already (the cable's list),
+ * so it is not asked for again once the computer has the link */
+#define XFER_WAY_PORTAL 3
 
 /* ---- what src/mp4_screen.c calls of the launcher's; each is described where it
  * is defined ---- */
@@ -722,13 +727,13 @@ typedef struct {
 	bool        on;             /* the server is up */
 	bool        shown;          /* its screen is open */
 	int         depth;          /* the covered pages under it as it opened (page_depth) */
-	bool        cable, hot;
+	bool        cable;
+	webway      way;            /* the hotspot, when it is the way (webway.h) */
 	/* On a phone's USB tethering (plat_phone_link): the cable's name, the
 	 * address the phone gave, the phone's browser; no SSH, no steps of the
 	 * cable's (the link is the phone's network, as Wi-Fi's is) */
 	bool        phone;
-	bool        hot_failed, ssh_shown;
-	bool        hot_up;         /* the hotspot came up: a failure after is its stop, not its start */
+	bool        ssh_shown;
 	bool        services;       /* the cable's SSH and name, once usb0 has its address */
 	bool        drawn;          /* the page's first frame is up: the cable's services may start */
 	bool        rescan_due;     /* ended behind the shelf with the shelf changed */
@@ -736,7 +741,6 @@ typedef struct {
 	char        pin[32], login[96], addr[96];
 	unsigned long long in, out;
 	hare_stats  st;
-	hotspot_state hs;
 	unsigned    addr_at, moved_at, link_lost_at, restart_at;
 	unsigned    wifi_seen;      /* the answer the address is from (wifi_look's count) */
 	int         busy;
@@ -853,8 +857,6 @@ typedef struct {
 	int       screen;
 	/* MENU's cursor as the runner last had it (menu_style's sel_out) */
 	int       seen;
-	ds_tabs   console;
-	int       console_row[2];
 } sysmenu_ctx;
 extern int g_shader_all;
 /* Auto Off's and Charge Limit's steps (main.c): sized here for their
@@ -875,7 +877,6 @@ extern unsigned g_usb_wait;
 extern bool shot_usb_menu;
 extern const char *const BATT_IDS[BATT_MODES];
 extern int g_batt_mode;
-extern char g_scraper_val[32];
 /* The screens' shader, MENU's row from the home (main.c, src/screenfx.h):
  * its SHADERS index and strength, and a list's cursor's in their place */
 extern int g_screen_shader, g_screen_strength, g_screen_shown, g_screen_shown_strength;
@@ -918,6 +919,7 @@ void charge_limit_reset(void);
 void clock24_save(bool on);
 void usb_auto_save(bool on);
 bool up_channel_save(bool test);
+void up_go_back(void);        /* System Update's Roll Back: the program told, and waited for */
 bool shot_time(time_t *t);
 wifi_state menu_wifi(char *ssid, int cap);
 bool xfer_link_up(void);
@@ -945,7 +947,7 @@ void language_screen(app *a);
 void lights_screen(app *a);
 void about_screen(app *a);
 void controls_screen(app *a);
-menu_style zyperos_menu_style(sysmenu_ctx *c);
+menu_style zyperos_menu_style(app *a, int screen);
 int sysmenu_build(void *ctx, menu_row *rows, int max,
                   const char **heading);
 void album_art_screen(app *a);
@@ -1062,7 +1064,8 @@ typedef enum {
 	SELECT_BACK,               /* opened, and back on the page: it draws again */
 	SELECT_RESUME,             /* the page and every menu close, g_menu_closing said: the
 	                            * paused game is to go on, for a recording that begins with
-	                            * it, or MP4 under them opens Now Playing (sheet_mp4_asks) */
+	                            * it, MP4 under them opens Now Playing (sheet_mp4_asks), or
+	                            * the shelf itself is wanted (sheet_shelf) */
 	SELECT_GONE                /* `over`'s POWER ended what the page is over */
 } select_end;
 select_end page_select(app *a, const select_page *p);

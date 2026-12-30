@@ -102,11 +102,13 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 			gi->core_live = core_game_choices(s, g->file, ch, GAME_CORES, NULL) > 1;
 		}
 	}
-	/* A port's Graphics, where it has the choice (src/portgfx.h) */
-	{
+	/* The owning shelf says whether this is a port. The launcher says
+	 * only whether it offers a choice on this card (src/portgfx.h). */
+	gi->port = !strcmp(s->core, PORT_CORE) && !is_apps(s) && !pm_is_entry(a, owner, g);
+	if (gi->port) {
 		const char *gfx = port_graphics(s, root, folder, g->file);
 
-		if (gfx[0]) snprintf(gi->graphics, sizeof gi->graphics, "%s", portgfx_name(gfx));
+		if (gfx[0]) gi->graphics = portgfx_name(gfx);
 	}
 	/* Its file, brackets and all (DESIGN.md 11.69), and a set's discs.
 	 * Only a file that is on the card: Install PortMaster's entry and
@@ -229,7 +231,7 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 /* One game, and the two things you can do to it from here.
  *
  * X on the shelf, as X is Details on every list (DESIGN.md 11.4): Favorite and
- * Delete Game are rows here. Nothing here is reachable during a game: the
+ * Delete Game are rows here, and Y is Favorite from any of them. Nothing here is reachable during a game: the
  * in-game menu is about the session, this is about the file.
  *
  * A still, not a live view. Everything is read when the screen opens and
@@ -252,7 +254,7 @@ typedef struct {
 	menu_style  st;   /* the accent follows the OWNING system, which can move */
 	/* Delete Game took the game: the page closes, and this is said after */
 	bool        deleted;
-	/* A on Favorite changed the favorite: the Favorites
+	/* Y, or A on Favorite, changed the favorite: the Favorites
 	 * shelf is rebuilt once the page has closed */
 	bool        fav_changed;
 	/* Add to Collection changed a collection: Collections the same */
@@ -262,7 +264,7 @@ typedef struct {
 	 * then each core the shelf offers, those that open the game, in the
 	 * order Left and Right step them (core_game_choices, core_game_step);
 	 * A opens their list (DESIGN.md 11.3) */
-	menu_choice choice[GI_MAX];
+	menu_choice choice[GI_MAX + GI_FOOT];
 	const char *core_lab[GAME_CORES];
 	char        core_txt[GAME_CORES][64];
 } info_ctx;
@@ -278,7 +280,7 @@ static void info_core_choices(info_ctx *c, const menu_row *rows, int n)
 
 	memset(c->choice, 0, sizeof c->choice);
 	/* A port's Graphics, in the Core row's place: its two names */
-	if (c->gi.graphics[0]) {
+	if (c->gi.graphics) {
 		static const char *const GFX[] = { "OpenGL", "Vulkan" };
 
 		for (i = 0; i < n; i++)
@@ -376,22 +378,27 @@ static int info_build(void *ctx, menu_row *rows, int max, const char **heading)
 	n = gi_rows(rows, &c->gi, net_internet(NULL));
 	if (n > max) n = max;
 	info_core_choices(c, rows, n);
-	return n;
+	return n + GI_FOOT <= max ? gi_foot(rows, n, c->gi.can_favorite) : n;
 }
 
 static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 {
 	info_ctx *c = ctx;
-	menu_row  rows[GI_MAX];
+	menu_row  rows[GI_MAX + GI_FOOT];
 	const char *heading;
-	int n = info_build(c, rows, GI_MAX, &heading);
+	int n = info_build(c, rows, GI_MAX + GI_FOOT, &heading), i;
 
 	/* X closes it, the same button that opened it. */
 	if (key == IN_X) { uisound_play(DS_SOUND_BACK); return MENU_DONE; }
-	/* A on the Favorite row: the favorite, written through at once */
-	if (c->gi.can_favorite && key == IN_ACCEPT && sel < n &&
-	    !strcmp(rows[sel].label, T(S_CONTROLS_FAVORITE))) {
+	/* Y from any row, or A on the Favorite row: the favorite, written
+	 * through at once. Y takes the cursor to the row, which can be out of
+	 * the window, so that its On or Off is seen */
+	if (n > 0 && c->gi.can_favorite && (key == IN_Y || (key == IN_ACCEPT && sel < n &&
+	    rows[sel].live && !strcmp(rows[sel].label, T(S_CONTROLS_FAVORITE))))) {
 		const char *tag = a->sys.systems[c->owner].tag;
+
+		for (i = 0; key == IN_Y && i < n; i++)
+			if (rows[i].live && !strcmp(rows[i].label, T(S_CONTROLS_FAVORITE))) menu_cursor_to(i);
 
 		fav_toggle_heard(tag, c->g->file);
 		fav_save();
@@ -588,6 +595,8 @@ static void info_run(info_ctx *c)
 	 * which is the same one-of-two-paths miss as every other bug of the day. */
 	c->st.fixed_w = menu_std_width(a);
 	c->st.choices = c->choice;
+	c->st.pin_foot = true;   /* Y's hint stays under a list that scrolls */
+	c->st.close = true;      /* and takes no row's place: the panel's air goes first */
 
 	menu_run(a, &c->st, info_build, info_key, c);
 
@@ -635,7 +644,7 @@ bool shot_info_art;
 void info_preview(app *a, bool net, const char *on_row)
 {
 	sysview   *v = &a->view[a->sys_cursor];
-	menu_row   rows[GI_MAX];
+	menu_row   rows[GI_MAX + GI_FOOT];
 	game_info  gi;
 	int        owner, n, sel;
 
@@ -663,11 +672,14 @@ void info_preview(app *a, bool net, const char *on_row)
 	 * label as info_key finds it */
 	for (int i = 0; on_row && i < n; i++)
 		if (!strcmp(rows[i].label, on_row)) sel = i;
+	n = gi_foot(rows, n, gi.can_favorite);
 
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
+	g_menu_pin_foot = g_menu_close = true;
 	menu_draw(a, sv_game(v, v->cursor)->title, rows, n, sel, menu_std_width(a),
 	          a->sys.systems[owner].accent);
+	g_menu_pin_foot = g_menu_close = false;
 }
 
 /* --info-buttons: the page the Buttons row opens, over the shelf, for the

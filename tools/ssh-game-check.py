@@ -43,6 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # SSH cannot start on this computer, so the toast's line is Charge Only's
 TOLD = r'usb: told of a computer: '
+USB = 'SSH over USB'      # devmode.usb: the message's heading, and the tile's name while A turns it on
 fails = []
 
 
@@ -209,6 +210,18 @@ def tile(binary, tmp, base, name, label, device, adapter=False):
               'A again: on over Wi-Fi, and over USB not while the adapter is in the port' if adapter else 'A again: on, both ways')
         if not adapter:
             check(dw.until(r.bound, 5), 'the link is bound again')
+            return
+        check(dw.until(lambda: USB in r.w.drawn(), 5), 'said: SSH over USB stays off while something is in the port')
+        r.w.press('b')
+        check(dw.until(lambda: r.w.at(dw.SHEET, 'SSH'), 5), 'B: the sheet again, on its tile')
+        (r.root / 'bus/1-1').rmdir()
+        check(dw.until(lambda: r.w.at(dw.SHEET, USB), 5), f'the adapter out: the tile is "{USB}"')
+        time.sleep(1)                   # five looks: it is the player's to turn on
+        check(ways() == want and not r.bound(), 'and nothing is turned on by itself')
+        r.w.press('a')
+        check(dw.until(lambda: ways() == (True, True), 5), f'A: on over USB as well ({ways()})')
+        check(dw.until(r.bound, 5), 'the link is bound')
+        check(dw.until(lambda: r.w.at(dw.SHEET, 'SSH'), 5), 'and the tile is SSH again')
     finally:
         r.stop()
 

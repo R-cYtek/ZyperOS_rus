@@ -1,20 +1,6 @@
-# Wi-Fi File Transfer as the handheld's own network (src/hotpanel.c, DESIGN.md
-# 11.16): a QR code a phone joins by, the network, its password and the PIN
-# beside it, the phones and the news under them.
-
-[hotpanel.scan]
-note = The line under the screen's heading (Wi-Fi File Transfer), over the QR code: a phone's camera joins the network, and the transfer page opens on the phone. tight: 928 units at meta size.
-en = Scan to join. The page opens on your phone.
-zh-Hans = 扫码加入。网页会在你的手机上打开。
-es = Escanea y únete. La página se abre en tu celular.
-pt-BR = Escaneie para entrar. A página abre no seu celular.
-fr = Scannez le code\u00a0: la page s'ouvre sur le téléphone.
-de = Scanne den Code. Die Seite öffnet sich am Handy.
-ja = スキャンして接続。スマホでページが開きます。
-it = Inquadra il codice: la pagina si apre sul telefono.
-vi = Quét để kết nối. Trang sẽ mở trên điện thoại.
-ko = 스캔하면 휴대폰에서 참여 화면이 열립니다.
-ru = Сканируйте телефоном: страница откроется.
+# Wi-Fi File Transfer as the handheld's own network (src/xfer_screen.c on
+# src/codepage.c's page, DESIGN.md 11.16): a QR code a phone joins by, the
+# network, its password and the PIN beside it, and how many phones joined over it.
 
 [hotpanel.network]
 note = Beside the QR code, above the network's name.
@@ -30,22 +16,8 @@ vi = Mạng
 ko = 네트워크
 ru = Сеть
 
-[hotpanel.phones]
-note = Under the code: a row label; its value is how many phones joined the network.
-en = Phones
-zh-Hans = 手机
-es = Celulares
-pt-BR = Celulares
-fr = Téléphones
-de = Handys
-ja = スマホ
-it = Telefoni
-vi = Điện thoại
-ko = 휴대폰
-ru = Телефоны
-
 [hotpanel.starting]
-note = The Phones row's value while the network starts. A value, begun with a capital.
+note = The line under the title while the network starts, three dots drawn after it. Begun with a capital.
 en = Starting
 zh-Hans = 正在启动
 es = Iniciando
@@ -59,7 +31,7 @@ ko = 시작 중
 ru = Запуск
 
 [hotpanel.joined]
-note = The Phones row's value: how many phones joined the handheld's network.
+note = The line under the title: how many phones joined the handheld's network.
 en.one = %d joined
 en.other = %d joined
 zh-Hans = 已加入 %d 部

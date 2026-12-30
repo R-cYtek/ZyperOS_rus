@@ -1,0 +1,30 @@
+panfrost: preserve the BO sync range when userspace has no cache operations
+
+On armhf, cache_ops_null returns zero for util_cache_granularity().
+Rounding with zero converts every deferred flush and invalidate to
+offset zero, size zero. The kernel accepts those requests as no-ops.
+Both Panfrost and Panthor accept byte ranges and round to cache lines.
+Pass the requested bytes through when userspace cannot round them.
+Keep the existing cache operations and alignment where available.
+
+--- a/src/panfrost/lib/kmod/pan_kmod.c
++++ b/src/panfrost/lib/kmod/pan_kmod.c
+@@ -284,8 +284,16 @@ pan_kmod_queue_bo_map_sync(struct pan_kmod_bo *bo, uint64_t bo_offset,
+        MAX_PENDING_SYNC_OPS)
+       pan_kmod_flush_bo_map_syncs_locked(dev);
+ 
+-   uint64_t start = bo_offset & ~((uint64_t)util_cache_granularity() - 1);
+-   uint64_t end = ALIGN_POT(bo_offset + range, util_cache_granularity());
++   /* cache_ops_null reports no granularity. In that case leave the byte
++    * range intact: the kernel rounds it to cache lines as needed.
++    */
++   const uint64_t granularity = util_cache_granularity();
++   uint64_t start = bo_offset;
++   uint64_t end = bo_offset + range;
++   if (granularity) {
++      start &= ~(granularity - 1);
++      end = ALIGN_POT(end, granularity);
++   }
+ 
+    struct pan_kmod_deferred_bo_sync new_sync = {
+       .bo = bo,

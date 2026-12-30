@@ -51,17 +51,24 @@ void record_stop(void);
  * or is still being saved, and there is no screenshot then */
 bool record_pressed(void);
 /* Quick Settings' tile, with no hold (src/record_begin.c). Whether one can be made here: of the
- * paused game under it, or of the screen; not over a port. And one begun, on
- * the home at once and over a paused game with its first frame after the
- * pause, so that nothing of the menu is in it: asked once the sheet has gone.
+ * paused game under it, or of the screen. And one begun, on the home at once,
+ * over a paused game with its first frame after the pause, and over a port by
+ * portkeys once the menu has gone, so that nothing of the menu is in it: asked
+ * once the sheet has gone.
  * False with nothing begun where one runs or none can be made, or Diatom does
  * not know how, which is said. True is asked, not running: record_runs() is
  * that, over a game once Diatom has answered (HOTKEY key=rec or recwhole, or
  * ERROR code=rec_failed, said as after a hold). */
 bool record_can_here(void);
 bool record_begin(void);
-/* Whether one just begun waits for the paused game to go on: asked once */
+/* Whether one just begun waits for the paused game or the port to go on: asked once */
 bool record_waits(void);
+/* In the menu over a port: it ends for a recording to begin (PORT_MENU_RECORD) */
+bool record_port_asked(void);
+/* record_runs(), and how long it has run, ms: -1 where that is not known */
+bool record_now(long *ms);
+/* A picture's: one can be made here, and has run `ms`; -1 for none */
+void record_shot(long ms);
 /* A hold while the screen is shared (src/sharesign.h): said, over the game or
  * not, with how to record */
 void record_shared(bool over);

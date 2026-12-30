@@ -509,7 +509,7 @@ int main(void)
 			int pct, plugged, held;
 
 			read_battery(&pct, &plugged, &held);
-			if (!plugged) charge_disconnected(0);
+			charge_disconnected(0);  /* a reconnect can finish a pending restore */
 			lights_battery(&st, pct, plugged, held, now);
 			read_at = now;
 		}

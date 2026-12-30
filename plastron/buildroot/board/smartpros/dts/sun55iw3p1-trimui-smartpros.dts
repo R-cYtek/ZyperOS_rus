@@ -26,13 +26,16 @@
  * those temperatures is an active trip of the cpub, cpul and gpu zones,
  * mapped to its one state; the zones' governor, step_wise, sets a mapped
  * state when its trip is crossed rising and lets it go when the zone falls
- * back below it, and the fan takes the highest state any of its zones'
+ * 3 C under it (the hysteresis, which this kernel's step_wise reads since
+ * linux/patches/0011), and the fan takes the highest state any of its zones'
  * trips asks for (thermal_helpers.c, __thermal_cdev_update), which is
- * thermald's highest of the three. The zones poll every second, as their
- * passive trips always did. THERMAL_MAX_TRIPS is 12: the ten here, the
- * zone's 70 C passive trip and its critical one.
+ * thermald's highest of the three. Without the 3 C, a zone that stays near a
+ * trip starts and stops the fan each second; with them the fan still goes
+ * off, at 39 C, over the 35 to 38 C of a handheld at rest. The zones poll
+ * every second, as their passive trips always did. THERMAL_MAX_TRIPS is 12:
+ * the ten here, the zone's 70 C passive trip and its critical one.
  */
-#define FAN_TRIP(z, t)	z##_fan##t: fan##t { temperature = <t##000>; hysteresis = <0>; type = "active"; };
+#define FAN_TRIP(z, t)	z##_fan##t: fan##t { temperature = <t##000>; hysteresis = <3000>; type = "active"; };
 #define FAN_TRIPS(z)	FAN_TRIP(z, 42) FAN_TRIP(z, 48) FAN_TRIP(z, 51) FAN_TRIP(z, 54) \
 			FAN_TRIP(z, 57) FAN_TRIP(z, 60) FAN_TRIP(z, 63) FAN_TRIP(z, 66) \
 			FAN_TRIP(z, 70) FAN_TRIP(z, 75)

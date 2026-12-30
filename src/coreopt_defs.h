@@ -29,6 +29,7 @@ typedef struct {
 	char key[CODEFS_KEY_MAX];
 	char desc[CODEFS_DESC_MAX];
 	char deflt[CODEFS_VAL_MAX];
+	char active[8];                 /* live GPU backend, never cached */
 	char value[CODEFS_VAL_MAX];   /* last known / current when from OPTIONS */
 	/* One heap string of the values (each cut at CODEFS_VAL_MAX), joined by
 	 * NULs; vals[] points into it. Free with codef_clear / codefs_clear. */

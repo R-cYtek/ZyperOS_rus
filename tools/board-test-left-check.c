@@ -6,7 +6,7 @@
  *
  *   again N, loop N        N sweeps, each with a program that starts itself
  *                          again without end, or a shell that starts sleep
- *   thread, born, reused   one sweep; each is said where it is made
+ *   thread, late, born, reused   one sweep; each is said where it is made
  *   journal DIR            a folder of the card whose flush fails
  *
  * A line for each thing held, "ok WHAT" or "FAIL WHAT". */
@@ -120,17 +120,20 @@ static void journal(const char *dir)
 #include <sys/ptrace.h>
 
 static char mark[64];
-static bool reuse, birth;
+static bool reuse, birth, late;
 static pid_t made, session;
 
 static struct dirent *some_readdir(DIR *d);
 static long some_ptrace(int what, pid_t pid, void *data);
+static FILE *some_fopen(const char *path, const char *mode);
 
 #define readdir some_readdir
 #define ptrace(what, pid, a, b) some_ptrace(what, pid, b)
+#define fopen some_fopen
 #include "../boardtest/jail.c"
 #undef readdir
 #undef ptrace
+#undef fopen
 
 static void *asleep(void *arg)
 {
@@ -252,6 +255,22 @@ static long some_ptrace(int what, pid_t pid, void *data)
 	return ptrace(what, pid, NULL, data);
 }
 
+/* A first thread that ends after its memory was seen and before its
+ * environment is read, while another of its threads goes on: the files of the
+ * one that ended are root's from then on, as a closed program's are */
+static FILE *some_fopen(const char *path, const char *mode)
+{
+	char its[64];
+
+	snprintf(its, sizeof its, "/proc/%d/environ", (int)made);
+	if (late && !strcmp(path, its)) {
+		late = false;
+		kill(made, SIGUSR1);
+		while (!in_file(made, "status", "State:\tZ")) usleep(100);
+	}
+	return fopen(path, mode);
+}
+
 /* dead: once its first thread has ended */
 static void sweeps(const char *what, const char *const *argv, int n, bool dead)
 {
@@ -273,6 +292,7 @@ static int linux_main(int argc, char **argv)
 	static const char *const loop[] = { "/bin/sh", "-c", "while :; do /bin/sleep 0.0005; done", NULL };
 	static const char *const threads[] = { "/proc/self/exe", "threads", NULL };
 	static const char *const turn[] = { "/proc/self/exe", "turn", NULL };
+	static const char *const ends[] = { "/proc/self/exe", "ends", NULL };
 	const char *kind = argv[1];
 	char err[BT_ERROR_MAX + 1] = "";
 	int n = argc > 2 ? atoi(argv[2]) : 1;
@@ -293,6 +313,18 @@ static int linux_main(int argc, char **argv)
 		if (pthread_create(&t, NULL, asleep, NULL)) return 1;
 		pthread_exit(NULL);
 	}
+	if (!strcmp(kind, "ends")) {
+		pthread_t t;
+		sigset_t told;
+		int sig;
+
+		sigemptyset(&told);
+		sigaddset(&told, SIGUSR1);
+		sigprocmask(SIG_BLOCK, &told, NULL);
+		if (pthread_create(&t, NULL, asleep, NULL)) return 1;
+		sigwait(&told, &sig);
+		pthread_exit(NULL);
+	}
 
 	snprintf(mark, sizeof mark, "ZT_SOCK=/none/%d/sock", (int)getpid());
 	if (!strcmp(kind, "again")) {
@@ -301,6 +333,18 @@ static int linux_main(int argc, char **argv)
 		sweeps("a shell that starts a program without end", loop, n, false);
 	} else if (!strcmp(kind, "thread")) {
 		sweeps("a program whose first thread has ended", threads, n, true);
+	} else if (!strcmp(kind, "late")) {
+		bool swept;
+		int left;
+
+		leave(ends);
+		/* Both threads are there, so the signal is blocked */
+		while (!in_file(made, "status", "Threads:\t2")) usleep(100);
+		late = true;
+		swept = jail_sweep(mark, err, sizeof err);
+		left = still_there();
+		held(swept && !left && !late, "a first thread that ends as it is looked at, and another goes on",
+		     left ? "it is left" : err);
 	} else if (!strcmp(kind, "born")) {
 		birth = true;
 		held(jail_sweep(mark, err, sizeof err) && !birth && !still_there(), "one born behind the pass", err);

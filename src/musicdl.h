@@ -25,6 +25,7 @@ typedef struct {
 	int  done, n;              /* albums and songs asked about, of how many */
 	int  covers, lyrics;       /* found */
 	char now[330];             /* the album or the song being asked about */
+	unsigned wait_ms;          /* the lyrics service is given time: what is left of it, 0 none */
 	char problem[96];          /* why a part stopped early, or "" */
 } musicdl_status;
 

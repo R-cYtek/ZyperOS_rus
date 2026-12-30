@@ -44,11 +44,14 @@ import sqlite3
 from contextlib import closing
 import subprocess
 import sys
-import tempfile
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
@@ -500,7 +503,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-recents-played-'))
+    tmp = Path(scratch.folder('zyperos-recents-played-'))
     try:
         launch_sh(tmp)
         if BIN.is_file():

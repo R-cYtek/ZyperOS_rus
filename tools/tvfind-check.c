@@ -6,6 +6,46 @@
 
 #include "../src/tvfind.h"
 
+/* The name's responder whole, with a packet given to its socket here: the
+ * kernel gives one for the handheld alone to that socket or to the search's */
+#include <sys/types.h>
+struct msghdr;
+static ssize_t given(int fd, struct msghdr *m, int flags);
+#define recvmsg given
+#include "../src/mdns.c"
+#undef recvmsg
+
+static uint8_t g_pkt[2048];
+static size_t g_pkt_n;
+static int g_pkt_ttl;
+static ssize_t given(int fd, struct msghdr *m, int flags)
+{
+	struct sockaddr_in *from = m->msg_name;
+	const size_t n = g_pkt_n;
+
+	(void)fd; (void)flags;
+	if (!n) return -1;
+	g_pkt_n = 0;
+	memcpy(m->msg_iov[0].iov_base, g_pkt, n);
+	memset(from, 0, sizeof *from);
+	from->sin_family = AF_INET;
+	from->sin_port = htons(5353);
+	from->sin_addr.s_addr = htonl(0x7f000032);     /* 127.0.0.50 */
+	{
+		struct cmsghdr *c = CMSG_FIRSTHDR(m);
+
+#ifdef __APPLE__
+		c->cmsg_level = IPPROTO_IP; c->cmsg_type = IP_RECVTTL; c->cmsg_len = CMSG_LEN(1);
+		*(unsigned char *)CMSG_DATA(c) = (unsigned char)g_pkt_ttl;
+#else
+		c->cmsg_level = IPPROTO_IP; c->cmsg_type = IP_TTL; c->cmsg_len = CMSG_LEN(sizeof(int));
+		memcpy(CMSG_DATA(c), &g_pkt_ttl, sizeof(int));
+#endif
+		m->msg_controllen = c->cmsg_len;
+	}
+	return (ssize_t)n;
+}
+
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
@@ -75,6 +115,8 @@ static bool in(uint8_t a, uint8_t b, uint8_t c, uint8_t d, const uint8_t own[4],
 {
 	return tvfind_in_subnet((const uint8_t[4]){ a, b, c, d }, own, mask);
 }
+
+static void nobody_sends(void *ctx, const uint8_t *b, size_t len, bool unicast) { (void)ctx; (void)b; (void)len; (void)unicast; }
 
 int main(void)
 {
@@ -160,6 +202,39 @@ int main(void)
 	CHECK(tvfind_take(&l, p, n, tv1, OWN, MASK));
 	n = answer(p, "TV", "M", "", "5", 192, 168, 1, 51);
 	CHECK(tvfind_take(&l, p, n, tv2, OWN, MASK) && l.n == 2 && !tvfind_take(&l, p, n, tv2, OWN, MASK));
+
+	/* A TV's answer that the kernel gave to the name's socket, while Share
+	 * Screen, File Transfer or SSH has the name on the same Wi-Fi: listed too,
+	 * and only while the search runs. One that crossed a router is not. */
+#ifdef __APPLE__
+#define LO "lo0"
+#else
+#define LO "lo"
+#endif
+	if (!tvfind_start(LO, 1)) {
+		printf("  skipped: no search on %s here\n", LO);
+	} else {
+		/* What mdns_start leaves, with no socket */
+		g.on = true;
+		snprintf(g.ifname, sizeof g.ifname, LO);
+		snprintf(g.addr, sizeof g.addr, "127.0.0.1");
+		snprintf(g.e.me.host, sizeof g.e.me.host, "zyperos");
+		memcpy(g.e.me.addr, (const uint8_t[4]){ 127, 0, 0, 1 }, 4);
+		g.e.send = nobody_sends;
+		g_pkt_n = answer(g_pkt, "Living Room TV", "Bravia 4K", "aa", "5", 127, 0, 0, 50);
+		g_pkt_ttl = 254; mdns_poll(1);
+		CHECK(tvfind_found()->n == 0);
+		n = answer(g_pkt, "Living Room TV", "Bravia 4K", "aa", "5", 127, 0, 0, 50);
+		g_pkt_n = n; g_pkt_ttl = 255; mdns_poll(2);
+		CHECK(tvfind_found()->n == 1 && !strcmp(tvfind_found()->tv[0].name, "Living Room TV"));
+		tvfind_stop();
+		g_pkt_n = answer(g_pkt, "Bedroom TV", "M", "dd", "5", 127, 0, 0, 50); mdns_poll(3);
+		CHECK(tvfind_found()->n == 1);
+		/* The name, by the address it is on */
+		CHECK(mdns_name_at("127.0.0.1") && !strcmp(mdns_name_at("127.0.0.1"), "zyperos.local") && !mdns_name_at("192.168.1.45"));
+		g.on = false;
+		CHECK(!mdns_name_at("127.0.0.1"));
+	}
 
 	if (fails) { printf("tvfind-check: %d failed\n", fails); return 1; }
 	printf("tvfind-check: ok\n");

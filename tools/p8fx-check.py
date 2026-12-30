@@ -41,6 +41,8 @@ import importlib.machinery
 import importlib.util
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 CHECKER = ROOT / 'build-native/p8fx-check'
@@ -330,7 +332,7 @@ def launcher(tmp):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-p8fx-'))
+    tmp = Path(scratch.folder('zyperos-p8fx-'))
     try:
         if CHECKER.is_file():
             plain()

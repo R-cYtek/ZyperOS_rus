@@ -22,6 +22,7 @@
 #include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
 #include "quick_draw.h"
 #include "sheetdoor.h"
+#include "shelf_draw.h"   /* shot_phase */
 #include "ui.h"
 #include "uisound.h"
 #include "usbdrive_screen.h"
@@ -33,19 +34,24 @@ const quick_tile *const quick_tiles[QUICK_TILES] = {
 	[QUICK_SONG]       = &quick_tile_song,
 	[QUICK_BRIGHTNESS] = &quick_tile_brightness,
 	[QUICK_VOLUME]     = &quick_tile_volume,
+	[QUICK_GAMEVOL]    = &quick_tile_gamevol,
 	[QUICK_CABLE]      = &quick_tile_cable,
 	[QUICK_WIFI]       = &quick_tile_wifi,
 	[QUICK_BLUETOOTH]  = &quick_tile_bluetooth,
 	[QUICK_NIGHT]      = &quick_tile_night,
 	[QUICK_RUMBLE]     = &quick_tile_rumble,
 	[QUICK_LIGHTS]     = &quick_tile_lights,
+	[QUICK_RECORD]     = &quick_tile_record,
+	[QUICK_NETWORK]    = &quick_tile_network,
 	[QUICK_TRANSFER]   = &quick_tile_transfer,
 	[QUICK_LOCK]       = &quick_tile_lock,
 	[QUICK_POWER]      = &quick_tile_power,
 	[QUICK_APPEARANCE] = &quick_tile_appearance,
 	[QUICK_AUTO_OFF]   = &quick_tile_auto_off,
 	[QUICK_SSH]        = &quick_tile_ssh,
+	[QUICK_SHARE_GAMES] = &quick_tile_share_games,
 	[QUICK_SHARE_SCREEN] = &quick_tile_share_screen,
+	[QUICK_PLAYER2]    = &quick_tile_player2,
 };
 
 static quick_view V;
@@ -81,6 +87,7 @@ static void made_state(const quick_tile *t, quick_state *st)
 {
 	const char *name = NULL;
 
+	if (t->id == QUICK_GAMEVOL && g_made->split) quick_gamevol_at(g_made->game_volume, st);
 	if (g_made->turning && (t->id == QUICK_WIFI || t->id == QUICK_BLUETOOTH)) {
 		st->phase = QUICK_BUSY;
 		st->line = T(g_made->turning > 0 ? S_QUICKRADIO_TURNING_ON : S_QUICKRADIO_TURNING_OFF);
@@ -89,6 +96,8 @@ static void made_state(const quick_tile *t, quick_state *st)
 		st->mark_step = g_made->wifi > 0 ? g_made->wifi : 0;
 		st->line = g_made->wifi > 0 ? NULL : T(S_QUICKRADIO_NOT_CONNECTED);
 		if (g_made->wifi > 0) name = g_made->net;
+	} else if (t->id == QUICK_SHARE_SCREEN && g_made->no_wifi) {
+		st->line = T(S_MENU_NEEDS_WIFI);
 	} else if (t->id == QUICK_BLUETOOTH && g_made->bt) {
 		st->phase = QUICK_ON;
 		st->line = T(S_MENU_ON_TITLE);
@@ -108,9 +117,19 @@ static void state_of(app *a, quick_where where, const quick_tile *t, quick_state
 	if (g_made) made_state(t, st);
 }
 
+/* Whether the tile is there now, a picture's radio taken out with it */
+static bool here(app *a, quick_where where, const quick_tile *t)
+{
+	if (g_made && g_made->no_wifi && t->id == QUICK_WIFI) return false;
+	if (g_made && g_made->split && t->id == QUICK_GAMEVOL) return where == QUICK_OVER_GAME;
+	return t->has(a, where);
+}
+
 static const char *name_of(app *a, const quick_tile *t)
 {
 	const char *s = t->name_now ? t->name_now(a) : NULL;
+
+	if (g_made && g_made->no_wifi && t->id == QUICK_TRANSFER) return T(S_QUICKRADIO_TRANSFER);
 
 	return s && s[0] ? s : T(t->name);
 }
@@ -128,16 +147,24 @@ static int listed_w(app *a, const quick_tile *t)
 		if ((w = quick_word_w(T(S_MENU_ON_TITLE))) > most) most = w;
 		if ((w = quick_word_w(T(S_MENU_OFF_TITLE))) > most) most = w;
 	}
+	/* a line that slides has a wide place, and none wider than that */
+	if (t->slides_w) {
+		const int room = quick_wide_say(canvas_w);
+
+		if ((w = t->slides_w(a)) > room) w = room;
+		if (w > most) most = w;
+	}
 	return most;
 }
 
 /* A line that the tile's lists do not hold, as it is now: its width, 0 for
  * none, for a listed one and for a name of a network or a headset, which
- * is no word (it is cut to its room, as a game's name is) */
+ * is no word (it slides in its room, as a game's name does) */
 static int unlisted_w(app *a, const quick_tile *t, const quick_state *st)
 {
 	const int w = st->line && !st->line_private ? quick_word_w(st->line) : 0;
 
+	if (t->slides_w && w <= t->slides_w(a)) return 0;
 	return w > listed_w(a, t) ? w : 0;
 }
 
@@ -155,10 +182,11 @@ static void say_of(app *a, const quick_tile *t, const quick_state *st, quick_ite
 /* A tile as the layout takes it, measured in the language that is on */
 static void item_of(app *a, const quick_tile *t, const quick_state *st, quick_item *it)
 {
-	*it = (quick_item){ .id = t->id, .level = t->kind == QUICK_KIND_LEVEL, .song = t->kind == QUICK_KIND_SONG,
-		            .filler = t->filler };
+	*it = (quick_item){ .id = t->id, .level = t->kind == QUICK_KIND_LEVEL, .beside = t->beside,
+	                      .song = t->kind == QUICK_KIND_SONG };
 	quick_measure(name_of(a, t), &it->name_w, &it->two_w);
-	if (!it->song && !it->level) say_of(a, t, st, it);
+	if (it->level) it->say_w = listed_w(a, t);
+	else if (!it->song) say_of(a, t, st, it);
 }
 
 /* The tiles that are there now, in a new card's order, measured */
@@ -174,7 +202,7 @@ static int items_now(app *a, quick_where where, quick_item *items, unsigned *key
 		quick_state st;
 		quick_item *it;
 
-		if (!t || t->hidden_first || !t->has(a, where)) continue;
+		if (!t || t->hidden_first || !here(a, where, t)) continue;
 		state_of(a, where, t, &st);
 		it = &items[n++];
 		item_of(a, t, &st, it);
@@ -199,13 +227,33 @@ static void fill_snap(void)
 	V.was = -1;
 }
 
+/* The place of a tile; -1 for none */
+static int place_with(quick_id id)
+{
+	int i;
+
+	for (i = 0; i < V.plan.n; i++)
+		if (V.plan.at[i].id == id) return i;
+	return -1;
+}
+
+/* A song began or ended over the game: Volume's row is split with it, and
+ * whole again, there and then. Asks what the launcher holds, so each pass can */
+static bool split_changed(app *a, quick_where where)
+{
+	const quick_tile *t = quick_tiles[QUICK_GAMEVOL];
+
+	return t && here(a, where, t) != (place_with(QUICK_GAMEVOL) >= 0);
+}
+
 /* The places, made again when the tiles there are or their widths changed
  * (a part put in, a longer word): the cursor stays on its tile if that is
- * still there. False with no tile at all. */
+ * still there, and goes from Game Volume to Volume, whose row is whole
+ * again. False with no tile at all. */
 static bool plan_now(app *a, quick_where where)
 {
 	quick_item items[QUICK_TILES];
-	const quick_id on = g_planned && V.cur >= 0 && V.cur < V.plan.n ? V.plan.at[V.cur].id : QUICK_TILES;
+	quick_id on = g_planned && V.cur >= 0 && V.cur < V.plan.n ? V.plan.at[V.cur].id : QUICK_TILES;
 	unsigned key;
 	const int n = items_now(a, where, items, &key);
 	int i;
@@ -217,6 +265,7 @@ static bool plan_now(app *a, quick_where where)
 	V.a = a;
 	V.where = where;
 	V.cur = 0;
+	if (on == QUICK_GAMEVOL && place_with(on) < 0) on = QUICK_VOLUME;
 	for (i = 0; i < V.plan.n; i++) {
 		V.tile[i] = quick_tiles[V.plan.at[i].id];
 		V.name[i] = name_of(a, V.tile[i]);
@@ -627,6 +676,30 @@ static int place_of(const char *w)
 	return -1;
 }
 
+/* How many frames the sheet at rest is drawn in over eight seconds with the
+ * cursor where it is, by the loop's own rule: a line that slides, or another
+ * picture. `rest` of them come in the first second, before anything slides. */
+static void paced_say(void)
+{
+	const int was = shot_phase;
+	unsigned key = 0;
+	int ms, frames = 0, rest = 0;
+
+	for (ms = 0; ms < 8000; ms += 16) {
+		unsigned k;
+
+		shot_phase = ms;
+		k = quick_draw_picture(&V, 0);
+		if (ms && (k != key || quick_draw_slides(&V))) {
+			frames++;
+			rest += ms < 1000;
+		}
+		key = k;
+	}
+	shot_phase = was;
+	fprintf(stderr, "quick-pace: on %s frames=%d rest=%d\n", quick_id_word(V.plan.at[V.cur].id), frames, rest);
+}
+
 static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a), int down)
 {
 	unsigned now = anim_now();
@@ -651,6 +724,12 @@ static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a),
 		cursor_to(to, now);
 		now += (unsigned)(DS_MS_QUICK * g_made->way / 100);
 	}
+	if (g_made && g_made->on) {
+		if ((at = place_of(g_made->on)) < 0) return false;
+		V.cur = at;
+		fill_snap();
+		tween_snap(&V.turn, (float)V.plan.at[at].page);
+	}
 	states_now(a, where);
 	g_look = theme_index();
 	if (!quick_draw_open(&V, under ? under : sheet_under)) return false;
@@ -659,6 +738,7 @@ static bool shot_now(app *a, int page, quick_where where, void (*under)(app *a),
 	(void)quick_draw_ready(&V, 0, QUICK_MAKE_ALL);
 	quick_draw_frame(&V, now);
 	quick_draw_close();
+	if (g_made && g_made->paced) paced_say();
 	return true;
 }
 
@@ -679,15 +759,14 @@ bool quick_shot(app *a, int page, const quick_made *made)
 void quick_fit_report(app *a, bool red)
 {
 	static const char *const FORM[] = { "song", "wide", "small", "pill" };
-	/* The handheld's own tiles, as a new card has them and with the two
-	 * that only fill a row placed for sure; its tiles over a game; and
-	 * every tile of the build, for a part that is put in later. The first
-	 * and the last once more with a computer on the cable: USB Cable is
-	 * there, and File Transfer is away. */
-	static const struct { const char *name; quick_where where; bool own, fill, cable; } CARD[] = {
-		{ "own", QUICK_AT_HOME, true, false, false }, { "filled", QUICK_AT_HOME, true, true, false },
-		{ "game", QUICK_OVER_GAME, true, true, false }, { "build", QUICK_AT_HOME, false, true, false },
-		{ "cable", QUICK_AT_HOME, true, false, true }, { "cable-build", QUICK_AT_HOME, false, true, true },
+	/* The handheld's own tiles, as a new card has them, and with no Wi-Fi;
+	 * its tiles over a game; and every tile of the build, for a part that
+	 * is put in later. The first and the last once more with a computer on
+	 * the cable: USB Cable is there, and File Transfer is away. */
+	static const struct { const char *name; quick_where where; bool own, no_wifi, cable; } CARD[] = {
+		{ "own", QUICK_AT_HOME, true, false, false }, { "no-wifi", QUICK_AT_HOME, true, true, false },
+		{ "game", QUICK_OVER_GAME, true, false, false }, { "build", QUICK_AT_HOME, false, false, false },
+		{ "cable", QUICK_AT_HOME, true, false, true }, { "cable-build", QUICK_AT_HOME, false, false, true },
 	};
 	const lang was = i18n_lang();
 	int l, id, i, n, c;
@@ -707,10 +786,10 @@ void quick_fit_report(app *a, bool red)
 
 				if (!t || t->hidden_first || id == (int)(CARD[c].cable ? QUICK_TRANSFER : QUICK_CABLE)) continue;
 				if (CARD[c].own && id != (int)QUICK_CABLE && !t->has(a, CARD[c].where)) continue;
+				if (CARD[c].no_wifi && id == (int)QUICK_WIFI) continue;
 				state_of(a, QUICK_AT_HOME, t, &st);
 				item_of(a, t, &st, &items[n]);
 				loose[id] = items[n].song || items[n].level ? 0 : unlisted_w(a, t, &st);
-				if (CARD[c].fill) items[n].filler = false;
 				if (red && !items[n].song && !items[n].level) {
 					items[n].name_w += canvas_w;
 					items[n].two_w += canvas_w;
@@ -777,6 +856,7 @@ bool quick_open(app *a, quick_where where)
 	ram_idle_set(false);
 	V.dip_at = 0;
 	V.down = 0.0f;
+	mq_reset(MQ_QUICK);
 	/* The opening press is spent. The queue is read, not thrown away: POWER
 	 * or a quit that came meanwhile must still act. */
 	memset(&a->in, 0, sizeof a->in);
@@ -824,6 +904,7 @@ bool quick_open(app *a, quick_where where)
 					break;
 				}
 				g_fresh = true;
+				mq_reset(MQ_QUICK);
 				now = last = has_at = anim_now();
 			}
 			if (go == GO_UP) {
@@ -841,7 +922,7 @@ bool quick_open(app *a, quick_where where)
 			g_fresh = true;
 		}
 		/* a part put in or taken out, once a second: its tile comes or goes */
-		if (!up_at && now - has_at >= HAS_EVERY_MS) {
+		if (!up_at && (now - has_at >= HAS_EVERY_MS || split_changed(a, where))) {
 			has_at = now;
 			if (!plan_now(a, where)) { gone = true; break; }
 		}
@@ -872,7 +953,7 @@ bool quick_open(app *a, quick_where where)
 		 * (src/pace.h): a sheet left open costs what an open menu does */
 		moving = up_at || V.down < 1.0f || !ready || owed || levels_moving() || tween_moving(&V.turn, now) ||
 		         tween_moving(&V.fx, now) || tween_moving(&V.fy, now) || tween_moving(&V.fw, now) ||
-		         tween_moving(&V.fh, now);
+		         tween_moving(&V.fh, now) || quick_draw_slides(&V);
 		/* what the next pass makes is in no frame yet: one more follows it */
 		owed = !ready;
 		key = quick_draw_picture(&V, now);

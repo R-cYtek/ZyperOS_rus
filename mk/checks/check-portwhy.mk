@@ -3,7 +3,9 @@ CHECKS += check-portwhy
 #| system lacks, one too old or not for it, a PortMaster runtime, RetroArch or PortMaster not there, a
 #| program this system cannot run, a crash, and the kernel's own lines for no memory left and a card that
 #| could not be read, and a write that found no room (said of a full card alone); and nothing of a port that was played (a sign of the game running came after the
-#| line, or it ran longer than a start takes), that launch.sh ended itself, or whose log has only what
+#| line, or it ran longer than a start takes; a bare exit code needs a complete run with no graphics
+#| open, including after a Vulkan fallback; on Linux, tools/pkdrew.c with real inotify events on
+#| scratch files), that launch.sh ended itself, or whose log has only what
 #| ports that ran well say too: a missing file, control.txt without its funcs.txt, Mesa's lines,
 #| gptokeyb's, Syncthing ended for memory; then the question asked of each (src/portclosed.c), from
 #| launch.sh's record and a log as they are left: a runtime looked for on the card, a record cut off

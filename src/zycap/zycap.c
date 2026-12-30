@@ -9,7 +9,8 @@
  * with no reader it reads and wakes nothing.
  * The picture is the panel's own (panel.c), made by the GPU (gpu.c), so
  * nothing another program draws on a plane of its own is in it: the volume
- * bar, the recording's pill. The sound is the codec's ring (ear.h).
+ * bar, the recording's pill. The sound is the codec's ring (ear.h), and what a
+ * Bluetooth headset is sent on top of it (headset.h).
  *
  * --card is what a hidden screen is in the picture (card.h).
  * --show gives the picture whatever the screens say (serve_hidden), for a
@@ -18,18 +19,22 @@
  *
  * The picture has this thread and the sound its own, since a full GPU is
  * waited for longer than the codec's ring lasts. */
+#include "busy.h"
 #include "card.h"
+#include "headset.h"
 #include "pace.h"
 #include "serve.h"
 #include "share.h"
 #include "sign.h"
 #include "source.h"
+#include "spent.h"
 
 #include <pthread.h>
 #include <signal.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
@@ -54,6 +59,11 @@ static struct {
 	capcard     card;
 	sign_seen   sign;
 	bool        lived;                /* the newest picture may be seen live and not kept */
+	int64_t     since;                /* the first reader came */
+	uint32_t    read, given;          /* pictures of the panel since then */
+	int64_t     last;                 /* the one before began to be read, 0 for none */
+	spent       apart;                /* from one to the next */
+	busy        busy;
 } Z;
 
 static volatile sig_atomic_t g_stop;
@@ -80,6 +90,7 @@ static void *hear(void *unused)
 {
 	static ear e;
 	static int16_t got[2 * EAR_KEEP];
+	headset ears = { 0 };
 	ear_clock clock = { 0 };
 	ear_codec codec;
 	bool open = false, placed = false;
@@ -129,19 +140,24 @@ static void *hear(void *unused)
 			if (!placed) base = ear_clock_at(&clock, now, RATE) - at;
 			placed = true;
 			ear_clock_said(&clock, now, base + at, RATE);
+			headset_add(&ears, source_headset(), got, (unsigned)n, ear_clock_ns(&clock, base + from + n, RATE), now);
 			share_sound(&Z.mem, base + from, atomic_load(&Z.hidden) ? NULL : got, n);
 			missed = e.missed;
 		} else {
-			/* No codec: the clock goes on by itself */
+			/* No codec: the clock goes on by itself, and a headset with it */
 			const int64_t to = ear_clock_at(&clock, now, RATE);
 			const int64_t end = ((const cap_head *)(const void *)Z.mem.base)->sound_end;
+			const unsigned last = to - end > (int64_t)EAR_KEEP ? EAR_KEEP : to > end ? (unsigned)(to - end) : 0;
 
-			if (to > end) share_sound(&Z.mem, end, NULL, to - end);
+			memset(got, 0, (size_t)last * 4);
+			headset_add(&ears, source_headset(), got, last, now, now);
+			share_sound(&Z.mem, to - last, atomic_load(&Z.hidden) ? NULL : got, last);
 		}
 		share_tick(&Z.mem, ear_clock_at(&clock, now, RATE), now);
 		nap(SOURCE_TURN_MS * MS);
 	}
 	if (open) source_mute();
+	headset_close(&ears);
 	if (missed) fprintf(stderr, "zycap: %lld frame(s) of sound played before they were read\n", (long long)missed);
 	return NULL;
 }
@@ -220,6 +236,11 @@ static bool picture(int64_t now, int64_t *given)
 	source_sign(serve_shared(&Z.door));
 	if (hidden) px = source_is(half, &is) ? capcard_get(&Z.card, &is) : NULL;
 	else px = source_look(half, &is, &waited);
+	if (px && !hidden) {
+		if (Z.last) spent_add(&Z.apart, now - Z.last);
+		Z.last = now;
+		Z.read++;
+	} else Z.last = 0;
 	sign = sign_look(&Z.sign, source_signed(), now);
 	if (!px) {
 		if (hidden || !sign) share_unsigned(&Z.mem, at);
@@ -246,6 +267,7 @@ static bool picture(int64_t now, int64_t *given)
 			share_commit(&Z.mem, at);
 			*given = now;
 			Z.lived = lived;
+			if (!hidden) Z.given++;
 		}
 	}
 	if (!hidden) {
@@ -257,6 +279,20 @@ static bool picture(int64_t now, int64_t *given)
 		share_waited(&Z.mem, Z.pace.mid);
 	}
 	return true;
+}
+
+/* One line as the last reader goes. Pictures that stood still are read and not
+ * given, so a panel that changed seldom and one that is slow to read are told
+ * apart by the two numbers. */
+static void spent_say(void)
+{
+	const int64_t now = now_ns();
+	const double s = (double)(now - Z.since) / SECOND;
+	char cores[64];
+
+	fprintf(stderr, "zycap: %.1f s, %u pictures read and %u given (%.1f and %.1f a second), %.1f ms from one to the next, %.1f at most%s%s\n",
+	        s, Z.read, Z.given, Z.read / s, Z.given / s, spent_ms(&Z.apart), spent_most(&Z.apart),
+	        busy_say(&Z.busy, now, cores, sizeof cores), source_spent());
 }
 
 static void run(bool stay)
@@ -276,6 +312,7 @@ static void run(bool stay)
 			door_answer(0, CAP_WHOLE);
 			if (on) {
 				on = false;
+				spent_say();
 				listen_off();
 				source_close();
 				leave_a_card();
@@ -292,6 +329,11 @@ static void run(bool stay)
 			share_waited(&Z.mem, 0);
 			listen_on();
 			given = 0;
+			Z.since = now_ns();
+			Z.read = Z.given = 0;
+			Z.last = 0;
+			Z.apart = (spent){ 0 };
+			busy_start(&Z.busy, Z.since);
 			Z.sign = (sign_seen){ 0 };
 			fprintf(stderr, "zycap: %d pictures a second, %s\n", Z.pace.fps, source_name());
 			/* Before the welcome: what shows now is there with it, where
@@ -315,6 +357,7 @@ static void run(bool stay)
 			next += one;
 			if (next < now_ns()) next = now_ns() + one / 4;
 		}
+		busy_look(&Z.busy, now_ns());
 		now = now_ns();
 		if (h->frames != frames || now - noted >= NOTE_MS * MS) {
 			const int64_t end = __atomic_load_n(&h->sound_end, __ATOMIC_ACQUIRE);
@@ -326,6 +369,7 @@ static void run(bool stay)
 			if (what) serve_note(&Z.door, what, 0, 0);
 		}
 	}
+	if (on) spent_say();
 	serve_note(&Z.door, CAP_END, 0, 0);
 }
 

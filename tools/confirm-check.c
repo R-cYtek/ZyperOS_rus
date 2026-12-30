@@ -94,7 +94,7 @@ static const char *const B_NONE[] = {
 static const char *const WHY_CLOSE[] = { "why-retroarch", "why-memory", "why-portmaster", "why-files",
                                          "why-room" };
 static const char *const WHY_REPORT[] = { "why-library", "why-old-system", "why-old-port", "why-bad-library",
-                                          "why-bad-runtime", "why-program", "why-crash" };
+                                          "why-bad-runtime", "why-program", "why-crash", "why-error" };
 static const char *const WHY_NAMES[] = { "why-library", "why-old-system", "why-bad-library" };
 
 static bool listed(const char *const *list, size_t n, const char *name)

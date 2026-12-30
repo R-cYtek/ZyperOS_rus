@@ -396,13 +396,13 @@ static v3 texture(float u, float v)
 	return c;
 }
 
-typedef enum { F_NEAREST, F_SHIMMERLESS, F_CRT, F_CRT_CURVED, F_SCANLINES, F_LCD, F_LCD_UNLIT, F_COUNT } filt;
+typedef enum { F_NEAREST, F_SHIMMERLESS, F_CRT, F_CRT_CURVED, F_SCANLINES, F_LCD, F_LCD_UNLIT, F_GB_DMG, F_COUNT } filt;
 
 /* CRT Curved's curve, the game's at 1 and 0 (its corner at quad.y): larger
  * only for the Shader list's picture of it (curved_small) */
 static float g_warp = 1.0f, g_corner = 0.0f;
 static const char *NAME[F_COUNT] = { "nearest", "shimmerless", "crt", "crt-curved", "scanlines", "lcd",
-                                     "lcd-unlit" };
+                                     "lcd-unlit", "gb-dmg" };
 /* LCD No Backlight's backing, the colour white becomes, and its shadow
  * (UNLIT_BACKING) */
 static const v3 BACKING = { 0.78f, 0.80f, 0.71f };
@@ -430,9 +430,11 @@ static v3 shade(filt f, int dx, int dy, v2 scale, float strength)
 		}
 		return texture(t[0] / (float)g_sw, t[1] / (float)g_sh);
 	}
-	if (f == F_SCANLINES || f == F_LCD || f == F_LCD_UNLIT) {
+	const bool dmg = f == F_GB_DMG;
+	if (f == F_SCANLINES || f == F_LCD || f == F_LCD_UNLIT || dmg) {
 		const bool grid = f != F_SCANLINES;
-		const float ratio[2] = { grid ? 0.3f : 0.0f, 0.3f }, opacity[2] = { grid ? 0.3f : 0.0f, 0.3f };
+		const float gap = dmg ? 0.23f : 0.3f, dark = dmg ? 0.22f : 0.3f;
+		const float ratio[2] = { grid ? gap : 0.0f, gap }, opacity[2] = { grid ? dark : 0.0f, dark };
 		float t[2], fv[2], p[2] = { px.x, px.y }, s[2] = { scale.x, scale.y }, iv[2] = { inv.x, inv.y };
 		v3 c;
 
@@ -451,12 +453,13 @@ static v3 shade(filt f, int dx, int dy, v2 scale, float strength)
 			t[k] = t_br - 0.5f + w;
 		}
 		c = texture(t[0] / (float)g_sw, t[1] / (float)g_sh);
-		if (f == F_LCD_UNLIT) {
+		if (f == F_LCD_UNLIT || dmg) {
 			/* UNLIT_LIGHT: toward the backing by the luma squared, the
 			 * backing in the shadow of the texels SHADOW up and left. v_src
 			 * - u_origin is px * inv here, the quad's own texels. */
 			const float l = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f, k = strength * l * l;
-			float q[2] = { px.x * inv.x - SHADOW - 0.5f, px.y * inv.y - SHADOW - 0.5f };
+			const float offset = dmg ? 0.28f : SHADOW;
+			float q[2] = { px.x * inv.x - offset - 0.5f, px.y * inv.y - offset - 0.5f };
 
 			for (int j = 0; j < 2; j++) {
 				const float qp = floorf(q[j]);
@@ -465,9 +468,17 @@ static v3 shade(filt f, int dx, int dy, v2 scale, float strength)
 			}
 			const v3 sh = texture(q[0] / (float)g_sw, q[1] / (float)g_sh);
 			const float d = 1.0f - (sh.r * 0.299f + sh.g * 0.587f + sh.b * 0.114f);
-			const float b = 1.0f - strength * SHADE * d;
+			if (dmg) {
+				const float b = 1.0f - 0.22f * d;
 
-			c = (v3){ mixf(c.r, BACKING.r * b, k), mixf(c.g, BACKING.g * b, k), mixf(c.b, BACKING.b * b, k) };
+				c = (v3){ mixf(c.r, mixf(0.075f, 0.76f * b, l), strength),
+				          mixf(c.g, mixf(0.155f, 0.81f * b, l), strength),
+				          mixf(c.b, mixf(0.105f, 0.48f * b, l), strength) };
+			} else {
+				const float b = 1.0f - strength * SHADE * d;
+
+				c = (v3){ mixf(c.r, BACKING.r * b, k), mixf(c.g, BACKING.g * b, k), mixf(c.b, BACKING.b * b, k) };
+			}
 		}
 		return (v3){ fv[0] * fv[1] * c.r, fv[0] * fv[1] * c.g, fv[0] * fv[1] * c.b };
 	}
@@ -818,7 +829,7 @@ int main(int argc, char **argv)
 		mkdir(dir, 0755);
 		for (int f = 0; f < F_COUNT; f++) {
 			if (f >= F_CRT && !DEV[d].gpu) continue;
-			if (f == F_LCD_UNLIT) continue;
+			if (f == F_LCD_UNLIT || f == F_GB_DMG) continue;
 			/* The small screen's inside (src/ds/preview.c: the 304 x 228
 			 * units of the screen less DS_FRAME, 3, each side), at the
 			 * panel's pixels: what a CRT Curved picture is made to */
@@ -836,9 +847,10 @@ int main(int argc, char **argv)
 			const v2 hs = { (float)DEV[d].ph / HH, (float)DEV[d].ph / HH };
 
 			draw_handheld();
-			bad |= save(argv[1], DEV[d].id, F_LCD_UNLIT, 100, hs, DEV[d].cw, DEV[d].ch, 0, 0);
-			for (int s = 10; s < 100; s += 10)
+			for (int s = 10; s <= 100; s += 10) {
 				bad |= save(argv[1], DEV[d].id, F_LCD_UNLIT, s, hs, DEV[d].cw, DEV[d].ch, 0, 0);
+				bad |= save(argv[1], DEV[d].id, F_GB_DMG, s, hs, DEV[d].cw, DEV[d].ch, 0, 0);
+			}
 			draw_scene();
 		}
 	}

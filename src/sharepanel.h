@@ -3,7 +3,7 @@
 #define ZYPEROS_SHAREPANEL_H
 
 /* Share Screen's pages (DESIGN.md 11.96), drawn: the code a phone scans, with
- * the address and the PIN beside it (src/codepage.h); the list of places the
+ * the address and the PIN beside it (codepage_draw, src/codepage.h); the list of places the
  * handheld can be shown in, a phone or a computer first and then each TV
  * found; and a TV's own page, the handheld and the TV with a line between
  * them and three rows under it. Pages as src/ds/page.h has them, Zyper beside
@@ -40,11 +40,11 @@ typedef struct {
 	const char *note, *more;     /* under the list or the art, and in the list a second line; NULL for none */
 	/* A place's name and the line under it, the first a phone or a computer
 	 * and the rest TVs; or a TV's page's rows, a name and a value; or the
-	 * code's page's one: the code's text (NULL while there is none) and the
-	 * address, and a second, the PIN's word (or why there is none) and the PIN */
+	 * code's page's two: the code's text ("" while there is none) and the
+	 * address, and the PIN's word (or why there is none) and the PIN */
 	menu_row rows[SHAREPANEL_ROWS];
 	int n, sel;
-	key_hint keys[2];
+	key_hint keys[3];
 	int nkeys;
 	unsigned every;              /* the held repeat the cursor moves on (in_held_every) */
 } sharepanel;

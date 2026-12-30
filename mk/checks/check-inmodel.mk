@@ -4,7 +4,7 @@ CHECKS += check-inmodel
 #| `src/inengine.h`, `src/device/<id>_input.h`): the logical buttons' one table, each profile's
 #| table whole (every code once, every printed button sent and every sent one printed), every
 #| code's hand and press (MENU and the Pixel 2's L2 and R2 as they are let go), MENU's chords on
-#| every key and moved, MENU+VOL, L2+R2, both hotkeys capture screens catching every key, both
+#| every key and moved, and its button just before MENU or said before it in one poll, MENU+VOL, L2+R2, both hotkeys capture screens catching every key, both
 #| sticks still at rest and each push its own button, a hand on a stick for Auto Off
 #| (`ie_sticks_pushed`) past its dead middle, read as buttons or as it is, and none at rest or let
 #| go, and every tutorial lesson with every code,

@@ -1442,6 +1442,12 @@ static bool share_allowed(const char *page_path, long long size, bool put)
 	return false;
 }
 
+/* Whether this end stopped it, said with each file it refuses then */
+static bool share_over(void)
+{
+	return R.stage == SR_DONE && R.stopped;
+}
+
 /* Over, stopped from this end: the sender's next request is answered so
  * ("over"), and nothing more of the share is accepted */
 static void recv_stopped(void)
@@ -1664,6 +1670,7 @@ static void recv_datagrams(unsigned now)
 			hs.route = share_route;
 			hs.allowed = share_allowed;
 			hs.placed = share_placed;
+			hs.over = share_over;
 			hare_set_share(&hs);
 			if (!hare_start(R.cfg.roms, R.cfg.card, R.cfg.shared, R.cfg.web)) {
 				say("the share's server did not start");
@@ -1942,6 +1949,13 @@ static bool answered(int s)
 	return poll(&p, 1, 0) > 0;
 }
 
+/* The other one stopped the share itself */
+static void heard_over(void)
+{
+	if (!S.over) say("the other one stopped the share");
+	S.over = true;
+}
+
 /* One request: its status, -1 when the other one was not reached or the
  * connection broke. A body from memory, or `len` bytes of `fd` from `off`
  * (each chunk counted into S.v.done for the screen); the reply's body into
@@ -2020,6 +2034,7 @@ static int http(const char *method, const char *path, const void *body, size_t b
 		if (!e || sscanf(reply, "HTTP/1.%*d %3d", &status) != 1 || status < 100) { status = -1; goto out; }
 		*e = '\0';              /* the headers, by themselves */
 		e += 4;
+		if (strstr(reply, "\r\n" HARE_SHARE_OVER)) heard_over();
 		if (out && outn) {
 			c = strstr(reply, LEN);
 			if (c) c += sizeof LEN - 1;
@@ -2226,17 +2241,16 @@ static int kept(const sfile *f, const char *q, long long *have)
 }
 
 /* Whether the other one stopped the share itself (its Cancel Now, its Stop
- * After This Game): its answer is "over". Asked when a file's request got no
- * answer or was refused, so a share it ended is not taken for a network
- * that went. */
+ * After This Game): the refusal of a file said so, or its answer is "over".
+ * Asked when a file's request got no answer or was refused with no word of it,
+ * so a share it ended is not taken for a network that went. Never asked after
+ * a refusal that said it: the server can be gone by then, and the send would
+ * end as failed. */
 static bool other_over(void)
 {
 	char out[64];
 
-	if (!S.over && http("GET", "/share/answer", NULL, 0, -1, 0, 0, out, sizeof out) == 200 && !strncmp(out, "over", 4)) {
-		S.over = true;
-		say("the other one stopped the share");
-	}
+	if (!S.over && http("GET", "/share/answer", NULL, 0, -1, 0, 0, out, sizeof out) == 200 && !strncmp(out, "over", 4)) heard_over();
 	return S.over;
 }
 

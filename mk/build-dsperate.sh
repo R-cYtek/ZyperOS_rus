@@ -16,7 +16,7 @@
 # (dsperate_frameskip, auto by default) is the change our first patch made,
 # folded in upstream; it leaves out exactly the frames ours did for Diatom's
 # frameskip=late and frameskip=steady (a frame-for-frame check, 2026-11-16).
-# Plus ten patches of ours (below).
+# Plus eleven patches of ours (below).
 #
 # PGO: DSperate commits a GCC profile with each release, made with GCC 13.3 on
 # Ubuntu 24.04 (its CI), and the wrapper's build.sh applies it. A profile only
@@ -179,6 +179,24 @@
 # runtime.cpp, so their functions lose their profile (the build log counts
 # them). The state, clock and unload checks below run on the built core.
 #
+# The eleventh, mk/patches/dsperate-lr-band-pool.patch: the two threads that
+# draw the 3D are made as a game loads. DSperate makes them at the first frame
+# with 3D, and by then the second patch has tied the emulation thread to a
+# core of its own: a thread starts on the cores of the one that makes it, so
+# they had only that core to start on, at normal priority behind a real-time
+# thread, and moved to their own once it slept. Where a game writes to engine
+# A's video memory while a picture is drawn it does not sleep: it waits for
+# engine A's worker, that one for the 3D, and the 3D's threads for the core.
+# Loading a state is where nothing else lets it sleep, since Diatom draws the
+# first pictures without a pause. Linux 5.10 and later end such a wait after
+# 0.95 s (a real-time thread's share of a core): a resume of Mario Kart DS on
+# my R36S stood still for a second (2026-12-12). By its source the Brick's
+# Linux 4.9 lends the core the share of the others, and nothing ends it
+# (Board #543). The patch adds patches/0006-bands-at-load.patch to the
+# wrapper's folder of DSperate fixes and one call in libretro.cpp. No delay is
+# added and no picture changes. mk/dsperate-bands-check.sh holds the built
+# core to it.
+#
 # The result is checked before it is installed: no unversioned undefined
 # symbol (it would not dlopen), and nothing newer than plastron's glibc 2.42
 # and libstdc++ 6.0.34 (GLIBCXX_3.4.34). It needs GLIBC_2.38 and GLIBCXX_3.4.30
@@ -196,6 +214,7 @@
 # refuses a state of another BIOS just where the launcher says it will.
 # And mk/dsperate-zipcache-check.sh: the cap on its unpacked zips. And
 # mk/dsperate-unload-check.sh: what a game leaves once unloaded. And
+# mk/dsperate-bands-check.sh: when the 3D's threads are made. And
 # mk/dsperate-mic-check.sh: the DS's microphone. The wrapper takes samples
 # through libretro's microphone (RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE),
 # opened the first time a game reads it, and Diatom's (diatom/src/mic.c) is
@@ -214,7 +233,7 @@ SRC=${SRC:-/tmp/zyperos-dsperate-lr}
 REPO=${DSPERATE_LR:-https://github.com/thwonp/dsperate-lr.git}
 LR=27b9d76fb4c900d29f9629806f316527b5da90c2   # the wrapper's newest, which pins DSperate v3.3.0
 DS=ecb27c96a80dd2c4bf31a0316f9eef9354d73e04   # DSperate v3.4.1, in place of that pin
-SHA=9c6634d88236e10dd07cd868c8ca39c82bee8dd95f633ef976e6dc916ab344d2
+SHA=39574e36d2ebf30d998bf238b59ae272ff55e592185090f9635d498f844c0136
 IMAGE=dsperate-lr-cross
 PLAT=linux/amd64
 
@@ -239,6 +258,7 @@ git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-bands.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-zip-cache.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-unload-jit.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-hot-cold.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/dsperate-lr-band-pool.patch"
 docker image inspect $IMAGE >/dev/null 2>&1 ||
 	docker build --platform $PLAT -q -t $IMAGE "$SRC" >/dev/null
 
@@ -267,6 +287,8 @@ sh "$ROOT/mk/dsperate-bios-check.sh" "$SO"
 sh "$ROOT/mk/dsperate-zipcache-check.sh" "$SO"
 # Nothing of a game left in the loaded core after it (the ninth)
 sh "$ROOT/mk/dsperate-unload-check.sh" "$SO"
+# The 3D's threads made as the game loads (the eleventh)
+sh "$ROOT/mk/dsperate-bands-check.sh" "$SO"
 # The microphone a game hears, Diatom's (the Microphone hotkey)
 sh "$ROOT/mk/dsperate-mic-check.sh" "$SO"
 GOT=$(shasum -a 256 "$SO" | cut -d' ' -f1)
@@ -278,7 +300,7 @@ if [ "$GOT" != "$SHA" ]; then
 fi
 mkdir -p "$ROOT/vendor/cores"
 cp "$SO" "$ROOT/vendor/cores/"
-echo "  built  dsperate (dsperate-lr ${LR%${LR#???????}}, DSperate v3.4.1) + PGO + thread layout + language + clock + extended BG runs + direct frames + two 3D bands + zip cache cap + JIT dropped at unload + hot and cold code apart, untuned ARMv8.0"
+echo "  built  dsperate (dsperate-lr ${LR%${LR#???????}}, DSperate v3.4.1) + PGO + thread layout + language + clock + extended BG runs + direct frames + two 3D bands + zip cache cap + JIT dropped at unload + hot and cold code apart + 3D threads made at load, untuned ARMv8.0"
 echo "  sha256 $GOT"
 # Which patches are in it, for mk/payload.sh to hold it to: the 1.0.1 images
 # shipped a core built before the language patch (mk/core-stamp.sh)

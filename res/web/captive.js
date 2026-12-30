@@ -9,14 +9,24 @@
  * both work and nothing is said. The real browser does both once the phone
  * agrees to stay on a network without internet, and this says how.
  *
- * Served only on the hotspot (src/hare.c, hare_set_captive); everywhere else
- * this file is answered empty. Nothing here touches the page's own script. */
+ * Share Screen's page (res/web/watch) has it too, with data-watch on its tag:
+ * the way to the real browser alone, as it saves and sends no file. The sheet
+ * is at a number there; what to type is the handheld's name, which its port 80
+ * gives after the ? while the name answers (src/sharefront.c).
+ *
+ * Served only on the hotspot (src/hare.c, hare_set_captive; src/zystream/main.c
+ * for the share's page); everywhere else this file is answered empty. Nothing
+ * here touches the page's own script. A page that fills the window leaves
+ * --note, the note's height rounded up, at its top. */
 (function () {
 	"use strict";
 	var ua = navigator.userAgent || "";
 	var iphone = /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);
 	var android = /Android/.test(ua) && /; wv\)/.test(ua);
 	var host = location.host || "10.42.1.1";
+	var watch = !!document.currentScript && document.currentScript.hasAttribute("data-watch");
+	/* Only a name of the handheld's: the note must not send anybody elsewhere */
+	if (watch && /^\?zyperos(-\d{1,2})?\.local$/.test(location.search)) host = location.search.slice(1);
 	var text;
 
 	/* The words, in the handheld's language: /i18n.js comes before this
@@ -54,9 +64,12 @@
 		p.appendChild(document.createTextNode(text[1]));
 		p.appendChild(at);
 		p.appendChild(document.createTextNode(text[2] || ""));
-		note.appendChild(b);
+		if (!watch) note.appendChild(b);
 		note.appendChild(p);
 		document.body.insertBefore(note, document.body.firstChild);
+		function room() { document.documentElement.style.setProperty("--note", Math.ceil(note.getBoundingClientRect().height) + "px"); }
+		room();
+		if (window.ResizeObserver) new ResizeObserver(room).observe(note);
 	}
 
 	if (document.body) show();

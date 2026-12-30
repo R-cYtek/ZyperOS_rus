@@ -45,6 +45,9 @@
  * the screen's foot (port_out_write, plastron's splash/src/portout.h) */
 #define PORT_LOADING_OUT "/tmp/zyperos_loading_out"
 
+/* The shelf the launcher comes back on, for launch.sh (port_back_screen) */
+#define PORT_BACK "/tmp/zyperos_back.raw"
+
 /* Which line the next draw writes: the start's, or the one after a minute */
 bool g_port_loading_later;
 /* The last draw's output box and the line its capitals are centered on, in
@@ -955,6 +958,22 @@ void port_loading_none(void)
 	unlink(PORT_LOADING);
 	unlink(PORT_LOADING_LATER);
 	unlink(PORT_LOADING_OUT);
+}
+
+void port_back_screen(app *a, bool shelf)
+{
+	const screen_id was = a->screen;
+	SDL_Point still;
+
+	unlink(PORT_BACK);
+	if (!plat_still_size(&still)) return;
+	/* Drawn anew and never shown: the last frame may have a menu, the volume
+	 * bar or a pop-up on it, which the next launcher does not come back with */
+	if (shelf && a->view[a->sys_cursor].list.count > 0) a->screen = SCREEN_GAMES;
+	plat_draw_to_screen();
+	draw_shelf(a);
+	a->screen = was;
+	if (!plat_save_back(PORT_BACK)) unlink(PORT_BACK);
 }
 
 /* The still for the game under the cursor, written for splash, and the same

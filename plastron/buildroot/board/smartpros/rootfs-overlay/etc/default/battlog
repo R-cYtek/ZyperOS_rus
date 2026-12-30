@@ -1,0 +1,27 @@
+# plastron's battery log (package/zyperos/zyperos-battlog) on the TrimUI
+# Smart Pro S, in place of the Brick's (board/brick's, whose overlay goes down
+# first). Sourced by the script.
+#
+# The log beside the crash reports, in the device's logs folder that
+# Download logs packs (crashlog's own settings name it, CRASH_DIR)
+. /etc/default/crashlog
+LOG=$CRASH_DIR/battery.log
+# Written only while the card's games partition is mounted there (datapart)
+CARD=/mnt/SDCARD
+CAPACITY=/sys/class/power_supply/axp2202-battery/capacity
+VOLTAGE=/sys/class/power_supply/axp2202-battery/voltage_now
+STATUS=/sys/class/power_supply/axp2202-battery/status
+CABLE=/sys/class/power_supply/axp2202-usb/online
+# No registers: this kernel has no /sys/class/axp/axp_reg (each read "-" in
+# 1.1.3-rc.1's logs). What the drivers' own files give instead, for a
+# handheld that gets hot on its charger (Board 476):
+#   temp   the battery, tenths of a degree     chip  the AXP2202, the same
+#   cpub, cpul, gpu  the processor's zones, thousandths of a degree
+#   fan    the fan's step: 0 off, 11 to 21 (board/smartpros/dts)
+#   ma     the current into the battery, mA, as measured
+#   vbus   the charger's voltage, mV           limit  its current limit, mA
+EXTRA="temp=/sys/class/power_supply/axp2202-battery/temp chip=/sys/class/power_supply/axp2202-usb/temp cpub=zone:cpub_thermal_zone cpul=zone:cpul_thermal_zone gpu=zone:gpu_thermal_zone fan=cooler:pwm-fan ma=/sys/class/power_supply/axp2202-battery/constant_charge_current vbus=/sys/class/power_supply/axp2202-usb/voltage_now limit=/sys/class/power_supply/axp2202-usb/input_current_limit"
+# And a line every ten minutes while the cable is in, 144 a day, so the log is
+# kept longer than the script's 600 lines: ten days on a charger
+CHARGE_EVERY=600
+KEEP_LINES=1500

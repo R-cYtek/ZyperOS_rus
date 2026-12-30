@@ -75,6 +75,25 @@ int main(void)
 	CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=1 computer=0 role=device auto=0 paused=0 fed=handhelds\n", &p) &&
 	      p.fed == USBPOWER_FED_UNTOLD, "a longer word read as handheld (fed %d)", p.fed);
 
+	/* there= (usbrole's uc_word): what the lines of a host port say */
+	{
+		static const struct { const char *word; int there; } W[] = {
+			{ " there=-", USBPOWER_THERE_UNTOLD }, { " there=nothing", USBPOWER_THERE_NOTHING },
+			{ " there=computer", USBPOWER_THERE_COMPUTER }, { " there=charger", USBPOWER_THERE_CHARGER },
+			{ " there=computers", USBPOWER_THERE_UNTOLD }, { "", USBPOWER_THERE_UNTOLD },
+		};
+		char line[160];
+
+		for (int i = 0; i < (int)(sizeof W / sizeof W[0]); i++) {
+			snprintf(line, sizeof line, "plug=0 ask=0 pin=0 vbus=0 computer=0 role=host auto=0 paused=0 fed=-%s\n",
+			         W[i].word);
+			CHECK(usbpower_parse(line, &p) && p.host && p.there == W[i].there, "'%s' read as %d", W[i].word, p.there);
+			CHECK(p.contact == -1, "a usbrole from before contact= gives number %d", p.contact);
+		}
+		CHECK(usbpower_parse("plug=0 ask=0 pin=0 vbus=0 computer=0 role=host auto=0 paused=0 fed=- there=computer contact=7\n", &p) &&
+		      p.there == USBPOWER_THERE_COMPUTER && p.contact == 7, "contact=7 read as %d", p.contact);
+	}
+
 	/* Once per plug, after 2 s of being askable; a plug that stops being
 	 * askable starts again; a new plug is asked about again */
 	usbpower_parse("plug=4 ask=1 pin=1 vbus=0 computer=0 role=device auto=0", &p);

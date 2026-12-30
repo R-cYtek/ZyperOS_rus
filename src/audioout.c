@@ -42,11 +42,6 @@ const char *aout_port_headset(const aout_state *s, bool mp4_stays)
 	return !mp4_stays && aout_resolve(s) == AOUT_BT ? s->bt_sink : "";
 }
 
-bool aout_device_mixed(const char *dev)
-{
-	return !dev || !dev[0] || !strcmp(dev, "default") || !strcmp(dev, AOUT_USB_DEVICE);
-}
-
 const char *aout_policy_name(aout_policy p)
 {
 	return p == AOUT_SPEAKER ? "Speaker" : "Auto";

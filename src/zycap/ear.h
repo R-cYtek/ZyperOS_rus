@@ -59,6 +59,8 @@ typedef struct {
 
 /* The place at `ns`; what the codec said it was at `ns` */
 int64_t ear_clock_at(const ear_clock *c, int64_t ns, unsigned rate);
+/* And when it is at `at` */
+int64_t ear_clock_ns(const ear_clock *c, int64_t at, unsigned rate);
 void    ear_clock_said(ear_clock *c, int64_t ns, int64_t at, unsigned rate);
 
 #endif

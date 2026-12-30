@@ -6,8 +6,12 @@
  *
  * A dmix client holds the codec's own file, which is what is read; and as a
  * client that plays, it keeps the codec going while nobody else does, so the
- * clock never stops. It changes nothing in what is heard. */
+ * clock never stops. It changes nothing in what is heard.
+ *
+ * A Bluetooth headset is on no mix of the system's: its sound is headset.h's. */
+#include "headset.h"
 #include "source.h"
+#include "../speakerhold.h"
 #include "tap.h"
 #include "tapmix.h"
 
@@ -39,6 +43,7 @@ static struct {
 	tap_level   level;
 	int         turns;
 } T;
+static int g_hold = -1;               /* the speaker's tuning off while the codec is read */
 
 static bool usb_in(void) { return access(USB_IS, F_OK) == 0; }
 
@@ -123,6 +128,8 @@ void source_feed(void)
 	}
 }
 
+const char *source_headset(void) { return HEADSET_PATH; }
+
 bool source_moved(void) { return T.pcm && T.usb != usb_in(); }
 
 void source_mute(void)
@@ -131,6 +138,8 @@ void source_mute(void)
 	if (T.pcm) snd_pcm_close(T.pcm);
 	if (T.ctl) snd_ctl_close(T.ctl);
 	memset(&T, 0, sizeof T);
+	if (g_hold >= 0) close(g_hold);
+	g_hold = -1;
 }
 
 bool source_sound(ear_codec *c, unsigned *rate)
@@ -150,6 +159,8 @@ bool source_sound(ear_codec *c, unsigned *rate)
 		no += usb;
 		return false;
 	}
+	/* What the DAC plays has no tuning in it */
+	if (!usb) g_hold = speakerhold_take();
 	snd_pcm_hw_params_alloca(&hw);
 	snd_pcm_hw_params_any(T.pcm, hw);
 	if ((r = snd_pcm_hw_params_set_access(T.pcm, hw, SND_PCM_ACCESS_RW_INTERLEAVED)) < 0 ||

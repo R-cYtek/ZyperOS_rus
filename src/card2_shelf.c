@@ -98,6 +98,8 @@ static int job_run(void *unused)
 	char path[CFG_STR * 2];
 
 	(void)unused;
+	/* Another card may be in, with folders of the same names */
+	es_forget_root(g_job.root);
 	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
 	if (s && cfg_load_systems(path, s)) {
 		if (g_job.why == J_FIRST) {
@@ -791,10 +793,9 @@ static void step(app *a, bool ask_now)
 	/* The card read, checked or repaired by cardslot while cardslot is
 	 * there to finish it (card2_working), or its games listed on our own
 	 * thread: Auto Off waits (src/taskhold.h). Said from here, the loop
-	 * that follows the card's state, and not asked from every screen: the
-	 * state is followed only here and on Storage, so asked over a menu it
-	 * can be one read before the menu opened, and would hold that menu on
-	 * for ever */
+	 * that takes the listing, and not asked from every screen: over a menu a
+	 * listing that has been read still waits for this loop, and would hold
+	 * that menu on for ever */
 	if (g_job.on || card2_working(card2_now())) task_note(TASK_CARD2, plat_now_ms());
 }
 
@@ -835,12 +836,19 @@ static void pictures_again(app *a)
 
 bool card2_shelf_busy(void)
 {
-	const card2_state *st = card2_now();
+	const card2_state *st;
 	bool busy;
 
 	if (!offered()) return false;
-	busy = g_posed_busy || g_job.on || st->state == CARD2_READING || st->state == CARD2_CHECKING ||
-	       st->state == CARD2_REPAIRING;
+	/* Asked for every top bar drawn, so on every page that has one, once a
+	 * second at the least (src/pace.h): the state is followed here too, or a
+	 * page opened while the card was checked would show it so until the
+	 * shelf's loop came back. The same goes for a listing that has been read
+	 * and waits for that loop to take it (job_take): the card is at rest. */
+	card2_follow();
+	st = card2_now();
+	busy = g_posed_busy || (g_job.on && !SDL_AtomicGet(&g_job.done)) || st->state == CARD2_READING ||
+	       st->state == CARD2_CHECKING || st->state == CARD2_REPAIRING;
 	if (!busy) g_busy_since = 0;
 	else if (!g_busy_since) g_busy_since = plat_now_ms() | 1;
 	return busy;

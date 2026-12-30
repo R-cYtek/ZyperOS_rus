@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* What the launcher says of the system as it hands an app over: the look
- * that is on, the language, the clock's form, the system's sounds, the
+ * that is on, the language, the clock's form and zone, the system's sounds, the
  * motor's level, the battery icon, and which handheld this is. The SDK's
  * library reads each from the app's environment (sdk/README.md, "What an
  * app is given when it starts"), and the app's environment is made by
@@ -44,6 +44,7 @@ typedef struct {
 	const char *voice;         /* UI Sounds' voice, as the settings keep it; NULL for Off */
 	int         sound_level;   /* 0 to 100 */
 	bool        clock24;
+	const char *zone;          /* MENU > Clock's zone, as the database names it: "America/Sao_Paulo" */
 	int         rumble_pct;    /* MENU > Sound > Rumble, 0 to 100 */
 	const char *battery_icon;  /* as the settings keep it */
 	const char *card2;         /* the second card's serial, in and its games used; NULL for none */

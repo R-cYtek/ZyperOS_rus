@@ -1,0 +1,9 @@
+#!/bin/sh
+# The battery's log on the RG35XX SP (package/zyperos's battlog, its settings
+# in /etc/default/battlog), in the background. Here and not in the inittab,
+# which is the Pixel 2's and the R36S's too (board/zyperos). The power-off's
+# line is zyperos.init's
+case ${1:-} in
+start) /usr/lib/zyperos/battlog start ;;
+esac
+exit 0

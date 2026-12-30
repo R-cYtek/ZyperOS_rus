@@ -113,7 +113,9 @@ class Beside(threading.Thread):
     launcher's request is there and "host" once it is gone; and the
     computer, which configures the link the launcher binds (the gadget
     controller's state) while `computer` is set, and leaves it "not
-    attached" otherwise or unbound. Its network comes up with `network`.
+    attached" otherwise or unbound; `at_rest` is what usbrole reads off
+    the lines while the port is a host (there=), `plug` its number for the
+    computer (contact=). Its network comes up with `network`.
     It answers the files each 20 ms, as the kernel and usbrole answer them
     at once; the walk waits for what the launcher does with it."""
 
@@ -121,6 +123,9 @@ class Beside(threading.Thread):
         super().__init__(daemon=True)
         self.root = root
         self.computer = False
+        self.at_rest = 'nothing'
+        self.plug = 0
+        self.counted = False
         self.network = False
         self.done = False
 
@@ -133,6 +138,16 @@ class Beside(threading.Thread):
                 want = 'device' if held else 'host'
                 if role.read_text().strip() != want:
                     role.write_text(want + '\n')
+                if self.at_rest == 'computer' and not self.counted:
+                    self.plug += 1
+                self.counted = self.at_rest == 'computer'
+                line = (f'plug=0 ask=0 pin=0 vbus=0 computer=0 role={want} auto=0 paused=0 fed=- '
+                        f"there={'-' if held else self.at_rest} contact={self.plug}\n")
+                told = self.root / 'usbrole/state'
+                if not told.exists() or told.read_text() != line:
+                    beside = told.with_name('state.new')
+                    beside.write_text(line)
+                    beside.rename(told)
                 bound = (self.root / 'gadget/UDC').read_text().strip() == 'fake.udc'
                 st = 'configured' if bound and held and self.computer else 'not attached'
                 if state.read_text().strip() != st:
@@ -366,7 +381,36 @@ def r36s_walk(binary, tmp, base, device='r36s', label='the R36S'):
     try:
         w = s.walk
         check(w.up() and dw.until(lambda: shelf(w)) and not s.said(r'usb: told of a computer'),
-              f'{name}: the shelf, nothing asked at the plug (the port a host, no computer seen)')
+              f'{name}: the shelf, nothing told of with an empty port')
+        m = s.mark()
+        by.at_rest = 'charger'
+        time.sleep(1.5)
+        check(not dw.cable_told(w, m), f'{name}: a wall charger: nothing told of')
+        by.at_rest = 'nothing'
+        time.sleep(0.6)
+        by.at_rest = 'computer'
+        check(dw.until(lambda: dw.cable_told(w, m)) and dw.until(lambda: dw.TOLD in w.drawn()),
+              f'{name}: a computer on the port at rest: the toast, as on every handheld')
+        check(not request.exists() and not (s.root / 'gadget/UDC').read_text().strip(),
+              f'{name}: only told of: the port not held, a host still, no link bound')
+        # Its list from the resting port: the port held, and Web Portal, which
+        # was chosen there, not asked for again once the computer has the link
+        m = s.mark()
+        by.computer = True
+        check(dw.cable_choose(w, 'Web Portal') and dw.until(lambda: s.said(r'xfer: opened in', m)) and
+              dw.until(request.exists) and dw.until(bound),
+              f'{name}: SELECT, USB Cable, Web Portal: File Transfer over the cable, the port held for it')
+        by.network = True
+        check(dw.until(lambda: w.at(HEADING, 'the way in')) and not asked(s, m),
+              f'{name}: the computer has the link: the way in, Web Portal not asked for again')
+        w.press('b')
+        check(dw.until(lambda: s.said(r'xfer: closed', m)) and dw.until(lambda: not request.exists()) and
+              dw.until(lambda: shelf(w)), f'{name}: B: closed, the port let go, the shelf')
+        time.sleep(1.5)
+        check(s.said(r'usb: the port let go', m) and not s.said(r'usb: told of a computer', m),
+              f'{name}: the same computer, still on the cable, is not told of again')
+        by.computer = by.network = False
+        by.at_rest = 'nothing'
         m = s.mark()
         check(opened(m), f'{name}: MENU > Connections > {HEADING}, A: File Transfer opens, MENU\'s row asks nothing')
         check(dw.until(lambda: s.said(r'usb: the port held for a computer: a device in \d+ ms', m)) and

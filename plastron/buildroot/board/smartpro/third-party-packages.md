@@ -45,6 +45,7 @@ the boot loader and the closed parts.
 | gl32 (32-bit) | from its repository | GPL-3.0 | ZyperOS, https://github.com/tarikbc/ZyperOS |
 | glibc | 2.42-67-g4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc | GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library) | https://sourceware.org/git/glibc.git |
 | glibc (32-bit) | 2.42-67-g4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc | GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library) | https://sourceware.org/git/glibc.git |
+| gmp | 6.3.0 | LGPL-3.0+ or GPL-2.0+ | https://ftpmirror.gnu.org/gmp |
 | grep | 3.12 | GPL-3.0+ | https://ftpmirror.gnu.org/grep |
 | harfbuzz | 12.3.2 | MIT, ISC (ucdn library) | https://github.com/harfbuzz/harfbuzz/releases/download/12.3.2 |
 | hostapd | 2.11 | BSD-3-Clause | http://w1.fi/releases |
@@ -52,6 +53,7 @@ the boot loader and the closed parts.
 | icu | 78.2 | ICU License | https://github.com/unicode-org/icu/releases/download/release-78.2 |
 | jpeg-turbo | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
 | jpeg-turbo (32-bit) | 3.1.2 | IJG (libjpeg), BSD-3-Clause (TurboJPEG), Zlib (SIMD) | https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.2 |
+| jq | 1.8.1 | MIT (code), ICU (decNumber), CC-BY-3.0 (documentation), BSD-2-Clause (strptime) | https://github.com/jqlang/jq/releases/download/jq-1.8.1 |
 | libass | 0.17.4 | ISC | https://github.com/libass/libass/releases/download/0.17.4 |
 | libbsd | 0.12.2 | BSD-2-Clause, BSD-3-Clause, BSD-5-Clause, MIT, ISC, Beerware | https://libbsd.freedesktop.org/releases |
 | libcap | 2.78 | GPL-2.0 or BSD-3-Clause | https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2 |
@@ -134,6 +136,7 @@ the boot loader and the closed parts.
 | util-linux | 2.41.4 | GPL-2.0+, BSD-4-Clause, LGPL-2.1+ (libblkid, libfdisk, libmount), BSD-3-Clause (libuuid), BSD-2-Clause (xxhash), ISC (rfkill), MIT (hardlink, flock) | https://cdn.kernel.org/pub/linux/utils/util-linux/v2.41 |
 | webp | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
 | webp (32-bit) | 1.6.0 | BSD-3-Clause | http://downloads.webmproject.org/releases/webp |
+| wget | 1.25.0 | GPL-3.0+ | https://ftpmirror.gnu.org/wget |
 | wildmidi | 0.5.2 | LGPL-3.0+ | https://github.com/Mindwerks/wildmidi/releases/download/wildmidi-0.5.2 |
 | wpa_supplicant | 2.11 | BSD-3-Clause | http://w1.fi/releases |
 | x264 | baee400fa9ced6f5481a728138fed6e867b0ff7f | GPL-2.0+ | https://code.videolan.org/videolan/x264.git |

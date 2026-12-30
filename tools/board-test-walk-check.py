@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
 
+import scratch
+
 BINARY = ROOT / 'build-native/zyperos'
 # The launcher with a short bound on how long POWER waits for a test's end
 SHORT = ROOT / 'build-native/zyperos-shortoff'
@@ -92,7 +94,7 @@ def main():
             return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-bt-walk-'))
+    tmp = Path(scratch.folder('zyperos-bt-walk-'))
     card, run, did = tmp / 'card', tmp / 'run', tmp / 'did'
     log = card / 'userdata/logs/board-tests.log'
     starts = []
@@ -117,7 +119,14 @@ def main():
     def begin(w, question='Which color is lit?'):
         """Start Test, from its page, to its first question"""
         did.unlink(missing_ok=True)
-        return w.step('a', question, 'Red')
+        at = len(w.text())
+        if w.step('a', question, 'Red'):
+            return True
+        # What the launcher and the helper had to say about it
+        for line in w.text()[at:].splitlines():
+            if line and not line.startswith('fit: '):
+                print(f'       {line}')
+        return False
 
     def said(w, *words):
         """This launcher has said each of them, whole or over its lines (it
@@ -251,7 +260,7 @@ case $1 in test) until ask color "Which color?" {' '.join(f'"{c}"' for c in SIX)
         check(w.step('down', None, 'Blue'), 'down to Blue')
         check(w.step('a', 'Which color is lit?', 'Red', lambda: 'step2' in done()), 'A: the next step\'s question')
         check(w.to('down', 'Not Sure') and w.step('a', 'Your Answers'), 'Not Sure: Your Answers')
-        check(done()[-1] == 'undo', 'everything put back first')
+        check(done()[-1:] == ['undo'], 'everything put back first')
         check(not log.exists(), 'nothing kept yet')
         check(w.step('a', 'Your Answers', None, lambda: 'Kept on the card.' in w.drawn()), 'A Keep: "Kept on the card."')
         text = log.read_text() if log.exists() else ''
@@ -303,6 +312,22 @@ case $1 in test) until ask color "Which color?" {' '.join(f'"{c}"' for c in SIX)
         check(takes(w) and w.step('a', 'Your Answers', None, lambda: not journal()) and '219-colors-1' in kept()[len(was):] and
               'done' in kept()[len(was):], 'Keep: kept, as a test that was done')
         check(w.step('a', 'systems'), 'A Done: the home')
+
+        print('Share Games\' Send over Your Answers:')
+        crash(w)
+        w = start('send', ZYPEROS_DESK_SHARE='127.0.0.1', ZYPEROS_HTTP_PORTS='18933,18934')
+        was = kept()
+        check(w.up('systems') and page(w, 'Six Colors') and begin(w, 'Which color?') and w.to('down', 'Not Sure') and
+              w.step('a', 'Your Answers'), 'a test done: Your Answers')
+        check(w.step('select', dw.SHEET) and dw.sheet_tiles(w, 'Share Games') and w.step('a', 'Share Games', 'Send'),
+              'SELECT, and Share Games on the sheet')
+        w.press('a')
+        check(dw.until(lambda: w.at('systems'), 10), f'Send: the home, to pick games from ({w.state().get("screen")})')
+        check(kept() == was and bool(journal()), 'and nothing decided about the answers')
+        crash(w)
+        w = start('sent')
+        check(w.up('Your Answers', 'Keep') and takes(w) and w.step('b', 'systems', None, lambda: not journal()),
+              'the next start asks for them')
 
         print('POWER in a test:')
         check(page(w) and begin(w), 'a test at its question')

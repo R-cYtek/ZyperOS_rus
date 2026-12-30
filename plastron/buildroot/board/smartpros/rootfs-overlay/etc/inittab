@@ -21,11 +21,9 @@
 # The start before's report, as soon as the card is there (the Pixel 2's
 # crashlog, its settings in /etc/default/crashlog)
 ::sysinit:/usr/sbin/crashlog
-# The battery's level, its voltage and the power chip's word on it, into the
-# logs (package/zyperos's battlog; its settings are the Brick's
-# /etc/default/battlog, which this board's overlay goes down over, with the
-# folder and the register file of this board's crashlog). After crashlog, the
-# other reader of the chip's register file; in the background
+# The battery's level and its voltage, and what warms the handheld on its
+# charger, into the logs (package/zyperos's battlog, its settings in
+# /etc/default/battlog). In the background
 ::sysinit:/usr/lib/zyperos/battlog start
 # The loopback, 127.0.0.1, where Sync's Syncthing serves its API to ZyperOS
 # alone (src/syncd.c): the image's own S40network (ifup -a, its

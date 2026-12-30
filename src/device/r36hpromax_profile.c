@@ -77,7 +77,7 @@ const device_profile device_profile_r36hpromax = {
 	 * R36S's two */
 	.usb_shared_port = true,
 	/* The R36S's OTG port and its policy (r36s_profile.c says why) */
-	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
+	.usb_port = { .pads = true, .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C, .no_charge = true },
 	/* Two card slots, the R36S's: TF1-OS (sdmmc, the system card) and
 	 * TF2-GAME (sdio), the words moulded beside each on its bottom edge.
 	 * Not yet tried with a card in TF2 on one */

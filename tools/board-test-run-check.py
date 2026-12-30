@@ -41,6 +41,10 @@ import sys
 import tempfile
 import time
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 PROGRAM = ROOT / 'build-native' / 'zyperos-tests'
 SHORT_UNDO = ROOT / 'build-native' / 'zyperos-tests-undo1'
@@ -1385,6 +1389,32 @@ undo) echo undo >> "$out"; for p in $(cat "$top/pids"); do kill -0 $p 2> "$top/n
         yield from expect(f'{state}: and none is left after it', (len(pids), alive(pids)), (6, []))
 
 
+# A program of this user that only root may look into, as systemd's (sd-pam) is
+# for each user who is logged in: PR_SET_DUMPABLE 0. It ends with its input
+CLOSED = """import ctypes, sys
+ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
+print('closed', flush=True)
+sys.stdin.read()
+"""
+
+
+@case(LINUX)
+def one_that_only_root_may_read():
+    p = subprocess.Popen([sys.executable, '-c', CLOSED], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        p.stdout.readline()
+        try:
+            open(f'/proc/{p.pid}/environ', 'rb').close()
+            shut = False
+        except PermissionError:
+            shut = True
+        yield from expect('a program that only root may look into', shut, os.geteuid() != 0)
+        yield from ended('a run beside it', Run('test) : ;;\n' + UNDO).finish(), 'done', 0)
+        yield from expect('and it is left alone', p.poll(), None)
+    finally:
+        p.communicate('')
+
+
 # Starts what follows as the launcher does: SIGTERM to it when this ends
 LAUNCHER = """import ctypes, os, sys
 pid = os.fork()
@@ -1563,7 +1593,7 @@ def left_check(*args):
     folder = Path(tempfile.mkdtemp(dir=TMP))
     program = folder / 'left'
     subprocess.run([*os.environ.get('CC', 'cc').split(), '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-O1', '-D_GNU_SOURCE',
-                    '-pthread', '-o', program, ROOT / 'tools' / 'board-test-left-check.c'], check=True)
+                    '-DZT_HOST', '-pthread', '-o', program, ROOT / 'tools' / 'board-test-left-check.c'], check=True)
     for a in args:
         p = subprocess.run([program, *a, *([folder] if a == ['journal'] else [])], capture_output=True, text=True, timeout=HANG)
         lines = p.stdout.splitlines()
@@ -1581,7 +1611,7 @@ def journal_not_flushed():
 @case(TRACE)
 def sweep():
     # Enough that one look at each process misses some almost surely
-    yield from left_check(['again', '200'], ['loop', '300'], ['thread'], ['born'], ['reused'])
+    yield from left_check(['again', '200'], ['loop', '300'], ['thread'], ['late'], ['born'], ['reused'])
 
 
 def mount(*args):
@@ -1605,6 +1635,18 @@ def a_card(folder, options):
 
 
 DEBUGFS = '/sys/kernel/debug'
+
+
+def no_debugfs():
+    """These mounts as an image without debugfs has them. Ubuntu mounts it as
+    it starts, so what a case says of such an image was said of one with it,
+    and one more on the same place is refused (GitHub's runner, 2026-12-29).
+    What is mounted under it goes along. Only in mounts of this run's own
+    (as_root): the computer keeps its debugfs"""
+    if os.readlink('/proc/self/ns/mnt') == os.readlink('/proc/1/ns/mnt'):
+        raise RuntimeError('these are the computer\'s own mounts, not the check\'s')
+    while DEBUGFS in mounts():
+        subprocess.run(['umount', '-l', DEBUGFS], check=True)
 
 
 @case(MOUNTS)
@@ -1639,9 +1681,11 @@ def read_only_card():
             seen.update(helper=mounts(f'/proc/{run.p.pid}/mountinfo'), journal=run.journal(), outside=outside())
             run.say(f'answer {s["seq"]} 0')
 
+    no_debugfs()
     for what in ('', ', with debugfs in the image'):
         if what:
             mount('-t', 'debugfs', 'none', DEBUGFS)
+        yield from expect(f'the image is that one{what}', mounts().get(DEBUGFS, ('none',))[0], 'debugfs' if what else 'none')
         before = outside()
         for f in (top / 'said', top / 'out'):
             f.unlink(missing_ok=True)

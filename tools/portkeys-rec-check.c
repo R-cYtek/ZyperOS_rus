@@ -23,6 +23,7 @@ typedef struct {
 static long clock_ms = 1000;
 static uint8_t g_shot[PKSHOT_BYTES];
 static pkkeys K;
+static bool menu_was, menu_rec;
 static int frames, wrote, starts, stops, chord, shared;
 static sysrec there;                     /* what a look at the recording says */
 static char popup[16];
@@ -138,6 +139,34 @@ int main(void)
 	port(SYSREC_ON);
 	rec_off();
 	ck(stops == 1, "the handheld turns off: it ends");
+
+	/* The menu over the port */
+	port(SYSREC_NONE);
+	pass(300);
+	menu_was = menu_rec = true;
+	pass(50);
+	ck(starts == 1 && !wrote && !menu_rec, "Quick Settings' tile, once the menu has gone: a recording, and no screenshot");
+	pass(1000);
+	menu_was = menu_rec = true;
+	pass(50);
+	ck(starts == 1 && !stops, "asked for while one runs: that one goes on");
+	press(100);
+	ck(stops == 1 && !wrote, "and a press ends it");
+
+	port(SYSREC_NONE);
+	pass(300);
+	there.state = SYSREC_ON;
+	menu_was = true;
+	pass(50);
+	press(100);
+	ck(!starts && stops == 1 && !wrote, "one that the hold began in the menu ends at a press in the port");
+
+	port(SYSREC_NONE);
+	pass(300);
+	shared = 1;
+	menu_was = menu_rec = true;
+	pass(50);
+	ck(!starts && !strcmp(popup, "shared"), "asked for while the screen is shared: said, and none begins");
 
 	port(SYSREC_NONE);
 	RC.programs[0] = '\0';

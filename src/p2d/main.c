@@ -72,6 +72,7 @@
 #include <zlib.h>
 
 #include "../captive.h"
+#include "../captivedns.h"
 #include "../httpd.h"
 #include "../monoclock.h"
 #include "../p2share.h"
@@ -169,7 +170,6 @@ static uint8_t *g_raw;             /* the newest frame read from the share */
 static unsigned g_raw_w, g_raw_h;
 static uint32_t g_raw_frame;       /* its number, 0 for none */
 
-static int g_dns = -1;
 static uint8_t g_ip[4];
 
 static volatile sig_atomic_t g_term;
@@ -675,11 +675,11 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	 * another host is a phone checking for the internet: the way to the
 	 * page is the answer that opens its sign-in sheet (captive.h) */
 	if (!host_ours(httpd_header(r, "Host"))) {
-		char to[96];
+		char at[64], way[160];
 
-		if (httpd_port() == 80) snprintf(to, sizeof to, "http://%s/play/", g_addr);
-		else snprintf(to, sizeof to, "http://%s:%d/play/", g_addr, httpd_port());
-		redirect(r, to);
+		captive_typed(at, sizeof at, g_addr, httpd_port());
+		captive_way(way, sizeof way, at, "/play/");
+		httpd_reply(r, 302, "text/plain; charset=utf-8", "", 0, way);
 		return;
 	}
 	if (strcmp(httpd_method(r), "GET")) {
@@ -738,56 +738,16 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 /* ---- DNS ---------------------------------------------------------------- */
 
+/* src/captivedns.c's, which File Transfer's and Share Screen's hotspot has too.
+ * Not fatal: the page still works by its address, only a phone's sign-in sheet
+ * does not open by itself */
 static void dns_open(void)
 {
-	struct sockaddr_in a;
-	socklen_t al = sizeof a;
-	int one = 1, fl;
-
-	memset(&a, 0, sizeof a);
-	a.sin_family = AF_INET;
-	a.sin_port = htons((unsigned short)g_dns_port);
-	memcpy(&a.sin_addr, g_ip, 4);
-	g_dns = socket(AF_INET, SOCK_DGRAM, 0);
-	if (g_dns < 0) {
-		fprintf(stderr, "p2d: no DNS: %s\n", strerror(errno));
-		return;
-	}
-	fl = fcntl(g_dns, F_GETFL, 0);
-	if (fl >= 0) fcntl(g_dns, F_SETFL, fl | O_NONBLOCK);
-	fcntl(g_dns, F_SETFD, FD_CLOEXEC);
-	setsockopt(g_dns, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-	/* Not fatal: the page still works by its address, only a phone's
-	 * sign-in sheet does not open by itself */
-	if (bind(g_dns, (struct sockaddr *)&a, sizeof a) != 0) {
+	if (!captivedns_open(g_ip, g_dns_port)) {
 		fprintf(stderr, "p2d: no DNS on %s port %d: %s\n", g_addr, g_dns_port, strerror(errno));
-		close(g_dns);
-		g_dns = -1;
 		return;
 	}
-	if (getsockname(g_dns, (struct sockaddr *)&a, &al) == 0) g_dns_port = ntohs(a.sin_port);
-	fprintf(stderr, "p2d: dns on port %d\n", g_dns_port);
-}
-
-/* Every question waiting, a handful at most, as src/hotspot.c answers them */
-static bool dns_answer(void)
-{
-	uint8_t q[512], out[512];
-	bool moved = false;
-
-	if (g_dns < 0) return false;
-	for (int k = 0; k < 16; k++) {
-		struct sockaddr_in from;
-		socklen_t fl = sizeof from;
-		ssize_t n = recvfrom(g_dns, q, sizeof q, 0, (struct sockaddr *)&from, &fl);
-		size_t len;
-
-		if (n <= 0) break;
-		moved = true;
-		len = captive_dns_answer(q, (size_t)n, g_ip, out, sizeof out);
-		if (len) sendto(g_dns, out, len, 0, (struct sockaddr *)&from, fl);
-	}
-	return moved;
+	fprintf(stderr, "p2d: dns on port %d\n", captivedns_port());
 }
 
 /* ---- start and end ------------------------------------------------------ */
@@ -817,8 +777,8 @@ static void wait_for_somebody(long now, long last_beat, long last_look)
 	p[n].fd = httpd_fd();
 	p[n].events = POLLIN;
 	p[n++].revents = 0;
-	if (g_dns >= 0) {
-		p[n].fd = g_dns;
+	if (captivedns_fd() >= 0) {
+		p[n].fd = captivedns_fd();
 		p[n].events = POLLIN;
 		p[n++].revents = 0;
 	}
@@ -854,7 +814,7 @@ static int finish(int code, const char *state)
 	for (int k = 0; k < P2S_GUESTS; k++) __atomic_store_n(&g_share->pad[k], 0u, __ATOMIC_RELAXED);
 	__atomic_store_n(&g_share->guests, 0u, __ATOMIC_RELAXED);
 	httpd_stop();
-	if (g_dns >= 0) close(g_dns);
+	captivedns_close();
 	/* When, as the other lines say it: check-p2d judges "within a second"
 	 * by p2d's own clock, not by a loaded machine's wall around it */
 	fprintf(stderr, "p2d: gone at %ld ms\n", now_ms() - g_start_ms);
@@ -1032,7 +992,7 @@ int main(int argc, char **argv)
 				return finish(0, "ended");
 			}
 		}
-		if (dns_answer()) moved = true;
+		if (captivedns_poll()) moved = true;
 		if (moved) continue;
 		if (nobody()) {
 			wait_for_somebody(now, last_beat, last_look);

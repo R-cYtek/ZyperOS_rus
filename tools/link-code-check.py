@@ -43,6 +43,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 DIATOM = ROOT / 'diatom/build/desktop/diatom'
@@ -269,7 +271,7 @@ def main():
         print('check-link-code: skipped, no build-native/zyperos or Diatom\'s desktop build and stub')
         return 0
     desk = module('desk', ROOT / 'tools/desk')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-linkcode-'))
+    tmp = Path(scratch.folder('zyperos-linkcode-'))
     try:
         for device in a.device or DEVICES:
             print(f'{device}:')

@@ -684,8 +684,8 @@ static void zoom(SDL_Renderer *r, float z, uint32_t now, const tour_hooks *hk)
  * own and drawn from there squashed across: SDL can scale a picture in x,
  * and the words on it turn with it. Its name over a rule in the system's
  * color, and three of its rows - Synopsis, in focus as the screen opens,
- * Year, and Favorite, Off or On. Three textures: as it opens, then the
- * cursor on Favorite, Off, and On, which A crossfades to.
+ * Year, and Favorite, Off or On. Two textures: as it opens, Favorite Off,
+ * and the cursor on Favorite, On, where Y takes it, which it crossfades to.
  * Its words are the info screen's own strings, so they say what it says in
  * every language. */
 #define DETAILS_W 504
@@ -697,7 +697,7 @@ static void zoom(SDL_Renderer *r, float z, uint32_t now, const tour_hooks *hk)
 #define DET_PLATE 12.0f
 #define DET_PAD   28.0f
 
-enum { DET_OPEN, DET_FAV_OFF, DET_FAV_ON, DET_N };
+enum { DET_OPEN, DET_FAV_ON, DET_N };
 static SDL_Texture *details_tex[DET_N];
 static int details_theme = -1;
 static lang details_lang;   /* its words' language, with the theme its key */
@@ -738,7 +738,7 @@ static void details_make(SDL_Renderer *r)
 	const float was_op = g_op, was_x = g_ox, was_y = g_oy;
 	int i;
 
-	if (details_failed || (details_tex[0] && details_tex[1] && details_tex[2] && details_theme == theme_index() &&
+	if (details_failed || (details_tex[DET_OPEN] && details_tex[DET_FAV_ON] && details_theme == theme_index() &&
 	                       details_lang == i18n_lang()))
 		return;
 	g_op = 1.0f;
@@ -787,10 +787,10 @@ static void details(SDL_Renderer *r, float sx)
 	details_at(r, sx, DET_OPEN, 1.0f);
 }
 
-/* A on Favorite in the details: its Off crossfades to On `a` of the way */
+/* Y in the details: as they opened crossfades to Favorite On `a` of the way */
 static void details_fav(SDL_Renderer *r, float a)
 {
-	details_at(r, 1.0f, DET_FAV_OFF, 1.0f);
+	details_at(r, 1.0f, DET_OPEN, 1.0f);
 	details_at(r, 1.0f, DET_FAV_ON, a);
 }
 
@@ -1152,7 +1152,7 @@ static void stage_at(SDL_Renderer *r, const tour *t, float a, uint32_t now, cons
 	case TOUR_A: zoom(r, a, now, hk); break;
 	case TOUR_B: zoom(r, 1.0f - a, now, hk); break;
 	case TOUR_FAV:
-		/* In the details X opened, the cursor on Favorite: A turns it On */
+		/* In the details X opened: Y turns Favorite On, the cursor on it */
 		o.dim = 0.25f;
 		o.hide_focus = true;
 		shelf(r, 0.0f, &o, hk);
@@ -1445,68 +1445,50 @@ static void glyph(SDL_Renderer *r, const tour *t, tour_step s, float cx, float c
  * (tour_hint_draw_set); without it - a check that links this file alone -
  * a glyph and the word in **meta**. */
 static int  (*g_hint_w)(const char *key, const char *label);
-static void (*g_hint)(SDL_Renderer *r, const char *key, const char *label, int x, int cy);
+static void (*g_hint)(SDL_Renderer *r, const char *key, const char *label, int x, int cy, int alpha);
 
 void tour_hint_draw_set(int (*width)(const char *key, const char *label),
-                        void (*draw)(SDL_Renderer *r, const char *key, const char *label, int x, int cy))
+                        void (*draw)(SDL_Renderer *r, const char *key, const char *label, int x, int cy, int alpha))
 {
 	g_hint_w = width;
 	g_hint = draw;
 }
 
-static float legend_w(void)
+static float hint_w(const char *key, const char *label)
 {
-	return g_hint_w ? (float)g_hint_w("START", T(S_KEYHINT_SKIP))
-	                : (float)(ui_button_width("START", 32) + 12) + words_w(UI_F_META, T(S_KEYHINT_SKIP));
+	return g_hint_w ? (float)g_hint_w(key, label)
+	                : (float)(ui_button_width(key, DS_HINT_GLYPH) + 12) + words_w(UI_F_META, label);
 }
 
 /* The skip key's hint's left, by the canvas's right edge */
 static float legend_left(void)
 {
-	return TOUR_CW - DS_INSET - legend_w();
+	return TOUR_CW - DS_INSET - hint_w("START", T(S_KEYHINT_SKIP));
 }
 
-/* The sticks step's second hint, from a stick's spin on: Y gives up the
- * stick measured (the calibration's own key, src/stickcal_screen.c), to the
- * left of START's */
-static bool skip_stick_on(const tour *t)
+/* The hint to the left of START's, NULL for none: A chooses where the step
+ * has choices (tour_a_chooses); and in the sticks step, from a stick's spin
+ * on, Y gives up the stick measured (the calibration's own key,
+ * src/stickcal_screen.c) */
+static const char *second_key(const tour *t, const char **label)
 {
-	return t && t->step == TOUR_STICKS && t->sticks_stage != 0;
+	if (t && tour_a_chooses(t->step)) {
+		*label = T(S_KEYHINT_CHOOSE);
+		return "A";
+	}
+	if (t && t->step == TOUR_STICKS && t->sticks_stage != 0) {
+		*label = T(S_STICKS_KEY_SKIP);
+		return "Y";
+	}
+	return NULL;
 }
 
-static float skip_stick_w(void)
-{
-	return g_hint_w ? (float)g_hint_w("Y", T(S_STICKS_KEY_SKIP))
-	                : (float)(ui_button_width("Y", 32) + 12) + words_w(UI_F_META, T(S_STICKS_KEY_SKIP));
-}
-
-/* Where the legend begins at the left: START's hint, and Y's before it */
+/* Where the legend begins at the left: START's hint, or the one before it */
 static float legend_left_of(const tour *t)
 {
-	return skip_stick_on(t) ? legend_left() - DS_HINTS_GAP - skip_stick_w() : legend_left();
-}
+	const char *label, *key = second_key(t, &label);
 
-static void legend(SDL_Renderer *r, const tour *t)
-{
-	/* at a page's foot (src/ds/page.h; 724, the screen less 44, until 1.0.6) */
-	int x = (int)legend_left(), cy = DS_FOOT_Y + canvas_more_h(), bw = ui_button_width("START", DS_HINT_GLYPH);
-	const float ox = g_ox, oy = g_oy;
-	const int yx = (int)legend_left_of(t), yw = ui_button_width("Y", DS_HINT_GLYPH);
-
-	if (g_hint) {
-		if (skip_stick_on(t)) g_hint(r, "Y", T(S_STICKS_KEY_SKIP), yx, cy);
-		g_hint(r, "START", T(S_KEYHINT_SKIP), x, cy);
-		return;
-	}
-	g_ox = g_oy = 0.0f;
-	if (skip_stick_on(t)) {
-		ui_button(r, "Y", yx + yw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
-		words(r, UI_F_META, T(S_STICKS_KEY_SKIP), (float)yx + skip_stick_w(), cy, 1, theme()->text_soft, 1.0f);
-	}
-	ui_button(r, "START", x + bw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
-	words(r, UI_F_META, T(S_KEYHINT_SKIP), TOUR_CW - DS_INSET, cy, 1, theme()->text_soft, 1.0f);
-	g_ox = ox;
-	g_oy = oy;
+	return key ? legend_left() - DS_HINTS_GAP - hint_w(key, label) : legend_left();
 }
 
 /* The handheld's opacity: on through the lessons, it fades in with the
@@ -1573,6 +1555,48 @@ static float bubble_room(const tour *t)
 	return legend_left_of(t) - LEGEND_GAP - BUBBLE_X;
 }
 
+/* How much of the hint at `x` is left beside his bubble: all of it, but where
+ * even the bubble's two lines reach it (a language whose answer is long) it
+ * goes as the bubble comes and is back as the bubble goes, as a lesson's note
+ * does, so the bubble is never drawn into it */
+static float hint_left(const tour *t, uint32_t now, float x)
+{
+	const corner_say b = corner_say_now(t, now);
+	float top, bw, bh;
+
+	if (!b.say || b.op <= 0.0f) return 1.0f;
+	bubble_box(b.say, BUBBLE_X, b.cy, bubble_room(t), &top, &bw, &bh);
+	/* 8 units clear, the room a word keeps from a key's glyph (11.4) */
+	return BUBBLE_X + bw + 8.0f > x ? 1.0f - b.op : 1.0f;
+}
+
+/* One of the foot's hints, its left at `x` */
+static void foot_hint(SDL_Renderer *r, const char *key, const char *label, float x, float op)
+{
+	/* at a page's foot (src/ds/page.h; 724, the screen less 44, until 1.0.6) */
+	const int cy = DS_FOOT_Y + canvas_more_h(), bw = ui_button_width(key, DS_HINT_GLYPH);
+	const float ox = g_ox, oy = g_oy;
+
+	if (op <= 0.0f) return;
+	if (g_hint) {
+		g_hint(r, key, label, (int)x, cy, (int)lroundf(255.0f * op));
+		return;
+	}
+	g_ox = g_oy = 0.0f;
+	ui_button(r, key, (int)x + bw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
+	words(r, UI_F_META, label, (int)x + hint_w(key, label), cy, 1, theme()->text_soft, op);
+	g_ox = ox;
+	g_oy = oy;
+}
+
+static void legend(SDL_Renderer *r, const tour *t, uint32_t now)
+{
+	const char *label = NULL, *key = second_key(t, &label);
+
+	if (key) foot_hint(r, key, label, legend_left_of(t), hint_left(t, now, legend_left_of(t)));
+	foot_hint(r, "START", T(S_KEYHINT_SKIP), legend_left(), hint_left(t, now, legend_left()));
+}
+
 /* A lesson's note, which yields to his bubble: where the bubble's box would
  * meet the note's ink, the note fades as the bubble comes and back as it
  * goes, in the bubble's own motion, so his answer never lies over it (in a
@@ -1614,7 +1638,7 @@ static void step_corner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 	/* Not in Unlock the Screen, whose START is half of its hold and skips
 	 * nothing there, nor beside a screensaver's demo, which it closes
 	 * (tour_press) */
-	if (t->step != TOUR_UNLOCK && tour_demo_at(t, now, NULL) <= 0.0f) legend(r, t);
+	if (t->step != TOUR_UNLOCK && tour_demo_at(t, now, NULL) <= 0.0f) legend(r, t, now);
 }
 
 static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
@@ -1773,7 +1797,7 @@ static void welcome(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hoo
 
 		bubble(r, t->hint, SAY_X, 140.0f + 6.0f * (1.0f - op), op, SCR_W - DS_INSET - SAY_X);
 	}
-	if (!finish) legend(r, t);
+	if (!finish) legend(r, t, now);
 }
 
 /* ---- the language ------------------------------------------------------------------ */
@@ -1841,7 +1865,7 @@ static void lang_step(SDL_Renderer *r, const tour *t, uint32_t now, const tour_h
 		}
 	}
 	g_op = 1.0f;
-	legend(r, t);
+	legend(r, t, now);
 }
 
 /* ---- the choices ------------------------------------------------------------------- */
@@ -2206,8 +2230,8 @@ void tour_demo_draw(SDL_Renderer *r, const SDL_FRect *b, float b_rad, float k, S
 		const int x = (int)lroundf((TOUR_CW - (float)(kw + DS_HINTS_GAP + bw)) / 2.0f);
 		const int cy = (int)lroundf((top + h + TOUR_CH) / 2.0f);
 
-		g_hint(r, "A", keep, x, cy);
-		g_hint(r, "B", back, x + kw + DS_HINTS_GAP, cy);
+		g_hint(r, "A", keep, x, cy, 255);
+		g_hint(r, "B", back, x + kw + DS_HINTS_GAP, cy, 255);
 	}
 }
 

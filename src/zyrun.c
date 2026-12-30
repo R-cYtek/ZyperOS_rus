@@ -22,6 +22,17 @@ bool zyrun_name_ok(const char *name)
 	       strcmp(name, last_part(ZYRUN_STAGE)) != 0;
 }
 
+bool zyrun_closed_library(const char *name, const char *target)
+{
+	static const char dir[] = "/boot/closed/";
+	const char *so = strstr(name, ".so");
+
+	if (strncmp(name, "lib", 3) || !so || (so[3] && so[3] != '.') || strchr(name, '/')) return false;
+	if (strncmp(target, dir, sizeof dir - 1)) return false;
+	target += sizeof dir - 1;
+	return strspn(target, "0123456789abcdef") == 16 && target[16] == '-' && !strcmp(target + 17, name);
+}
+
 enum zyrun_card_kind zyrun_card_top(const char *name)
 {
 	switch (cardown_top(name)) {

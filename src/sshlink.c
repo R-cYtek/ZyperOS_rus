@@ -10,6 +10,7 @@
 #include "sshlink.h"
 #include "phonelink.h"
 #include "rmtree.h"
+#include "spawn.h"
 #include "wipe.h"
 
 #include "i18n.h"
@@ -379,6 +380,7 @@ static bool run_quiet(char *const argv[])
 		int null = open("/dev/null", O_RDWR);
 
 		if (null >= 0) { dup2(null, 0); dup2(null, 1); dup2(null, 2); }
+		spawn_unblock();
 		execv(argv[0], argv);
 		_exit(127);
 	}

@@ -237,7 +237,8 @@ bool card2_game_taken(const system_cfg *s, const char *sys_roms, const char *roo
 /* cardslot's state as the launcher last read it (src/card2.h), followed in
  * one place: card2_follow takes card2_changed's news and reads the file
  * again when it moved, true then. Every loop that follows the card calls it
- * (the shelf's, Storage's): card2_changed's news are taken once, by
+ * (the shelf's, Storage's), and the top bar's mark on every other page
+ * (card2_shelf_busy): card2_changed's news are taken once, by
  * whichever asks first, so none calls card2_changed itself. card2_gen
  * counts the reads that changed what it says, so a part can tell it moved
  * while another loop ran. */

@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -24,6 +25,7 @@
 #include "monoclock.h"
 #include "net.h"
 #include "safemove.h"
+#include "spawn.h"
 
 #define RA_URL "https://retroachievements.org/dorequest.php"
 
@@ -142,8 +144,8 @@ static void cfg_header(FILE *f, const char *header)
 }
 
 static bool write_get_config(const char *path, const char *url,
-                            const char *body_path, int timeout_s,
-                            const char *header, const char *upload)
+                            const char *body_path, const char *head_path,
+                            int timeout_s, const char *header, const char *upload)
 {
 	FILE *f;
 	int fd;
@@ -185,6 +187,9 @@ static bool write_get_config(const char *path, const char *url,
 	 * works on any of them. */
 	fprintf(f, "write-out = "); cfg_quote(f, "%{http_code}"); fputc('\n', f);
 	if (body_path) { fprintf(f, "output = "); cfg_quote(f, body_path); fputc('\n', f); }
+	/* The reply's headers, for net_async_retry_after: write-out names a
+	 * header only from curl 7.84 on */
+	if (head_path) { fprintf(f, "dump-header = "); cfg_quote(f, head_path); fputc('\n', f); }
 	fprintf(f, "max-time = %d\n", timeout_s);
 	if (g_ca[0]) { fprintf(f, "cacert = "); cfg_quote(f, g_ca); fputc('\n', f); }
 	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
@@ -282,6 +287,7 @@ static pid_t spawn_curl_err(const char *bin, const char *cfg, int out_fd, int er
 		if (devnull >= 0) { dup2(devnull, 0); close(devnull); }
 		dup2(out_fd, 1);
 		if (err_fd >= 0) dup2(err_fd, 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}
@@ -417,16 +423,26 @@ static long answer_of(net_got g, int *http)
 	return g.exit == 0 && h >= 200 && h <= 299 && g.whole ? g.len : -1;
 }
 
-/* The first eight bytes of every PNG */
+/* A PNG from its first eight bytes to its last chunk, IEND. A 404's page has
+ * neither, and a file that a time limit, a lost line or a signal cut short
+ * begins as one and does not end: curl says so of its last file alone. */
 static bool is_png(const char *path)
 {
 	static const unsigned char sig[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
 	unsigned char b[8];
+	struct stat st;
 	FILE *f = fopen(path, "rb");
-	bool ok;
+	bool ok = false;
 
 	if (!f) return false;
-	ok = fread(b, 1, 8, f) == 8 && !memcmp(b, sig, 8);
+	if (fstat(fileno(f), &st) == 0 && fread(b, 1, 8, f) == 8 && !memcmp(b, sig, 8)) {
+		/* A chunk: its length, its name, that many bytes, a sum of four */
+		for (long long at = 8; !ok && fread(b, 1, 8, f) == 8; ) {
+			at += 12 + ((long long)b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]);
+			if (at > st.st_size || fseeko(f, (off_t)at, SEEK_SET) != 0) break;
+			ok = !memcmp(b + 4, "IEND", 4);
+		}
+	}
 	fclose(f);
 	return ok;
 }
@@ -455,6 +471,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
 	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
 	for (i = 0; i < n; i++) {
 		snprintf(part, sizeof part, "%s.part", paths[i]);
+		unlink(part);     /* one an earlier run left may be another picture */
 		fprintf(f, "url = "); cfg_quote(f, urls[i]); fputc('\n', f);
 		fprintf(f, "output = "); cfg_quote(f, part); fputc('\n', f);
 	}
@@ -533,6 +550,10 @@ typedef struct {
 	/* An upload's progress bar, curl's stderr (net_async_percent); empty
 	 * for every other request */
 	char  prog[580];
+	/* The headers of a net_get_async_after's reply, empty for every other
+	 * request, and the Retry-After in them: seconds, or -1 */
+	char  head[580];
+	int   retry;
 } async_slot;
 
 static async_slot g_slot[NET_SLOTS];
@@ -641,13 +662,38 @@ void net_async_abort(void)
 	if (A->part[0]) unlink(A->part);
 	if (A->st[0]) { unlink(A->st); A->st[0] = '\0'; }
 	if (A->prog[0]) { unlink(A->prog); A->prog[0] = '\0'; }
+	if (A->head[0]) { unlink(A->head); A->head[0] = '\0'; }
 	A->post[0] = '\0';
 	A->dest[0] = '\0';
 	A->part[0] = '\0';
 }
 
+/* The seconds a reply's Retry-After asks for, or -1: none there, or a date,
+ * which is of no use to a handheld whose clock may be wrong. Of the last
+ * reply in the file: one before it was a redirect's. */
+static int take_retry_after(const char *path)
+{
+	char line[512];
+	FILE *f = fopen(path, "r");
+	int s = -1;
+
+	if (!f) return -1;
+	while (fgets(line, sizeof line, f)) {
+		if (!strncmp(line, "HTTP/", 5)) s = -1;
+		else if (!strncasecmp(line, "Retry-After:", 12)) {
+			char *end;
+			long v = strtol(line + 12, &end, 10);
+
+			while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n') end++;
+			s = end > line + 12 && !*end && v >= 0 ? (int)(v > 86400 ? 86400 : v) : -1;
+		}
+	}
+	fclose(f);
+	return s;
+}
+
 static bool fetch_async(const char *url, const char *path, int timeout_s,
-                        const char *header, const char *upload);
+                        const char *header, const char *upload, bool heads);
 
 bool net_get_async(const char *url, const char *path, int timeout_s)
 {
@@ -657,20 +703,26 @@ bool net_get_async(const char *url, const char *path, int timeout_s)
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
                        const char *header)
 {
-	return fetch_async(url, path, timeout_s, header, NULL);
+	return fetch_async(url, path, timeout_s, header, NULL, false);
+}
+
+bool net_get_async_after(const char *url, const char *path, int timeout_s)
+{
+	return fetch_async(url, path, timeout_s, NULL, NULL, true);
 }
 
 bool net_post_file_async(const char *url, const char *file, const char *header,
                          const char *path, int timeout_s)
 {
 	if (!file || !*file || !url_ok(file)) return false;
-	return fetch_async(url, path, timeout_s, header, file);
+	return fetch_async(url, path, timeout_s, header, file, false);
 }
 
 /* An async request whose reply lands at `path` once it is all there: a GET,
- * or with `upload` a POST of that file */
+ * or with `upload` a POST of that file; its headers kept for the poll with
+ * `heads` */
 static bool fetch_async(const char *url, const char *path, int timeout_s,
-                        const char *header, const char *upload)
+                        const char *header, const char *upload, bool heads)
 {
 	const char *bin = curl_bin();
 	int fd, efd = -1;
@@ -696,15 +748,31 @@ static bool fetch_async(const char *url, const char *path, int timeout_s,
 		A->dest[0] = '\0';
 		return false;
 	}
-	if (!write_get_config(A->cfg, url, A->part, timeout_s, header, upload)) {
-		A->dest[0] = '\0';
+	A->head[0] = '\0';
+	if (heads) snprintf(A->head, sizeof A->head, "%s.part.head", path);
+	if (!write_get_config(A->cfg, url, A->part, heads ? A->head : NULL, timeout_s, header, upload)) {
+		A->dest[0] = A->head[0] = '\0';
 		return false;
 	}
 	snprintf(A->st, sizeof A->st, "%s.part.http", path);   /* the part's own name, .http after */
 
 	A->http = 0;
+	A->retry = -1;
 	fd = open_new(A->st, O_WRONLY, 0644);
-	if (fd < 0) { unlink(A->cfg); A->dest[0] = '\0'; return false; }
+	if (fd < 0) { unlink(A->cfg); A->dest[0] = A->head[0] = '\0'; return false; }
+	/* The headers' file is made here, as the others are, for curl to write */
+	if (heads) {
+		const int hfd = open_new(A->head, O_WRONLY, 0600);
+
+		if (hfd < 0) {
+			close(fd);
+			unlink(A->st);
+			unlink(A->cfg);
+			A->dest[0] = A->head[0] = '\0';
+			return false;
+		}
+		close(hfd);
+	}
 	/* An upload's progress bar goes to a file of its own beside the part */
 	A->prog[0] = '\0';
 	if (upload) {
@@ -720,6 +788,7 @@ static bool fetch_async(const char *url, const char *path, int timeout_s,
 		unlink(A->cfg);
 		unlink(A->part);
 		if (A->prog[0]) { unlink(A->prog); A->prog[0] = '\0'; }
+		if (A->head[0]) { unlink(A->head); A->head[0] = '\0'; }
 		A->pid = -1;
 		A->dest[0] = '\0';
 		return false;
@@ -768,6 +837,12 @@ int net_async_poll(void)
 		unlink(A->prog);
 		A->prog[0] = '\0';
 	}
+	A->retry = -1;
+	if (A->head[0]) {
+		A->retry = take_retry_after(A->head);
+		unlink(A->head);
+		A->head[0] = '\0';
+	}
 
 	/* A GET renames into place here rather than in the child, because only
 	 * the parent knows the request succeeded. curl -f exits non-zero on an
@@ -783,6 +858,11 @@ int net_async_poll(void)
 int net_async_http(void)
 {
 	return A->http;
+}
+
+int net_async_retry_after(void)
+{
+	return A->retry;
 }
 
 int net_async_percent(void)
@@ -963,6 +1043,7 @@ static pid_t spawn_bound(const char *bin, const char *cfg, int out_fd, int tell[
 		if (out_fd >= 0) dup2(out_fd, 1);
 		else if (devnull >= 0) dup2(devnull, 1);
 		dup2(tell[1], 2);
+		spawn_unblock();
 		execv(bin, argv);
 		_exit(127);
 	}

@@ -65,10 +65,12 @@ const uint8_t *source_look(bool half, cap_slot *is, double *waited)
 void source_sign(bool ask) { (void)ask; }
 bool source_signed(void) { return false; }
 void source_done(void) { }
+const char *source_spent(void) { return ""; }
 void source_close(void) { }
 bool source_arg(const char *arg) { (void)arg; return false; }
 const char *source_name(void) { return "the launcher's frames"; }
 bool source_sound(ear_codec *c, unsigned *rate) { (void)c; (void)rate; return false; }
 void source_feed(void) { }
 bool source_moved(void) { return false; }
+const char *source_headset(void) { return "/nowhere/heard"; }
 void source_mute(void) { }

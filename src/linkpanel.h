@@ -22,16 +22,11 @@
 /* The panel's rows as a page hands them to PANEL_LINK, with no host: the
  * large line, the lines, the dots, the code and the legend */
 #define LINKPANEL_ROWS  (LINKPANEL_LINES + 4)
-/* A code row that is a QR code's text, behind this mark (link_panel) */
-#define LINKPANEL_QR_MARK "\x1bQ"
-#define LINKPANEL_QR_MODULE 6
 
 typedef struct {
 	const char *heading;
 	const char *big;                       /* the large line */
 	const char *code;                      /* under it, the host's code; NULL for none */
-	const char *qr;                        /* or a QR code of this text in its place (Sync's
-	                                        * Pair From Away: the handheld's device ID) */
 	bool        secret;                    /* its lines are private: a device's ID to compare
 	                                        * (src/private.h); a code of either kind always is */
 	const char *lines[LINKPANEL_LINES];    /* under it, NULL for none */

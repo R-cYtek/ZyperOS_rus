@@ -4,6 +4,9 @@
 #   (none)  at a power-off, after the last write to the boot partition: those are as they were? then the record, else none
 # Nothing without a loader that reads it.
 [ -e /proc/device-tree/chosen/zyperos,quick ] || exit 0
+# The lists below have the files' times in them. begin comes from the launcher, which has the player's time zone set, and the end from init,
+# which has none: one zone for both, or the two never agree and no record is written
+TZ=UTC0; export TZ
 W=${ZYQ_WRITE:-/usr/lib/zyperos/zyquick-write} M=/run/zyquick D=/dev/mmcblk0 WAS=/run/zyquick.was
 S=$(cat /sys/class/block/mmcblk0p1/start) || exit 1
 slot=$(sed -n 's/.*zyperos\.slot=\([ab]\).*/\1/p' /proc/cmdline)

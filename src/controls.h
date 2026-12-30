@@ -32,9 +32,8 @@
 /* Six pages, because six rows is what a panel holds under its heading and
  * the shelf's seven buttons do not fit on one: the pad and the shoulders move
  * you, the face buttons act on what you moved to. In a game has two, the
- * game's own keys and the hotkeys (SELECT and a shoulder, 2026-11-07). Which
- * page of the six is said at the heading's right, "2 / 6", as every panel of
- * pages says it (DESIGN.md 11.3); there is no footer. */
+ * game's own keys and the hotkeys (SELECT and a shoulder, 2026-11-07). The
+ * six are the panel's tabs (DESIGN.md 11.3); there is no footer. */
 typedef enum {
 	CTL_MOVING, CTL_SHELF, CTL_GAME, CTL_HOTKEYS, CTL_MP4, CTL_ANYWHERE, CTL_PAGES
 } ctl_page;

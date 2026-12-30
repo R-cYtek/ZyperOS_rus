@@ -25,6 +25,8 @@
 #define REPORT_CARD_DIR  "ZyperOS/logs"
 #define REPORT_CARD_PACK "zyperos-logs.tar.gz"
 #define REPORT_CARD_LINK "report-logs.txt"
+/* One that went to the Board inside a later report's logs */
+#define REPORT_CARD_SENT "zyperos-logs-sent.tar.gz"
 /* In the handheld's folder: a Roll Back that waits for the restart */
 #define REPORT_CARD_GOES_BACK "update/rollback"
 
@@ -40,8 +42,22 @@ bool reportcard_keep(const char *card, const char *user, const char *from, const
  * its size; any of the three may be NULL. */
 bool reportcard_info(const char *card, const char *user, char *link, size_t ln, long *bytes, long long *when);
 
+/* `from` as `name` in the folder `dir` on the card, whole or not at all, and
+ * true only once it is written out, its name too: a power cut right after
+ * finds it there. The folder is made where it is not, that one alone. Developer
+ * Tools' log pack goes on the card this way too (src/devtools_logs.c). */
+bool reportcard_put(const char *from, const char *dir, const char *name);
+
 /* The pack and its link gone; whether there was a pack */
 bool reportcard_remove(const char *card, const char *user);
+
+/* The pack under REPORT_CARD_SENT in its folder, over the one there, and its
+ * link gone: a report over Wi-Fi took it to the Board inside its own logs, so
+ * File Transfer's page has no reason to offer it any more. Not removed: that
+ * report goes as its screen opens, whether or not its code is read then, and
+ * the Board drops logs whose report does not come within the hour. Whether it
+ * is there now; false leaves the pack as it was. */
+bool reportcard_aside(const char *card, const char *user);
 
 /* A pack at the card's top, or in the folder an update set aside, moved to
  * its place, or gone where the one there is as new or newer; and the half of

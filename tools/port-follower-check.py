@@ -34,6 +34,10 @@ import tempfile
 import time
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = 'zyperos-p8fx-gl'
 PORT_MENU_ARG = '--port-menu'   # src/portmenu.h

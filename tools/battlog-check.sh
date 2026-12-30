@@ -6,7 +6,9 @@
 # line) and the power chip's registers; the start's lines at their times and
 # a line at a jump of the level and at a change of the charger's status; a
 # line as a game starts and as it ends, with its system's tag and the time it
-# ran, never its name, and none for the record a power-off leaves; the log
+# ran, never its name, and none for the record a power-off leaves; a board's
+# own words (temperatures, the fan's step, the charge current) and its lines
+# while the cable is in; the log
 # kept to its last lines; nothing at all on a board with no settings
 # file. And the register file's one danger: only two hex digits from the
 # board's lists ever reach its reader (from 0x100 on, the AXP2202's file
@@ -229,6 +231,80 @@ rm -f "$T/playing"
 echo 78 > "$T/sys/capacity"
 echo 3912000 > "$T/sys/voltage"
 echo "100.50 80.00" > "$T/uptime"
+
+# A board's own words: files, a thermal zone and a cooling device found by
+# type whatever their number, "-" for what is not there; in every line but
+# the power-off's. And with the cable in, a line each CHARGE_EVERY s
+mkdir -p "$T/thermal/thermal_zone0" "$T/thermal/thermal_zone3" "$T/thermal/cooling_device0" "$T/thermal/cooling_device2"
+echo gpu_zone > "$T/thermal/thermal_zone0/type"; echo 39000 > "$T/thermal/thermal_zone0/temp"
+echo cpu_zone > "$T/thermal/thermal_zone3/type"; echo 41300 > "$T/thermal/thermal_zone3/temp"
+echo cpufreq > "$T/thermal/cooling_device0/type"; echo 0 > "$T/thermal/cooling_device0/cur_state"
+echo pwm-fan > "$T/thermal/cooling_device2/type"; echo 11 > "$T/thermal/cooling_device2/cur_state"
+echo 312 > "$T/sys/temp"
+conf "" ""
+cat >> "$T/conf" << EOF
+THERMAL=$T/thermal
+EXTRA="temp=$T/sys/temp cpu=zone:cpu_zone npu=zone:npu_zone fan=cooler:pwm-fan ma=$T/sys/none"
+CHARGE_EVERY=10
+EOF
+rm -rf "$T/logs"
+echo 0 > "$T/sys/online"
+( STARTS_T=1 run_exec watch ) > /dev/null 2>&1 &
+WATCH=$!
+n=0
+while ! grep -q ' start-1s ' "$T/logs/battery.log" 2> /dev/null && [ $n -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
+case $(last) in
+*" up 100 start-1s capacity=78 voltage=3912000 status=Discharging cable=0 temp=312 cpu=41300 npu=- fan=11 ma=- version=1.1.3")
+	ok "a board's own words: a file, a zone and the fan found by type, \"-\" for one that is not there" ;;
+*) bad "a board's own words: $(last)" ;; esac
+sleep 1.5
+! grep -q ' charge ' "$T/logs/battery.log" && ok "  ...the cable out: no charge line" || bad "  ...the cable out: $(last)"
+echo 1 > "$T/sys/online"
+n=0
+while ! grep -q ' charge ' "$T/logs/battery.log" && [ $n -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
+sleep 2.2
+[ "$(grep -c ' charge ' "$T/logs/battery.log")" = 1 ] && ok "  ...the cable in: a charge line, and no second one before its time" \
+	|| bad "  ...the cable in: $(grep -c ' charge ' "$T/logs/battery.log") charge lines"
+echo "110.50 80.00" > "$T/uptime"
+n=0
+while [ "$(grep -c ' charge ' "$T/logs/battery.log")" != 2 ] && [ $n -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
+[ "$(grep -c ' charge .* cable=1 temp=312 cpu=41300 ' "$T/logs/battery.log")" = 2 ] && ok "  ...and the next 10 s later" \
+	|| bad "  ...10 s later: $(last)"
+kill $WATCH 2> /dev/null
+wait $WATCH 2> /dev/null
+WATCH=
+run off
+case $(last) in
+*" off capacity=78 voltage=3912000 status=Discharging cable=1 game=no version=1.1.3") ok "  ...the power-off's line goes without them" ;;
+*) bad "  ...the power-off's line: $(last)" ;; esac
+echo 0 > "$T/sys/online"
+echo "100.50 80.00" > "$T/uptime"
+
+# The boards with settings of their own, against what their kernels have:
+# each word of EXTRA well formed, the zones the ones the launcher reads, and
+# neither of them with registers to read
+for board in smartpros rg35xxsp; do
+	c=plastron/buildroot/board/$board/rootfs-overlay/etc/default/battlog
+	w=$(sed -n 's/^EXTRA="\(.*\)"$/\1/p' "$c" 2> /dev/null)
+	good=yes
+	[ -n "$w" ] || good="no EXTRA"
+	for x in $w; do
+		case $x in
+		[a-z]*=/sys/class/power_supply/*/* | fan=cooler:pwm-fan) ;;
+		[a-z]*=zone:*) grep -q "\"${x#*=zone:}\"" "src/device/${board}_profile.c" || good="$x is no zone of its profile" ;;
+		*) good="$x" ;;
+		esac
+	done
+	grep -q '^CHARGE_EVERY=[1-9][0-9]*$' "$c" 2> /dev/null || good="no CHARGE_EVERY"
+	# 144 lines a day on a charger: at the script's own 600 the power-offs before it are soon gone
+	[ "$(sed -n 's/^KEEP_LINES=\([0-9]*\)$/\1/p' "$c" 2> /dev/null)" -ge 1500 ] 2> /dev/null || good="KEEP_LINES under 1500"
+	grep -q '^\(PMIC_REG\|REGS_[A-Z]*\)=' "$c" 2> /dev/null && good="registers"
+	[ "$good" = yes ] && ok "$board's own settings: $(echo "$w" | wc -w | tr -d ' ') words, a line while the cable is in, no registers" \
+		|| bad "$board's own settings: $good"
+done
+s=plastron/buildroot/board/rg35xxsp/rootfs-overlay/etc/init.d/S90battlog
+[ -x "$s" ] && grep -q '/usr/lib/zyperos/battlog start ;;$' "$s" && ok "rg35xxsp: its own start script runs it" \
+	|| bad "rg35xxsp: no start script runs it ($s)"
 
 # The power-off never waits for the lock: held by another process, its line
 # goes without registers, the lock asked for once and the reader not at all

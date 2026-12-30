@@ -19,6 +19,12 @@ CLOSED_DIR=${CLOSED_DIR:-/boot/closed}
 # /etc/default/closed, CLOSED_WHAT and CLOSED_HANDHELD (the Smart Pro's and
 # the Smart Pro S's overlays have one), the Brick's without it
 CLOSED_DEFAULT=${CLOSED_DEFAULT:-/etc/default/closed}
+# The word that ZyperOS can't start (the report beside it, .txt), and
+# ZyperOS's own start script and the FIFO that asks it whether it may be
+# stopped (closed_read; ZyperOS's src/main.c, STOP_HOOK)
+CLOSED_NOTE=${CLOSED_NOTE:-/tmp/zyperos-no-start}
+CLOSED_ZYPEROS=${CLOSED_ZYPEROS:-/etc/init.d/zyperos}
+CLOSED_ASK=${CLOSED_ASK:-/run/zyperos-late.stop}
 
 mark() { echo "$(cut -d' ' -f1 /proc/uptime) $1" >> /tmp/boot-times; }
 
@@ -33,21 +39,82 @@ dram_values() {
 	echo "$(printf %d "0x$(cell "$1/dram_clk")") MHz, dram_tpr11 0x$(cell "$1/dram_tpr11"), dram_tpr12 0x$(cell "$1/dram_tpr12")"
 }
 
+# U-Boot's own times, which it leaves in the kernel's device tree
+# (CONFIG_BOOTSTAGE_FDT): each record's name and its time from reset, in
+# microseconds on the timer that counts from power-on, as "uboot <name>
+# <seconds>" lines, a name cut at 31 (the log pack's room for them all is
+# ZyperOS's src/hwreport.h, HW_BOOT_TIMES); nothing when it left none. board_init_f is where U-Boot
+# starts, so SPL, the DRAM's set up and any scan of it, is what comes before.
+# The Smart Pro S's script has this one too
+bootstage() {
+	d=${1:-/proc/device-tree/bootstage}
+	[ -d "$d" ] || return 0
+	for r in "$d"/*; do
+		[ -r "$r/name" ] && [ -r "$r/mark" ] || continue
+		# One big-endian cell: its four bytes, in order, as one number
+		hex=$(od -An -tx1 "$r/mark" 2> /dev/null | tr -d ' \n')
+		[ -n "$hex" ] || continue
+		us=$((0x$hex))
+		printf 'uboot %.31s %d.%06d\n' "$(tr -d '\0' < "$r/name")" $((us / 1000000)) $((us % 1000000))
+	done
+}
+
+# The Smart Pro's saved DX delays (board/smartpro/u-boot/patches/0003): what
+# sector 8191 of the card holds, beside the values this start runs with
+# (dram_values's node) and the boot loader on the card, whose eGON checksum
+# the record carries. No record means this start scanned, as each one does
+# until a record is saved; the values of a record in use mean it was read, or
+# that this start scanned and saved it. Its arguments: the card, the node
+dram_record() {
+	word() { dd if="$1" bs=4 skip="$2" count=1 2> /dev/null | od -An -tx1 | awk '{ print $4 $3 $2 $1 }'; }
+	at=$((8191 * 128))
+	magic=$(word "$1" $at)
+	case $magic in
+	5844595a) ;;
+	00000000) echo "dram record: none, this start scanned"; return ;;
+	"") echo "dram record: the card did not read"; return ;;
+	*) echo "dram record: the sector is not a record ($magic)"; return ;;
+	esac
+	by="this boot loader"
+	[ "$(word "$1" $((at + 6)))" = "$(word "$1" $((131072 / 4 + 3)))" ] || by="another boot loader"
+	saved="dram_tpr11 0x$(word "$1" $((at + 9))), dram_tpr12 0x$(word "$1" $((at + 10)))"
+	case $(dram_values "$2") in
+	*"$saved") echo "dram record: $by's, in use" ;;
+	*) echo "dram record: $by's, not in use ($saved)" ;;
+	esac
+}
+
 # The Brick's closed files on the card, each the size its list says: the
 # PowerVR driver and the XR829 firmware, the player's own copy, which the
 # ZyperOS Installer puts in the boot partition's closed/ (and System Update,
 # before it switches to a system that names one the card lacks) and the
 # system links to. Says the first that isn't, and fails; quiet when all are
-# there.
+# there. The start asks the file system for the sizes, all in one go, and
+# reads no file: the Smart Pro S's Mali library alone is 47 MB. With "read"
+# each file is read to its end and its bytes counted, which also finds a
+# file whose size is right and whose place on the card is bad (closed_read).
 closed_check() {
 	found=0
+	sizes=
+	[ "$1" = read ] || sizes=$(cd "$CLOSED_DIR" 2>/dev/null && stat -c '%s %n' -- * 2>/dev/null)
 	for list in "$CLOSED_LISTS"/*.list; do
 		[ -f "$list" ] || continue
 		found=1
 		while read -r size name _; do
 			[ -n "$name" ] || continue
-			have=$(wc -c 2>/dev/null < "$CLOSED_DIR/$name" | tr -d ' ')
-			[ "$have" = "$size" ] || { echo "$name"; return 1; }
+			if [ "$1" = read ]; then
+				have=$(wc -c 2>/dev/null < "$CLOSED_DIR/$name" | tr -d ' ')
+				[ "$have" = "$size" ] || { echo "$name"; return 1; }
+				continue
+			fi
+			case "
+$sizes
+" in
+			*"
+$size $name
+"*) ;;
+			*) echo "$name"; return 1 ;;
+			esac
 		done < "$list"
 	done
 	[ "$found" = 1 ] || { echo "(no list of them)"; return 1; }
@@ -127,6 +194,89 @@ closed_report() {
 	echo "--- end ---"
 }
 
+# A file that does not read whole, said as the start says it: a line in the
+# kernel's log and closed_report for the card. $1 is the script's name, $2
+# the file
+closed_bad() {
+	echo "$1: a closed file on the card can't be read whole ($2)" > "${CLOSED_KMSG:-/dev/kmsg}"
+	closed_report "$2" 0 "the files were read whole" > "$CLOSED_NOTE.txt" 2>&1
+}
+
+# The closed files read whole, once the home is up and nothing plays
+# (`brick closed`, `smartpros closed`: ZyperOS's sd/<device>/device.sh,
+# device_late, at the lowest priority), or as a launcher ends that drew no
+# home: the part of closed_check the start does not wait for. $1 is the
+# script's name, the rest the command that puts the missing-files picture up.
+# Not in the card's folder, and nothing of the card held open: USB Drive may
+# want it meanwhile.
+#
+# A bad file ends as it does at the start, the picture until POWER, but not
+# at once: the read takes seconds, and a game, a port, an app or USB Drive can
+# have begun in them. Only ZyperOS knows, so it is asked: CLOSED_ASK is a FIFO
+# that ZyperOS writes to when the home shows and nothing runs, and which it
+# then ends by itself (its src/latework.h, latework_stop_may; launch.sh's
+# late_no_home for a launcher that draws no home). Whichever launcher is
+# there answers: one that starts after a port finds the FIFO too. Until then
+# the report is on the card, with a word for the next start (zyperos.init,
+# note), which reads the files first (closed_again): a power-off or a crash
+# before the answer loses nothing. CLOSED_NOTE, the word the Smart Pro S's
+# splash looks for, comes last: a port's loading screen is that splash too.
+#
+# The launcher and Diatom have the display until they are gone, and stop does
+# not wait for the launcher: its end can take seconds (Sync's, the card's
+# writes), and a mode-set before it is refused. So they are waited for with no
+# bound; one that never ends leaves the picture to the next start.
+closed_read() {
+	who=$1
+	shift
+	cd /
+	if missing=$(closed_check read); then
+		mark "closed files read"
+		return 0
+	fi
+	closed_bad "$who" "$missing"
+	"$CLOSED_ZYPEROS" note
+	rm -f "$CLOSED_ASK"
+	mkfifo "$CLOSED_ASK" || return 1
+	# Opening it waits for a writer; one that goes with no line said nothing
+	until read -r _ < "$CLOSED_ASK"; do
+		[ -p "$CLOSED_ASK" ] || return 1
+	done
+	rm -f "$CLOSED_ASK"
+	"$CLOSED_ZYPEROS" stop
+	# Again, for a card that was a computer's (USB Drive) the first time, and
+	# before the wait, which a power-off may end
+	"$CLOSED_ZYPEROS" note
+	while pidof zyperos.elf diatom > /dev/null; do sleep 0.1; done
+	echo "$missing" > "$CLOSED_NOTE"
+	"$@" &
+	return 1
+}
+
+# The files read whole before anything starts (`brick again`, by
+# /etc/init.d/closed, which each of these boards has as a link to its own
+# script): ZyperOS's init asks for it where a start before found a bad one.
+# Still bad: the report, the word and the picture ($2 on, as for closed_read),
+# and it fails
+closed_again() {
+	who=$1
+	shift
+	if missing=$(closed_check read); then
+		mark "closed files read"
+		return 0
+	fi
+	closed_bad "$who" "$missing"
+	echo "$missing" > "$CLOSED_NOTE"
+	"$@"
+	return 1
+}
+
+# The missing-files picture in the boot animation's place, until POWER
+closed_picture() {
+	kill $(pidof splash) 2>/dev/null
+	/usr/lib/zyperos/splash missing &
+}
+
 start() {
 	# The card read ahead 2 MB at a time rather than 128 KB, first, before
 	# anything below loads: the boot reads about 15 MB from the root before
@@ -172,8 +322,7 @@ start() {
 		echo "brick: the closed files are not all on the card ($missing missing, the boot partition's mount status $boot_status): ZyperOS can't start" > /dev/kmsg
 		closed_report "$missing" "$boot_status" "$boot_said" > /tmp/zyperos-no-start.txt 2>&1
 		echo "$missing" > /tmp/zyperos-no-start
-		kill $(pidof splash) 2>/dev/null
-		/usr/lib/zyperos/splash missing &
+		closed_picture
 		return
 	fi
 	mark closed
@@ -201,6 +350,11 @@ start() {
 		echo 50000 > $O/sampling_rate
 		echo 80 > $O/up_threshold
 		mark "governor: ondemand"
+		# What the boot loader did, for the log pack: here, as nothing
+		# waits for it once ZyperOS has drawn. Only the Smart Pro's boot
+		# loader scans, and only it gives /dram's values
+		[ -n "$dram" ] && dram_record /dev/mmcblk0 /proc/device-tree/dram >> /tmp/boot-times
+		bootstage >> /tmp/boot-times
 	) &
 
 	# The GPU's own driver, then its display half (dc_sunxi), which waits
@@ -250,5 +404,7 @@ start() {
 
 [ -n "$BRICK_INIT_TEST" ] || case "$1" in
 start) start ;;
-*) echo "usage: $0 start" >&2; exit 1 ;;
+closed) closed_read brick /usr/lib/zyperos/splash missing ;;
+again) closed_again brick closed_picture ;;
+*) echo "usage: $0 start|closed|again" >&2; exit 1 ;;
 esac

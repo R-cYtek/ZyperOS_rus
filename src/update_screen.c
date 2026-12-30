@@ -458,18 +458,11 @@ static void update_screen_body(app *a)
 			up_cancel();
 			break;
 		case SUA_ROLLBACK: {
-			char msg[192], prog[512], dev[64];
-			const char *slash = strrchr(P_USERDATA, '/');
-			char *argv[] = { prog, "rollback", "--card", (char *)P_CARD, "--device", dev, NULL };
+			char msg[192];
 
 			uisound_play(DS_SOUND_ACCEPT);
 			cq_text(CQ_ROLLBACK, msg, sizeof msg, v->prev);
-			if (confirm_ask(a, CQ_ROLLBACK, msg)) {
-				snprintf(prog, sizeof prog, "%s/zyperos-update", P_ROOT);
-				snprintf(dev, sizeof dev, "%s", slash ? slash + 1 : P_USERDATA);
-				plat_run(argv, NULL, P_ROOT);
-				g_up_read_at = 0;
-			}
+			if (confirm_ask(a, CQ_ROLLBACK, msg)) up_go_back();
 			break;
 		}
 		case SUA_RESTART:
@@ -491,6 +484,7 @@ static void update_screen_body(app *a)
 			break;
 		}
 
+		if (g_menu_closing) break;          /* the sheet wants the shelf, or MENU over the question */
 		tick_tint(a);
 		tick_theme(a);
 		update_page_draw(a, T(S_UPDATEPAGE_TITLE), &p, np, nnotes, NULL);

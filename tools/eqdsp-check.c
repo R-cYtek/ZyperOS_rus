@@ -556,13 +556,16 @@ int main(void)
 
 	/* The shared file, and its gain */
 	{
-		eq_share s = { EQ_SHARE_MAGIC, 2, { 5, 2, 0, 0, 1 }, 8, { 0 } };
+		eq_share s = { .magic = EQ_SHARE_MAGIC, .seq = 2, .db = { 5, 2, 0, 0, 1 }, .gain = 8 };
 		int8_t gain = -1;
 
 		same = eq_share_read(&s, back, &gain) && back[0] == 5 && back[4] == 1 && gain == 8;
 		s.seq = 3;
 		report(same && !eq_share_read(&s, back, NULL), "the_shared_file_reads_whole_or_not", 0);
-		s.seq = 2;
+		eq_share_put(&s, NULL, 9);
+		report(s.seq == 3 && s.gain == 9 && !eq_share_read(&s, back, NULL),
+		       "gain_during_a_device_change_does_not_touch_the_band_counter", s.seq);
+		s.seq++;  /* the band writer publishes its change */
 		eq_share_put(&s, NULL, 4);
 		report(s.seq == 4 && s.gain == 4 && s.db[0] == 5, "the_gain_written_alone_keeps_the_bands", s.gain);
 

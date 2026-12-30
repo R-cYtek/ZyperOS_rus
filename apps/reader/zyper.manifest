@@ -5,8 +5,8 @@ by ZyperOS
 kind apps
 what Book reader
 line Read the books on your card, your page kept in each.
-version 1.0.0
-build 1
+version 1.0.1
+build 2
 api 1
 runtime native
 exec bin/aarch64/books

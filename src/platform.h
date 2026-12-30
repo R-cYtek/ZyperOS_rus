@@ -196,6 +196,19 @@ bool plat_screen_shader_in_frame(void);   /* required */
  * frame drawn over it showed those old frames again, a menu closed a moment
  * ago among them, flickering on the still home (a Brick tester, 2026-11-21). */
 bool plat_screen_kept(void);   /* required */
+/* `src` of `tex` in `dst`, upright: a video's picture that lies on its side (a
+ * phone held upright films so) has the quarter turns clockwise that put it
+ * right as its texture's user data (src/mp4video.c), none for any other
+ * texture. `turn` is the panel's own, in degrees clockwise. */
+static inline int plat_copy_turned(SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src, SDL_FRect dst, double turn)
+{
+	const int q = (int)((uintptr_t)SDL_GetTextureUserData(tex) & 3);
+
+	/* Turned about its middle: as wide before it as it is high after */
+	if (q & 1) dst = (SDL_FRect){ dst.x + (dst.w - dst.h) / 2, dst.y + (dst.h - dst.w) / 2, dst.h, dst.w };
+	return q || turn != 0 ? SDL_RenderCopyExF(r, tex, src, &dst, turn + 90 * q, NULL, SDL_FLIP_NONE)
+	                      : SDL_RenderCopyF(r, tex, src, &dst);
+}
 /* A video picture UNDER the screen, for the next plat_present only: MP4's
  * player, called at the start of a frame in place of clearing it. The frame
  * is `bg` everywhere, then the `src` part of `tex` (which may be NULL; `src`
@@ -242,6 +255,11 @@ bool plat_sign_show(const uint32_t *px, int w, int h, int x, int y, bool share);
 bool plat_sign_shown(void);   /* optional: false */
 /* The same file, with nothing shown: the panel keeps what it had */
 bool plat_save_screen_hidden(const char *path);   /* optional: false */
+/* The screen as it is drawn now, not shown, for launch.sh to put on the panel
+ * once a port or an app has ended, until the launcher has drawn again
+ * (src/kernelfb.h). False, and no file, where the panel shows no picture
+ * between two programs, or keeps the last one's by itself. */
+bool plat_save_back(const char *path);   /* optional: false */
 /* The size of plat_save_screen_hidden's picture as it is seen, landscape,
  * where it is the panel's own; false where the device saves the canvas at
  * usbdrive's 480 rows (src/usbdrive_pics.h) */
@@ -533,6 +551,7 @@ typedef struct {
 	                           * once, a minute into play, if not there yet */
 	int         console;
 	const char *cheevos;
+	const char *option_key, *option_value; /* game override before RUN, independent of the Pak */
 } plat_game_run;
 bool plat_resident_send(const plat_game_run *run);   /* shared: resident.c */
 int  plat_resident_wait(void);   /* shared: resident.c */
@@ -782,6 +801,9 @@ bool plat_resident_shown(void);                               /* shared: residen
  * it, beside this launcher in a folder whose copy was cut short, would answer
  * nothing */
 bool plat_resident_begins(void);                              /* shared: resident.c */
+/* How long the game's own recording had run as Diatom paused it, ms; -1 where
+ * it did not say (PAUSED recms=) */
+long plat_resident_rec_ms(void);                              /* shared: resident.c */
 /* The last game ended itself with no state to go on from: the one that is
  * there is from before the player left it (keep_refused_resume) */
 bool plat_resident_left_none(void);              /* shared: resident.c */
@@ -988,6 +1010,12 @@ bool plat_headphones_present(void);   /* optional: false */
  * one unit alone. */
 bool plat_headphones_known(void);   /* optional: false */
 
+/* The handheld reads its jack, and has no answer now: its switch was not
+ * found, or a read of it failed. Headphones may be in, so what is right for
+ * the speaker alone waits (src/spktune.h). False where the jack is never
+ * read. */
+bool plat_headphones_unread(void);   /* optional: false */
+
 /* A USB sound card is plugged in: a USB-C DAC, where the port can be a host.
  * False on a device whose port can't be one safely (the Brick). */
 bool plat_usb_audio_present(void);   /* optional: false */
@@ -1157,6 +1185,9 @@ bool plat_charge_read(struct ch_reading *r);   /* optional: false */
 bool plat_charge_over(const struct ch_reading *r);   /* optional: false */
 /* ...and whether this handheld is one with such a charger, for the words */
 bool plat_charge_needs_off(void);   /* optional: false */
+/* Whether this board charges on its USB port although its profile's usb_port
+ * says no_charge, one profile being for several boards */
+bool plat_usb_port_charges(void);   /* optional: false */
 
 /* MENU > Charge Limit (DESIGN.md 11.26): whether the battery's charger can
  * stop short of full (plastron's rk817 charge_control_end_threshold), and
@@ -1164,7 +1195,7 @@ bool plat_charge_needs_off(void);   /* optional: false */
  * (charge_control_start_threshold). The fake gauge above has one, written to
  * /tmp/zyperos_fake_charge_limit. */
 bool plat_charge_limit_supported(void);   /* optional: false */
-void plat_charge_limit_set(int pct);   /* optional: nothing */
+bool plat_charge_limit_set(int pct);   /* optional: false; true once the end threshold was accepted */
 
 /* Whether the device has a Wi-Fi or Bluetooth radio at all - not whether it
  * is on. A radio that is off is the player's to turn on; a device without one

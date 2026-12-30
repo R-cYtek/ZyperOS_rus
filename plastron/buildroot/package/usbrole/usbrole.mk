@@ -29,7 +29,7 @@ endif
 
 define USBROLE_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra \
-		-o $(@D)/usbrole $(@D)/usbrole.c $(@D)/rule.c $(@D)/link.c $(@D)/linkio.c
+		-o $(@D)/usbrole $(@D)/usbrole.c $(@D)/rule.c $(@D)/contact.c $(@D)/link.c $(@D)/linkio.c
 	$(USBROLE_BUILD_BT)
 endef
 

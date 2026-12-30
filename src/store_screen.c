@@ -53,6 +53,7 @@ static struct {
 	stm_list list;
 	bool list_asked;           /* a read of the kept list is on its way */
 	bool list_read;            /* ...and one came back */
+	unsigned reads;            /* how many did */
 	stm_set set;
 	unsigned gen_list, gen_apps;
 	/* How the last look for a new list ended (STM_ST_NONE: none ended
@@ -179,6 +180,18 @@ void store_end(app *a)
 	texts_drop();
 }
 
+static void refresh_ask(void)
+{
+	if (S.no_store) return;
+	S.refreshing = true;
+	stq_ask(STM_CMD_REFRESH, NULL, NULL);
+}
+
+unsigned store_reads(void)
+{
+	return S.reads;
+}
+
 bool store_pump(app *a)
 {
 	const stm_status *st;
@@ -208,6 +221,8 @@ bool store_pump(app *a)
 		list_ask();
 		changed = true;
 	}
+	/* The last look had no network, and one came: it is asked again now */
+	if (!S.refreshing && stq_look_again()) refresh_ask();
 	/* An app came or went, or the store says something new of one: the
 	 * shelf read again (it is under this screen), and the set from it */
 	if (S.gen_apps != stq_gen_apps()) {
@@ -223,6 +238,9 @@ bool store_pump(app *a)
 	while (made < 2 && stw_take(&q)) {
 		switch (q.kind) {
 		case STW_LIST:
+			if (S.list.have != q.list.have || S.list.mtime != q.list.mtime || S.list.size != q.list.size)
+				store_art_list_new();
+			S.reads++;
 			stm_list_free(&S.list);
 			S.list = q.list;
 			S.list_asked = false;
@@ -419,6 +437,8 @@ static struct {
 	unsigned moved_at;         /* the cursor moved: the box beside the list changes in quick */
 	char art_for[ZYPACK_ID_MAX + 1];
 	int art_tab;
+	unsigned art_reads;        /* the reads of the list by then: a look for it ended since */
+	bool tab_set;              /* the tab it opened on is found, or the player turned one */
 	int forced;                /* a shot's state, -1 for none */
 	int said;                  /* the state whose picture is up, and since when: */
 	unsigned said_at;          /* what moves on it starts at its first step */
@@ -482,15 +502,17 @@ static void front_moved(unsigned now)
 }
 
 /* zystore asked for the pictures of the app under the cursor and the four
- * either side of it, the cursor's first, when the cursor is on another app */
+ * either side of it, the cursor's first, when the cursor is on another app,
+ * and after a look for the list: a new one, or a network that came */
 static void front_art(void)
 {
-	const stm_app *want[9];
+	const stm_app *want[STQ_ART_APPS];
 	int t = F.tabs.at, n = S.set.ntab[t], k = 0;
 	const stm_app *cur = front_app(t, F.cur[t]);
 
-	if (!cur || (F.art_tab == t && !strcmp(F.art_for, cur->id))) return;
+	if (!cur || (F.art_tab == t && F.art_reads == S.reads && !strcmp(F.art_for, cur->id))) return;
 	F.art_tab = t;
+	F.art_reads = S.reads;
 	snprintf(F.art_for, sizeof F.art_for, "%s", cur->id);
 	want[k++] = cur;
 	for (int d = 1; d <= 4; d++) {
@@ -919,6 +941,7 @@ static void front_more(app *a)
 
 static void front_turn(app *a, int dir, unsigned now)
 {
+	F.tab_set = true;
 	/* The four stand as one group, every one in sight, and L1 and R1 go
 	 * on round its ends */
 	if (!ds_tabs_turn(&F.tabs, dir, now)) {
@@ -940,11 +963,16 @@ static void front_init(void)
 	F.art_tab = -1;
 }
 
-static void refresh_ask(void)
+/* The first tab that has something, where the player has not turned one:
+ * once, as the list comes up, so no newer list moves the screen under them */
+static void front_first_tab(void)
 {
-	if (S.no_store) return;
-	S.refreshing = true;
-	stq_ask(STM_CMD_REFRESH, NULL, NULL);
+	if (F.tab_set) return;
+	for (int t = 0; t < STM_TABS && !F.tab_set; t++)
+		if (S.set.ntab[t] > 0) {
+			F.tabs.at = F.tabs.from = t;
+			F.tab_set = true;
+		}
 }
 
 /* The front, until B */
@@ -974,11 +1002,17 @@ static void front_run(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (page_select(a, NULL) || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		{
+			const select_end end = page_select(a, NULL);
+
+			if (end == SELECT_RESUME) break;    /* the shelf is wanted (sheet_shelf) */
+			if (end || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		}
 		if (!a->running) break;             /* POWER there */
 		levels_keys(&a->in, BOOST_HIDE);
 		now = anim_now();
 		state = front_state_of();
+		if (state == SF_LIST) front_first_tab();
 		t = F.tabs.at;
 		n = S.set.ntab[t];
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_MENU]) {
@@ -1074,7 +1108,12 @@ static void store_closed_run(app *a)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (page_select(a, NULL) || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		{
+			const select_end end = page_select(a, NULL);
+
+			if (end == SELECT_RESUME) break;    /* the shelf is wanted (sheet_shelf) */
+			if (end || select_waits()) redraw_now();   /* the frame it keeps is drawn now */
+		}
 		if (!a->running) break;             /* POWER there */
 		levels_keys(&a->in, BOOST_HIDE);
 		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_MENU]) {

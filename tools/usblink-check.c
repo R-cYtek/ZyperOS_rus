@@ -271,6 +271,19 @@ int main(void)
 	usblink_after_transfer(db_dev());
 	CHECK(!g_bound, "the link outlived the screen");
 
+	printf("  Share Screen and another cable service keep separate holds:\n");
+	CHECK(usblink_for_transfer(), "the first open cannot set up the link");
+	CHECK(!usblink_for_transfer(), "a second open could reset a busy link");
+	usblink_release_dev(true);
+	usblink_release_dev(false);
+	CHECK(g_bound, "turning SSH off dropped the shared link");
+	usblink_after_transfer(db_dev());
+	CHECK(g_bound, "the first close disconnected the other cable service");
+	usblink_hold(false);
+	CHECK(g_bound, "Charge Only disconnected a remaining cable service");
+	usblink_after_transfer(db_dev());
+	CHECK(!g_bound, "the last close did not release the cable");
+
 	printf("  Developer (SSH): on until the cable comes out:\n");
 	usblink_hold(true);
 	CHECK(g_bound, "Developer (SSH) left the link off");
@@ -805,6 +818,10 @@ int main(void)
 		CHECK(g_bound && g_held_at_bind && g_request_at_bind,
 		      "the link bound before the port was held (bound %d, held %d, request %d)",
 		      g_bound, g_held_at_bind, g_request_at_bind);
+		usblink_for_transfer();
+		usblink_after_transfer(db_dev());
+		CHECK(g_bound && usbport_held() && access(g_request, F_OK) == 0,
+		      "the first close gave up the port while another cable service held it");
 		rf = fopen(g_request, "r");
 		CHECK(rf && fgets(line, sizeof line, rf) && atol(line) == (long)getpid(),
 		      "the request does not name this launcher");

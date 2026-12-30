@@ -10,7 +10,9 @@
  * ground with its tiles on it, and a tile under the cursor is its own box
  * with the ground in its four corners. Text drawn into a clear texture and
  * copied again would be blended twice and stand thin; drawn onto its own
- * ground it is blended once, and the copy is a plain one.
+ * ground it is blended once, and the copy is a plain one. The exception is a
+ * line too long for its place on the tile under the cursor: it slides, so the
+ * frame draws it, straight on the screen.
  *
  * The marks are the color drawings of design/pixel/color (src/quickart.h),
  * on whole pixels; the song's play and pause are sprites of
@@ -94,7 +96,7 @@ static const sprite SPRITES[] = {
 };
 #define SPRITE_N ((int)(sizeof SPRITES / sizeof SPRITES[0]))
 
-enum { PILL_BRIGHT, PILL_VOLUME, PILLS };
+enum { PILL_BRIGHT, PILL_VOLUME, PILL_GAME, PILLS };
 
 static struct {
 	SDL_Renderer *r;
@@ -488,10 +490,77 @@ static void text_in(SDL_Renderer *r, TTF_Font *f, const char *s, int x, int mid,
 	ui_text(r, f, fit, x, ui_cap_y(f, mid), anchor, c);
 }
 
-/* Place `i` with its corner at (ox, oy), as it is with the cursor on it
- * (`lit`) or elsewhere: its box and all in it that stands still. A level's
- * steps and the song's rail are the frame's. */
-static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int oy, bool lit)
+/* A line of a tile's text: where it stands in the tile, and its room */
+typedef struct {
+	const char *s;
+	TTF_Font *f;
+	int x, mid, room;       /* its left end, or its right one with `right`; units from the tile's corner */
+	bool right;
+	bool name;              /* a name or a line of two things: as long as it is, and no fault where it is cut */
+	SDL_Color c;
+} said;
+
+#define SAID_MOST 3
+
+typedef struct {
+	said at[SAID_MOST];
+	int n;
+	char first[192];        /* a tile's name up to its break */
+} said_all;
+
+static void say(said_all *all, const char *s, TTF_Font *f, int x, int mid, int room, bool right, bool name,
+                SDL_Color c)
+{
+	if (s && s[0] && f && room > 0 && all->n < SAID_MOST)
+		all->at[all->n++] = (said){ s, f, x, mid, room, right, name, c };
+}
+
+/* The song's tile says two, its title and its artist, or MP4 alone */
+static void song_says(const quick_view *v, int i, const tones *c, said_all *out)
+{
+	const quick_place *p = &v->plan.at[i];
+	const quick_state *st = &v->st[i];
+	TTF_Font *title = page_font(PAGE_GAME_TITLE);
+	const int mid = p->h / 2, room = p->w - SONG_TEXT_X - WIDE_PAD;
+
+	if (st->phase == QUICK_UNSET) {
+		say(out, v->name[i], title, SONG_TEXT_X, mid, room, false, false, c->name);
+		return;
+	}
+	say(out, st->buf, title, SONG_TEXT_X, mid - 42, room, false, true, c->name);
+	say(out, line_of(st), ui_font(UI_F_META), SONG_TEXT_X, mid - 2, room, false, true, c->line);
+}
+
+/* The name beside the switch, on two lines where one is too short (at the
+ * break the layout measured); the state's line under it, on the tile's whole
+ * room */
+static void wide_says(const quick_view *v, int i, const tones *c, bool lit, SDL_Color line, bool two_things,
+                      said_all *out)
+{
+	const quick_place *p = &v->plan.at[i];
+	const quick_tile *t = v->tile[i];
+	const quick_state *st = &v->st[i];
+	TTF_Font *f = ui_font(UI_F_META);
+	const int gauge = gauge_paint(NULL, t, st, c, lit, 0, 0), room = p->w - WIDE_TEXT_X - WIDE_PAD;
+	const int name_room = room - (gauge ? gauge + SMALL_PAD : 0);
+	const char *word = state_word(t, st);
+	int two = 0, at = -1, y;
+
+	if (ui_text_width(f, v->name[i]) > name_room) at = name_break(f, v->name[i], &two);
+	if (at > 0) snprintf(out->first, sizeof out->first, "%.*s", at, v->name[i]);
+	y = p->h / 2 - ((at > 0) + (word ? 1 : 0)) * LINE_H / 2;
+	say(out, at > 0 ? out->first : v->name[i], f, WIDE_TEXT_X, y, name_room, false, false, c->name);
+	y += LINE_H;
+	if (at > 0) {
+		say(out, v->name[i] + at + 1, f, WIDE_TEXT_X, y, name_room, false, false, c->name);
+		y += LINE_H;
+	}
+	say(out, word, f, WIDE_TEXT_X, y, room, false, two_things, line);
+}
+
+/* All that place `i` says, with the cursor on it (`lit`) or elsewhere: what
+ * its picture has and what a frame slides are both read from here */
+static void tile_says(const quick_view *v, int i, bool lit, said_all *out)
 {
 	const quick_place *p = &v->plan.at[i];
 	const quick_tile *t = v->tile[i];
@@ -499,8 +568,53 @@ static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int 
 	const tones c = tones_of(lit);
 	TTF_Font *f = ui_font(UI_F_META);
 	const SDL_Color line = st->phase == QUICK_FAILED ? c.fail : c.line;
+	const bool two_things = st->line_private || t->slides_w;
+
+	out->n = 0;
+	if (p->form == QUICK_FORM_PILL) return;
+	if (p->form == QUICK_FORM_SONG) {
+		song_says(v, i, &c, out);
+		return;
+	}
+	if (p->form == QUICK_FORM_WIDE) {
+		wide_says(v, i, &c, lit, line, two_things, out);
+		return;
+	}
+	/* small: at the mark's right a value's word, where no switch and no
+	 * meter stands; the name at the foot */
+	if (!gauge_paint(NULL, t, st, &c, lit, 0, 0))
+		say(out, line_of(st), f, p->w - SMALL_PAD, SMALL_TOP + ART_MID, p->w - QUICK_SMALL_SAY, true, two_things, line);
+	say(out, v->name[i], f, SMALL_PAD, p->h - SMALL_TOP - LINE_H / 2, p->w - 2 * SMALL_PAD, false, false, c.name);
+}
+
+/* How much of a line its place does not hold; 0 and under where it fits */
+static int said_over(const said *s)
+{
+	return ui_text_width(s->f, s->s) - s->room;
+}
+
+/* A line in a picture at (ox, oy), or in a frame: whole, or cut to its room */
+static void said_paint(SDL_Renderer *r, const said *s, int ox, int oy)
+{
+	if (s->name) ui_fit_slides(true);
+	text_in(r, s->f, s->s, ox + s->x, oy + s->mid, s->room, s->right ? 1 : -1, s->c);
+	if (s->name) ui_fit_slides(false);
+}
+
+/* Place `i` with its corner at (ox, oy), as it is with the cursor on it
+ * (`lit`) or elsewhere: its box and all in it that stands still. A level's
+ * steps and the song's rail are the frame's, and so is a line too long for
+ * its place under the cursor, which slides. */
+static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int oy, bool lit)
+{
+	const quick_place *p = &v->plan.at[i];
+	const quick_tile *t = v->tile[i];
+	const quick_state *st = &v->st[i];
+	const tones c = tones_of(lit);
 	const bool art = !steps_alone(t, st);
 	SDL_Rect box = { ox, oy, p->w, p->h };
+	said_all all;
+	int k;
 
 	if (p->form == QUICK_FORM_PILL) {
 		pill_box(r, snap((float)ox), snap((float)oy), snap((float)p->w), snap((float)p->h), c.ground);
@@ -508,63 +622,100 @@ static void tile_paint(SDL_Renderer *r, const quick_view *v, int i, int ox, int 
 	}
 	ui_round_rect(r, &box, DS_RADIUS_CARD, c.ground);
 	if (p->form == QUICK_FORM_SONG) {
-		const int mid = oy + p->h / 2, tx = ox + SONG_TEXT_X, room = p->w - SONG_TEXT_X - WIDE_PAD;
-		const bool song = st->phase != QUICK_UNSET;
+		/* the tape is the frame's: its reels turn. Y stands on the thing it
+		 * moves: beside the mark of what it would do */
+		if (st->phase != QUICK_UNSET) {
+			const int mid = oy + p->h / 2 + 42;
 
-		/* the tape is the frame's: its reels turn */
-		if (!song) {
-			text_in(r, page_font(PAGE_GAME_TITLE), v->name[i], tx, mid, room, -1, c.name);
-			return;
+			ui_button(r, "Y", ox + p->w - SONG_KEY_X, mid, SONG_KEY, lit ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
+			mark_at(r, sprite_at(st->phase == QUICK_ON ? "pause" : "play"), (float)(ox + p->w - SONG_MARK_X),
+			        (float)mid, c.mark);
 		}
-		text_in(r, page_font(PAGE_GAME_TITLE), st->buf, tx, mid - 42, room, -1, c.name);
-		text_in(r, f, line_of(st), tx, mid - 2, room, -1, c.line);
-		if (st->line_private && line_of(st)) D.painted_private = true;
-		/* Y on the thing it moves: beside the mark of what it would do */
-		ui_button(r, "Y", ox + p->w - SONG_KEY_X, mid + 42, SONG_KEY, lit ? UI_BUTTON_ON_ACCENT : UI_BUTTON_PLAIN);
-		mark_at(r, sprite_at(st->phase == QUICK_ON ? "pause" : "play"), (float)(ox + p->w - SONG_MARK_X),
-		        (float)(mid + 42), c.mark);
-		return;
-	}
-	if (p->form == QUICK_FORM_WIDE) {
-		const int mid = oy + p->h / 2, tx = ox + WIDE_TEXT_X;
-		const int gauge = gauge_paint(r, t, st, &c, lit, ox + p->w - WIDE_PAD, oy + SWITCH_TOP + SWITCH_H / 2);
-		const int room = p->w - WIDE_TEXT_X - WIDE_PAD;
-		const char *word = state_word(t, st);
-		/* the name beside the switch, on two lines where one is too short
-		 * (at the break the layout measured); the state's line under it,
-		 * on the tile's whole room */
-		const int name_room = room - (gauge ? gauge + SMALL_PAD : 0);
-		char first[192];
-		int two = 0, at = -1, lines, y;
-
-		if (ui_text_width(f, v->name[i]) > name_room) at = name_break(f, v->name[i], &two);
-		if (at > 0) snprintf(first, sizeof first, "%.*s", at, v->name[i]);
-		lines = 1 + (at > 0) + (word ? 1 : 0);
-		y = mid - (lines - 1) * LINE_H / 2;
-		if (art) art_paint(r, t, st, lit, (float)(ox + WIDE_PAD + ART_MID), (float)mid);
-		text_in(r, f, at > 0 ? first : v->name[i], tx, y, name_room, -1, c.name);
-		y += LINE_H;
-		if (at > 0) {
-			text_in(r, f, v->name[i] + at + 1, tx, y, name_room, -1, c.name);
-			y += LINE_H;
-		}
-		text_in(r, f, word, tx, y, room, -1, line);
-		if (word && st->line_private && word == line_of(st)) D.painted_private = true;
-		return;
-	}
-	/* small: the mark above, its line at the right of it, the name under */
-	{
+	} else if (p->form == QUICK_FORM_WIDE) {
+		(void)gauge_paint(r, t, st, &c, lit, ox + p->w - WIDE_PAD, oy + SWITCH_TOP + SWITCH_H / 2);
+		if (art) art_paint(r, t, st, lit, (float)(ox + WIDE_PAD + ART_MID), (float)(oy + p->h / 2));
+	} else {
+		/* the mark above, the name under */
 		const int my = oy + SMALL_TOP + ART_MID;
 
 		if (art) art_paint(r, t, st, lit, (float)(ox + SMALL_PAD + ART_MID), (float)my);
-		/* at the mark's right: the switch, the meter, or a value's word */
-		if (!gauge_paint(r, t, st, &c, lit, ox + p->w - SMALL_PAD, my)) {
-			text_in(r, f, line_of(st), ox + p->w - SMALL_PAD, my, p->w - QUICK_SMALL_SAY, 1, line);
-			if (st->line_private && line_of(st)) D.painted_private = true;
-		}
-		text_in(r, f, v->name[i], ox + SMALL_PAD, oy + p->h - SMALL_TOP - LINE_H / 2, p->w - 2 * SMALL_PAD, -1,
-		        c.name);
+		(void)gauge_paint(r, t, st, &c, lit, ox + p->w - SMALL_PAD, my);
 	}
+	tile_says(v, i, lit, &all);
+	for (k = 0; k < all.n; k++) {
+		if (st->line_private && all.at[k].s == line_of(st)) D.painted_private = true;
+		if (!lit || said_over(&all.at[k]) <= 0) said_paint(r, &all.at[k], ox, oy);
+	}
+}
+
+/* How long the tile under the cursor has been read: its clock starts again on
+ * another tile and with other words, as every long name's does */
+static unsigned slide_phase(const quick_view *v)
+{
+	unsigned h = 2166136261u;
+	said_all all;
+	int k;
+
+	if (v->cur < 0 || v->cur >= v->plan.n) return 0;
+	tile_says(v, v->cur, true, &all);
+	for (k = 0; k < all.n; k++)
+		if (said_over(&all.at[k]) > 0) h = h_str(h, all.at[k].s);
+	return mq_phase(MQ_QUICK, (int)v->plan.at[v->cur].id, (int)h);
+}
+
+/* The lines that lit_make left to the frame, of place `i` at (x, y): under the
+ * cursor they slide, all by one clock; on a tile the cursor only crosses they
+ * are cut, as on the page */
+static void slide_paint(SDL_Renderer *r, const quick_view *v, int i, float x, float y)
+{
+	const int ox = (int)lroundf(x), oy = (int)lroundf(y);
+	said_all all;
+	int k;
+
+	tile_says(v, i, true, &all);
+	for (k = 0; k < all.n; k++) {
+		const said *s = &all.at[k];
+
+		if (said_over(s) <= 0) continue;
+		if (i != v->cur) {
+			said_paint(r, s, ox, oy);
+			continue;
+		}
+		if (s->name) ui_fit_slides(true);
+		ui_text_marquee(r, s->f, s->s, ox + s->x - (s->right ? s->room : 0), ui_cap_y(s->f, oy + s->mid), s->room,
+		                slide_phase(v), s->c);
+		if (s->name) ui_fit_slides(false);
+	}
+}
+
+/* Where the sliding lines are, for the picture's number; `*moves` with one on
+ * its way and not at rest at an end */
+static unsigned slide_key(const quick_view *v, unsigned h, bool *moves)
+{
+	said_all all;
+	unsigned phase;
+	int k;
+
+	*moves = false;
+	if (v->cur < 0 || v->cur >= v->plan.n) return h;
+	phase = slide_phase(v);
+	tile_says(v, v->cur, true, &all);
+	for (k = 0; k < all.n; k++) {
+		const int over = said_over(&all.at[k]);
+
+		if (over <= 0) continue;
+		h = h_int(h, (unsigned)ui_pingpong(over, phase));
+		*moves |= ui_pingpong_wait(over, phase) == 0;
+	}
+	return h;
+}
+
+bool quick_draw_slides(const quick_view *v)
+{
+	bool moves;
+
+	(void)slide_key(v, 0, &moves);
+	return moves;
 }
 
 static unsigned tile_key(const quick_view *v, int i, bool lit)
@@ -647,7 +798,7 @@ static bool lit_make(SDL_Renderer *r, const quick_view *v, int i)
 
 static int pill_of(quick_id id)
 {
-	return id == QUICK_BRIGHTNESS ? PILL_BRIGHT : PILL_VOLUME;
+	return id == QUICK_BRIGHTNESS ? PILL_BRIGHT : id == QUICK_GAMEVOL ? PILL_GAME : PILL_VOLUME;
 }
 
 static unsigned h_share(unsigned h, float v)
@@ -720,7 +871,9 @@ static bool pill_make(SDL_Renderer *r, const quick_view *v, int i, bool lit)
 	look.max = st->max;
 	osdbar_render_tile(px, w, h, w, D.k, theme_index(), &look, lit ? &theme()->on_accent : NULL, true, false);
 	for (k = 0; k < look.ncells; k++) boost |= look.fill[k] > 0.002f;
-	level_art(px, w, h, quickart_level(which == PILL_BRIGHT ? "sun" : "speaker", st->level, st->max,
+	/* no step to show: the frame puts the state's word there (pill_say) */
+	for (k = 0; st->line && k < w * h; k++) px[k] = 0;
+	level_art(px, w, h, quickart_level(v->tile[i]->mark, st->level, st->max,
 	                                 which == PILL_VOLUME && plat_muted(), boost), lit);
 	if (*t && (SDL_QueryTexture(*t, NULL, NULL, &tw, &th) != 0 || tw != w || th != h)) {
 		SDL_DestroyTexture(*t);
@@ -1008,8 +1161,10 @@ static void rail_paint(SDL_Renderer *r, const quick_view *v, int i, float ox, fl
 unsigned quick_draw_picture(quick_view *v, unsigned now)
 {
 	unsigned h = body_key_of(v);
+	bool moves;
 	int i;
 
+	h = slide_key(v, h, &moves);
 	h = h_int(h, (unsigned)lroundf(v->down * 4096.0f));
 	h = h_int(h, (unsigned)lroundf(tween_at(&v->turn, now) * 4096.0f));
 	h = h_int(h, (unsigned)lroundf(tween_at(&v->fx, now) * 16.0f));
@@ -1051,6 +1206,18 @@ static void pill_copy(SDL_Renderer *r, SDL_Texture *t, float x, float y)
 	src = (SDL_Rect){ mark, 0, w - mark, h };
 	q = (SDL_FRect){ snap(x + (float)mark / D.k + (float)MARK_GAP), snap(y), (float)(w - mark) / D.k, (float)h / D.k };
 	SDL_RenderCopyF(r, t, &src, &q);
+}
+
+/* A level's word where its steps would be: Off, for a level that has one */
+static void pill_say(SDL_Renderer *r, const quick_view *v, int i, float x, float y, SDL_Color c)
+{
+	const quick_place *p = &v->plan.at[i];
+	const char *s = v->st[i].line;
+	TTF_Font *f = ui_font(UI_F_META);
+
+	if (!s) return;
+	text_in(r, f, s, (int)lroundf(x) + PILL_MARK_X + (int)lroundf(16 * D.cell / D.k) + MARK_GAP,
+	        (int)lroundf(y) + p->h / 2, p->w - QUICK_PILL_SAY, -1, c);
 }
 
 /* A busy tile's mark at its step, over the tile's picture at (x, y) */
@@ -1102,9 +1269,10 @@ void quick_draw_frame(quick_view *v, unsigned now)
 			const quick_place *pl = &v->plan.at[i];
 
 			if (pl->page != p) continue;
-			if (pl->form == QUICK_FORM_PILL)
+			if (pl->form == QUICK_FORM_PILL) {
 				pill_copy(r, D.pill[pill_of(pl->id)][0], px + (float)(pl->x + PILL_MARK_X), sy + (float)pl->y);
-			else if (pl->form == QUICK_FORM_SONG)
+				pill_say(r, v, i, px + (float)pl->x, sy + (float)pl->y, tones_of(false).name);
+			} else if (pl->form == QUICK_FORM_SONG)
 				rail_paint(r, v, i, px + (float)pl->x, sy + (float)pl->y, false);
 			else
 				busy_paint(r, v, i, px + (float)pl->x, sy + (float)pl->y, false);
@@ -1138,6 +1306,7 @@ void quick_draw_frame(quick_view *v, unsigned now)
 			if (pl->form == QUICK_FORM_PILL) {
 				pill_box(r, snap(tx), snap(ty), snap((float)pl->w), snap((float)pl->h), ui_col(th->accent, 255));
 				pill_copy(r, D.pill[pill_of(pl->id)][1], tx + (float)PILL_MARK_X, ty);
+				pill_say(r, v, at, tx, ty, tones_of(true).name);
 			} else if ((t = D.lit[at])) {
 				Uint8 light = 255;
 
@@ -1148,6 +1317,7 @@ void quick_draw_frame(quick_view *v, unsigned now)
 				if (D.lit_private[at]) frame_private();
 				if (pl->form == QUICK_FORM_SONG) rail_paint(r, v, at, tx, ty, true);
 				else busy_paint(r, v, at, tx, ty, true);
+				slide_paint(r, v, at, tx, ty);
 			}
 			SDL_RenderSetClipRect(r, NULL);
 		}

@@ -102,6 +102,8 @@ zy_send
 zy_send_can
 zy_send_result_text
 zy_size_text
+zy_sheet_draw
+zy_sheet_row_box
 zy_sliding
 zy_sound
 zy_statusbar

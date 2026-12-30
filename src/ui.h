@@ -277,6 +277,9 @@ int ui_fill_lines(TTF_Font *f, const char *text, int maxw, int cap,
  * box). Called wherever a face the main thread measures with is closed: a new
  * face opened at the same address must not be answered for the old one. */
 void ui_text_memo_clear(void);
+/* Counts up each time they are forgotten: for words laid out and kept
+ * somewhere else, which are laid out afresh when it is another number */
+unsigned ui_text_memo_age(void);
 
 /* A new frame starts: the rects and lines the host's overflow check kept of
  * the last are forgotten (src/ui.c, "the box a string must stay inside") */
@@ -310,6 +313,11 @@ void ui_fit_mark(const SDL_Rect *q);
  * to the host's check, and a clear does not start a new frame for it; off
  * again after. That screen's own shots hold its words. */
 void ui_fit_away(bool on);
+/* A line of data that may be longer than its place, since it slides while the
+ * cursor is on it (a Quick Settings tile's, src/quick_draw.c): on, a cut or a
+ * slide is said to the host's check as "slides under the cursor", which is no
+ * fault, and in no language more than in English; off again after */
+void ui_fit_slides(bool on);
 #ifdef I18N_PSEUDO
 /* A cleared screen is a new frame for it too */
 #define SDL_RenderClear(r) (ui_fit_frame(), SDL_RenderClear(r))

@@ -38,6 +38,10 @@ import tempfile
 import time
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 DIATOM = ROOT / 'diatom/build/desktop/diatom'
@@ -218,7 +222,7 @@ def main():
         print('check-premap-home: skipped, no build-native/zyperos or Diatom\'s desktop build and stub')
         return 0
     desk = desk_module()
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-premap-'))
+    tmp = Path(scratch.folder('zyperos-premap-'))
     three = {'NES': ['Ice Climber (USA).nes'], 'Game Boy': ['Tetris (World).gb'],
              'Genesis': ['Sonic the Hedgehog (USA).md']}
     try:

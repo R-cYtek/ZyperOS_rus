@@ -36,6 +36,7 @@
 PLAT_DEFAULT bool plat_save_screen(const char *path) { (void)path; return false; }
 PLAT_DEFAULT bool plat_still_size(SDL_Point *size) { (void)size; return false; }
 PLAT_DEFAULT bool plat_save_screen_hidden(const char *path) { (void)path; return false; }
+PLAT_DEFAULT bool plat_save_back(const char *path) { (void)path; return false; }
 PLAT_DEFAULT bool plat_save_size(int *w, int *h) { (void)w; (void)h; return false; }
 /* No keyboard reaches the launcher: nothing to turn on, nothing typed */
 PLAT_DEFAULT void plat_text(bool on) { (void)on; }
@@ -114,6 +115,7 @@ PLAT_DEFAULT bool plat_speaker_quiet_on(void) { return false; }
 PLAT_DEFAULT speaker_quiet_kind plat_speaker_quiet_kind(void) { return SPEAKER_QUIET_NOT_PROVEN; }
 PLAT_DEFAULT bool plat_headphones_present(void) { return false; }
 PLAT_DEFAULT bool plat_headphones_known(void) { return false; }
+PLAT_DEFAULT bool plat_headphones_unread(void) { return false; }
 PLAT_DEFAULT bool plat_usb_audio_present(void) { return false; }
 /* No clock of its own changes under its sound */
 PLAT_DEFAULT void plat_sound_clocks(bool playing) { (void)playing; }
@@ -133,8 +135,9 @@ PLAT_DEFAULT bool plat_charge_read(struct ch_reading *r) { (void)r; return false
 /* Its charger ends a charge by itself, the handheld on or off */
 PLAT_DEFAULT bool plat_charge_over(const struct ch_reading *r) { (void)r; return false; }
 PLAT_DEFAULT bool plat_charge_needs_off(void) { return false; }
+PLAT_DEFAULT bool plat_usb_port_charges(void) { return false; }
 PLAT_DEFAULT bool plat_charge_limit_supported(void) { return false; }
-PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
+PLAT_DEFAULT bool plat_charge_limit_set(int pct) { (void)pct; return false; }
 
 /* ---- the radio ---- */
 

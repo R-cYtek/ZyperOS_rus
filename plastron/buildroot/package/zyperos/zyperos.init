@@ -49,6 +49,9 @@ hung_panic_off() {
 # first frame, and stop below at a clean stop.
 ZYSTART=$CARD/.plastron/starting.txt
 ZYSESSION=$CARD/.plastron/session.txt
+# The word that a start found a closed file it could not read whole (`note`,
+# below): the next start has the files read before anything else
+CLOSED_WORD=$CARD/.plastron/closed-files.txt
 stage() {
 	echo "$1" 2> /dev/null > ${SPLASH_STAGE:-/tmp/splash-stage}
 	echo "zyboot: stage=$1" 2> /dev/null > ${KMSG:-/dev/kmsg}
@@ -625,7 +628,25 @@ groups_mount() {
 		echo "zyperos: no cgroup2 at /sys/fs/cgroup: apps do not start" > /dev/kmsg
 }
 
+# What a device's own work after the start found (init.d/brick, closed_read):
+# its report on the card, and a word for the next start, which may come before
+# the player has seen anything. Nothing on a card that is not there now (USB
+# Drive has it): the device asks again once it is back
+later_note() {
+	no_start_note
+	grep -q " $CARD " "${ZYPEROS_MOUNTS:-/proc/mounts}" 2> /dev/null || return 0
+	mkdir -p "${CLOSED_WORD%/*}" && echo "read them whole at the next start" > "$CLOSED_WORD" && sync
+}
+
 start() {
+	# The start before found a closed file that does not read whole: read
+	# again now, while nothing plays, by the device's own script. All well
+	# (the installer's Update): the word goes. Not: that script has said so,
+	# as when one is missing
+	if [ -f "$CLOSED_WORD" ] && [ ! -f /tmp/zyperos-no-start ] && [ -x /etc/init.d/closed ] &&
+	   /etc/init.d/closed again; then
+		rm -f "$CLOSED_WORD"
+	fi
 	# A device's own start said ZyperOS can't run on this card (the Brick's
 	# init.d/brick, when its closed files are missing, the player's own copy
 	# the ZyperOS Installer adds): its splash says so, and nothing starts
@@ -721,7 +742,9 @@ start() {
 	groups_mount
 	if card_whole; then
 		stage L1
-		sh "$LAUNCH" < /dev/null > /dev/null 2>&1 &
+		# Only this image's splash knows the --still handoff. A newer
+		# launch.sh on an older image must not wait for it.
+		SPLASH_STILL_SYNC=1 sh "$LAUNCH" < /dev/null > /dev/null 2>&1 &
 		echo $! > $PID
 		steady_memory < /dev/null > /dev/null 2>&1 &
 	else
@@ -832,4 +855,5 @@ stop() {
 case "$1" in
 start) start ;;
 stop) stop ;;
+note) later_note ;;
 esac

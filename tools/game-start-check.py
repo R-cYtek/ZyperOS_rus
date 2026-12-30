@@ -51,6 +51,7 @@ import shutil
 import signal
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -58,6 +59,10 @@ from contextlib import closing, suppress
 from pathlib import Path
 
 import fakediatom
+
+import scratch
+
+scratch.programs()             # those it starts end with it
 
 ROOT = Path(__file__).resolve().parents[1]
 ALL = ROOT / 'build-native/game-start'
@@ -280,7 +285,7 @@ def differs(a, b):
 
 if not BIN.exists():
     print(f'check-game-start: no {BIN} (make native)')
-    raise SystemExit(1)
+    sys.exit(1)
 tmp = tempfile.mkdtemp(prefix='zgs', dir='/tmp')     # a socket's path is 104 characters at most
 usual = {}
 
@@ -424,5 +429,5 @@ finally:
     shutil.rmtree(tmp)
 if fails:
     print(f'check-game-start: {len(fails)} FAILED')
-    raise SystemExit(1)
+    sys.exit(1)
 print('check-game-start: ok')

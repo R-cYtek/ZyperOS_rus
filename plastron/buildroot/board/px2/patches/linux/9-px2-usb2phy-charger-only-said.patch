@@ -13,6 +13,11 @@ this one now. The extcon says the same words at the same moments, so the
 RK817's input limit follows the port as before (2 A from a wall charger).
 The PHY goes off as the charger's cable goes, where it was off already.
 
+The answer is taken with the cable's power (B-valid) read once more. Read as
+gone in that one moment, the answer was dropped and nothing asked again: the
+extcon said nothing until a replug, with the computer on the link all the
+while. So the state machine looks once more after an answer.
+
 The answer is one line in the kernel's log, as Rockchip's driver has it.
 
 The two functions stand whole in this patch: tools/usbphy-check.sh runs them.
@@ -20,7 +25,7 @@ The two functions stand whole in this patch: tools/usbphy-check.sh runs them.
 diff --git a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
 --- a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
 +++ b/drivers/phy/rockchip/phy-rockchip-inno-usb2.c
-@@ -608,398 +608,406 @@
+@@ -608,398 +608,413 @@
  	/* waiting for the utmi_clk to become stable */
  	usleep_range(1500, 2000);
  
@@ -153,6 +158,13 @@ diff --git a/drivers/phy/rockchip/phy-rockchip-inno-usb2.c b/drivers/phy/rockchi
 +			/* The wall charger's cable is out: the PHY off now */
 +			if (rphy->chg_type == POWER_SUPPLY_TYPE_USB_DCP)
 +				rockchip_usb2phy_power_off(rport->phy);
++			/*
++			 * Looked at once more after an answer: B-valid that read
++			 * as gone in that one moment lost it, and no interrupt
++			 * came to ask again until a replug.
++			 */
++			if (rphy->chg_state == USB_CHG_STATE_DETECTED)
++				sch_work = true;
  			rphy->chg_state = USB_CHG_STATE_UNDEFINED;
  			rphy->chg_type = POWER_SUPPLY_TYPE_UNKNOWN;
  		}

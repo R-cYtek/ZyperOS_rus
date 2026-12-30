@@ -21,6 +21,7 @@ void diatom_vk_idle(void) { note("idle"); }
 void diatom_vk_end(void) { note("vk_end"); }
 bool diatom_port_gpu_begin(const diatom_gpu_spec *s) { (void)s; note("gl_begin"); return g_gl_ok; }
 void diatom_port_gpu_end(void) { note("gpu_end"); }
+bool diatom_port_gpu_resize(int max_w, int max_h) { (void)max_w; (void)max_h; return true; }
 uintptr_t diatom_port_gpu_target(void) { return 7; }
 void *diatom_port_gpu_proc(const char *n) { (void)n; return NULL; }
 

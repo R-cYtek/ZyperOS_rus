@@ -187,6 +187,9 @@ static retro_input_state_t   input_cb;
 static uint16_t fb[MAX_W * MAX_H];
 static int      cur_w = BASE_W, cur_h = BASE_H;
 static unsigned frame;
+/* STUBCORE_GB: hand over only a Game Boy's 160x144 of the pattern, with
+ * the original row pitch. STUBCORE_ROTATION: the game's quarter turns. */
+static bool gb;
 /* STUBCORE_SAVE: battery RAM there from load, in every state; and
  * STUBCORE_SAVE_WRITE, the frame and the byte a game saves */
 static uint8_t  save_ram[256];
@@ -286,8 +289,10 @@ static bool display_update(void)
 	return true;
 }
 /* STUBCORE_MESSAGE "F:text": the core says `text` on frame F with
- * RETRO_ENVIRONMENT_SET_MESSAGE, as FCEUmm says what an FDS disk did */
+ * RETRO_ENVIRONMENT_SET_MESSAGE, as FCEUmm says what an FDS disk did. "end:text":
+ * as the game is unloaded, as PICO-8's core says that its last save failed */
 static long message_at = -1;
+static bool message_end;
 static char message_text[128];
 
 void retro_set_environment(retro_environment_t cb)
@@ -405,11 +410,11 @@ void retro_get_system_info(struct retro_system_info *info)
 void retro_get_system_av_info(struct retro_system_av_info *info)
 {
 	memset(info, 0, sizeof *info);
-	info->geometry.base_width   = cur_w;
-	info->geometry.base_height  = cur_h;
+	info->geometry.base_width   = gb ? 160 : cur_w;
+	info->geometry.base_height  = gb ? 144 : cur_h;
 	info->geometry.max_width    = MAX_W;
 	info->geometry.max_height   = MAX_H;
-	info->geometry.aspect_ratio = 4.0f / 3.0f;
+	info->geometry.aspect_ratio = gb ? 10.0f / 9.0f : 4.0f / 3.0f;
 	info->timing.fps            = FPS;
 	rate = getenv("STUBCORE_HIGH_RATE") ? 131072.0 : 32040.0;
 	tone = getenv("STUBCORE_HIGH_TONE") ? 15000.0 : 440.0;
@@ -685,10 +690,13 @@ static void frame_late(void)
 /* STUBCORE_RATE=period:kind:drawn:undrawn,...: the stub as ZyperOS's PPSSPP
  * with Frame Rate on Auto (src/diatom_rate.h), from each of the game's
  * refreshes on: kind 60 for a game that shows a picture at every one, 30 for
- * a film that shows one at every second one by itself; `drawn` and `undrawn`
- * are what a picture costs drawn and left out, us. A picture left out and
- * the drawn one after it come in one call. STUBCORE_RATE_OWN=1: a God of
- * War, whose own wait makes the 30. STUBCORE_RATE_LOG=path: a line a call,
+ * a film that shows one at every second one by itself, 13 for a game that
+ * shows 30 one and three refreshes apart in turn, 6 for a still screen, which
+ * PPSSPP hands over once in ten; `drawn` and `undrawn` are what a picture
+ * costs drawn and left out, us. A picture left out and the drawn one after it
+ * come in one call. The limit leaves out the one after two that came a
+ * refresh apart, and counts it on a still screen too. STUBCORE_RATE_OWN=1: a
+ * God of War, whose own wait makes the 30. STUBCORE_RATE_LOG=path: a line a call,
  * the refresh it began at, how many it lasted, the pictures left out (a for
  * the frontend's late one, l for the limit's, - for none) and the limit. */
 static struct { long from, kind, drawn, undrawn; } rate_at[8];
@@ -718,6 +726,13 @@ static void rate_load(void)
 	if (!env || !env(DIATOM_ENVIRONMENT_GET_RATE, &rate_shared)) rate_shared = NULL;
 }
 
+/* The refreshes to the game's next picture */
+static int rate_next(long kind, bool wait)
+{
+	if (kind == 13) return rate_gap == 1 ? 3 : 1;
+	return kind == 30 || wait ? 2 : 1;
+}
+
 /* A call's cost, and in `span` the refreshes it lasts */
 static long rate_run(void)
 {
@@ -738,9 +753,11 @@ static long rate_run(void)
 	} else if (frame_unshown) {
 		out = 'a';
 	}
-	rate_gap = rate_at[i].kind == 30 || (limit && rate_own) ? 2 : 1;
 	cost = rate_at[i].drawn + (out != '-' ? rate_at[i].undrawn : 0);
-	span = (unsigned)(rate_gap * (out != '-' ? 2 : 1));
+	span = 0;
+	if (rate_at[i].kind == 6) span = 10;
+	else for (int n = out != '-' ? 2 : 1; n > 0; n--)
+		span += (unsigned)(rate_gap = rate_next(rate_at[i].kind, limit && rate_own));
 	if (rate_log) {
 		fprintf(rate_log, "%ld %u %c %d\n", rate_period, span, out, limit);
 		fflush(rate_log);
@@ -858,13 +875,20 @@ bool retro_load_game(const struct retro_game_info *game)
 		const char *e = getenv("STUBCORE_LATE_SRAM");
 		late_at = e && *e ? strtol(e, NULL, 10) : -1;
 	}
+	gb = getenv("STUBCORE_GB") != NULL;
+	if (env && getenv("STUBCORE_ROTATION")) {
+		unsigned rot = (unsigned)atoi(getenv("STUBCORE_ROTATION"));
+
+		env(RETRO_ENVIRONMENT_SET_ROTATION, &rot);
+	}
 	mbc3_load();
 	rumble_configure();
 	mic_configure();
 	{
 		const char *e = getenv("STUBCORE_MESSAGE"), *colon = e ? strchr(e, ':') : NULL;
 
-		message_at = colon ? strtol(e, NULL, 10) : -1;
+		message_end = colon && !strncmp(e, "end:", 4);
+		message_at = colon && !message_end ? strtol(e, NULL, 10) : -1;
 		snprintf(message_text, sizeof message_text, "%s", colon ? colon + 1 : "");
 	}
 	{
@@ -973,6 +997,11 @@ static void heap_give(void)
 
 void retro_unload_game(void)
 {
+	if (message_end && env) {
+		struct retro_message m = { message_text, 120 };
+
+		env(RETRO_ENVIRONMENT_SET_MESSAGE, &m);
+	}
 	if (save_own()) {
 		FILE *f = fopen(save_own(), "wb");
 
@@ -1427,7 +1456,7 @@ void retro_run(void)
 	 * when a game opens a menu. This is the path 3 of 6 measured cores take and
 	 * the one most likely to be broken by an implementation that computes the
 	 * destination rect once at load. */
-	if (frame && frame % 300 == 0 && !image_on) {
+	if (frame && frame % 300 == 0 && !image_on && !gb) {
 		struct retro_game_geometry g;
 		cur_w = (cur_w == BASE_W) ? WIDE_W : BASE_W;
 		memset(&g, 0, sizeof g);
@@ -1483,10 +1512,8 @@ void retro_run(void)
 
 	if (image_on) memcpy(fb, image, sizeof image);
 	/* A repeat is a NULL frame, as libretro has a core say it drew nothing new */
-	if (frame % dupe_every)
-		video_cb(NULL, (unsigned)cur_w, (unsigned)cur_h, (size_t)cur_w * sizeof(uint16_t));
-	else
-		video_cb(fb, (unsigned)cur_w, (unsigned)cur_h, (size_t)cur_w * sizeof(uint16_t));
+	video_cb(frame % dupe_every ? NULL : fb, gb ? 160 : (unsigned)cur_w,
+	         gb ? 144 : (unsigned)cur_h, (size_t)cur_w * sizeof(uint16_t));
 
 	for (i = 0; i < n; i++) {
 		int16_t s = (int16_t)(sin(phase) * 2200.0);

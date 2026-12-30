@@ -63,6 +63,7 @@
 #include "portgfx.h"
 #include "portload.h"
 #include "portmenu.h"
+#include "portown.h"
 #include "portzip_run.h"
 #include "port_saves.h"
 #include "private.h"
@@ -429,10 +430,30 @@ static void handover_notices(void)
 	notice_render(&share, PORT_SHARE_DARK, DS_DARK);
 }
 
+/* A failed handover cancels the request and returns saves to their owner. */
+static bool output_refused(app *a, const char *request, const char *name, bool listed)
+{
+	fprintf(stderr, "launch: audio handover failed; %s does not start\n", name);
+	unlink(plat_flag(request));
+	unlink(plat_flag(MP4HAND_PATH));
+	if (!strcmp(request, PORT_REQUEST)) {
+		port_saves_unhand();
+		if (listed) playing_clear();
+	}
+	unlink(plat_flag(STATS_PORT_NOTE));
+	unlink(plat_flag(PORT_RETURN));
+	ctl_port_clear(ctl_dir());
+	bgm_hold(BGM_HOLD_GAME, false);
+	result_message(a, name, T(S_LAUNCH_COULDNT_START));
+	return false;
+}
+
 /* `core` in place of the shelf's own: Splore runs on your PICO-8 whichever
  * core the shelf plays its carts on */
 static void launch_port_core(app *a, const system_cfg *s, const char *file, const char *core,
                              const char *roms, const char *folder);
+/* The start goes back into this port by itself (launch, app.resume_menu) */
+static bool g_port_back;
 
 /* A port, or a game of a shelf run as one: in `roms`/`folder`, its own
  * card's (a second card's game of a system run as a program keeps its file
@@ -448,7 +469,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	char path[LIB_PATH * 2], missing[CFG_STR], pm_ports[LIB_PATH] = "";
 	const char *dmode = DMODES[0].name;
 	FILE *f;
-	bool ok;
+	bool ok, listed;
 
 	/* A port's zip going in by itself: not PortMaster beside it, nor the
 	 * port half there (src/portzip.h) */
@@ -500,7 +521,31 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	/* Before the request: once that is there launch.sh starts the port, even
 	 * after a crash here, and an Auto state not marked as used would then go
 	 * back over what is played now, at the start after it */
-	port_saves_hand(s, folder, file, g_ctl_fresh);
+	{
+		/* A port with states is in the "playing" record, as a game is
+		 * (src/place.c), and written anew before the port can start: what
+		 * goes wrong in a start back into it leaves a record with no
+		 * "off", and the start after it is the home. With no record on the
+		 * card none may stay from before either */
+		const bool back = g_port_back;
+
+		/* Keep the decision that created the record. The card can change
+		 * before a failed handover needs to undo it. */
+		listed = port_saves_has(s, file);
+		const bool rec = listed && playing_set(a);
+
+		g_port_back = false;
+		if (listed && !rec) playing_clear();
+		if (listed && !port_saves_hand(s, folder, file, g_ctl_fresh, back, rec ? playing_record() : "")) playing_clear();
+		else if (!listed) port_saves_hand(s, folder, file, g_ctl_fresh, false, "");
+		/* Nobody pressed A for it: from its beginning it does not start */
+		if (back && !port_saves_back()) {
+			port_saves_unhand();
+			playing_clear();
+			result_message(a, s->name, port_saves_why(PS_failed, false));
+			return;
+		}
+	}
 	/* Written whole, then renamed into place: launch.sh reads it the moment
 	 * this process is gone, and half a path would run nothing. (In
 	 * ZYPEROS_FLAG_DIR on a computer, plat_flag, where a check reads it.) */
@@ -510,8 +555,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * portkeys with --menu (src/portmenu.h). A standalone emulator's script
 	 * gets the game as its argument, the second field; a port's script is
 	 * the game, and its second field is empty (port_menu_for). The fifth,
-	 * "mp4", is for a program MP4 plays on over (port_keeps_mp4: your
-	 * PICO-8): launch.sh stops MP4 for every other. The sixth, PortMaster's
+	 * "mp4", keeps the music playing (port_keeps_mp4). The sixth, PortMaster's
 	 * alone, is the second card's folder it installs ports in. The seventh is
 	 * the Bluetooth headset the sound goes to (aout_port_headset), which the
 	 * system's default never is: launch.sh makes it the port's. The eighth,
@@ -520,12 +564,17 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * as far as the last one that says something */
 	{
 		const aout_state ao = aout_now();
-		const char *headset = aout_port_headset(&ao, port_keeps_mp4(core));
+		const bool keep = port_keeps_mp4(core);
+		const char *music = keep ? PORT_KEEPS_MP4 : "";
+		const char *headset = aout_port_headset(&ao, keep);
 		bool run = !strncmp(core, RUN_PREFIX, strlen(RUN_PREFIX));
 		char lib[LIB_PATH * 4] = "", more[LIB_PATH * 5 + 160] = "";
 		bool vulkan = !run && !strcmp(port_graphics_lib(s, roms, folder, file, lib, sizeof lib), PORTGFX_VULKAN);
 
 		if (!vulkan) lib[0] = '\0';
+		/* None left from another port's start: this one's is written
+		 * below, once its loading page is up */
+		unlink(plat_flag(PORTOWN_LIST));
 		if (!run) {
 			FILE *note;
 
@@ -540,12 +589,12 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 				fclose(note);
 			}
 		}
-		if (lib[0])
-			snprintf(more, sizeof more, "\t%s\t%s\t%s\t%s", port_keeps_mp4(core) ? PORT_KEEPS_MP4 : "", pm_ports,
-			         headset, lib);
-		else if (port_keeps_mp4(core)) snprintf(more, sizeof more, "\t%s", PORT_KEEPS_MP4);
-		else if (headset[0])      snprintf(more, sizeof more, "\t\t%s\t%s", pm_ports, headset);
-		else if (pm_ports[0])     snprintf(more, sizeof more, "\t\t%s", pm_ports);
+		/* The last populated field determines the length. MP4 and the
+		 * second card can both be present in the same request. */
+		if (lib[0])           snprintf(more, sizeof more, "\t%s\t%s\t%s\t%s", music, pm_ports, headset, lib);
+		else if (headset[0])  snprintf(more, sizeof more, "\t%s\t%s\t%s", music, pm_ports, headset);
+		else if (pm_ports[0]) snprintf(more, sizeof more, "\t%s\t%s", music, pm_ports);
+		else if (keep)        snprintf(more, sizeof more, "\t%s", music);
 		if (run)
 			ok = f && fprintf(f, "%s/%s\t%s\t%s\t%s%s\n", P_CARD, core + strlen(RUN_PREFIX), path,
 			                  port_menu_for(core) ? s->tag : "", dmode, more) > 0;
@@ -558,6 +607,7 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
 		unlink(plat_flag(PORT_REQUEST ".tmp"));
 		port_saves_unhand();
+		if (listed) playing_clear();
 		if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
 		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
 		return;
@@ -577,32 +627,45 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		if (!stats_hand_over(s->tag, file, plat_flag(STATS_PORT_NOTE), (long)time(NULL), stats_mono_ms()))
 			fprintf(stderr, "port: couldn't write %s; this play is not timed\n", STATS_PORT_NOTE);
 	}
-	/* The shelf comes back on this game, and an audiobook keeps its place:
-	 * launch.sh stops MP4 too, as the port needs the sound card and the
-	 * memory, but over your PICO-8 (below). */
+	/* The shelf comes back on this game, and an audiobook keeps its place. */
 	remember_place(a);
 	{
 		FILE *r = fopen(plat_flag(PORT_RETURN), "w");
 		if (r) fclose(r);
 	}
 	book_keep(true);
-	/* MP4 kept playing over it (your PICO-8): its queue to the follower
-	 * launch.sh starts beside it, and the resume row kept, for a power-off
-	 * over the program (src/mp4hand.h). Any other port takes the sound
-	 * (launch.sh stops MP4's daemon), and the launcher that comes back after
-	 * it is no start after a power-off: nothing opens MP4 by itself then
-	 * (src/mp4resume.h) */
+	/* A shared port hands MP4 to its follower. Even an empty queue
+	 * identifies a menu that can start music. Roll back on failure. */
 	unlink(plat_flag(MP4HAND_PATH));
-	if (port_keeps_mp4(core)) mp4_hand_save();
-	else                      resume_clear();
-	/* And PICO-8 quiet from its first sound while MP4 plays; never another */
+	if (port_keeps_mp4(core)) {
+		if (!mp4_hand_save()) { output_refused(a, PORT_REQUEST, s->name, listed); return; }
+	} else resume_clear();
+	/* POWER follows whether MP4 plays, as does the older PICO-8 cut. */
 	port_quiet_hand(port_keeps_mp4(core));
+	port_back_screen(a, true);
 	anim_launch(a);
 	/* A share goes on into the port where portkeys is there to hold it and to
 	 * show that the screen is shared; else the loading page says that it
 	 * stopped */
 	screenshare_leave(SCREENSHARE_WAY_PORT);
 	port_loading_screen(a, s);
+	/* The port's own libraries that cannot load here, for which launch.sh lets
+	 * the system's stand in (src/portown.h). Looked for only now, after A's
+	 * sound and with the loading page up: a port with hundreds of libraries on
+	 * a slow card takes seconds. launch.sh reads the list once this process is
+	 * gone; without one the port starts as it is. None for a port with save
+	 * states: no state of one with a library covered was ever saved and
+	 * loaded */
+	if (!listed && strncmp(core, RUN_PREFIX, strlen(RUN_PREFIX))) {
+		const long long from = stats_mono_ms();
+		char dir[LIB_PATH * 2];
+		int own;
+
+		snprintf(dir, sizeof dir, "%s/%s", roms, folder);
+		own = portown_write(plat_flag(PORTOWN_LIST), dir, file);
+		if (own < 0) fprintf(stderr, "port: couldn't write %s\n", PORTOWN_LIST);
+		else fprintf(stderr, "port: its own libraries read in %lld ms, %d cannot load here\n", stats_mono_ms() - from, own);
+	}
 	/* What px2-open's status says while no launcher runs to say it, with
 	 * launch.sh's process for its quit (src/ctl.h) */
 	start_parent_wait();
@@ -657,11 +720,8 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * library its script loads before SDL (src/p8fx.h), Off and no border
 	 * written too, so what is drawn is never an earlier start's */
 	if (!strcmp(core, P8_CORE)) p8fx_send(a, (int)(s - a->sys.systems));
-	if (!port_keeps_mp4(core) && !aout_port_release()) {
-		fprintf(stderr, "port: could not release the shared output\n");
-		unlink(plat_flag(PORT_REQUEST));
-		bgm_hold(BGM_HOLD_GAME, false);
-		result_message(a, s->name, T(S_LAUNCH_COULDNT_START));
+	if (port_keeps_mp4(core) ? !aout_port_handoff() : !aout_port_release()) {
+		output_refused(a, PORT_REQUEST, s->name, listed);
 		return;
 	}
 	/* The share into portkeys's hands, or a sender that has not ended yet
@@ -726,6 +786,7 @@ static bool app_env_write(void)
 		.voice = voice >= 0 && voice < UIS_OFF ? uisound_setting_id(voice) : NULL,
 		.sound_level = 100,
 		.clock24 = g_clock24,
+		.zone = getenv("TZ"),
 		.rumble_pct = rumble_level_pct(rumble_menu()),
 		.battery_icon = BATT_IDS[g_batt_mode >= 0 && g_batt_mode < BATT_MODES ? g_batt_mode : BATT_PCT],
 		.there = app_env_there,
@@ -801,6 +862,7 @@ bool launch_app(app *a, const char *id, const char *display)
 	port_quiet_hand(false);
 	/* A share goes on into the app, as into a port; portkeys hides the app
 	 * from it (port_seen) */
+	port_back_screen(a, shelf != NULL);
 	if (shelf) anim_launch(a);
 	screenshare_leave(SCREENSHARE_WAY_PORT);
 	if (shelf) {
@@ -821,6 +883,7 @@ bool launch_app(app *a, const char *id, const char *display)
 		notice_render(&shot, plat_flag(PORT_SHOT_DARK), DS_DARK);
 	}
 	record_words_port(a->r);
+	if (!aout_port_release()) return output_refused(a, APP_REQUEST, id, false);
 	screenshare_leave_finish();
 	a->running = false;
 	return true;
@@ -857,6 +920,7 @@ static void p8_page_screen(app *a)
 		}
 		if (a->in.pressed[IN_ACCEPT] && update_page_key(&p, "A") == SUA_NONE)
 			uisound_play(DS_SOUND_DENY);
+		if (g_menu_closing) break;          /* the sheet wants the shelf (sheet_shelf) */
 		tick_tint(a);
 		tick_theme(a);
 		update_page_draw(a, T(S_PICO8_PAGE_TITLE), &p, np, nnotes, icon);
@@ -1183,6 +1247,7 @@ static void pm_install_loop(app *a, const system_cfg *s, SDL_Texture *icon)
 			break;
 		}
 
+		if (g_menu_closing) break;          /* the sheet wants the shelf (sheet_shelf) */
 		tick_tint(a);
 		tick_theme(a);
 		{
@@ -1338,6 +1403,18 @@ void port_after_run(app *a)
 	cq_id q;
 	int r, i;
 
+	{
+		/* The start that went back into a port by itself after a power-off,
+		 * and could not load its state: nothing ran, and A tries it again */
+		ps_code code;
+
+		if (port_saves_back_failed(&code)) {
+			unlink(plat_flag(PORT_RAN));
+			if (a->screen != SCREEN_GAMES || v->cursor < 0 || v->cursor >= v->list.count) return;
+			result_message(a, sv_game(v, v->cursor)->title, port_saves_why(code, false));
+			return;
+		}
+	}
 	if (!port_ran_read(plat_flag(PORT_RAN), &ran)) return;
 	unlink(plat_flag(PORT_RAN));
 	/* MENU+START went to the home: he left it, whatever it said */
@@ -1927,9 +2004,14 @@ static void launch_on_run(app *a)
 
 		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
 		         game_folder(s, sv_game(v, v->cursor)));
-		if (port_needs_pm(a, s, dir, sv_game(v, v->cursor))) return;
-		launch_port_core(a, s, romfile, s->core, game_roms_root(s, sv_game(v, v->cursor)),
-		                 game_folder(s, sv_game(v, v->cursor)));
+		/* Back into it after a power-off: read and cleared here, as a
+		 * game's is below, whatever the start comes to */
+		g_port_back = a->resume_menu;
+		a->resume_menu = false;
+		if (!port_needs_pm(a, s, dir, sv_game(v, v->cursor)))
+			launch_port_core(a, s, romfile, s->core, game_roms_root(s, sv_game(v, v->cursor)),
+			                 game_folder(s, sv_game(v, v->cursor)));
+		g_port_back = false;
 		return;
 	}
 
@@ -2308,6 +2390,8 @@ static void launch_on_run(app *a)
 		               want_menu || link_open, cheats_without);
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
+		        .option_key = N64_FRAMERATE,
+		        .option_value = n64_framerate(db_lib(), s->tag, s->core, romfile),
 		        .resume = ds_fresh || core_fresh || bios_fresh || save_fresh || g_ctl_fresh ? "" : st,
 		        .exit_state = st, .preview = pv, .card = cf,
 		        .console = console, .cheevos = active[0] ? active : NULL })) {
@@ -2482,6 +2566,9 @@ static void launch_on_run(app *a)
 			resident = (r == RES_EXIT);
 			died = plat_resident_crashed() || (r == RES_DEAD && (plat_resident_started() ||
 			       !plat_resident_error()[0] || !strcmp(plat_resident_error(), "crash")));
+			/* Before any way off, POWER's own or the system's: a game that
+			 * stood still is not the next start's (src/place.c) */
+			playing_ended(!died);
 			/* Its core crashed as it started on Vulkan, which can be after
 			 * RUNNING, in its first frame: no more a game played than one
 			 * that never ran, so it is tried again, on OpenGL ES now */
@@ -2769,7 +2856,7 @@ static void launch_on_run(app *a)
 		render(a);
 		/* Its system where it is now: Recents or Screenshots may have come */
 		o = sys_at_tag(a, tag);
-		if (o < 0 || !coreopts_start_failed(a, &a->sys.systems[o]))
+		if (o < 0 || !coreopts_start_failed(a, &a->sys.systems[o], romfile))
 			game_said(a, title, T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
 	} else if (by_itself || no_diatom) {
 		/* Back at the shelf with no press of the player's: said, so it does

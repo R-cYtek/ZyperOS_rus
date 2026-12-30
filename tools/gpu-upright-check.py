@@ -28,6 +28,9 @@ no half here (PORTS), and when, on any of them:
     LCD No Backlight, and under 100%, its bright quarter is not top left;
   - a DS frame's top screen is not at the top, or a GPU core's frame, drawn
     GL's way up or top down, is not the picture to the pixel;
+  - a GPU core's frame that grows or shrinks in the middle of its game is not
+    the picture to the pixel from that frame on, or the frame before it is
+    not whole on the panel meanwhile;
   - the Border, a notice, the level bar, On-Screen Stats or the low-battery
     disc is drawn anywhere but in its place, or not at all, or a notice
     upside down; the bar and the line at the launcher's scale, the

@@ -216,16 +216,6 @@ static void row_words(zy_app *app, const struct lay *l, const struct row *r, int
 	zy_text_fit(app, role, x, mid - size * 2 / 5, room, ink, r->label, on ? ZY_FIT_SLIDE : ZY_FIT_ELLIPSIS);
 }
 
-/* The triangle that says the list goes on, its box's top at `top` */
-static void details_mark(zy_app *app, int cx, int top, bool up)
-{
-	const float x = zy__pxf(app, (float)cx), w = zy__pxf(app, ZY_MORE_W) / 2;
-	const float y0 = zy__pxf(app, (float)top), y1 = zy__pxf(app, (float)(top + ZY_MORE_H));
-	const float at[] = { x - w, up ? y1 : y0, x + w, up ? y1 : y0, x, up ? y0 : y1 };
-
-	zy__poly(app, at, 3, app->look.theme.text_dim);
-}
-
 struct state {
 	int   cursor;     /* the row under the cursor */
 	int   slot;       /* ...and its slot */
@@ -281,8 +271,8 @@ static void panel(zy_app *app, const zy_details_menu *m, const struct lay *l, co
 	if (round_list(l)) {
 		SDL_RenderSetClipRect(app->renderer, NULL);
 		/* A list that goes round carries on both ways, always */
-		details_mark(app, cx, l->rows_y - ZY_RELATED - ZY_MORE_H, true);
-		details_mark(app, cx, l->rows_y + rows_h + ZY_RELATED, false);
+		zy__more(app, cx, l->rows_y - ZY_RELATED - ZY_MORE_H, true);
+		zy__more(app, cx, l->rows_y + rows_h + ZY_RELATED, false);
 	}
 	if (l->note) {
 		box(app, l->x + pad, l->rule_y + pad / 2, room, ZY_RULE, 0, t->edge);

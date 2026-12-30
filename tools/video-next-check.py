@@ -7,9 +7,12 @@ against check-pico8-mp4's stand-in daemon, as check-video-pages runs it.
 A show of four episodes: the second was left at 1:40, the third has a place
 past its end (a longer file had its name), and the fourth does not open. A on
 the fourth says so and is the show's page again, its place kept and nothing
-marked watched. At the first's end the second comes by itself, from 1:40, and
-says so. MENU in its Episodes closes them alone, and Down opens them again. R1 to the third, whose place is no last minute, marks nothing. R1 to
-the fourth stops there and says so: no other episode is started in its place.
+marked watched. With the first playing and its controls gone, the volume and
+brightness keys bring their bar alone, and Left brings the controls. At the
+first's end the second comes by itself, from 1:40, and says so. MENU in its
+Episodes closes them alone, and Down opens them again. R1 to the third, whose
+place is no last minute, marks nothing. R1 to the fourth stops there and says
+so: no other episode is started in its place.
 
 Every wait is for an event, never a time. build-native/zyperos must be built
 (make native)."""
@@ -24,12 +27,19 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 SHOW = 'Videos/Night Ferry/'
 ONE, TWO, THREE, FOUR = (SHOW + f'Night Ferry - S01E0{n}.mp4' for n in (
     '1 - Low Tide', '2 - The Rope Locker', '3 - Harbor Watch', '4 - The Lamp Room'))
 fails = []
+# On the Pixel 2's 640x480, with the controls away and nothing else up: the
+# level bar's rows, over the picture, and the controls' own, under it
+BAR, KEYS = (14, 54), (440, 480)
 
 
 def check(ok, what):
@@ -197,6 +207,37 @@ def run(desk, tmp, card):
                 key('a')
                 ok = waited(sent(2, ONE), 'A on the first')
             check(ok and last()[1] == '0.0', f'the first has no place, and plays from its start ({last()})')
+            shows = [l for l in list(daemon.got) if l.startswith(('VIDEO\t', 'PLAY\t'))]
+            shows = shows[:max(i for i, l in enumerate(shows) if l.startswith('PLAY\t'))]
+            check(shows[-1] == 'VIDEO\tshow=1', f'its picture is asked for before it plays: the sound waits for it ({shows[-3:]})')
+
+            # The level keys bring their bar alone, over the picture as it
+            # is: no controls while it is up, which would outlast it. Any
+            # other key brings them
+            def lit(rows):
+                """Whether anything but black is in those rows of the screen"""
+                path = tmp / 'level.png'
+                walk.ask(dsock, f'shot {path}')
+                bpp, img = quit_check.png.load(str(path), rows[1])
+                return any(any(img[y][x:x + 3]) for y in range(*rows) for x in range(0, len(img[y]), bpp))
+
+            if ok:
+                ok = waited(lambda: not lit(BAR) and not lit(KEYS), 'the controls gone: the picture alone')
+            for k in ('volup', 'brightdown'):
+                if ok:
+                    seen, under = [], []
+                    key(k)
+
+                    def shown_and_gone(seen=seen, under=under):
+                        under.append(lit(KEYS))
+                        seen.append(lit(BAR))
+                        return any(seen) and not seen[-1]
+                    ok = waited(shown_and_gone, f'{k}: its bar, and gone again')
+                    check(ok and not any(under), f'{k}: the bar alone, the controls stay away')
+            if ok:
+                key('left')
+                ok = waited(lambda: lit(KEYS), 'Left: the controls')
+                check(ok, 'another key brings the controls')
             if ok:
                 goes_to(daemon.len - 12)
                 ok = waited(lambda: drawn('Next in 12 s'), 'the card with the second')

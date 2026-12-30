@@ -1225,7 +1225,8 @@ ZY_PUBLIC int zy_text_fit(zy_app *app, zy_text_role role, int x, int y, int w, z
  * zy_text_fit or zy_font_fit). A sliding line moves only as the app draws
  * it again, so an app that draws when something changes asks this after
  * zy_present: while it is true, draw the next frame too; once it is false,
- * the screen can stand still. A line that fits never slides. */
+ * the screen can stand still. A line that fits never slides. True too while
+ * a bottom sheet rises (zy_sheet_draw). */
 ZY_PUBLIC bool zy_sliding(zy_app *app);
 
 /* ---- Shapes ---- */
@@ -1529,6 +1530,59 @@ ZY_PUBLIC int zy_details(zy_app *app, const zy_details_menu *menu);
  *
  * The library's own, good until zy_close. */
 ZY_PUBLIC const char *zy_details_word(zy_app *app);
+
+/* ---- The bottom sheet ----
+ *
+ * What the thing on the screen is set to, with that thing still in sight: a
+ * panel risen from the screen's foot over the app's own page, as the system
+ * has over a song, a picture and a video. A title, up to three lines of
+ * facts, a rule and the rows, six in sight; where there are more, a small
+ * triangle says on which side and a bar at the panel's right side how far.
+ *
+ * It is a drawing and no loop: the page under it is the app's, which draws
+ * it first and the sheet over it each frame, so a row that changes the page
+ * shows at once what it changed. The cursor and the buttons are the app's
+ * too, and they are the system's: Up and Down go from row to row, Left,
+ * Right and A turn the row's value, B closes the sheet. For what can be
+ * done with an item of a list the menu is zy_details. */
+
+/* The most lines under a sheet's title */
+#define ZY_SHEET_LINES 3
+
+typedef struct {
+	const char *word;    /* in Title Case: "Line Space" */
+	const char *value;   /* what it is set to, at its right end: "Normal"; NULL for none */
+	bool        dead;    /* it does nothing here: dim, and the cursor still stops on it */
+} zy_sheet_row;
+
+typedef struct {
+	const char         *title;                 /* one line, cut with its sign where it is too long */
+	const char         *line[ZY_SHEET_LINES];  /* facts under it */
+	int                 n_lines;               /* how many of them, 0 to ZY_SHEET_LINES */
+	const zy_sheet_row *rows;
+	int                 n, cursor;             /* all the rows, and the one under the cursor */
+	int                 top;                   /* the first in sight: what the last zy_sheet_draw returned, 0 as it opens */
+	unsigned            at;                    /* zy_time as it opened, which it rises from; 0 for a sheet at rest */
+	unsigned            now;                   /* zy_time as the frame began, for every call of the frame; 0 to read it at each */
+} zy_sheet;
+
+/* Draw the scrim over the page and the sheet on it. Returns the first row
+ * in sight: `top`, or as little past it as brings the cursor's row in; the
+ * app keeps it for the next frame. While the sheet rises zy_sliding is
+ * true, so an app that draws when something changes draws the next frame
+ * too. A line or a row's words too long for their place are cut with their
+ * sign, and slide on the row under the cursor. -1 with nothing drawn
+ * (zy_error) for a sheet with no rows, a cursor on none of them, or an app
+ * with ZY_OWN_GL. */
+ZY_PUBLIC int zy_sheet_draw(zy_app *app, const zy_sheet *sheet);
+
+/* Where row `row` of that sheet is drawn, in units, between the panel's
+ * paddings: for a value that is no word, which the app draws itself over
+ * the sheet (a scale of dots), its right end at x + w. Any of the four may
+ * be NULL. False for a row that is not in sight. While the sheet rises its
+ * place is the clock's: put zy_time in the sheet's `now` once a frame, and
+ * the value stands on its row. */
+ZY_PUBLIC bool zy_sheet_row_box(zy_app *app, const zy_sheet *sheet, int row, int *x, int *y, int *w, int *h);
 
 /* ---- A typeface of the app's own ----
  *

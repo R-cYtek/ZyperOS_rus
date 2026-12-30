@@ -18,14 +18,22 @@
 #
 # Looked for with "command -v", not in the image, and left out: each port
 # goes on without it, or it is not the system's to have.
-#   jq (68 gmloader patchscripts): they read gmloader.json's save_dir with
-#     it, and take saves/ without it
 #   ldd (Your Only Move Is HUSTLE Demo): a line in its log
 #   systemctl (Stardew Valley): restarts ArkOS's oga_events, not here
 #   swaymsg (Penumbra Overture): only under sway
 #   dotnet, mono (4 patchscripts): PortMaster's own runtimes, which the
 #     port mounts and puts on PATH first
 #   pm_platform_helper, pm_finish: shell functions of PortMaster's funcs.txt
+# And two that ports run without looking, left out as well:
+#   xrandr (Hunt for the Shadow Rider, Plaque Attack Remake): it asks an X
+#     server, and there is none here. A stand-in that gave the screen's size
+#     would stop the first of them on every 640 x 480 handheld where it has
+#     been started: its script takes Hunt.pck at that size, and a first start
+#     without an answer has deleted that file
+#   dialog (Rlvm, which PortMaster lists as deprecated; Moonlight Old, which
+#     streams with drivers these handhelds do not have): its menus are for a
+#     text console, and no handheld's kernel has one (CONFIG_VT). With it
+#     Rlvm's menu ends at once, as it does without
 # Two run without looking, which the image lacked until 1.1.3. rsync, which
 # copies the port's files into place: AM2R (PortMaster's second repository,
 # PortMaster-MV-New), Aquaria and Max Payne. Revenge of the Titans looks for
@@ -56,6 +64,26 @@
 # names a folder with it, and takes a random name without), and zramctl (9
 # ports, for ArkOS alone).
 #
+# And taskset, which no script there names, so the list above did not have it.
+# PortMaster's own tasksetter looks for it ("command -v taskset") and, with
+# lscpu, gives 58 ports the $TASKSET they start their game with (Celeste,
+# FEZ): "taskset -c" and every core of the highest speed, which is all four on
+# most handhelds and the four fast ones on the Smart Pro S. Without taskset it
+# is empty. A port from elsewhere runs "taskset -p 8 THREAD" for the thread
+# that draws, another mask for the ones beside it, and throws the errors away.
+#
+# Then the commands every script runs with no look first, in PortMaster-New at
+# 094f31c (2026-12-24, 1,553 ports). wget: BusyBox's has no HTTPS ("not an
+# http or ftp url") and no --show-progress, so four ports never got what they
+# download at their first start: Hurrican and Canabalt their data, Jagged
+# Alliance 2 its engine, Crysalis its RPG Maker package. BusyBox's own TLS
+# checks no certificate, so it is GNU wget, over the image's OpenSSL and root
+# certificates. And jq: Descent III reads its settings.json with it at each
+# start, and without it passed none of those settings on. 70 GameMaker
+# patchscripts look for jq, and read gmloader.json's save_dir with it. That is
+# the folder they take without it, saves/ (gamedata/ in DEVOLVER Bootleg), in
+# each one that uses it.
+#
 # And the ones PortMaster itself runs (PortMaster-GUI at 9efc198,
 # 2026-11-12): pgrep and pkill from its window (pugwash: "pgrep -f
 # love.aarch64" at its start, which stopped there on the Brick's 1.1.1-rc.7
@@ -82,9 +110,12 @@ rsync        rsync     BR2_PACKAGE_RSYNC    AM2R's patchscript, Aquaria and Max 
 7zr          7zip      BR2_PACKAGE_7ZIP     7z by p7zip's other name
 xargs        busybox   CONFIG_XARGS         a port's patchscript that looks for it first
 nproc        busybox   CONFIG_NPROC         a port's script that looks for it first
+taskset      busybox   CONFIG_TASKSET       PortMaster's tasksetter, for the $TASKSET 58 ports start their game with (Celeste, FEZ), and a port's script that places its threads ("taskset -p MASK THREAD")
 mountpoint   busybox   CONFIG_MOUNTPOINT    a port's script that looks for it first
 find         busybox   CONFIG_FEATURE_FIND_DELETE  find with -delete, which 6 ports' scripts clear files with (Pixel Wheels, Super Hexagon) and a Portal port ("find: unrecognized: -delete")
 mkswap       util-linux -                   Deponia, for its swap, which it goes on without
 swapon       util-linux -                   Deponia, for its swap
 swapoff      util-linux -                   Deponia, for its swap
 grep         grep      BR2_PACKAGE_GREP     GNU grep's options in ports' scripts, which BusyBox's grep lacks: --line-buffered (LCEReborn, "grep: unrecognized option", exit 141), -P (3 ports)
+wget         wget      BR2_PACKAGE_WGET     ports' downloads at their first start, over HTTPS and with --show-progress, which BusyBox's wget lacks: Hurrican, Canabalt, Jagged Alliance 2, Crysalis
+jq           jq        BR2_PACKAGE_JQ       Descent 3's settings, and 70 GameMaker ports' patchscripts, for gmloader.json's save_dir

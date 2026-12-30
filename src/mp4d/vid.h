@@ -50,6 +50,10 @@ void vid_close(void);
  * of the file's seconds go by in one. */
 void vid_clock(double heard, bool playing, double speed);
 
+/* Whether a picture of what vid_sync asked for last has gone out, or there is
+ * none to wait for: a file without one, one that nothing here decodes, or
+ * nobody looking. */
+bool vid_ready(void);
 /* Whether anyone is looking. While nobody is - the launcher on another
  * screen, the panel dark - nothing is decoded, and the picture is moved to
  * the sound again when somebody looks. */

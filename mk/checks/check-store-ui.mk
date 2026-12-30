@@ -31,7 +31,12 @@ CHECKS += check-store-ui
 #| starting it as the shelf does, the shelf coming back on it; an update that asks for more
 #| (status 6) putting Update App, Not Now keeping the version on the card, Update passing the new
 #| word alone; no list and no network said and Try Again asking again; a system with no store, a
-#| list that needs a newer ZyperOS and a refused one each said; a card with no room leaving the
+#| list that needs a newer ZyperOS and a refused one each said; one look for the pictures of the
+#| cursor's app and its neighbors, each picture on the screen as its file comes while the look goes
+#| on, a look that has nothing of the cursor's app stopped for one that has, and one stopped for an
+#| install asked for again after it; the store opening on the first tab with something and staying
+#| on the player's; a list no network could bring asked for once more by a new lease or the
+#| network's coming back, and never by the clock; a card with no room leaving the
 #| button on Get; an install asked for and not begun showing the ring at nothing, never Paused; a
 #| download cut by the network Paused and going on when asked, the ring again; a yes passed whole
 #| (`--allow`, `--build`, `--folder`), zystore's status naming a thing the record has no row for
@@ -46,10 +51,10 @@ CHECKS += check-store-ui
 #| that adds the card asking for it alone, and a status that names more putting no question); in the store's list X
 #| opening Details over it on an app that is on the card, and denied with no hint on one that is
 #| not; on the shelf, X opening Details, with Store Page in it for an app of the store's and Y
-#| changing nothing there, A on a
+#| marking it a favorite there and from Favorites taking the mark off, A on a
 #| stopped app asking Stopped App and its Update leading to the page with the safe version asked
 #| for (the shelf read again under that question, and the app still named after it by the id kept
-#| before), X on a page opening Details with Remove App in it and Y denied, `zystore state` asked once when state.txt is older than the
+#| before), X on a page opening Details with Remove App in it and Y on the page denied, `zystore state` asked once when state.txt is older than the
 #| kept list; and `zystore auto` wired to the launcher's quiet clock, never a game's. No wait of the
 #| walk is a time: a press is the button down and up taken by the launcher's loop in order, what it
 #| does is waited for by what it changes, what it must not do is looked at after the frames that

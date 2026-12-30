@@ -263,12 +263,25 @@ static bool eq_taken(int8_t db[EQ_BANDS])
 	return true;
 }
 
+/* The boost this side puts on the game's sound: none where the output puts
+ * it on the game and the music together (diatom_port_audio_boost) */
+static int own_boost(void)
+{
+	static int said = -1;
+	static bool theirs;
+	const int gain = __atomic_load_n(&g_boost_db, __ATOMIC_RELAXED);
+
+	if (gain != said) theirs = diatom_port_audio_boost(gain);
+	said = gain;
+	return theirs ? 0 : gain;
+}
+
 /* `n` frames of `in` through the equalizer into g_eq_buf, or `in` itself
  * when it is flat and at rest: nothing copied, nothing filtered */
 static const int16_t *equalize(const int16_t *in, size_t n)
 {
 	int8_t db[EQ_BANDS];
-	const int gain = __atomic_load_n(&g_boost_db, __ATOMIC_RELAXED);
+	const int gain = own_boost();
 
 	if (eq_taken(db)) eq_set(&g_eq, db);
 	/* Not before configure has given the filter its rate: eq_gain's ramp
@@ -364,6 +377,12 @@ static void pop_take(void)
 	if (g_pop_frames <= 0) return;
 	scale = boost_pop_scale(__atomic_load_n(&g_pop_db, __ATOMIC_RELAXED), g_pop_peak);
 	for (i = 0; i < g_pop_frames; i++) g_pop.pcm[i] = clamp16((float)g_pop_src[i] * scale);
+	/* Beside the game where the output has room for it: over a song the
+	 * game may be at 0 there, and the pop is not the game's */
+	if (diatom_port_audio_aside(g_pop.pcm, (size_t)g_pop_frames, mix[0] + mix[1], mix[2] + mix[3])) {
+		g_pop.frames = 0;
+		return;
+	}
 	g_pop.frames = g_pop_frames;
 	g_pop.pos = 0;
 	g_pop.left = mix[0] + mix[1];
@@ -520,7 +539,7 @@ static void configure(double src_rate, int dst_rate, int capacity_frames)
 		eq_jump(&g_eq, db);
 		/* And the volume boost's gain, the same way: kept with the level
 		 * from the last game, so the first sample is as loud as it was */
-		g_boost_took = __atomic_load_n(&g_boost_db, __ATOMIC_RELAXED);
+		g_boost_took = own_boost();
 		eq_gain_jump(&g_eq, g_boost_took);
 	}
 
@@ -849,18 +868,6 @@ static void fast_from_here(void)
 	fast.history = g_have;
 	fast.lag = g_have - g_pos;
 	memcpy(fast_buf + FAST_HISTORY - g_have, g_buf, g_have * sizeof *g_buf);
-}
-
-void diatom_audio_rebase(void)
-{
-	pthread_mutex_lock(&g_audio_mx);
-	fast_reset();
-	memset(g_buf, 0, TAPS * sizeof *g_buf);
-	g_have = TAPS;
-	g_pos = HALF;
-	g_integral = 0;
-	g_ratio = g_base_ratio;
-	pthread_mutex_unlock(&g_audio_mx);
 }
 
 void diatom_audio_turn(bool on, bool mute, bool hold)

@@ -208,8 +208,8 @@ const FRAME = (() => {
 	 * here, cancelled: Safari's own gesture events, a second tap within a
 	 * double tap's time, and two fingers that move anywhere but where the
 	 * page says they may (inPad(touches) true: a pad's own two thumbs). A
-	 * tap on a switch is never cancelled, or a quick second one would not
-	 * switch it. And a zoom that comes anyway is undone where the limits
+	 * tap on a switch or button is never cancelled: a tap on the picture
+	 * can just have shown it. A zoom is undone where the limits
 	 * hold (the sign-in sheet; Chrome): they are put again, which brings the
 	 * page back to 1. */
 	const DOUBLE_TAP_MS = 350;
@@ -223,7 +223,7 @@ const FRAME = (() => {
 		let tapped = -DOUBLE_TAP_MS;
 		document.addEventListener('touchend', (e) => {
 			if (e.touches.length) return;
-			if (e.target.closest && e.target.closest('label, input')) return;
+			if (e.target.closest && e.target.closest('label, input, button')) return;
 			if (e.timeStamp - tapped < DOUBLE_TAP_MS) stop(e);
 			tapped = e.timeStamp;
 		}, opts);

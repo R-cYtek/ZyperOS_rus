@@ -41,6 +41,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 fails = []
 
@@ -230,7 +232,7 @@ def main():
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-aosticks-'))
+    tmp = Path(scratch.folder('zyperos-aosticks-'))
     try:
         base = tmp / 'base'
         rs.demo_card(base, None, {'artwork': {}})

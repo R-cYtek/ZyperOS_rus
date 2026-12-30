@@ -11,6 +11,7 @@
 #include "nightkeep.h"
 #include "platform.h"
 #include "wifi.h"
+#include "hotspot.h"
 
 /* The job the switch holds now. Not known until the first reading: then
  * the switch's position is acted on as if it had just been flipped there,
@@ -69,8 +70,9 @@ static void act(fns_job j, bool on)
 	case FNS_WIFI:
 		/* Off at once; back on only where Wi-Fi was on (its own row's
 		 * setting, which launch.sh reads at the start too) */
-		if (on) wifi_turn(false);
-		else if (db_get_int(db_dev(), "wifi", 0) == 1) wifi_turn(true);
+		if (on || db_get_int(db_dev(), "wifi", 0) == 1) {
+			if (!hotspot_restore_wifi(!on)) wifi_turn(!on);
+		}
 		break;
 	case FNS_MUTE: case FNS_NOTHING: case FNS_JOBS:
 		break;

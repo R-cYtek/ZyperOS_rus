@@ -16,6 +16,7 @@ static void say(pcm_out *o, const char *msg)
 #ifdef __linux__
 #include <alsa/asoundlib.h>
 #include <errno.h>
+#include <unistd.h>
 
 bool pcm_out_open(pcm_out *o, const char *dev)
 {
@@ -94,13 +95,19 @@ bool pcm_out_open(pcm_out *o, const char *dev)
 
 bool pcm_out_write(pcm_out *o, const int16_t *buf, int frames)
 {
+	int failed = 0;
+
 	while (frames > 0) {
 		snd_pcm_sframes_t w = snd_pcm_writei(o->pcm, buf, (snd_pcm_uframes_t)frames);
 
 		/* Running dry is ordinary - between two sounds nothing is written -
 		 * and recover starts the stream again. */
 		if (w < 0) {
+			if (w == -EPIPE) o->dry++;
 			if (snd_pcm_recover(o->pcm, (int)w, 1) < 0) return false;
+			/* An output that fails again at once each time it is recovered
+			 * would keep a real-time thread spinning (src/mp4d/pcm.c) */
+			if (++failed > 4) usleep(10000);
 			continue;
 		}
 		buf += w * 2;

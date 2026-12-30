@@ -11,8 +11,10 @@
 #   battlog start   from the inittab, after crashlog: a line at about 1, 10,
 #                   60 and 300 s of uptime, then one at each jump of the
 #                   level (JUMP points or more since the last line) and at
-#                   each change of the charger's status, in the background;
-#                   and the games' watch, in the background too
+#                   each change of the charger's status, and with the cable
+#                   in one each CHARGE_EVERY s where the board asks for it,
+#                   in the background; and the games' watch, in the
+#                   background too
 #   battlog games   that watch: the launcher's record of the game being
 #                   played, looked at every GAME_EVERY s, a line when one
 #                   starts (its system's tag) and when it ends (the time it
@@ -22,7 +24,11 @@
 #
 # A board with no /etc/default/battlog has none of it. That file names the
 # log, the battery's and the cable's files, and the power chip's register
-# file with the registers to read at each kind of line.
+# file with the registers to read at each kind of line. EXTRA is the board's
+# own words for every line but the power-off's: "name=FILE", or
+# "name=zone:TYPE" for a thermal zone's temperature and "name=cooler:TYPE"
+# for a cooling device's step, found by type, as their numbers are the
+# kernel's order. Each as the kernel's file gives it, no unit changed.
 #
 # The register file (the AXP2202's /sys/class/axp/axp_reg, its driver's
 # axp_reg_store) takes a number in hex: under 0x100 it is the register to
@@ -43,7 +49,7 @@
 set -u
 BATTLOG_CONF=${BATTLOG_CONF:-/etc/default/battlog}
 [ -r "$BATTLOG_CONF" ] || exit 0
-LOG= CARD= CAPACITY= VOLTAGE= STATUS= CABLE= PMIC_REG= REGS_START= REGS_OFF=
+LOG= CARD= CAPACITY= VOLTAGE= STATUS= CABLE= PMIC_REG= REGS_START= REGS_OFF= EXTRA= CHARGE_EVERY=0
 . "$BATTLOG_CONF"
 [ -n "$LOG" ] || exit 0
 PLAYING=${PLAYING:-/mnt/SDCARD/ZyperOS/.playing}
@@ -57,6 +63,7 @@ EVERY=${EVERY:-60}
 KEEP_LINES=${KEEP_LINES:-600}
 STARTS=${STARTS:-1 10 60 300}
 GAME_EVERY=${GAME_EVERY:-5}
+THERMAL=${THERMAL:-/sys/class/thermal}
 
 # A register the chip's file may be given: two hex digits, nothing else
 reg_ok() {
@@ -98,6 +105,32 @@ one() {
 	echo "${v:--}"
 }
 
+# The folder of the thermal zone or the cooling device ($1) of a type, empty
+# where there is none
+thermal_dir() {
+	local d t
+	for d in "$THERMAL/$1"*; do
+		t=
+		[ -r "$d/type" ] && read -r t < "$d/type" 2> /dev/null
+		[ "$t" = "$2" ] && { echo "$d"; return; }
+	done
+}
+
+# The board's own words (EXTRA, above): "fan=11 cpu=41300 ...", "-" for one
+# that could not be read
+words() {
+	local out= w f
+	for w in $1; do
+		f=${w#*=}
+		case $f in
+		zone:*) f=$(thermal_dir thermal_zone "${f#zone:}")/temp ;;
+		cooler:*) f=$(thermal_dir cooling_device "${f#cooler:}")/cur_state ;;
+		esac
+		out="$out ${w%%=*}=$(one "$f")"
+	done
+	echo "${out# }"
+}
+
 uptime_s() {
 	local u=0
 	read -r u _ < "$UPTIME" 2> /dev/null
@@ -127,8 +160,9 @@ card_ok() {
 # written to the card. `nowait`, the power-off's: the lock asked for once,
 # and held by the watch at that moment, the line goes without registers
 line() {
-	local what=$1 list=$2 extra=${3:-} mode=${4:-} version r
+	local what=$1 list=$2 extra=${3:-} mode=${4:-} version r more=
 	card_ok || return 0
+	[ -n "$EXTRA" ] && [ "$mode" != nowait ] && more=$(words "$EXTRA")
 	version=$(sed -n 's/^version //p' "$SYSTEM" 2> /dev/null)
 	r=$({
 		if [ "$mode" = nowait ]; then
@@ -141,7 +175,7 @@ line() {
 	[ -d "${LOG%/*}" ] || mkdir -p "${LOG%/*}" 2> /dev/null || return 0
 	echo "$(date '+%Y-%m-%d %H:%M:%S') up $(uptime_s) $what capacity=$(one "$CAPACITY")" \
 		"voltage=$(one "$VOLTAGE") status=$(one "$STATUS") cable=$(one "$CABLE")" \
-		"${extra:+$extra }version=${version:--} $r" >> "$LOG"
+		"${more:+$more }${extra:+$extra }version=${version:--}${r:+ $r}" >> "$LOG"
 }
 
 # The log kept to its last lines, once a start, before its first line: the
@@ -202,7 +236,7 @@ games() {
 
 # The start's lines, then the watch: in the background, so the start goes on
 watch() {
-	local at now last status s c
+	local at now last status s c charged=0
 	trim
 	for at in $STARTS; do
 		now=$(uptime_s)
@@ -223,6 +257,14 @@ watch() {
 			line status "$REGS_START" "was=$status"
 			status=$s
 			last=$c
+		fi
+		# A charge seen from its start to its end, and what follows it
+		if [ "$CHARGE_EVERY" -gt 0 ] && [ "$(one "$CABLE")" = 1 ]; then
+			now=$(uptime_s)
+			if [ $((now - charged)) -ge "$CHARGE_EVERY" ]; then
+				line charge "$REGS_START"
+				charged=$now
+			fi
 		fi
 	done
 }

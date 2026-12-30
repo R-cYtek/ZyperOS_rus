@@ -492,6 +492,7 @@ static void by_itself(void)
 {
 	stm_resume r = { 0 };
 	stm_auto a = { 0 };
+	stm_again g = { 0 };
 
 	check(!stm_resume_due(&r, false, false, 1000), "a download that waits: nothing with no network");
 	check(stm_resume_due(&r, true, false, 2000), "the network comes: it goes on at once");
@@ -518,6 +519,35 @@ static void by_itself(void)
 	check(stm_auto_due(&a, true, false, a.started + 301) && !a.due, "and goes once 5 minutes are past");
 	a.due = true;
 	check(!stm_auto_due(&a, true, true, a.started + 100000), "never over a phone's mobile data");
+	{
+		stm_auto o = { .started = 5000, .reached = 5000 };
+
+		o.started = 900000;
+		check(stm_auto_ended(&o, true) == 5000, "a look that found no network: the one before it is kept");
+		o.started = 900400;
+		check(stm_auto_ended(&o, true) == 5000, "a second one after it: still the last that found one");
+		o.started = 900800;
+		check(stm_auto_ended(&o, false) == 900800, "a look that found the network is kept");
+	}
+
+	/* A look that had no network, by the network and never by the clock */
+	stm_again_start(&g, 7);
+	check(!stm_again_due(&g, true, 8), "a look that is not known to have failed: nothing");
+	stm_again_end(&g, false);
+	check(!stm_again_due(&g, true, 8), "a look that ended well: nothing, whatever lease comes");
+	stm_again_start(&g, 7);
+	stm_again_end(&g, true);
+	check(!stm_again_due(&g, true, 7) && !stm_again_due(&g, true, 7), "no network, and the same lease still: not again");
+	check(stm_again_due(&g, true, 8), "the lease was written after the look began: again, at once");
+	check(!stm_again_due(&g, true, 9), "...and once");
+	stm_again_start(&g, 0);
+	stm_again_end(&g, true);
+	check(!stm_again_due(&g, true, 0), "an address and no name server: nothing");
+	check(stm_again_due(&g, true, 5), "...and the name servers after it: again");
+	stm_again_start(&g, 8);
+	stm_again_end(&g, true);
+	check(!stm_again_due(&g, false, 8), "the network gone: nothing");
+	check(stm_again_due(&g, true, 8), "...and back: again, though a minute ago it was asked");
 }
 
 int main(int argc, char **argv)

@@ -54,6 +54,10 @@ import time
 import urllib.request
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('readme_shots', ROOT / 'tools/readme-shots.py')
 rs = importlib.util.module_from_spec(spec)
@@ -69,6 +73,7 @@ KEYS = {
     'Enter': ('Enter', 'Enter', 13), 'Escape': ('Escape', 'Escape', 27),
 }
 GROUND = 188
+TWO_FRAMES = 'new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))'
 
 failures = 0
 shots = None
@@ -292,6 +297,35 @@ def same_picture(tab):
         return true; }})()""", 5)
 
 
+class Stopped:
+    """The game's own clock in this check's hands: its frames still come, each
+    with the time of the first, so it draws and stands still, and its seconds
+    pass by step() alone. What takes a part of a second in the game is then the
+    same on a computer that draws four frames a second as on one that draws
+    sixty (GitHub's runner, 2026-12-29: a bark of 0.22 s between two frames,
+    the end's six seconds gone by in one scroll, a flight steered twice a
+    second)"""
+    def __init__(self, tab):
+        self.tab = tab
+
+    def __enter__(self):
+        self.tab.js("""(() => { const own = window.requestAnimationFrame; let at = 0;
+            window.__clock = () => { window.requestAnimationFrame = own; };
+            window.requestAnimationFrame = f => own.call(window, now => f(at = at || now)); })()""")
+        # One frame that was asked for before is over, and so is the first of these
+        self.tab.js(f'{TWO_FRAMES}.then(() => true)')
+        return self
+
+    def __exit__(self, *_):
+        self.tab.js('window.__clock()')
+
+
+def step(tab, seconds=0.01):
+    """The game on by so much, one of its own steps at the least, and what it
+    is at then"""
+    return tab.js(f'(window.p2fetch.step({seconds}), window.p2fetch.state)')
+
+
 def hold(tab, keys):
     """Exactly these keys held, of the ones the game uses"""
     for k in ('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'x', 'z'):
@@ -303,20 +337,20 @@ def hold(tab, keys):
 
 def fetch_next(tab, seconds=25):
     """Player 2 to his bubble by the keyboard, as a visitor would: a walk
-    under it, a jump at it, or a flight to it. True once his count is up."""
+    under it, a jump at it, or a flight to it, looking twenty times in a
+    second of the game's, whose clock is Stopped. True once his count is up."""
     s = game(tab)
     start, end = s['players'][1]['count'], s['elapsed'] + seconds
-    ceiling = time.monotonic() + 8 * seconds
-    # The game's own seconds: at 5 frames a second it plays slower than a clock
-    while s['elapsed'] < end and time.monotonic() < ceiling:
-        s = game(tab)
+    while s['elapsed'] < end:
+        s = step(tab, 0.05)
         you, b = s['players'][1], s['bubbles'][1]
         if you['count'] > start:
             hold(tab, ())
             return True
-        if not b or not s['running']:
+        if not s['running']:
+            break
+        if not b:
             hold(tab, ())
-            time.sleep(0.03)
             continue
         dx, dy = b['x'] - you['x'], b['y'] - (you['y'] - 17)
         height = GROUND - b['y']
@@ -340,7 +374,6 @@ def fetch_next(tab, seconds=25):
             # still held when he lands, and he stood there until the time was up
             keys.discard('x')
         hold(tab, keys)
-        time.sleep(0.02)
     hold(tab, ())
     return False
 
@@ -438,34 +471,39 @@ def keyboard(tab, base):
     tab.js(f"{SECTION}.querySelector('.p2-phone').focus()")
     check(game(tab)['running'] is False, 'the game waits')
     pace(tab)
-    tab.key('ArrowRight', True)
-    check(tab.until('window.p2fetch.state.running'), 'the first key starts it')
-    check(tab.until('(window.p2fetch.state.pad & 128) !== 0'), 'the key came through the play page, as Right on its pad')
-    x0 = game(tab)['players'][1]['x']
-    check(tab.until(f'window.p2fetch.state.players[1].x > {x0 + 6}'), 'Right walks Player 2 to the right')
-    tab.held = {'ArrowRight'}
-    for n, how in enumerate(('a walk', 'a jump', 'a flight', 'a longer flight')):
-        check(fetch_next(tab), f'toy {n + 1}: {how} fetches it')
-        if n == 1:
-            tab.shot('playing', clip_of(tab, '.p2-stage', 10))
-    check(tab.until('window.p2fetch.state.score === 8', 40), 'Player 1 fetches his four: eight toys')
-    check(tab.js(f"{SECTION}.querySelector('[data-p2-progress]').textContent").startswith('8 / 8'), 'the page says 8 / 8')
-    check(game(tab)['party'], 'the end begins')
-    time.sleep(1.2)
-    tab.shot('party', clip_of(tab, '.p2-stage', 10))
-    # A phone turned round, or its address bar: the page has another size for a
-    # moment, with the demo out of it, and the end goes on; out of view for
-    # longer it waits, and goes on by itself when it is back
-    w, h, scale = tab.size
-    tab.dt.call('Emulation.setDeviceMetricsOverride', width=w, height=120, deviceScaleFactor=scale, mobile=False)
-    tab.js('scrollBy({ top: -1500, behavior: "instant" })')
-    time.sleep(0.1)
-    tab.dt.call('Emulation.setDeviceMetricsOverride', width=w, height=h, deviceScaleFactor=scale, mobile=False)
-    to_section(tab)
-    check(tab.until('window.p2fetch.state.running'), 'the end goes on after another size for a moment')
-    tab.js('scrollTo({ top: 0, behavior: "instant" })')
-    check(tab.until('!window.p2fetch.state.running && !window.p2fetch.state.complete'), 'out of view, the end waits')
-    to_section(tab)
+    # From the first key to the end's own rows. A slow computer needs a second
+    # or more for each question asked here: in the game's own time he walked
+    # over the first toy before he was asked for it, and the end, six seconds
+    # long, was over when it was looked at
+    with Stopped(tab):
+        tab.key('ArrowRight', True)
+        check(tab.until('window.p2fetch.state.running'), 'the first key starts it')
+        check(tab.until('(window.p2fetch.state.pad & 128) !== 0'), 'the key came through the play page, as Right on its pad')
+        x0 = game(tab)['players'][1]['x']
+        check(any(step(tab, 0.05)['players'][1]['x'] > x0 + 6 for _ in range(20)), 'Right walks Player 2 to the right')
+        tab.held = {'ArrowRight'}
+        for n, how in enumerate(('a walk', 'a jump', 'a flight', 'a longer flight')):
+            check(fetch_next(tab), f'toy {n + 1}: {how} fetches it')
+            if n == 1:
+                tab.shot('playing', clip_of(tab, '.p2-stage', 10))
+        check(any(step(tab, 0.25)['score'] == 8 for _ in range(160)), 'Player 1 fetches his four: eight toys')
+        check(tab.js(f"{SECTION}.querySelector('[data-p2-progress]').textContent").startswith('8 / 8'), 'the page says 8 / 8')
+        check(game(tab)['party'], 'the end begins')
+        step(tab, 1.2)
+        tab.shot('party', clip_of(tab, '.p2-stage', 10))
+        # A phone turned round, or its address bar: the page has another size for a
+        # moment, with the demo out of it, and the end goes on; out of view for
+        # longer it waits, and goes on by itself when it is back
+        w, h, scale = tab.size
+        tab.dt.call('Emulation.setDeviceMetricsOverride', width=w, height=120, deviceScaleFactor=scale, mobile=False)
+        tab.js('scrollBy({ top: -1500, behavior: "instant" })')
+        time.sleep(0.1)
+        tab.dt.call('Emulation.setDeviceMetricsOverride', width=w, height=h, deviceScaleFactor=scale, mobile=False)
+        to_section(tab)
+        check(tab.until('window.p2fetch.state.running'), 'the end goes on after another size for a moment')
+        tab.js('scrollTo({ top: 0, behavior: "instant" })')
+        check(tab.until('!window.p2fetch.state.running && !window.p2fetch.state.complete'), 'out of view, the end waits')
+        to_section(tab)
     done = tab.until('window.p2fetch.state.complete', 15)
     check(done, 'and the game is complete' + ('' if done else f' ({said(tab)})'))
     check(tab.js(f"{SECTION}.dataset.p2State") == 'complete', 'the section says so')
@@ -540,9 +578,12 @@ def guide(tab, base):
         tab.key(key, True)
         check(lit(button) == 'true,true', f'{key}: the cap and the pad lit')
         tab.key(key, False)
-    tab.key('z', True)
-    check(tab.until("window.p2fetch.state.players[1].pose === 'bark'") and lit('b') == 'true,true', 'Z, "Bark": he barks, the cap and B lit')
-    tab.key('z', False)
+    # A bark is 0.22 s of the game's: he is looked at in the step it begins in
+    with Stopped(tab):
+        tab.key('z', True)
+        pose = step(tab)['players'][1]['pose']
+        check(pose == 'bark' and lit('b') == 'true,true', 'Z, "Bark": he barks, the cap and B lit' + ('' if pose == 'bark' else f' ({pose})'))
+        tab.key('z', False)
     # An AZERTY keyboard's key that says Z, where a US one has W
     pressed = lambda kind: tab.js(f"document.body.dispatchEvent(new KeyboardEvent('{kind}', {{ key: 'z', code: 'KeyW', bubbles: true, cancelable: true }}))")
     pressed('keydown')
@@ -706,7 +747,8 @@ def still(tab, base):
     tab.js(f"{SECTION}.querySelector('[data-p2-play]').click()")
     check(tab.until('window.p2fetch.state.running'), 'Start demo starts the game')
     tab.held = set()
-    check(fetch_next(tab), 'and it plays: the first toy')
+    with Stopped(tab):
+        check(fetch_next(tab), 'and it plays: the first toy')
     tab.media()
 
 

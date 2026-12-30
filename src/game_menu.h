@@ -99,6 +99,8 @@ void gm_pak_key(const char *tag, const char *file, char *out, size_t n);
 #define GI_MAX 17         /* nine facts at most, Favorite, Add to Collection, Buttons and five actions;
                            * PortMaster's page, with no scraped fact, has its own two in their room */
 
+#define GI_FOOT 2         /* the page's rows end in a rule and its key line (gi_foot) */
+
 /* The genre line, from the scrape. Sized from the card rather than guessed:
  * measured 2026-09-17 over 1,704 rows, the whole comma-separated value has a
  * median of 15 characters, a 90th percentile of 36 and a longest of 63 - one
@@ -157,7 +159,7 @@ typedef struct {
 	/* Rename is offered (src/gamern.h): not for an arcade set, a BIOS set
 	 * or a port, whose names are what runs them */
 	bool  can_rename;
-	/* The Favorite row: A on it marks it, since
+	/* The Favorite row, and Y on the page: they mark it, since
 	 * Y on the shelf starts a game fresh (2026-11-08) */
 	bool  can_favorite;
 	bool  favorite;
@@ -173,12 +175,11 @@ typedef struct {
 	/* ...and steppable (core_game_step): its shelf offers more than one
 	 * core here, so the game can have one of its own (2026-11-27) */
 	bool  core_live;
-	/* What a port draws with, where it has the choice (src/portgfx.h: an
-	 * FNA game on a system with ZyperOS's FNA3D): "OpenGL" or "Vulkan",
-	 * stepped by Left, Right or A, for its next start; "" for no row. In
-	 * the Core row's place: the Ports shelf has one core, so no page has
-	 * both, and the page has no more rows than GI_MAX */
-	char  graphics[16];
+	/* A port has Graphics in Core's place. Only a choice has a name
+	 * (portgfx_name's OpenGL or Vulkan); NULL leaves the port's own
+	 * start alone and the row says Default in the current language. */
+	bool  port;
+	const char *graphics;
 	/* The game's file on the card (lib_file_shown), with the brackets its
 	 * title leaves out, "(USA) (Rev 1)", "(Disc 2)", by which one copy is
 	 * told from another (DESIGN.md 11.69); "" for an entry that is no file
@@ -208,6 +209,11 @@ typedef struct {
 /* `net` is whether there is a network, asked by the caller and passed in: the
  * two rows that need one say so instead of quietly doing nothing. */
 int gi_rows(menu_row *out, const game_info *gi, bool net);
+
+/* The foot of a game's details and of an app's, after their `n` rows: Y and
+ * the Favorite row's word, where there is that row (DESIGN.md 11.31).
+ * GI_FOOT rows, none of them a stop; the count with them. */
+int gi_foot(menu_row *out, int n, bool can_favorite);
 
 /* ---------- the in-game menu ---------------------------------------------- */
 
@@ -347,7 +353,6 @@ typedef struct {
 	/* ...a port that can be saved: Save, Load and, with one there, Undo
 	 * Load (src/port_saves.h) */
 	bool        port_states;
-	bool        no_mix;   /* a session without the shared mixer */
 	/* ...that has not drawn yet: Continue reads Keep Waiting (1.0.6) */
 	bool        waiting;
 	/* ...whose picture follows the Display row (your PICO-8,
@@ -422,7 +427,7 @@ const char *gm_disc_value(const gm_ui *u, char *out, size_t n, bool (*fits)(cons
 int gm_disc_step(int disc, int discs, int d);
 
 /* The in-game menu is in tabs, MENU's tab row (DESIGN.md
- * 11.45): Game, Display, Controls, Achievements and Sound, L1 and R1 going round
+ * 11.45): Game, Display, Controls and Achievements, L1 and R1 going round
  * them. gm_tab_name is a tab's name in the language that is on, the first
  * for a tab past the ends.
  *
@@ -437,8 +442,7 @@ int gm_disc_step(int disc, int discs, int d);
  *   Achievements  none from here either: the game's list, or the sentence
  *             that says why there is none, are src/achtab.c's (1.0.5).
  *             The Game tab's Achievements row stays, its count at a
- *             glance, and A on it turns to this tab
- *   Sound     Music in Games and the two levels, with the shared mixer
+ *             glance, and A on it turns to this tab, the one L1 would
  * GM_PAK is in no tab: Pak is one of the Controls tab's rows.
  *
  * Over a program of its own (u->port: your PICO-8, OpenBOR, a port,
@@ -458,10 +462,11 @@ int gm_disc_step(int disc, int discs, int d);
  *             other program All Controls (GM_CONTROLS), its read-only pages
  * What a program cannot do is not there at all, not greyed: Save, Load,
  * Undo Load, Quick Slot, Disc, Player 2, Cheats, Achievements. */
-typedef enum { GT_GAME, GT_DISPLAY, GT_CONTROLS, GT_ACHIEVEMENTS, GT_SOUND, GT_TABS } gm_tab;
+typedef enum { GT_GAME, GT_DISPLAY, GT_CONTROLS, GT_ACHIEVEMENTS, GT_TABS } gm_tab;
 
-/* Standalone programs have the first three tabs. Diatom adds Achievements
- * and, when all the clients share the mixer, Sound. */
+/* How many tabs L1 and R1 go round, from GT_GAME: all of them over a game,
+ * all but Achievements over a program of its own (the last, so the others
+ * keep their places) */
 int gm_tab_count(const gm_ui *u);
 /* Whether the Controls tab's rows are src/ctltab.c's, the buttons to change:
  * a game's, and your PICO-8's; else they are gm_tab_rows's All Controls */

@@ -1727,6 +1727,16 @@ static void builds(void)
 	   "smartpro: the Brick's helpers (ports, PICO-8's library, Home, portkeys, Player 2's p2d, the tools for "
 	   "apps and the store), and sppad");
 
+	/* A port that is a host at rest feeds what is in it and takes nothing: a
+	 * computer on it does not charge the battery, and no word may say so
+	 * (an R36S-V21 on a Mac, 2026-12-28: 255 mA out, its 5 V off) */
+	for (int i = 0; i < N_HANDHELDS; i++) {
+		char what[128];
+
+		snprintf(what, sizeof what, "%s: Charge Only only where the port charges", HANDHELDS[i].p->id);
+		ck(HANDHELDS[i].p->usb_port.no_charge == HANDHELDS[i].p->usb_port.host_default, what);
+	}
+
 	/* A device's build is its profile's, and its card folder is its id:
 	 * mk/cross.mk names the build's .userdata folder by it
 	 * (ZYPEROS_DEVICE_ID) for a platform layer two devices share */
@@ -1766,6 +1776,7 @@ static void builds(void)
 					ck(d->usb_port.host_default == o->usb_port.host_default &&
 					   d->usb_port.host_demand == o->usb_port.host_demand &&
 					   d->usb_port.udc_peer == o->usb_port.udc_peer &&
+					   d->usb_port.no_charge == o->usb_port.no_charge &&
 					   d->usb_port.cable_hint == o->usb_port.cable_hint, what);
 				}
 				continue;

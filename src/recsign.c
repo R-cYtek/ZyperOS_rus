@@ -19,7 +19,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define LOOK_MS 250
 
 static struct {
 	bool         on, up;             /* one runs; its pill is on the panel */
@@ -201,18 +200,4 @@ void recsign_tick(const sysrec *r)
 	G.look = l;
 	G.colors = *theme();
 	G.up = put(&l, sw, scale);
-}
-
-void recsign_poll(void)
-{
-	static sysrec now;
-	static Uint32 due;
-	const Uint32 t = plat_now_ms();
-
-	if (!due || (Sint32)(t - due) >= 0) {
-		due = t + LOOK_MS ? t + LOOK_MS : 1;
-		sysrec_watch();
-		sysrec_look(&now);
-	}
-	recsign_tick(&now);
 }

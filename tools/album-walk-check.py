@@ -322,7 +322,8 @@ def lost_recording(binary, desk, rs, dw, tmp):
         able.write_text('')
         check(waits(lambda: w.at('Album Library', lost)) and w.step('a', 'Album Viewer', lost), 'A opens it')
         w.press('a')
-        check(waits(lambda: (card / whole).is_file()) and not part.exists() and not any(p.exists() for p in beside), 'A there tries again: whole, with its name')
+        # It has its name first, and what stood beside it goes after that is on the card
+        check(waits(lambda: (card / whole).is_file() and not part.exists() and not any(p.exists() for p in beside)), 'A there tries again: whole, with its name')
         check(proc.poll() is None, 'and the launcher runs')
     finally:
         if proc.poll() is None:

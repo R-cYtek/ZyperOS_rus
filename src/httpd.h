@@ -17,7 +17,12 @@
  * So: every socket is O_NONBLOCK, every connection is a state machine, and
  * httpd_poll does a bounded amount of work and returns. A 900 MB ROM arrives
  * across several thousand frames and never exists in memory - it is read in
- * chunks and written to the card in the same chunks.
+ * chunks and written to the card in blocks of a few of them.
+ *
+ * A card can make its writer wait far longer than any network, and does it in
+ * the kernel, where O_NONBLOCK means nothing. So a card's file is written by the
+ * card's line (src/cardwork.h), and what no block has room for stays in the
+ * socket until the card has taken one.
  *
  * It is not a general web server and should not grow into one. No TLS: this is
  * a LAN service the user opens deliberately and closes when done, and a
@@ -52,6 +57,17 @@ typedef enum {
  *
  * `done` is false on the first call and true on the second. */
 typedef void (*httpd_handler)(httpd_req *r, bool done, void *ctx);
+
+/* In the handler, before it has done anything: the same call again at the next
+ * httpd_poll, with no body read and no answer until then. For one that is to
+ * find a card at rest (cardwork_rest) and must not wait for it. httpd_waited is
+ * true in a call that was made before, httpd_waiting of a request whose last
+ * call ended so. A client that hangs up in the meantime is told of by
+ * httpd_end, as any is; one with a body on its way is not seen to, its end
+ * being behind bytes that nobody reads yet. */
+void httpd_again(httpd_req *r);
+bool httpd_waited(const httpd_req *r);
+bool httpd_waiting(const httpd_req *r);
 
 /* Called once when a request is over, for every request the handler was called
  * for. `whole` is true when its reply went out in full, false when the
@@ -90,7 +106,7 @@ void httpd_want_body(httpd_req *r, httpd_body_mode mode, const char *sink_path);
  * for each and asks here which was this one's */
 const char *httpd_body_path(const httpd_req *r);
 
-/* The body into `fd`, the file `name` in the folder `dir_fd`, both opened by
+/* The body into `fd`, a card's file `name` in the folder `dir_fd`, both opened by
  * the caller from its root with no link followed (src/pathat.h's at_parent
  * and at_open: a plain file, never a FIFO or a device). This takes `fd`, and
  * a copy of `dir_fd`, which stays the caller's; the file is only ever named
@@ -103,6 +119,11 @@ const char *httpd_body_path(const httpd_req *r);
  *            bytes and written from there, and kept when the request breaks
  *            - a hang-up, a dropped network, the idle time, httpd_drop,
  *            httpd_stop - for the next request to go on from
+ *
+ * Written by the card's line, never in httpd_poll itself: when the handler is
+ * called for the second time, all of it is on the card and the file is closed.
+ * After a break, or an httpd_drop, what had arrived is still written and the
+ * file closed a moment later (cardwork_rest says when).
  *
  * False, `fd` closed, a new file deleted and nothing else changed but the
  * end past `at`, when it cannot be used. */
@@ -124,10 +145,15 @@ void httpd_set_idle(httpd_req *r, unsigned ms);
  * hang-up with it. Not for the request being handled. */
 void httpd_drop(httpd_req *r);
 
+/* httpd_drop, for a file nobody wants the rest of: of what had arrived and is
+ * not on the card yet, nothing more is written. */
+void httpd_discard(httpd_req *r);
+
 /* Every request the handler has been called for and that is not over, one
  * call of `fn` each, which may httpd_drop it: for a caller that ends the
  * ones holding a file somewhere that is about to go (the second card, before
- * Eject, src/hare.c). Not from inside the handler. */
+ * Eject, src/hare.c). From inside the handler only with an `fn` that leaves the
+ * request being handled alone. */
 void httpd_each(void (*fn)(httpd_req *r, void *ctx), void *ctx);
 
 /* Every connection's end, its socket still open: who it was with, and for how

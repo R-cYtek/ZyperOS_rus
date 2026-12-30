@@ -9,7 +9,8 @@ CHECKS += check-card2-walk
 #| refused with "Put the second card back in TF2", A's word "Play (card out)", "Second Card (out)";
 #| mounted again: "Second card back"; a start with it out: none of its games, no question; with it
 #| in: "Second card ready", not asked again, and with the place left on the Game Boy Color (the
-#| second card's own shelf) the home goes there as its games join, unless the player moved first; a
+#| second card's own shelf) the home goes there as its games join, unless the player moved first; the
+#| top bar's mark of a card being checked, or its games read, gone with the page still open once that is over; a
 #| power-off in a game the second card alone has: back into it once its own shelf is read, the other shelves after the game, the record kept
 #| with no card in and cleared when the card has it not; the next start with the same card: the list
 #| the last one kept on the system card used at once, the card read again behind it, nothing written

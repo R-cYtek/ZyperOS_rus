@@ -86,6 +86,8 @@ typedef struct {
 	 * and the lock's, IN_NONE for none (pkkeys_menu_keys) */
 	in_button mk[2];
 	unsigned  mk_acts;           /* 1 << MK_SHOT, 1 << MK_LOCK, not yet taken */
+	bool      mk_down[2];        /* each held, and the time of its press */
+	int64_t   mk_us[2];
 	bool      shot_held;         /* the screenshot's button and MENU, both down yet, since */
 	int64_t   shot_ms;           /* this (ms on the events' clock) */
 	bool menu_held;              /* MENU is down */
@@ -183,7 +185,9 @@ bool pkkeys_menu_tapped(pkkeys *k);
 
 /* MENU's chords made since the last call, 1 << MK_SHOT and 1 << MK_LOCK
  * (src/menukeys.h), as over every screen and a game: the button pressed
- * while MENU is held, and MENU then opens nothing as it is let go. Over a
+ * while MENU is held, or in one report with it, which a pad read in turns
+ * (the Brick's) says in its table's order, L1 before MENU; and MENU then
+ * opens nothing as it is let go. One down before MENU is the port's. Over a
  * port the port still sees the button: portkeys holds no pad (but over
  * your PICO-8, tools/pkvpad.h). Taken once. */
 unsigned pkkeys_menu_acts(pkkeys *k);

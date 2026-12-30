@@ -30,6 +30,10 @@ import time
 import urllib.parse
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parent.parent
 PLAN = Path(os.environ.get('ZYPEROS_SENDGAME_PLAN', ROOT / 'build-native/sendgame-plan'))
 SERVE = ROOT / 'build-native/portal-serve'

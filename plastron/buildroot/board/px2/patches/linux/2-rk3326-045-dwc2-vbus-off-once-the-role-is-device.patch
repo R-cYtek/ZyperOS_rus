@@ -1,0 +1,511 @@
+From: plastron
+Subject: [PATCH] usb: dwc2: serialize software role changes, host resets and VBUS
+
+An R36S-V21 once kept its 5 V on in device mode while the root hub was
+waking (2026-12-28). Three interleavings can leave the supply on. A host
+call may enable it after the connector worker has turned it off. The
+worker may also miss an enable still in progress. Finally, suspend skips
+power saving on an empty port. With the supply still on, resume resets
+the core and clears GINTSTS twice. A software-forced connector change
+between the mode check and either clear can disappear before the IRQ
+handler queues the worker. The exact hardware interleaving is unknown.
+
+Serialize the role setter with host start, root-hub resume and regulator
+calls. Unconfigure children before taking the mutex: teardown may resume
+the hub. Turn off VBUS before switching out of host mode, even if the
+interrupt has not run. Fail the switch if the regulator refuses. Check
+both the forced role and actual mode before a stale host call may enable
+VBUS. The initial connector ID can be stale, so use the force bits where
+software set them. Keep ID-based handling for unforced ports.
+
+Take the mutex outside hsotg->lock. Restore the documented spinlock and
+IRQ exclusion around dwc2_hcd_reinit(), after the sleepable core reset.
+The host check extracts the regulator helpers, setter, host start and resume from
+both sides of this patch.
+---
+diff --git a/drivers/usb/dwc2/core.c b/drivers/usb/dwc2/core.c
+--- a/drivers/usb/dwc2/core.c
++++ b/drivers/usb/dwc2/core.c
+@@ -26,8 +26,24 @@
+ 
+ #include "core.h"
+ #include "hcd.h"
+ 
++/* Also used by the role setter before it forces device mode. */
++int dwc2_vbus_supply_exit_locked(struct dwc2_hsotg *hsotg)
++{
++	int ret;
++
++	lockdep_assert_held(&hsotg->vbus_supply_lock);
++	if (!hsotg->vbus_supply || !hsotg->vbus_supply_enabled)
++		return 0;
++
++	ret = regulator_disable(hsotg->vbus_supply);
++	if (!ret)
++		hsotg->vbus_supply_enabled = false;
++
++	return ret;
++}
++
+ /**
+  * dwc2_backup_global_registers() - Backup global controller registers.
+  * When suspending usb bus, registers needs to be backuped
+  * if controller power is disabled once suspended.
+diff --git a/drivers/usb/dwc2/core.h b/drivers/usb/dwc2/core.h
+--- a/drivers/usb/dwc2/core.h
++++ b/drivers/usb/dwc2/core.h
+@@ -9,6 +9,7 @@
+ #define __DWC2_CORE_H__
+ 
+ #include <linux/acpi.h>
++#include <linux/mutex.h>
+ #include <linux/phy/phy.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/usb/gadget.h>
+@@ -887,6 +888,9 @@
+  *                      removed once all SoCs support usb transceiver.
+  * @supplies:           Definition of USB power supplies
+  * @vbus_supply:        Regulator supplying vbus.
++ * @vbus_supply_enabled: Whether the driver holds a regulator enable.
++ * @vbus_supply_lock:   Serializes VBUS, the role setter and host resets.
++ *                      Always taken outside the controller spinlock.
+  * @usb33d:		Optional 3.3v regulator used on some stm32 devices to
+  *			supply ID and VBUS detection hardware.
+  * @lock:		Spinlock that protects all the driver data structures
+@@ -1081,6 +1085,7 @@
+ 	struct regulator_bulk_data supplies[DWC2_NUM_SUPPLIES];
+ 	struct regulator *vbus_supply;
+ 	bool vbus_supply_enabled;
++	struct mutex vbus_supply_lock;
+ 	struct regulator *usb33d;
+ 
+ 	spinlock_t lock;
+@@ -1325,6 +1330,7 @@
+ void dwc2_init_fs_ls_pclk_sel(struct dwc2_hsotg *hsotg);
+ int dwc2_phy_init(struct dwc2_hsotg *hsotg, bool select_phy);
+ 
++int dwc2_vbus_supply_exit_locked(struct dwc2_hsotg *hsotg);
+ void dwc2_force_mode(struct dwc2_hsotg *hsotg, bool host);
+ void dwc2_force_dr_mode(struct dwc2_hsotg *hsotg);
+ 
+diff --git a/drivers/usb/dwc2/drd.c b/drivers/usb/dwc2/drd.c
+--- a/drivers/usb/dwc2/drd.c
++++ b/drivers/usb/dwc2/drd.c
+@@ -83,93 +83,110 @@
+ 	return 0;
+ }
+ 
+ static int dwc2_drd_role_sw_set(struct usb_role_switch *sw, enum usb_role role)
+ {
+ 	struct dwc2_hsotg *hsotg = usb_role_switch_get_drvdata(sw);
+ 	unsigned long flags;
+-	int already = 0;
++	int already = 0, ret = 0;
+ 
+ 	/* Skip session not in line with dr_mode */
+ 	if ((role == USB_ROLE_DEVICE && hsotg->dr_mode == USB_DR_MODE_HOST) ||
+ 	    (role == USB_ROLE_HOST && hsotg->dr_mode == USB_DR_MODE_PERIPHERAL))
+ 		return -EINVAL;
+ 
+ #if IS_ENABLED(CONFIG_USB_DWC2_PERIPHERAL) || \
+ 	IS_ENABLED(CONFIG_USB_DWC2_DUAL_ROLE)
+ 	/* Skip session if core is in test mode */
+ 	if (role == USB_ROLE_NONE && hsotg->test_mode) {
+ 		dev_dbg(hsotg->dev, "Core is in test mode\n");
+ 		return -EBUSY;
+ 	}
+ #endif
+ 
+ 	/*
+ 	 * In case of USB_DR_MODE_PERIPHERAL, clock is disabled at the end of
+ 	 * the probe and enabled on udc_start.
+ 	 * If role-switch set is called before the udc_start, we need to enable
+ 	 * the clock to read/write GOTGCTL and GUSBCFG registers to override
+ 	 * mode and sessions. It is the case if cable is plugged at boot.
+ 	 */
+ 	if (!hsotg->ll_hw_enabled && hsotg->clk) {
+-		int ret = clk_prepare_enable(hsotg->clk);
++		ret = clk_prepare_enable(hsotg->clk);
+ 
+ 		if (ret)
+ 			return ret;
+ 	}
+ 
+ 	if (role == USB_ROLE_NONE) {
+ 		/* default operation mode when usb role is USB_ROLE_NONE */
+ 		if (hsotg->role_sw_default_mode == USB_DR_MODE_HOST)
+ 			role = USB_ROLE_HOST;
+ 		else if (hsotg->role_sw_default_mode == USB_DR_MODE_PERIPHERAL)
+ 			role = USB_ROLE_DEVICE;
+ 	}
+ 
+ 	if (role != USB_ROLE_HOST && hsotg->hcd_enabled &&
+ 	    hsotg->ll_hw_enabled && dwc2_is_host_mode(hsotg))
+ 		dwc2_hcd_unconfigure_children(hsotg);
++
++	/*
++	 * Child teardown can resume the hub. Only now exclude host resets
++	 * (which clear pending connector interrupts) through force_mode().
++	 * Cut VBUS synchronously, independent of interrupt delivery.
++	 */
++	mutex_lock(&hsotg->vbus_supply_lock);
++	if (role != USB_ROLE_HOST && hsotg->dr_mode == USB_DR_MODE_OTG) {
++		ret = dwc2_vbus_supply_exit_locked(hsotg);
++		if (ret)
++			goto unlock;
++	}
+ 
+ 	spin_lock_irqsave(&hsotg->lock, flags);
+ 
+ 	if ((IS_ENABLED(CONFIG_USB_DWC2_PERIPHERAL) ||
+ 	     IS_ENABLED(CONFIG_USB_DWC2_DUAL_ROLE)) &&
+ 	     dwc2_is_device_mode(hsotg) &&
+ 	     hsotg->lx_state == DWC2_L2 &&
+ 	     hsotg->params.power_down == DWC2_POWER_DOWN_PARAM_NONE &&
+ 	     hsotg->bus_suspended &&
+ 	     !hsotg->params.no_clock_gating)
+ 		dwc2_gadget_exit_clock_gating(hsotg, 0);
+ 
+ 	if (role == USB_ROLE_HOST) {
+ 		already = dwc2_ovr_avalid(hsotg, true);
+ 	} else if (role == USB_ROLE_DEVICE) {
+ 		already = dwc2_ovr_bvalid(hsotg, true);
+ 		if (dwc2_is_device_enabled(hsotg)) {
+ 			/* This clear DCTL.SFTDISCON bit */
+ 			dwc2_hsotg_core_connect(hsotg);
+ 		}
+ 	} else {
+ 		if (dwc2_is_device_mode(hsotg)) {
+ 			if (!dwc2_ovr_bvalid(hsotg, false))
+ 				/* This set DCTL.SFTDISCON bit */
+ 				dwc2_hsotg_core_disconnect(hsotg);
+ 		} else {
+ 			dwc2_ovr_avalid(hsotg, false);
+ 		}
+ 	}
+ 
+ 	spin_unlock_irqrestore(&hsotg->lock, flags);
+ 
+-	if (!already && hsotg->dr_mode == USB_DR_MODE_OTG)
++	if (hsotg->dr_mode == USB_DR_MODE_OTG &&
++	    (!already || dwc2_is_host_mode(hsotg) != (role == USB_ROLE_HOST)))
+ 		/* This will raise a Connector ID Status Change Interrupt */
+ 		dwc2_force_mode(hsotg, role == USB_ROLE_HOST);
+ 
++unlock:
++	mutex_unlock(&hsotg->vbus_supply_lock);
+ 	if (!hsotg->ll_hw_enabled && hsotg->clk)
+ 		clk_disable_unprepare(hsotg->clk);
++	if (ret)
++		return ret;
+ 
+ 	dev_dbg(hsotg->dev, "%s-session valid\n",
+ 		role == USB_ROLE_NONE ? "No" :
+ 		role == USB_ROLE_HOST ? "A" : "B");
+ 
+ 	return 0;
+ }
+diff --git a/drivers/usb/dwc2/hcd.c b/drivers/usb/dwc2/hcd.c
+--- a/drivers/usb/dwc2/hcd.c
++++ b/drivers/usb/dwc2/hcd.c
+@@ -129,38 +129,67 @@
+ 	}
+ 
+ 	dwc2_writel(hsotg, usbcfg, GUSBCFG);
+ }
+ 
+-static int dwc2_vbus_supply_init(struct dwc2_hsotg *hsotg)
++/* A software force overrides the connector, whose initial ID can be stale.
++ * With no override, keep the hardware ID path. */
++static bool dwc2_role_device(struct dwc2_hsotg *hsotg, u32 gotgctl)
++{
++	if (hsotg->role_sw) {
++		u32 cfg = dwc2_readl(hsotg, GUSBCFG);
++
++		if (cfg & GUSBCFG_FORCEDEVMODE)
++			return true;
++		if (cfg & GUSBCFG_FORCEHOSTMODE)
++			return false;
++	}
++	return !!(gotgctl & GOTGCTL_CONID_B);
++}
++
++static int dwc2_vbus_supply_init_locked(struct dwc2_hsotg *hsotg)
+ {
+ 	int ret;
+ 
++	lockdep_assert_held(&hsotg->vbus_supply_lock);
+ 	/*
+ 	 * Track the regulator state ourselves: with usb role switch based
+ 	 * role changes the init/exit calls do not always pair up.
+ 	 */
+ 	if (!hsotg->vbus_supply || hsotg->vbus_supply_enabled)
++		return 0;
++
++	/* Require both a host request and actual host mode. */
++	if (hsotg->role_sw && (dwc2_is_device_mode(hsotg) ||
++	    dwc2_role_device(hsotg, dwc2_readl(hsotg, GOTGCTL))))
+ 		return 0;
+ 
+ 	ret = regulator_enable(hsotg->vbus_supply);
+ 	if (!ret)
+ 		hsotg->vbus_supply_enabled = true;
+ 
+ 	return ret;
+ }
+ 
++static int dwc2_vbus_supply_init(struct dwc2_hsotg *hsotg)
++{
++	int ret;
++
++	mutex_lock(&hsotg->vbus_supply_lock);
++	ret = dwc2_vbus_supply_init_locked(hsotg);
++	mutex_unlock(&hsotg->vbus_supply_lock);
++
++	return ret;
++}
++
+ static int dwc2_vbus_supply_exit(struct dwc2_hsotg *hsotg)
+ {
+ 	int ret;
+ 
+-	if (!hsotg->vbus_supply || !hsotg->vbus_supply_enabled)
+-		return 0;
+-
+-	ret = regulator_disable(hsotg->vbus_supply);
+-	if (!ret)
+-		hsotg->vbus_supply_enabled = false;
++	mutex_lock(&hsotg->vbus_supply_lock);
++	ret = dwc2_vbus_supply_exit_locked(hsotg);
++	mutex_unlock(&hsotg->vbus_supply_lock);
+ 
+ 	return ret;
+ }
+ 
+ /**
+@@ -3172,7 +3201,7 @@
+ 		!!(gotgctl & GOTGCTL_CONID_B));
+ 
+ 	/* B-Device connector (Device Mode) */
+-	if (gotgctl & GOTGCTL_CONID_B) {
++	if (dwc2_role_device(hsotg, gotgctl)) {
+ 		dwc2_vbus_supply_exit(hsotg);
+ 		/* Wait for switch to device mode */
+ 		dev_dbg(hsotg->dev, "connId B\n");
+@@ -3193,7 +3222,7 @@
+ 			 * the case.
+ 			 */
+ 			gotgctl = dwc2_readl(hsotg, GOTGCTL);
+-			if (!(gotgctl & GOTGCTL_CONID_B))
++			if (!dwc2_role_device(hsotg, gotgctl))
+ 				goto host;
+ 			if (++count > 250)
+ 				break;
+@@ -4281,54 +4310,59 @@
+ static int _dwc2_hcd_start(struct usb_hcd *hcd)
+ {
+ 	struct dwc2_hsotg *hsotg = dwc2_hcd_to_hsotg(hcd);
+ 	struct usb_bus *bus = hcd_to_bus(hcd);
+ 	unsigned long flags;
+ 	bool poll_rh;
+ 	u32 hprt0;
+ 	int ret;
+ 
+ 	dev_dbg(hsotg->dev, "DWC OTG HCD START\n");
+ 
++	mutex_lock(&hsotg->vbus_supply_lock);
+ 	spin_lock_irqsave(&hsotg->lock, flags);
+ 	hsotg->lx_state = DWC2_L0;
+ 	hcd->state = HC_STATE_RUNNING;
+ 	set_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+ 
+ 	if (dwc2_is_device_mode(hsotg)) {
+ 		spin_unlock_irqrestore(&hsotg->lock, flags);
++		mutex_unlock(&hsotg->vbus_supply_lock);
+ 		return 0;	/* why 0 ?? */
+ 	}
+ 
+ 	dwc2_hcd_reinit(hsotg);
+ 
+ 	hprt0 = dwc2_read_hprt0(hsotg);
+ 	/* Has vbus power been turned on in dwc2_core_host_init ? */
+ 	if (hprt0 & HPRT0_PWR) {
+ 		/* Enable external vbus supply before resuming root hub */
+ 		spin_unlock_irqrestore(&hsotg->lock, flags);
+-		ret = dwc2_vbus_supply_init(hsotg);
+-		if (ret)
++		ret = dwc2_vbus_supply_init_locked(hsotg);
++		if (ret) {
++			mutex_unlock(&hsotg->vbus_supply_lock);
+ 			return ret;
++		}
+ 		spin_lock_irqsave(&hsotg->lock, flags);
+ 	}
+ 
+ 	/* Initialize and connect root hub if one is not already attached */
+ 	if (bus->root_hub) {
+ 		dev_dbg(hsotg->dev, "DWC OTG HCD Has Root Hub\n");
+ 		/* Inform the HUB driver to resume */
+ 		usb_hcd_resume_root_hub(hcd);
+ 	}
+ 
+ 	poll_rh = hsotg->flags.b.port_connect_status_change;
+ 	spin_unlock_irqrestore(&hsotg->lock, flags);
++	mutex_unlock(&hsotg->vbus_supply_lock);
+ 
+ 	if (poll_rh)
+ 		usb_hcd_poll_rh_status(hcd);
+ 
+ 	return 0;
+ }
+ 
+ /*
+  * Halts the DWC_otg host mode operations in a clean manner. USB transfers are
+  * stopped.
+  */
+@@ -4446,121 +4480,131 @@
+ static int _dwc2_hcd_resume(struct usb_hcd *hcd)
+ {
+ 	struct dwc2_hsotg *hsotg = dwc2_hcd_to_hsotg(hcd);
+ 	unsigned long flags;
+ 	u32 hprt0;
+ 	int ret = 0;
+ 
++	/* No forced role change between the mode check and IRQ clears. */
++	mutex_lock(&hsotg->vbus_supply_lock);
+ 	spin_lock_irqsave(&hsotg->lock, flags);
+ 
+ 	if (dwc2_is_device_mode(hsotg))
+ 		goto unlock;
+ 
+ 	if (hsotg->lx_state != DWC2_L2)
+ 		goto unlock;
+ 
+ 	hprt0 = dwc2_read_hprt0(hsotg);
+ 
+ 	/*
+ 	 * Added port connection status checking which prevents exiting from
+ 	 * Partial Power Down mode from _dwc2_hcd_resume() if not in Partial
+ 	 * Power Down mode.
+ 	 */
+ 	if (hprt0 & HPRT0_CONNSTS) {
+ 		set_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+ 		hsotg->lx_state = DWC2_L0;
+ 		goto unlock;
+ 	}
+ 
+ 	switch (hsotg->params.power_down) {
+ 	case DWC2_POWER_DOWN_PARAM_PARTIAL:
+ 		ret = dwc2_exit_partial_power_down(hsotg, 0, true);
+ 		if (ret)
+ 			dev_err(hsotg->dev,
+ 				"exit partial_power_down failed\n");
+ 		/*
+ 		 * Set HW accessible bit before powering on the controller
+ 		 * since an interrupt may rise.
+ 		 */
+ 		set_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+ 		break;
+ 	case DWC2_POWER_DOWN_PARAM_HIBERNATION:
+ 		ret = dwc2_exit_hibernation(hsotg, 0, 0, 1);
+ 		if (ret)
+ 			dev_err(hsotg->dev, "exit hibernation failed.\n");
+ 
+ 		/*
+ 		 * Set HW accessible bit before powering on the controller
+ 		 * since an interrupt may rise.
+ 		 */
+ 		set_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+ 		break;
+ 	case DWC2_POWER_DOWN_PARAM_NONE:
+ 		/*
+ 		 * If not hibernation nor partial power down are supported,
+ 		 * port resume is done using the clock gating programming flow.
+ 		 */
+ 		spin_unlock_irqrestore(&hsotg->lock, flags);
+ 		dwc2_host_exit_clock_gating(hsotg, 0);
+ 
+ 		/*
+ 		 * Initialize the Core for Host mode, as after system resume
+ 		 * the global interrupts are disabled.
+ 		 */
+-		dwc2_core_init(hsotg, false);
++		ret = dwc2_core_init(hsotg, false);
++		spin_lock_irqsave(&hsotg->lock, flags);
++		if (ret)
++			goto unlock;
+ 		dwc2_enable_global_interrupts(hsotg);
+ 		dwc2_hcd_reinit(hsotg);
+-		spin_lock_irqsave(&hsotg->lock, flags);
+ 
+ 		/*
+ 		 * Set HW accessible bit before powering on the controller
+ 		 * since an interrupt may rise.
+ 		 */
+ 		set_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+ 		break;
+ 	default:
+ 		hsotg->lx_state = DWC2_L0;
+ 		goto unlock;
+ 	}
+ 
+ 	/* Change Root port status, as port status change occurred after resume.*/
+ 	hsotg->flags.b.port_suspend_change = 1;
+ 
+ 	/*
+ 	 * Enable power if not already done.
+ 	 * This must not be spinlocked since duration
+ 	 * of this call is unknown.
+ 	 */
+ 	if (!IS_ERR_OR_NULL(hsotg->uphy)) {
+ 		spin_unlock_irqrestore(&hsotg->lock, flags);
+ 		usb_phy_set_suspend(hsotg->uphy, false);
+ 		spin_lock_irqsave(&hsotg->lock, flags);
+ 	}
+ 
+ 	/* Enable external vbus supply after resuming the port. */
+ 	spin_unlock_irqrestore(&hsotg->lock, flags);
+-	dwc2_vbus_supply_init(hsotg);
++	if (!ret)
++		ret = dwc2_vbus_supply_init_locked(hsotg);
++	if (ret) {
++		mutex_unlock(&hsotg->vbus_supply_lock);
++		return ret;
++	}
+ 
+ 	/* Wait for controller to correctly update D+/D- level */
+ 	usleep_range(3000, 5000);
+ 	spin_lock_irqsave(&hsotg->lock, flags);
+ 
+ 	/*
+ 	 * Clear Port Enable and Port Status changes.
+ 	 * Enable Port Power.
+ 	 */
+ 	dwc2_writel(hsotg, HPRT0_PWR | HPRT0_CONNDET |
+ 			HPRT0_ENACHG, HPRT0);
+ 
+ 	/* Wait for controller to detect Port Connect */
+ 	spin_unlock_irqrestore(&hsotg->lock, flags);
+ 	usleep_range(5000, 7000);
+ 	spin_lock_irqsave(&hsotg->lock, flags);
+ unlock:
+ 	spin_unlock_irqrestore(&hsotg->lock, flags);
++	mutex_unlock(&hsotg->vbus_supply_lock);
+ 
+ 	return ret;
+ }
+ 
+ /* Returns the current frame number */
+ static int _dwc2_hcd_get_frame_number(struct usb_hcd *hcd)
+ {
+diff --git a/drivers/usb/dwc2/platform.c b/drivers/usb/dwc2/platform.c
+--- a/drivers/usb/dwc2/platform.c
++++ b/drivers/usb/dwc2/platform.c
+@@ -476,6 +476,7 @@
+ 		return retval;
+ 
+ 	spin_lock_init(&hsotg->lock);
++	mutex_init(&hsotg->vbus_supply_lock);
+ 
+ 	hsotg->vbus_supply = devm_regulator_get_optional(hsotg->dev, "vbus");
+ 	if (IS_ERR(hsotg->vbus_supply)) {

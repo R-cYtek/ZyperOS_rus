@@ -20,6 +20,7 @@ static int      g_peer = -2;       /* what the port had at the last look */
 static bool     g_said;           /* this plug's computer was told of, or needs no word */
 static bool     g_want;            /* the last look: a computer on the cable, not told of yet */
 static bool     g_held;            /* the link is on for this plug */
+static unsigned g_users;           /* open cable services, sharing one port hold */
 static bool     g_dev_answer;      /* ... because of Developer (SSH) */
 static bool     g_fed_said;        /* this plug's wait for its configuration said in the log */
 static unsigned g_at;
@@ -83,6 +84,13 @@ void usblink_sync(db *dev, const char *userdata)
 	plat_usb_developer(usblink_developer(dev));
 }
 
+/* No link to bind or let go: its owner is another (USB_PEER_UNKNOWN), or the
+ * port rests as a host (usbport.h) */
+static bool link_not_ours(void)
+{
+	return usbport_rests() || plat_usb_peer() == USB_PEER_UNKNOWN;
+}
+
 void usblink_set_developer(db *dev, const char *userdata, bool on)
 {
 	/* A release image has no Developer Mode, and writes no answer for one:
@@ -93,12 +101,12 @@ void usblink_set_developer(db *dev, const char *userdata, bool on)
 	g_dev_value = on ? 1 : 0;
 	write_flag(userdata, on);
 	plat_usb_developer(on);
-	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
+	if (link_not_ours()) return;
 	if (on) {
 		plat_usb_link(1);
 		g_said = true;                   /* nothing left to say of this plug */
 		g_want = false;
-	} else if (!g_held) {
+	} else if (!g_held && !g_users) {
 		plat_usb_link(0);
 	}
 	fprintf(stderr, "usb: Developer Mode %s\n", on ? "on" : "off");
@@ -109,12 +117,12 @@ void usblink_release_dev(bool on)
 	if (usblink_dev_image() || g_release_dev == on) return;
 	g_release_dev = on;
 	plat_usb_developer(on);
-	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
+	if (link_not_ours()) return;
 	if (on) {
 		plat_usb_link(1);
 		g_said = true;                   /* nothing left to say of this plug */
 		g_want = false;
-	} else if (!g_held && !g_xw_on) {         /* File Transfer's while it runs, let go after it */
+	} else if (!g_held && !g_users && !g_xw_on) { /* an open cable service still needs it */
 		plat_usb_link(0);
 	}
 }
@@ -124,6 +132,7 @@ void usblink_skip_ask(void)
 	g_said = true;
 	g_want = false;
 	g_peer = USB_PEER_COMPUTER;
+	usbport_tell();
 }
 
 /* Whether a data port's plug may be told of yet. To the PHY, another
@@ -140,6 +149,8 @@ static bool fed_lets_say(void)
 {
 	usb_power p;
 
+	/* A host's gadget is configured by nobody (usbport_rests) */
+	if (usbport_rests()) return true;
 	if (!plat_usb_power(&p) || !p.known || p.fed == USBPOWER_FED_UNTOLD) return true;
 	if (p.fed == USBPOWER_FED_COMPUTER) return true;
 	if (p.fed == USBPOWER_FED_HANDHELD) {
@@ -199,7 +210,9 @@ static bool look(db *dev, unsigned now_ms, bool take)
 	if (g_peer == -2 || now_ms - g_at >= 200u) {
 		g_at = now_ms;
 		peer = plat_usb_peer();
-		if (peer == USB_PEER_UNKNOWN) {
+		/* A port that rests as a host has no link to keep for Developer
+		 * Mode; a computer on it is told of below and left alone */
+		if (peer == USB_PEER_UNKNOWN || (usbport_rests() && usblink_developer(dev))) {
 			g_want = false;
 			return false;
 		}
@@ -266,7 +279,12 @@ static bool look(db *dev, unsigned now_ms, bool take)
 			g_want = false;
 			return false;
 		}
-		if (g_peer != USB_PEER_COMPUTER) fprintf(stderr, "usb: a computer is on the cable\n");
+		if (g_peer != USB_PEER_COMPUTER) {
+			fprintf(stderr, "usb: a computer is on the cable\n");
+			/* The one a launcher before this told of (a port, Flash
+			 * Drive), or no plug at all */
+			if (usbport_rests() && usbport_told()) g_said = true;
+		}
 		g_peer = peer;
 		g_want = !g_said && fed_lets_say();
 	}
@@ -275,6 +293,7 @@ said:
 	if (take) {
 		g_said = true;
 		g_want = false;
+		usbport_tell();
 	}
 	return true;
 }
@@ -285,7 +304,7 @@ bool usblink_charge(db *dev, unsigned now_ms)
 	 * link is its own, and no plug that comes meanwhile may let it go. Its
 	 * watch follows the cable (usblink_transfer_watch). Developer Mode's
 	 * look knows of it, and says nothing either */
-	if (g_xw_on && !usblink_developer(dev)) return false;
+	if ((g_users || g_xw_on) && !usblink_developer(dev)) return false;
 	if (!look(dev, now_ms, true)) return false;
 	usblink_hold(false);
 	return true;
@@ -304,7 +323,9 @@ void usblink_hold(bool on)
 	g_dev_answer = on;
 	/* Charge Only with Developer Mode on a release image: its link (and the
 	 * SSH on it) stays */
-	if (!on && g_release_dev && !usblink_dev_image()) return;
+	if (!on && (g_users || (g_release_dev && !usblink_dev_image()))) return;
+	/* A port that rests as a host has none to bind or let go */
+	if (usbport_rests()) return;
 	plat_usb_link(on ? 1 : 0);
 }
 
@@ -313,16 +334,18 @@ bool usblink_dev_answer(void)
 	return g_dev_answer;
 }
 
-void usblink_for_transfer(void)
+bool usblink_for_transfer(void)
 {
+	if (g_users++) return false;
 	g_said = true;
 	g_want = false;
+	usbport_tell();
 	/* A port that is a host by default held for the computer first: usbrole
 	 * makes it a device, its 5 V off first, and the link is asked for once
 	 * the role says so (usbport.h); nothing on any other port */
 	usbport_hold(true);
-	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
-	plat_usb_link(1);
+	if (plat_usb_peer() != USB_PEER_UNKNOWN) plat_usb_link(1);
+	return true;
 }
 
 /* The open's own fresh link (plat_cable_reconnect) is for the cable as the
@@ -383,6 +406,7 @@ void usblink_transfer_watch(unsigned now_ms)
 
 void usblink_after_transfer(db *dev)
 {
+	if (!g_users || --g_users) return;
 	/* The watch ends with the screen, and its plug's look with it */
 	if (g_xw_on) {
 		g_xw_on = false;
@@ -394,6 +418,12 @@ void usblink_after_transfer(db *dev)
 	 * so never while the computer still has the gadget (usbport.h).
 	 * Developer Mode's link goes with the screen here. */
 	if (usbport_held() && !usbport_kept()) {
+		/* The computer it had stays on the cable, and is no new plug
+		 * once usbrole reads it off the port at rest */
+		if (plat_usb_peer() == USB_PEER_COMPUTER) {
+			g_peer = USB_PEER_COMPUTER;
+			g_said = true;
+		}
 		plat_usb_link(0);
 		g_held = g_dev_answer = false;
 		usbport_hold(false);
@@ -402,7 +432,7 @@ void usblink_after_transfer(db *dev)
 	/* Kept for SSH over USB (usbport_keep): the screen's hold goes, the
 	 * port stays the computer's, and Developer Mode's link with it */
 	if (usbport_kept()) usbport_hold(false);
-	if (plat_usb_peer() == USB_PEER_UNKNOWN) return;
+	if (link_not_ours()) return;
 	if (usblink_developer(dev) || g_dev_answer) return;
 	g_held = false;
 	plat_usb_link(0);

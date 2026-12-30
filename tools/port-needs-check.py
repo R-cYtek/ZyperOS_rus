@@ -9,6 +9,8 @@ once, and the shelf came back with nothing said. The real launcher
 (build-native/zyperos, make native) in desk mode's dummy window as the R36S,
 a card with the PortMaster installer and no PortMaster, a second card in:
 
+  - X on a port shows Graphics, including on Search. Default is a fact;
+    a second-card port with matching FNA3D libraries can switch renderers;
   - A on a port whose script names control.txt starts nothing: Install
     PortMaster's page opens and says which port needs it, and B is back on
     that port. From the Ports shelf, Favorites and Recents, and for a port
@@ -41,6 +43,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+
+import scratch
 
 FIX = ROOT / 'tools/fixtures/ports'
 PAGE = 'Install PortMaster'
@@ -94,7 +98,7 @@ def main():
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-portneeds-'))
+    tmp = Path(scratch.folder('zyperos-portneeds-'))
     starts = []
 
     def start(name):
@@ -120,9 +124,27 @@ def main():
     def drawn(w, text):
         return dw.until(lambda: any(text in d for d in w.drawn()), 10)
 
+    def graphics_keys():
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db:
+            return dict(db.execute("SELECT key,value FROM settings WHERE key LIKE 'graphics.%'"))
+
+    def fixed_graphics(w, game, where, back='games'):
+        """The first frame must show Graphics even when the cursor skips it."""
+        before = graphics_keys()
+        w.afresh()
+        opened = w.step('x', game)
+        check(opened and w.at(game, 'Favorite') and dw.until(
+            lambda: {'Graphics', 'Default'} <= set(w.drawn_afresh()), 10),
+            f'{where}: Graphics says Default on entry, cursor on Favorite', w.drawn_afresh())
+        stops = w.rows()
+        check('Add to Collection' in stops and 'Graphics' not in stops and graphics_keys() == before,
+              'the cursor skips it and the graphics settings stay as they were', stops)
+        check(w.step('b', back, game), f'back to {game}')
+
     def refused(s, game, file, where):
         """A on `game` opens the page, which says so; B is back on it"""
         w = s.walk
+        fixed_graphics(w, game, where)
         w.press('a')
         ok = drawn(w, PAGE)
         check(ok and s.proc.poll() is None and not request.exists(),
@@ -153,6 +175,12 @@ def main():
         shutil.copy(FIX / 'Star Farm.sh', ports)
         shutil.copytree(FIX / 'starfarm', ports / 'starfarm')
         shutil.copy(FIX / 'Plain.sh', ports)
+        shutil.copy(FIX / 'Plain.sh', ports / 'Quest.sh')
+        # Year, Genre and no synopsis: the first stop is far enough down
+        # that the R36S scrolls on entry, with the Card row also present.
+        (ports / 'gamelist.xml').write_text(
+            '<gameList><game><path>./Star Farm.sh</path><releasedate>20040101T000000</releasedate>'
+            '<genre>Puzzle</genre></game></gameList>')
         (ports / 'Said Only.sh').write_text('#!/bin/bash\n  # runs without PortMaster and its control.txt\n./said\n')
         # The second card's port, beside a PortMaster another system left
         two = c2 / 'roms/ports'
@@ -169,12 +197,19 @@ def main():
         (tmp / 'pm').mkdir()
         request = tmp / 'flags/zyperos_port'
         env = desk.card_env(card, None)
-        env.update(ZYPEROS_FLAG_DIR=str(tmp / 'flags'), ZYPEROS_CARDSLOT_STATE=str(state),
+        system = tmp / 'fna3d'
+        env.update(ZYPEROS_FNA3D=str(system), ZYPEROS_FLAG_DIR=str(tmp / 'flags'), ZYPEROS_CARDSLOT_STATE=str(state),
                    ZYPEROS_CARD2=str(c2), ZYPEROS_SYSTEM_FILE=str(tmp / 'system'),
                    ZYPEROS_PM_STATUS=str(tmp / 'pm/status'))
         env.pop('ZYPEROS_CARDSLOT_CTL', None)
         subprocess.run([str(binary), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
 
+        shots = module('i18n_shots', ROOT / 'tools/i18n-shots.py')
+        lib = 'libFNA3D.so.0'
+        (two / 'lonekey' / lib).write_bytes(shots.fna3d_elf())
+        # A choice kept earlier must not turn on a switch with no system library.
+        key = 'graphics.PRT.Lone Key.sh'
+        rs.set_settings(card, {key: 'vulkan'}, True)
         print('no PortMaster on the card:')
         s = start('ask')
         w = s.walk
@@ -209,6 +244,33 @@ def main():
         w.press('b')
         check(dw.until(lambda: w.at('systems'), 10) and on_shelf(w, 'RECENT', 'Star Farm'), 'Star Farm on Recents')
         refused(s, 'Star Farm', 'Star Farm.sh', 'Recents')
+        s.stop()
+
+        s = start('search')
+        w = s.walk
+        if (w.up('systems') and w.step('menu', None, 'Search Games') and
+                w.step('a', 'Search Games', '', lambda: w.state().get('cursor') == 10) and
+                w.step('a', 'Search Games', 'q') and w.step('start', 'search', 'Quest')):
+            fixed_graphics(w, 'Quest', 'Search', 'search')
+        else:
+            check(False, 'Quest in Search', w.state())
+        s.stop()
+
+        # The same port on the second card, now with a matching system library.
+        system.mkdir()
+        (system / lib).write_bytes(shots.fna3d_elf())
+        s = start('graphics')
+        w = s.walk
+        if w.up('systems') and on_shelf(w, 'PRT', 'Lone Key') and w.step('x', 'Lone Key', 'Graphics'):
+            check(drawn(w, 'Vulkan'), 'the saved choice on the second card')
+            for button, value in [('a', 'OpenGL'), ('right', 'Vulkan'), ('left', 'OpenGL')]:
+                w.afresh()
+                want = {key: 'vulkan'} if value == 'Vulkan' else {}
+                changed = w.step(button, 'Lone Key', 'Graphics', lambda: graphics_keys() == want and
+                                 value in w.drawn_afresh())
+                check(changed and s.proc.poll() is None, f'{button} selects {value} and keeps only an override')
+        else:
+            check(False, 'the second card offers a real choice', w.state())
         s.stop()
 
         starts_port('plain', 'PRT', 'Plain', ports / 'Plain.sh', 'a script of its own, with no control.txt, starts')

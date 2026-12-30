@@ -27,6 +27,8 @@ void sysrec_gone(void);
 /* Once a poll of the buttons, whatever screen is up: looks a few times a
  * second at the one there is, and says its end */
 void sysrec_poll(void);
+/* The same in the menu over a port: how it ended is left for portkeys to say */
+void sysrec_poll_port(void);
 
 /* Once a pass of the home: a recording that a dead battery or a crash cut short,
  * a game's too, is made whole beside it (src/albummend.h), and said to be there

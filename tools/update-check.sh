@@ -1625,6 +1625,88 @@ log_has 'the staged test build 0.3.0-rc.10 goes' && ok "  ...said in the log" ||
 # says stable at once, and the candidate never goes in
 CH=$CARD/.userdata/pixel2/update/update_channel
 setch() { mkdir -p "${CH%/*}" && echo "$1" > "$CH"; }
+# The cable is a local source, so it does not use GitHub's release picker.
+# Its candidate still requires both the requested channel and the saved one.
+RC_SOURCE="file://$GH/download/v0.3.0-rc.10/"
+newcard
+setch test
+run check --channel stable --source "$RC_SOURCE"
+expect "a stale Test copy cannot offer a cable candidate to Stable" "$?:$(state)" "2:error"
+newcard
+setch stable
+run check --channel test --source "$RC_SOURCE"
+expect "a stale Test command cannot offer a cable candidate on Stable" "$?:$(state)" "2:error"
+newcard
+setch test
+run check --channel test --source "$RC_SOURCE"
+expect "a confirmed Test choice can check the cable candidate" "$?:$(state)" "0:available"
+run download --channel test --source "$RC_SOURCE"
+expect "a confirmed Test choice can stage the cable candidate" "$?:$(state)" "0:ready"
+# The supplied system image's matching seed is never a downloaded candidate.
+printf 'version 0.3.0-rc.10\nupdate 1\n' > "$T/system"
+setch stable
+mkdir "$CH.pending"
+apply
+expect "the matching system seed still installs with a pending channel" "$(cat "$CARD/ZyperOS/VERSION")" "0.3.0-rc.10"
+printf 'version 0.1.0\nupdate 1\n' > "$T/system"
+# A missing copy on an old card still follows the chosen channel. A bad
+# one must not be read as permission just because its first line says Test.
+newcard
+setch test
+printf 'test\nextra\n' > "$CH"
+run check --channel test --source "$RC_SOURCE"
+expect "a torn channel file cannot offer Test" "$?:$(state)" "2:error"
+newcard
+run check --channel test --source "$RC_SOURCE"
+expect "legacy launcher with no channel file can still use Test" "$?:$(state)" "0:available"
+# A stale Test file cannot override the channel the launcher asked for,
+# even when the computer supplied a signed candidate directly.
+newcard
+setch test
+run download --channel stable --source "file://$GH/download/v0.3.0-rc.10/"
+expect "Stable command with a stale Test copy refuses the candidate" "$?:$(state)" "2:error"
+[ ! -e "$CARD/ZyperOS.next/.ready" ] || bad "stale Test copy allowed staging"
+
+# An interrupted channel change leaves the commit marker until the next
+# launcher verifies its database and the copy agree.
+newcard
+setch test
+mkdir "$CH.pending"
+test_run download --channel test
+expect "an unfinished channel change cannot authorize a candidate" "$?:$(state)" "2:error"
+[ ! -e "$CARD/ZyperOS.next/.ready" ] || bad "unfinished channel change allowed staging"
+newcard
+setch test
+test_run download --channel test > /dev/null
+mkdir "$CH.pending"
+apply
+expect "wait for channel reconciliation before a boot switch" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
+[ -f "$CARD/ZyperOS.next/.ready" ] || bad "a pending choice discarded the checked candidate"
+rmdir "$CH.pending"
+setch stable
+apply
+expect "Stable after reconciliation still refuses the candidate" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
+[ ! -d "$CARD/ZyperOS.next" ] || bad "reconciled Stable left a staged candidate"
+newcard
+setch test
+test_run download --channel test > /dev/null
+mkdir "$CH.pending"
+mv "$CARD/ZyperOS" "$CARD/ZyperOS.prev"
+apply
+expect "an interrupted boot switch also respects a pending choice" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
+rmdir "$CH.pending"
+apply
+expect "a reconciled Test choice allows the checked candidate" "$(cat "$CARD/ZyperOS/VERSION")" "0.3.0-rc.10"
+newcard
+setch broken
+test_run download --channel test
+expect "a malformed channel copy cannot authorize Test" "$?:$(state)" "2:error"
+newcard
+setch test
+test_run download --channel test > /dev/null
+setch broken
+apply
+expect "a malformed channel copy cannot authorize the boot switch" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
 newcard
 setch test
 test_run download --channel test > /dev/null
@@ -1757,6 +1839,43 @@ expect "test channel over the cable: the cable's release" "$?:$(state):$(field v
 slots_env
 printf 'slot=b\ntrial=1\ntry=0\nfell=-\na=0.1.0\nb=0.3.0-rc.10\n' > "$SL/boot/bootstate.txt"
 echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+# U-Boot reads the trial slot before the next check or the folder switch.
+# Simulate a cut immediately after saving Stable. No later check may be needed.
+newcard
+setch stable
+mkdir "$CH.pending"
+(ZYPEROS_UPDATE_CMDLINE="$SL/absent" run prepare-stable --channel stable)
+expect "unknown boot slot blocks the Stable change" "$?:$(bootstate slot):$(bootstate trial)" "2:b:1"
+(ZYPEROS_UPDATE_PART4="$SL/absent" run prepare-stable --channel stable)
+expect "unknown second partition blocks the Stable change" "$?:$(bootstate slot):$(bootstate trial)" "2:b:1"
+run prepare-stable --channel stable
+expect "the next start waits on the running system before commit" "$?:$(bootstate slot):$(bootstate trial)" "0:a:0"
+setch test
+echo "root=/dev/vda4 zyperos.slot=b zyperos.trial=0 zyperos.once=1" > "$SL/cmdline"
+run finish-channel --channel test
+expect "a one-time fallback defers trial recovery" "$?:$(bootstate slot):$(bootstate trial)" "2:a:0"
+[ -f "$CH.pending/trial" ] && ok "the trial record waits for the normal boot" || bad "lost the paused trial"
+echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0" > "$SL/cmdline"
+run finish-channel --channel test
+expect "failed commit restores the exact pending trial" \
+    "$?:$(bootstate slot):$(bootstate trial):$(bootstate b):$(bootstate a)" "0:b:1:0.3.0-rc.10:0.1.0"
+setch stable
+run prepare-stable --channel stable && run finish-channel --channel stable
+expect "Stable cancels a pending Test slot before commit, without a check" \
+    "$?:$(bootstate slot):$(bootstate trial):$(bootstate b):$(bootstate a)" "0:a:0:-:0.1.0"
+printf 'slot=b\ntrial=1\ntry=0\nfell=-\na=0.1.0\nb=0.2.0\n' > "$SL/boot/bootstate.txt"
+run prepare-stable --channel stable
+expect "Stable keeps a valid two-slot update before commit" "$?:$(bootstate slot):$(bootstate trial):$(bootstate b)" "0:b:1:0.2.0"
+printf 'slot=b\ntrial=1\ntry=0\nfell=-\na=0.1.0\nb=0.3.0-rc.10\n' > "$SL/boot/bootstate.txt"
+mv "$SL/boot/bootstate.txt" "$SL/boot/state.saved"
+mkdir "$SL/boot/bootstate.txt"
+run prepare-stable --channel stable
+expect "an unreadable boot decision blocks the Stable change" "$?" "2"
+rmdir "$SL/boot/bootstate.txt"
+mv "$SL/boot/state.saved" "$SL/boot/bootstate.txt"
+rmdir "$CH.pending"
+run prepare-stable --channel stable
+expect "no trial cancellation outside a pending save" "$?:$(bootstate slot):$(bootstate b)" "2:b:0.3.0-rc.10"
 newcard
 mkdir -p "$CARD/.userdata/pixel2/update"
 echo test > "$CARD/.userdata/pixel2/update/channel"

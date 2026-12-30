@@ -23,6 +23,10 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 QUARRY, QUAY, QUIET = (f'Videos/{n}.mp4' for n in ('Quarry Road', 'Quay Lights', 'Quiet Harbor'))

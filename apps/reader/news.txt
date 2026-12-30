@@ -1,0 +1,1 @@
+Text is a sheet at the foot of the page, with a bar that shows where you are in its rows.

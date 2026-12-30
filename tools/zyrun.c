@@ -20,7 +20,8 @@
  * pivot_root, the old root let go; then the tmpfs made read only). In it:
  *   /usr          the system's, read only, and /lib, /lib64, /bin and /sbin
  *                 the links to it the system has
- *   /etc          ld.so.cache, asound.conf and localtime alone; with --net
+ *   /boot/closed  only the libraries /usr/lib links to, each read only
+ *   /etc          ld.so.cache, asound.conf, powervr.ini and localtime; with --net
  *                 resolv.conf, hosts and ssl too, and with --ca FILE the
  *                 system's certificates file (ZYRUN_CA), read only
  *   /dev          null, zero, full, urandom and random; dri (the
@@ -671,6 +672,52 @@ static void bind_if(const char *path, unsigned long flags)
 	else if (errno != ENOENT && errno != ENOTDIR) die("reading", path);
 }
 
+/* The image has links in /usr/lib where a driver's libraries go. The
+ * boot partition (read-only FAT) holds their bytes. Follow the image's
+ * list, never the card's: no other slot's files, firmware or boot folder. */
+static void closed_libraries(void)
+{
+	DIR *d = opendir("/usr/lib");
+	struct dirent *e;
+	bool made = false;
+
+	if (!d) die("reading", "/usr/lib");
+	for (;;) {
+		char target[PATH_MAX];
+		struct stat st;
+		ssize_t n;
+
+		errno = 0;
+		e = readdir(d);
+		if (!e) {
+			if (errno) die("reading", "/usr/lib");
+			break;
+		}
+		if (e->d_type != DT_LNK && e->d_type != DT_UNKNOWN) continue;
+		n = readlinkat(dirfd(d), e->d_name, target, sizeof target);
+		if (n < 0 && errno == EINVAL) continue;
+		if (n < 0) die("reading the link", e->d_name);
+		if (n == sizeof target) {
+			errno = ENAMETOOLONG;
+			die("reading the link", e->d_name);
+		}
+		target[n] = '\0';
+		if (!zyrun_closed_library(e->d_name, target)) continue;
+		if (lstat(target, &st) != 0) die("reading", target);
+		if (!S_ISREG(st.st_mode)) {
+			errno = EINVAL;
+			die("the library is no plain file:", target);
+		}
+		if (!made) {
+			folder("/boot");
+			folder("/boot/closed");
+			made = true;
+		}
+		bind_in(target, target, MS_RDONLY | MS_NOSUID | MS_NODEV);
+	}
+	closedir(d);
+}
+
 /* /lib, /bin and their like: the link the system has there, or the folder
  * itself where it is one */
 static void same(const char *path)
@@ -744,7 +791,7 @@ static const struct zyrun_proc_ops PROC_OPS = {
  * named as the system names it */
 static bool build(const struct zyrun_plan *plan)
 {
-	static const char *const etc[] = { "/etc/ld.so.cache", "/etc/asound.conf", "/etc/localtime" };
+	static const char *const etc[] = { "/etc/ld.so.cache", "/etc/asound.conf", "/etc/localtime", "/etc/powervr.ini" };
 	static const char *const etc_net[] = { "/etc/resolv.conf", "/etc/hosts", "/etc/ssl" };
 	static const char *const dev[] = {
 		"/dev/null", "/dev/zero", "/dev/full", "/dev/urandom", "/dev/random",
@@ -759,6 +806,7 @@ static bool build(const struct zyrun_plan *plan)
 	int f, e;
 
 	bind_in("/usr", "/usr", MS_RDONLY);
+	closed_libraries();
 	same("/lib");
 	same("/lib64");
 	same("/bin");

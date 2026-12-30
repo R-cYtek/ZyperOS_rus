@@ -8,8 +8,9 @@
 #   wget "URL" -q -O "FILE"
 # and posts with --post-file=FILE on the end (its readme: "PICO-8 uses wget
 # for bbs downloads"; config.txt's use_wget changes nothing in this build).
-# The system's wget is busybox's, built without HTTPS ("not an http or ftp
-# url"), and every cart is HTTPS: https://carts.lexaloffle.com/<id>.p8.png,
+# The system's wget was busybox's until 1.1.3, built without HTTPS ("not an
+# http or ftp url"), and every cart is HTTPS:
+# https://carts.lexaloffle.com/<id>.p8.png,
 # and get_cart.php over http redirects there. So Splore listed carts and
 # then could download none of them (the device test, 2026-11-19, with a Wi-Fi
 # adapter: "could not connect to bbs").

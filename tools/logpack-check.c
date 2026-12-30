@@ -8,7 +8,8 @@
  * pack built from a folder of logs and System Update's log, unpacked with the
  * same tar and read back; the setup record from a made-up boot partition, and
  * what about.txt says without one; and the ports' own logs: the newest only, each its end only, masked, and
- * never through a link out of the Ports folder.
+ * never through a link out of the Ports folder; and a pack made before, which
+ * goes into the next whole, or not at all and said.
  *
  * No SDL, no device.
  */
@@ -19,6 +20,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <utime.h>
+#include <zlib.h>
 
 #include "../src/logpack.h"
 
@@ -177,7 +179,7 @@ static void pack(void)
 	/* No Ports folder on the card (a handheld that runs no ports, or a card
 	 * that has none yet): the pack is what it was before ports' logs */
 	snprintf(ports, sizeof ports, "%s/Ports", dir);
-	CHECK(logpack_build(p, upd, ports, NULL, "ZyperOS 1.0.3\nss: ericr\n",
+	CHECK(logpack_build(p, upd, ports, NULL, NULL, "ZyperOS 1.0.3\nss: ericr\n",
 	                    "Nov 21 22:10:01 zyperos daemon.err bluetoothd[812]: a2dp-source profile connect failed for C0:86:B3:A7:48:7F\n"
 	                    "Nov 21 22:10:02 zyperos daemon.info udhcpc: lease of 192.168.1.5 obtained from ReinFi\n",
 	                    SECRETS, NSECRETS,
@@ -281,7 +283,7 @@ static void setup_pack(const char *dir, const char *boot, bool in, const char *w
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
 	if (boot) logpack_setup_read(boot, &setup);
-	CHECK(logpack_build(p, NULL, NULL, boot ? &setup : NULL, "ZyperOS 1.1.3\n", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err),
+	CHECK(logpack_build(p, NULL, NULL, boot ? &setup : NULL, NULL, "ZyperOS 1.1.3\n", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err),
 	      "built: %s", err);
 	if (boot) logpack_setup_free(&setup);
 	snprintf(cmd, sizeof cmd, "cd '%s' && rm -rf t && tar -xzf pack.tar.gz && cat t/about.txt", dir);
@@ -397,7 +399,7 @@ static void tail(void)
 	}
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, NULL, NULL, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
+	CHECK(logpack_build(p, NULL, NULL, NULL, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && wc -c < t/board-tests.log && cat t/board-tests.log", dir);
 	{
 		bool old = false, end = false, name = false;
@@ -468,7 +470,7 @@ static void board_tests(void)
 	logpack_system_logs[0] = NULL;
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, NULL, NULL, NULL, "", NULL, SECRETS, NSECRETS, "bt", out, err, sizeof err), "built: %s", err);
+	CHECK(logpack_build(p, NULL, NULL, NULL, NULL, "", NULL, SECRETS, NSECRETS, "bt", out, err, sizeof err), "built: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && cat bt/board-tests.log", dir);
 	if ((f = popen(cmd, "r"))) {
 		n = fread(got, 1, sizeof got - 1, f);
@@ -562,7 +564,7 @@ static void syncthing(void)
 			}
 			snprintf(q, sizeof q, "%s/logs", d2);
 			snprintf(o2, sizeof o2, "%s/pack.tar.gz", d2);
-			CHECK(logpack_build(q, NULL, NULL, NULL, "", NULL, SHORT, 1, "g", o2, err, sizeof err), "built: %s", err);
+			CHECK(logpack_build(q, NULL, NULL, NULL, NULL, "", NULL, SHORT, 1, "g", o2, err, sizeof err), "built: %s", err);
 			snprintf(c2, sizeof c2, "cd '%s' && tar -xzf pack.tar.gz && fold -w 200 g/zyperos.log", d2);
 			if ((g = popen(c2, "r"))) {
 				while (fgets(l2, sizeof l2, g)) {
@@ -596,7 +598,7 @@ static void syncthing(void)
 	logpack_system_logs[0] = NULL;
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, NULL, NULL, NULL, "", NULL, NAMES, 2, "st", out, err, sizeof err), "built: %s", err);
+	CHECK(logpack_build(p, NULL, NULL, NULL, NULL, "", NULL, NAMES, 2, "st", out, err, sizeof err), "built: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && fold -w 900 st/syncthing.log", dir);
 	if ((f = popen(cmd, "r"))) {
 		while (fgets(line, sizeof line, f)) {
@@ -763,7 +765,7 @@ static void ports(void)
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(q, sizeof q, "%s/Ports", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, NULL, q, NULL, "", NULL, SECRETS, NSECRETS, "pk", out, err, sizeof err),
+	CHECK(logpack_build(p, NULL, q, NULL, NULL, "", NULL, SECRETS, NSECRETS, "pk", out, err, sizeof err),
 	      "built with the ports' logs alone: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && ls pk/ports | wc -l", dir);
 	if ((f = popen(cmd, "r"))) {
@@ -838,6 +840,253 @@ static void ports(void)
 	if (system(cmd) != 0) { }
 }
 
+/* One block of a tar: a header for `name`, its link to `link`, with a sum
+ * that is right */
+static void head(gzFile g, const char *name, char type, long size, const char *link)
+{
+	char h[512] = "";
+	unsigned sum = 0;
+	int i;
+
+	memcpy(h, name, strlen(name) < 100 ? strlen(name) : 100);
+	snprintf(h + 100, 8, "%07o", 0644);
+	snprintf(h + 108, 8, "%07o", 0);
+	snprintf(h + 116, 8, "%07o", 0);
+	snprintf(h + 124, 12, "%011lo", size);
+	snprintf(h + 136, 12, "%011lo", 1798495380L);
+	memset(h + 148, ' ', 8);
+	h[156] = type;
+	snprintf(h + 157, 100, "%s", link);
+	memcpy(h + 257, "ustar  ", 8);
+	for (i = 0; i < 512; i++) sum += (unsigned char)h[i];
+	snprintf(h + 148, 8, "%06o", sum);
+	gzwrite(g, h, 512);
+}
+
+/* A file of `size` bytes, `text` over and over, or with none bytes gzip makes
+ * no smaller */
+static void body(gzFile g, const char *name, const char *text, long size)
+{
+	static unsigned rnd = 1;
+	char b[512];
+	long at;
+	int i;
+
+	head(g, name, '0', size, "");
+	for (at = 0; at < size; at += 512) {
+		for (i = 0; i < 512; i++) {
+			rnd = rnd * 1103515245u + 12345u;
+			b[i] = at + i >= size ? '\0' : text ? text[(size_t)(at + i) % strlen(text)] : (char)(rnd >> 16);
+		}
+		gzwrite(g, b, 512);
+	}
+}
+
+#define THEN "zyperos-logs-2026-12-28-2203"
+
+static gzFile begin(const char *path)
+{
+	gzFile g = gzopen(path, "wb1");
+
+	head(g, THEN "/", '5', 0, "");
+	return g;
+}
+
+static void finish(gzFile g)
+{
+	char z[1024] = "";
+
+	gzwrite(g, z, sizeof z);
+	gzclose(g);
+}
+
+/* What a command prints, its first bytes */
+static const char *says(const char *dir, const char *command)
+{
+	static char out[4096];
+	char cmd[2048];
+	size_t n = 0;
+	FILE *f;
+
+	snprintf(cmd, sizeof cmd, "cd '%s' && %s", dir, command);
+	if ((f = popen(cmd, "r"))) {
+		n = fread(out, 1, sizeof out - 1, f);
+		pclose(f);
+	}
+	out[n] = '\0';
+	return out;
+}
+
+/* A pack of now with the one at saved.tar.gz: whether that went in, the logs
+ * of now there whatever it was, and about.txt's word on it. Unpacked to now/ */
+static bool with(const char *dir, const char *what)
+{
+	char logs[600], out[600], err[128] = "";
+	logpack_saved saved = { .in = false };
+	struct stat st = { 0 };
+	const char *about;
+
+	printf("  %s\n", what);
+	snprintf(logs, sizeof logs, "%s/logs", dir);
+	snprintf(out, sizeof out, "%s/now.tar.gz", dir);
+	snprintf(saved.path, sizeof saved.path, "%s/saved.tar.gz", dir);
+	says(dir, "rm -rf now now.tar.gz");
+	CHECK(logpack_build(logs, NULL, NULL, NULL, &saved, "ZyperOS 1.1.3\n", NULL, SECRETS, NSECRETS, "now", out, err, sizeof err),
+	      "%s: built: %s", what, err);
+	CHECK(stat(out, &st) == 0 && st.st_size > 0 && st.st_size <= LOGPACK_BOARD_SIZE, "%s: %ld bytes", what, (long)st.st_size);
+	says(dir, "tar -xzf now.tar.gz");
+	CHECK(!strcmp(says(dir, "cat now/zyperos.log"), "the logs of now\n"), "%s: the logs of now", what);
+	CHECK(atoi(says(dir, "find now | wc -l")) <= LOGPACK_BOARD_FILES, "%s: %s files and folders", what,
+	      says(dir, "find now | wc -l"));
+	about = says(dir, "cat now/about.txt");
+	CHECK(strstr(about, saved.in ? "\nSaved by Report a Bug before: " THEN "\n"
+	                             : "\nSaved by Report a Bug before: not in this pack, still on the card in ZyperOS/logs\n"),
+	      "%s: about.txt:\n%s", what, about);
+	if (!saved.in)
+		CHECK(!strcmp(says(dir, "ls now | tr '\\n' ' '"), "about.txt zyperos.log "), "%s: nothing of it left: %s", what,
+		      says(dir, "ls now"));
+	return saved.in;
+}
+
+/* A Mac's tar writes each file's com.apple marks as records of their own,
+ * which no handheld's does, and logsaved takes a pack with them for none of
+ * ours. So the packer finds one here that leaves them out */
+static void plain_tar(const char *dir)
+{
+#ifdef __APPLE__
+	char p[600], path[4096];
+	const char *was = getenv("PATH");
+	FILE *f;
+
+	snprintf(p, sizeof p, "%s/bin", dir);
+	mkdir(p, 0755);
+	snprintf(path, sizeof path, "%s:%s", p, was ? was : "/usr/bin:/bin");
+	snprintf(p, sizeof p, "%s/bin/tar", dir);
+	if (!(f = fopen(p, "w"))) { perror(p); failures++; return; }
+	fputs("#!/bin/sh\nCOPYFILE_DISABLE=1 exec /usr/bin/tar --no-xattrs \"$@\"\n", f);
+	fclose(f);
+	chmod(p, 0755);
+	setenv("PATH", path, 1);
+#else
+	(void)dir;
+#endif
+}
+
+static void saved_before(void)
+{
+	char dir[] = "/tmp/logpack-check.XXXXXX", p[600], cmd[700];
+	const char *deep = THEN "/ports/A port whose folder has a name far longer than the hundred bytes a tar header "
+	                   "holds for it, as some have/log.txt";
+	char err[128];
+	gzFile g;
+	FILE *f;
+	int i;
+
+	printf("a pack made before, in the next one\n");
+	if (!mkdtemp(dir)) { perror("mkdtemp"); failures++; return; }
+	plain_tar(dir);
+	snprintf(p, sizeof p, "%s/logs", dir);
+	mkdir(p, 0755);
+	snprintf(p, sizeof p, "%s/logs/zyperos.log", dir);
+	if ((f = fopen(p, "w"))) { fputs("the crash of then, on ReinFi\n", f); fclose(f); }
+	logpack_system_logs[0] = NULL;
+
+	/* As the handheld makes it, by the same tar */
+	{
+		char logs[600], out[600];
+
+		snprintf(logs, sizeof logs, "%s/logs", dir);
+		snprintf(out, sizeof out, "%s/saved.tar.gz", dir);
+		CHECK(logpack_build(logs, NULL, NULL, NULL, NULL, "then\n", NULL, SECRETS, NSECRETS, THEN, out, err, sizeof err),
+		      "built: %s", err);
+	}
+	if ((f = fopen(p, "w"))) { fputs("the logs of now\n", f); fclose(f); }
+	CHECK(with(dir, "one the packer made"), "it goes in");
+	CHECK(!strcmp(says(dir, "cat now/" THEN "/zyperos.log"), "the crash of then, on R...i\n"), "its log: %s",
+	      says(dir, "cat now/" THEN "/zyperos.log"));
+	CHECK(!strcmp(says(dir, "cat now/" THEN "/about.txt"), "then\n"), "and its about.txt");
+
+	/* A name the header has no room for, a number after .log, an empty file */
+	snprintf(p, sizeof p, "%s/saved.tar.gz", dir);
+	g = begin(p);
+	head(g, THEN "/ports/", '5', 0, "");
+	head(g, "././@LongLink", 'L', (long)(strrchr(deep, '/') - deep) + 2, "");
+	{
+		char name[512] = "";
+
+		snprintf(name, sizeof name, "%.*s/", (int)(strrchr(deep, '/') - deep), deep);
+		gzwrite(g, name, sizeof name);
+		head(g, deep, '5', 0, "");
+		head(g, "././@LongLink", 'L', (long)strlen(deep) + 1, "");
+		snprintf(name, sizeof name, "%s", deep);
+		gzwrite(g, name, sizeof name);
+	}
+	body(g, deep, "the port\n", 9);
+	body(g, THEN "/zyperos.log.1", "the boot before\n", 16);
+	body(g, THEN "/usb.log", "", 0);
+	finish(g);
+	CHECK(with(dir, "long names, a numbered log, an empty one"), "they go in");
+	snprintf(cmd, sizeof cmd, "cat 'now/%s' now/" THEN "/zyperos.log.1 && ls now/" THEN "/usb.log | wc -l | tr -d ' '", deep);
+	CHECK(!strcmp(says(dir, cmd), "the port\nthe boot before\n1\n"), "each as it was: %s", says(dir, cmd));
+
+	/* More than the Board takes: in bytes, in text, in files */
+	g = begin(p);
+	body(g, THEN "/zyperos.log", NULL, 11L * 1024 * 1024);
+	finish(g);
+	CHECK(!with(dir, "11 MB that gzip makes no smaller"), "it stays out");
+	g = begin(p);
+	body(g, THEN "/zyperos.log", "a line of a log\n", 32L * 1024 * 1024);
+	finish(g);
+	CHECK(!with(dir, "32 MB of text"), "it stays out");
+	g = begin(p);
+	for (i = 0; i < LOGPACK_BOARD_FILES - 3; i++) {
+		char name[128];
+
+		snprintf(name, sizeof name, THEN "/crash-%d.txt", i);
+		body(g, name, "x\n", 2);
+	}
+	finish(g);
+	CHECK(!with(dir, "one file too many"), "it stays out");
+
+	/* Not what the packer makes: the card is anybody's to write on */
+	{
+		static const struct { const char *what, *name; char type; const char *link; } BAD[] = {
+			{ "a link", THEN "/zyperos.log", '2', "/etc/passwd" },
+			{ "a hard link", THEN "/zyperos.log", '1', "/etc/passwd" },
+			{ "a pipe", THEN "/zyperos.log", '6', "" },
+			{ "a name out of its folder", THEN "/../../out.log", '0', "" },
+			{ "a name from the root", "/tmp/logpack-check-out.log", '0', "" },
+			{ "a second folder", "other/zyperos.log", '0', "" },
+			{ "over the logs of now", "zyperos.log", '0', "" },
+			{ "a program", THEN "/run.sh", '0', "" },
+			{ "an archive in it", THEN "/more.tar.gz", '0', "" },
+			{ "a number the Board takes for no log's", THEN "/zyperos.log.2026", '0', "" },
+		};
+
+		for (i = 0; i < (int)(sizeof BAD / sizeof BAD[0]); i++) {
+			g = begin(p);
+			body(g, THEN "/wifi.log", "its own\n", 8);
+			head(g, BAD[i].name, BAD[i].type, 0, BAD[i].link);
+			finish(g);
+			CHECK(!with(dir, BAD[i].what), "%s: it stays out", BAD[i].what);
+		}
+		CHECK(!strcmp(says("/tmp", "ls out.log logpack-check-out.log 2>/dev/null | wc -l | tr -d ' '"), "0\n"),
+		      "and nothing is written elsewhere");
+	}
+
+	/* Cut short, as a card taken out leaves it; and none at all */
+	g = begin(p);
+	body(g, THEN "/zyperos.log", NULL, 100000);
+	finish(g);
+	if (truncate(p, 60000) != 0) { }
+	CHECK(!with(dir, "one cut short"), "it stays out");
+	unlink(p);
+	CHECK(!with(dir, "one taken away meanwhile"), "it stays out");
+
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+	if (system(cmd) != 0) { }
+}
+
 int main(void)
 {
 	printf("logpack: the logs, masked and packed\n");
@@ -850,6 +1099,7 @@ int main(void)
 	syncthing();
 	board_tests();
 	ports();
+	saved_before();
 	if (failures) {
 		printf("\n%d failure%s\n", failures, failures == 1 ? "" : "s");
 		return 1;

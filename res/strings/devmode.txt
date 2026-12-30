@@ -86,6 +86,20 @@ vi = Khi bật, cổng USB dành cho máy tính: không dùng bộ Wi-Fi, DAC ha
 ko = 켜져 있는 동안 USB 포트는 컴퓨터 전용입니다. Wi-Fi 어댑터, DAC, 링크 케이블은 쓸 수 없습니다. USB-A to USB-C 케이블을 사용하세요.
 ru = Пока он включён, USB-порт только для компьютера: Wi-Fi-адаптер, ЦАП и кабель связи не работают. Нужен кабель USB-A — USB-C.
 
+[devmode.usb_later]
+note = A message as SSH is switched on in Quick Settings while something (the Wi-Fi adapter, say) is in the USB port, on a handheld whose port cannot serve both; "it is out" is the thing in the port, "turn it on" is SSH over USB. The heading is devmode.usb
+en = SSH over USB stays off while something is in the USB port. When it is out, turn it on in Quick Settings.
+zh-Hans = USB 接口插着东西时，“通过 USB 使用 SSH”保持关闭。拔出后，请在快捷设置中开启。
+es = SSH por USB sigue desactivado mientras haya algo en el puerto USB. Cuando lo quites, actívalo en Configuración rápida.
+pt-BR = O SSH pelo USB fica desligado enquanto houver algo na porta USB. Depois de tirar, ligue nas Configurações rápidas.
+fr = SSH en USB reste désactivé tant que le port USB est occupé. Une fois libéré, activez-le dans les Paramètres rapides.
+de = SSH über USB bleibt aus, solange etwas im USB-Port steckt. Ist es raus, schalte es in den Schnelleinstellungen ein.
+ja = USB ポートに何か挿さっている間、USB で SSH はオフのままです。抜いたらクイック設定でオンにしてください。
+it = SSH via USB resta disattivato finché c'è qualcosa nella porta USB. Quando la liberi, attivalo in Impostazioni rapide.
+vi = SSH qua USB vẫn tắt khi cổng USB đang cắm thiết bị. Rút ra rồi bật trong Cài đặt nhanh.
+ko = USB 포트에 무언가 꽂혀 있으면 USB로 SSH 연결은 꺼진 상태로 유지됩니다. 뺀 뒤 빠른 설정에서 켜세요.
+ru = SSH по USB выключен, пока в USB-порту что-то есть. Выньте это и включите SSH по USB в быстрых настройках.
+
 [devmode.drive_heading]
 note = The heading of the question Flash Drive asks in the USB cable's list while Developer Mode's SSH runs on the cable: the action, in Title Case, never a question
 en = Turn SSH Off

@@ -23,6 +23,11 @@ import tempfile
 import types
 import zipfile
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))   # python3 -I leaves it out
+import scratch  # noqa: E402
+
+scratch.programs()             # those it starts end with it
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / "res/portmaster"
 OLD = ROOT / "tools/fixtures/portmaster-info/info-2026.06.23-0015.py"

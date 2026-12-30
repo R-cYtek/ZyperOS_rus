@@ -46,18 +46,18 @@ ko = 휴대폰으로 스캔하세요.
 ru = Отсканируйте телефоном.
 
 [report.sending]
-note = Under the address, while the handheld's logs go to the Board over Wi-Fi (a few seconds). Short, one line beside the code.
-en = Sending logs…
-zh-Hans = 正在发送日志…
-es = Enviando registros…
-pt-BR = Enviando os logs…
-fr = Envoi des journaux…
-de = Sende Protokolle …
-ja = ログを送信中…
-it = Invio dei log…
-vi = Đang gửi nhật ký…
-ko = 로그 보내는 중…
-ru = Отправка логов…
+note = The line under the title, while the handheld's logs go to the Board over Wi-Fi (a few seconds), three dots drawn after it. Short, one line.
+en = Sending logs
+zh-Hans = 正在发送日志
+es = Enviando registros
+pt-BR = Enviando os logs
+fr = Envoi des journaux
+de = Sende Protokolle
+ja = ログを送信中
+it = Invio dei log
+vi = Đang gửi nhật ký
+ko = 로그 보내는 중
+ru = Отправка логов
 
 [report.sent]
 note = The same line once the Board has the logs, after a tick: the form the code opens has them. Short, one line.
@@ -172,7 +172,7 @@ ko = 뒤로
 ru = Назад
 
 [report.limit]
-note = The status line when the Board refused the logs because this network sent too many in the last hour (its limit, five an hour): the code still opens the form, without them. Two short sentences, drawn in warning on up to two lines beside the code.
+note = The status line when the Board refused the logs because this network sent too many in the last hour (its limit, five an hour): the code still opens the form, without them. Two short sentences, drawn in warning under the title, on one line.
 en = Too many reports. Try again later.
 zh-Hans = 报告太多。请稍后再试。
 es = Demasiados reportes. Inténtalo más tarde.
@@ -247,21 +247,21 @@ ru = Отправить логи
 # person to add to the report themselves (DESIGN.md 11.84).
 
 [report.saving]
-note = The status line beside the code while the logs are packed and saved on the card (a second or two). As report.sending. Short, one line.
-en = Saving logs…
-zh-Hans = 正在保存日志…
-es = Guardando registros…
-pt-BR = Salvando os logs…
-fr = Enregistrement des journaux…
-de = Speichere Protokolle …
-ja = ログを保存中…
-it = Salvataggio dei log…
-vi = Đang lưu nhật ký…
-ko = 로그 저장하는 중…
-ru = Сохранение логов…
+note = The line under the title while the logs are packed and saved on the card (a second or two). As report.sending. Short, one line.
+en = Saving logs
+zh-Hans = 正在保存日志
+es = Guardando registros
+pt-BR = Salvando os logs
+fr = Enregistrement des journaux
+de = Speichere Protokolle
+ja = ログを保存中
+it = Salvataggio dei log
+vi = Đang lưu nhật ký
+ko = 로그 저장하는 중
+ru = Сохранение логов
 
 [report.saved]
-note = The status line once the logs are on the card (the handheld has no Wi-Fi of its own, or the phone's data was declined), after a card mark: the person adds them to the report later. A sentence; up to three lines beside the code.
+note = The status line once the logs are on the card (the handheld has no Wi-Fi of its own, or the phone's data was declined): the person adds them to the report later. A sentence, under the title on one line.
 en = Logs saved on the card.
 zh-Hans = 日志已保存到存储卡。
 es = Registros guardados en la tarjeta.
@@ -275,7 +275,7 @@ ko = 로그를 카드에 저장했어요.
 ru = Логи сохранены на карте.
 
 [report.saved_no_wifi]
-note = As report.saved, on a handheld with Wi-Fi that is off or joined to nothing: why they did not go, then where they are. Up to three lines beside the code.
+note = As report.saved, on a handheld with Wi-Fi that is off or joined to nothing: why they did not go, then where they are. Under the title on one line.
 en = No Wi-Fi: logs saved on the card.
 zh-Hans = 没有 Wi-Fi：日志已保存到存储卡。
 es = Sin Wi-Fi: registros guardados en la tarjeta.
@@ -422,7 +422,7 @@ ko = 다시 스캔해서 보내기
 ru = Сканируйте снова, чтобы отправить
 
 [report.test_sending]
-note = Under the steps while the logs go to the Board, with a bar under it: how far, in percent (%d). Short, one line.
+note = The line under the title while the logs go to the Board, three dots drawn after it and a bar on the code: how far, in percent (%d). Short, one line.
 en = Sending logs · %d%%
 zh-Hans = 正在发送日志 · %d%%
 es = Enviando registros · %d%%

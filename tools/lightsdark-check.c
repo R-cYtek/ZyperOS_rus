@@ -92,6 +92,7 @@ bool plat_has_wifi(void) { return true; }
 bool plat_resident_tell(const char *fmt, ...) { (void)fmt; return true; }
 night_cfg night_load(void) { return (night_cfg){ 0 }; }
 void wifi_turn(bool on) { (void)on; }
+bool hotspot_restore_wifi(bool on) { (void)on; return false; }
 
 /* The file a gauge that starts again reads: this check's own */
 const char *plat_flag(const char *path)

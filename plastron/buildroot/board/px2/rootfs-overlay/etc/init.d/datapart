@@ -177,6 +177,22 @@ mount_data() {
 	mount -t exfat -o noatime $DATA $MOUNT
 }
 
+# Mounted already, by the start's first program (package/zystart), which takes
+# a clean one only and leaves /dev/early.card. That file is about the start
+# alone and stays until the power goes, and Flash Drive has this script mount
+# the card again once the computer is done with it. With the file as the whole
+# answer it was not mounted then, and ZyperOS, which is on it, did not come
+# back (the last picture stayed until POWER was held). So the kernel's list of
+# mounts is asked as well, with builtins, and only where the file is.
+early_card() {
+	local dev dir rest
+	[ -e /dev/early.card ] || return 1
+	while read -r dev dir rest; do
+		[ "$dir" = "$MOUNT" ] && return 0
+	done < "${MOUNTS:-/proc/mounts}"
+	return 1
+}
+
 # The memory's rate, for the kernel's log and so for every log pack: what it
 # runs at now, and that it is not the rate asked for when the driver could
 # not move it. A driver that did not start, or a board whose tree leaves it
@@ -219,7 +235,7 @@ start() {
 	# after this reads it, as on the Brick (its /etc/init.d/brick), where it
 	# took 40-90 ms off ZyperOS's start. A built-in, so no process for it
 	echo 2048 > $DISK/queue/read_ahead_kb
-	new=
+	new= early=
 	if [ ! -b $DATA ]; then
 		stage C2
 		create || {
@@ -227,14 +243,14 @@ start() {
 			return 1
 		}
 		new=1
-	# Mounted already, by the start's first program (package/zystart), which
-	# takes a clean one only
-	elif [ ! -e /dev/early.card ]; then
+	elif early_card; then
+		early=1
+	else
 		repair
 	fi
 	mkdir -p $MOUNT
 	stage C1
-	[ -e /dev/early.card ] || mount_data || return 1
+	[ -n "$early" ] || mount_data || return 1
 	report
 	# The kernel's random numbers ready at once: last boot's seed from the
 	# card, and a fresh one written for the next. The read-only root can't

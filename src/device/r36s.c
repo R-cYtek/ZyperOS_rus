@@ -42,6 +42,13 @@
 
 #include "pixel2.c"
 
+/* A board with no DC port (a Y3506: its tree has no dc-charger) charges
+ * through the RK817 on its one port, a computer's cable too */
+bool plat_usb_port_charges(void)
+{
+	return access(RK_DC_ONLINE, F_OK) != 0;
+}
+
 /* ---- the OTG port ---------------------------------------------------------
  *
  * A USB host by default, its policy in its profile (r36s_profile.c's

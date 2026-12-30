@@ -10,3 +10,6 @@ config BR2_PACKAGE_ZYPEROS_EQ
 
 	  And zyrelay, an alsa-lib I/O plugin over a port's sound that
 	  closes the sound card for a save state and opens it again.
+
+	  The zymix PCM sends each Java Sound or port playback line to
+	  the launcher's shared mixer. The relay closes it during saves.

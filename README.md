@@ -183,6 +183,7 @@ Each line has its details in [the guide](docs/guide.md), and [the Devices page](
 
 - **Light and dark,** ten accents, backgrounds, corners and focus styles, and **see a choice before you take it** ([light and dark](docs/guide.md#light-and-dark)).
 - **An equalizer, a boost past the top,** mono audio, and the menu's sounds in Wood, Glass or Bubble ([audio](docs/guide.md#audio)).
+- **Improved Speaker:** the handheld's own speaker corrected by a tuning made for that model, on the TrimUI Smart Pro and the Anbernic RG35XX SP so far; headphones are left alone ([how](docs/guide.md#improved-speaker)).
 - **MP4** for your music, audiobooks and videos, with a click on POWER to lock the screen while it plays, and ten free 8-bit tracks behind the menus ([MP4](docs/guide.md#mp4)).
 - **Eleven languages,** down to the charging screen ([languages](docs/guide.md#languages)).
 

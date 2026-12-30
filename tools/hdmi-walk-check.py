@@ -23,6 +23,8 @@ from pathlib import Path
 
 import deskwalk as dw
 
+import scratch
+
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / 'build-native/zyperos'
 LYRIC = 'Handover line'
@@ -105,7 +107,7 @@ def main():
     resume = module('mp4resume_start', ROOT / 'tools/mp4resume-start.py')
     xfer = module('xferopen', ROOT / 'tools/xferopen-check.py')
     album = module('album_walk', ROOT / 'tools/album-walk-check.py')
-    tmp = Path(tempfile.mkdtemp(prefix='zyperos-hdmi-'))
+    tmp = Path(scratch.folder('zyperos-hdmi-'))
     failures = []
 
     def run(name, setup=None, enter=None, repeat=False, sending=None):
@@ -288,4 +290,4 @@ def main():
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    sys.exit(main())

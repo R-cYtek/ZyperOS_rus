@@ -209,6 +209,14 @@ OpenGL with `PM_DESKTOP_GL=1` in its `sd/<id>/portmaster.txt`. A port goes
 on the list once it was played both ways on a handheld; `make check-pmlibgl`
 runs the file for each handheld.
 
+gl4es tries the GPU as it is loaded, on EGL's default display. A driver that
+has none, ARM's on the Smart Pro S, leaves every frame black, and the port's
+log says `(eglInitialize: EGL_BAD_DISPLAY), default to none`. Such a handheld
+exports `LIBGL_NOTEST=1` in its `sd/<id>/portmaster.txt`. gl4es then takes a
+fixed set in place of what the GPU has (textures said to go to 2048, no
+extension, so no mesh with indices over 65535 and no `fwidth()` in a shader):
+a handheld whose GPU gl4es can try does not set it.
+
 **Ports' other needs.** `board/zyperos/ports-libs.txt` lists the libraries
 ports load from the system, and a board adds its GPU's in its own
 `ports-libs.txt` (the Pixel 2's and the Smart Pro S's).
@@ -216,7 +224,9 @@ ports load from the system, and a board adds its GPU's in its own
 64-bit PortMaster programs. The release checks each image against both lists.
 In `device.sh`,
 `HAS_PORT_STILL` holds the loading screen until a port draws (plastron's
-`splash --still`, which the Brick's framebuffer splash lacks), and
+`splash --still`, which the Brick's framebuffer splash lacks) and has
+launch.sh write the picture for each moment between two programs into the
+kernel's own frame buffer, which a DRM panel shows then (`src/kernelfb.h`), and
 `HAS_PORT_TURN` turns a port onto a panel mounted turned (SDL's kmsdrm
 rotation, `board/zyperos/patches/sdl2/`). A chip that runs 32-bit programs
 can carry the armhf libraries PortMaster's 32-bit ports need, as the
@@ -247,6 +257,21 @@ A port has no Diatom to hold the clocks, so for its run launch.sh sends the CPU
 to its top clock sooner and keeps it there longer (`port_clocks_hold`), and
 `cpu_back` writes both values back after it. Measure a port with it and without it before
 you turn it on: frames, heat and the battery's drain.
+
+**A port's own library that cannot load.** A port may bring a library made on
+another Linux, whose own needs no image here has: OpenAL built with sndio,
+SDL2 or curl from a desktop. Its script puts that folder first, so the
+system's own library of the same name is never tried. Before a port starts,
+the launcher reads what the port's libraries that the system has too ask for
+(`src/portown.h`), and where one asks for a name that neither the port nor
+the system has, launch.sh binds the system's library of that name over it, in
+the port's own mounts. The card is not changed. A library that finds all it asks
+for stays the port's own, whichever of the port's folders that is in and
+whatever its file is called, and a port that cannot be read to its end keeps
+them all. A library that the port's script unpacks at its first start is not on
+the card yet, so it counts as missing at that start. It needs nothing from a new
+handheld but its `lib`, `usr/lib` and `usr/lib32`; `make check-portown` holds
+the rule.
 
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
@@ -1150,7 +1175,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **GPU consoles (N64, Dreamcast, PSP, Saturn).** Add the profile's `gpu_frames`. Check: `make check-gpuframes`.
 - **PSP on Vulkan.** Add `BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in its core options (`src/device/pixel2_coreopts.c`). Check: `make check-diatom`.
 - **Album.** Add nothing. Check: `make check-album`, `make check-album-walk`.
-- **Recording the whole screen.** Add `DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer. Check: `make check-zycap`, `make check-sysrec`.
+- **Recording the whole screen.** Add `DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer, and `REC_SCREEN` in `rec_measured` once it passed what `src/recsys.h` asks. Check: `make check-zycap`, `make check-sysrec`.
 - **Clock screensaver.** Add nothing. Check: `make check-saver`.
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
 - **Russian language.** Add nothing: it comes with the launcher. Check: `make check-strings`, `make check-i18n-shots`.
@@ -1158,10 +1183,11 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Shows and films in MP4.** Add nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured. Check: `make check-video-pages`, `make check-vidwatch`.
 - **Fast Forward Sound.** Add nothing. Diatom and the launcher's hotkeys provide it. Check: `make -C diatom check-fastforward`, `make check-hotkeys`. Say it in [the guide](guide.md#in-a-game).
 - **Rewind and Slow Motion.** Add nothing. Diatom and the launcher's Rewind and Speed page provide it. Check: `make -C diatom check-rewind`, `make check-hotkeys`. Say it in [the guide](guide.md#in-a-game).
-- **Music in Games.** Add nothing to the profile. Build the launcher, Diatom and mp4d together so `mk/payload.sh` includes `mix-v1`. Check: `make check-pcmmix` on Linux, `make check-audioout`. Say it in [the guide](guide.md#mp4).
+- **Game Volume.** Add nothing to the profile. Build the launcher, Diatom and mp4d together so `mk/payload.sh` includes `mix-v1`. Check: `make check-pcmmix` on Linux, `make check-audioout`. Say it in [the guide](guide.md#mp4).
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
 - **Headphones noticed when they go in.** Add the jack's line in its tree, and `RK_JACK` or `plat_headphones_present` in its platform layer. Check: `make check-audioout`.
 - **Volume boost.** Add `boost_vol_cells` where its speaker takes fewer cells than the rest. Check: `make check-boost`. Say it in [the guide](guide.md#past-the-top-the-boost).
+- **Improved Speaker.** Add its tuning, made by ear or by measure on a unit ([speaker tuning](speaker-tuning.md)). Check: `make check-eqtune`. Say it in [the guide](guide.md#improved-speaker).
 - **Equalizer over ports.** Add `zyperos-eq` in its image. Check: `make check-eqplugin`. Say it in [the guide](guide.md#equalizer).
 - **Charge Limit.** Add `charge_control_end_threshold` in its charger's kernel driver, or `no_charge_limit` where a charger of its own feeds the battery. Check: `make check-gauge`. Say it in [the guide](guide.md#battery-care).
 - **A full battery turns it off.** Add `RK_DC_ENDS_OFF` or `plat_charge_over` in its platform layer, where its charger does not end the charge by itself. Check: `make check-charging`.

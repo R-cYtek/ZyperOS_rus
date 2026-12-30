@@ -8,12 +8,17 @@
  * folders, the library's titles, its .cheevos folder. On a big card that is
  * seconds, and the page used to take all of them before it drew (1.1.0:
  * it took a while to open, with nothing to say it was loading). So a count
- * goes a system at a time, inside a frame's budget, while the page draws and
+ * goes a game at a time, inside a frame's budget, while the page draws and
  * takes keys; the page shows what it has, and a count it made before stays
  * on the screen while a new one goes (the library's is kept between
- * openings, and MENU's row reads it). The counting is the Scraper's and the
- * achievements download's own (scraper_count_sys, radl_plan_one), and the
- * cheats' (cheats_count_sys), each from the games its run lists (the system
+ * openings, and MENU's row reads it). What a shelf's folders hold is read
+ * by a thread of its own, each folder once, and a game's turn asks that list
+ * and never the card: EmulationStation's pictures and videos were asked for
+ * by up to eighteen names a game, and on exFAT each name that is not there
+ * is a read of the whole folder (#519: a shelf of 7,842 games held the page
+ * for over a minute). The counting is the Scraper's and the
+ * achievements download's own (scraper_part_next, radl_plan_one), and the
+ * cheats' (cheats_count_game), each from the games its run lists (the system
  * card's Roms/, and a second card's games while its card is in and its
  * games used: src/dlcard2.h, DESIGN.md 11.53) and by its run's rules, so
  * the kind pages and the runs agree with it: a number on the page is what
@@ -65,6 +70,12 @@ void dl_count_again(app *a, const char *only);
 /* Count on for at most `budget_ms`: true while it still counts */
 bool dl_count_step(app *a, unsigned budget_ms);
 bool dl_counting(void);
+/* A failed allocation leaves the previous complete count unchanged. */
+bool dl_count_no_memory(void);
+/* While a directory read owns the listing, there is no work for the page. */
+bool dl_count_waiting(void);
+/* Discard a partial count without waiting for a directory read. */
+void dl_count_cancel(void);
 /* How far: systems counted, of how many */
 void dl_count_progress(int *done, int *of);
 /* The last whole count for the scope, NULL when there is none yet. A

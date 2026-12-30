@@ -369,7 +369,7 @@ static void show_scaled(void)
 				SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);
 		SDL_SetRenderDrawColor(ren, under.bg.r, under.bg.g, under.bg.b, 255);
 		SDL_RenderFillRect(ren, &bg);
-		if (under.tex) SDL_RenderCopyF(ren, under.tex, under.has_src ? &under.src : NULL, &r);
+		if (under.tex) plat_copy_turned(ren, under.tex, under.has_src ? &under.src : NULL, r, 0);
 		SDL_SetTextureBlendMode(screen_tex, premul);
 		under.on = false;
 	} else {
@@ -466,7 +466,8 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
 	if (!screen_tex || bending()) {
 		SDL_SetRenderDrawColor(ren, bg.r, bg.g, bg.b, 255);
 		SDL_RenderClear(ren);
-		if (tex) SDL_RenderCopy(ren, tex, src, dst);
+		if (tex) plat_copy_turned(ren, tex, src, dst ? (SDL_FRect){ (float)dst->x, (float)dst->y, (float)dst->w, (float)dst->h }
+		                                             : (SDL_FRect){ 0, 0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H }, 0);
 		return;
 	}
 	under.on = true;
@@ -1466,6 +1467,7 @@ static void apply_volume(int v)
  * nothing unless the state actually changed. */
 bool plat_headphones_present(void) { return jack_present() != 0; }
 bool plat_headphones_known(void) { return jack_state() >= 0; }
+bool plat_headphones_unread(void) { return jack_state() < 0; }
 
 /* The Brick's port can play through a USB-C DAC once it is a host, but nothing
  * on the board tells it a device is plugged in, and switching it to host by
@@ -2643,18 +2645,18 @@ bool plat_charge_limit_supported(void)
 }
 
 /* A number into a sysfs file that is there already, whole in one write */
-static void write_sysfs(const char *path, const char *v)
+static bool write_sysfs(const char *path, const char *text)
 {
 	int fd = open(path, O_WRONLY | O_CLOEXEC);
-	size_t n = strlen(v);
+	size_t n = strlen(text);
 
-	if (fd < 0) return;
-	if (write(fd, v, n) != (ssize_t)n)
-		fprintf(stderr, "charge limit: %s: %s\n", path, strerror(errno));
+	if (fd < 0) return false;
+	bool ok = write(fd, text, n) == (ssize_t)n;
 	close(fd);
+	return ok;
 }
 
-void plat_charge_limit_set(int pct)
+bool plat_charge_limit_set(int pct)
 {
 	char v[8];
 	FILE *f;
@@ -2662,17 +2664,20 @@ void plat_charge_limit_set(int pct)
 	if (pct < 50 || pct > 100) pct = 100;
 	snprintf(v, sizeof v, "%d\n", pct);
 	if (access(CHARGE_LIMIT, W_OK) == 0) {
-		write_sysfs(CHARGE_LIMIT, v);
+		if (!write_sysfs(CHARGE_LIMIT, v)) return false;
 		/* After the end: the driver checks the start against it, and
 		 * writing the end moves the start too. 100 is no limit. */
 		if (pct < 100) {
 			snprintf(v, sizeof v, "%d\n", pct - CHARGE_LIMIT_GAP);
-			write_sysfs(CHARGE_START, v);
+			if (!write_sysfs(CHARGE_START, v))
+				fprintf(stderr, "charge limit: could not set the start threshold\n");
 		}
+		return true;
 	} else if (access(plat_flag(FAKE_CHARGE), F_OK) == 0 && (f = fopen(plat_flag(CHARGE_LIMIT_FAKE), "w"))) {
-		fputs(v, f);
-		fclose(f);
+		bool ok = fputs(v, f) >= 0;
+		return fclose(f) == 0 && ok;
 	}
+	return false;
 }
 
 /* The gauge for the charging screen and the corner's time left

@@ -9,6 +9,7 @@
 
 #define FAKE_W 320
 #define FAKE_H 240
+#define FAKE_SPENT "; as its source counted"      /* source_spent, for a picture read since it was closed */
 #define FAKE_MARK(i) ((uint8_t)(0x31 + (i) * 37))      /* the picture's first 64 bytes */
 
 static inline bool fake_flash(double t) { return t >= 1 && t - floor(t) < 0.1; }

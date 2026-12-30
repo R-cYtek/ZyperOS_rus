@@ -255,7 +255,10 @@ static void *run(void *unused)
 static bool begin(const rec_spec *s)
 {
 	const size_t px = s->fmt == DIATOM_PIX_RGB565 ? 2 : 4;
-	const size_t one = (size_t)s->w * (size_t)s->h * px, big = (size_t)s->max_w * (size_t)s->max_h * px;
+	const size_t one = (size_t)s->w * (size_t)s->h * px, most = (size_t)s->max_w * (size_t)s->max_h * px;
+	/* A core on the GPU can have grown past what it said as it started */
+	const size_t big = one > most ? one : most;
+	const size_t head = sizeof(recp_head) + sizeof(recp_frame);   /* before each in the ring */
 	const char *e;
 	char when[32];
 	time_t t = time(NULL);
@@ -268,7 +271,7 @@ static bool begin(const rec_spec *s)
 	if (R.cap > RING_MOST) R.cap = RING_MOST;
 	/* A check's own room, in frames (test/rec.py) */
 	if ((e = getenv("DIATOM_REC_RING")) && atoi(e) > 0) R.cap = one * (size_t)atoi(e);
-	if (R.cap < big * 2) R.cap = big * 2;
+	if (R.cap < (big + head) * 2) R.cap = (big + head) * 2;
 	R.cap += RING_SOUND;
 	if (!(R.env = pc_environ())) return false;
 	if (!(R.ring = malloc(R.cap))) {

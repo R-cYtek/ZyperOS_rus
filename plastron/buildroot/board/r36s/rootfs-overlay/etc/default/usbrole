@@ -2,11 +2,10 @@
 # dArkOSRE-R36 and ArkOS4Clone have it: a USB Wi-Fi adapter (the R36S has no
 # Wi-Fi of its own) works on a plain USB-C to USB-A adapter with no question
 # and no setting (pads and drives would need USB HID and usb-storage, which
-# its kernel, the Pixel 2's, leaves out). It charges from its DC port, and nothing
-# can tell a computer on this port while it is a host: its PHY's otg-port
-# (ID pin, B-valid) is disabled in ROCKNIX's tree and in the stock trees,
-# and its CC lines say "source" (test.2, 2026-11-27, fed a Mac that took
-# the sink side).
+# its kernel, the Pixel 2's, leaves out). No
+# pin, power reading or Type-C controller tells a computer on this port (its
+# CC lines say "source": test.2, 2026-11-27, fed a Mac that took the sink
+# side), only the data lines do (CONTACT_PX30_USB2PHY, below).
 #
 # A computer gets the port while the launcher holds it (/run/usbrole/device,
 # src/usbport.h): File Transfer over the cable, the Link Cable. usbrole makes
@@ -19,8 +18,6 @@
 # cable from the computer (File Transfer says so): a USB-C to USB-C one meets
 # the port's "source" and the computer waits as a sink.
 #
-# It was a host for good on 2026-11-27 (test.2), a device for good on
-# 2026-11-28 (test.3 and test.4): with the hold, the host default again.
 ROLE=host
 
 # What the port's facts in the log add for test.6 (package/usbrole,
@@ -28,8 +25,7 @@ ROLE=host
 # never showed (the host port's lines D+ 0 D- 0, as with nothing powered on
 # it) and a Mac on a USB-A to USB-C cable never saw the gadget, its pull-up on
 # and D+ high. The PHY's OTG port works with no driver (the lines follow the
-# pull-up), and the stock tree for my R36S-V21 has it disabled too, so turning
-# it on is not the fix it looked like; first what the hardware says:
+# pull-up), and my R36S-V21's stock tree has it disabled too:
 # - the regulators: vcc_host, the OTG port's own 5 V switch on GPIO0_B7 and
 #   the controller's vbus-supply (on in host mode) since test.7; usb_midu,
 #   the RK817's boost; and otg_switch, the RK817's switch out of its charger
@@ -53,5 +49,18 @@ FACTS_PX30_USB2PHY=0xff2c0000
 # regdump, read until 1.1.1, holds every register of both modes, and each
 # one of the other mode put a "Mode Mismatch Interrupt" warning in the
 # kernel's log: 289 in 7 ms each second, more than the log holds, so a
-# plug's lines were gone a second later (2026-12-02).
+# plug's lines were gone.
 FACTS_DWC2=0xff300000
+
+# A computer on the port at rest (package/usbrole, contact.h): the same PHY's
+# charging detection, written here; nothing told in the dark (CONTACT_LIGHT
+# not 0). CONTACT_LEAVE: no look on boards with a Wi-Fi chip on the port's
+# lines or 5 V with no switch, by name or by a rail of theirs.
+CONTACT_PX30_USB2PHY=0xff2c0000
+CONTACT_LIGHT=/sys/class/backlight/backlight/bl_power
+# Exclude DC and SUPPLY power before attributing charge to OTG.
+CONTACT_DC=/sys/class/power_supply/dc-charger/online
+CONTACT_LEAVE="zyperos.handheld=r36splus zyperos.handheld=r36hpromax zyperos.handheld=rgb20s zyperos.board=r36xx-v21 zyperos.board=v30 vcc_wifi vcc_cam vbus_otg"
+# The R36S-V30 has only a place for that chip: looked at while the chip's rail
+# is on, as one with power is a device on the port, which has no look.
+CONTACT_PLACE="zyperos.board=v30 vcc_wifi"

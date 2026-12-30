@@ -342,6 +342,13 @@ late_home() {
 # Nothing where the job has had its word (no FIFO). Opened for reading and
 # writing, so it never waits, also when the job is gone and nobody reads.
 late_no_home() {
+	# A device that asks whether ZyperOS may be stopped (plastron's
+	# init.d/brick, closed_read) has its answer here too: nothing runs
+	if [ -p "$LATE.stop" ]; then
+		echo "launch: the launcher ended with no home drawn: ZyperOS may be stopped" >> "$LOG"
+		echo 1 1<> "$LATE.stop"
+		return 0
+	fi
 	[ -p "$LATE" ] || return 0
 	echo "launch: the launcher ended with no home drawn: the device's work that can wait runs now" >> "$LOG"
 	echo 1 1<> "$LATE"
@@ -493,13 +500,29 @@ diatom_running() {
 # A complete set of matching audio clients, checked at packaging time.
 # The listener belongs to this session across launcher restarts. Nothing
 # opens a device or waits for the worker here.
-unset ZYPEROS_MIX_V1
+unset ZYPEROS_MIX_V1 ZYPEROS_MIX_PCM
 if [ -f "$ZYPEROS_DIR/mix-v1" ]; then
 	export ZYPEROS_MIX_V1="zyperos-mix-$$"
+	# A matching system image supplies the PCM for every ABI it runs.
+	# Only the resident (Java Sound) and the port process inherit a hook.
+	if [ -s /usr/lib/alsa-lib/libasound_module_pcm_zymix.so ] &&
+	   { [ ! -d /usr/lib32 ] || [ -s /usr/lib32/alsa-lib/libasound_module_pcm_zymix.so ]; }; then
+		# Prepare both configurations before accepting any save handover.
+		# A restored port may still name either of the old hook paths.
+		if sh "$ZYPEROS_DIR/eq-port.sh" --mix > /tmp/zyperos_game.conf &&
+		   sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_game.conf > /tmp/zyperos_game.hook &&
+		   ZYPEROS_RELAY=1 sh "$ZYPEROS_DIR/eq-port.sh" --mix > /tmp/zyperos_port_eq.conf &&
+		   sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_port_eq.conf > /tmp/zyperos_port_eq.hook &&
+		   cp /tmp/zyperos_port_eq.hook /tmp/zyperos_port_bt.hook; then
+			export ZYPEROS_MIX_PCM=1
+		else
+			echo "audio: cannot configure the shared ALSA output" >> "$LOG"
+		fi
+	fi
 fi
 
 start_resident() {
-	local lang=en
+	local lang=en alsa=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}
 	diatom_running && return
 	[ -e "$ZYPEROS_DIATOM_SOCKET" ] && rm -f "$ZYPEROS_DIATOM_SOCKET"
 	# MENU > Language's code (src/i18n.h LANG_FILE), for intl core-option labels
@@ -508,7 +531,8 @@ start_resident() {
 		lang=${lang%%[$'\r\n']*}
 		[ -n "$lang" ] || lang=en
 	fi
-	"$ZYPEROS_DIR/diatom" --socket "$ZYPEROS_DIATOM_SOCKET" \
+	[ -z "${ZYPEROS_MIX_PCM:-}" ] || alsa=$alsa:/tmp/zyperos_game.hook
+	ALSA_CONFIG_PATH=$alsa "$ZYPEROS_DIR/diatom" --socket "$ZYPEROS_DIATOM_SOCKET" \
 		--cores "$CORES_PATH" \
 		--save "$SAVES_PATH" --system "$BIOS_PATH" \
 		--language "$lang" >> "$LOG" 2>&1 &
@@ -538,6 +562,24 @@ PORT_FNA3D=/usr/lib/fna3d/libFNA3D.so.0
 PORT_VK_NOTE=/tmp/zyperos_port_vulkan
 PORT_VK_SHOWN=/tmp/zyperos_port_vulkan_shown
 PORT_VK_FAILED=/tmp/zyperos_port_vulkan_failed
+# The port's own libraries that cannot load here and that the system has too
+# (src/portown.h): the launcher's list, a library a line, the system's file,
+# the port's and the name the port's asks for and nobody has, a tab between.
+# And what a start with such a list begins with, in the port's own mounts:
+# each of the system's bound over the port's, then the port. One that cannot
+# be bound leaves the port as it is. No line of its own begins with "port: /",
+# which is a port's start (src/portwhy.c)
+PORT_LIBS=/tmp/zyperos_port_libs
+PORT_LIBS_BIND='tab=$(printf "\t")
+while IFS=$tab read -r ours theirs asks; do
+	if mount --bind "$ours" "$theirs"; then
+		echo "port: its own ${theirs##*/} asks for $asks, which is not here: $ours instead"
+	else
+		echo "port: could not cover its own ${theirs##*/}, which asks for $asks"
+	fi
+done < "$1"
+shift
+exec "$@"'
 # POWER over a port: the launcher, which reads the power key and the battery,
 # is stopped, so portkeys reads them there and sends USR1 here for a press or
 # a battery run flat (tools/portkeys.c). The port is asked to end with TERM,
@@ -780,6 +822,34 @@ port_quit() {
 	echo "port: Quit in the in-game menu, ending it" >> "$LOG"
 	port_end
 }
+# What the panel shows while no program has the display. On a handheld whose
+# display is DRM that is the kernel's own frame buffer: it comes back the
+# moment the last program closes the display, and stays until the next one
+# draws (src/kernelfb.h). So the picture for such a gap is written there
+# before the gap: FILE as it is, the panel's rows, or black for off. The
+# launcher leaves its own last frame there, the loading screen, and the shelf
+# it comes back on in PORT_BACK, only where the frame buffer takes the rows as
+# they are (plat_save_back); with none, nothing is written here. The Brick
+# and the Smart Pro have no DRM: theirs keeps the last program's picture by
+# itself, and is never written here
+PORT_BACK=/tmp/zyperos_back.raw
+KERNEL_FB=/dev/fb0
+fb_put() {
+	[ "$HAS_PORT_STILL" = 1 ] && [ -s "$PORT_BACK" ] && [ -w "$KERNEL_FB" ] || return 0
+	if [ "$1" = off ]; then
+		dd if=/dev/zero of="$KERNEL_FB" bs=$(($(wc -c < "$PORT_BACK"))) count=1 2> /dev/null
+	elif [ -s "$1" ]; then
+		cat "$1" 2>> "$LOG" > "$KERNEL_FB"
+	fi
+}
+# splash's hold of the loading screen ended, and waited for: its display is
+# closed then, and the frame buffer on the panel, before the next program
+# opens it. One that opened it earlier would keep the kernel from putting it
+# back, and the panel would be black until that program draws
+still_end() {
+	[ -n "$still" ] && kill "$still" 2> /dev/null && wait "$still" 2> /dev/null
+	still=
+}
 # The loading screen the launcher left, held on the panel by splash until
 # the port draws (run_port says why); again for a start again, with the one
 # before ended first. On a panel mounted turned (HAS_PORT_TURN) only when
@@ -788,18 +858,39 @@ port_quit() {
 # 640x480) always, its picture the panel's as it scans. splash shows it only
 # when it is the panel's size
 port_still() {
-	[ -n "$still" ] && kill "$still" 2> /dev/null
-	still=
+	local ready=/dev/null notify= answer=
+	# In the frame buffer first, for the moment between the two
+	fb_put /tmp/zyperos_loading.raw
+	still_end
 	if [ "$HAS_PORT_STILL" = 1 ] && { [ -n "$turn" ] || [ "$HAS_PORT_TURN" != 1 ]; } &&
 	   [ -f /tmp/zyperos_loading.raw ] && [ -x /usr/lib/zyperos/splash ]; then
 		rm -f /tmp/zyperos_menu_up
 		slater= sout=
 		[ -f /tmp/zyperos_loading_later.raw ] && slater=/tmp/zyperos_loading_later.raw
 		[ -f /tmp/zyperos_loading_out ] && sout=/tmp/zyperos_loading_out
-		SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
+		# Start the run record only after splash has finished opening
+		# DRM and dropped master. The child opens the pipe on exec, so
+		# a failed start also releases the reader, with EOF.
+		if [ "$1" = port ] && [ "$SPLASH_STILL_SYNC" = 1 ]; then
+			ready=/tmp/zyperos_still_ready
+			rm -f "$ready"
+			if ! mkfifo -m 600 "$ready"; then
+				echo "port: cannot make the loading screen pipe" >> "$LOG"
+				return 1
+			fi
+			notify=3
+		fi
+		SPLASH_READY_FD=$notify SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
 		SPLASH_OUT_PAUSE=${sout:+/tmp/zyperos_menu_up} \
-			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw &
+			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw 3> "$ready" &
 		still=$!
+		if [ -n "$notify" ]; then
+			if ! IFS= read -r answer < "$ready" || [ "$answer" != ready ]; then
+				echo "port: splash could not hold the loading screen" >> "$LOG"
+				still_end
+			fi
+			rm -f "$ready"
+		fi
 	fi
 }
 # A port's CPU clock, on a handheld whose device.sh asks (HAS_PORT_CLOCKS).
@@ -987,6 +1078,15 @@ port_strays() {
 port_keys_end() {
 	[ -n "$keys" ] && kill "$keys" 2> /dev/null && wait "$keys" 2> /dev/null
 }
+# The program is over: from the loading screen, which the panel shows again as
+# it closes the display, to the shelf the launcher comes back on, or to black
+# with a power-off asked for, when no launcher comes. In the frame buffer
+# before splash ends, whose end puts that on the panel. As soon as nothing of
+# the program is left to have the display and no start again is to come
+port_back() {
+	if [ -e /tmp/zyperos_poweroff ]; then fb_put off; else fb_put "$PORT_BACK"; fi
+	still_end
+}
 # The display left for the launcher: the traps, the loading screen and its
 # files. No in-game menu is left up here: it is portkeys's child, and
 # portkeys, waited for before this, waits for it to end, TERM or not
@@ -998,17 +1098,15 @@ port_keys_end() {
 # port on.
 port_screen_end() {
 	trap - USR1 USR2
-	[ -n "$still" ] && kill "$still" 2> /dev/null
-	rm -f /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
+	port_back
+	rm -f "$PORT_BACK" /tmp/zyperos_loading.raw /tmp/zyperos_loading_out /tmp/zyperos_menu_up "$PORT_RESTART_FILE"
 }
 run_port() {
 	local i rc
 	resident_stop
-	# MP4 too, for every program but one that keeps it playing (the
-	# request's fifth field, "mp4": your PICO-8, src/portmenu.h's
-	# port_keeps_mp4), as a Diatom game keeps it: it plays on, its sound in
-	# the same mix as the program's (the default is dmix), and the follower
-	# below sends the next track as each one ends
+	# A shared port keeps MP4, as does standalone PICO-8 on older images.
+	# The follower owns the route and advances the queue while the
+	# launcher is away. The port opens only the shared ALSA input.
 	local follow=
 	# Before the follower: with a USB DAC it holds the CPU's lowest clock up
 	# while MP4 plays (src/device/pixel2.c), and that is not the clock to go
@@ -1091,7 +1189,7 @@ run_port() {
 	# is up over the screen (SPLASH_OUT_PAUSE, there while it is: portkeys's).
 	# One left by a portkeys that ended with its menu up would hold the line
 	# back for the whole start, so none is kept from before.
-	port_still
+	port_still port
 	# MP4 kept playing over it: the launcher's queue handed to a follower
 	# (zyperos.elf --mp4-follow, src/mp4hand.h), which does what the
 	# launcher does beside a Diatom game, and which portkeys stops while the
@@ -1105,10 +1203,14 @@ run_port() {
 	# place of this shell, with the state to go on from when there is one.
 	# The port runs in a session under the helper's, so PORT_PID is the
 	# helper; it ends with the script's own status
-	local stem= resume=
+	# A start that goes back into the port by itself after a power-off says so
+	# in the fourth line: a state that does not load then starts nothing, and
+	# the launcher that comes back says why, from the helper's file
+	local stem= resume= taken= back=
 	PORT_STATES=
 	if [ -z "$2" ] && [ -x /usr/lib/zyperos/portstate ] && [ -f "$PORT_STATES_FILE" ]; then
-		{ IFS= read -r stem; IFS= read -r resume; } < "$PORT_STATES_FILE"
+		{ IFS= read -r stem; IFS= read -r resume; IFS= read -r taken; IFS= read -r back; } < "$PORT_STATES_FILE"
+		[ "$back" = back ] && back=/tmp/zyperos-port-back || back=
 		[ -n "$stem" ] && mkdir -p /run/zyperos && PORT_STATES=1
 		# Who played last: portkeys reads who plays now
 		rm -f /run/zyperos/portstate.sock.pid
@@ -1126,7 +1228,10 @@ run_port() {
 	# own path past the equalizer's chain below, which ends in the mix.
 	# portkeys is told, to set the headset's volume and not the codec's alone
 	local eqcfg= headset=
-	if [ -n "$7" ] && command -v bt_port_sound > /dev/null; then
+	if [ "$5" = mp4 ] && [ -n "${ZYPEROS_MIX_PCM:-}" ]; then
+		eqcfg=/tmp/zyperos_game.hook
+		[ -z "$PORT_STATES" ] || eqcfg=/tmp/zyperos_port_eq.hook
+	elif [ -n "$7" ] && command -v bt_port_sound > /dev/null; then
 		if bt_port_sound "$7" /tmp/zyperos_port_bt.hook; then
 			headset=$7
 			eqcfg=/tmp/zyperos_port_bt.hook
@@ -1142,6 +1247,12 @@ run_port() {
 	# (--menu: the launcher, the tag and the game; src/portmenu.h). A port's
 	# game is its script, which its Controls pages are read beside
 	#
+	# Make the run record before portkeys takes the pad. Its read-only
+	# close and its write close bracket each attempt in the same inotify
+	# queue as graphics opens (tools/pkdrew.c). Only a port has a record.
+	local ran=/tmp/zyperos_port_ran
+	rm -f "$ran"
+	if [ -n "$2$pm_start" ] || ! true > "$ran"; then ran=; fi
 	# The port's pad: a port may take the joypad for itself (GTA San
 	# Andreas's does), and then MENU and MENU+START are its alone. So where
 	# the port has a namespace of its own (PORT_ROOT), portkeys holds the
@@ -1210,7 +1321,7 @@ run_port() {
 	   grep -q "^pcm\.$EQ_SLAVE_USB[ {]" /etc/asound.conf 2> /dev/null; then
 		into=$EQ_SLAVE_USB
 	fi
-	if [ -z "$headset" ] && [ -n "${EQ_SLAVE:-}" ] && [ -s /usr/lib/ladspa/zyperos_eq.so ] &&
+	if [ -z "$eqcfg" ] && [ -n "${EQ_SLAVE:-}" ] && [ -s /usr/lib/ladspa/zyperos_eq.so ] &&
 	   sh "$ZYPEROS_DIR/eq-port.sh" --on; then
 		eqcfg=/tmp/zyperos_port_eq.hook
 		if [ "$into" != "$EQ_SLAVE" ] && ! { port_chain "$into" "$eqcfg" &&
@@ -1253,6 +1364,13 @@ run_port() {
 			echo "port: Vulkan asked for, and no $PORT_FNA3D or no $8; OpenGL" >> "$LOG"
 		fi
 	fi
+	# The port's own libraries that cannot load here: the system's over them,
+	# as with FNA3D above. Only in mounts of the port's own (PORT_ROOT):
+	# port_unmount looks at the first card alone, and a port can be on the
+	# second. Not for a port with save states, for which the launcher leaves
+	# no list
+	local own=
+	[ -n "$root" ] && [ -s "$PORT_LIBS" ] && [ -z "$PORT_STATES" ] && own=$PORT_LIBS
 	# And the system's Display row ("integer" for Sharp Pixels, its
 	# display.<TAG> name), fourth: a "run:" script that draws to it reads
 	# ZYPEROS_DISPLAY (your PICO-8's, sd/zyperos/PICO-8.sh). Started again
@@ -1265,12 +1383,12 @@ run_port() {
 	# closed as it started (src/portclosed.h): a port's own script alone, no
 	# emulator's (it has a game, $2) and not PortMaster (pm_start)
 	local began=
-	rm -f /tmp/zyperos_port_ran
 	while :; do
 		port_clocks_hold
 		PORT_BY_PLAYER=
 		now_s
 		began=$NOW
+		[ -z "$ran" ] || true < "$ran"
 		( cd "${1%/*}" &&
 		  export PATH="$PATH:$ZYPEROS_DIR/portmaster/bin" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
@@ -1288,7 +1406,7 @@ run_port() {
 			# port's own goes before it, as it goes before the system's
 			export LD_LIBRARY_PATH=/usr/lib/zyperos/states${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 			exec setsid $root /usr/lib/zyperos/portstate run ${resume:+--resume "$resume"} \
-				--states "${stem%/*}" --sock /run/zyperos/portstate.sock \
+				${resume:+${back:+--back "$back"}} --states "${stem%/*}" --sock /run/zyperos/portstate.sock \
 				--work "$USERDATA_PATH/port.work" -- /bin/bash "$1"
 		  fi &&
 		  if [ -n "$vk" ]; then
@@ -1297,12 +1415,15 @@ run_port() {
 			# many small indexed draws
 			export FNA3D_SYSTEM_DRIVER=Vulkan PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 PANVK_INDEX_RANGE_CPU=1
 			export FNA3D_SYSTEM_DRIVER_SHOWN=$PORT_VK_SHOWN
-			exec setsid $root /bin/sh -c \
+			exec setsid $root ${own:+/bin/sh -c "$PORT_LIBS_BIND" sh "$own"} /bin/sh -c \
 				'mount --bind "$1" "$2" || {
 					echo "port: could not cover its FNA3D; OpenGL, as it sets it"
 					echo own > "$FNA3D_SYSTEM_DRIVER_SHOWN"
 				 }
 				 shift 2; exec /bin/bash "$@"' sh "$PORT_FNA3D" "$vk" "$1" ${2:+"$2"}
+		  fi &&
+		  if [ -n "$own" ]; then
+			exec setsid $root /bin/sh -c "$PORT_LIBS_BIND" sh "$own" /bin/bash "$1" ${2:+"$2"}
 		  fi &&
 		  exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
@@ -1313,8 +1434,8 @@ run_port() {
 		port_ender_off
 		echo "port: ended, $rc" >> "$LOG"
 		now_s
-		[ -z "$2$pm_start" ] &&
-			printf '%s %s\n%s\n' $((NOW - began)) "$rc" "$1" > /tmp/zyperos_port_ran
+		[ -n "$ran" ] &&
+			printf '%s %s\n%s\n' $((NOW - began)) "$rc" "$1" > "$ran"
 		# What the script left running in its group when it ended, a helper
 		# started in the background and never stopped, goes with it
 		port_strays port
@@ -1335,8 +1456,9 @@ run_port() {
 			if [ -s "$PORT_VK_SHOWN" ]; then
 				echo "port: Vulkan could not start, drawn with the port's own driver" >> "$LOG"
 			elif [ -z "$PORT_BY_PLAYER" ] && [ -z "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ]; then
-				echo "port: no frame with Vulkan; $1 again, with OpenGL" >> "$LOG"
-				port_still
+				echo "port: no frame with Vulkan" >> "$LOG"
+				port_still port
+				echo "port: $1 again, with OpenGL" >> "$LOG"
 				continue
 			fi
 			echo "port: no frame with Vulkan; its next start is with OpenGL" >> "$LOG"
@@ -1345,9 +1467,10 @@ run_port() {
 		disp=$PORT_AGAIN
 		PORT_AGAIN=
 		echo "port: $1${2:+ $2} again, Display $disp" >> "$LOG"
-		port_still
+		port_still port
 	done
 	PORT_AGAIN=
+	rm -f "$PORT_LIBS"
 	# PortMaster's run, for the launcher that starts next: when it began and
 	# ended, and how it ended
 	[ -n "$pm_start" ] && echo "$pm_start $(date +%s) $rc" > /tmp/zyperos_pm_ran
@@ -1356,6 +1479,7 @@ run_port() {
 	# Waited for: while the bar is up it holds a copy of the port's display,
 	# and the launcher cannot take the display until that copy is gone
 	port_keys_end
+	port_back
 	# The follower ends, its queue written for the launcher that comes next
 	# (a stopped one goes on to take the TERM), and is waited for, 2 s at
 	# most
@@ -1780,6 +1904,31 @@ gone() {
 	pidof "$1" > /dev/null 2>&1 && killall -KILL "$1" 2> /dev/null
 	return 0
 }
+# The launcher's worker of the shared output (src/mixbus.h) waited for. It ends
+# by itself: at the launcher's word as an app or a port starts, or, where the
+# launcher crashed, once Diatom and MP4 are gone too, whose connections keep
+# it. 3 s at the most, then killed, as above. Nothing where none runs.
+mix_workers() {
+	local p
+	for p in $(grep -l -a -e '-[-]audio-mix' /proc/[0-9]*/cmdline 2> /dev/null); do
+		p=${p%/cmdline}
+		# This session's, by the name launch.sh gave it
+		grep -q -a -F "ZYPEROS_MIX_V1=$ZYPEROS_MIX_V1" "$p/environ" 2> /dev/null && echo "${p##*/}"
+	done
+}
+mix_gone() {
+	local i=0 p
+	[ -n "${ZYPEROS_MIX_V1:-}" ] || return 0
+	while [ $i -lt 30 ] && [ -n "$(mix_workers)" ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	for p in $(mix_workers); do
+		echo "app: the shared output's worker did not end; killed" >> "$LOG"
+		kill -9 "$p" 2> /dev/null
+	done
+	return 0
+}
 # An app's own group of processes (the kernel's pids controller: src/zyrun.h,
 # "How many processes"), which zyapp makes at each start under this folder
 # where the kernel has the controller: the group of the app whose process
@@ -1860,6 +2009,7 @@ run_app() {
 	# for the launcher alone, by the time the app starts.
 	gone mp4d
 	gone syncthing
+	mix_gone
 	# No System V shared memory or semaphore from before the app: the
 	# sound's mix is made of them (alsa-lib's dmix), they are the whole
 	# system's, and an app that joined one a program of the system's made
@@ -1996,6 +2146,10 @@ run_app() {
 			kill -KILL $left 2> /dev/null
 		fi
 		PORT_PID=
+		# The shelf on the panel now, before the rest of its end is seen to,
+		# but for the folder picker, which the loading screen stays for
+		port_keys_end
+		[ "$rc" = "$APP_PICK" ] || port_back
 		# Nor what it made of the system's shared memory and semaphores:
 		# gone after every end of it, however it ended, before the folder
 		# picker, the launcher or a game opens the sound; and its group of
@@ -2007,7 +2161,6 @@ run_app() {
 			kill "$logger" 2> /dev/null
 			wait "$logger" 2> /dev/null
 		fi
-		port_keys_end
 		# The folder picker: its status, and the file that says the status is
 		# a request and not the app's own end. Never for an app whose end
 		# was asked for, never over a power-off, and by the rules above
@@ -2030,8 +2183,7 @@ run_app() {
 		fi
 		picks=$((picks + 1))
 		echo "app: $id asks for the folder picker" >> "$LOG"
-		[ -n "$still" ] && kill "$still" 2> /dev/null
-		still=
+		still_end
 		"$ZYPEROS_DIR/zyperos.elf" --pick-folder "$SDCARD" "$dir" >> "$LOG" 2>&1 &
 		APP_PICKER=$!
 		while :; do
@@ -2384,6 +2536,8 @@ while : ; do
 			echo "app: $APP not started: $APPS_WHY" >> "$LOG"
 			app_no closed "$APP"
 		fi
+		# One that never started leaves its loading screen behind
+		port_screen_end
 		# POWER, or the battery run flat, over the app (app_power)
 		[ -f /tmp/zyperos_poweroff ] && break
 		cd "$ZYPEROS_DIR"

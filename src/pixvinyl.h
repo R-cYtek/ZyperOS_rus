@@ -17,11 +17,17 @@
  * record's face (its grooves as rings of two tones a cell wide, the gaps
  * between the album's songs dark, the light on it two wedges of a lighter
  * tone in a dither), the tonearm's base; and what goes over the label, its
- * edge and the spindle. The tonearm is a picture of cells turned on its
+ * edge and the spindle. The label is under the record and shows through a
+ * hole in it, cell by cell inside its edge: a turned disc's own corners land
+ * a cell outside it in one renderer and not in another. On the grooves dust
+ * and a few scuffs go round with the record, through the light, which
+ * stays: they are what shows that it turns. The tonearm is a picture of cells turned on its
  * pivot. A frame is drawn into a stage of cells and the stage copied to the
  * screen a cell a block (nearest), so what turns - the label, which is the
- * cover, and the tonearm - lands on the grid as the rest is: nothing is
- * drawn on the CPU in a frame. */
+ * cover or a print of its own, and the tonearm - lands on the grid as the
+ * rest is. A mark is whole cells picked from a list made with the face, a
+ * few dozen a frame in one call: turned as a picture, a mark a cell large
+ * would come and go. */
 
 #include <SDL.h>
 #include <stdbool.h>
@@ -37,8 +43,22 @@
 #define PV_CX    29
 #define PV_CY    33
 
+/* A cell of the grooves: where, the next one of its ring (-1 for none), its
+ * angle in degrees, and its tone under a light mark and under a dark one */
+typedef struct {
+	short     i, j;
+	int       next;
+	float     a;
+	SDL_Color light, dark;
+} pv_cell;
+
+#define PV_RINGS 27              /* the record's rings of cells, from its middle */
+
 typedef struct {
 	SDL_Texture *still, *top, *arm, *stage;
+	SDL_Texture *print;              /* the label with no cover */
+	pv_cell *groove;                 /* the rings' cells, each ring's from ring[k] on */
+	int ring[PV_RINGS];
 	ds_rgb raised, edge, ground;     /* what it was drawn for */
 	bool dark;
 	unsigned vinyl;
@@ -52,7 +72,7 @@ bool pv_ready(SDL_Renderer *r, pv_tex *t, const ds_theme *th, bool dark, unsigne
 void pv_free(pv_tex *t);
 
 /* One frame, the record's middle at (cx, cy) units, which are on the grid:
- * `cover` the label (NULL: the vinyl's own), turned `ang` degrees
+ * `cover` the label (NULL: its own print), turned `ang` degrees
  * clockwise; the tonearm at `arm_deg` (src/vinyl.h's vin_arm_angle) */
 void pv_draw(SDL_Renderer *r, pv_tex *t, int cx, int cy, SDL_Texture *cover, float ang, float arm_deg);
 

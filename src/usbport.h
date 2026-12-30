@@ -21,8 +21,10 @@
  * unbound says "not attached"). A launcher that is gone (a crash) holds
  * nothing; the next one's start (usblink_port_start) drops what the last one
  * left, the hold and the link, so a restart comes back to host. Such a port
- * is never asked about at a plug: while nothing holds it, usbport_peer says
- * it cannot tell.
+ * is never asked about at a plug. While nothing holds it, usbport_peer says
+ * what usbrole read off the lines (there= in its state, the R36S's:
+ * plastron's usbrole, contact.h), a computer told of as anywhere else and
+ * nothing done for it, or that it cannot tell where usbrole does not say.
  *
  * To give a device such a port: ROLE=host in its board's
  * rootfs-overlay/etc/default/usbrole, and its profile's usb_port
@@ -67,6 +69,15 @@ const usb_port *usbport_of(const struct device_profile *p);
  * before the link is asked for anyway (its pull-up waits for the device role
  * in the controller's driver, so nothing reaches the cable before it) */
 #define USBPORT_ROLE_WAIT_MS 1500u
+
+/* The computer on a port that is a host by default, by usbrole's number for
+ * it (usbpower.h, contact=), told of or in need of no word: kept in
+ * usbrole's folder, so a launcher that starts again with the same computer
+ * still on the cable, after a port or Flash Drive, says nothing of it, and a
+ * power-off forgets it. usbport_told is false where usbrole gives no number,
+ * and both do nothing on any other port. */
+void usbport_tell(void);
+bool usbport_told(void);
 
 /* Hold the port for a computer (on) or let it go (off). Nothing on a port
  * that is not a host by default. On one that is, the request for usbrole
@@ -148,10 +159,14 @@ bool usbport_cable_first(bool cable, bool wifi_net);
  * removed. Whether there was one. */
 bool usbport_reset(void);
 /* What is on the port, for plat_usb_peer: on a host-by-default port that
- * nothing holds, USB_PEER_UNKNOWN (no question at a plug, and Developer
- * Mode's link left alone); else the port's peer, or USB_PEER_UNKNOWN with
- * none */
+ * nothing holds, usbrole's word from the lines (there=), or USB_PEER_UNKNOWN
+ * while it has none (a board that cannot, the moment after a hold ends, so
+ * the computer File Transfer had is not taken for a new plug); else the
+ * port's peer, or USB_PEER_UNKNOWN with none */
 usb_peer usbport_peer(void);
+/* A host-by-default port that nothing holds now: a host, whatever is said to
+ * be on it, so no link is to be bound on it (usblink.c) */
+bool usbport_rests(void);
 /* A held port's far end from the gadget controller's state alone
  * (udcpeer.h), for a port whose PHY reads no ID pin and no B session: a
  * usb_port's peer. Each change of the state or of the answer said in the

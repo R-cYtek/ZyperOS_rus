@@ -48,6 +48,10 @@ import subprocess
 import sys
 import tempfile
 
+import scratch
+
+scratch.programs()             # those it starts end with it
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATCH = os.path.join(ROOT, "plastron", "buildroot", "package", "sdl2-states",
                      "0008-video-let-go-of-the-display-for-a-save-state.patch")

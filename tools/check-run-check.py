@@ -124,6 +124,27 @@ CALM = Path(scratch.folder('zyperos-checkrun-calm-'))
 os.environ.pop('CHECK_TIMING_BOX', None)
 
 
+def times_from_logs(cr):
+    """The table from CI's logs: what passed, at its longest; a failed check's
+    time is not its own"""
+    tmp = Path(scratch.folder('check-run-times-'))
+    (tmp / 'a').write_text('2026Z ok   check-a      12.3 s\n2026Z ok   check-split  40.0 s\n2026Z FAIL check-b     900.0 s\n'
+                           '2026Z FAIL check-hung  402.2 s  (timed out after 402 s)\n2026Z FAIL check-new    7.0 s\n')
+    (tmp / 'b').write_text('ok   check-split  55.0 s\nFAIL check-split  99.0 s\n')
+    table = tmp / 'times.tsv'
+    table.write_text('check-a\t3.0\ncheck-b\t30.0\ncheck-gone\t5.0\ncheck-hung\t134.0\n')
+    root, was, out = cr.ROOT, cr.CI_TIMES, io.StringIO()
+    cr.ROOT, cr.CI_TIMES = tmp, table
+    try:
+        with contextlib.redirect_stdout(out):
+            rc = cr.times_from([str(tmp / 'a'), str(tmp / 'b')])
+        got = cr.read_times(table)
+    finally:
+        cr.ROOT, cr.CI_TIMES = root, was
+    check(rc == 0 and got == {'check-a': 12.3, 'check-b': 30.0, 'check-hung': 134.0, 'check-split': 55.0} and
+          'check-b check-hung' in out.getvalue(), f"the times from CI's logs: what passed, a failed check's row as it was ({got})")
+
+
 def shards(cr):
     rnd = random.Random(7)
     times = {f'check-{k}': rnd.choice([0.2, 1, 3, 8, 20, 45, 110, 570]) for k in range(240)}
@@ -144,6 +165,17 @@ def shards(cr):
         longest = max(t for c, t in times.items() if c not in cr.SPLIT)
         check(max(load) - min(load) <= longest, f'{n} parts: within the longest check of each other '
               f'({min(load):.0f} to {max(load):.0f} s)')
+    # A quiet one is weighed as what the runner leaves undone meanwhile
+    four = {'check-q': 100, 'check-a': 150, 'check-b': 150, 'check-c': 100}
+    deal = [set(cr.shard(list(four), i, 2, four, {'check-q'})) for i in (1, 2)]
+    check(cr.RUNNER == 4 and deal == [{'check-q'}, {'check-a', 'check-b', 'check-c'}],
+          f'a quiet check of 100 s is dealt as four of them beside each other ({deal})')
+    # What a part does of a split check is counted before the deal
+    deal = [set(cr.shard(['check-a', 'check-b', 'check-c'], i, 2, {}, (), [0.0, 40.0])) for i in (1, 2)]
+    check(deal == [{'check-a', 'check-b', 'check-c'}, set()], f'a part with less of the split check is dealt more of the rest ({deal})')
+    begun = cr.shots_of(18)
+    check(len(begun) == 18 and min(begun) > 0 and max(begun[1:]) - min(begun[1:]) < 0.02 * max(begun) and begun[0] < max(begun),
+          f'18 parts: the shots of each are counted, the first with fewer ({begun[0]:.0f}, the rest {min(begun[1:]):.0f} to {max(begun):.0f} s)')
     one = cr.shard(['check-a', 'check-b'], 1, 2, {})
     two = cr.shard(['check-a', 'check-b'], 2, 2, {})
     check(len(one) == 1 and len(two) == 1, 'two checks the table has not met: one a part')
@@ -1604,9 +1636,12 @@ def i18n_tool():
 
 def i18n_parts():
     s = i18n_tool()
+    check(set(s.LEADS) <= set(s.DEVICES), f'i18n: the first part begins with handhelds there are ({", ".join(s.LEADS)})')
     names = list(s.shot_list())
     english = len(s.DEVICES)
     runs = english * len(s.i18n.CODES + [s.i18n.PSEUDO])
+    pairs = [(d, c) for d in s.DEVICES for c in s.i18n.CODES + [s.i18n.PSEUDO]]
+    whole = {(d, c, x) for d, c in pairs for x in names}
     for n in (1, 2, 3, 4, 6, 8, 16, 18):
         parts = [s.part_of(names, i, n, runs, english) for i in range(1, n + 1)]
         check(sorted(x for own, _ in parts for x in own) == sorted(names), f'i18n, {n} parts: every shot in one part, once')
@@ -1616,17 +1651,23 @@ def i18n_parts():
         # shot, which it reads from the same run
         lone = [i for i, (_, en) in enumerate(parts, 1) if s.ROOM_WHOLE & set(en) and s.ROOM_WHOLE_FOOT not in en]
         check(not lone, f'i18n, {n} parts: a part with a screen of ROOM_WHOLE has {s.ROOM_WHOLE_FOOT} too ({lone})')
-        launches = [len(own) * (runs - english) + len(en) * english for own, en in parts]
-        # The first part cannot be without its English, however many parts
-        check(max(launches[1:] or launches) - min(launches) <= 2 * runs and
-              launches[0] <= max(min(launches) + 2 * runs, len(names) * english),
-              f'i18n, {n} parts: as long as each other ({min(launches)} to {max(launches)} launches)')
+        takes = [s.part_takes(names, i, n, pairs) for i in range(1, n + 1)]
+        launches = [len(t) for t in takes]
+        # The first is not the longest: English in every shot is as many of
+        # the handhelds as fit in a part's share, and its share is that many
+        # whole ones, so it may be up to one handheld's shots under the rest
+        check(max(launches) - min(launches[1:] or launches) <= 2 * runs and
+              min(launches[1:] or launches) - launches[0] <= len(names) + 2 * runs,
+              f'i18n, {n} parts: none longer than the others, the first neither ({min(launches)} to {max(launches)} launches)')
+        lead = s.first_as(1, n, pairs)
+        check(set().union(*takes) == whole and not s.parts_problems(names, pairs, takes) and
+              {(d, 'en', x) for d in lead for x in names} <= takes[0] and (set(lead) <= set(s.LEADS) or set(s.LEADS) <= set(lead)) and
+              (len(lead) == english or n > 12),
+              f'i18n, {n} parts: every shot of every language on every handheld, and the first with all of English as {len(lead)}')
         check(parts == [s.part_of(names, i, n, runs, english) for i in range(1, n + 1)],
               f'i18n, {n} parts: the same deal again')
     # A merge train's halves: together the whole list, as the train asks it
-    pairs = [(d, c) for d in s.DEVICES for c in s.i18n.CODES + [s.i18n.PSEUDO]]
     takes = [s.part_takes(names, i, 2, pairs) for i in (1, 2)]
-    whole = {(d, c, x) for d, c in pairs for x in names}
     check(takes[0] | takes[1] == whole and not s.parts_problems(names, pairs, takes),
           f'i18n, halves: every shot of every language on every handheld ({len(whole)})')
     check({c for _, c, _ in takes[0] & takes[1]} == {'en'}, 'i18n, halves: English alone is shot in both')
@@ -1701,15 +1742,21 @@ def i18n_english_first():
         def label(self, text):
             return text
 
-    def run(argv=(), undrawn=False, **bad):
-        # bad: a language's (notes, failures) as the first handheld
+    def run(argv=(), undrawn=False, last=False, **bad):
+        # bad: a language's (notes, failures) as the first handheld; last:
+        # one string is drawn as the last handheld alone, in all of English
+        def pool_whole(r):
+            shot.append((r[0], r[1]))
+            return (r[0], r[1], [], [], {}, {'title'} | ({'button'} if last and r[0] == s.DEVICES[-1] else set()),
+                    [], {}, {'home'})
+
         def pool_run(r):
             device, code, _, first = r
             shot.append((device, code))
             notes, failures = bad.get(code, ([], [])) if first else ([], [])
-            return (device, code, list(notes), list(failures), {}, {'title'} | (set() if undrawn else {'button'}),
+            return (device, code, list(notes), list(failures), {}, {'title'} | (set() if undrawn or last else {'button'}),
                     [], {}, {'home'})
-        stand = {'pool_run': pool_run, 'make_cards': lambda top: None, 'strings_of': lambda code: Strings(),
+        stand = {'pool_run': pool_run, 'pool_whole': pool_whole, 'make_cards': lambda top: None, 'strings_of': lambda code: Strings(),
                  'read_unshot': set}
         old = {k: getattr(s, k) for k in stand}
         pool, call, argv0 = concurrent.futures.ProcessPoolExecutor, s.subprocess.call, sys.argv
@@ -1745,6 +1792,17 @@ def i18n_english_first():
     check(rc == 1 and codes == {'en'} and 'shots: part' not in out, 'i18n, English first: the first part stops too, and does not say it shot its part')
     rc, codes, k, out = run(['--part', '2/2'], undrawn=True)
     check(rc == 0 and codes == langs and 'shots: part 2/2' in out, 'i18n, English first: the second has not all of English, and looks for no string')
+    more = 'a string is drawn on no handheld yet: English as '
+    lead = len(s.first_as(1, 18, [(d, c) for d in s.DEVICES for c in langs]))
+    rc, codes, k, out = run(['--part', '1/18'])
+    check(rc == 0 and codes == langs and k == n * len(langs) and more not in out and lead < n,
+          f'i18n, English first: the first of many parts finds every string drawn as {lead} of {n} handhelds ({rc}, {k})')
+    rc, codes, k, out = run(['--part', '1/18'], last=True)
+    check(rc == 0 and codes == langs and k == n * len(langs) + n - lead and more in out,
+          f'i18n, English first: a string drawn as another handheld alone is found there ({rc}, {k})')
+    rc, codes, k, out = run(['--part', '1/18'], undrawn=True)
+    check(rc == 1 and codes == {'en'} and k == n + n - lead and 'button: drawn in no shot' in out,
+          f'i18n, English first: one that none draws fails there too ({rc}, {k})')
     rc, codes, k, out = run(['--lang', 'fr'], en=([cut], []))
     check(rc == 1 and codes == {'en', 'fr'}, 'i18n, English first: a language asked for is shot all the same')
     rc, codes, k, out = run(['--english'], undrawn=True)
@@ -1836,6 +1894,7 @@ LEAVES_NOTHING = {
     'tools/check-as-root.sh': 'the same check, as root where it may be, else as the user',
     'tools/album-walk-check.py': 'the library put before the others, by its name on each system',
     'tools/refused-start-check.sh': "a pretend U-Boot's own ends",
+    'tools/scratch-check.py': "every row on each system; a Mac's process number has its version beside it",
     'tools/sdl-states-check.py': 'the flags to link with, on each system',
     'tools/immich-walk-check.py': 'no Pillow fails it',
     'tools/linkcut-check.sh': 'its program says it (tools/linkcut-check.c)',
@@ -1896,6 +1955,7 @@ def skips_in_words():
 
 def main():
     cr = load()
+    times_from_logs(cr)
     shards(cr)
     skips(cr)
     skips_in_words()

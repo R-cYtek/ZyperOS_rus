@@ -79,8 +79,6 @@ static double (*g_place_fn)(const char *track);   /* see mp4c_places_by */
 static double (*g_speed_fn)(const char *track);   /* see mp4c_speeds_by */
 static bool    g_start_held;        /* and that it opens held, paused (mp4c_hold_next) */
 static bool    g_held_sent;         /* a held PLAY sent and not yet answered */
-static bool    g_can_hold;          /* this daemon supports GAME_HOLD (protocol 11) */
-static bool    g_game_hold;         /* Music in Games is Off and a game is open */
 static bool    g_ran_out;           /* see mp4c_take_ran_out */
 static bool    g_stop_at_end;       /* see mp4c_stop_at_end */
 static bool    g_over;              /* see mp4c_take_over */
@@ -191,7 +189,6 @@ static void drop(const char *why, int err)
 		close(g_fd);
 	}
 	g_fd = -1;
-	g_can_hold = false;
 	g_have = 0;
 	if (g_now.state != MU_OFF) g_now.state = MU_OFF;
 	/* A new connection may be a new daemon, so its output is not known
@@ -217,14 +214,6 @@ static void drop(const char *why, int err)
 }
 
 static void sendf(const char *fmt, ...);
-
-void mp4c_game_hold(bool on)
-{
-	if (g_game_hold == on) return;
-	g_game_hold = on;
-	/* Never start MP4 or wait for an answer on the launch path. */
-	if (g_can_hold) sendf("GAME_HOLD\ton=%d", on);
-}
 
 static void show_send(void)
 {
@@ -413,6 +402,15 @@ static void play_on(int was)
 	play_current();
 }
 
+/* Nothing comes after what ended. The daemon is told: to it the end of a song
+ * is not the end of the music, and a game over it stays at its level until
+ * the next one sounds. A video's last picture stays, and its daemon knows. */
+static void music_over(void)
+{
+	g_now.state = MU_STOPPED;
+	if (!g_videos) sendf("STOP");
+}
+
 /* The next track the queue's mode names, or the end. `failed` is a track that
  * would not play rather than one that finished - see muq_failed. */
 static void advance(bool failed)
@@ -421,14 +419,14 @@ static void advance(bool failed)
 
 	if (!failed && g_stop_at_end) {
 		g_stop_at_end = false;
-		g_now.state = MU_STOPPED;
+		music_over();
 		g_ran_out = true;
 		g_over = g_videos;
 	} else if ((failed ? muq_failed(&g_order) : muq_ended(&g_order)) >= 0) {
 		play_on(was);
 		g_advanced = true;
 	} else {
-		g_now.state = MU_STOPPED;
+		music_over();
 		if (!failed) { g_ran_out = true; g_over = g_videos; }
 	}
 }
@@ -524,11 +522,6 @@ static void event(const char *line)
 		if (play && !g_play_id && g_adopt) g_play_id = play;
 	}
 	if (!strncmp(line, "READY", 5)) {
-		/* Before a queued PLAY, including a new daemon during a game or
-		 * a surviving daemon with the previous launcher's hold. */
-		field(line, "proto", v, sizeof v);
-		g_can_hold = atoi(v) >= 11;
-		if (g_can_hold) sendf("GAME_HOLD\ton=%d", g_game_hold);
 		show_send();
 		if (g_pending) play_current();
 	} else if (!strncmp(line, "LYRICS", 6)) {
@@ -789,15 +782,18 @@ static void event(const char *line)
 			g_held_sent = g_asked = false;
 			g_now.state = MU_STOPPED;
 			g_over = g_failed = true;
+			/* The decoder may have failed before it saw a picture.
+			 * Tell it no PLAY follows, even then. */
+			sendf("STOP");
 		}
-		else if (g_held_sent) { g_held_sent = false; g_now.state = MU_STOPPED; }
+		else if (g_held_sent) { g_held_sent = false; music_over(); }
 		/* A book's file that failed after it gave sound (the card would
 		 * not read on): the book stops there with its place, where the next
 		 * file would be played from its start and the place written over
 		 * with that */
-		else if (g_book && g_gave) g_now.state = MU_STOPPED;
+		else if (g_book && g_gave) music_over();
 		else if (++g_skips < 8) advance(true);
-		else g_now.state = MU_STOPPED;
+		else music_over();
 	}
 }
 
@@ -887,7 +883,7 @@ static void headset_keys(void)
 		if (fresh) {
 			fprintf(stderr, "mp4: headset %s\n", act);
 			if (!strcmp(act, "toggle"))     mp4c_toggle();
-			else if (!strcmp(act, "pause")) { if (g_now.state == MU_PLAYING || g_game_hold) sendf("PAUSE"); }
+			else if (!strcmp(act, "pause")) { if (g_now.state == MU_PLAYING) sendf("PAUSE"); }
 			else if (!strcmp(act, "next"))  mp4c_next();
 			else if (!strcmp(act, "prev"))  mp4c_prev();
 		}

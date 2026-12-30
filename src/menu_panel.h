@@ -43,6 +43,9 @@ extern void (*g_menu_side)(app *a, const menu_side *at);
 extern int    g_menu_side_w;
 extern int    g_menu_side_foot;
 extern bool   g_menu_pin_foot;
+/* A check's ear (--sendto-fit): each row as it is drawn, where it rests, and
+ * the top and bottom it must stand between to be seen whole */
+extern void (*g_menu_row_seen)(int row, int y, int h, int top, int bottom);
 extern bool   g_menu_secret;
 extern bool   g_menu_close;
 extern bool   g_menu_wide;
@@ -51,6 +54,7 @@ extern SDL_Texture *(*g_row_icon)(int row);
 extern int g_menu_scroll_hold;
 extern int g_menu_scroll_span, g_menu_scroll_line;
 extern float g_menu_scroll_frac;
+extern int g_menu_scroll_window, g_menu_scroll_windows;
 extern unsigned g_menu_epoch;
 
 /* What a row's value takes at the right of the rows, for the measures */

@@ -112,9 +112,7 @@ bool game_delete_now(app *a, int owner, const game_entry *g, bool wait,
 	snprintf(card_cheats, sizeof card_cheats, "%s/Cheats", P_CARD);
 	/* Sync on: only the game goes; its saves, states and cheats stay, here and on
 	 * the other devices (DESIGN.md 11.83) */
-	/* Its backups too, which ZyperOS Installer writes beside a save or a state
-	 * (gd_backups) */
-	card = (gd_card){ roms, card_saves, card_states, card_cheats, syncd_on(), true };
+	card = (gd_card){ roms, card_saves, card_states, card_cheats, syncd_on(), false };
 	gg = (gd_game){ folder, tag, core, exts, file, name, g->dir };
 	if (!(plan = malloc(sizeof *plan)) || (cap > 0 && !others)) {
 		free(others);

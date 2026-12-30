@@ -15,6 +15,9 @@
 #include "p2panel.h"
 #include "p2share.h"
 #include "panel.h"
+#include "hotspotuse.h"
+#include "sharefront.h"
+#include "shareview_screen.h"
 #include "spawn.h"
 #include "sshlink.h"
 #include "uisound.h"
@@ -65,7 +68,8 @@
  * phone the page is the phone's: Y takes the other of the two Wi-Fi ways
  * where both are there (a network that keeps phones apart needs the
  * handheld's own), and the page opens on the way last started on that
- * network; it says how a friend joins and who is playing. B closes the page,
+ * network; it says how a friend joins and who is playing. A join
+ * closes both panels and resumes the game. B closes just the page,
  * and Continue goes back to the game with it as chosen; a notice over the
  * game says when a friend joins or leaves. The phone wins: Same Buttons
  * cannot be taken while the phone's Player 2 is on, and starting the phone
@@ -231,7 +235,7 @@ static p2_link p2_look(void)
 	char ip[48];
 	bool addr = p2op_net_addr(ip, sizeof ip);
 
-	g_p2_adapter = hotspot_available();
+	g_p2_adapter = hotspot_available() && !screenshare_uses_network();
 	if (p2_link_on() == P2_NO_LINK) {
 		/* A new address is a network joined, or another one */
 		if (addr && strcmp(ip, g_p2_net_addr)) {
@@ -256,7 +260,7 @@ static p2_link p2_other(p2_link can)
 {
 	switch (p2_link_on()) {
 	case P2_NETWORK: return g_p2_adapter ? P2_HOTSPOT : P2_NO_LINK;
-	case P2_HOTSPOT: return g_p2_net[0] ? P2_NETWORK : P2_NO_LINK;
+	case P2_HOTSPOT: return g_p2_net[0] && !hotspot_held(HOT_WATCH) ? P2_NETWORK : P2_NO_LINK;
 	case P2_NO_LINK: break;
 	default:         return P2_NO_LINK;
 	}
@@ -409,7 +413,9 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 		plat_input_poll(&a->in);
 		mp4_poll();
 		ui_sounds_follow();
-		if (menu_leaving(a)) done = 1;
+		bool left = menu_leaving(a);   /* by B or MENU: the game is still there */
+
+		if (left) done = 1;
 		/* SELECT over the page as over the in-game menu's rows, with its
 		 * POWER, which ends the game: true when it did. Player 2 goes on
 		 * meanwhile (p2_tick, in every screen's loop). */
@@ -421,6 +427,7 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 			plat_note_power_pressed();
 			plat_resident_line("STOP");
 			done = 1;
+			left = false;
 		}
 		/* Which link a start would take, looked at five times a second, so
 		 * an adapter or a computer plugged in with the page open shows */
@@ -460,6 +467,10 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 				cur = (int)list[at];
 			}
 		}
+		/* Only a join on this page closes both panels. SELECT may have
+		 * opened a different screen that also ticks Player 2. */
+		const unsigned joins = p2_joins();
+
 		/* A takes the choice under the cursor */
 		if (!done && a->in.pressed[IN_ACCEPT]) {
 			if (cur == P2_CHOICE_PHONE) {
@@ -526,9 +537,18 @@ bool player2_page(app *a, SDL_Texture *bg, const menu_style *over, void *ctx)
 			plat_input_flush();
 			memset(&a->in, 0, sizeof a->in);
 		}
+		if (!done && p2_joins() != joins) {
+			g_menu_closing = true;
+			break;
+		}
 		if (!panel_frame(a, lv, &k)) continue;
 		/* Player 2's tick (p2_tick) is in it, as in every screen's loop */
 		tick_theme(a);
+		/* Also in the pass that B closes the page in, never over POWER */
+		if ((!done || left) && p2_joins() != joins) {
+			g_menu_closing = true;
+			break;
+		}
 		paused_backdrop(a, bg, k);
 		{
 			p2_view v;
@@ -579,11 +599,16 @@ static bool p2op_theme(void)
 	return webtheme_write(WEBTHEME_FILE, theme()->accent, look_square());
 }
 
-static bool p2op_hotspot_start(void) { return hotspot_start_dns(false); }
-static int  p2op_hotspot_poll(void)  { return (int)hotspot_poll(); }
-static void p2op_hotspot_stop(void)  { hotspot_stop(); }
-static void p2op_cable_up(void)      { usblink_for_transfer(); }
-static void p2op_cable_down(void)    { usblink_after_transfer(db_dev()); }
+static webway g_p2_via;         /* the hotspot or the cable while Player 2 is on it (webway.h) */
+
+static bool p2op_hotspot_start(void)
+{
+	return !screenshare_uses_network() && webway_open(&g_p2_via, HOT_PLAYER, WEBWAY_HOTSPOT);
+}
+static int  p2op_hotspot_poll(void)  { webway_poll(&g_p2_via); return (int)g_p2_via.hs; }
+static void p2op_hotspot_stop(void)  { webway_close(&g_p2_via); }
+static void p2op_cable_up(void)      { webway_open(&g_p2_via, HOT_PLAYER, WEBWAY_CABLE); }
+static void p2op_cable_down(void)    { webway_close(&g_p2_via); }
 
 /* The cable's address for p2d (p2.h's cable_ready). The link's bind ends in
  * hwput's child, and only a look at the cable sees that end and hands usb0
@@ -609,7 +634,12 @@ static void p2op_mdns_poll(unsigned now) { mdns_poll(now); }
  * keeps it for as long as the cable is in; on Wi-Fi as long as it is on */
 static void p2op_mdns_stop(void)     { if (!g_dv.run) mdns_stop(); }
 
-static long p2op_spawn(char *const argv[])     { return spawn_child(argv); }
+/* p2d takes port 80 and no other: Share Screen's door on it shuts first */
+static long p2op_spawn(char *const argv[])
+{
+	sharefront_let_go();
+	return spawn_child(argv);
+}
 static void p2op_signal(long pid, int sig)     { kill((pid_t)pid, sig); }
 static bool p2op_ended(long pid, int *status)  { return spawn_ended(pid, status); }
 static unsigned p2op_now(void)                 { return plat_now_ms(); }
@@ -662,15 +692,7 @@ static const char *p2op_lang(void) { return lang_code(i18n_lang()); }
  * it empty and DHCP has not answered yet */
 static bool p2op_net_addr(char *addr, unsigned n)
 {
-	char ip[48];
-
-	if (!n) return false;
-	addr[0] = '\0';
-	if (!sshlink_if_addr("wlan0", ip, sizeof ip) || !ip[0] || !strcmp(ip, "0.0.0.0") ||
-	    !strcmp(ip, hotspot_addr()))
-		return false;
-	snprintf(addr, n, "%s", ip);
-	return true;
+	return webway_net_addr(addr, n);
 }
 
 /* zyperos.local on the network, probed for first as Wi-Fi File Transfer's

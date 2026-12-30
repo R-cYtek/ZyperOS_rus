@@ -96,6 +96,7 @@
 #include "usbpower.h"
 #include "shaderdemo.h"
 #include "rumble.h"
+#include "spktune.h"
 #include "throttle.h"
 #include "fnswitch.h"
 
@@ -900,11 +901,11 @@ static void menu_choices(app *a, int sys, bool games)
 		}
 		n = core_offered_count(sc);
 		for (i = 0, cur = 0; i < n && i < CH_MAX; i++) {
-			char core[CFG_STR];
+			char core[CFG_STR], name[CFG_STR];
 
 			if (!core_offered_at(sc, i, core, sizeof core)) core[0] = '\0';
 			if (!strcmp(core, sc->core)) cur = i;
-			core_label(core, P[PS_CORE].buf[i], sizeof P[PS_CORE].buf[i]);
+			snprintf(P[PS_CORE].buf[i], sizeof P[PS_CORE].buf[i], "%s", core_label(core, name, sizeof name));
 			P[PS_CORE].lab[i] = P[PS_CORE].buf[i];
 		}
 		if (n > 1) g_sm_choice[SM_CORE] = ch_make(&P[PS_CORE], n, cur, false);
@@ -1383,6 +1384,7 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.menu_music = bgm_menu_value(bgm_on(), bgm_count());
 		u.rumble     = rumble_level_name(rumble_menu());
 		u.eq         = eq_preset_name(eq_preset_get(eq_out_now()));
+		u.speaker_tune = spktune_on();
 		u.auto_off  = a->auto_off;
 		u.saver     = g_saver_s;
 		{
@@ -2633,15 +2635,6 @@ static const int FOCUS_NOTE[LOOK_FOCUSES] = {
  * on the list itself */
 static menu_choice g_lk_choice[LK_ROWS];
 
-menu_result mix_menu_key(in_button key, pm_row id)
-{
-	mix_levels next = g_mix_levels;
-	int dir = key == IN_LEFT ? -1 : key == IN_RIGHT ? 1 : 0;
-
-	if (!mix_menu_step(&next, id, dir)) return MENU_STAY;
-	return aout_mix_set(next) ? MENU_CHANGED : MENU_FAILED;
-}
-
 /* What the device has, as the tabbed MENU's rows ask it (sys_menu_tab_rows):
  * one answer for the key handler, the menu's opening and a jump to a row, so
  * a row's place is the same in all three */
@@ -2649,8 +2642,7 @@ static sys_ui menu_dev(void)
 {
 	bool kept = dev_usb_keeps_wifi_off();
 
-	return (sys_ui){ .no_mix = !mix_menu_available(), .mix = g_mix_levels,
-	                 .no_wifi = kept || !plat_has_wifi(), .wifi_port_kept = kept,
+	return (sys_ui){ .no_wifi = kept || !plat_has_wifi(), .wifi_port_kept = kept,
 	                 .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
 	                 .no_mesh = !mesh_row_here(), .no_screenshare = !screenshare_row_here(),
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
@@ -2674,6 +2666,7 @@ static sys_ui menu_dev(void)
 	                 .no_shader = !plat_gpu_shaders(),
 	                 .no_night = !plat_night_here(),
 	                 .no_rumble = !plat_has_rumble(),
+	                 .no_speaker_tune = !spktune_here(),
 	                 .no_sticks = !plat_stick_tuning_here(),
 	                 .no_fnswitch = !plat_has_fn_switch() };
 }
@@ -2822,22 +2815,10 @@ static void look_screen(app *a)
 
 menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 {
-	sysmenu_ctx *c = ctx;
+	const sysmenu_ctx *c = ctx;
 	int d = key == IN_RIGHT ? 1 : key == IN_LEFT ? -1 : 0;
 
-	if (c->console.count) {
-		if (key == IN_L1 || key == IN_R1) {
-			c->console_row[c->console.at] = sel;
-			tabs_turn(&c->console, key == IN_R1 ? 1 : -1);
-			g_menu_sel_to = c->console_row[c->console.at];
-			moved_sound(a, key);
-			redraw_now();
-			return MENU_STAY;
-		}
-		if (c->console.at)
-			return sel >= 0 && sel < c->bufs.n_ids ? mix_menu_key(key, c->bufs.id[sel]) : MENU_STAY;
-	}
-	if (c->screen == SCREEN_GAMES) {
+	if (a->screen == SCREEN_GAMES) {
 		/* MP4's menu is its own rows - see SM_MP4_ROWS - and which is
 		 * where depends on what its shelf shows, so the enum's row numbers
 		 * below mean nothing on it: the build says (menu_bufs's id), and
@@ -3345,9 +3326,6 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		return MENU_CHANGED;
 	}
 
-	if (sel >= PM_MIX && sel <= PM_MP4_LEVEL)
-		return mix_menu_key(key, (pm_row)sel);
-
 	/* Five positions, Auto after mono right and before stereo, stepped either
 	 * way like the card sets (A opens their list).
 	 * Applied at once, to MP4 and to Diatom if they are there to be told, so
@@ -3371,6 +3349,13 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	}
 	if (sel == PM_EQ && key == IN_ACCEPT) {
 		eq_screen(a);
+		return MENU_CHANGED;
+	}
+
+	/* On and Off, either way and with A, heard at once: the programs that
+	 * play follow the setting, and cross to it in 20 ms (src/spktune.h) */
+	if (sel == PM_SPEAKER && (d || key == IN_ACCEPT)) {
+		spktune_set(!spktune_on());
 		return MENU_CHANGED;
 	}
 
@@ -3512,7 +3497,7 @@ void zyperos_menu_for(app *a, int screen)
 	memset(&c, 0, sizeof c);
 	c.a = a;
 	c.screen = screen;
-	menu_style st = zyperos_menu_style(&c);
+	menu_style st = zyperos_menu_style(a, screen);
 	/* Each row's sound class, which the build sets beside the rows */
 	st.sound = c.bufs.sound;
 	/* And each row's value color: Test This Build's name in accent-ink */
@@ -3522,7 +3507,7 @@ void zyperos_menu_for(app *a, int screen)
 	/* And which row each is, so the cursor stays on its row */
 	st.ids = c.bufs.id;
 
-	if (st.tabs == &g_tabs) {
+	if (st.tabs) {
 		sys_ui dev = menu_dev();
 		pm_row ids[PM_ROWS];
 		int n, k;

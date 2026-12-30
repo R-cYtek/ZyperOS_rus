@@ -23,6 +23,7 @@
  * the picture falling behind the sound, which MP4 says (vidtry.h). */
 #include "vid.h"
 #include "far.h"
+#include "turn.h"
 #include "vidtry.h"
 #include "../mp4frame.h"
 
@@ -120,6 +121,7 @@ static struct {
 	bool            show;
 	bool            resync;       /* show came on: catch up with the sound */
 	bool            quit;
+	unsigned        there;        /* the request a picture has gone out for, or never will (vid_ready) */
 	int             sub;          /* the text track asked for, -1 none (vid_subs) */
 	unsigned        sub_req;      /* bumped as it changes */
 } V = { .mu = PTHREAD_MUTEX_INITIALIZER, .sub = -1, .speed = 1 };
@@ -146,6 +148,7 @@ typedef struct {
 	int              sub_asked;   /* ...and the one asked for, text or not */
 	double           tb;          /* the stream's time base, in seconds */
 	double           fdur;        /* one frame, from the stream's rate */
+	uint32_t         turn;        /* mpf_head.turn */
 	double           skip_before; /* after a seek: frames before this are not shown */
 	double           pos;         /* the newest frame's time */
 	int64_t          read;        /* the newest picture packet's, since the last seek */
@@ -300,10 +303,11 @@ static vdec *vdec_open(const char *path, unsigned req, unsigned sub_req)
 	if (!d->pkt || !d->fr) goto fail;
 	d->tb = av_q2d(st->time_base);
 	d->fdur = st->avg_frame_rate.num > 0 ? 1.0 / av_q2d(st->avg_frame_rate) : 1.0 / 25;
+	d->turn = turn_of(st->codecpar);
 	d->skip_before = -1;
 	d->read = AV_NOPTS_VALUE;
-	fprintf(stderr, "mp4d: video: %s %dx%d %.2f fps, %d threads\n", codec->name,
-	        d->cc->width, d->cc->height, 1.0 / d->fdur, d->cc->thread_count);
+	fprintf(stderr, "mp4d: video: %s %dx%d %.2f fps, %d threads%s\n", codec->name,
+	        d->cc->width, d->cc->height, 1.0 / d->fdur, d->cc->thread_count, d->turn ? ", turned" : "");
 	return d;
 fail:
 	vdec_close(d);
@@ -633,6 +637,7 @@ static void *vthread(void *arg)
 				d = vdec_open(path, seen, sub_seen);
 				g_shm->file++;
 				g_shm->sar_num = g_shm->sar_den = 1;
+				g_shm->turn = d ? d->turn : 0;
 				__atomic_store_n(&g_shm->active, d ? 1u : 0u, __ATOMIC_RELEASE);
 				if (d) { vdec_subs(d, sub); vdec_seek(d, at); }
 				have = false;
@@ -645,6 +650,8 @@ static void *vthread(void *arg)
 				preroll = true;
 			}
 			pthread_mutex_lock(&V.mu);
+			/* No picture of it, or the one it has is the one asked for */
+			if (!d || !preroll) V.there = seen;
 			continue;
 		}
 		/* Another text track of the open file: read again from here */
@@ -699,6 +706,7 @@ static void *vthread(void *arg)
 					pthread_mutex_unlock(&V.mu);
 					publish(d, pts);
 					pthread_mutex_lock(&V.mu);
+					V.there = seen;
 					shown_at = mono();
 				}
 				av_frame_unref(d->fr);
@@ -711,6 +719,7 @@ static void *vthread(void *arg)
 				 * error: as good as no decoder */
 				if (!d->decoded) set_trouble(MPF_NO_PICTURE);
 				d->eof = true;
+				V.there = seen;
 				continue;
 			}
 			have = true;
@@ -724,6 +733,7 @@ static void *vthread(void *arg)
 			av_frame_unref(d->fr);
 			pthread_mutex_lock(&V.mu);
 			have = preroll = false;
+			V.there = seen;
 			shown_at = mono();
 			continue;
 		}
@@ -873,6 +883,17 @@ void vid_clock(double heard, bool playing, double speed)
 	 * and the thread already knows when its next picture is due. */
 	if (changed) pthread_cond_signal(&V.cv);
 	pthread_mutex_unlock(&V.mu);
+}
+
+bool vid_ready(void)
+{
+	bool is;
+
+	if (!g_started) return true;
+	pthread_mutex_lock(&V.mu);
+	is = !V.open || !V.show || V.there == V.req;
+	pthread_mutex_unlock(&V.mu);
+	return is;
 }
 
 void vid_show(bool on)

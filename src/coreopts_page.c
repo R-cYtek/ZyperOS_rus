@@ -28,27 +28,39 @@ static void on_option_line(const char *line, void *ctx)
 	codefs_line(ctx, line);
 }
 
+static bool game_rate(const coreopts_ui *ui, const char *key)
+{
+	return !strcmp(ui->tag, "N64") && !strcmp(ui->core, "parallel_n64") &&
+	       !strcmp(key, N64_FRAMERATE) && ui->file[0];
+}
+
+/* Last SETOPT wins. A game can also inherit an older shelf-wide pick. */
+static const char *inherited(const coreopts_ui *ui, const codef *o)
+{
+	const char *pick = o->value[0] && !game_rate(ui, o->key) ? o->value :
+	                   o->deflt[0] ? o->deflt : (o->nvals ? o->vals[0] : "");
+	size_t len = strlen(o->key);
+	int k, n = plat_coreopt_count(ui->tag);
+
+	for (k = 0; k < n; k++) {
+		const char *kv = plat_coreopt(ui->tag, k);
+
+		if (kv && !strncmp(kv, o->key, len) && kv[len] == '=') pick = kv + len + 1;
+	}
+	return pick;
+}
+
 static void load_current(coreopts_ui *ui)
 {
-	int i, k, n;
+	int i;
 
 	for (i = 0; i < ui->defs.n; i++) {
 		codef *o = &ui->defs.opt[i];
-		const char *pick = o->deflt[0] ? o->deflt : (o->nvals ? o->vals[0] : "");
+		const char *pick = inherited(ui, o);
 
-		if (o->value[0]) pick = o->value;
-		/* The last of the option's lines in what the game is sent, as
-		 * Diatom keeps the last SETOPT of a key: every system's go before
-		 * the system's own (coreopt_nth), so the system's pick shows, not
-		 * an every-system default under it. The first one showed mGBA's
-		 * Super Game Boy borders off on a shelf whose pick was on, which
-		 * the core ran with. */
-		n = plat_coreopt_count(ui->tag);
-		for (k = 0; k < n; k++) {
-			const char *kv = plat_coreopt(ui->tag, k);
-			size_t len = strlen(o->key);
-
-			if (kv && !strncmp(kv, o->key, len) && kv[len] == '=') pick = kv + len + 1;
+		if (game_rate(ui, o->key)) {
+			const char *rate = n64_framerate(db_lib(), ui->tag, ui->core, ui->file);
+			if (rate) pick = rate;
 		}
 		/* What the game draws with, where that is not what it was sent */
 		pick = vkstart_shown(ui->tag, ui->file, ZYPEROS_VERSION, o->key, pick);
@@ -146,33 +158,59 @@ static void follow_core(coreopts_ui *ui)
 	free(now);
 }
 
-static void keep(coreopts_ui *ui, int i)
+/* A pick that restores Vulkan can change two stores. Stage the library
+ * change first, so a refused write keeps the game's crash note, and a
+ * refused removal of that note leaves the shelf's choice alone. */
+static bool store_pick(const coreopts_ui *ui, const codef *o, const char *to, bool drop)
 {
-	char key[160];
+	char key[160], value[CODEFS_VAL_MAX];
+	db *lib = db_lib();
+	const bool noted = strcmp(vkstart_shown(ui->tag, ui->file, ZYPEROS_VERSION, o->key, to), to) != 0;
+	bool ok;
+
+	codef_db_key(ui->tag, o->key, key, sizeof key);
+	if (noted && !db_begin(lib)) return false;
+	ok = drop ? db_del(lib, key) && !db_has(lib, key)
+	          : db_set_str(lib, key, to) && db_get_str(lib, key, value, sizeof value, NULL) && !strcmp(value, to);
+	if (!noted) return ok;
+	if (ok && vkstart_picked(ui->tag, ui->file, o->key, to) &&
+	    !vkstart_failed(ui->tag, ui->file, ZYPEROS_VERSION)) {
+		if (db_commit(lib)) return true;
+		/* The library refused the commit after the handheld took its
+		 * change. Put the recovery record back for this version. */
+		vkstart_note(ui->tag, ui->file, ZYPEROS_VERSION);
+		if (!vkstart_failed(ui->tag, ui->file, ZYPEROS_VERSION))
+			fprintf(stderr, "coreopts: could not restore the Vulkan crash note\n");
+	}
+	if (!db_rollback(lib)) fprintf(stderr, "coreopts: could not roll back %s\n", o->key);
+	return false;
+}
+
+static void keep(coreopts_ui *ui, int i, const char *to)
+{
 	codef *o;
 	const char *deflt;
 
 	if (i < 0 || i >= ui->defs.n) return;
 	o = &ui->defs.opt[i];
-	/* Vulkan, for a game whose Vulkan start crashed: tried again from its
-	 * next start on. Not taken, the row says what the game still draws with. */
-	if (!vkstart_picked(ui->tag, ui->file, o->key, ui->cur[i])) {
-		snprintf(ui->cur[i], sizeof ui->cur[i], "%s",
-		         vkstart_shown(ui->tag, ui->file, ZYPEROS_VERSION, o->key, ui->cur[i]));
+	if (game_rate(ui, o->key)) {
+		/* ParallelN64 reads the row only at startup. Do not send a live
+		 * SETOPT: the option in the running core keeps its actual value. */
+		if (!n64_framerate_put(db_lib(), ui->file, to, inherited(ui, o))) {
+			fprintf(stderr, "coreopts: could not keep this game's N64 framerate\n");
+		} else snprintf(ui->cur[i], sizeof ui->cur[i], "%s", to);
+		find_own(ui);
+		return;
+	}
+	/* A pick of the value the game gets with no row drops the key, so
+	 * a later device default can still apply. The core's default counts
+	 * only where ZyperOS gives none. */
+	deflt = o->deflt[0] ? o->deflt : (o->nvals > 0 ? o->vals[0] : "");
+	if (!store_pick(ui, o, to, coreopt_at_default(plat_coreopt_default(ui->tag, o->key), deflt, to))) {
 		fprintf(stderr, "coreopts: %s not kept, the settings could not be written\n", o->key);
 		return;
 	}
-	codef_db_key(ui->tag, o->key, key, sizeof key);
-	/* The core's default (its OPTION line's, else its first value) counts
-	 * only where ZyperOS gives none: a pick of the value the game gets with
-	 * no row drops the key, so a later device default can still apply;
-	 * any other pick is kept, the core's own default too, or ZyperOS's
-	 * (DMG Green for mGBA's Game Boy) would come back at the next start */
-	deflt = o->deflt[0] ? o->deflt : (o->nvals > 0 ? o->vals[0] : "");
-	if (coreopt_at_default(plat_coreopt_default(ui->tag, o->key), deflt, ui->cur[i]))
-		db_del(db_lib(), key);
-	else
-		db_set_str(db_lib(), key, ui->cur[i]);
+	snprintf(ui->cur[i], sizeof ui->cur[i], "%s", to);
 	plat_coreopts_invalidate();
 	plat_resident_line("SETOPT\tkey=%s\tvalue=%s", o->key, ui->cur[i]);
 	ui->sent = true;
@@ -264,6 +302,23 @@ int coreopts_ui_rows(coreopts_ui *ui, menu_row *rows, int max)
 		 * stays the value */
 		rows[n] = (menu_row){ o->desc[0] ? o->desc : o->key,
 		                      o->nvals ? codef_label(o, v) : ui->cur[i], true };
+		if (game_rate(ui, o->key)) {
+			snprintf(ui->rate_label, sizeof ui->rate_label, "%s · %s", T(S_GAMEMENU_THIS_GAME), rows[n].label);
+			rows[n].label = ui->rate_label;
+		}
+		if (o->active[0] && !strcmp(o->key, "ppsspp_backend")) {
+			const int active = codef_value_index(o, o->active);
+
+			/* Keep the cursor, choices and saved value on the next
+			 * start's pick. Only the row describes the running game. */
+			if (active >= 0 && active != v) {
+				snprintf(ui->backend, sizeof ui->backend, "%s (%s %s)",
+				         rows[n].label, T(S_MEDIA_NOW), codef_label(o, active));
+				snprintf(ui->next, sizeof ui->next, T(S_MP4_NEXT), rows[n].value);
+				rows[n].label = ui->backend;
+				rows[n].value = ui->next;
+			}
+		}
 		ui->sound[n] = MENU_SND_RING;
 		ui->row_id[n] = (unsigned char)i;
 		for (k = 0; k < o->nvals && k < CODEFS_VALUES_MAX; k++)
@@ -305,8 +360,7 @@ bool coreopts_ui_key(coreopts_ui *ui, in_button key, int sel)
 		int to = codef_value_step(o, cur < 0 ? 0 : cur, d);
 
 		if (o->nvals <= 0) return true;
-		snprintf(ui->cur[i], sizeof ui->cur[i], "%s", o->vals[to]);
-		keep(ui, i);
+		keep(ui, i, o->vals[to]);
 	}
 	return true;
 }
@@ -318,8 +372,7 @@ bool coreopts_ui_is_reset(const coreopts_ui *ui, int sel)
 
 int coreopts_ui_reset(coreopts_ui *ui)
 {
-	const char *keys[CODEFS_MAX];
-	int i, n, gone;
+	int i, gone = 0;
 
 	if (!ui || ui->empty) return 0;
 	for (i = 0; i < ui->defs.n; i++) {
@@ -328,21 +381,34 @@ int coreopts_ui_reset(coreopts_ui *ui)
 		const char *to = no_row(ui, o);
 		const bool had = coreopts_own(db_lib(), ui->tag, &key, 1) > 0;
 
-		if (!to[0]) continue;
-		/* A Vulkan crash that could not be let go: still OpenGL ES */
-		if (!vkstart_picked(ui->tag, ui->file, o->key, to)) continue;
-		/* Sent where it changes, and where a row of the player's went: the
-		 * core runs what that row said, whatever the page showed */
-		if (had || strcmp(ui->cur[i], to)) {
-			plat_resident_line("SETOPT\tkey=%s\tvalue=%s", o->key, to);
-			fprintf(stderr, "coreopts: %s back to %s\n", o->key, to);
+		if (game_rate(ui, key)) {
+			gone += coreopts_reset(db_lib(), ui->tag, &key, 1);
+			continue;
 		}
+		/* A refused row stays selected and available to reset. Other
+		 * options can still go back to their defaults. */
+		if (!had && (!to[0] || !strcmp(ui->cur[i], to))) continue;
+		if (!store_pick(ui, o, to, true)) {
+			fprintf(stderr, "coreopts: could not reset %s\n", key);
+			continue;
+		}
+		if (had) gone++;
+		if (!to[0]) continue;
+		plat_resident_line("SETOPT\tkey=%s\tvalue=%s", key, to);
+		ui->sent = true;
+		fprintf(stderr, "coreopts: %s back to %s\n", key, to);
 		snprintf(ui->cur[i], sizeof ui->cur[i], "%s", to);
 	}
-	n = opt_keys(ui, keys);
-	gone = coreopts_reset(db_lib(), ui->tag, keys, n);
 	plat_coreopts_invalidate();
-	ui->sent = true;
+	/* A startup-only option has no live SETOPT. Re-read what the store
+	 * actually kept, including on a failed delete. */
+	for (i = 0; i < ui->defs.n; i++) {
+		const codef *o = &ui->defs.opt[i];
+		if (game_rate(ui, o->key)) {
+			const char *rate = n64_framerate(db_lib(), ui->tag, ui->core, ui->file);
+			snprintf(ui->cur[i], sizeof ui->cur[i], "%s", rate ? rate : inherited(ui, o));
+		}
+	}
 	find_own(ui);
 	fprintf(stderr, "coreopts: Reset Core Settings, %d rows of %s forgotten\n", gone, ui->tag);
 	return gone;
@@ -439,7 +505,7 @@ bool coreopts_page(app *a, const system_cfg *s, const char *file, SDL_Texture *b
 
 /* ---- with no game running (DESIGN.md 11.65) ---------------------------- */
 
-int coreopts_shelf_picks(const system_cfg *s, char (*picks)[COREOPTS_KEY], int max)
+static int picks_for(const system_cfg *s, const char *file, char (*picks)[COREOPTS_KEY], int max)
 {
 	char others[8][CFG_STR], alt[CFG_STR];
 	const char *op[8];
@@ -455,7 +521,20 @@ int coreopts_shelf_picks(const system_cfg *s, char (*picks)[COREOPTS_KEY], int m
 			op[k] = others[k];
 			k++;
 		}
-	return coreopts_core_picks(db_lib(), s->tag, s->core, op, k, picks, max);
+	n = coreopts_core_picks(db_lib(), s->tag, s->core, op, k, picks, max);
+	/* The shelf resets every game's settings. A failed start only asks
+	 * about a game-specific pick when that game actually used it. */
+	if (n < max && !strcmp(s->tag, "N64") && !strcmp(s->core, "parallel_n64") &&
+	    (file ? n64_framerate(db_lib(), s->tag, s->core, file) != NULL : n64_framerate_any(db_lib()))) {
+		for (i = 0; i < n; i++) if (!strcmp(picks[i], N64_FRAMERATE)) return n;
+		snprintf(picks[n++], COREOPTS_KEY, "%s", N64_FRAMERATE);
+	}
+	return n;
+}
+
+int coreopts_shelf_picks(const system_cfg *s, char (*picks)[COREOPTS_KEY], int max)
+{
+	return picks_for(s, NULL, picks, max);
 }
 
 /* The picks forgotten, so each option goes back to what the game gets with
@@ -486,18 +565,18 @@ bool coreopts_shelf_reset(app *a, const system_cfg *s)
 	return forget(s, picks, n) > 0;
 }
 
-bool coreopts_start_failed(app *a, const system_cfg *s)
+bool coreopts_start_failed(app *a, const system_cfg *s, const char *file)
 {
 	static char picks[COREOPTS_PICKS][COREOPTS_KEY];
 	char q[512];
-	int n = coreopts_shelf_picks(s, picks, COREOPTS_PICKS);
+	int n = picks_for(s, file, picks, COREOPTS_PICKS);
 
-	if (!coreopts_start_asks(db_lib(), s->tag, s->core, picks, n)) return false;
+	if (!coreopts_start_asks(db_lib(), s->tag, s->core, file, picks, n)) return false;
 	fprintf(stderr, "coreopts: %s ended before its first frame with %d picks of %s: asked\n",
 	        s->core, n, s->tag);
 	cq_text(CQ_COREOPTS_START, q, sizeof q, s->name);
 	if (confirm_ask(a, CQ_COREOPTS_START, q)) forget(s, picks, n);
-	else coreopts_start_kept(db_lib(), s->tag, s->core, picks, n);
+	else coreopts_start_kept(db_lib(), s->tag, s->core, file, picks, n);
 	return true;
 }
 

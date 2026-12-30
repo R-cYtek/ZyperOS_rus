@@ -207,14 +207,14 @@ CFG="$HOME_DIR/config.txt"
 { grep -v '^merge_joysticks ' "$CFG" 2> /dev/null; echo "merge_joysticks 2"; } > "$CFG.tmp" &&
 	mv -f "$CFG.tmp" "$CFG"
 # Splore's downloads: pico8_64 runs `wget` for every list and cart, and the
-# system's wget (busybox's) has no HTTPS, which every cart is. Ours, in bin/
-# beside this script, hands them to curl (PICO-8-wget.sh says how), so it
-# goes first on PICO-8's PATH
+# system's own would leave half a cart in Splore's hands when a download is cut
+# short. Ours, in bin/ beside this script, hands them to curl (PICO-8-wget.sh
+# says how), so it goes first on PICO-8's PATH
 case $0 in */*) HERE=$(cd "${0%/*}" 2> /dev/null && pwd) ;; *) HERE=$(pwd) ;; esac
 if [ -n "$HERE" ] && [ -x "$HERE/bin/wget" ]; then
 	export PATH="$HERE/bin:$PATH"
 else
-	echo "pico8: no bin/wget beside this script; Splore downloads with the system's wget, which has no HTTPS"
+	echo "pico8: no bin/wget beside this script; Splore downloads with the system's wget"
 fi
 # The shelf's Shader and Border (src/p8fx.h): ZyperOS's library beside this
 # script, loaded before the system's SDL in PICO-8's process, draws its

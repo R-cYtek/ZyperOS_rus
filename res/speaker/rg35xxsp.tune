@@ -1,0 +1,36 @@
+# The Anbernic RG35XX SP's speaker, tuned by ear on the handheld by its
+# owner with tools/tune's rig (docs/speaker-tuning.md), 2026-12-24, on
+# ZyperOS 1.1.2 with the line out at 0 dB (rg35xxsp_levels.h). Listened to
+# with a song in MP4, the menu music and games on several systems; not
+# measured with a microphone yet.
+#
+# One small speaker in the lower half of a clamshell: nothing useful under
+# 100 Hz, a boxy middle and a dull top. The low shelf takes away the bass
+# it cannot play, the wide peaks at 277 and 473 Hz give the body back, the
+# narrow cuts at 574, 1019, 2013 and 3754 Hz take the box and the
+# harshness out, and the wide peak at 12.6 kHz opens the top. The trim is
+# the headroom the boosts need; the compressor is the Smart Pro's gentle,
+# wide-knee leveller, kept as it was, and the limiter catches what is left.
+profile 1
+name Anbernic RG35XX SP
+trim -2
+eq on
+band loshelf 64 -18 1.78
+band peak 277 12 0.63
+band peak 473 5 0.8
+band peak 3754 -8.5 2.8
+band peak 2013 -9.5 4.89
+band peak 12646 18 0.56
+band peak 1019 -12.5 3.94
+band peak 574 -9 3.94
+comp on
+threshold -27.5
+ratio 1.596
+knee 24
+attack 0.601
+release 2000
+makeup 5
+detector peak
+mix 1
+limiter on
+ceiling -0.5

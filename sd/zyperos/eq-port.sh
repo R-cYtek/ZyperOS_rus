@@ -122,6 +122,19 @@ pcm.$1 {
 CONF
 }
 
+if [ "${1:-}" = --mix ]; then
+	# The slave goes away with the relay on a save. Read the new
+	# session's socket name from this config on restore, not the
+	# saved process's environment. ALSA's plug converts each line.
+	so=${2:-'/usr/$LIB/alsa-lib/libasound_module_pcm_zymix.so'}
+	cat <<CONF
+pcm_type.zymix { lib "$so" }
+pcm.zyperos_game { type zymix session "${ZYPEROS_MIX_V1:?no audio session}" }
+CONF
+	port_default zyperos_game mix
+	exit 0
+fi
+
 if [ "${1:-}" = --headset ]; then
 	echo "# This port's sound on a headset (ZyperOS's sd/zyperos/eq-port.sh)"
 	port_default "${2:?eq-port.sh --headset: which PCM}"

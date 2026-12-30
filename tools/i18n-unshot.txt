@@ -729,6 +729,9 @@ stats.mins_secs  # a play time under an hour with seconds left (src/stats.c): th
 storage.files.other  # a book folder's count in a media row's caption ("H. G. Wells · 12 files", storage-page-books), where the line is the caption's, never this string alone
 sysmenu.size_tb  # a size from 1000 GB up, drawn inside MENU > System's Storage row (menu-storage-two, "476.3 GB + 1.9 TB free"), where the line is the row's, never this string alone
 
+# Quick Settings: a level's row is its mark and its steps, with no name in it (tile_paint, src/quick_draw.c)
+quick.game_volume  # Volume and Brightness are in the same place, and other screens draw those words
+
 # Quick Settings: no shot draws it yet
 quickradio.transfer
 quickradio.ssh
@@ -750,7 +753,11 @@ tape.press_any  # drawn by Diatom over a game, from the file the launcher draws 
 tape.last_time  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.skips  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.no_mark  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_mark_game  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.mark_set  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.not_linked  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.saved_since  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.retry_failed  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.no_more  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.start  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.let_go  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)

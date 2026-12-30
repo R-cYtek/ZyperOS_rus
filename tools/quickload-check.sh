@@ -262,5 +262,25 @@ for a in 18432 18500; do
 done
 quick; echo zy_quick=0 >> "$T/boot/r36s-boot.txt"; echo "zyperos.slot=b zyperos.trial=1" > "$T/proc/cmdline"; begin; is "off waits for a start that is no trial" "$same"
 
+# The record's own script (zyquick) on a made-up boot partition: the launcher runs its begin with the player's time zone set, and the end of a
+# session runs it with none, which is UTC there. Both have to come to the same list of what the start was made of, or no record is ever written
+Z=$T/zone; mkdir -p "$Z/proc/device-tree/chosen" "$Z/proc/sys/vm" "$Z/run/zyquick/a" "$Z/run/zyquick/overlays" "$Z/sys/class/block/mmcblk0p1" "$Z/sys/firmware" "$Z/tmp" "$Z/bin"
+: > "$Z/proc/device-tree/chosen/zyperos,quick"; echo "root=x zyperos.slot=a zyperos.trial=0" > "$Z/proc/cmdline"; echo 32768 > "$Z/sys/class/block/mmcblk0p1/start"
+for f in boot.scr a/Image a/x.dtb overlays/y.dtbo; do echo "$f" > "$Z/run/zyquick/$f"; done
+for p in mount umount flock usleep sync; do printf '#!/bin/sh\n' > "$Z/bin/$p"; done
+# busybox's ls -l --full-time gives a file's time in the caller's zone
+printf '#!/bin/sh\nfor d; do :; done\nfor f in "$d"/*; do echo "$(date -r "$f" "+%%Y-%%m-%%d %%H:%%M:%%S %%z") ${f##*/}"; done\n' > "$Z/bin/ls"
+printf '#!/bin/sh\necho "$1" >> "%s/said"\n[ "$1" != tree ] || echo tree > "$3"\n' "$Z" > "$Z/bin/write"
+chmod +x "$Z/bin/"*
+# Its folders are the made-up ones: in one pass, as the made-up place may lie under /tmp itself
+sed -E "s#(^|[^A-Za-z0-9_.])/(proc|run|sys|tmp)/#\\1$Z/\\2/#g" "${ZYQUICK:-$(dirname "$Q")/zyquick.sh}" > "$Z/zyquick"
+zone() { : > "$Z/said"; (unset TZ; [ -z "$1" ] || export TZ="$1"; PATH="$Z/bin:$PATH" ZYQ_WRITE="$Z/bin/write" sh "$Z/zyquick" begin) 2> /dev/null; (export TZ=UTC0; PATH="$Z/bin:$PATH" ZYQ_WRITE="$Z/bin/write" sh "$Z/zyquick") 2> /dev/null; }
+for z in "" America/Sao_Paulo Asia/Tokyo Asia/Kolkata; do
+	zone "$z"; is "the session's end writes the record, the launcher's zone ${z:-not set}" '[ "$(tr "\n" " " < "$Z/said")" = "tree record " ]'
+done
+( export TZ=UTC0; PATH="$Z/bin:$PATH" ZYQ_WRITE="$Z/bin/write" sh "$Z/zyquick" begin ) 2> /dev/null; echo other >> "$Z/run/zyquick/a/x.dtb"; : > "$Z/said"
+( export TZ=UTC0; PATH="$Z/bin:$PATH" ZYQ_WRITE="$Z/bin/write" sh "$Z/zyquick" ) 2> /dev/null
+is "and none after a change to the device tree" '[ "$(cat "$Z/said")" = clear ]'
+
 [ $fails -eq 0 ] || { echo "quickload: $fails failed"; exit 1; }
 echo "quickload: all fine, $rows rows"

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* See spawnread.h. */
 #include "spawnread.h"
+#include "spawn.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -57,6 +58,7 @@ bool spawn_read_begin(spawn_read *r, char *const argv[], int timeout_s)
 		dup2(fd[1], 1);
 		dup2(fd[1], 2);
 		for (i = 3; i < maxfd; i++) close(i);
+		spawn_unblock();
 		execv(argv[0], argv);
 		_exit(127);
 	}

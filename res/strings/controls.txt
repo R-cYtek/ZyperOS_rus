@@ -263,7 +263,7 @@ ko = 홈 화면·보기
 ru = Главный экран или вид
 
 [controls.favorite]
-note = The Favorite row of a game's details (X): A marks the game a favorite.
+note = The Favorite row of a game's details (X): A on it, or Y on the page, marks the game a favorite. Also the word by Y at the page's foot, and by X, Y in MENU > Controls.
 en = Favorite
 zh-Hans = 收藏
 es = Favorito

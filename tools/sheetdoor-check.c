@@ -97,6 +97,9 @@ bool sysrec_can(void) { return screen_can; }
 void sysrec_held(void) { held++; }
 bool record_runs(void) { return own_runs || screen_runs; }
 bool record_games_can(void) { return own_can; }
+bool sysrec_runs(void) { return screen_runs; }
+long sysrec_ms(void) { return 4000; }
+long plat_resident_rec_ms(void) { return own_runs ? 9000 : -1; }
 void record_say_failed(void) { failed++; }
 bool plat_resident_begins(void) { return !old; }
 
@@ -453,6 +456,12 @@ int main(void)
 	ck(go(S_AGAIN, NULL, NULL) == SELECT_BACK && opens == 1 && inside_stay && !mp4s, "SELECT on a page of it opens no second one");
 
 	/* A recording */
+	long ms = 0;
+
+	ck(!record_now(&ms) && ms == -1, "none runs on the home: no time to show");
+	screen_runs = true;
+	ck(record_now(&ms) && ms == 4000, "the whole screen's runs: its own time");
+	screen_runs = false;
 	screen_can = true;
 	ck(record_can_here() && go(S_REC, NULL, NULL) == SELECT_BACK && said && held == 1 && !sent[0],
 	   "on a screen: the whole screen's, at once, the menu stays");
@@ -467,6 +476,7 @@ int main(void)
 	   "over a game: Diatom's to begin, and the game goes on");
 	ck(go(S_CLOSE, &over, &mine) == SELECT_BACK, "said once: the next sheet leaves the menu open");
 	own_runs = true;
+	ck(record_now(&ms) && ms == 9000, "the game's own runs: the time Diatom says");
 	ck(go(S_REC, &over, &mine) == SELECT_BACK && !said && !sent[0], "the game's own runs: no second");
 	own_runs = own_can = false;
 	screen_can = true;
@@ -480,7 +490,14 @@ int main(void)
 	   "a Diatom from before begin=1: not asked, and that is said");
 	old = false;
 	g_port_menu = true;
-	ck(!record_can_here() && !record_begin(), "over a port: not from here");
+	held = 0;
+	sent[0] = '\0';
+	ck(!record_port_asked(), "nothing was asked of portkeys yet");
+	ck(record_can_here() && record_begin() && !held && !sent[0] && record_port_asked(),
+	   "over a port: portkeys begins it as the port goes on, not the launcher nor Diatom");
+	ck(record_waits() && !record_waits(), "the menu ends for it once");
+	screen_can = false;
+	ck(!record_can_here() && !record_begin(), "a card without the recorder: not over a port either");
 
 	printf("sheetdoor: %d checks, %d failed\n", checks, fails);
 	return fails != 0;

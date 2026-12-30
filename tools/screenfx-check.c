@@ -162,6 +162,22 @@ int main(void)
 	unsigned char *m;
 	size_t i, j;
 
+	/* A fully lit cell away from the grid. Verify both ends of the
+	 * reflective palette and the return of source color at half strength. */
+	{
+		const v2 scale = { 3.0f, 3.0f };
+		v3 c;
+
+		memset(scene, 0, sizeof scene);
+		c = shade(F_GB_DMG, 0, 0, scale, 1.0f);
+		ok("DMG ink", fabsf(c.r - 0.075f) < 1e-5f && fabsf(c.g - 0.155f) < 1e-5f && fabsf(c.b - 0.105f) < 1e-5f);
+		memset(scene, 255, sizeof scene);
+		c = shade(F_GB_DMG, 0, 0, scale, 1.0f);
+		ok("DMG backing", fabsf(c.r - 0.76f) < 1e-5f && fabsf(c.g - 0.81f) < 1e-5f && fabsf(c.b - 0.48f) < 1e-5f);
+		c = shade(F_GB_DMG, 0, 0, scale, 0.5f);
+		ok("DMG at half strength", fabsf(c.r - 0.88f) < 1e-5f && fabsf(c.g - 0.905f) < 1e-5f && fabsf(c.b - 0.74f) < 1e-5f);
+	}
+
 	/* A white scene: shade() reads `scene` */
 	memset(scene, 255, sizeof scene);
 

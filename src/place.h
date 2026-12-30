@@ -11,14 +11,23 @@
 #include <stddef.h>
 
 void remember_place(app *a);
-void restore_place(app *a);
+/* The shelf a start stands on, for every way a start has: where the player
+ * left it (`.last`), else the one the setting startup_system names, else the
+ * first. `first`: the tutorial is still to come, so with no place left the
+ * card is new, and its home starts on the SNES when that is on it. */
+void restore_place(app *a, bool first);
+/* ...and the place of a new card, kept as its tutorial ends, before that is
+ * said to be over: a power cut from there on is no first start again, and
+ * would have no place to go back to. One kept already stays. */
+void keep_first_place(app *a);
 /* The start's place again once the second card's games are on the shelves
  * (src/card2_shelf.c), when its shelf was not on the home at the start (a
  * system the second card alone has games for) and the player is still on
  * the home where the start put them. True when the cursor moved there. */
 bool place_restore_pending(app *a);
 /* The game being played, written as it starts and cleared as it ends */
-void playing_set(app *a);
+bool playing_set(app *a);              /* false: the card has none of it */
+const char *playing_record(void);     /* the record's own path */
 void playing_clear(void);
 /* ...after the home's first frame, for a start: the card's answer to the
  * removal then does not hold the home (src/startwrites.h). A record written
@@ -38,6 +47,11 @@ void playing_clear_later(void);
  * continues the game too, when its state was written. */
 void playing_mark_asked(void);
 void playing_mark_clean(void);
+/* The record's game is over: whether its emulator said so (`told`), or was
+ * ended or died without a word. Without one, _clean does not say that the way
+ * out is done, and the next start asks the state whether it is this
+ * power-off's: the home for a game that stood still. */
+void playing_ended(bool told);
 /* Back into the game a power-off left, when it has a state to resume. On a
  * handheld with a second card slot, a game on no shelf at the start keeps
  * its record: the second card's games join seconds later */

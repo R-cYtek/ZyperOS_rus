@@ -93,6 +93,7 @@ static const char *const ENV_NAME[ZYAPP_ENV_KEYS] = {
 	[ZYAPP_ENV_FACTS] = "ZY_FACTS", [ZYAPP_ENV_THEME] = "ZY_THEME", [ZYAPP_ENV_TONE] = "ZY_TONE",
 	[ZYAPP_ENV_ACCENT] = "ZY_ACCENT", [ZYAPP_ENV_LANG] = "ZY_LANG", [ZYAPP_ENV_SOUNDS] = "ZY_SOUNDS",
 	[ZYAPP_ENV_SOUND_LEVEL] = "ZY_SOUND_LEVEL", [ZYAPP_ENV_CLOCK] = "ZY_CLOCK",
+	[ZYAPP_ENV_ZONE] = "TZ",
 	[ZYAPP_ENV_RUMBLE_LEVEL] = "ZY_RUMBLE_LEVEL", [ZYAPP_ENV_BATTERY_ICON] = "ZY_BATTERY_ICON",
 };
 
@@ -125,6 +126,24 @@ static bool name_ok(const char *v, size_t n, size_t most)
 	for (i = 0; i < n; i++)
 		if (!lower(v[i]) && !upper(v[i]) && !digit(v[i]) && v[i] != '-') return false;
 	return true;
+}
+
+/* A zone's name (src/clock.h's clock_zone_name_ok): never a path out of the
+ * zone files, nor one of TZ's other forms (":file", "<-03>3") */
+static bool zone_ok(const char *v, size_t n)
+{
+	bool   start = true;
+	size_t i;
+
+	if (n < 1 || n > 63) return false;
+	for (i = 0; i < n; i++) {
+		const bool letter = lower(v[i]) || upper(v[i]);
+
+		if (start ? !letter : !letter && !digit(v[i]) && v[i] != '_' && v[i] != '+' && v[i] != '-' && v[i] != '/')
+			return false;
+		start = v[i] == '/';
+	}
+	return !start;
 }
 
 /* 0 to 100, digits alone, no 0 before another digit */
@@ -178,6 +197,8 @@ static bool env_value_ok(int key, const char *v, size_t n)
 	case ZYAPP_ENV_SOUND_LEVEL:
 	case ZYAPP_ENV_RUMBLE_LEVEL:
 		return percent_ok(v, n);
+	case ZYAPP_ENV_ZONE:
+		return zone_ok(v, n);
 	case ZYAPP_ENV_CLOCK:
 		return n == 2 && (!memcmp(v, "12", 2) || !memcmp(v, "24", 2));
 	}

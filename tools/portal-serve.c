@@ -35,7 +35,9 @@
  * Report a Bug's logs on the card (hare_set_report) as the launcher answers
  * for them: CARD/ZyperOS/logs/zyperos-logs.tar.gz, its link in
  * CARD/.userdata/pixel2/report-logs.txt, the Board at that address; the
- * page's "sent" removes both. It prints the PIN and the port on one line, then
+ * page's "sent" removes both; and the pack the page downloads or sends is the
+ * launcher's own (src/logpack.c), of the logs in CARD/.userdata/pixel2/logs
+ * at that moment with the saved one in it. It prints the PIN and the port on one line, then
  * serves until stdin closes, or a line on it says to stop as the handheld's
  * question does:
  * "after" (once the files on their way are in) or "now"; "usb" and "wifi"
@@ -82,6 +84,7 @@
 #include "../src/meshseal.h"
 #include "../src/i18n.h"
 #include "../src/library.h"
+#include "../src/logpack.h"
 #include "../src/look.h"
 #include "../src/reportcard.h"
 #include "../src/xfer.h"
@@ -320,8 +323,10 @@ static void cut_all(void)
 }
 
 /* Report a Bug's logs on the card, as src/xfer_screen.c's xs_report_info
- * answers (report=BOARD) */
+ * answers (report=BOARD), and its pack and what "sent" does there. The same
+ * through the launcher itself is tools/report-walk-check.py's */
 static char g_report_card[1024], g_report_board[160];
+static bool g_report_in;    /* the saved pack is in the last one made */
 
 static void report_paths(char *pack, size_t pn, char *link, size_t ln)
 {
@@ -331,12 +336,12 @@ static void report_paths(char *pack, size_t pn, char *link, size_t ln)
 
 static bool report_info(hare_report *o)
 {
-	char side[1100];
+	char pack[1100], side[1100];
 	struct stat st;
 	FILE *f;
 
-	report_paths(o->path, sizeof o->path, side, sizeof side);
-	if (stat(o->path, &st) != 0 || st.st_size <= 0) return false;
+	report_paths(pack, sizeof pack, side, sizeof side);
+	if (stat(pack, &st) != 0 || st.st_size <= 0) return false;
 	o->bytes = (long)st.st_size;
 	o->when = (long long)st.st_mtime;
 	snprintf(o->board, sizeof o->board, "%s", g_report_board);
@@ -347,10 +352,36 @@ static bool report_info(hare_report *o)
 	return true;
 }
 
+static bool report_pack(char *path, size_t pn, char *name, size_t nn)
+{
+	char logs[1100], pack[1100], side[1100], folder[64], err[128];
+	logpack_saved saved = { .in = false };
+	time_t t = time(NULL);
+	struct tm tm;
+	bool there;
+
+	report_paths(pack, sizeof pack, side, sizeof side);
+	there = access(pack, F_OK) == 0;
+	localtime_r(&t, &tm);
+	strftime(folder, sizeof folder, "zyperos-logs-%Y-%m-%d-%H%M", &tm);
+	snprintf(logs, sizeof logs, "%s/.userdata/pixel2/logs", g_report_card);
+	snprintf(saved.path, sizeof saved.path, "%s", pack);
+	snprintf(path, pn, "/tmp/%s-%ld.tar.gz", folder, (long)getpid());
+	if (!logpack_build(logs, NULL, NULL, NULL, there ? &saved : NULL, "ZyperOS\n", NULL, NULL, 0, folder, path,
+	                   err, sizeof err)) {
+		fprintf(stderr, "portal-serve: %s\n", err);
+		return false;
+	}
+	g_report_in = saved.in;
+	snprintf(name, nn, "%s%s.tar.gz", folder, there && !saved.in ? "-without-saved" : "");
+	return true;
+}
+
 static void report_sent(void)
 {
 	char pack[1100], side[1100];
 
+	if (!g_report_in) return;
 	report_paths(pack, sizeof pack, side, sizeof side);
 	unlink(pack);
 	unlink(side);
@@ -447,6 +478,7 @@ int main(int argc, char **argv)
 			snprintf(g_report_card, sizeof g_report_card, "%s", argv[1]);
 			snprintf(g_report_board, sizeof g_report_board, "%s", argv[i] + 7);
 			hare_set_report(report_info, report_sent);
+			hare_set_logs(report_pack);
 		} else if (!strncmp(argv[i], "card2=", 6)) {
 			hare_set_card2(argv[i] + 6, g_nsys ? card2_system : NULL);
 		} else if (!strncmp(argv[i], "lang=", 5)) {

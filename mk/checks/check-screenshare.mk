@@ -34,4 +34,11 @@ CHECKS += check-screenshare
 #| film, starts the hour again; a time when nobody read the buttons is not counted; and only a
 #| program that is the share's own is ever told to end. And a share to a TV beside one to browsers
 #| (`tools/sharebeside-check.c`): no TV answers, a TV refuses, goes away, freezes or is taken over, zycast
-#| crashes or hangs, the player stops it, and the browsers' share keeps its code, PIN, viewer and sender
+#| crashes or hangs, the player stops it, and the browsers' share keeps its code, PIN, viewer and sender.
+#| And its address (`src/sharefront.c`, on the loopback): zyperos.local and port 80 leading to the page by the
+#| number and zystream's port; port 80 free at the moment File Transfer or Player 2 asks for it and
+#| the share's again after them, a name that another part has never stopped by the share, and one the share
+#| started gone with it; the QR code the same through all of it; and a TV's answer that came to the name's
+#| socket listed by the search. And the hotspot that the browsers' screens share (`tools/sharehot-check.c`):
+#| who has it, whose DNS it answers with, its end with the last of them, and a browser's way over it
+#| (`src/webway.c`), up, stopped, never up and refused

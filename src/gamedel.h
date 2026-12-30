@@ -14,8 +14,8 @@
  * "Tetris (World).gb") is never in reach. The one listing is the game's own
  * folder, for a game that IS a folder (a multi-disc set, a ScummVM game),
  * which the shelf shows as one game and File Transfer already deletes whole.
- * The one other is for the installer's backups of a save or a state (below,
- * gd_backups): a name matched whole, the file's own name and an ending.
+ * Backups beside saves, states and their pictures stay. A .bak name cannot
+ * tell who made it, and Restore can leave the previous save there.
  *
  * A FILE ANOTHER GAME SHARES STAYS. Saves are flat in Saves/ and named after
  * the ROM's stem alone, so "Tetris (World).gb" and "Tetris (World).gbc" on
@@ -62,10 +62,8 @@ typedef struct {
 	 * (GD_SYNC_*, gr_synced in src/gamern.h): those stay under the old name
 	 * too, and the new one gets copies */
 	unsigned keep_saves;
-	/* The installer's backups of its saves and states too (gd_backups): one
-	 * look into Saves/, the console's folder of it and its states folder.
-	 * Delete Game and Rename ask for them. Storage's walk of every game leaves
-	 * them out, as it would read Saves/ once a game. */
+	/* Rename only: carry backups to the new name (gd_backups).
+	 * Delete Game never puts them in its plan. */
 	bool backups;
 } gd_card;
 
@@ -106,8 +104,7 @@ typedef enum {
 	GD_OK,
 	GD_BIOS,        /* a BIOS set other games need: neogeo.zip, pgm.zip */
 	GD_OUTSIDE,     /* a path would leave the game's folders */
-	GD_TOO_MANY,    /* more paths than a plan holds; a path too long; a
-	                 * folder of its backups that can't be read */
+	GD_TOO_MANY,    /* more paths than a plan holds; a path too long */
 	GD_RUNTIME,     /* PortMaster itself, which every port runs on: its plan
 	                 * is made, for its size, but it is never run */
 	GD_PORT_UNKNOWN /* a port nothing names its folder for (src/portinfo.h):
@@ -136,8 +133,8 @@ bool gd_is_bios(const char *file);
  * asks it of each game, to know whose old states are whose (src/storage.h). */
 const char *gd_state_base(const char *file, const char *name, bool hooked);
 
-/* The installer's backups of a save or a state: what a change there took
- * the place of, kept beside it as <file>.bak, then .bak2, .bak3...
+/* For Rename: names in the format the installer uses for backups of a
+ * save or a state, kept beside it as <file>.bak, then .bak2, .bak3...
  * (installer/src-tauri/src/cardsaves.rs, migcopy.rs), which the handheld
  * never reads. A restore there swaps a file with one of them, so the
  * endings need not run unbroken: the folder is read. Each entry of `dir`

@@ -62,6 +62,10 @@ bool hotspot_start(void);
  * other mode after a stop works. hotspot_poll stays bounded in both modes and
  * is safe to call from a game's tick (on_game_tick). */
 bool hotspot_start_dns(bool own_dns);
+/* Move DNS between the launcher and p2d without restarting the radio. */
+void hotspot_dns(bool own);
+/* True if the hotspot took this request for when it gives back the radio. */
+bool hotspot_restore_wifi(bool on);
 /* A game's hotspot under a name and password of the caller's: the Game
  * Boy's Link Cable (src/link.h), whose joiner makes the same password from
  * the name and so needs no code. As hotspot_start_dns(false) in all else:

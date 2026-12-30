@@ -6,8 +6,11 @@
  *
  * A PSP save is a folder of files, <card>/Saves/PSP/SAVEDATA/<save>/, and
  * PPSSPP writes them in place, one after another: one save, whole once all
- * of them are written (src/saveone.h's saveone_whole). After a game that did
- * not end as usual, one that is not (SAVEONE_PART) is held as a whole, all its
+ * of them are written (src/saveone.h's saveone_whole). The core of 1.1.3 has
+ * a copy of all of them on the card first, and one that a cut stopped is made
+ * whole from it (src/wholesave.h). After a game that did
+ * not end as usual, one that is still not whole (SAVEONE_PART, an earlier
+ * version's core) is held as a whole, all its
  * files by one line, "SAVEDATA/<save>/" to synchold_line, until
  *
  *   the game writes it again, and ends: it goes as any save, or

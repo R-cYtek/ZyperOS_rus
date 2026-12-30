@@ -161,8 +161,6 @@ def main():
         demo, media = Path(tmp) / "demo", Path(tmp) / "media"
         R.demo_card(demo, None, {"artwork": {}})
         R.media_card(media)
-        # The media card keeps the original default, Music Only.
-        R.set_settings(demo, {"mixgames": "1", "gamelevel": "7", "mp4level": "3"}, True)
         # And MENU > LED Lights' page as the Smart Pro has it, its lights RGB
         # and in zones: the page's every row (the host has no lights)
         lights = [r for r in report(binary, demo, "PS1", R.FOCUS + ".chd", tmp, device="smartpro")
@@ -176,19 +174,8 @@ def main():
                     if r[1] == "Slow Down At"]
         if not throttle:
             fails.append("menu: the Pixel 2's MENU has no Slow Down At row")
-        mixed = report(binary, demo, "PS1", R.FOCUS + ".chd", tmp)
-        music = report(binary, media, "MP4", "", tmp)
-        R.set_settings(demo, {"mixgames": "2"}, True)
-        off = report(binary, demo, "PS1", R.FOCUS + ".chd", tmp)
-        R.set_settings(demo, {"mixgames": "1"}, True)
-        for rows, expected in ((mixed, [("Music in Games", "Mix"), ("Game Volume", "70%"), ("Music Volume", "30%")]),
-                               (off, [("Music in Games", "Off"), ("Game Volume", "70%")]),
-                               (music, [("Music in Games", "Music Only"), ("Music Volume", "100%")])):
-            controls = [(page[1], page[2]) for page in rows if page[0] == "menu" and
-                        page[1] in ("Music in Games", "Game Volume", "Music Volume")]
-            if controls != expected:
-                fails.append("menu: expected %s, got %s" % (expected, controls))
-        reports = mixed + music + off + lights + throttle
+        reports = (report(binary, demo, "PS1", R.FOCUS + ".chd", tmp) + report(binary, media, "MP4", "", tmp)
+                   + lights + throttle)
         capitals("en", reports, fails)
         for lang in LANGS:
             capitals(lang, report(binary, demo, "PS1", R.FOCUS + ".chd", tmp, lang)

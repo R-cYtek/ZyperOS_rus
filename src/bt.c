@@ -652,6 +652,7 @@ bool bt_scan(int secs)
 			                 timeout, (char *)"scan", (char *)"on", NULL };
 			int null = open("/dev/null", O_RDWR);
 			if (null >= 0) { dup2(null, 0); dup2(null, 1); dup2(null, 2); }
+			spawn_unblock();
 			execv(argv[0], argv);
 			_exit(127);
 		}
@@ -1003,6 +1004,7 @@ bool bt_loop_start(const char *zyperos_dir)
 
 			setsid();
 			if (null >= 0) { dup2(null, 0); dup2(null, 1); dup2(null, 2); }
+			spawn_unblock();
 			execv(argv[0], argv);
 			_exit(127);
 		}

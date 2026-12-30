@@ -46,7 +46,7 @@ if has_helper ports; then
 	chmod +x "$P/openbor/OpenBOR.sh"
 	# Your PICO-8's script, which the PICO-8 shelf's first core names
 	# (config/systems.cfg), and the wget its Splore downloads with: curl,
-	# with HTTPS, which the system's busybox wget lacks
+	# as the launcher downloads
 	mkdir -p "$P/pico8/bin"
 	cp "$ROOT/sd/zyperos/PICO-8.sh" "$P/pico8/"
 	cp "$ROOT/sd/zyperos/PICO-8-wget.sh" "$P/pico8/bin/wget"

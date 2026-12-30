@@ -71,7 +71,7 @@
  * With PRESENT_TOP_DOWN where the port defines it. On each target: a frame
  * at Nearest to the pixel, at every other filter its bright corner where it
  * belongs, under 100% too, a DS frame's two screens, a GPU core's frame both
- * ways up, the Border, a notice, the level bar, On-Screen Stats, the
+ * ways up and at a new size in the middle of its game, the Border, a notice, the level bar, On-Screen Stats, the
  * low-battery disc, and a capture of a pixel frame and of a GPU frame. */
 #include <SDL.h>
 
@@ -649,21 +649,50 @@ static bool capture(const char *what, const char *path, int w, int h,
 	return true;
 }
 
-/* A GPU core's frame: drawn on its own context into the port's framebuffer
- * (diatom_port_gpu_target) as a core draws, GL's way up (its first row at
- * the top of what it draws, y = h - 1) unless top_down, then presented */
-static void gpu_frame(bool top_down, diatom_rect dst, diatom_filter filter)
+/* The area made w x h, as a core asks for it with its own things bound,
+ * which it finds bound after */
+static void gpu_resize(int w, int h)
 {
-	const int w = PW, h = PH;
+	GLint tex = 0, rb = 0, fb = 0;
+	GLuint own_tex, own_rb, own_fb;
+
+	glGenTextures(1, &own_tex);
+	glGenRenderbuffers(1, &own_rb);
+	glGenFramebuffers(1, &own_fb);
+	glBindTexture(GL_TEXTURE_2D, own_tex);
+	glBindRenderbuffer(GL_RENDERBUFFER, own_rb);
+	glBindFramebuffer(GL_FRAMEBUFFER, own_fb);
+	ck(diatom_port_gpu_resize(w, h), "no area of %dx%d for a GPU core in its game", w, h);
+	glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
+	glGetIntegerv(GL_RENDERBUFFER_BINDING, &rb);
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fb);
+	ck((GLuint)tex == own_tex && (GLuint)rb == own_rb && (GLuint)fb == own_fb,
+	   "a new area leaves something else bound than the core had");
+	glDeleteFramebuffers(1, &own_fb);
+	glDeleteRenderbuffers(1, &own_rb);
+	glDeleteTextures(1, &own_tex);
+}
+
+/* A GPU core's frame, w x h: drawn on its own context into the port's
+ * framebuffer (diatom_port_gpu_target) as a core draws, GL's way up (its
+ * first row at the top of what it draws, y = h - 1) unless top_down, then
+ * presented. `resized`: the core says its new size first, inside its frame,
+ * with the framebuffer's name from before. */
+static void gpu_frame(int w, int h, bool resized, bool top_down, diatom_rect dst, diatom_filter filter)
+{
+	const GLuint fb = (GLuint)diatom_port_gpu_target();
 	int before = g_shown;
 	/* The picture's row r at the core's y */
 #define CORE_Y(r, n) (top_down ? (r) : h - (r) - (n))
 
-	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)diatom_port_gpu_target());
+	if (resized) gpu_resize(w, h);
+	glBindFramebuffer(GL_FRAMEBUFFER, fb);
+	ck(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+	   "the core's framebuffer is not complete at %dx%d", w, h);
 	glViewport(0, 0, w, h);
 	glDisable(GL_SCISSOR_TEST);
 	glClearColor(0, 0, 0, 1);
-	glClear(GL_COLOR_BUFFER_BIT);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glEnable(GL_SCISSOR_TEST);
 	glClearColor(1, 1, 1, 1);
 	glScissor(0, CORE_Y(0, h / 2), w / 2, h / 2);
@@ -733,6 +762,8 @@ int main(int argc, char **argv)
 		{ DIATOM_FILTER_LCD, "LCD Grid", 100 },
 		{ DIATOM_FILTER_LCD, "LCD Grid at 30%", 30 },
 		{ DIATOM_FILTER_LCD_UNLIT, "LCD No Backlight", 100 },
+		{ DIATOM_FILTER_GB_DMG, "Game Boy DMG", 100 },
+		{ DIATOM_FILTER_GB_DMG, "Game Boy DMG at 50%", 50 },
 	};
 	const char *dir = argc > 1 ? argv[1] : "/tmp";
 	char path[512];
@@ -919,23 +950,59 @@ int main(int argc, char **argv)
 	if (!diatom_port_gpu_begin(&spec)) {
 		ck(false, "no GPU frames (diatom_port_gpu_begin)");
 	} else {
-		gpu_frame(false, whole(), DIATOM_FILTER_NEAREST);
+		gpu_frame(PW, PH, false, false, whole(), DIATOM_FILTER_NEAREST);
 		fill(pic, PW, PH);
 		nearest_is("a GPU core's frame", whole(), PW, PH, pic);
 		snprintf(path, sizeof path, "%s/upright-" PORT_NAME "-capture-gpu.bmp", dir);
 		capture("a capture of a GPU core's frame", path, PW, PH, pic);
-		gpu_frame(false, whole(), DIATOM_FILTER_CRT);
+		gpu_frame(PW, PH, false, false, whole(), DIATOM_FILTER_CRT);
 		bright_corner("a GPU core's frame at CRT");
 		diatom_port_gpu_end();
 
 		spec.top_down = true;
 		if (diatom_port_gpu_begin(&spec)) {
-			gpu_frame(true, whole(), DIATOM_FILTER_NEAREST);
+			gpu_frame(PW, PH, false, true, whole(), DIATOM_FILTER_NEAREST);
 			nearest_is("a GPU core's frame drawn top down", whole(), PW, PH, pic);
 			diatom_port_gpu_end();
 		} else {
 			ck(false, "no GPU frames top down (diatom_port_gpu_begin)");
 		}
+	}
+
+	/* A GPU core whose pictures grow and shrink in the middle of its game, as
+	 * a PSP's when Rendering Resolution moves: said inside its frame, and
+	 * between two. Whole from that frame on, through every slot, and the
+	 * frame on the panel meanwhile stays as it was. */
+	spec = (diatom_gpu_spec){ 2, PW, PH, true, true, false, false };
+	if (!diatom_port_gpu_begin(&spec)) {
+		ck(false, "no GPU frames with depth and stencil (diatom_port_gpu_begin)");
+	} else {
+		static const struct { int by; bool inside; const char *what; } turns[] = {
+			{ 1, false, "a GPU core's frame at its first size" },
+			{ 2, true,  "a GPU core's frame, twice as large from that frame on" },
+			{ 1, true,  "a GPU core's frame, small again from that frame on" },
+			{ 2, false, "a GPU core's frame, twice as large since the last one" },
+			{ 1, false, "a GPU core's frame, small again since the last one" },
+		};
+		int was = 1, n;
+
+		snprintf(path, sizeof path, "%s/upright-" PORT_NAME "-capture-gpu-size.bmp", dir);
+		for (i = 0; i < sizeof turns / sizeof turns[0]; i++) {
+			const int by = turns[i].by;
+
+			if (by != was && !turns[i].inside) {
+				gpu_resize(PW * by, PH * by);
+				capture("a capture of the last frame before the new size", path, PW * was, PH * was, pic);
+			}
+			for (n = 0; n < 2 * MAILBOX_FRAMES; n++) {
+				gpu_frame(PW * by, PH * by, n == 0 && by != was && turns[i].inside, false,
+				          whole(), DIATOM_FILTER_NEAREST);
+				if (!nearest_is(turns[i].what, whole(), PW * by, PH * by, pic)) break;
+			}
+			capture(turns[i].what, path, PW * by, PH * by, pic);
+			was = by;
+		}
+		diatom_port_gpu_end();
 	}
 
 	pthread_mutex_lock(&g_mx);

@@ -561,9 +561,9 @@ static inline void eq_run(eq_state *e, int16_t *buf, int frames)
  * so a reader that sees it change, or odd, reads again. All bands 0 is
  * flat. $ZYPEROS_EQ_FILE stands for the path on a computer.
  *
- * `gain` is the volume boost's, dB (eq_gain): the launcher writes it with
- * every change and portkeys while a port runs, the launcher being gone
- * then. A file from before the boost has 0 there, its padding.
+ * `gain` is the volume boost, dB (eq_gain). It is an independent atomic
+ * byte: portkeys changes it while MP4's follower can be writing the bands.
+ * Only the band writer touches `seq`. Older files have zero in this byte.
  *
  * `cut` is your PICO-8's quiet while MP4 plays (DESIGN.md 11.55), as a
  * Diatom game's QUIET: 1, and the port's plugin plays silence, faded over
@@ -700,7 +700,7 @@ static inline int eq_share_read(const volatile eq_share *s, int8_t db[EQ_BANDS],
 	a = __atomic_load_n(&s->seq, __ATOMIC_ACQUIRE);
 	if (a & 1) return 0;
 	for (b = 0; b < EQ_BANDS; b++) got[b] = s->db[b];
-	g = s->gain;
+	g = __atomic_load_n(&s->gain, __ATOMIC_ACQUIRE);
 	__atomic_thread_fence(__ATOMIC_ACQUIRE);
 	z = __atomic_load_n(&s->seq, __ATOMIC_RELAXED);
 	if (z != a) return 0;
@@ -709,19 +709,22 @@ static inline int eq_share_read(const volatile eq_share *s, int8_t db[EQ_BANDS],
 	return 1;
 }
 
-/* Written in place as a reader expects (seq odd, the change, seq even):
- * the bands from `db` when not NULL, the gain when `gain` is 0 or more.
- * For a mapped file of one writer at a time. */
+/* Only a complete set of bands needs the sequence counter. A new band
+ * writer can finish an interrupted update by replacing all five bytes.
+ * A gain-only write never opens or closes another writer's update. */
 static inline void eq_share_put(volatile eq_share *s, const int8_t *db, int gain)
 {
-	int b;
+	uint32_t seq = 0;
 
-	__atomic_store_n(&s->seq, s->seq + 1, __ATOMIC_RELAXED);
-	__atomic_thread_fence(__ATOMIC_RELEASE);
-	if (db)
-		for (b = 0; b < EQ_BANDS; b++) s->db[b] = db[b];
-	if (gain >= 0) s->gain = (int8_t)(gain > EQ_GAIN_MAX ? EQ_GAIN_MAX : gain);
-	__atomic_store_n(&s->seq, s->seq + 1, __ATOMIC_RELEASE);
+	if (db) {
+		seq = __atomic_load_n(&s->seq, __ATOMIC_RELAXED) & ~1u;
+		__atomic_store_n(&s->seq, seq + 1, __ATOMIC_RELAXED);
+		__atomic_thread_fence(__ATOMIC_RELEASE);
+		for (int b = 0; b < EQ_BANDS; b++) s->db[b] = db[b];
+	}
+	if (gain >= 0)
+		__atomic_store_n(&s->gain, (int8_t)(gain > EQ_GAIN_MAX ? EQ_GAIN_MAX : gain), __ATOMIC_RELEASE);
+	if (db) __atomic_store_n(&s->seq, seq + 2, __ATOMIC_RELEASE);
 }
 
 /* A pop written for the port's plugin: `frames` of `pcm` times `scale`,

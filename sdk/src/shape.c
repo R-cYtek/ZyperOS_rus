@@ -532,6 +532,17 @@ void zy_lift(zy_app *app, int x, int y, int w, int h, int radius, int kind)
 	}
 }
 
+/* ---- The mark of a list that goes on ---- */
+
+void zy__more(zy_app *app, int cx, int top, bool up)
+{
+	const float x = zy__pxf(app, (float)cx), w = zy__pxf(app, ZY_MORE_W) / 2;
+	const float y0 = zy__pxf(app, (float)top), y1 = zy__pxf(app, (float)(top + ZY_MORE_H));
+	const float at[] = { x - w, up ? y1 : y0, x + w, up ? y1 : y0, x, up ? y0 : y1 };
+
+	zy__poly(app, at, 3, app->look.theme.text_dim);
+}
+
 /* ---- What an app calls ---- */
 
 void zy_fill_round(zy_app *app, int x, int y, int w, int h, int radius, zy_color color)

@@ -450,6 +450,8 @@ bool         link_scanned(void);
  * it does, nothing else of the launcher's listens on Wi-Fi (Developer
  * Mode's SSH and zyperos.local stop: src/devmode_screen.c) */
 bool         link_holds_radio(void);
+/* A scan alone does not replace the current Wi-Fi network. */
+bool         link_private_network(void);
 /* What the link is on, LINK_NONE while off */
 link_medium  link_medium_now(void);
 /* The host's network is joined for the link: its stop is waited for, a second

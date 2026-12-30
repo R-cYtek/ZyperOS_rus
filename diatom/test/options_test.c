@@ -427,6 +427,49 @@ static void shown(void)
 	check(!g_asked && says("short", "1"), "a core opened again is not asked through its last callback");
 }
 
+/* PPSSPP reads the backend once at load. A live pick must not claim the
+ * GPU context changed with it. */
+static bool gpu, vk;
+bool diatom_hw_active(void) { return gpu; }
+const void *diatom_vk_interface(void) { return vk ? &vk : NULL; }
+
+static void backend(void)
+{
+	static const struct retro_variable vars[] = {
+		{ "ppsspp_backend", "Backend; opengl|vulkan" },
+		{ "other", "Other; opengl|vulkan" },
+		{ NULL, NULL },
+	};
+	const char *key = vars[0].key, *l;
+
+	diatom_options_clear_pending();
+	diatom_options_bind(vars);
+	diatom_options_define_vars(vars);
+	diatom_options_set(key, "vulkan");
+	gpu = true;
+	g_n = 0;
+	diatom_options_emit();
+	l = option_line(key);
+	check(l && strstr(l, "\tvalue=vulkan\t") && strstr(l, "\tactive=opengl\t"),
+	      "OpenGL ES fallback and the Vulkan preference are separate");
+	l = option_line("other");
+	check(l && !strstr(l, "\tactive="), "a different option gets no renderer");
+
+	vk = true;
+	diatom_options_set(key, "opengl");
+	g_n = 0;
+	diatom_options_emit();
+	l = option_line(key);
+	check(l && strstr(l, "\tvalue=opengl\t") && strstr(l, "\tactive=vulkan\t"),
+	      "the Vulkan context stays through an OpenGL pick");
+	check(!strcmp(diatom_options_get(key), "opengl"), "the core keeps the requested option");
+	gpu = vk = false;
+	g_n = 0;
+	diatom_options_emit();
+	l = option_line(key);
+	check(l && !strstr(l, "\tactive="), "no hardware context, no hardware name");
+}
+
 int main(void)
 {
 	static char vals[20000], labs[20000], want[20000];
@@ -510,6 +553,7 @@ int main(void)
 	legacy();
 	full();
 	shown();
+	backend();
 
 	printf("options: %d passed, %d failed\n", g_pass, g_fail);
 	return g_fail ? 1 : 0;

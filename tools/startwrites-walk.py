@@ -16,13 +16,18 @@ do not end at all until the check says so (tools/slowcard.c, SLOWCARD_HOLD):
 2. a start straight back into a game: the note goes while the game runs, and does
    not wait for its end. The start's marker stays: no home was drawn.
 
+Also on an R36S with a recording updater: refuse a change in either
+direction if the database or the copy is blocked, then reconcile on startup.
+
 Every wait is for an event (tools/deskwalk.py), with a ceiling reached only when
 it never comes. --binary runs another launcher, to show this check fails there."""
 import argparse
+from contextlib import closing
 import importlib.machinery
 import importlib.util
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -61,7 +66,7 @@ def shim(tmp):
 
 
 class Start:
-    def __init__(self, binary, card, tmp, name, extra):
+    def __init__(self, binary, card, tmp, name, extra, device='pixel2'):
         self.sock = Path(tempfile.gettempdir()) / f'zysw-{os.getpid()}-{name}.sock'
         env = desk.card_env(card, None)
         flags = tmp / f'{name}-flags'
@@ -73,7 +78,7 @@ class Start:
         env.pop('ZYPEROS_HEADLESS', None)
         self.logp = tmp / f'{name}.log'
         self.out = open(self.logp, 'w')
-        self.proc = subprocess.Popen([str(binary), '--device', 'pixel2'], env=env, cwd=ROOT,
+        self.proc = subprocess.Popen([str(binary), '--device', device], env=env, cwd=ROOT,
                                      stdout=self.out, stderr=subprocess.STDOUT)
         self.w = dw.Walk(self.sock, self.proc, self.logp)
 
@@ -151,6 +156,147 @@ def game(binary, card, tmp):
         dsock.unlink(missing_ok=True)
 
 
+def channel(binary, tmp):
+    """The saved setting and the copy used outside the launcher must agree."""
+    card = tmp / 'channel-card'
+    desk.make_card(card, 'r36s', False)
+    dev = card / '.userdata/r36s'
+    dev.parent.mkdir(exist_ok=True)
+    shutil.move(card / 'userdata', dev)
+    calls = card / 'calls'
+    updater = card / 'ZyperOS/zyperos-update'
+    updater.write_text('''#!/bin/sh
+if [ "$1" = prepare-stable ]; then
+    file=$ZYPEROS_USERDATA/update/update_channel
+    [ -d "$file.pending" ] && [ "$(cat "$file")" = stable ] || exit 2
+    [ ! -e "$ZYPEROS_CARD/block-slot" ] || exit 2
+    if [ -e "$ZYPEROS_CARD/block-cleanup" ]; then touch "$file.pending/held"; fi
+    exit 0
+fi
+printf "%s %s %s\\n" "$1" "$5" "$7" >> "$ZYPEROS_CARD/calls"
+''')
+    updater.chmod(0o700)
+    copy = dev / 'update/update_channel'
+    pending = copy.with_suffix('.pending')
+    block = copy.with_suffix('.tmp')
+
+    def stored():
+        with closing(sqlite3.connect(dev / 'zyperos.db')) as db:
+            row = db.execute("SELECT value FROM settings WHERE key='update_channel'").fetchone()
+            return row[0] if row else 'stable'
+
+    def pair(want):
+        return stored() == want and copy.is_file() and copy.read_text() == want + '\n' and not pending.exists()
+
+    def start(name):
+        return Start(binary, card, tmp, name, {'ZYPEROS_USERDATA': str(dev),
+                     'ZYPEROS_DIATOM_SOCKET': str(tmp / 'no-diatom.sock'),
+                     'ZYPEROS_DIATOM_PIDFILE': str(tmp / 'none.pid')}, device='r36s')
+
+    for old, new in [('stable', 'test'), ('test', 'stable')]:
+        s = start('to-' + new)
+        try:
+            w = s.w
+            if not check(w.up('systems') and dw.until(lambda: pair(old)), f'{old} on a fresh start'):
+                return
+            if not check(w.leaves('menu') and w.tab('System') and w.to('down', 'Update Channel', 'System', 40),
+                         'the Update Channel row'):
+                return
+
+            def choose():
+                if new == 'test':
+                    if not (w.step('a', 'Switch to Test', 'Cancel') and w.step('right', 'Switch to Test', 'Switch to Test')):
+                        return False
+                return w.press('a') and dw.until(lambda: w.at('System', 'Update Channel'))
+
+            calls.unlink(missing_ok=True)
+
+            def refused(why):
+                mark = len(w.text())
+                failed = 'update: could not save the channel'
+                picked = f'channel {new}, chosen'
+                answered = choose() and dw.until(lambda: failed in w.text()[mark:] or picked in w.text()[mark:])
+                return check(answered and failed in w.text()[mark:] and pair(old) and not calls.exists() and
+                             picked not in w.text()[mark:], f'{why}: keep {old} in both places, no check for {new}')
+
+            block.mkdir()
+            try:
+                if not refused('blocked copy'):
+                    return
+            finally:
+                block.rmdir()
+            with closing(sqlite3.connect(dev / 'zyperos.db')) as writer:
+                writer.execute('BEGIN IMMEDIATE')
+                if not refused('blocked database'):
+                    return
+            if new == 'stable':
+                stop = card / 'block-slot'
+                stop.touch()
+                try:
+                    if not refused('blocked boot slot'):
+                        break
+                finally:
+                    stop.unlink()
+                (card / 'block-cleanup').touch()
+            if not check(choose() and dw.until(lambda: calls.is_file() and calls.read_text() == f'check r36s {new}\n'),
+                         f'one check on {new} when the card accepts it'):
+                return
+            if new == 'stable':
+                check(stored() == new and copy.read_text() == 'stable\n' and (pending / 'held').exists() and
+                      'channel stable, chosen' in w.text(), 'cleanup failure cannot reject a committed choice')
+                (pending / 'held').unlink(missing_ok=True)
+            else:
+                check(pair(new), f'{new} in both places')
+        finally:
+            s.end()
+    # The immutable fallback misses the new Stable row still in the WAL.
+    # It must never replace a durable file or clear an interrupted change.
+    with closing(sqlite3.connect(dev / 'zyperos.db')) as owner:
+        owner.execute('PRAGMA locking_mode=EXCLUSIVE')
+        owner.execute('PRAGMA journal_mode=WAL')
+        owner.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('update_channel','test')")
+        owner.commit()
+        owner.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        owner.execute("UPDATE settings SET value='stable' WHERE key='update_channel'")
+        owner.commit()
+        copy.write_text('stable\n')
+        pending.mkdir(exist_ok=True)
+        s = start('immutable')
+        try:
+            check(s.w.up('systems') and 'opened to read only' in s.w.text(), 'database fallback with Test outside the WAL')
+        finally:
+            s.end()
+        check(copy.read_text() == 'stable\n' and pending.is_dir() and 'update: channel test' not in s.w.text(),
+              'read-only fallback cannot publish old Test or clear the marker')
+        # Older launchers could leave the Test copy behind without a marker.
+        pending.rmdir()
+        copy.write_text('test\n')
+        s = start('old-copy')
+        try:
+            w = s.w
+            check(w.up('systems') and 'opened to read only' in w.text() and w.leaves('menu') and
+                  w.tab('System') and w.to('down', 'Update Channel', 'System', 40) and
+                  w.step('a', 'Switch to Test', 'Cancel'), 'old Test copy alone cannot select Test')
+        finally:
+            s.end()
+    # Power cut between publishing the file and committing the new row:
+    # the launcher repairs the copy from the committed database, then opens the gate.
+    copy.write_text('test\n')
+    block.mkdir()
+    s = start('blocked-reconcile')
+    try:
+        check(s.w.up('systems') and dw.until(lambda: 'could not reconcile the saved channel' in s.w.text()) and
+              pending.is_dir() and stored() == 'stable', 'unrepairable old Test copy stays behind the marker')
+    finally:
+        s.end()
+        block.rmdir()
+    s = start('reconcile')
+    try:
+        check(s.w.up('systems') and dw.until(lambda: pair('stable')), 'startup finishes the interrupted change')
+    finally:
+        s.end()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
@@ -175,6 +321,7 @@ def main():
     try:
         home(binary, card, tmp, shim(tmp))
         game(binary, card, tmp)
+        channel(binary, tmp)
     finally:
         if not fails:
             shutil.rmtree(tmp, ignore_errors=True)

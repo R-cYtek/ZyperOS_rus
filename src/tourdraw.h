@@ -94,9 +94,10 @@ void tour_demo_draw(SDL_Renderer *r, const SDL_FRect *b, float b_rad, float k, S
  * - goes, before its renderer does. Made again the next time it is drawn. */
 void tour_draw_free(void);
 
-/* How START's hint "(START) skip" is drawn: the launcher's button hints
- * (keyhints.h), its width and a draw from x with the row's middle at cy */
+/* How the foot's hints ("(A) Choose", "(START) Skip") are drawn: the
+ * launcher's button hints (keyhints.h), a hint's width and a draw from x with
+ * the row's middle at cy, at `alpha` of 255 */
 void tour_hint_draw_set(int (*width)(const char *key, const char *label),
-                        void (*draw)(SDL_Renderer *r, const char *key, const char *label, int x, int cy));
+                        void (*draw)(SDL_Renderer *r, const char *key, const char *label, int x, int cy, int alpha));
 
 #endif

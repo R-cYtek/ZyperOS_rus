@@ -23,7 +23,7 @@ async function clock() {            // the server's clock against ours: the samp
   let best = 1e9;
   for (let i = 0; i < 12; i++) {
     const a = performance.timeOrigin + performance.now();
-    const t = (await (await fetch('/w/now', { cache: 'no-store' })).text()).split(' ').map(Number);
+    const t = (await (await fetch('/now', { cache: 'no-store' })).text()).split(' ').map(Number);
     const b = performance.timeOrigin + performance.now();
     if (b - a < best) { best = b - a; off = t[0] - (a + b) / 2; T0 = t[1]; }
   }
@@ -69,7 +69,7 @@ async function finish() {
       }
   }
   say(JSON.stringify(r, null, 1));
-  fetch('/w/result', { method: 'POST', body: JSON.stringify(r) });
+  fetch('/result', { method: 'POST', body: JSON.stringify(r) });
 }
 
 function watch() {
@@ -103,7 +103,7 @@ async function rtc() {
   // Only the lines the handheld reads: under its 4 KB for a request
   const lines = pc.localDescription.sdp.split(/\r?\n/).filter(l => /^(m=|a=mid:|a=fingerprint:)/.test(l) || (/^a=rtpmap:/.test(l) && /H264|opus/.test(l)) || (/^a=fmtp:/.test(l) && /profile-level-id/.test(l)));
   const door = location.hash.length > 1 ? 'k=' + encodeURIComponent(location.hash.slice(1)) : 'pin=' + encodeURIComponent(q.get('pin') || '');
-  const res = await fetch('/w/offer?' + door, { method: 'POST', body: lines.join('\r\n') + '\r\n' });
+  const res = await fetch('/offer?' + door, { method: 'POST', body: lines.join('\r\n') + '\r\n' });
   extra.door = res.status;
   if (!res.ok) throw new Error('the door said ' + res.status);
   const sdp = await res.text();
@@ -149,7 +149,7 @@ function mse() {
   }, 50);
 }
 
-function finishEarly() { say(JSON.stringify(Object.assign({}, facts, extra), null, 1)); fetch('/w/result', { method: 'POST', body: JSON.stringify(Object.assign({}, facts, extra)) }); }
+function finishEarly() { say(JSON.stringify(Object.assign({}, facts, extra), null, 1)); fetch('/result', { method: 'POST', body: JSON.stringify(Object.assign({}, facts, extra)) }); }
 
 (async () => {
   await clock();

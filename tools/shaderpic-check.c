@@ -33,7 +33,7 @@ static int failures;
 
 int main(void)
 {
-	static const int panel[][2] = { { 640, 480 }, { 1024, 768 }, { 1280, 720 } };
+	static const int panel[][2] = { { 640, 480 }, { 1024, 768 }, { 1280, 720 }, { 720, 720 } };
 	SDL_Surface *win;
 	SDL_Renderer *r;
 	int n = 0;
@@ -45,6 +45,17 @@ int main(void)
 	r = win ? SDL_CreateSoftwareRenderer(win) : NULL;
 	if (!r) { printf("  FAIL: no renderer: %s\n", SDL_GetError()); return 1; }
 	P_ROOT = ".";
+	/* Existing indices must not move. Only the original Game Boy adds DMG. */
+	static const char *const names[] = { "nearest", "shimmerless", "crt", "crt-curved",
+	                                    "scanlines", "lcd", "lcd-unlit", "gb-dmg" };
+	CK(SHADER_COUNT == sizeof names / sizeof names[0], "unexpected shader count");
+	for (int k = 0; k < SHADER_COUNT && k < (int)(sizeof names / sizeof names[0]); k++)
+		CK(!strcmp(SHADERS[k].name, names[k]), "unexpected shader at %d", k);
+	const int dmg = SHADER_COUNT - 1;
+	CK(shader_for(dmg, "GB") && SHADERS[dmg].gpu && shader_has_strength(dmg), "GB needs DMG with Strength");
+	CK(shader_at(dmg, "GB") == dmg && shader_at(dmg, "GBC") == 0, "DMG preview list mismatch");
+	CK(!shader_for(dmg, NULL) && !shader_for(dmg, "GBC") && !shader_for(dmg, "GBA") &&
+	   !shader_for(dmg, "PICO8") && !shader_for(dmg, "NES"), "DMG outside GB");
 	for (int p = 0; p < (int)(sizeof panel / sizeof panel[0]); p++)
 		for (int k = 0; k < SHADER_COUNT; k++)
 			for (int st = STRENGTH_MIN; st <= 100; st += STRENGTH_STEP) {

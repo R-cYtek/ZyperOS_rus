@@ -277,20 +277,34 @@ download it starts (`--channel stable|test`).
   candidate's system waiting in the other slot (bootstate: the running slot
   next, the other slot's version `-`). A change of channel either way drops
   the lists the last look kept, so a download looks again first.
-- That look waits while a download runs, and a restart can come before it.
-  So Stable also refuses a test build (a version with a suffix) where it
-  would go in, not only at the next look. The launcher keeps a copy of the
-  setting in the state folder, `update/update_channel` (`stable` or `test`),
-  written at once (synced, then renamed) when the setting changes, and at a
-  start when it is not the same; the boot switch cannot read the settings
-  database, and a running download cannot wait for the next look. On
-  `stable` the program refuses a test build when a download starts, before
-  it writes the staged folder's `.ready`, and before bootstate names the
-  other slot's new system; what it staged goes. And `update/apply.sh`
-  removes a ready test build in `ZyperOS.next/` at the next start instead of
-  switching to it, unless it is the image's own folder (a new system's first
-  start stages that one, and it goes with its system). No copy (a card
-  folder from before the channel) changes nothing.
+- The launcher keeps the channel in the device database and a copy in
+  `update/update_channel`. The boot switch cannot read the database.
+  The launcher serializes menu changes with the startup copy. It writes
+  `update/update_channel.pending` before replacing the copy. It commits
+  the database transaction only after the file and its directory sync.
+  A failed write keeps the previous choice and starts no new check.
+  If power fails between the two writes, the marker stays. At startup the
+  launcher restores the copy from the committed database before removing the marker.
+  A read-only database snapshot can miss recent changes. It never replaces
+  the file or clears the marker. If marker removal fails after both writes
+  commit, the menu shows the saved choice. Startup finishes the cleanup.
+- U-Boot reads the next slot before the launcher can check for updates.
+  Before it commits Stable, the launcher pauses a pending Test trial under
+  the boot lock. It keeps a Stable trial. If the updater cannot determine
+  the slot layout or secure the boot decision, the channel stays on Test.
+  The pending directory records the paused slot and version. After a
+  failed commit or interrupted save, the launcher uses the committed
+  setting to restore that same trial or finish removing it. A replacement
+  system never inherits the recorded trial. A one-time fallback boot
+  leaves that decision for the next normal start.
+- The updater requires Test on the command line and in the saved copy for
+  a candidate. This includes the USB cable. It checks again before the
+  staged folder becomes ready and before it selects the other system slot.
+  An unfinished change or malformed copy cannot authorize a candidate.
+  The boot switch waits for reconciliation if the marker remains. On
+  Stable it removes a staged candidate. A new system's own matching
+  folder still goes with its system. Older cards with no copy and no
+  pending change keep their previous behavior.
 - The status file says `channel test` on Test, and the program's log says
   which candidate it took and why it took none. About ZyperOS shows an
   Update Channel row while it is Test.

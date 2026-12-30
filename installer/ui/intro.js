@@ -147,7 +147,7 @@
 	// are drawn by the scene until each lands; then its picture on the page takes over, with a bounce. The big one spins up in its place, and the badge lands as the first step's number.
 	function parts(doc) {
 		let last = 0; const list = [], W = doc.defaultView.innerWidth, H = doc.defaultView.innerHeight, { cx, cy } = geo(W, H), q = (s) => [...doc.querySelectorAll(s)], box = (e) => e.getBoundingClientRect();
-		const SPRING = "linear(" + Array.from({ length: 41 }, (_, i) => i === 40 ? 1 : spring(i / 40, .95).toFixed(4)).join(",") + ")";
+		const SPRING = sampledEase(Array.from({ length: 41 }, (_, i) => i === 40 ? 1 : spring(i / 40, .95).toFixed(4)).join(","));
 		const add = (e, at, ms, frames, easing = SPRING) => { if (!e) return; const a = e.animate(frames, { delay: at * 1000, duration: ms, easing, fill: "both" }); a.pause(); list.push(a); last = Math.max(last, at + ms / 1000); };
 		const rise = (y) => [{ opacity: 0, translate: `0 ${y}px` }, { opacity: 1, offset: .35 }, { opacity: 1, translate: "0 0" }];
 		const veil = [], hero = {}, big = doc.querySelector("#hero-shot"), shot = big && big.offsetWidth ? big : null, O = T.out;

@@ -75,6 +75,10 @@ typedef struct {
 	uint32_t trouble;
 	uint32_t rate_milli;       /* its frames a second x 1000; 0 unknown */
 	char     format[16];       /* its codec's short name, FFmpeg's ("av1") */
+	/* Quarter turns clockwise that put the picture upright, 0 to 3: a phone
+	 * held upright films lying down, and says so beside the picture. The
+	 * slots, their sizes and `sar_num` are the picture's as it lies. */
+	uint32_t turn;
 } mpf_head;
 
 /* mpf_head.trouble */

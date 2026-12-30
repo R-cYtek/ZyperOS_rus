@@ -190,8 +190,9 @@ static void video_play(viewer *v)
 	if (!v->video) book_keep(true);
 	v->video = true;
 	v->begun = v->ended = v->cannot = false;
-	mp4c_aside(path);
+	/* Before it plays: its sound waits for a picture that is looked at */
 	mp4c_video_show(true);
+	mp4c_aside(path);
 	fprintf(stderr, "album: plays [%s]\n", path);
 }
 
@@ -645,7 +646,7 @@ static void view_draw(viewer *v)
 			dst = (SDL_FRect){ (float)q.x, (float)q.y, (float)q.w, (float)q.h };
 		}
 		SDL_SetTextureScaleMode(vt, SDL_ScaleModeLinear);
-		SDL_RenderCopyF(r, vt, &vs, &dst);
+		plat_copy_turned(r, vt, &vs, dst, 0);
 	} else if (x) {
 		SDL_Rect src = { 0, 0, x->w, x->h };
 		SDL_FRect dst = at;

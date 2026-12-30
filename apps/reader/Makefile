@@ -165,6 +165,10 @@ pack:
 .PHONY: app
 app: sources $(BUILD)/books
 	@cp -R data i18n zyper.manifest $(BUILD)/
+# (the library of this SDK as it is now: with one built before a change the
+# checks would pass on code that is no more)
+$(SDK)/build/libzyper.a: $(wildcard $(SDK)/src/*.c $(SDK)/src/*.h $(SDK)/include/zyper/*.h)
+	$(MAKE) --no-print-directory -C $(SDK) build/libzyper.a
 $(BUILD)/books: $(APP_SRC) $(wildcard src/*.h) $(SDK)/build/libzyper.a
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -O2 -g $(WARN) -I$(SDK)/include $(SDL_CFLAGS) -o $@ $(APP_SRC) $(SDK)/build/libzyper.a $(SDL_LIBS) -lm

@@ -28,7 +28,6 @@
  * This file does not include libretro.h and must never need to.
  */
 #include <SDL.h>
-#include "../../src/mixbus.h"
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -67,16 +66,18 @@
 #include "panelgamma_sunxi.h"
 #include "cpuborder.h"
 #include "fbrefresh.h"
+#include "page_pick.h"
 #include "port_clock.h"
 #include "port_cpufreq.h"
 #include "speakerquiet.h"
 #include "sunxisign.h"
 #include "bar_theme.h"
 #include "themefile.h"
+#include "mixgame.h"
 #include "usbpad.h"
 
 #define AUDIO_RATE 48000
-static mix_client mix_game;
+static mix_game g_mix = MIX_GAME_NONE;
 /* Capacity in FRAMES (one frame = two int16 samples). 4096 at 48kHz is ~85ms,
  * with rate control aiming to hold it near half that. Same figure as desktop:
  * nothing about the device argues for a different one yet. */
@@ -115,8 +116,9 @@ static bool                      g_pan_broken; /* pan failed; draw to front */
  *   g_page_front    on glass (last pan that completed)
  *   g_page_inflight being panned right now, -1 if none
  *   g_page_pending  published by present(), waiting for the thread, -1 if none
- * present() draws into any page holding none of those roles; when all three
- * are taken it steals g_page_pending back, which is safe precisely because the
+ * present() draws into a page holding none of those roles, the one that left
+ * the panel the longest ago (g_page_ages, page_pick.h); when all three are
+ * taken it steals g_page_pending back, which is safe precisely because the
  * thread only takes pending under the same lock. Latest wins, nothing waits. */
 static pthread_t        g_flip_thread;
 static pthread_mutex_t  g_flip_mx = PTHREAD_MUTEX_INITIALIZER;
@@ -125,6 +127,7 @@ static pthread_cond_t   g_flip_idle = PTHREAD_COND_INITIALIZER;
 static int              g_page_front;
 static int              g_page_inflight = -1;
 static int              g_page_pending  = -1;
+static page_ages        g_page_ages;
 static bool             g_flip_stop;
 static bool             g_flip_running;
 
@@ -1185,6 +1188,14 @@ static int flip_drain(void)
 	return front;
 }
 
+/* Under g_flip_mx: the panel shows this page now, and the one before it has
+ * left the panel */
+static void page_on_glass(int page)
+{
+	if (page != g_page_front) page_left(&g_page_ages, g_page_front);
+	g_page_front = page;
+}
+
 static uint8_t *page_base(int page)
 {
 	return g_fb + (size_t)page * g_vinfo.yres * g_finfo.line_length;
@@ -1246,7 +1257,7 @@ static void park(diatom_park park_mode, int front)
 		return;
 	}
 	pthread_mutex_lock(&g_flip_mx);
-	g_page_front = pg;
+	page_on_glass(pg);
 	pthread_mutex_unlock(&g_flip_mx);
 }
 
@@ -1376,7 +1387,7 @@ static void *flip_worker(void *arg)
 		}
 
 		pthread_mutex_lock(&g_flip_mx);
-		g_page_front    = page;
+		page_on_glass(page);
 		g_page_inflight = -1;
 		pthread_cond_broadcast(&g_flip_idle);
 	}
@@ -1411,7 +1422,7 @@ static bool audio_open(const char *name)
 {
 	SDL_AudioSpec want, have;
 
-	if (mix_enabled()) return mix_join(&mix_game, MIX_GAME);
+	if (mix_enabled()) return mixgame_join(&g_mix, 1.0f);
 	if (g_audio) { SDL_CloseAudioDevice(g_audio); g_audio = 0; }
 	if (name && *name) setenv("AUDIODEV", name, 1);
 	else               unsetenv("AUDIODEV");
@@ -1456,7 +1467,7 @@ bool diatom_port_audio_set(const char *name, char *actual, size_t cap)
 	 * whatever is queued and costs a fresh A2DP stream setup. Repeated writes
 	 * are not hypothetical - a launcher that recomputes its routing on a timer
 	 * sends one whenever it thinks the answer might have moved. */
-	if ((mix_game.q || g_audio) && !strcmp(want, g_audio_dev)) {
+	if ((mixgame_there(&g_mix) || g_audio) && !strcmp(want, g_audio_dev)) {
 		diatom_port_audio_get(actual, cap);
 		return true;
 	}
@@ -1488,7 +1499,7 @@ bool diatom_port_audio_set(const char *name, char *actual, size_t cap)
  * nothing when it fails. */
 bool diatom_port_audio_start(void)
 {
-	if (mix_game.q || g_audio) return true;
+	if (mixgame_there(&g_mix) || g_audio) return true;
 	if (audio_open(NULL)) {
 		g_audio_dev[0] = '\0';
 		return true;
@@ -1605,7 +1616,7 @@ bool diatom_port_init(diatom_port_caps *out)
 
 void diatom_port_shutdown(void)
 {
-	mix_leave(&mix_game, false);
+	mixgame_leave(&g_mix);
 	int i;
 
 	/* The motor stopped and its pin low, whatever the game left asked */
@@ -2317,18 +2328,17 @@ static void gl_stop(void)
 	g_egl_display = EGL_NO_DISPLAY;
 }
 
-/* A page holding no role in the flip mailbox; when all are taken, the pending
- * one, which the flip thread has not started: a frame nobody saw. The CPU
- * path's choice too (present). */
+/* A page holding no role in the flip mailbox, the one that left the panel the
+ * longest ago (page_pick.h); when all are taken, the pending one, which the
+ * flip thread has not started: a frame nobody saw. The CPU path's choice too
+ * (present). */
 static int page_take(void)
 {
 	int page;
 
 	pthread_mutex_lock(&g_flip_mx);
-	for (page = 0; page < g_pages; page++)
-		if (page != g_page_front && page != g_page_inflight && page != g_page_pending)
-			break;
-	if (page == g_pages) {
+	page = page_pick(&g_page_ages, g_pages, g_page_front, g_page_inflight, g_page_pending);
+	if (page < 0) {
 		page = g_page_pending;
 		g_page_pending = -1;
 	}
@@ -2966,7 +2976,7 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 {
 	size_t queued, room;
 
-	if (mix_game.q) return frames && n ? mix_write(&mix_game, frames, n) : 0;
+	if (mix_enabled()) return mixgame_write(&g_mix, frames, n);
 	/* Never blocks; drops on overflow. A blocking write would pace the whole
 	 * program off the audio clock, which rules out dynamic rate control.
 	 *
@@ -3010,13 +3020,25 @@ size_t diatom_port_audio_write(const int16_t *frames, size_t n)
 
 void diatom_port_audio_discard(void)
 {
-	if (mix_game.q) mix_discard(&mix_game);
+	if (mix_enabled()) mixgame_discard(&g_mix);
 	else if (g_audio) SDL_ClearQueuedAudio(g_audio);
+}
+
+bool diatom_port_audio_boost(int db)
+{
+	if (!mix_enabled()) return false;
+	mixgame_boost(&g_mix, db);
+	return true;
+}
+
+bool diatom_port_audio_aside(const int16_t *mono, size_t n, float left, float right)
+{
+	return mixgame_pop(&g_mix, mono, n, left, right);
 }
 
 size_t diatom_port_audio_queued(void)
 {
-	if (mix_game.q) return mix_queued(&mix_game);
+	if (mix_enabled()) return mixgame_queued(&g_mix);
 	if (!g_audio) return 0;
 	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
 }

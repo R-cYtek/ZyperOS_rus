@@ -1492,8 +1492,9 @@ static mp4_exit mp4_now_screen_run(app *a)
 		 * what is under this, which says what is next */
 		if (mp4c_take_over()) { vplay_ended(); break; }
 		over = video && vplay_step(plat_now_ms());
-		/* Pictures are decoded only while somebody looks at them. */
-		mp4c_video_show(video);
+		/* Pictures are decoded only while somebody looks at them. A video
+		 * that is not open yet has none said, and its sound waits for them. */
+		mp4c_video_show(video || (mp4c_is_videos() && mp4c_waiting()));
 		mp4_input(a);
 		if (!a->running || mp4_display_changed(a)) { how = MP4_CLOSE; break; }
 		if (a->in.quit_requested) { a->running = false; how = MP4_CLOSE; break; }
@@ -1691,9 +1692,11 @@ static mp4_exit mp4_now_screen_run(app *a)
 			if (vw_minute_passed(&fine, tr == MPF_FINE && mn->state == MU_PLAYING && fabs(mp4c_speed() - 1.0) <= 0.01,
 			                     mn->index, mp4c_video_shown(), now))
 				vidstate_judged(mp4c_path(), false);
-			/* Any key shows them and does what it does */
+			/* Any key shows them and does what it does, but the volume's
+			 * and the brightness's: their bar comes alone, over the picture */
 			for (b = 0; b < IN_COUNT; b++)
-				if (a->in.pressed[b]) { ctl_until = now + DS_MS_HOLD_CONTROLS; break; }
+				if (a->in.pressed[b] && b != IN_VOLUP && b != IN_VOLDN &&
+				    b != IN_BRIGHTUP && b != IN_BRIGHTDN) { ctl_until = now + DS_MS_HOLD_CONTROLS; break; }
 			want = mn->state != MU_PLAYING || (int)(ctl_until - now) > 0;
 			grows = np_video_grows();
 			dt = (float)(now - ctl_at);

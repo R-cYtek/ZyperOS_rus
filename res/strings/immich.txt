@@ -172,20 +172,6 @@ vi = Immich có trên máy nào đây? Chọn máy đó và nhập cổng.
 ko = 이 중에 Immich가 있나요? 선택하고 포트를 입력하세요.
 ru = Immich на одном из них? Выберите и введите его порт.
 
-[immich.on_private]
-note = The small line of a tile that is one of the player's own devices on their private network, under the device's name. tight
-en = On your private network
-zh-Hans = 在你的专用网络中
-es = En tu red privada
-pt-BR = Na sua rede privada
-fr = Sur votre réseau privé
-de = In deinem privaten Netz
-ja = 専用ネットワーク上
-it = Nella tua rete privata
-vi = Mạng riêng của bạn
-ko = 내 사설 네트워크
-ru = В вашей частной сети
-
 [immich.another]
 note = The tile that opens the keyboard for a server's address typed by hand. tight
 en = Another Address
@@ -563,7 +549,7 @@ en = %d now, then after each game
 zh-Hans = 现在 %d 个，之后每次游戏后
 es = %d ahora, luego tras cada juego
 pt-BR = %d agora, depois após cada jogo
-fr = %d maintenant, puis après chaque jeu
+fr = %d, puis après chaque jeu
 de = Jetzt %d, dann nach jedem Spiel
 ja = 今すぐ %d 件、以後はゲームのあと
 it = %d ora, poi dopo ogni gioco
@@ -833,7 +819,7 @@ fr = Vérifiez le nom du serveur ou, chez vous, utilisez http://
 de = Prüfe den Servernamen oder nutze zu Hause http://
 ja = サーバー名を確認するか、自宅では http:// を使ってください
 it = Controlla il nome del server o, a casa, usa http://
-vi = Kiểm tra tên máy chủ, hoặc ở nhà thì gõ địa chỉ http:// của nó
+vi = Kiểm tra tên máy chủ, hoặc ở nhà thì gõ địa chỉ http://
 ko = 서버 이름을 확인하거나, 집에서는 http:// 주소를 입력하세요
 ru = Проверьте имя сервера или дома введите его адрес http://
 
@@ -1664,14 +1650,14 @@ ko = Immich는 무료이며 ZyperOS의 일부가 아니에요.
 ru = Immich бесплатен и не входит в ZyperOS.
 
 [immich.need_server]
-note = The first of three steps there, beside a QR code of the guide's page. Two lines at most.
+note = The first of three steps there, beside a QR code of the guide's page. Three lines at most.
 en = Immich installed on your own computer or home server.
 zh-Hans = 在你自己的电脑或家庭服务器上安装 Immich。
 es = Immich instalado en tu ordenador o servidor de casa.
 pt-BR = Immich instalado no seu PC ou servidor de casa.
 fr = Immich installé sur votre ordinateur ou serveur maison.
 de = Immich auf deinem eigenen Computer oder Heimserver.
-ja = 自分のパソコンか自宅サーバーに Immich を入れます。
+ja = パソコンか自宅サーバーに Immich を入れます。
 it = Immich installato sul tuo computer o server di casa.
 vi = Immich được cài trên máy tính hoặc máy chủ nhà bạn.
 ko = 내 컴퓨터나 홈 서버에 설치한 Immich.
@@ -1697,7 +1683,7 @@ en = Then connect here with its address.
 zh-Hans = 然后在此输入它的地址进行连接。
 es = Luego conéctate aquí con su dirección.
 pt-BR = Depois conecte aqui com o endereço dele.
-fr = Puis connectez-vous ici avec son adresse.
+fr = Puis connexion ici avec son adresse.
 de = Dann hier mit seiner Adresse verbinden.
 ja = 次に、ここでそのアドレスを使って接続します。
 it = Poi connettiti qui con il suo indirizzo.

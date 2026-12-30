@@ -1,0 +1,251 @@
+PPSSPP: keep a system call's own result after a frame limit hook's wait.
+
+Henrik Rydgård's repair (hrydgard/ppsspp 47bfef467, 2026-12-17), brought to
+1.20.4. The frame limit hooks (God of War, Blitz, Brian Lara) wait for a
+vblank from inside the hook. A hook is no system call, so the wait began at
+the thread's next system call, and when the thread woke, that call gave the
+wait's 0 and not its own result.
+
+In God of War: Ghost of Sparta the next call is sceGeListEnQueue. The game
+kept 0 as the list's ID, its sceGeListSync for it failed at once, and it
+never waited for the graphics chip. In heavy scenes the lists piled up:
+pictures were lost, and others were drawn with the next picture's data.
+
+The wait now begins once the thread's next system call is done, and the
+thread wakes with that call's result. The God of War hook is at the start of
+the game's flip function, whose only call is sceDisplaySetFrameBuf, so the
+wait comes right after the flip.
+
+compat.ini turns the hook on for each God of War (GoWFramerateHack60), and
+ppsspp-frame-rate.patch waits two vblanks in it for an even 30, so every
+handheld had the fault, on each Frame Rate.
+
+At 30 the hook waits two vblanks from the last wake, not from the flip. The
+game now waits for its own graphics lists, so a picture with 17 to 33 ms of
+work would take three vblanks from flip to flip: 20 pictures a second where
+Up to 60 gives 30.
+
+Against 1.20.4: hleFinishSyscall has no MIPSState there, and Activision Hits
+has no hook. Save states open both ways: the result is in the wait's own
+value, which every state already has and which was always 0. An older core
+wakes the thread with 0, as before. A wait that was asked for and not begun
+is not saved, so at worst one picture goes without it.
+
+diff --git a/Core/HLE/HLE.cpp b/Core/HLE/HLE.cpp
+--- a/Core/HLE/HLE.cpp
++++ b/Core/HLE/HLE.cpp
+@@ -39,6 +39,7 @@
+ #include "Core/HLE/ErrorCodes.h"
+ #include "Core/HLE/sceKernelThread.h"
+ #include "Core/HLE/sceKernelInterrupt.h"
++#include "Core/HLE/sceDisplay.h"
+ #include "Core/HLE/HLE.h"
+ 
+ enum {
+@@ -63,12 +64,16 @@
+ 	// Split syscall over GE execution
+ 	HLE_SPLIT_SYSCALL_OVER_GE = 0x200,
+ 	HLE_SPLIT_SYSCALL_PART2 = 0x400,
++	// A hook asked for a vblank wait, see hleWaitVblanksAfterNextSyscall().
++	HLE_AFTER_PENDING_VBLANK_WAIT = 0x800,
+ };
+ 
+ static std::vector<HLEModule> moduleDB;
+ static int delayedResultEvent = -1;
+ static int hleAfterSyscall = HLE_AFTER_NOTHING;
+ static const char *hleAfterSyscallReschedReason;
++static SceUID pendingVblankWaitThread = 0;
++static int pendingVblankWaits = 0;
+ 
+ #define MAX_SYSCALL_RECURSION 16
+ 
+@@ -279,6 +284,12 @@
+ 	}
+ 
+ 	g_stackSize = 0;
++	// Not saved: at worst a frame goes without a hook's wait.
++	if (p.mode == p.MODE_READ) {
++		hleAfterSyscall &= ~HLE_AFTER_PENDING_VBLANK_WAIT;
++		pendingVblankWaitThread = 0;
++		pendingVblankWaits = 0;
++	}
+ 	Do(p, delayedResultEvent);
+ 	CoreTiming::RestoreRegisterEvent(delayedResultEvent, "HLEDelayedResult", hleDelayResultFinish);
+ 
+@@ -303,6 +314,8 @@
+ 
+ void HLEShutdown() {
+ 	hleAfterSyscall = HLE_AFTER_NOTHING;
++	pendingVblankWaitThread = 0;
++	pendingVblankWaits = 0;
+ 	moduleDB.clear();
+ 	enqueuedMipsCalls.clear();
+ 	for (auto p : mipsCallActions) {
+@@ -579,6 +592,16 @@
+ 
+ void hleSplitSyscallOverGe() {
+ 	hleAfterSyscall |= HLE_SPLIT_SYSCALL_OVER_GE;
++}
++
++// A hook isn't a syscall: the CPU carries on with the hooked instruction in whatever thread is current,
++// so it can't switch threads, and a wait it starts only takes effect at the next syscall, which then
++// returns the wait's 0 instead of its own result. So the wait starts once that syscall is done, and
++// ends with its result.
++void hleWaitVblanksAfterNextSyscall(int vblanks) {
++	pendingVblankWaitThread = __KernelGetCurThread();
++	pendingVblankWaits = vblanks;
++	hleAfterSyscall |= HLE_AFTER_PENDING_VBLANK_WAIT;
+ }
+ 
+ void hleEatMicro(int usec) {
+@@ -760,6 +783,17 @@
+ 		hleEatCycles(splitSyscallEatCycles + 1);
+ 		// Make sure to zero it so it's not accidentally re-used.
+ 		splitSyscallEatCycles = 0;
++	}
++
++	// Left for a later syscall if this one is from an interrupt handler or another thread, or already
++	// waits or yields.
++	int keepAfterSyscall = HLE_AFTER_NOTHING;
++	if (hleAfterSyscall & HLE_AFTER_PENDING_VBLANK_WAIT) {
++		if (__KernelGetCurThread() == pendingVblankWaitThread && !__IsInInterrupt() && (hleAfterSyscall & (HLE_AFTER_RESCHED | HLE_AFTER_RESCHED_CALLBACKS)) == 0) {
++			__DisplayWaitForVblanks("vblank waited after hook", pendingVblankWaits, false, currentMIPS->r[MIPS_REG_V0]);
++		} else {
++			keepAfterSyscall = HLE_AFTER_PENDING_VBLANK_WAIT;
++		}
+ 	}
+ 
+ 	if (hleAfterSyscall & HLE_AFTER_CORETIMING_FORCE_CHECK) {
+@@ -785,13 +819,13 @@
+ 	if ((hleAfterSyscall & HLE_AFTER_DEBUG_BREAK) != 0) {
+ 		if (!hleExecuteDebugBreak(info)) {
+ 			// We'll do it next syscall.
+-			hleAfterSyscall = HLE_AFTER_DEBUG_BREAK;
++			hleAfterSyscall = HLE_AFTER_DEBUG_BREAK | keepAfterSyscall;
+ 			hleAfterSyscallReschedReason = 0;
+ 			return;
+ 		}
+ 	}
+ 
+-	hleAfterSyscall = HLE_AFTER_NOTHING;
++	hleAfterSyscall = keepAfterSyscall;
+ 	hleAfterSyscallReschedReason = 0;
+ }
+ 
+diff --git a/Core/HLE/HLE.h b/Core/HLE/HLE.h
+--- a/Core/HLE/HLE.h
++++ b/Core/HLE/HLE.h
+@@ -158,6 +158,9 @@
+ // execute display lists.
+ void hleSplitSyscallOverGe();
+ 
++// For hooks: the current thread waits for vblanks once its next syscall has returned.
++void hleWaitVblanksAfterNextSyscall(int vblanks);
++
+ // Called after a split syscall from System.cpp
+ void hleFinishSyscallAfterGe();
+ 
+diff --git a/Core/HLE/ReplaceTables.cpp b/Core/HLE/ReplaceTables.cpp
+--- a/Core/HLE/ReplaceTables.cpp
++++ b/Core/HLE/ReplaceTables.cpp
+@@ -35,6 +35,7 @@
+ #include "Core/HLE/ReplaceTables.h"
+ #include "Core/HLE/FunctionWrappers.h"
+ #include "Core/HLE/sceDisplay.h"
++#include "Core/HW/Display.h"
+ 
+ #include "GPU/Math3D.h"
+ #include "GPU/GPU.h"
+@@ -1535,27 +1536,35 @@
+ 
+ std::atomic<bool> g_gowHalfRate(false);
+ 
++// Hooks the game's flip function on entry: its only syscall is sceDisplaySetFrameBuf, so the wait comes
++// right after the flip.
+ static int Hook_gow_fps_hack() {
++	// The vblank the last wait ended at. Not saved: at worst one frame after a load is a vblank short.
++	static int lastWake = 0;
++
+ 	if (PSP_CoreParameter().compat.flags().GoWFramerateHack60 || PSP_CoreParameter().compat.flags().FramerateHack30) {
+-		if (PSP_CoreParameter().compat.flags().FramerateHack30 || g_gowHalfRate.load(std::memory_order_relaxed)) {
+-			__DisplayWaitForVblanks("vblank start waited", 2);
+-		} else {
+-			__DisplayWaitForVblanks("vblank start waited", 1);
++		int vblanks = 1;
++		// 30 is two vblanks from wake to wake: one that went by in the game's own work counts, or a frame of
++		// 17 to 33 ms would take three.
++		if ((PSP_CoreParameter().compat.flags().FramerateHack30 || g_gowHalfRate.load(std::memory_order_relaxed)) && __DisplayGetVCount() == lastWake) {
++			vblanks = 2;
+ 		}
++		lastWake = __DisplayGetVCount() + vblanks;
++		hleWaitVblanksAfterNextSyscall(vblanks);
+ 	}
+ 	return 0;
+ }
+ 
+ static int Hook_blitz_fps_hack() {
+ 	if (PSP_CoreParameter().compat.flags().FramerateHack30) {
+-		__DisplayWaitForVblanks("vblank start waited", 1);
++		hleWaitVblanksAfterNextSyscall(1);
+ 	}
+ 	return 0;
+ }
+ 
+ static int Hook_brian_lara_fps_hack() {
+ 	if (PSP_CoreParameter().compat.flags().FramerateHack30) {
+-		__DisplayWaitForVblanks("vblank start waited", 1);
++		hleWaitVblanksAfterNextSyscall(1);
+ 	}
+ 	return 0;
+ }
+@@ -1696,7 +1705,7 @@
+ 	{ "worms_copy_normalize_alpha", &Hook_worms_copy_normalize_alpha, 0, REPFLAG_HOOKENTER, 0x0CC },
+ 	{ "openseason_data_decode", &Hook_openseason_data_decode, 0, REPFLAG_HOOKENTER, 0x2F0 },
+ 	{ "soltrigger_render_ucschar", &Hook_soltrigger_render_ucschar, 0, REPFLAG_HOOKENTER, 0 },
+-	{ "gow_fps_hack", &Hook_gow_fps_hack, 0, REPFLAG_HOOKEXIT , 0 },
++	{ "gow_fps_hack", &Hook_gow_fps_hack, 0, REPFLAG_HOOKENTER, 0 },
+ 	{ "gow_vortex_hack", &Hook_gow_vortex_hack, 0, REPFLAG_HOOKENTER, 0x60 },
+ 	{ "ZZT3_select_hack", &Hook_ZZT3_select_hack, 0, REPFLAG_HOOKENTER, 0xC4 },
+ 	{ "blitz_fps_hack", &Hook_blitz_fps_hack, 0, REPFLAG_HOOKEXIT , 0 },
+diff --git a/Core/HLE/sceDisplay.cpp b/Core/HLE/sceDisplay.cpp
+--- a/Core/HLE/sceDisplay.cpp
++++ b/Core/HLE/sceDisplay.cpp
+@@ -537,7 +537,7 @@
+ 			// Only wake it if it wasn't already released by someone else.
+ 			SceUID waitID = __KernelGetWaitID(vblankWaitingThreads[i].threadID, WAITTYPE_VBLANK, error);
+ 			if (waitID == 1) {
+-				__KernelResumeThreadFromWait(vblankWaitingThreads[i].threadID, 0);
++				__KernelResumeThreadFromWait(vblankWaitingThreads[i].threadID, __KernelGetWaitValue(vblankWaitingThreads[i].threadID, error));
+ 				wokeThreads = true;
+ 			}
+ 			vblankWaitingThreads.erase(vblankWaitingThreads.begin() + i--);
+@@ -800,7 +800,7 @@
+ 	return hleLogDebug(Log::sceDisplay, DisplayIsVblank());
+ }
+ 
+-void __DisplayWaitForVblanks(const char *reason, int vblanks, bool callbacks) {
++void __DisplayWaitForVblanks(const char *reason, int vblanks, bool callbacks, u32 returnValue) {
+ 	const s64 ticksIntoFrame = CoreTiming::GetTicks() - DisplayFrameStartTicks();
+ 	const s64 cyclesToNextVblank = msToCycles(frameMs) - ticksIntoFrame;
+ 
+@@ -811,7 +811,7 @@
+ 	}
+ 
+ 	vblankWaitingThreads.push_back(WaitVBlankInfo(__KernelGetCurThread(), vblanks));
+-	__KernelWaitCurThread(WAITTYPE_VBLANK, 1, 0, 0, callbacks, reason);
++	__KernelWaitCurThread(WAITTYPE_VBLANK, 1, returnValue, 0, callbacks, reason);
+ }
+ 
+ static u32 sceDisplaySetMode(int displayMode, int displayWidth, int displayHeight) {
+diff --git a/Core/HLE/sceDisplay.h b/Core/HLE/sceDisplay.h
+--- a/Core/HLE/sceDisplay.h
++++ b/Core/HLE/sceDisplay.h
+@@ -36,7 +36,7 @@
+ void __DisplaySetWasPaused();
+ 
+ void Register_sceDisplay_driver();
+-void __DisplayWaitForVblanks(const char* reason, int vblanks, bool callbacks = false);
++void __DisplayWaitForVblanks(const char* reason, int vblanks, bool callbacks = false, u32 returnValue = 0);
+ 
+ // Kinda hacky, but what can you do... we can't pass it through the jit etc.
+ struct DisplayLayoutConfig;

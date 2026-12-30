@@ -34,7 +34,8 @@ CHECKS += check-share
 #| send done with the rest; and a share that is over closing by itself: its sender gone while it
 #| was asked, taken back before an answer, or ended and never closed, the handheld listens again
 #| and hears the next offer; the receiver's Cancel Now and Stop After This said to the sender,
-#| which ends stopped at once (before it heard Take Them too), with no folder left for a row that never started; the sender's rows
+#| which ends stopped at once (before it heard Take Them too, and with the receiver's server gone just
+#| after it refused a file), with no folder left for a row that never started; the sender's rows
 #| saying what the receiver decided; after Not Now the same address not asked again at once; sizes
 #| that would wrap a sum left as No room; WHO to each network's own broadcast address, held to
 #| the machine's `getifaddrs`; a sender at another address taken only with the share's token; a game a
@@ -52,7 +53,7 @@ CHECKS += check-share
 #| second list that ends after the first was taken, sizes, times and sums that are no numbers, names
 #| longer than their room
 
-SHARE_HARE_SRC = src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c \
+SHARE_HARE_SRC = src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c \
                  src/mp4lib.c src/vidname.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC)
 
 check-share: build-native/share-serve build-native/share-send build-native/portal-serve

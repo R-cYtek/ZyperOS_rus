@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #ifndef ZYPEROS_PORTGFX_H
 #define ZYPEROS_PORTGFX_H
-/* Graphics, a port's own row on its details page: OpenGL or Vulkan.
+/* Graphics on every port's details page: Default or a choice of OpenGL and Vulkan.
  *
  * Only an FNA game has the choice. FNA draws through FNA3D, which has an
  * OpenGL renderer and a Vulkan one, and a port brings its own
@@ -13,8 +13,9 @@
  * (tools/portroot.c), and tells it to draw with Vulkan. The port's files
  * and its script stay as they are: a port's script sets its own library
  * path and often its own FNA3D_FORCE_DRIVER just before the game, and
- * calls nothing of the system's after that. Every other port draws with
- * OpenGL ES itself and has no row.
+ * calls nothing of the system's after that. Without a choice, the row
+ * says Default: the launcher leaves the port's renderer alone. It cannot
+ * infer a renderer from a missing or incompatible library.
  *
  * Vulkan is the start of a port only on a handheld where it was measured
  * faster with it, same scene, picture checked (the profile's vulkan_ports,

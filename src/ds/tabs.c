@@ -154,11 +154,8 @@ int ds_tabs_draw(SDL_Renderer *r, const ds_tabs *t, float p, int cx, int cy,
 	const int size = 40, gpad = 12;
 	int lw = ui_button_width("L1", size), rw = ui_button_width("R1", size);
 	int lo = zone_l + lw + gpad, hi = zone_r - rw - gpad;
-	/* Two wrapping tabs have just one neighbour. Draw the pair together
-	 * so the other name is visible once, whichever shoulder turns to it. */
-	bool pair = t->ends || t->count == 2;
 	int (*row)(SDL_Renderer *, const ds_tabs *, int, int, int, int, int, int, float, int *) =
-		pair ? row_ends : row_round;
+		t->ends ? row_ends : row_round;
 	int aw, w, on, was;
 
 	if (names_r > 0 && names_r < hi) hi = names_r;
@@ -174,7 +171,7 @@ int ds_tabs_draw(SDL_Renderer *r, const ds_tabs *t, float p, int cx, int cy,
 
 		if (op > 0.0f) {
 			ow = row(r, t, t->from, cx, cy, lo, hi, (int)(-t->dir * DS_TAB_MOVE_NAME * p), op, &was);
-		} else if (pair) {
+		} else if (t->ends) {
 			int x0;
 			bool fits;
 

@@ -328,49 +328,6 @@ def drawn(log, text):
     return any(text in d for d in drawn_lines(log))
 
 
-def game_music_off(desk, tmp):
-    """The real in-game Sound tab, with a song already playing. Only the
-    game's own hold may be released, including on the way back to Home."""
-    power = module('powerlock_check', ROOT / 'tools/powerlock-check.py')
-    launcher = power.Launcher(BINARY, desk, tmp, 'game-off', 'press', game=True)
-
-    def focus(label):
-        return until(lambda: launcher.state().get('focus') == label)
-
-    def holds():
-        return [line for line in launcher.daemon.got if line.startswith('GAME_HOLD\t')]
-
-    try:
-        if not focus('Continue') or not until(lambda: holds() == ['GAME_HOLD\ton=0']):
-            check(False, 'game and player ready for Sound')
-            return
-        launcher.key('l1')
-        if not focus('Music in Games'):
-            check(False, 'L1 opens Sound')
-            return
-        expected = holds()
-        for key, on in [('left', 1), ('left', 0), ('right', 1)]:
-            launcher.key(key)
-            expected.append(f'GAME_HOLD\ton={on}')
-            if not until(lambda: holds() == expected):
-                check(False, f'{key} in Sound: expected {expected}, got {holds()}')
-                return
-        launcher.key('r1')
-        if not focus('Continue'):
-            check(False, 'R1 returns to Game')
-            return
-        launcher.key('up')
-        if not focus('Quit'):
-            check(False, 'Up goes to Quit')
-            return
-        launcher.key('a')
-        expected.append('GAME_HOLD\ton=0')
-        check(until(lambda: 'STOP' in launcher.diatom.words() and holds() == expected),
-              'Off holds the song, Mix releases it, quitting in Off releases it again')
-    finally:
-        launcher.end()
-
-
 def main():
     if not BINARY.is_file():
         print('check-mp4resume: build-native/zyperos missing (make native)')
@@ -507,7 +464,6 @@ def main():
         check(drawn(log, 'Open Road') and seen(log, NOW), "SELECT in the game's menu, then A on the song's tile: Now Playing on the song, Paused")
         check(row(card) == f'paused\talbum\t83.4\t{SONG}',
               f'the row says paused now, at the same second ({row(card)!r})')
-        game_music_off(desk, tmp)
     finally:
         if not fails:
             shutil.rmtree(tmp, ignore_errors=True)

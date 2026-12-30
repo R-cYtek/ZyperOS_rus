@@ -148,7 +148,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-rewind check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-heappolicy check-warmup check-replay check-rec check-crashcode check-frameswap check-procclock check-procstate
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-rewind check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-rec check-crashcode check-frameswap check-procclock check-procstate
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -356,6 +356,28 @@ check-mailbox: $(MAILBOX_TEST)
 $(MAILBOX_TEST): test/mailbox_test.c port/mailbox_pick.h port/vk_turn.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -o $@ test/mailbox_test.c
+
+# The framebuffer page the Brick's port draws next (port/page_pick.h): the
+# one that left the panel the longest ago, so a recording of the whole screen
+# or Share Screen, which copy the page on the panel, are not drawn over in the
+# middle of a copy a refresh too soon. Then port/brick.c itself, which needs
+# the device to build: page_take takes the header's page, and every page that
+# leaves the panel is counted. Offline: the header alone.
+PAGEPICK_TEST := $(BUILD)/pagepick-test
+
+.PHONY: check-pagepick
+check-pagepick: $(PAGEPICK_TEST)
+	@./$(PAGEPICK_TEST)
+	@awk '/^static int page_take\(/,/^}/' port/brick.c | grep -q 'page_pick(&g_page_ages' || \
+		{ echo "  FAIL port/brick.c: page_take does not take the page that left the panel the longest ago"; exit 1; }
+	@awk '/^static void page_on_glass\(/,/^}/' port/brick.c | grep -q 'page_left(&g_page_ages, g_page_front)' && \
+	[ "$$(grep -c 'g_page_front *= ' port/brick.c)" = 2 ] || \
+		{ echo "  FAIL port/brick.c: a page leaves the panel and is not counted (page_on_glass, and the start's page 0, alone set g_page_front)"; exit 1; }
+	@echo "pagepick: port/brick.c draws into the page that left the panel the longest ago"
+
+$(PAGEPICK_TEST): test/pagepick_test.c port/page_pick.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g $(BOUNDS_SAN) -o $@ test/pagepick_test.c
 
 OPTIONS_TEST := $(BUILD)/options-test
 
@@ -1115,14 +1137,20 @@ check-fastforward:
 # The PSP's Frame Rate on Auto (src/framerate.h): the rule against seconds
 # of made-up games, then again with each of its numbers taken out, which must
 # fail; and the GPU's time from a made-up /proc and /sys (src/gpubusy.h).
-# Offline: src/framerate.c and src/gpubusy.c alone.
+# Count the GPU reads that Auto requests, including turns in fast forward.
+AUTORATE_TEST := $(BUILD)/autorate-test
 FRAMERATE_TEST := $(BUILD)/framerate-test
 GPUBUSY_TEST   := $(BUILD)/gpubusy-test
 
-check-framerate: $(FRAMERATE_TEST) $(GPUBUSY_TEST)
+check-framerate: $(FRAMERATE_TEST) $(GPUBUSY_TEST) $(AUTORATE_TEST)
 	@./$(FRAMERATE_TEST)
 	@python3 test/framerate_mutate.py $(CC)
 	@./$(GPUBUSY_TEST) $(BUILD)/gpubusy-root
+	@./$(AUTORATE_TEST)
+
+$(AUTORATE_TEST): test/autorate_test.c src/autorate.c src/autorate.h src/diatom_rate.h src/framerate.c src/framerate.h src/gpubusy.h src/diatom.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O2 -Iinclude -Isrc -o $@ test/autorate_test.c src/autorate.c src/framerate.c
 
 $(FRAMERATE_TEST): test/framerate_test.c src/framerate.c src/framerate.h
 	@mkdir -p $(BUILD)

@@ -43,6 +43,7 @@ static int g_first_lacks;
 
 static bool kept_is(const db *d) { return d && __atomic_load_n(&d->kept_on, __ATOMIC_ACQUIRE); }
 static void kept_end(db *d) { if (d) __atomic_store_n(&d->kept_on, 0, __ATOMIC_RELEASE); }
+bool db_sees_wal(const db *d) { return d && d->h && !d->immutable; }
 bool db_in_memory(const db *d) { return kept_is(d); }
 
 /* The first row whose key is not before `key` */
@@ -1250,6 +1251,13 @@ bool db_commit(db *d)
 	/* A card's games alone say it on their own pages */
 	if (__atomic_exchange_n(&d->open_set, 0, __ATOMIC_ACQ_REL)) wrote(d, rc == SQLITE_OK ? SQLITE_DONE : rc);
 	return rc == SQLITE_OK;
+}
+
+bool db_rollback(db *d)
+{
+	if (!d || (!sqlite3_get_autocommit(d->h) && !run(d, "ROLLBACK;"))) return false;
+	__atomic_store_n(&d->open_set, 0, __ATOMIC_RELEASE);
+	return true;
 }
 
 bool db_begin_kept(db *d)

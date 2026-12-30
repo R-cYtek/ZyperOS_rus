@@ -553,3 +553,32 @@ bool stm_auto_due(stm_auto *a, bool net, bool metered, long long now_s)
 	a->started = now_s;
 	return true;
 }
+
+long long stm_auto_ended(stm_auto *a, bool offline)
+{
+	if (!offline) a->reached = a->started;
+	return a->reached;
+}
+
+void stm_again_start(stm_again *a, unsigned long long lease)
+{
+	a->missed = a->down = false;
+	a->lease = lease;
+}
+
+void stm_again_end(stm_again *a, bool offline)
+{
+	a->missed = offline;
+}
+
+bool stm_again_due(stm_again *a, bool net, unsigned long long lease)
+{
+	if (!a->missed) return false;
+	if (!net || !lease) {
+		a->down = a->down || !net;
+		return false;
+	}
+	if (!a->down && lease == a->lease) return false;
+	a->missed = a->down = false;
+	return true;
+}

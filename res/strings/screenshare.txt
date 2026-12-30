@@ -109,18 +109,18 @@ ko = 공유 중지
 ru = Остановить
 
 [screenshare.needs_net]
-note = A's answer on the row while the handheld is on no network: what Share Screen needs
-en = Share Screen needs Wi-Fi. Join a network in MENU, Connections, Wi-Fi.
-zh-Hans = 共享屏幕需要 Wi-Fi。请在 MENU 的“连接”中加入网络。
-es = Compartir pantalla necesita Wi-Fi. Únete a una red en MENU, Conexiones, Wi-Fi.
-pt-BR = Compartilhar tela precisa de Wi-Fi. Entre em uma rede em MENU, Conexões, Wi-Fi.
-fr = Partager l'écran nécessite le Wi-Fi. Rejoignez un réseau dans MENU, Connexions, Wi-Fi.
-de = Bildschirm teilen braucht WLAN. Tritt unter MENU, Verbindungen, WLAN einem Netzwerk bei.
-ja = 画面を共有するには Wi-Fi が必要です。MENU の「接続」でネットワークに接続してください。
-it = Condividi schermo richiede il Wi-Fi. Entra in una rete da MENU, Connessioni, Wi-Fi.
-vi = Chia sẻ màn hình cần Wi-Fi. Hãy vào một mạng trong MENU, Kết nối, Wi-Fi.
-ko = 화면 공유에는 Wi-Fi가 필요합니다. MENU의 연결에서 네트워크에 연결하세요.
-ru = Для показа экрана нужен Wi-Fi. Подключитесь в MENU, Связи, Wi-Fi.
+note = The selected Wi-Fi connection went away before the share started. A new start offers all three connections.
+en = Join Wi-Fi, connect a USB cable or start a hotspot.
+zh-Hans = 连接 Wi-Fi、连接 USB 线或开启热点。
+es = Conéctate a Wi-Fi, conecta un cable USB o crea un punto de acceso.
+pt-BR = Conecte-se ao Wi-Fi, use um cabo USB ou crie um hotspot.
+fr = Rejoignez un réseau Wi-Fi, branchez un câble USB ou créez un point d’accès.
+de = Verbinde dich mit dem WLAN, stecke ein USB-Kabel ein oder starte einen Hotspot.
+ja = Wi-Fi に接続するか、USB ケーブルを接続するか、ホットスポットを開始してください。
+it = Collegati al Wi-Fi, collega un cavo USB o attiva un hotspot.
+vi = Kết nối Wi-Fi, cắm cáp USB hoặc bật điểm phát sóng.
+ko = Wi-Fi에 연결하거나 USB 케이블을 연결하거나 핫스팟을 켜세요.
+ru = Подключитесь к Wi-Fi, подключите USB-кабель или включите точку доступа.
 
 [screenshare.no_start]
 note = A's answer on the row when Share Screen could not start, and a pop-up when somebody came to watch and the handheld had no picture to send
