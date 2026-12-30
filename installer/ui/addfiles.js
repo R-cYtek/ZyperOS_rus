@@ -1182,7 +1182,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const lines = (e) => { const g = d.createRange(); g.selectNodeContents(e); let n = 0, y = -1e9; for (const q of [...g.getClientRects()].filter((q) => q.width).sort((a, b) => a.top - b.top)) if (q.top - y > q.height / 2) { n++; y = q.top; } return n; };
 		const sizing = (e) => e.getAnimations().some((a) => a.id !== "mk-field" && a.effect?.getKeyframes?.().some((k) => "width" in k || "height" in k || "maxWidth" in k));
 		new MutationObserver((ms) => {
-			if (ms.some((m) => m.type === "childList")) fields = null;
+			if (ms.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1))) fields = null;
 			if (stillMo()) return;
 			const hit = new Set();
 			for (const m of ms) {
@@ -4014,7 +4014,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const main = d.getElementById("main");
 		const SLIDE = 44;
 		// the scroll places inside a part, so one held on screen shows where it was, not its top
-		const scrolls = (el) => [el, ...el.querySelectorAll("*")].filter((x) => x.scrollTop > 0).map((x) => [x, x.scrollTop]);
+		// (each noted as it is scrolled: a look at every element, in each frame, was the dearest part of this)
+		const scrolled = new Set(); d.addEventListener("scroll", (e) => { if (e.target.nodeType === 1) scrolled.add(e.target); }, { capture: true, passive: true });
+		const scrolls = (el) => { for (const x of scrolled) if (!x.isConnected) scrolled.delete(x); return [...scrolled].filter((x) => el.contains(x) && x.scrollTop > 0).map((x) => [x, x.scrollTop]); };
 		const hold = (el, box, rect, dir, scr, quick) => {
 			const pr = box.getBoundingClientRect();
 			if (getComputedStyle(box).position === "static") box.style.position = "relative";
@@ -4042,7 +4044,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// buttons call it directly), so the pages are watched, with where the shown page sat kept each frame.
 		let lastStep = null, lastRect = null, lastDisp = "block", lastScr = [], lastHead = "";
 		const head = main.querySelector(":scope > .head");
-		const keep = () => { const cur = main.querySelector(":scope > .step:not([hidden])"); if (cur && !cur.style.position) { lastStep = cur; lastRect = cur.getBoundingClientRect(); lastDisp = getComputedStyle(cur).display; lastScr = scrolls(main).filter(([x]) => x !== main); lastHead = head ? head.textContent : ""; } };
+		const keep = () => { const cur = [...main.children].find((e) => e.matches(".step:not([hidden])")); if (cur && !cur.style.position) { lastStep = cur; lastRect = cur.getBoundingClientRect(); lastDisp = getComputedStyle(cur).display; lastScr = scrolls(main).filter(([x]) => x !== main); lastHead = head ? head.textContent : ""; } };
 		pageKeep(keep);
 		new w.MutationObserver(() => {
 			const neu = main.querySelector(":scope > .step:not([hidden])");
@@ -4602,8 +4604,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const SX = 'section[data-step="games"] .sx';
 		const key = (r) => (r.children[1] || r).textContent.trim().slice(0, 24);
 		const seen = new Map();
+		let list = null;
 		const keep = () => {
-			const list = d.querySelector(SX + " .sx-list");
+			if (state.step !== "games") return;
+			if (!list || !list.isConnected) list = d.querySelector(SX + " .sx-list");
 			// (only rows drawn: in Advanced the table is hidden and every row measures 0, and back in Easy each eased open
 			// from that, the table squashed and growing)
 			if (list) for (const r of list.children) if (r.getClientRects().length && !r.getAnimations().some((x) => x.id === "mk-sxrow")) { const c = getComputedStyle(r); seen.set(key(r), { h: r.getBoundingClientRect().height, bg: c.backgroundColor, el: r }); }

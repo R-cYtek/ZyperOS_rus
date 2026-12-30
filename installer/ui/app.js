@@ -1418,8 +1418,8 @@ document.addEventListener("keydown", (e) => {
 	keyDraw();
 });
 document.addEventListener("pointerdown", () => { if (kb.on) { kb.on = false; keyDraw(); } }, true);
-new MutationObserver((list) => { if (list.some((m) => !cue.arrow || !cue.arrow.contains(m.target))) cueCheck(); })
-	.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "inert", "aria-modal"] });
+new MutationObserver((list) => { if (!cue.kick && list.some((m) => !(cue.arrow && cue.arrow.contains(m.target)) && pageChange(m))) cueCheck(); })
+	.observe(document.body, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ["hidden", "disabled", "class", "inert", "aria-modal"] });
 addEventListener("resize", cueCheck);
 // anything done: the pointer goes quiet; the control itself clicked: it's done there
 for (const type of ["pointerdown", "keydown", "wheel"]) addEventListener(type, (e) => {
@@ -12268,17 +12268,28 @@ let pageKeepTick = 0;
 function pageKeep(f) { pageKept.push(f); pageChanged(); }
 pageKeep.n = 0;
 function pageChanged() { if (!pageKeepTick) pageKeepTick = requestAnimationFrame(pageKeepFrame); }
-// (the footer's line, always walking, moves nothing else, nor does what never ends)
-const pageMoves = () => document.getAnimations().some((a) => a.playState === "running" && a.effect && a.effect.getComputedTiming().endTime !== Infinity && !(a.effect.target && a.effect.target.closest(".mq")));
+// (the footer's line, always walking, the pointer's arrow and the score move nothing else, nor does what never ends)
+const pageMoves = () => document.getAnimations().some((a) => a.id !== "cue" && a.playState === "running" && a.effect && a.effect.getComputedTiming().endTime !== Infinity && !(a.effect.target && a.effect.target.closest(".mq, .fun-score")));
 function pageKeepFrame() {
 	pageKeepTick = 0;
 	pageKeep.n++;
 	for (const f of pageKept) f();
 	if (pageMoves()) pageChanged();
 }
-// (a picture's next frame, or one drawn over the page, changes no place on it)
-new MutationObserver((all) => { if (all.some((m) => m.type !== "attributes" || !m.target.matches("img, canvas, .fin-zy, .fin-fx, .fun-bg, .mq, .mq *"))) pageChanged(); })
-	.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+// Whether it changes a place on the page: not a picture's next frame, not what is drawn over the page, not a value
+// written again as it was (the timers do, several times a second), and not a thing pushed about where it stands, which
+// keeps its place, until it is let go
+const PUSHED = /(?:^|;)\s*(?:transform|transform-origin|translate|rotate|scale|z-index|visibility|will-change)\s*:[^;]*/g;
+function pageChange(m) {
+	if (m.type !== "attributes") return true;
+	const e = m.target, was = m.oldValue || "", now = e.getAttribute(m.attributeName) || "";
+	if (m.oldValue === e.getAttribute(m.attributeName) || e.matches("img, canvas, .fin-zy, .fin-fx, .fun-bg, .fun-score, .fun-score *, .mq, .mq *")) return false;
+	if (m.attributeName !== "style") return true;
+	const bare = (v) => v.replace(PUSHED, "").replace(/[;\s]+/g, " ").trim();
+	return bare(was) !== bare(now) || /transform|translate/.test(was) && !/transform|translate/.test(now);
+}
+new MutationObserver((all) => { if (!pageKeepTick && all.some(pageChange)) pageChanged(); })
+	.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true });
 for (const ev of ["scroll", "input", "change", "click", "toggle", "load", "transitionrun", "animationstart"]) document.addEventListener(ev, pageChanged, { capture: true, passive: true });
 addEventListener("resize", pageChanged);
 document.fonts.addEventListener("loadingdone", pageChanged);
