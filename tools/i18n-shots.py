@@ -2819,7 +2819,7 @@ for _row in (140, 141, 142, 143, 146, 147, 148, 149, 150, 151, 152, 153):
 EXTRA.setdefault("speed-set", ("demo", "PS1", ["--hotkeys", "122"]))
 SHOT_LIB["speed-set"] = {"hotkeys": "2;ffspeed:max,ffmute:1,rwon:1,rwsecs:60,slow:0.25,vhs:0,alone:0"}
 for _name, _tag, _row in (("game", "SFC", "122"), ("game-alone", "SFC", "126"), ("game-heavy", "PS1", "122"),
-                          ("game-used", "PS1", "126"), ("game-never", "N64", "122")):
+                          ("game-used", "PS1", "126"), ("game-one", "N64", "126"), ("game-never", "N64", "122")):
     EXTRA.setdefault("speed-" + _name, ("demo", _tag, ["--screen", "games", "--hk-game", "--hotkeys", _row]))
 EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-capture", "2", "--hk-key", "3"]))
 # Player 2 (src/p2.h): its one page over a paused NES game in every state

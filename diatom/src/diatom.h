@@ -753,8 +753,8 @@ void diatom_input_stick_hold(bool held);
 /* The buttons the map gives Stick On/Off, and in *hold those it gives Stick
  * While Held (DIATOM_BIT); none while the stick is off */
 uint32_t diatom_input_stick_keys(uint32_t *hold);
-/* Whether the player's map leaves button `b` as it is */
-bool diatom_input_plain(int b);
+/* Whether button `b` is one of those */
+bool diatom_input_stick_key(int b);
 /* RUN lstick=dpad: the handheld's left stick is the d-pad too (stick.h's
  * stick_dpad_of), for a system whose controllers had no stick; off at every
  * RUN that does not say so. SETLSTICK says it again over a game that runs

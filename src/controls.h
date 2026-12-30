@@ -198,9 +198,10 @@ int ctl_game_rows(const ctl_game *g, int page, menu_row *out, ctl_buf *b);
 bool ctl_game_known(const char *tag);
 
 /* Whether the handheld's L2 and R2 do nothing in a game of this system on
- * this core, so Rewind and Fast Forward can have them with no SELECT held
- * (Diatom's alone=): the core reads neither, and this page names neither.
- * Only cores looked at are free; any other keeps its buttons. */
+ * this core, or something Rewind and Fast Forward may have them from, with no
+ * SELECT held (Diatom's alone=): what L2 and R2 Alone's Auto comes to. Only
+ * cores looked at are here; any other keeps its buttons until the player
+ * turns it on. */
 bool ctl_free_triggers(const char *tag, const char *ext, const char *core);
 
 /* Whether a system's core keeps save states, so its in-game menu has a quick

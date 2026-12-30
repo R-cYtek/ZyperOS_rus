@@ -82,14 +82,15 @@ typedef struct {
 	signed char length;           /* how far back, HK_RL_* */
 	signed char slow;             /* slow motion's speed, HK_SM_* */
 	bool        vhs;              /* a video tape's picture and words */
-	bool        alone;            /* L2 and R2 with no SELECT, where no game uses them */
+	signed char alone;            /* L2 and R2 with no SELECT: HK_RW_*, by the system as Rewind is */
 	signed char last;             /* Last Time On..., HK_LT_* */
 	signed char saves;            /* Rewind Saves: HK_RW_*, by the system as Rewind is */
 } hk_table;
 
 /* ZyperOS's own: the four with their shoulders, the Microphone on Y, the
  * rest None; Fast Forward's speed 2x, Rewind by the system and 30 seconds
- * long, slow motion 1/2x, sound, the tape's look and L2 and R2 alone on */
+ * long, slow motion 1/2x, sound, the tape's look, and L2 and R2 alone by the
+ * system */
 void hk_default(hk_table *t);
 
 bool hk_equal(const hk_table *a, const hk_table *b);
@@ -124,8 +125,8 @@ bool hk_saves(const hk_table *t, bool system_on);
 
 /* Everything of t Diatom is told but the keys, the RUN fields after
  * hotkeys= and SETHOTKEYS's after keys=, tabs between: "ffspeed=2\trewind=30
- * \tslow=0.5\tvhs=1\talone=l2r2". `free_l2`, `free_r2`: the game has no use
- * for that button. A field left out is off, so all are said each time. */
+ * \tslow=0.5\tvhs=1\talone=l2r2". `free_l2`, `free_r2`: that button is
+ * free here, by the system or by the player's On. A field left out is off, so all are said each time. */
 void hk_run_speed(const hk_table *t, bool system_on, bool free_l2, bool free_r2, char *out, size_t n);
 
 /* The action key `key` is on in t, other than `not`; -1 for none */

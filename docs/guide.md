@@ -544,8 +544,8 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **X** (in the in-game menu) | Quit, from any row of any tab: the game ends and the shelf comes back, as A on Quit does. The Quit row shows the X button to remind you |
 | **SELECT+R1** (in game) | quick save: a state into the Quick Slot |
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
-| **SELECT+L2** (in game) | hold: rewind. Tap: slow motion, and again to end it. **L2** held alone rewinds too, in a game that does not use it. See **Rewind, fast forward and slow motion** below |
-| **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, each tap goes to the next speed, and after Max it ends. **R2** held alone is fast forward too, in a game that does not use it |
+| **SELECT+L2** (in game) | hold: rewind. Tap: slow motion, and again to end it. **L2** held alone rewinds too, where games can spare it. See **Rewind, fast forward and slow motion** below |
+| **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, each tap goes to the next speed, and after Max it ends. **R2** held alone is fast forward too, where games can spare it |
 | **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
 | **SELECT + a button you choose** (in game) | your own hotkeys: Faster, Slower, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
 | **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
@@ -1829,9 +1829,13 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
 - **Slow motion:** tap SELECT+L2, and again to end it. While the game is fast
   or slow, a tap of SELECT+L2 is always back to normal speed.
 - **L2 and R2 alone:** hold L2 or R2 without SELECT for the same rewind and
-  fast forward, in a game that does not need them. On Game Boy Advance and
-  TurboGrafx-16 they take the place of Turbo L and R and of the six-button
-  switch; turn **L2 and R2 Alone** off to have those back.
+  fast forward. This is on from the start where games can spare them, and off
+  where they need them, such as PlayStation; **L2 and R2 Alone** turns it on or
+  off for a game, a system or every game. On these systems it takes the place
+  of something, and Off gives that back: Turbo L and R on Game Boy Advance, the
+  six-button switch on TurboGrafx-16, the difficulty switches' B on Atari 2600,
+  keypad 3 and 1 on Atari 5200 (L1 still shows the whole keypad), and up and
+  down of the second d-pad on WonderSwan, which games held upright play with.
 - **While you hold Rewind:** Left and Right step one picture at a time, Up and
   Down jump to a save or a mark, A sets a mark, B goes back to it and times
   each try, and X saves the tape so far as a video. A mark lasts as long as the
@@ -1856,7 +1860,7 @@ system or Every Game:
 | **Slow Motion Speed** | `3/4x`, `1/2x` or `1/4x` |
 | **Sound** | `Follow Speed`, the game's sound faster, slower or backward with the picture, or `Off`, silence at every speed but the normal one |
 | **VHS Effect** | the lines, the jumps and the words of a video tape while a game rewinds, and its words at the other speeds |
-| **L2 and R2 Alone** | whether L2 and R2 work without SELECT. `Not Available` in a game that needs both. A button you set to None in the Controls tab is free for it too |
+| **L2 and R2 Alone** | whether L2 and R2 work without SELECT: `Auto`, `On` or `Off`. Auto is on where games can spare them, and for a system or a game it says which: `Auto · On` or `Auto · Off`. With On, the game does not get those two buttons. A button you gave another job in the Controls tab keeps it, and one you set to None is free. `Not Available` on Nintendo DS, whose L2 and R2 are the screens and the stylus, and where a game runs without Diatom, such as OpenBOR |
 | **Last Time On...** | your last 10 seconds, played before a game goes on from its save: `Off`, `After a Day` away or `Always`. Any button skips it; with nobody there, the game waits in its menu after half a minute. It needs Rewind Saves |
 | **Rewind Saves** | `Auto`, `On` or `Off`: the last 10 seconds are kept beside each save state, so you can rewind as soon as you go on. Auto is on where Rewind's Auto is. Up to 0.3 MB a save there, about 2 MB on the heavier systems |
 
