@@ -96,6 +96,7 @@
 #include "games.h"
 #include "hareart.h"
 #include "hotspot.h"
+#include "hotspotuse.h"
 #include "emptyhome.h"
 #include "captive.h"
 #include "p2.h"
@@ -5161,6 +5162,10 @@ static void status_gather(status_marks *m, bool moving)
 	memset(m, 0, sizeof *m);
 	if (!plat_has_wifi()) {
 		wifi = STATUS_WIFI_NONE;
+	} else if (hotspot_in_use()) {
+		/* The radio is on as an access point, with no supplicant to ask:
+		 * the whole fan, as Quick Settings' tile has it then */
+		wifi = STATUS_WIFI_FULL;
 	} else if (!moving) {
 		wifi_state ws = menu_wifi(NULL, 0);
 
