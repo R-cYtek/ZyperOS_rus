@@ -15,7 +15,8 @@ CHECKS += check-zystream
 #| file that is not whole, no offer without the key or the PIN, the handheld's name led to its address and nothing else had by it, the UDP port silent to junk, to
 #| an unsigned request and to a stranger's handshake, two viewers with a password each, five
 #| wrong PINs closing the PIN, a new PIN taken only after its wait, the wait twice as long the
-#| second time and no PIN at all after the third, the key opening through all of it, a silent
+#| second time and no PIN at all after the third, the key opening through all of it, the picture's port never the
+#| page's nor one under 1024, which a browser drops, a silent
 #| viewer dropped, no encoder with nobody watching, the state's file, and the share ended once
 #| the launcher's end of its pipe is closed, or handed over to a port and taken back after it. Last, somebody
 #| hostile against the sanitizers' build of zystream (`tools/zystream-hostile.c`): a stranger's

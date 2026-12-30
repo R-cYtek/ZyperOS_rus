@@ -203,6 +203,7 @@ int lyr_at(const lyr_text *l, int ms)
 	int lo = 0, hi = l->n - 1, at = -1;
 
 	if (!l->timed) return -1;
+	ms += LYR_LEAD_MS;
 	while (lo <= hi) {
 		int mid = (lo + hi) / 2;
 
@@ -210,4 +211,13 @@ int lyr_at(const lyr_text *l, int ms)
 		else hi = mid - 1;
 	}
 	return at;
+}
+
+int lyr_next_in(const lyr_text *l, int at, int ms)
+{
+	int left;
+
+	if (!l->timed || at + 1 >= l->n) return -1;
+	left = l->lines[at + 1].ms - LYR_LEAD_MS - ms;
+	return left > 0 ? left : 0;
 }

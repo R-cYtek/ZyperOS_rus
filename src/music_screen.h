@@ -39,6 +39,8 @@ bool music_lyrics_songs(lyrrun_list *out);
 bool music_lyrics_job(const char *song, lyrrun_job *out);
 bool music_lyrics_file(const char *song, char *out, size_t n);
 void music_lyrics_took(const lyrrun_status *st);
+/* What a run says when it stops early, in the language in use */
+const lyrrun_words *music_lyrics_words(void);
 void music_lyrics_end(bool asked_any);
 /* Get Lyrics' own panel is open, with its run or about to start it: the lane
  * starts no run of its own under it (there is one run, src/lyrrun.h) */

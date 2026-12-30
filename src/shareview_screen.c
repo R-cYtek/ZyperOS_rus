@@ -486,7 +486,8 @@ static void address_look(unsigned now)
 		.addr = screenshare_on() && !g_port_menu && webway_door(&g_via) ? screenshare_host() : NULL, .port = screenshare_port(),
 		.name_held = g_xs.on || with_p2 || dev_ssh_has_name(),
 		.name_off = link_holds_radio() || share_holds_radio(),
-		.door_held = g_xs.on || with_p2 || httpd_running() }, now);
+		.door_held = g_xs.on || with_p2 || httpd_running(),
+		.sheet = webway_hot(&g_via) }, now);
 	screenshare_known_as(sharefront_name(), sharefront_open());
 }
 

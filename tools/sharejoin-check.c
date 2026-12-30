@@ -64,8 +64,8 @@ static void screenshare_known_as(const char *name, bool front)
 }
 bool sshlink_if_addr(const char *ifname, char *addr, size_t n) { (void)ifname; snprintf(addr, n, "%s", HOME); return true; }
 
-static bool g_named;
-bool mdns_start(const char *ifname, const char *addr, bool probe) { (void)ifname; (void)addr; (void)probe; return g_named = true; }
+static bool g_named, g_no_name;
+bool mdns_start(const char *ifname, const char *addr, bool probe) { (void)ifname; (void)addr; (void)probe; return g_named = !g_no_name; }
 void mdns_stop(void) { g_named = false; }
 void mdns_poll(unsigned now) { (void)now; }
 const char *mdns_name_at(const char *addr) { return g_named && !strcmp(addr, HOME) ? "zyperos.local" : NULL; }
@@ -78,10 +78,11 @@ static void later(void) { now += LOOK_MS; pass(); }
 
 /* ---- the phone --------------------------------------------------------------- */
 
-/* The handheld's address for `captive.apple.com`, as the phone is told it */
-static bool resolves(void)
+/* The handheld's address for a name, as the phone is told it */
+#define ASK_HEAD "\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00"
+#define resolves(name) resolves_q((const uint8_t *)ASK_HEAD name "\x00\x00\x01\x00\x01", sizeof ASK_HEAD name "\x00\x00\x01\x00\x01")
+static bool resolves_q(const uint8_t *ask, size_t size)
 {
-	static const uint8_t ask[] = "\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07" "captive\x05" "apple\x03" "com\x00\x00\x01\x00\x01";
 	struct sockaddr_in to = { .sin_family = AF_INET, .sin_port = htons((uint16_t)captivedns_port()) };
 	const int fd = socket(AF_INET, SOCK_DGRAM, 0);
 	uint8_t r[256];
@@ -89,7 +90,7 @@ static bool resolves(void)
 
 	inet_pton(AF_INET, HOME, &to.sin_addr);
 	fcntl(fd, F_SETFL, O_NONBLOCK);
-	if (sendto(fd, ask, sizeof ask - 1, 0, (struct sockaddr *)&to, sizeof to) < 0) { close(fd); return false; }
+	if (sendto(fd, ask, size - 1, 0, (struct sockaddr *)&to, sizeof to) < 0) { close(fd); return false; }
 	for (int i = 0; i < 500 && n <= 0; i++) { pass(); usleep(1000); n = recv(fd, r, sizeof r, 0); }
 	close(fd);
 	return n > 4 && !memcmp(r + n - 4, "\x7f\x00\x00\x01", 4);
@@ -124,14 +125,14 @@ static const char *told(const char *asked)
 
 int main(void)
 {
-	char want[1024];
+	char want[1024], sheet[1024];
 	const int zero = 0;
 
 	/* A port that is free here, in 80's place */
 	CHECK(httpd_start_on(HOME, &zero, 1), "a free port");
 	g_port80 = httpd_port();
 	httpd_stop();
-	CHECK(joins_part("answer", "share", HOME, 81, want, sizeof want), "the answer that is written down");
+	CHECK(joins_part("answer", "share", HOME, 81, want, sizeof want) && joins_part("answer", "share-sheet", HOME, 81, sheet, sizeof sheet), "the answers that are written down");
 
 	/* The share on the hotspot */
 	CHECK(webway_open(&g_via, HOT_WATCH, WEBWAY_HOTSPOT), "the hotspot begins");
@@ -140,15 +141,23 @@ int main(void)
 	g_radio = HOTSPOT_UP;
 	g_share_on = true;
 	later();
-	CHECK(resolves(), "a phone that joins is told that its check is the handheld");
+	CHECK(resolves("\x07" "captive\x05" "apple\x03" "com"), "a phone that joins is told that its check is the handheld");
+	/* An iPhone asks the name by multicast (src/mdns.c); an Android phone may ask our DNS alone */
+	CHECK(resolves("\x07" "zyperos\x05" "local"), "and so is one that asks our DNS for the name to type");
 	for (int k = 0; k < JOINS_N; k++) {
 		const char *said = told(JOINS_ASKED[k]);
 
-		if (strcmp(said, want)) printf("  %s got: %.60s\n", JOINS_ASKED[k], said);
-		CHECK(!strcmp(said, want), "its check on port 80 is sent to the share's page, so the sign-in sheet opens");
+		if (strcmp(said, sheet)) printf("  %s got: %.60s\n", JOINS_ASKED[k], said);
+		CHECK(!strcmp(said, sheet), "its check on port 80 is sent to the share's page, so the sign-in sheet opens");
 	}
-	CHECK(!strstr(want, "PIN") && !strchr(want, '#') && !strchr(want, '?'), "with no key and no PIN in the answer");
+	CHECK(!strstr(sheet, "PIN") && !strchr(sheet, '#') && !strstr(sheet, "k=") && !strstr(sheet, "pin="), "with no key and no PIN in the answer");
 	CHECK(!strcmp(g_typed, "zyperos.local"), "and the address to type needs no number");
+	{
+		char at_end[80];
+
+		snprintf(at_end, sizeof at_end, "/?%s\r\n", g_typed);
+		CHECK(strstr(sheet, at_end), "which is the one that the sheet's page is told to say");
+	}
 
 	/* File Transfer beside it, or Player 2: port 80 is theirs at once */
 	g_xs.on = true; pass();
@@ -156,7 +165,12 @@ int main(void)
 	g_xs.on = false; g_p2 = P2_WAITING; later();
 	CHECK(!strcmp(told("iphone-check"), "refused"), "nor Player 2's");
 	g_p2 = P2_OFF; later();
-	CHECK(!strcmp(told("iphone-check"), want), "the share's again after them");
+	CHECK(!strcmp(told("iphone-check"), sheet), "the share's again after them");
+	/* No name to be had: the page says its number, as the handheld's screen does */
+	g_share_on = false; pass();
+	g_no_name = g_share_on = true; later();
+	CHECK(!strcmp(told("iphone-check"), want) && !strcmp(g_typed, HOME), "with no name the sheet is told none");
+	g_no_name = false;
 	/* The end: the door, the name, the DNS and the network */
 	g_share_on = false; pass();
 	webway_close(&g_via);

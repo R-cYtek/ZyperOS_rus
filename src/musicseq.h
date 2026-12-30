@@ -23,6 +23,7 @@ typedef struct {
 	bool going;                /* false: the part is over */
 	int  done, found;
 	char now[330];
+	unsigned wait_ms;          /* it gives a server time: what is left of it, 0 none */
 	char problem[96];          /* why it stopped early, or "" */
 } musicseq_step_t;
 
@@ -37,6 +38,7 @@ typedef struct {
 	int  done, n;              /* asked about, of how many, the parts together */
 	int  found[MUSICSEQ_PARTS];
 	char now[330];
+	unsigned wait_ms;
 	char problem[96];
 } musicseq_status;
 

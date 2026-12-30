@@ -9,10 +9,12 @@
  * (DESIGN.md 11.92, my pick in the Music Player lab, 2026-12-22).
  *
  * LRCLIB is a public database of lyrics that asks for no key and no
- * account. Its rules, as its documentation has them (read 2026-12-22): a
+ * account. Its rules, as its documentation has them (read 2026-12-30): a
  * User-Agent naming the application, its version and where it lives (net.c
  * sends the project's); requests one after another, a few hundred
- * milliseconds apart; and a 429 honored for as long as its Retry-After says.
+ * milliseconds apart, and about 90 a minute from one address at the most;
+ * and a 429 (too many) and a 503 (the server is full) honored for as long
+ * as their Retry-After says. src/lyrrun.h keeps them.
  * It finds a song by its title and artist, and its album and length where
  * they are given: the length has to be the record's within two seconds, so
  * it is only sent when the index knows it.

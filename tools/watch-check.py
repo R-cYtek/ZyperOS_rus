@@ -289,12 +289,27 @@ def sign_in_sheet(page, root, url):
     page.until(STATE + " === 'gate'", 8, "a phone that joined meets the PIN's boxes")
     check(page.js(NOTE + " === null && document.querySelector('script[src=\"captive.js\"]').hasAttribute('data-watch')"), "off the handheld's own network its page has no note")
     with open(os.path.join(root, "captive.js"), encoding="utf-8") as f: note = f.read()
-    page.js("(() => { const s = document.createElement('script'); s.setAttribute('data-watch', ''); s.textContent = %s; document.body.append(s); })()" % json.dumps(note))
-    page.until(NOTE + " !== null", 3, "on it, the note")
-    said = page.js(NOTE + ".textContent") or ""
-    check("Use Without Internet" in said and "127.0.0.1" in said and "Downloads" not in said, "with the way to Safari alone")
+    def noted(at, what):
+        page.fresh(url + at)
+        page.until(STATE + " === 'gate'", 8, what)
+        page.js("(() => { const s = document.createElement('script'); s.setAttribute('data-watch', ''); s.textContent = %s; document.body.append(s); })()" % json.dumps(note))
+        page.until(NOTE + " !== null", 3, "the note is there")
+        return page.js(NOTE + ".textContent") or "", page.js(NOTE + ".querySelector('strong').textContent")
+    # What to type is the name that the handheld's port 80 gave (src/sharefront.c), and nobody else's
+    for name in ("zyperos.local", "zyperos-2.local"):
+        check(noted("?" + name, "sent on with %s" % name)[1] == name, "the note says to open it")
+    number = url.split("/")[2]
+    for name in ("zyperos.local.example.com", "example.com", "xzyperos.local"):
+        check(noted("?" + name, "sent on with %s" % name)[1] == number, "the note does not name it")
+    said, at = noted("", "on the handheld's own network, with no name")
+    check("Use Without Internet" in said and at == number and "Downloads" not in said, "the way to Safari alone, by the number")
     boxes = "(() => { const n = %s.getBoundingClientRect(), b = document.querySelector('.gate .panel').getBoundingClientRect(); return n.top === 0 && n.width === innerWidth && b.top >= n.bottom && b.bottom <= innerHeight; })()" % NOTE
     check(page.js(boxes), "over the PIN's boxes, which all fit under it")
+    # A phone opens its keys for a finger's tap alone, so each box has to get it: nothing may lie over them
+    for i in range(1, 5):
+        page.js("document.activeElement.blur()")
+        tap(page, ".gate .boxes input:nth-child(%d)" % i)
+        page.until("document.activeElement === document.querySelector('.gate .boxes input:nth-child(%d)')" % i, 2, "a finger's tap is in box %d" % i)
     type_pin(page, PIN)
     page.until(STATE + " === 'live'", 10, "the PIN shows the picture there too")
     under = "(() => { const n = %s.getBoundingClientRect(), b = document.querySelector('.bar').getBoundingClientRect(), v = video.getBoundingClientRect(); return b.top >= n.bottom && v.top >= b.bottom - 1 && v.bottom <= innerHeight && v.width > 100; })()" % NOTE

@@ -60,14 +60,15 @@ LEFT = re.compile(r"downloads-test: music .* known=1 covers=(\d+) lyrics=(\d+) "
 
 
 class Lyrics(M.Lyrics):
-    """dl-music-check's LRCLIB, and out of order for one song while `down` is set: that song is
-    still to get after the run, where one LRCLIB does not have is not asked about for a month
-    (src/music_screen.c's LYR_ASK_AGAIN_S)."""
+    """dl-music-check's LRCLIB, and out of order for one song while `down` is set (a 500: a 503 is
+    a full server, asked again until it answers): that song is still to get after the run, where
+    one LRCLIB does not have is not asked about for a month (src/music_screen.c's
+    LYR_ASK_AGAIN_S)."""
     down = False
 
     def do_GET(self):
         if Lyrics.down and "track_name=Open" in self.path:
-            self.send_error(503)
+            self.send_error(500)
             return
         super().do_GET()
 

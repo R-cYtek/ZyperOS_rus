@@ -1835,7 +1835,8 @@ mp4_exit music_lyrics(app *a)
 		now = plat_now_ms();
 		at_ms = (int)(mp4c_at_live() * 1000);
 		if (g_lyr.have && g_lyr.text.timed) {
-			/* The sung line glides to the middle (**move**, out) */
+			/* The sung line glides to the middle (**move**, out), LYR_LEAD_MS
+			 * before it is heard */
 			i = lyr_at(&g_lyr.text, at_ms);
 			if (i != sung) {
 				const float k = moved && now - moved < DS_MS_MOVE ? ds_out((float)(now - moved) / DS_MS_MOVE) : 1;
@@ -1864,8 +1865,8 @@ mp4_exit music_lyrics(app *a)
 			shown_s = (int)mn->at;
 			shown_state = (int)mn->state;
 			/* Again when the next line is due, a second at most */
-			if (g_lyr.have && g_lyr.text.timed && mn->state == MU_PLAYING && sung + 1 < g_lyr.text.n) {
-				const int next = g_lyr.text.lines[sung + 1].ms - at_ms;
+			if (g_lyr.have && g_lyr.text.timed && mn->state == MU_PLAYING) {
+				const int next = lyr_next_in(&g_lyr.text, sung, at_ms);
 
 				if (next >= 0 && (uint32_t)next < wait) wait = (uint32_t)next;
 			}
@@ -2036,6 +2037,14 @@ void music_lyrics_end(bool asked_any)
 	g_asked_unsaved = 0;
 }
 
+const lyrrun_words *music_lyrics_words(void)
+{
+	static lyrrun_words w;
+
+	w = (lyrrun_words){ T(S_MUSICLIB_ART_NO_NETWORK), T(S_MP4_LYR_BUSY), T(S_IMMICH_ST_CARD) };
+	return &w;
+}
+
 static bool g_lyr_panel;
 
 bool music_lyrics_panel(void)
@@ -2055,12 +2064,12 @@ void music_lyrics_get(app *a)
 static void lyrics_get(app *a)
 {
 	const char *base = getenv("ZYPEROS_LRCLIB_URL");
-	char head[400], fit[200], where[64], counts[160];
+	char head[400], fit[200], where[64], counts[160], left[24], waits[160];
 	lyrrun_list songs;
 	lyrrun_status st;
-	menu_row rows[3];
+	menu_row rows[4];
 	bool working, done = false;
-	int n, lv;
+	int n, lv, n_rows;
 	float k;
 
 	if (!net_online()) {
@@ -2082,7 +2091,7 @@ static void lyrics_get(app *a)
 	 * (album_art_screen gives it up first too) */
 	sync_abandon();
 	working = lyrrun_begin(&songs, music_lyrics_job, "/tmp/zyperos-lrclib.json", base && base[0] ? base : LF_BASE,
-	                       T(S_MUSICLIB_ART_NO_NETWORK), T(S_MP4_LYR_BUSY));
+	                       music_lyrics_words());
 	memset(&st, 0, sizeof st);
 	fprintf(stderr, "lyrics: %d song%s to ask about\n", n, n == 1 ? "" : "s");
 	plat_input_flush();
@@ -2109,7 +2118,17 @@ static void lyrics_get(app *a)
 		else           snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS), st.found, st.missing);
 		rows[0] = (menu_row){ T(S_MP4_LIB_SONGS), where, false };
 		rows[1] = (menu_row){ T(S_MP4_LYRICS), counts, false };
-		rows[2] = (menu_row){ working ? b_legend(S_KEYHINT_STOP) : b_legend(S_KEYHINT_CLOSE), NULL, false };
+		n_rows = 2;
+		/* LRCLIB asked for time: how long, counted down, in a line of its
+		 * own; the heading's is too short for it and cut the time off */
+		if (working && st.wait_ms) {
+			const unsigned sec = (st.wait_ms + 999) / 1000;
+
+			snprintf(left, sizeof left, "%u:%02u", sec / 60, sec % 60);
+			snprintf(waits, sizeof waits, T(S_RADL_RETRYING), left);
+			rows[n_rows++] = MENU_QUIET(waits);
+		}
+		rows[n_rows++] = (menu_row){ working ? b_legend(S_KEYHINT_STOP) : b_legend(S_KEYHINT_CLOSE), NULL, false };
 
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
@@ -2137,7 +2156,7 @@ static void lyrics_get(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw(a, head, rows, 3, -1, menu_std_width(a), ZYPEROS_ACCENT);
+		menu_draw(a, head, rows, n_rows, -1, menu_std_width(a), ZYPEROS_ACCENT);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

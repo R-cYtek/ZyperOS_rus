@@ -17,7 +17,9 @@
  * every name leads to the handheld there, so what a phone asks to see whether
  * the network has internet comes to port 80, and any answer but the one it
  * wants opens the sheet, on the page. The answer names no key: the page asks
- * for the PIN there as anywhere.
+ * for the PIN there as anywhere. It does say the handheld's name, while that
+ * answers: the page's note in the sheet (res/web/captive.js) then has the
+ * address to type that the handheld's screen has, not the number the sheet is at.
  *
  * The name is src/mdns.h's, of which there is one for the launcher. File
  * Transfer, Developer Mode's SSH and Player 2 start and stop it for themselves.
@@ -33,6 +35,7 @@ typedef struct {
 	bool        name_held;  /* somebody else keeps the name */
 	bool        name_off;   /* no name on this network (src/link.h, src/share_screen.h) */
 	bool        door_held;  /* somebody else has port 80, or is about to */
+	bool        sheet;      /* the handheld's own hotspot: the page may open in a phone's sign-in sheet */
 } sharefront_facts;
 
 /* At every pass, with a share or without: the name and the door follow the

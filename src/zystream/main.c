@@ -13,8 +13,10 @@
  * It serves DIR/watch/ over plain HTTP at / on --addr alone (with the play
  * page's frame from DIR/play/, the page's words in the handheld's language
  * from DIR/i18n/CODE.js as i18n.js, and the handheld's look, PATH, as
- * theme.css: each from its one place, as p2d serves them), and the same
- * port number in UDP carries everything else. The door is FILE, two lines
+ * theme.css: each from its one place, as p2d serves them). Everything else
+ * goes by UDP on a port of its own, which the answer names and the system
+ * chooses: never the page's, as a browser drops a peer below port 1024 without
+ * a word (WebRTC's own rule, in Safari and Chrome). The door is FILE, two lines
  * that the launcher writes for itself alone: "key KEY" (the QR code's, 16
  * letters or more) and "pin NNNN" (the handheld's screen's). They are in a
  * file and not on the command line, where every program on the handheld
@@ -129,7 +131,7 @@ static int64_t g_pin_from_ms;              /* the PIN is taken from then on */
 static volatile sig_atomic_t g_sig_door;
 static volatile sig_atomic_t g_sig_size;   /* 1: half, 2: whole, asked by a signal */
 static char g_name_header[96];
-static int g_port, g_fps = 30, g_wrong;
+static int g_port, g_media, g_fps = 30, g_wrong;   /* the page's port, and the UDP one */
 static bool g_test_page, g_pin_closed, g_half, g_has_source;
 static bool g_no_picture;                  /* the capture has none to give: the end's reason */
 static src_kind g_kind;
@@ -454,7 +456,7 @@ static void offer(httpd_req *r)
 	DTLS_set_link_mtu(v->ssl, RTP_MTU);
 	SSL_set_accept_state(v->ssl);
 	snprintf(ip, sizeof ip, "%s", g_addr);
-	us = (sdp_ours){ v->ufrag, v->pwd, g_fp, ip, g_port, VIDEO_SSRC, SOUND_SSRC };
+	us = (sdp_ours){ v->ufrag, v->pwd, g_fp, ip, g_media, VIDEO_SSRC, SOUND_SSRC };
 	len = sdp_answer(&o, &us, out, sizeof out);
 	if (len < 0) { drop(v, "the answer does not fit"); httpd_reply_status(r, 500, "no"); return; }
 	/* Whose screen it is, told only to who was let in */
@@ -718,6 +720,7 @@ out:
 int main(int argc, char **argv)
 {
 	struct sockaddr_in a = { 0 };
+	socklen_t al = sizeof a;
 	int sources = 0;
 	const char *name = "";
 	int64_t looked = 0, door_seen = 0, held_at = 0;
@@ -766,12 +769,11 @@ int main(int argc, char **argv)
 	signal(SIGHUP, on_door);
 	signal(SIGUSR1, on_size);
 	signal(SIGUSR2, on_size);
-	a.sin_family = AF_INET;
-	a.sin_port = htons((uint16_t)g_port);
+	a.sin_family = AF_INET;            /* and no port: the system chooses one */
 	if (!door_read()) { fprintf(stderr, "zystream: no door in %s\n", g_door); return 1; }
 	if (inet_pton(AF_INET, g_addr, &a.sin_addr) != 1 || !cert_make()) { fprintf(stderr, "zystream: cannot start\n"); return 1; }
 	g_udp = socket(AF_INET, SOCK_DGRAM, 0);
-	if (g_udp < 0 || bind(g_udp, (struct sockaddr *)&a, sizeof a) || fcntl(g_udp, F_SETFL, O_NONBLOCK) || !httpd_start_on(g_addr, &g_port, 1)) {
+	if (g_udp < 0 || bind(g_udp, (struct sockaddr *)&a, sizeof a) || getsockname(g_udp, (struct sockaddr *)&a, &al) || fcntl(g_udp, F_SETFL, O_NONBLOCK) || !httpd_start_on(g_addr, &g_port, 1)) {
 		fprintf(stderr, "zystream: port %d is not free\n", g_port);
 		return 1;
 	}
@@ -780,7 +782,9 @@ int main(int argc, char **argv)
 		? "Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'\r\nReferrer-Policy: no-referrer\r\n"
 		: "Content-Security-Policy: default-src 'self'; frame-ancestors 'none'\r\nReferrer-Policy: no-referrer\r\n");
 	if (g_tie.fd >= 0) fcntl(g_tie.fd, F_SETFL, O_NONBLOCK);
+	g_media = ntohs(a.sin_port);
 	say("READY %d", g_port);
+	fprintf(stderr, "zystream: the picture and the sound on UDP port %d\n", g_media);
 
 	while (!g_term) {
 		struct pollfd p[4] = { { httpd_fd(), POLLIN, 0 }, { g_udp, POLLIN, 0 }, { -1, POLLIN, 0 }, { g_tie.fd, POLLIN, 0 } };

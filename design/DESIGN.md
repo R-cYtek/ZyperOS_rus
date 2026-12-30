@@ -4476,7 +4476,8 @@ what to type stays in the panel (11.35).
   top of the transfer page, **surface** over an **edge** line: what the sheet
   cannot do in **text** SemiBold, and the two steps to the real browser in
   **text-soft** with the address in **accent-ink** (res/web/captive.js).
-  Share Screen's page has the two steps alone, and its picture and its PIN
+  Share Screen's page has the two steps alone, with the name the handheld's
+  screen shows (`zyperos.local`) as the address, and its picture and its PIN
   take what the note leaves.
 
 *(My picks in the hotspot lab,
@@ -10317,7 +10318,7 @@ Get Lyrics', as the two screens run them, with one count ("12 / 40"); a
 part that stops for a reason (the network gone, the lyrics service busy)
 ends the lane there and is the done page's second line where nothing else
 is. Download's value and the heading's time take the longer of the games'
-and the music's (a second an album, two songs a second), and with nothing
+and the music's (a second an album, 80 songs a minute), and with nothing
 but music to get Download says how much ("12 to look up"). On the run page
 the counts over the keys have the music's after the kinds', a note and the
 covers and lyrics got together; with the music lane alone the heading is
@@ -16840,7 +16841,8 @@ its fill in **accent-ink**. Words with a time for each line (an .lrc file):
 the line that is sung stands in the middle in **menu** type and **text**, on
 two lines balanced where one does not hold it, never cut; the lines before
 and after in **meta** **text-dim**, a **list-row** apart; and the sung line
-glides to the middle in **move** as the song reaches it, a seek taking the
+glides to the middle in **move** half a second before the song reaches it
+(`LYR_LEAD_MS`, `src/lyrics.h`), to be read as it is heard, a seek taking the
 words with it. Words with no times (what a song's tags usually carry): every
 line **meta** **text-soft**, **look-list-row** apart, going by with the
 share of the song that has played. The words come from the song's own
@@ -16860,11 +16862,18 @@ the song as its `.lrc` file: the lines with their times where LRCLIB has
 them, else the plain words. It is Album Art's panel: the song being asked
 about under the heading, **Songs** with "214 / 573", **Lyrics** with
 "180 found · 34 not found", and B to stop, then to close. One request at a
-time, 400 ms apart, with the launcher's own User-Agent, as LRCLIB asks; told
-to slow down (429) it waits a minute once, then stops and says the service
-is busy; three requests in a row with no answer stop it as Album Art's are
-stopped. A song that has its `.lrc` file is never asked about, nor one
-whose tags carry words; a song LRCLIB has no words for is remembered
+time, with the launcher's own User-Agent and 80 a minute at the most, under
+what LRCLIB allows; told that it is too many (429) or that the server is full
+(503) it waits as long as LRCLIB says and asks about the same song again. A
+wait of two seconds or more is said under the counts, a quiet note, "No answer
+· trying again in 0:07", and on Downloads' run page in its line; B leaves in it
+as at any time. Six such answers for one song, or more than two minutes asked
+for, stop it, and it says the service is busy. A request has 30 seconds; a song
+with no answer at all is asked about again after 5, 15 and 30 seconds, said in
+the same line, and then has failed; a second song in a row with none stops the
+run, and only that says the network has gone. A song that failed is asked about
+again at the next run. A song that has its `.lrc` file is never asked about,
+nor one whose tags carry words; a song LRCLIB has no words for is remembered
 (`Music/.media/lyrics-asked.tsv`) and not asked about again for 30 days.
 Auto Off waits while it runs (`TASK_LYRICS`).
 

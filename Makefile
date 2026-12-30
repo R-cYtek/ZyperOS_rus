@@ -877,6 +877,7 @@ build-native/osdbar-check: tools/osdbar-check.c src/osdbar.c src/osdbar.h src/lo
 # marks drawn as the status lab drew them, in both themes, from the tokens.
 check-status: build-native/status-check
 	@./build-native/status-check
+	@CC='$(CC)' python3 tools/wifimark-check.py
 
 build-native/status-check: tools/status-check.c src/status.c src/status.h \
                           src/design.h FORCE
