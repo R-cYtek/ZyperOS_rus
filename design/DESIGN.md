@@ -4476,7 +4476,8 @@ what to type stays in the panel (11.35).
   top of the transfer page, **surface** over an **edge** line: what the sheet
   cannot do in **text** SemiBold, and the two steps to the real browser in
   **text-soft** with the address in **accent-ink** (res/web/captive.js).
-  Share Screen's page has the two steps alone, and its picture and its PIN
+  Share Screen's page has the two steps alone, with the name the handheld's
+  screen shows (`zyperos.local`) as the address, and its picture and its PIN
   take what the note leaves.
 
 *(My picks in the hotspot lab,

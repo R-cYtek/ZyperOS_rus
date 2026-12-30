@@ -10,7 +10,9 @@
  * agrees to stay on a network without internet, and this says how.
  *
  * Share Screen's page (res/web/watch) has it too, with data-watch on its tag:
- * the way to the real browser alone, as it saves and sends no file.
+ * the way to the real browser alone, as it saves and sends no file. The sheet
+ * is at a number there; what to type is the handheld's name, which its port 80
+ * gives after the ? while the name answers (src/sharefront.c).
  *
  * Served only on the hotspot (src/hare.c, hare_set_captive; src/zystream/main.c
  * for the share's page); everywhere else this file is answered empty. Nothing
@@ -23,6 +25,8 @@
 	var android = /Android/.test(ua) && /; wv\)/.test(ua);
 	var host = location.host || "10.42.1.1";
 	var watch = !!document.currentScript && document.currentScript.hasAttribute("data-watch");
+	/* Only a name of the handheld's: the note must not send anybody elsewhere */
+	if (watch && /^\?zyperos(-\d{1,2})?\.local$/.test(location.search)) host = location.search.slice(1);
 	var text;
 
 	/* The words, in the handheld's language: /i18n.js comes before this

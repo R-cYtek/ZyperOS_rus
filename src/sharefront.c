@@ -40,6 +40,7 @@ static struct {
 	int      door;
 	char     addr[48];
 	int      port;
+	bool     sheet;
 	guest    g[GUESTS];
 } F = { .door = -1, .g = { { .fd = -1 }, { .fd = -1 }, { .fd = -1 }, { .fd = -1 } } };
 
@@ -84,11 +85,13 @@ static void door_open(void)
  * is File Transfer's another time. */
 static void answer(const guest *g)
 {
-	char at[64], way[128], say[256];
+	const char *name = F.sheet ? sharefront_name() : NULL;
+	char at[64], page[48], way[192], say[320];
 	int n;
 
 	captive_typed(at, sizeof at, F.addr, F.port);
-	captive_way(way, sizeof way, at, "/");
+	snprintf(page, sizeof page, "/%s%s", name ? "?" : "", name ? name : "");
+	captive_way(way, sizeof way, at, page);
 	n = snprintf(say, sizeof say, "HTTP/1.1 302 Found\r\n%sContent-Length: 0\r\nConnection: close\r\n\r\n", way);
 
 	if (send(g->fd, say, (size_t)n, MSG_NOSIGNAL) != n) fprintf(stderr, "share: port %d: a guest left before the answer\n", SHAREFRONT_PORT);
@@ -150,6 +153,7 @@ void sharefront_look(const sharefront_facts *f, unsigned now)
 	if (!f->addr || f->door_held || strcmp(f->addr, F.addr) || f->port != F.port) sharefront_let_go();
 	snprintf(F.addr, sizeof F.addr, "%s", f->addr ? f->addr : "");
 	F.port = f->port;
+	F.sheet = f->sheet;
 	F.name_held = f->name_held;
 
 	if (f->addr && !f->name_held && !f->name_off) {

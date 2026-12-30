@@ -3293,8 +3293,8 @@ own network, as for [Wi-Fi File Transfer](#wi-fi-file-transfer-with-no-network),
 and shows a code, the network's name, its password and the PIN. Point the phone's
 camera at the code and join the network. The page opens by itself, in the phone's
 sign-in sheet: type the PIN. The sheet is a small browser. If it shows no
-picture, do what the line at the top of the page says, and open `10.42.1.1` in
-Safari or Chrome. A computer joins by the name and the password, and then opens
+picture, do what the line at the top of the page says, and open `zyperos.local`
+in Safari or Chrome. A computer joins by the name and the password, and then opens
 the address.
 
 **On a TV.** On a TV with Google Cast, or one with a Chromecast in its HDMI

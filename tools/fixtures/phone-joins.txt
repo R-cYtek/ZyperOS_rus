@@ -75,3 +75,11 @@ Cache-Control: no-store
 Content-Length: 0
 Connection: close
 
+# The same on the handheld's own network, whose sign-in sheet says the name to type
+[answer share-sheet]
+HTTP/1.1 302 Found
+Location: http://@ADDR@:@PORT@/?zyperos.local
+Cache-Control: no-store
+Content-Length: 0
+Connection: close
+
