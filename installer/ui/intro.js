@@ -105,7 +105,7 @@
 			let x = cx + Math.cos(a) * W * .41 * e, y = mix(cy, H / 2, Math.min(1, e)) + Math.sin(a) * H * .43 * e + Math.sin(t * 3 + i * 1.7) * 6 * e, s = R * .9 / p.w * Math.max(.15, Math.min(1.12, e)), r = Math.sin(t * 2.4 + i * 2) * .1 + (1 - Math.min(1, e)) * 3;
 			if (t < st + .5) { for (let j = 1; j < 5; j++) { const b = 1 - j * .13; g.globalAlpha = (1 - sp(t, st, st + .5)) * .5; g.fillStyle = CONF[i % 5]; g.fillRect(cx + (x - cx) * b - 3, cy + (y - cy) * b - 3, 6, 6); } g.globalAlpha = 1; }
 			const f = sp(t, p.at, p.land), v = sm(f); if (f > 0) { x = mix(x, p.x, v); y = mix(y, p.y, f * f * (2 - f)) - Math.sin(f * Math.PI) * R * .35; s = mix(s, 1, v); r = r * (1 - v) + (i % 2 ? 6.283 : -6.283) * v; }
-			g.save(); g.translate(x, y); g.rotate(r); g.scale(s, s); g.imageSmoothingQuality = "high"; g.drawImage(p.img, -p.iw / 2, -p.ih / 2, p.iw, p.ih); g.restore();
+			g.save(); g.translate(x, y); g.rotate(r); g.scale(s, s); g.imageSmoothingQuality = "high"; if (pic(p.img)) g.drawImage(pic(p.img), -p.iw / 2, -p.ih / 2, p.iw, p.ih); g.restore();
 		};
 		pads.forEach((p, i) => { if (t < p.at) pad(p, i); });
 		// confetti, as he lands
@@ -181,6 +181,20 @@
 		q(".status-row, .mq, .mq-said, footer#bottom > *, .cue-arrow").filter((e) => e.offsetWidth).forEach((e, i) => add(e, T.home + .3 + i * .05, 700, rise(24)));
 		return { last, hero: shot ? hero : null, one, pads, at: (t) => { list.forEach((a) => { a.currentTime = t * 1000; }); veil.forEach(([e, land]) => { e.style.visibility = t < land ? "hidden" : ""; }); }, end: () => { list.forEach((a) => a.cancel()); veil.forEach(([e]) => { e.style.visibility = ""; }); } };
 	}
+	// The handhelds that fly are drawn small, from pictures made small: the page's own, up to 1720 pixels across, took 40 MB
+	// unpacked, and the web view kept them after the scene. Each is made as its picture loads, as large as it is ever drawn
+	// here (pad: R * 1.01 across for 60, or its place on the Handheld page), and let go with the scene
+	const small = new Map(), pic = (img) => { const s = small.get(img); return s && s.pic; };
+	function shrink(img) {
+		if (small.has(img) || !img.naturalWidth) return;
+		const s = { pic: null }, w = img.naturalWidth, h = img.naturalHeight; small.set(img, s);
+		const k = Math.min(1, devicePixelRatio * Math.max(Math.min(60 / w, 78 / h) * geo(innerWidth, innerHeight).R * 1.01 / 60, Math.min(220 / w, 150 / h)));
+		fetch(img.src).then((r) => r.blob()).then((b) => createImageBitmap(b, { resizeWidth: Math.round(w * k), resizeHeight: Math.round(h * k), resizeQuality: "high" }))
+			// (a web view that can't make one: the page's own picture)
+			.catch((e) => { console.warn("a small picture for the opening scene:", e); return img; })
+			.then((p) => { if (!over) s.pic = p; else if (p.close) p.close(); });
+	}
+	const loaded = (e) => { if (e.target.matches && e.target.matches(".picks .pick img.pick-poster")) shrink(e.target); };
 	const c = document.createElement("canvas"), g = c.getContext("2d"), LOGO = ".lockup .logo:not(.blink)"; c.id = "intro"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "ZyperOS");
 	let t = 0, last = 0, raf = 0, P = null, made = "", over = false;
 	const lockup = (on) => { const l = document.querySelector(".lockup"); if (l) l.style.opacity = on ? "" : "0"; };
@@ -190,7 +204,7 @@
 		const r = devicePixelRatio || 1, w = innerWidth, h = innerHeight, W = Math.round(w * r), H = Math.round(h * r); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
 		g.setTransform(r, 0, 0, r, 0, 0); if (!STILL) ready(); lockup(t >= T.home); if (P) P.at(t); const l = t >= T.out && document.querySelector(LOGO); draw(g, w, h, t, l ? l.getBoundingClientRect() : null, P);
 	}
-	function done() { if (over) return; over = true; cancelAnimationFrame(raf); if (P) P.end(); lockup(true); c.remove(); removeEventListener("keydown", key, true); }
+	function done() { if (over) return; over = true; cancelAnimationFrame(raf); if (P) P.end(); lockup(true); c.remove(); removeEventListener("keydown", key, true); document.removeEventListener("load", loaded, true); for (const s of small.values()) if (s.pic && s.pic.close) s.pic.close(); small.clear(); }
 	const skip = () => { if (t < T.out && !STILL) t = Math.max(t, T.out); else done(); };
 	// (a key goes on to the page and does nothing on it; the computer's own shortcuts are left alone)
 	function key(e) { if (e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) skip(); }
@@ -199,5 +213,6 @@
 	document.body.append(c); c.addEventListener("click", skip); addEventListener("keydown", key, true);
 	// less motion asked for: him awake in his circle, still, then the page
 	if (STILL) { t = T.wink - .1; show(); c.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 1200, duration: 250, fill: "forwards" }).finished.then(done); return; }
+	document.addEventListener("load", loaded, true); document.querySelectorAll(".picks .pick img.pick-poster").forEach(shrink);
 	show(); raf = requestAnimationFrame(step);
 })();

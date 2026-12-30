@@ -4896,8 +4896,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			], { id: "mk-glow", duration: 1400, easing: "ease-in-out", direction: "alternate", iterations: Infinity });
 		};
 	};
-	// the line's words wider than the room it has: cut short with …
-	{ const tight = () => { const n = d.getElementById("mk-viewnote"); if (n && !n.classList.contains("mk-swapping")) { const room = n.parentElement ? n.parentElement.clientWidth - [...n.parentElement.children].filter((x) => x !== n && x.getClientRects().length).reduce((a, x) => a + x.getBoundingClientRect().width, 0) - 12 : Infinity; const r = d.createRange(); r.selectNodeContents(n); n.classList.toggle("mk-tight", r.getBoundingClientRect().width + 12 > room); } w.requestAnimationFrame(tight); }; w.requestAnimationFrame(tight); }
+	// the line's words wider than the room it has: cut short with … (looked at as the page changes, on Add Files alone: its
+	// look made the web view work out the whole page's styles in every frame, on every page)
+	{ const tight = () => { const { screen, step } = zApp.state; if (screen !== "main" || step !== "games") return; const n = d.getElementById("mk-viewnote"); if (n && !n.classList.contains("mk-swapping")) { const room = n.parentElement ? n.parentElement.clientWidth - [...n.parentElement.children].filter((x) => x !== n && x.getClientRects().length).reduce((a, x) => a + x.getBoundingClientRect().width, 0) - 12 : Infinity; const r = d.createRange(); r.selectNodeContents(n); n.classList.toggle("mk-tight", r.getBoundingClientRect().width + 12 > room); } }; pageKeep(tight); }
 	const VIEWNOTE = () => ({ add: w.zMigPick ? w.zMigPick() : "Choose files to copy. Nothing is copied until " + CLICK + ".", card: "Manage files on your SD card. Nothing changes until " + CLICK + "." });
 	setInterval(() => {
 		// during a migration each side named for what it lists (migration.js, zMigViews): the old card, its backup or a

@@ -2305,6 +2305,7 @@ function statusJobs() {
 // and ring changed, a new one put after the others, so nothing there moves
 // as a job goes on, starts or ends
 const RING = '<svg class="st-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="t" cx="10" cy="10" r="8"/><circle class="f" cx="10" cy="10" r="8" stroke-dasharray="50.27" stroke-dashoffset="50.27"/><path class="tick" d="M6 10.5l2.6 2.6L14 7.6"/><g class="bang"><rect x="9" y="5" width="2" height="7" rx="1"/><circle cx="10" cy="14.6" r="1.2"/></g></svg>';
+const said = new WeakMap();
 function renderStatus() {
 	const line = $("status-line"), jobs = statusJobs();
 	renderIndexNote();
@@ -2343,7 +2344,9 @@ function renderStatus() {
 		pe.classList.toggle("of", !!of); if (pe.style.width !== slot) pe.style.width = slot;
 		const off = (50.27 * (1 - j.frac)).toFixed(2), fill = e.querySelector(".f");
 		if (fill.style.strokeDashoffset !== off) fill.style.strokeDashoffset = off;
-		if (e.title !== plainSave(j.title)) e.title = plainSave(j.title);
+		// (a title is made the tooltip's words and taken off: set again only when it, or the name said with it, is new)
+		const says = plainSave(j.title), key = j.label + "\n" + says;
+		if (said.get(e) !== key) { said.set(e, key); e.title = says; }
 	}
 }
 
@@ -12267,9 +12270,12 @@ const pageKept = [];
 let pageKeepTick = 0;
 function pageKeep(f) { pageKept.push(f); pageChanged(); }
 pageKeep.n = 0;
+// What fills in the place it has, a bar or a ring, and what changes only how a thing is painted: a copy does both all the
+// time, and neither moves anything
+const FILLS = ".bar > *, .st-ring", PAINTED = /^(?:color|background-color|opacity|fill|stroke|stroke-dashoffset|box-shadow|text-shadow|filter|outline-color|border(?:-\w+)*-color)$/;
 function pageChanged() { if (!pageKeepTick) pageKeepTick = requestAnimationFrame(pageKeepFrame); }
 // (the footer's line, always walking, the pointer's arrow and the score move nothing else, nor does what never ends)
-const pageMoves = () => document.getAnimations().some((a) => a.id !== "cue" && a.playState === "running" && a.effect && a.effect.getComputedTiming().endTime !== Infinity && !(a.effect.target && a.effect.target.closest(".mq, .fun-score")));
+const pageMoves = () => document.getAnimations().some((a) => a.id !== "cue" && a.playState === "running" && !(a.transitionProperty && PAINTED.test(a.transitionProperty)) && !(a.effect && a.effect.target && a.effect.target.closest(FILLS)) && a.effect && a.effect.getComputedTiming().endTime !== Infinity && !(a.effect.target && a.effect.target.closest(".mq, .fun-score")));
 function pageKeepFrame() {
 	pageKeepTick = 0;
 	pageKeep.n++;
@@ -12285,12 +12291,14 @@ function pageChange(m) {
 	const e = m.target, was = m.oldValue || "", now = e.getAttribute(m.attributeName) || "";
 	if (m.oldValue === e.getAttribute(m.attributeName) || e.matches("img, canvas, .fin-zy, .fin-fx, .fun-bg, .fun-score, .fun-score *, .mq, .mq *")) return false;
 	if (m.attributeName !== "style") return true;
+	if (e.closest(FILLS)) return false;
 	const bare = (v) => v.replace(PUSHED, "").replace(/[;\s]+/g, " ").trim();
 	return bare(was) !== bare(now) || /transform|translate/.test(was) && !/transform|translate/.test(now);
 }
 new MutationObserver((all) => { if (!pageKeepTick && all.some(pageChange)) pageChanged(); })
 	.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true });
-for (const ev of ["scroll", "input", "change", "click", "toggle", "load", "transitionrun", "animationstart"]) document.addEventListener(ev, pageChanged, { capture: true, passive: true });
+for (const ev of ["scroll", "input", "change", "click", "toggle", "load", "animationstart"]) document.addEventListener(ev, pageChanged, { capture: true, passive: true });
+document.addEventListener("transitionrun", (e) => { if (!PAINTED.test(e.propertyName) && !e.target.closest(FILLS)) pageChanged(); }, { capture: true, passive: true });
 addEventListener("resize", pageChanged);
 document.fonts.addEventListener("loadingdone", pageChanged);
 

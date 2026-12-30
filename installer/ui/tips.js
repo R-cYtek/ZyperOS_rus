@@ -56,15 +56,19 @@
 	let k = 0;
 	function apply() {
 		k = 0;
+		const says = new Map();
 		for (const [sel, tip] of TIPS) for (const e of document.querySelectorAll(sel)) {
 			// (the app's own tip wins; ours is marked, so it's ours to change)
 			// (the app's own tip wins: ours is the one whose words we put there)
 			if ((e.dataset.tip && e.dataset.tip !== e.dataset.tipOwn) || e.title) continue;
 			const t = typeof tip === "function" ? tip(e) : tip;
-			if (!t) continue;
-			if (e.dataset.tip !== t) { e.dataset.tip = t; e.dataset.tipOwn = t; }
+			if (t) says.set(e, t);
 		}
+		// (one that more than one line above is for has the last one's words, written once: each in turn wrote over the other)
+		for (const [e, t] of says) if (e.dataset.tip !== t) { e.dataset.tip = t; e.dataset.tipOwn = t; }
 	}
 	apply();
-	new MutationObserver(() => { if (!k) k = requestAnimationFrame(apply); }).observe(document.body, { subtree: true, childList: true });
+	// (new elements, or new words in what is told apart by its words; a count or a time that goes on is neither)
+	const news = (m) => [...m.addedNodes].some((n) => n.nodeType === 1) || !!m.target.closest("button, .pick, .tile");
+	new MutationObserver((ms) => { if (!k && ms.some(news)) k = requestAnimationFrame(apply); }).observe(document.body, { subtree: true, childList: true });
 })();

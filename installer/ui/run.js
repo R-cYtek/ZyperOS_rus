@@ -43,7 +43,7 @@
 			x.li.classList.toggle("wf-off", !has); x.li.inert = !has; if (has) { const t = bad ? "!" : done && x.k === "end" ? "\u2713" : String(n + 1); n++; if (x.n.textContent !== t) x.n.textContent = t; }
 			x.li.classList.toggle("on", on); x.li.classList.toggle("done", done && !on || done && x.k === "end"); x.li.classList.toggle("rn-warn", bad); x.li.classList.toggle("can", see); x.head.disabled = !see; x.head.setAttribute("aria-expanded", String(on)); x.body.inert = !on;
 			if (x.t.textContent !== say[x.k]) x.t.textContent = say[x.k]; if (x.a.textContent !== ans[x.k]) x.a.textContent = ans[x.k];
-			x.ch.textContent = open ? "Hide" : "Details";
+			{ const t = open ? "Hide" : "Details"; if (x.ch.textContent !== t) x.ch.textContent = t; }
 		}
 		$("lanes").classList.toggle("rn-over", !!fin);
 		// (two panels: one over the other, large; a third, ZyperOS's, is the large one over the two side by side; the user, 2026-12-22)
