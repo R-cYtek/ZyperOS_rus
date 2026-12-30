@@ -76,7 +76,7 @@ def free_port():
         return s.getsockname()[1]
 
 def started(what, args, **kw):
-    """The sender on a port of its own, once it says READY: (it, the port). A free port can be taken by another program
+    """The sender on a port of its own, once it says READY: (it, the port; its .media is the UDP one, as it says). A free port can be taken by another program
     before the sender has it: then on the next one. When it does not start, its own words are said."""
     for _ in range(5):
         port = free_port()
@@ -84,6 +84,8 @@ def started(what, args, **kw):
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kw)
         said = p.stdout.readline().strip()
         if said == "READY %d" % port:
+            words = p.stderr.readline().split() if select.select([p.stderr], [], [], 2)[0] else []
+            p.media = int(words[-1]) if words and words[-1].isdigit() else port     # none said: the page's own
             check(True, what)
             return p, port
         p.kill()
@@ -159,10 +161,10 @@ def main():
         check(http(port, "POST", "/offer?k=" + KEY, b"m=application 9 X\r\n") == (400, "offer"), "a right key with no offer")
         u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         # nobody is let in yet: the UDP port is silent
-        check(ask(u, port, b"\x00" * 20) is None, "silence to zeros")
-        check(ask(u, port, os.urandom(300)) is None, "silence to junk")
-        check(ask(u, port, binding("nobody12", "p" * 24)) is None, "silence to a request with no viewer")
-        check(ask(u, port, b"\x16\xfe\xfd" + os.urandom(100)) is None, "silence to a DTLS hello from a stranger")
+        check(ask(u, p.media, b"\x00" * 20) is None, "silence to zeros")
+        check(ask(u, p.media, os.urandom(300)) is None, "silence to junk")
+        check(ask(u, p.media, binding("nobody12", "p" * 24)) is None, "silence to a request with no viewer")
+        check(ask(u, p.media, b"\x16\xfe\xfd" + os.urandom(100)) is None, "silence to a DTLS hello from a stranger")
         # two viewers, each its own name and password
         seen = []
         for who in range(2):
@@ -172,21 +174,23 @@ def main():
             if not m:
                 continue
             seen.append(m.groups())
-            check("a=candidate:1 1 udp 2130706431 127.0.0.1 %d typ host" % port in ans, "the answer names our address")
+            check("a=candidate:1 1 udp 2130706431 127.0.0.1 %d typ host" % p.media in ans, "the answer names our address")
+            # The page is on 81 on a handheld, and a browser keeps no peer below 1024 (WebRTC): the two are never one port
+            check(p.media != port and p.media >= 1024, "the picture's port is one that a browser takes")
             check("H264/90000" in ans and "opus/48000/2" in ans and "a=ice-lite" in ans, "the answer's parts")
         check(len(seen) == 2 and seen[0] != seen[1], "two viewers, two passwords")
         for ufrag, pwd in seen:
             v = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); v.bind(("127.0.0.1", 0))
-            r = ask(v, port, binding(ufrag, pwd))
+            r = ask(v, p.media, binding(ufrag, pwd))
             check(r is not None and len(r) == 64 and r[:2] == b"\x01\x01", "a signed request is answered")
             if r:
                 check(struct.unpack(">H", r[26:28])[0] ^ 0x2112 == v.getsockname()[1], "the answer tells the viewer's port")
                 check(r[36:56] == hmac.new(pwd.encode(), r[:2] + struct.pack(">H", 36) + r[4:32], hashlib.sha1).digest(), "the answer is signed")
             # the other viewer's password, and a changed byte, get silence
             other = seen[1] if (ufrag, pwd) == seen[0] else seen[0]
-            check(ask(v, port, binding(ufrag, other[1])) is None, "silence to the other viewer's password")
+            check(ask(v, p.media, binding(ufrag, other[1])) is None, "silence to the other viewer's password")
             bad = bytearray(binding(ufrag, pwd)); bad[30] ^= 1
-            check(ask(v, port, bytes(bad)) is None, "silence to a changed request")
+            check(ask(v, p.media, bytes(bad)) is None, "silence to a changed request")
             v.close()
         # wrong PINs: the fifth ends the PIN, and the right one is then refused
         for i in range(5):
@@ -226,7 +230,7 @@ def main():
         check(http(port, "POST", "/offer?k=" + KEY, b"x")[0] == 400, "a broken door file changes nothing")
         # silent viewers are dropped: after that, a request signed for one gets nothing
         time.sleep(9.5)
-        check(ask(u, port, binding(*seen[0])) is None, "a viewer that went silent is gone")
+        check(ask(u, p.media, binding(*seen[0])) is None, "a viewer that went silent is gone")
         # the door's file gone: the share ends by itself within a second, and its state's file with it
         with open(door + "2", "w") as f: f.write("key %s\npin 1111\n" % KEY)
         q, _ = started("a second one starts", ["--door", door + "2", "--state", state + "2", "--test"])

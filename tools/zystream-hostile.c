@@ -63,7 +63,7 @@ static const char *g_bin, *g_root;
 static char g_door[300], g_out[300], g_err[300], g_state[300], g_host[40];
 static int g_port;
 static pid_t g_pid;
-static struct sockaddr_in g_to;
+static struct sockaddr_in g_to, g_media;    /* the page's address, and where it hears UDP */
 static SSL_CTX *g_cctx;
 
 static int64_t now_ms(void)
@@ -292,7 +292,7 @@ static void cl_close(cl *c)
 
 static void cl_send(const cl *c, const void *d, size_t n)
 {
-	sendto(c->fd, d, n, 0, (const struct sockaddr *)&g_to, sizeof g_to);
+	sendto(c->fd, d, n, 0, (const struct sockaddr *)&g_media, sizeof g_media);
 }
 
 static void cl_flush(cl *c)
@@ -459,7 +459,7 @@ static long heard(int s, int ms)
 
 static void to_port(int s, const void *d, size_t n)
 {
-	sendto(s, d, n, 0, (const struct sockaddr *)&g_to, sizeof g_to);
+	sendto(s, d, n, 0, (const struct sockaddr *)&g_media, sizeof g_media);
 }
 
 /* Every size, every kind's first byte, and for each kind the fields that
@@ -827,6 +827,14 @@ int main(int argc, char **argv)
 	}
 	atexit(end_it);
 	if (!said_within(g_out, "READY", 1, 10000)) { printf("FAIL zystream did not start: %s\n", slurp(g_err)); return 1; }
+	{
+		const char *at = said_within(g_err, "on UDP port", 1, 2000) ? strstr(slurp(g_err), "on UDP port ") : NULL;
+		const int n = at ? atoi(at + 12) : 0;
+
+		if (n < 1024 || n > 65535) { printf("FAIL zystream has UDP port %d\n", n); return 1; }
+		g_media = g_to;
+		g_media.sin_port = htons((uint16_t)n);
+	}
 
 	g_cctx = SSL_CTX_new(DTLS_client_method());
 	if (!g_cctx || SSL_CTX_set_tlsext_use_srtp(g_cctx, "SRTP_AES128_CM_SHA1_80") != 0 || !ident_make(&one) || !ident_make(&two)) {
