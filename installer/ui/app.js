@@ -12209,6 +12209,13 @@ function drawScene(p) {
 			out[to] = clear === 1 ? v : seeThrough(v, out[to], clear);
 		}
 	}
+	// each pixel a square of four: the page shows it at sizes that are not whole pixels, and smooths its edges
+	const { big } = p, row = SW * 2;
+	for (let y = 0, from = 0; y < SH; y++) {
+		const to = y * row * 2;
+		for (let x = to; x < to + row; x += 2) big[x] = big[x + 1] = out[from++];
+		big.copyWithin(to + row, to, to + row);
+	}
 	p.g.putImageData(p.im, 0, 0);
 }
 // one color over another, or over none
@@ -12239,14 +12246,14 @@ function renderScenes() {
 		if (!sc) continue;
 		const box = document.createElement("span"), pic = document.createElement("canvas");
 		box.className = "scene";
-		pic.width = sc.w;
-		pic.height = sc.h;
+		pic.width = sc.w * 2;
+		pic.height = sc.h * 2;
 		pic.style.width = sc.w * SCENE_SCALE + "px";
 		pic.style.height = sc.h * SCENE_SCALE + "px";
 		box.append(pic);
 		el.replaceChildren(box);
-		const g = pic.getContext("2d"), im = g.createImageData(sc.w, sc.h);
-		scenePlayers.set(el, { g, im, px: new Uint32Array(im.data.buffer), sc, i: -1, last: 0 });
+		const g = pic.getContext("2d"), im = g.createImageData(pic.width, pic.height);
+		scenePlayers.set(el, { g, im, big: new Uint32Array(im.data.buffer), px: new Uint32Array(sc.w * sc.h), sc, i: -1, last: 0 });
 		watch(el);
 	}
 	if (scenePlayers.size && !sceneTick) sceneTick = requestAnimationFrame(sceneFrame);
