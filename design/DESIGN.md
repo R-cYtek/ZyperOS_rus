@@ -16841,7 +16841,8 @@ its fill in **accent-ink**. Words with a time for each line (an .lrc file):
 the line that is sung stands in the middle in **menu** type and **text**, on
 two lines balanced where one does not hold it, never cut; the lines before
 and after in **meta** **text-dim**, a **list-row** apart; and the sung line
-glides to the middle in **move** as the song reaches it, a seek taking the
+glides to the middle in **move** half a second before the song reaches it
+(`LYR_LEAD_MS`, `src/lyrics.h`), to be read as it is heard, a seek taking the
 words with it. Words with no times (what a song's tags usually carry): every
 line **meta** **text-soft**, **look-list-row** apart, going by with the
 share of the song that has played. The words come from the song's own

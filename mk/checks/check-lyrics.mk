@@ -1,7 +1,8 @@
 CHECKS += check-lyrics
 #| a song's words (src/lyrics.h): an .lrc's lines each at its time, a line with several times sung
 #| at each, its notes and its offset, a line out of order put in its place, plain words in their
-#| order with their pauses, the line sung at a moment, no words is no text, a song's .lrc name
+#| order with their pauses, the line shown at a moment, half a second before it is sung, no words is no
+#| text, a song's .lrc name
 
 check-lyrics: build-native/lyrics-check
 	@./build-native/lyrics-check

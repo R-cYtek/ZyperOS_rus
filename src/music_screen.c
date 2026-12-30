@@ -1835,7 +1835,8 @@ mp4_exit music_lyrics(app *a)
 		now = plat_now_ms();
 		at_ms = (int)(mp4c_at_live() * 1000);
 		if (g_lyr.have && g_lyr.text.timed) {
-			/* The sung line glides to the middle (**move**, out) */
+			/* The sung line glides to the middle (**move**, out), LYR_LEAD_MS
+			 * before it is heard */
 			i = lyr_at(&g_lyr.text, at_ms);
 			if (i != sung) {
 				const float k = moved && now - moved < DS_MS_MOVE ? ds_out((float)(now - moved) / DS_MS_MOVE) : 1;
@@ -1864,8 +1865,8 @@ mp4_exit music_lyrics(app *a)
 			shown_s = (int)mn->at;
 			shown_state = (int)mn->state;
 			/* Again when the next line is due, a second at most */
-			if (g_lyr.have && g_lyr.text.timed && mn->state == MU_PLAYING && sung + 1 < g_lyr.text.n) {
-				const int next = g_lyr.text.lines[sung + 1].ms - at_ms;
+			if (g_lyr.have && g_lyr.text.timed && mn->state == MU_PLAYING) {
+				const int next = lyr_next_in(&g_lyr.text, sung, at_ms);
 
 				if (next >= 0 && (uint32_t)next < wait) wait = (uint32_t)next;
 			}
