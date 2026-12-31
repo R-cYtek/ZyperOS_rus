@@ -183,7 +183,7 @@ def launcher(tmp):
     desk.card_sounds(card)
     pm = card / 'Roms/Ports/PortMaster'
     pm.mkdir(parents=True, exist_ok=True)
-    (pm / 'pugwash').touch()
+    (pm / 'pugwash').write_text('#\n')
     ports = c2 / 'roms/ports'
     ports.mkdir(parents=True)
     shutil.copy(ROOT / 'tools/fixtures/ports/Star Farm.sh', ports / 'Second Farm.sh')

@@ -50,7 +50,7 @@ class Card:
         self.card, self.flags = self.d / 'card', self.d / 'flags'
         ns.module('readme_shots', ROOT / 'tools/readme-shots.py').portdocs_card(self.card)
         desk.card_sounds(self.card)
-        put(self.card / 'Roms/Ports/PortMaster/pugwash', '')
+        put(self.card / 'Roms/Ports/PortMaster/pugwash', '#\n')
         self.flags.mkdir()
         put(self.card / 'ZyperOS/portstates.txt', f'# the ports with states\n{PORT if listed else "Another.sh"}\n')
         self.auto = self.card / f'shared/.zyperos/Ports/{PORT}.auto.state'

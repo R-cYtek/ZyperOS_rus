@@ -3592,7 +3592,7 @@ def make_cards(top):
     (cards["portdocs"] / "Roms/Ports/starfarm/libs/libFNA3D.so.0").write_bytes(fna3d_elf())
     R.portdocs_card(cards["pmcard"])
     (cards["pmcard"] / "Roms/Ports/PortMaster").mkdir()
-    (cards["pmcard"] / "Roms/Ports/PortMaster/pugwash").touch()
+    (cards["pmcard"] / "Roms/Ports/PortMaster/pugwash").write_text("#\n")
     (cards["pmcard"] / "Roms/Ports/PortMaster/version").write_text("2026.11.12-1059\n")
     R.demo_card(cards["all"], None, {"artwork": {}})
     all_systems_card(cards["all"])
