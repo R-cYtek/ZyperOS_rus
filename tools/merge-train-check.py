@@ -1461,13 +1461,18 @@ def counted(tmp):
         got = mt.run_checks(tree, here / 'tmp', ['check-a', 'check-ab'], 'macOS')[0]
         mt.run_group = cmd
         check(got == {'check-a': True, 'check-ab': True}, f'counted: checks run alone, a run that died among them ({got})')
+        # The list this check itself was run from (make check CHECKS="...") is
+        # in the environment, and it is not the tree's
         (tree / 'Makefile').write_text('check:\n\t@true\n')
-        try:
-            mt.to_run(tree)
-            err = None
-        except mt.Stop as e:
-            err = str(e)
-        check(err and 'it is empty' in err, f'counted: a tree with no list stops the train ({err})')
+        for named in (None, 'check-a check-mergetrain'):
+            os.environ.pop('CHECKS', None)
+            if named:
+                os.environ['CHECKS'] = named
+            try:
+                err = 'it said ' + ' '.join(mt.to_run(tree))
+            except mt.Stop as e:
+                err = str(e)
+            check('it is empty' in err, f'counted: a tree with no list stops the train, run with CHECKS={named} ({err})')
     finally:
         os.environ.clear()
         os.environ.update(env)
