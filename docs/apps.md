@@ -112,7 +112,7 @@ The pack, its names and its addresses in this file are made up.
 | `folder` | One folder at the top of the card that is the player's and that the app uses (`Books`). See Card folders. |
 | `memory` | The most memory it means to use, in MB, 1 to 4096. With none the robot's start check holds it to 256. |
 | `control` | A button and what it does, for the in-game menu's All Controls. The buttons: `a b x y l1 r1 l2 r2 l3 r3 start select up down left right dpad lstick rstick`. |
-| `needs` | Hardware it cannot work without (`stick`). The store hides it on a handheld that lacks it. |
+| `needs` | What it cannot work without, a line each: `stick`, or `video`, a handheld that was measured to play video for an app (Video, below). The store hides it on a handheld that lacks it, and a word the handheld's ZyperOS does not know is one it lacks. |
 
 Its words for the store's page (the longer text, what is new in this
 version) are `about.txt` and `news.txt` beside the manifest, plain text, and
@@ -1386,8 +1386,9 @@ leaves on the card, and wait for nothing in a frame:
   line of it.
 - **Filter (step 3)** is the launcher's: Games, Apps and Tools list the
   records of their kind whose level is at or under the handheld's, whose
-  every `needs` word the handheld has (`stick`: a stick of either side, from
-  its profile, never its name), and whose build the catalog did not stop.
+  every `needs` word the handheld has (`stick`: a stick of either side; `video`:
+  a line in the facts of what it plays; both from its profile, never its
+  name; `src/appneeds.h`), and whose build the catalog did not stop.
 - **Pictures**: one `zystore art` for the app under the cursor and the four
   either side of it, the cursor's first, each app once while the list is
   the same. It gets all their icons first and then the pictures, the

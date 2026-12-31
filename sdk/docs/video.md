@@ -35,6 +35,11 @@ for a smaller picture where it can choose. To see that screen on your
 computer, run as a handheld with no `video` line (`zyper run --as`); as no
 handheld, a computer says yes.
 
+An app that is nothing without video says `needs video` in its manifest.
+The store then hides it on a handheld with no `video` line. The word says
+that there is a line, not which: the app still asks `zy_video_can` for its
+own size and rate.
+
 | Handheld | With `ZY_VIDEO_LOW_DELAY` | Not enough time for |
 |---|---|---|
 | GKD Pixel 2 | H.264, 640 x 480 at 60 a second in four slices, and what is smaller or slower | The same in one slice; 1280 x 720 at 30; HEVC |

@@ -66,8 +66,9 @@
  *                            new, one at a time, never a running app's
  *   zystore status           print the status file
  *
- * The launcher's device profile supplies ZYPEROS_STORE_STICK=1 for a
- * stick on either side. No other value grants the capability. Where
+ * The launcher says in ZYPEROS_STORE_HAS what an app may need and this
+ * handheld has, by its profile (src/appneeds.h: "stick video").
+ * Any other word grants nothing, and with none said it has nothing. Where
  * ZYPEROS_APPS_FIRST is set, only the exact listed id=digest pairs
  * are eligible. These constraints also apply to state and auto.
  *
@@ -220,6 +221,7 @@
 /* No first pack (ZYPEROS_APPS_FIRST, store/main.c) is larger: launch.sh's
  * APPS_FIRST_MOST */
 #include "appfirst.h"
+#include "appneeds.h"
 #define STORE_FIRST_MAX APPFIRST_MAX
 
 #include <stdbool.h>

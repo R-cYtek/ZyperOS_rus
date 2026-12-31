@@ -24,6 +24,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../appneeds.h"
 #include "../inbutton.h"
 #include "devinput.h"   /* dev_input: the codes and sticks it reports */
 #include "devgpio.h"    /* dev_gpio: the GPIO lines its device tree names */
@@ -507,6 +508,9 @@ bool plat_gpu_frames(void);
  * everything else (src/audioout.h). */
 bool plat_speaker_mono(void);
 const char *plat_video_big(void);
+/* What an app may need and this handheld has (src/appneeds.h), by the
+ * profile it wears */
+appneeds plat_app_needs(void);
 /* The profile's boost_vol_cells, 0 for every handheld's own */
 int plat_boost_vol_cells(void);
 /* Whether the handheld has an FN switch (the profile's fn_switch), and its

@@ -89,8 +89,6 @@ void store_stage(const stm_app *ap, stm_stage *g);
 bool store_texts(const char *id, const char **about, const char **news, unsigned long long *pack);
 /* Whether there is a way out to the internet, and whether it is a phone's */
 bool store_net(bool *metered);
-/* What this handheld has that an app may need: its words, and how many */
-int store_has_words(const char *const **words);
 /* A size as the store writes it: "1.8 MB", "950 KB" */
 void store_size(unsigned long long bytes, char *out, size_t n);
 /* What an app asks for as rows (src/ds/askrow.h): their names in `names`,

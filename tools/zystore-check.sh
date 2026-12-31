@@ -895,7 +895,7 @@ first_scratch
 pack dice-stick dice-tray 2 2.0 'needs stick'
 rec dice-stick dice-tray 2 2.0 'needs stick' |
     sign 22 "$T/key.pem" "$T/keys" "$T/list-stick.txt" "$first_level"
-export ZYPEROS_STORE_STICK=0
+export ZYPEROS_STORE_HAS=
 run install dice-tray --allow "" --build 1
 expect "no stick needed by build 1" "$rc:$(state)" "0:done"
 first_app=$CARD/Apps/dice-tray
@@ -906,19 +906,25 @@ cp "$T/list-stick.txt" "$ST/apps-$first_level.txt"
 first_stick_gets=$(asked packs/dice-stick.zyper)
 first_waits "the new build needs a stick" stick dice-stick.zyper
 expect "no transfer of a stick-only update" "$(asked packs/dice-stick.zyper)" "$first_stick_gets"
-ZYPEROS_STORE_STICK=1
+ZYPEROS_STORE_HAS="video sticks stic"
+run state
+expect "video, and a word that is nearly stick, are no stick" "$rc:$(lines)" "0:"
+ZYPEROS_STORE_HAS="stick video"
+run state
+expect "a device with a stick and video sees the update" "$rc:$(lines)" "0:dice-tray update 2.0;"
+ZYPEROS_STORE_HAS=stick
 run state
 expect "a device with a stick sees the update" "$rc:$(lines)" "0:dice-tray update 2.0;"
 run update dice-tray --allow "" --build 2
 expect "a device with a stick installs build 2" "$rc:$(state)" "0:done"
 cmp -s "$first_app/data/progress" "$first_saved/data/progress" || bad "progress changed"
-unset ZYPEROS_STORE_STICK
+unset ZYPEROS_STORE_HAS
 first_scratch
 cp "$T/list-stick.txt" "$ST/apps-$first_level.txt"
 first_stick_gets=$(asked packs/dice-stick.zyper)
 run install dice-tray --allow "" --build 2
 expect "a missing hardware declaration grants no stick" "$rc:$(state)" "2:needs-system"
-export ZYPEROS_STORE_STICK=1 ZYPEROS_STORE_PIN="$first_v1"
+export ZYPEROS_STORE_HAS=stick ZYPEROS_STORE_PIN="$first_v1"
 run install dice-tray --allow "" --build 1
 expect "a newer build still gets a new question before transfer" "$rc:$(state)" "6:asks"
 run install dice-tray --allow "" --build 2
@@ -928,7 +934,7 @@ none_of dice-tray || bad "an unsupported pack reached the card"
 ZYPEROS_STORE_PIN=$(sha "$WWW/packs/dice-stick.zyper")
 run install dice-tray --allow "" --build 2
 expect "the exact choice on a capable device installs" "$rc:$(state)" "0:done"
-unset ZYPEROS_STORE_PIN ZYPEROS_STORE_STICK
+unset ZYPEROS_STORE_PIN ZYPEROS_STORE_HAS
 CARD=$first_card
 ST=$first_st
 

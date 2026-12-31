@@ -158,6 +158,13 @@ bool plat_gpu_shaders(void)          { return active->gpu_shaders; }
 bool plat_gpu_frames(void)           { return active->gpu_frames; }
 bool plat_speaker_mono(void)         { return active->speaker_mono; }
 const char *plat_video_big(void)     { return active->video_big; }
+appneeds plat_app_needs(void)
+{
+	return appneeds_of((const bool[APPNEEDS]){
+		[APPNEEDS_STICK] = active->input.stick[DEV_STICK_L].present || active->input.stick[DEV_STICK_R].present,
+		[APPNEEDS_VIDEO] = active->video && active->video->codec,
+	});
+}
 int plat_boost_vol_cells(void)       { return active->boost_vol_cells; }
 bool plat_has_fn_switch(void)        { return active->fn_switch; }
 int plat_fn_switch_job(void)         { return active->fn_switch_job; }

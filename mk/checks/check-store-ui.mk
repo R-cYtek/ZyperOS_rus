@@ -82,7 +82,7 @@ build-native/apphandoff-check: tools/apphandoff-check.c src/apphandoff.h FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc -o $@ $<
 
 build-native/store-model-check: tools/store-model-check.c src/store_model.c src/store_model.h src/appcat.c \
-                                src/appcat.h src/appfirst.h src/zypack.c src/zypack.h src/appshelf.h src/appstate.h FORCE
+                                src/appcat.h src/appfirst.h src/appneeds.h src/zypack.c src/zypack.h src/appshelf.h src/appstate.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 	      -o $@ tools/store-model-check.c src/store_model.c src/appcat.c src/zypack.c

@@ -452,6 +452,34 @@ static void r36s(void)
 	}
 }
 
+/* What an app may need, by the profile worn: the store's tabs, an install
+ * that waited and zystore all have it from plat_app_needs */
+static void app_needs(void)
+{
+	static const struct { const char *id, *has; } WANT[] = {
+		{ "pixel2", "video" },   /* measured (its profile's `video`), and no stick */
+		{ "brick", "" },         /* neither */
+		{ "smartpro", "stick" }, /* two sticks, and nobody measured its video */
+	};
+	const char *was = plat_profile()->id;
+	char text[APPNEEDS_TEXT], what[128];
+
+	for (size_t i = 0; i < sizeof WANT / sizeof WANT[0]; i++) {
+		appneeds h, back;
+		bool same;
+
+		if (!plat_profile_select(WANT[i].id)) { ck(false, WANT[i].id); continue; }
+		h = plat_app_needs();
+		appneeds_text(&h, text);
+		back = appneeds_read(text);
+		same = back.n == h.n;
+		for (int k = 0; same && k < h.n; k++) same = back.word[k] == h.word[k];
+		snprintf(what, sizeof what, "%s: what an app may need and it has is \"%s\" (it says \"%s\")", WANT[i].id, WANT[i].has, text);
+		ck(!strcmp(text, WANT[i].has) && same, what);
+	}
+	plat_profile_select(was);
+}
+
 static void rg35xxsp(void)
 {
 	const device_profile *p = &device_profile_rg35xxsp;
@@ -2165,6 +2193,7 @@ int main(void)
 	answers();
 	tutorial();
 	places();
+	app_needs();
 	system_has();
 	thermal();
 	throttle_trips();
