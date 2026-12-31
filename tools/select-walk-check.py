@@ -388,16 +388,17 @@ class Checks:
         w.state()
         w.afresh()
         check(dw.until(page), f'{where}: X leaves the connection chooser open')
-        # L1 moves the sheet's cursor only after B closes the chooser.
+        # L1 moves the sheet's cursor only after B closes the chooser, which
+        # says its own row while it is up.
         w.press('l1')
         w.state()
-        check(w.at(dw.SHEET, 'Share Screen'), f'{where}: the sheet waits under it, the cursor on the tile')
+        check(w.at('Share Screen', 'USB Cable'), f'{where}: L1 is not the chooser\'s, its cursor where it was')
+        check(w.step('b', dw.SHEET, 'Share Screen'), f'{where}: B is the sheet that waited under it, the cursor on the tile')
 
         def moves():
             w.press('l1')
             return w.at(dw.SHEET) and not w.at(dw.SHEET, 'Share Screen')
-        w.press('b')
-        check(dw.until(moves), f'{where}: B is the sheet again')
+        check(dw.until(moves), f'{where}: L1 moves it again')
 
     def share(self):
         print("Share Screen's tile on the home:")
@@ -579,8 +580,10 @@ class Checks:
                 if not on(w, 'ADD') or not w.step('a', 'add'):
                     return False
                 if menu:
-                    # MENU there and closed by MENU, and once more
-                    return w.step('menu', 'Games') and w.step('menu', 'add') and w.step('menu', 'Games')
+                    # MENU there, MENU again for Quick Settings, a third that
+                    # closes both, and MENU once more
+                    return w.step('menu', 'Games') and w.step('menu', dw.SHEET) and w.step('menu', 'add') and \
+                        w.step('menu', 'Games')
                 return True
             return way
         for name, where, menu in (('add', "Add Your Games' page", False), ('addmenu', "MENU over Add Your Games' page", True)):
