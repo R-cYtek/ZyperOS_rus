@@ -22,7 +22,7 @@ import { FACTS, SENDS, LATER, LATER_SHORT, LIMITS, UNDO_MS, visible } from "../d
 import { reviewCard, unlinkedForms } from "../maint.js";
 import { NAME as BOT, botSays } from "../zyperbot.js";
 import { REPORTER_DAYS, reportSays } from "../zyperbot-queue.js";
-import { span, GH, OFF, WAITS, ALARM, alarmSays } from "./control-room.js";
+import { span, GH, OFF, WAITS, alarmName, alarmSays } from "./control-room.js";
 import { KIND as WORD, hhName, go } from "./parts.js";
 
 const TAG = { contributor: tk("Contributor"), line: tk("Holds the line") };
@@ -103,7 +103,7 @@ function say(r, t, room) {
     case "report": { const x = r.report, read = x.verdict || x.error;
       return { who: x.name, q: tr("{name}'s {v} report", { name: x.name, v: x.version }), sub: `${x.board || x.handheld} · ${read ? reportSays(x) : tr("check it, then count its bones")}`, facts: read && (x.why || x.error) ? [[BOT, x.why || x.error]] : [], links: [[tr("Open the report"), `/board/t/${x.version}/report/${x.id}`]] }; }
     case "publish": return { who: tr("Drafts to publish · {n}", { n: r.n }), q: tr("{n} moved here from Discord and GitHub. Edit each one, then publish it or discard it. Nobody else sees them.", { n: r.n }), facts: [], links: [[tr("Open the drafts"), "/board/control-room/drafts"]] };
-    case "alarm": return { who: tr(ALARM[r.alarm.key]), q: upper(r.says), by: r.by, facts: [[tr("The alarm now"), alarmSays(r.alarm, t) || tr("It is on.")]], links: [[tr("Open the alarm"), `#al-${r.alarm.key}`]] };
+    case "alarm": return { who: alarmName(r.alarm), q: upper(r.says), by: r.by, facts: [[tr("The alarm now"), alarmSays(r.alarm, t) || tr("It is on.")]], links: [[tr("Open the alarm"), `#al-${r.alarm.key}`]] };
   }
 }
 

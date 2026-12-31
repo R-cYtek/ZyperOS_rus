@@ -322,7 +322,8 @@ export function line(snap, zone = "UTC") {
     { key: "contributors", on: undecided.length >= ALARM.contributors, level: theirsLate ? "bad" : "warn", st: "prs", f: { runs: theirN("run"), reviews: theirN("review"), answers: theirN("answer"), since: undecided.length ? undecided[0].since : null } },
     { key: "review", on: ready + snap.drafts >= ALARM.review, level: "warn", st: "triage", f: { ready, drafts: snap.drafts } },
     { key: "flaky", on: !!flaky[0] && flaky[0].n >= ALARM.flaky, level: "warn", st: "train", f: flaky[0] || {}, machine: from(m => (m.state.flaky || []).some(f => f.check === flaky[0].check)) },
-    { key: "bot", on: bot.stopped || bot.day >= bot.cap, level: "bad", st: "triage", f: bot.why ? { why: bot.why } : {} },
+    // Its key or model refused: a person repairs that. The day's reads used: it goes on by itself
+    { key: "bot", on: bot.stopped || bot.day >= bot.cap, level: bot.stopped ? "bad" : "warn", st: "triage", f: bot.stopped ? (bot.why ? { why: bot.why } : {}) : bot.day >= bot.cap ? { day: bot.day, cap: bot.cap } : {} },
     { key: "reporter", on: !!oldAsk && (t - oldAsk) / DAY >= ALARM.askDays, level: "warn", st: "testers", f: { since: oldAsk } },
     { key: "disk", on: disk != null && disk < ALARM.diskGb, level: "bad", st: "slots", f: { gb: disk }, machine: from(m => (m.state.gauges || {}).disk_free_gb === disk) },
     { key: "machine", on: silent.length > 0, level: "bad", st: "slots", f: silent.length ? { name: silent[0].name, seen: silent[0].seen_at } : {}, machine: silent.length ? silent[0].id : null },

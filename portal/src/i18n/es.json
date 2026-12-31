@@ -1615,6 +1615,8 @@
  "Yours, with conflicts": "Tuyos, con conflictos",
  "ZyperBot acts when it is fairly sure too, with Undo": "ZyperBot actúa también cuando está bastante seguro, con Deshacer",
  "ZyperBot is stopped": "ZyperBot está detenido",
+ "ZyperBot used its reads": "ZyperBot agotó sus lecturas",
+ "{name} read {a} of {b} in the last 24 hours. It goes on when the oldest of them is a day old. Until then, new posts wait for a person.": "{name} leyó {a} de {b} en las últimas 24 horas. Sigue cuando la más antigua cumpla un día. Hasta entonces, las publicaciones nuevas esperan a una persona.",
  "ZyperBot read {a} of {b} in the last 24 hours": "ZyperBot leyó {a} de {b} en las últimas 24 horas",
  "ZyperBot reads each new post first. Ready for you: {ready}. With ZyperBot: {bot}. Waiting for the reporter: {reporter}.": "ZyperBot lee primero cada publicación nueva. Listas para ti: {ready}. Con ZyperBot: {bot}. Esperando al autor: {reporter}.",
  "ZyperBot reads left now": "Lecturas de ZyperBot que quedan ahora",

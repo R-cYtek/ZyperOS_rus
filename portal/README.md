@@ -192,8 +192,9 @@ as a draft for that maintainer's OK, whose line says **Goes out as: ZyperBot**.
   bell of the maintainer who wrote it says so.
 - A comment is heard by the people who hear a maintainer's, and it answers no ask.
 - In public the author is ZyperBot. A maintainer reads in the item's history who
-  wrote it, and with which tool. The approved draft says so, and the timer keeps
-  it when other finished drafts go after 90 days (`AS_BOT` in `src/history.js`).
+  wrote it, and with which tool, also of a comment that is hidden now. The approved
+  draft says so, and the timer keeps it when other finished drafts go after 90 days
+  (`AS_BOT` in `src/history.js`).
 - ZyperBot gets no bones, no rank, no toy and no notice (`BOT_ID` in `src/db.js`),
   and there is no reporter to ask: `ask_reporter` says so and changes nothing.
 
@@ -305,7 +306,9 @@ output tokens; what a day may cost, by `ZYPERBOT_DAILY`.
 
 Without the key it is off, and every post is a row as before. When
 the API refuses the key or the model, the Control Room's alarm **ZyperBot is
-stopped** says so, and it tries again each tick.
+stopped** says so, and it tries again each tick. When the reads of the last 24
+hours are used, the alarm is a warning, **ZyperBot used its reads**: it goes on by
+itself when the oldest of them is a day old.
 `wrangler.toml` sets:
 
 - `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself

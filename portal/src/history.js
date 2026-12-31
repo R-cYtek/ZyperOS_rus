@@ -66,6 +66,8 @@ export function wordDiff(a, b) {
 // ends in the comment's number. The timer keeps these drafts (src/index.js).
 // SQL on mcp_drafts d
 export const AS_BOT = "d.status = 'done' AND json_extract(d.args, '$.as') = 'zyperbot'";
+// Of the comments c: one that a maintainer wrote so
+export const BY_AS_BOT = `EXISTS (SELECT 1 FROM mcp_drafts d WHERE d.request_id = c.request_id AND d.tool = 'comment' AND ${AS_BOT} AND d.result LIKE '%#c' || c.id)`;
 const ORDER = { step: 0, event: 0, urgent: 0, edit: 1, files: 2, interest: 3, comment: 4, bot: 5 };
 const edited = f => f === "title" ? tr("edited the title") : f === "body" ? tr("edited the text") : tr("edited a comment");
 const added = (kind, n) => kind === "log" ? tr("added {n} log files", { n }) : kind === "picture" ? tr("added {n} pictures", { n }) : tr("added {n} videos", { n });
@@ -101,7 +103,7 @@ export async function stream(env, r, p, { show = "all" } = {}) {
     readsLogs(env, id, p),
     r.person_id ? db.prepare("SELECT id, blocked FROM people WHERE id = ?").bind(r.person_id).first() : null,
     maint ? urgentMarks(db, id) : [],
-    maint ? all(`SELECT d.id, d.tool, d.client, d.result, d.approved_at AS at, pe.name FROM mcp_drafts d LEFT JOIN people pe ON pe.id = d.person_id WHERE d.request_id = ? AND ${AS_BOT}`, id) : [],
+    maint ? all(`SELECT d.id, d.tool, d.client, d.result, COALESCE(d.approved_at, d.created_at) AS at, pe.name FROM mcp_drafts d LEFT JOIN people pe ON pe.id = d.person_id WHERE d.request_id = ? AND ${AS_BOT}`, id) : [],
   ]);
   const out = [];
   const add = (e, seq) => { e._o = ORDER[e.kind]; e._s = seq; out.push(e); };
@@ -116,7 +118,8 @@ export async function stream(env, r, p, { show = "all" } = {}) {
     for (const m of marks) add({ kind: "urgent", at: m.created_at, who: m.name || null, via: m.via || null, text: m.is_on ? tr("marked it urgent: {why}", { why: m.why }) : tr("took Urgent off") }, m.id);
     for (const d of asBot) {
       const c = d.tool === "comment" && coms.find(c => String(d.result).endsWith("#c" + c.id));
-      if (c || d.tool === "post") add({ kind: "bot", at: c ? c.created_at : d.at, who: d.name || null, via: d.client || null, text: tr("wrote this as ZyperBot") }, c ? c.id : d.id);
+      // Of a hidden comment too: it was public, and this says whose words they were
+      add({ kind: "bot", at: c ? c.created_at : d.at, who: d.name || null, via: d.client || null, text: tr("wrote this as ZyperBot") }, c ? c.id : d.id);
     }
     const mayOld = ownerId => team || !!(p && ownerId && p.id === ownerId);
     const itemOwner = owner && !owner.blocked ? owner.id : null;

@@ -4,7 +4,7 @@
 // maintainer's OK (src/mcp/drafts.js); a contributor's goes live, exactly as
 // on the website.
 import { findSimilar } from "../meaning.js";
-import { now, createRequest, addEvent, isBot, pagesChanged, requestById } from "../db.js";
+import { now, createRequest, addEvent, isBot, pagesChanged, requestById, alone } from "../db.js";
 import { handhelds, cutTitle, addVote, canSee, TITLE_MAX, BODY_MAX } from "../requests.js";
 import { act } from "./act.js";
 import * as claims from "../claims.js";
@@ -282,16 +282,16 @@ async function postAsBot(env, client, a) {
   const bot = await author(env);
   const id = await createRequest(db, { kind: a.kind === "bug" ? "bug" : "idea", title, body: s(a.body, BODY_MAX).trim(), status: "accepted", person_id: bot.id,
     handheld: handhelds().includes(a.handheld) ? a.handheld : "Every handheld", found_on: a.version ? s(a.version, 40) : undefined });
-  await withContext({ via: client }, () => addEvent(db, id, `Posted by ${bot.name}`, bot.id));
-  await (await import("../meaning.js")).indexRequest(env, id);
-  await pagesChanged(env, { adds: true });
+  await alone("its first line", () => withContext({ via: client }, () => addEvent(db, id, `Posted by ${bot.name}`, bot.id)));
+  await alone("the search", async () => (await import("../meaning.js")).indexRequest(env, id));
+  await alone("the kept pages", () => pagesChanged(env, { adds: true }));
   return { done: true, item: id, url: `${env.ORIGIN}/board/${id}` };
 }
 async function commentAsBot(env, ctx, person, a) {
   const r = await requestById(env.DB, n(a.id));
   const c = await botComment(env, ctx, person, await author(env), r, a.body);
   if (c.error) return c;
-  await pagesChanged(env, { adds: true });
+  await alone("the kept pages", () => pagesChanged(env, { adds: true }));
   return { done: true, url: `${env.ORIGIN}/board/${n(a.id)}#c${c.id}` };
 }
 // why: one line beside the draft (ZyperBot's reason), never run

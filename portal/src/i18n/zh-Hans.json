@@ -1569,6 +1569,8 @@
  "Yours, with conflicts": "你的，有冲突",
  "ZyperBot acts when it is fairly sure too, with Undo": "ZyperBot 较有把握时也会处理，可撤销",
  "ZyperBot is stopped": "ZyperBot 已停止",
+ "ZyperBot used its reads": "ZyperBot 读取次数已用完",
+ "{name} read {a} of {b} in the last 24 hours. It goes on when the oldest of them is a day old. Until then, new posts wait for a person.": "{name} 过去 24 小时读取了 {a}/{b}。其中最早的一次满一天后，它会继续读取。在此之前，新反馈等待人工处理。",
  "ZyperBot read {a} of {b} in the last 24 hours": "ZyperBot 过去 24 小时读取了 {a}/{b}",
  "ZyperBot reads each new post first. Ready for you: {ready}. With ZyperBot: {bot}. Waiting for the reporter: {reporter}.": "每条新反馈先由 ZyperBot 阅读。待你处理：{ready}。ZyperBot 处理中：{bot}。等待提交者：{reporter}。",
  "ZyperBot reads left now": "ZyperBot 当前剩余读取次数",

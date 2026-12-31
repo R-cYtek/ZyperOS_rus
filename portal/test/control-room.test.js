@@ -388,6 +388,9 @@ describe("the line", () => {
     expect(alarm(bot({}), "bot")).toBe(false);
     expect(alarm(bot({ stopped: true }), "bot")).toBe(true);
     expect(alarm(bot({ day: 40 }), "bot")).toBe(true);
+    // A refused key is bad; the day's reads, all used, are a warning with its own words
+    const of = o => line(bot(o)).alarms.find(a => a.key === "bot");
+    expect([of({ stopped: true, why: "404" }), of({ stopped: true, day: 40, why: "404" }), of({ day: 40 })].map(a => [a.level, a.f])).toEqual([["bad", { why: "404" }], ["bad", { why: "404" }], ["warn", { day: 40, cap: 40 }]]);
     const disk = gb => snap({ machines: [machine(lanes(0, { gauges: { disk_free_gb: gb } }))] });
     expect(alarm(disk(80), "disk")).toBe(false);
     expect(alarm(disk(79), "disk")).toBe(true);

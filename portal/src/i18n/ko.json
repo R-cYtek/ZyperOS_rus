@@ -1569,6 +1569,8 @@
  "Yours, with conflicts": "내 것 중 충돌",
  "ZyperBot acts when it is fairly sure too, with Undo": "ZyperBot이 꽤 확실할 때도 처리, 되돌리기 가능",
  "ZyperBot is stopped": "ZyperBot 정지됨",
+ "ZyperBot used its reads": "ZyperBot 읽기 횟수 소진",
+ "{name} read {a} of {b} in the last 24 hours. It goes on when the oldest of them is a day old. Until then, new posts wait for a person.": "{name}: 지난 24시간 동안 읽음 {a}/{b}. 그중 가장 오래된 것이 하루가 지나면 다시 읽어요. 그때까지 새 게시물은 사람의 처리를 기다려요.",
  "ZyperBot read {a} of {b} in the last 24 hours": "ZyperBot 지난 24시간 동안 읽음 {a}/{b}",
  "ZyperBot reads each new post first. Ready for you: {ready}. With ZyperBot: {bot}. Waiting for the reporter: {reporter}.": "새 게시물은 ZyperBot이 먼저 읽어요. 내 처리 대기: {ready}. ZyperBot 처리 중: {bot}. 작성자 답변 대기: {reporter}.",
  "ZyperBot reads left now": "ZyperBot의 지금 남은 읽기 횟수",

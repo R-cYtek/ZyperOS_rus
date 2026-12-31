@@ -1569,6 +1569,8 @@
  "Yours, with conflicts": "自分の分でコンフリクトあり",
  "ZyperBot acts when it is fairly sure too, with Undo": "ZyperBot はほぼ確実なときも対応、取り消し可能",
  "ZyperBot is stopped": "ZyperBot が停止中",
+ "ZyperBot used its reads": "ZyperBot の読み取り上限",
+ "{name} read {a} of {b} in the last 24 hours. It goes on when the oldest of them is a day old. Until then, new posts wait for a person.": "{name} の直近 24 時間の読み取りは {a}/{b} です。いちばん古い読み取りから 1 日たつと再開します。それまで、新しい投稿は人の対応待ちです。",
  "ZyperBot read {a} of {b} in the last 24 hours": "ZyperBot の直近 24 時間の読み取り：{a}/{b}",
  "ZyperBot reads each new post first. Ready for you: {ready}. With ZyperBot: {bot}. Waiting for the reporter: {reporter}.": "新しい投稿はまず ZyperBot が読みます。あなたの対応待ち：{ready}。ZyperBot が対応中：{bot}。投稿者の回答待ち：{reporter}。",
  "ZyperBot reads left now": "ZyperBot の現在の残り読み取り回数",

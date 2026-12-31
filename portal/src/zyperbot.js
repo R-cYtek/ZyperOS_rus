@@ -45,6 +45,7 @@ import { html, done, redirect } from "./http.js";
 import { currentPerson } from "./auth/session.js";
 import { notFound } from "./pages/layout.js";
 import { go } from "./pages/parts.js";
+import { BY_AS_BOT } from "./history.js";
 import { NAME, isOn, conf, used, reviewStates, ownCheck, ownToCheck, byMaint, AS_LEFT, DID_DAYS, takeEarly, notEarly } from "./zyperbot-queue.js";
 export { NAME, isOn };
 
@@ -522,7 +523,8 @@ export async function undoRoute(req, env, ctx, id) {
     await setStatus(env.DB, id, b.own ? "accepted" : "new", back, { merged_into: null }, p.id);
   }
   if (b.action === "close") {
-    await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE request_id = ? AND person_id = ? AND created_at >= ?").bind(id, bot, b.acted_at - 60000).run();
+    // Its own words of the close, not a maintainer's in its name
+    await env.DB.prepare(`UPDATE comments AS c SET hidden = 1 WHERE request_id = ? AND person_id = ? AND created_at >= ? AND NOT ${BY_AS_BOT}`).bind(id, bot, b.acted_at - 60000).run();
     await setStatus(env.DB, id, "new", back, { close_reason: null }, p.id);
   }
   await env.DB.prepare("UPDATE bot_reviews SET undone_at = ? WHERE request_id = ?").bind(now(), id).run();

@@ -42,6 +42,12 @@ export const reservedName = name => { const { latin, other } = plain(name); retu
 // has one, so it is compared with IS and IS NOT where the other side can be NULL too
 export const BOT_ID = "(SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'zyperbot_person')";
 export const isBot = async (db, personId) => !!personId && !!(await db.prepare(`SELECT 1 WHERE ? = ${BOT_ID}`).bind(personId).first());
+// A step after words went out as ZyperBot (mcp/writes.js): it fails alone, and the log says so.
+// The words are public by then, so their draft is done, whoever could not hear of them: a draft that
+// waited again would send them a second time, and would not say who wrote the first
+export async function alone(what, f) {
+  try { await f(); } catch (e) { console.error("as ZyperBot, " + what, e && e.message); }
+}
 // own: the Board's own account, the one place a reserved name is given
 export async function createPerson(db, { name, email = null, discordCreatedAt = null, own = false }) {
   if (!own && reservedName(name)) name = "New member";

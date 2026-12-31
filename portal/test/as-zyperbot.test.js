@@ -1,7 +1,7 @@
 // A maintainer's tool writes in ZyperBot's name: post and comment with
 // as: "zyperbot" (src/mcp/writes.js). A draft first; ZyperBot is its author in
 // public, and the maintainers read who wrote it (src/history.js).
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, person, request, vote } from "./helpers.js";
 import { toolToken, session, tool } from "./oauth-helpers.js";
@@ -12,6 +12,7 @@ import { mergeItem, acceptItem } from "../src/maint.js";
 import { askReporter } from "../src/asks.js";
 import { tellPending } from "../src/discord.js";
 import { runCall } from "../src/mcp/writes.js";
+import { mergePeople } from "../src/auth/oauth.js";
 
 beforeEach(wipe);
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
@@ -164,6 +165,47 @@ describe("as: zyperbot, a comment", () => {
   });
 });
 
+describe("as: zyperbot, when the database fails after the words are out", () => {
+  // Every statement that matches fails, alone or in a batch; the rest runs
+  const broken = re => {
+    const no = async () => { throw new Error("D1_ERROR: Network connection lost."); }, bad = { bind: () => bad, first: no, all: no, run: no };
+    return { prepare: sql => (re.test(sql) ? bad : env.DB.prepare(sql)), batch: list => (list.includes(bad) ? no() : env.DB.batch(list)) };
+  };
+  // The router's own write after an answer (index.js) can fail too: the person sees that, and the draft is what counts here
+  const approve = (t, id, DB) => call(`/board/inbox/sessions/${id}`, { method: "POST", cookie: t.m, form: { action: "approve" }, envOver: DB ? { DB, PAGE_CACHE_SECONDS: "300" } : {} }).catch(e => { if (!DB) throw e; });
+  let log;
+  beforeEach(() => { log = vi.spyOn(console, "error").mockImplementation(() => {}); });
+  afterEach(() => vi.restoreAllMocks());
+  it("a post stays one post, approved, and the maintainers read who wrote it", async () => {
+    const t = await maintTool("Tarik C"), { data } = await tool(t.tok, t.sid, "post", POST);
+    await approve(t, data.draft, broken(/INSERT INTO events|'page_v'|SELECT id, title, body FROM requests WHERE id = \?/));
+    const { id } = await one("SELECT id FROM requests");
+    expect(await one("SELECT status, request_id, result FROM mcp_drafts")).toEqual({ status: "done", request_id: id, result: `https://zyperos.com/board/${id}` });
+    // Each step that failed is in the log
+    expect(log.mock.calls.filter(c => String(c[0]).startsWith("as ZyperBot"))).toHaveLength(3);
+    await approve(t, data.draft);
+    expect((await one("SELECT COUNT(*) AS n FROM requests")).n).toBe(1);
+    expect(await page(`/board/${id}`, t.m)).toContain("<b>Tarik C</b> wrote this as ZyperBot");
+  });
+  it("a comment stays one comment, approved, and the maintainers read who wrote it", async () => {
+    const t = await maintTool("Tarik C"), id = await request({ status: "progress", person_id: await person("ben") }), { data } = await tool(t.tok, t.sid, "comment", { id, body: "It is in the next build.", as: "zyperbot" });
+    await approve(t, data.draft, broken(/FROM claim_people|INTO updates|'page_v'/));
+    const c = await one("SELECT id FROM comments");
+    expect(await one("SELECT status, result FROM mcp_drafts")).toEqual({ status: "done", result: `https://zyperos.com/board/${id}#c${c.id}` });
+    expect(log.mock.calls.filter(x => String(x[0]).startsWith("as ZyperBot"))).toHaveLength(3);
+    await approve(t, data.draft);
+    expect((await one("SELECT COUNT(*) AS n FROM comments")).n).toBe(1);
+    expect(await page(`/board/${id}`, t.m)).toContain("<b>Tarik C</b> wrote this as ZyperBot");
+  });
+  it("words that are not out leave the draft as it was", async () => {
+    const t = await maintTool(), { data } = await tool(t.tok, t.sid, "post", POST);
+    await approve(t, data.draft, broken(/INSERT INTO requests/));
+    expect(await one("SELECT status, result FROM mcp_drafts")).toEqual({ status: "waiting", result: "That did not work." });
+    await approve(t, data.draft);
+    expect((await one("SELECT COUNT(*) AS n FROM requests")).n).toBe(1);
+  });
+});
+
 describe("as: zyperbot, who wrote it", () => {
   it("the history says ZyperBot to everyone, and the maintainers read whose tool it was", async () => {
     const t = await maintTool("Tarik C"), id = await posted(t);
@@ -181,6 +223,34 @@ describe("as: zyperbot, who wrote it", () => {
     expect(mine[1]).toContain('<span class="via" title="Claude Code">via MCP</span>');
     const h = (await tool(t.tok, t.sid, "get_item", { id })).data.item.history;
     expect(h.filter(e => e.text === "wrote this as ZyperBot").map(e => [e.by, e.via])).toEqual([["Tarik C", "mcp"], ["Tarik C", "mcp"]]);
+  });
+  it("of a comment that is hidden, the maintainers still read it, and nobody else", async () => {
+    const t = await maintTool("Tarik C"), id = await request({ status: "accepted" }), [ben] = await signedIn("ben", { github: "ben" });
+    await ok(t, await tool(t.tok, t.sid, "comment", { id, body: "The wrong words.", as: "zyperbot" }));
+    await env.DB.prepare("UPDATE comments SET hidden = 1").run();
+    const mine = await page(`/board/${id}`, t.m);
+    expect(mine).toContain("<b>Tarik C</b> wrote this as ZyperBot (only maintainers see this)");
+    expect(mine).not.toContain("The wrong words.");
+    for (const c of [undefined, ben]) expect(await page(`/board/${id}`, c)).not.toContain("wrote this as ZyperBot");
+  });
+  it("stays with the maintainer whose two accounts become one, and so does what still waits", async () => {
+    const t = await maintTool("Tarik C"), id = await posted(t), [m2, keep] = await signedIn("Tarik New", { github: "tariknew", maint: true });
+    const w = await tool(t.tok, t.sid, "post", { ...POST, title: "Another" });
+    await mergePeople(env.DB, keep, t.mid);
+    expect(await page(`/board/${id}`, m2)).toContain("<b>Tarik New</b> wrote this as ZyperBot");
+    await call(`/board/inbox/sessions/${w.data.draft}`, { method: "POST", cookie: m2, form: { action: "approve" } });
+    expect((await one("SELECT title FROM requests ORDER BY id DESC")).title).toBe("Another");
+  });
+  it("Undo of ZyperBot's close hides its own comment, not the one that a maintainer wrote as ZyperBot", async () => {
+    const t = await maintTool(), id = await request({ status: "new", title: "A new one" });
+    await ok(t, await tool(t.tok, t.sid, "comment", { id, body: "A maintainer's words.", as: "zyperbot" }));
+    await env.DB.prepare("UPDATE requests SET lang = 'en'").run();
+    const client = { beta: { messages: { create: async () => ({ id: "m", type: "message", role: "assistant", model: MODEL, stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 },
+      content: [{ type: "text", text: JSON.stringify({ action: "close", close_reason: "not_enough", into: null, related: [], comment: "Its own words.", needs: [], note: null, why: "Because.", confidence: "high" }) }] }) } } };
+    await reviewPost({ ...env, ANTHROPIC_API_KEY: "sk-test" }, ctx, id, { client });
+    expect((await one("SELECT status FROM requests")).status).toBe("closed");
+    await call(`/board/inbox/${id}/zyperbot/undo`, { method: "POST", cookie: t.m, form: {} });
+    expect(await all("SELECT body, hidden FROM comments ORDER BY id")).toEqual([{ body: "A maintainer's words.", hidden: 0 }, { body: "Its own words.", hidden: 1 }]);
   });
   it("is kept past the 90 days that other finished drafts stay", async () => {
     const t = await maintTool(), id = await posted(t);

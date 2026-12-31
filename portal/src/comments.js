@@ -4,7 +4,7 @@ import { html, redirect, done } from "./http.js";
 import { timeTag } from "./when.js";
 import { translateComment, langName } from "./translate.js";
 import { px } from "./pages/pixel.js";
-import { now, requestById, countSince, freesAt, dbRefused } from "./db.js";
+import { now, requestById, countSince, freesAt, dbRefused, alone } from "./db.js";
 import { waitWords, unlimited } from "./limits.js";
 import { currentPerson } from "./auth/session.js";
 import { canSee, follow } from "./requests.js";
@@ -99,8 +99,8 @@ export async function botComment(env, ctx, by, bot, r, text) {
   if (CLOSED.includes(r.status)) return { error: `#${r.id} takes no more comments.` };
   const { id } = await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, 0, ?) RETURNING id").bind(r.id, bot.id, body, now()).first();
   ctx.waitUntil(translateComment(env, id).catch(() => {}));
-  await touch(env.DB, r.id, by.id);
-  await tell(env, ctx, r, bot, { isDev: 1, asker: by.id, logs: 0 });
+  await alone("the claim", () => touch(env.DB, r.id, by.id));
+  await alone("who hears of it", () => tell(env, ctx, r, bot, { isDev: 1, asker: by.id, logs: 0 }));
   return { id };
 }
 

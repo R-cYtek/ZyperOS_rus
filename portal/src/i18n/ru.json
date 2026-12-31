@@ -1707,6 +1707,8 @@
  "Yours, with conflicts": "Ваши, с конфликтами",
  "ZyperBot acts when it is fairly sure too, with Undo": "ZyperBot действует и при достаточной уверенности, с «Отменить»",
  "ZyperBot is stopped": "ZyperBot остановлен",
+ "ZyperBot used its reads": "У ZyperBot кончились чтения",
+ "{name} read {a} of {b} in the last 24 hours. It goes on when the oldest of them is a day old. Until then, new posts wait for a person.": "{name} прочитал {a} из {b} за последние 24 часа. Он продолжит, когда самому старому из этих чтений исполнятся сутки. До тех пор новые записи ждут человека.",
  "ZyperBot read {a} of {b} in the last 24 hours": "ZyperBot прочитал {a} из {b} за последние 24 часа",
  "ZyperBot reads each new post first. Ready for you: {ready}. With ZyperBot: {bot}. Waiting for the reporter: {reporter}.": "ZyperBot первым читает каждую новую запись. Ждут вас: {ready}. У ZyperBot: {bot}. Ждут автора: {reporter}.",
  "ZyperBot reads left now": "Остаток чтений ZyperBot",
