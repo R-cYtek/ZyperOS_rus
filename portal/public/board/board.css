@@ -830,6 +830,8 @@ input[type=checkbox]:focus-visible { outline: 3px solid var(--accent-ink); outli
   .gatecard { padding: 22px 16px 18px; }
   .sso { gap: 10px; padding: 0 12px; font-size: 15px; }
   .sso em { font-size: 11px; padding: 4px 6px; }
+  /* A long language: the small word goes under the name, never over it */
+  .sso:has(em) { flex-wrap: wrap; align-content: center; row-gap: 5px; padding-block: 8px; }
 }
 /* Three fields on one row (the edit page's Kind, Handheld, Board) */
 .trio { display: grid; gap: 20px; align-items: start; }
@@ -2029,7 +2031,6 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .rd > .rditems > :is(h2, .rdkeys) { grid-column: 1 / -1; margin: 0; }
   .rd > .rditems > :is(.rdbig, .rdbar) { margin: 0; }
 }
-/* A maintainer's own list on that page */
 @media (max-width: 1000px) { .rd { grid-template: "road" auto "news" auto "items" auto / minmax(0, 1fr); } }
 /* The card on the Board's first page */
 .rdhome { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 34px; align-items: end; margin: 18px 0 10px; padding: 14px 18px 16px; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); color: var(--text); text-decoration: none; }
@@ -2086,10 +2087,10 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .do.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
 .do[disabled] { opacity: .5; cursor: default; }
 .do .px { width: 14px; height: 14px; }
-.do .n { display: inline-flex; align-items: center; gap: 6px; font-size: 19px; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.do .n { display: inline-flex; flex: none; align-items: center; gap: 6px; white-space: nowrap; font-size: 19px; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
 .do.on .n, .do:hover .n { color: inherit; }
 /* Both words of a button have its place, so it keeps its width when it is pressed */
-.do .w { display: grid; justify-items: center; } .do .w > * { grid-area: 1 / 1; }
+.do .w { display: grid; place-items: center; } .do .w > * { grid-area: 1 / 1; }
 .do .w > :last-child, .do.on .w > :first-child { visibility: hidden; }
 .do.follow .px-check, .do.follow.on .px-bell { display: none; }
 .do.on .w > :last-child { visibility: visible; } .do.follow.on .px-check { display: block; }
@@ -2102,10 +2103,11 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .nb { white-space: nowrap; }
 /* A link to the test or to Same here keeps the item's title in view */
 #test, #same { scroll-margin-top: 40vh; }
-.row { grid-template-columns: 92px minmax(0, 1fr); gap: 14px; }
+.row { grid-template-columns: minmax(92px, max-content) minmax(0, 1fr); gap: 14px; }
+.row .do { width: 100%; }
 .row .do, .row .rt { align-self: center; }
 /* The item's own page: the same buttons, on one line */
-.rq1 .acts .do { display: inline-flex; justify-content: center; gap: 8px; width: auto; min-height: 44px; padding: 0 16px; font-size: 15.5px; }
+.rq1 .acts .do { display: inline-flex; justify-content: center; gap: 8px; width: auto; max-width: none; min-height: 44px; padding: 0 16px; font-size: 15.5px; }
 .rq1 .acts .vote .n { font-size: 17px; }
 .samebox { margin: 14px 0; padding: 16px; border: 1px solid var(--accent-ink); border-radius: 16px; background: var(--surface); }
 .samebox h2 { margin: 0 0 4px; font-size: 19px; }
@@ -2171,6 +2173,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .row :is(.voteform, .followform, .do.go, .do.out) { grid-area: vote; align-self: center; position: relative; z-index: 1; }
   .row .do { display: inline-flex; justify-content: center; gap: 8px; width: auto; min-width: 104px; min-height: 44px; padding: 0 14px; }
   .row .do .n { font-size: 16px; }
+  .row .do.vote { max-width: none; }
   .row .do.out { min-width: 0; padding: 0; }
   .pmeta .tail { flex-wrap: wrap; row-gap: 2px; } .pmeta .tail > * { white-space: nowrap; }
   /* Zyper beside the words, and the buttons under both: get it, then the two answers */

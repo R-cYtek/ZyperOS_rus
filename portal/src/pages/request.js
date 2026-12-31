@@ -104,7 +104,7 @@ ${asked}
 <h1 class="title">${r.title}</h1>
 ${originLine(r)}
 <div class="head">${statusPill(r)}<div class="acts">${canVote(r) ? voteButton(r) : ""}${r.status === "released" && !follows ? "" : followButton(r, { on: !!follows, first: chosen(r) })}${work.interest}${String(menu).trim() ? html`<details class="manage"><summary class="btn">${tr("Manage")}</summary><div class="pop">${menu}</div></details>` : ""}</div></div>
-${STEPS.includes(r.status) ? html`<p class="stepsay">${says(r)}${canVote(r) || canSame(r) || !r.votes ? "" : ` ${r.kind === "bug" ? tr("{n} people reported it", { n: r.votes }) : tr("{n} people voted for it", { n: r.votes })}.`}${chosen(r) && !follows ? html` <b>${tr("Follow it to hear when you can test it.")}</b>` : ""}</p>` : ""}
+${STEPS.includes(r.status) ? html`<p class="stepsay">${says(r)}${canVote(r) || canSame(r) || !r.votes ? "" : ` ${r.kind === "bug" ? tr("{n} people reported it.", { n: r.votes }) : tr("{n} people voted for it.", { n: r.votes })}`}${chosen(r) && !follows ? html` <b>${tr("Follow it to hear when you can test it.")}</b>` : ""}</p>` : ""}
 ${planChip(r)}${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">${tr("Needs design")}</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">${open ? tr("Anyone with the link can read its title and text. Its pictures and comments show only to signed-in people until a maintainer accepts it.") : tr("Only you and signed-in people see it until a maintainer accepts it.")}</p>` : ""}
 ${ready}${same}
