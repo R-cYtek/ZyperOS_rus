@@ -1630,13 +1630,21 @@ unsigned desk_game_wait(unsigned ms)
 	return ms < 4 ? ms : 4;
 }
 
-void desk_flush(void)
+void desk_flush(uint64_t us)
 {
 	SDL_Event e, keep[32];
+	struct timespec t;
+	uint64_t since;       /* SDL's 0, by the clock of `us` */
 	int n = 0;
 
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	since = (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u - SDL_GetTicks64() * 1000u;
 	SDL_PumpEvents();
 	while (SDL_PollEvent(&e)) {
+		if (us && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) && since + e.key.timestamp * 1000ull > us) {
+			if (n < 32) keep[n++] = e;
+			continue;
+		}
 		switch (e.type) {
 		case SDL_KEYUP:
 			if (!(e.key.keysym.mod & (KMOD_GUI | KMOD_CTRL))) {

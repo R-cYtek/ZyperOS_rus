@@ -3120,6 +3120,7 @@ void game_menu(app *a)
 
 		c.st.tabs = &c.tabs;
 		c.st.quick_menu = true;
+		c.st.over_play = true;
 		c.st.take = gm_player2_take;
 		c.st.sel_out = &c.seen;
 		/* The handheld beside the Controls tab's rows, and as it leaves */
@@ -3630,6 +3631,7 @@ int port_menu(app *a)
 		c.tabs.at = c.tabs.from = g_gm_mem.tab;
 		c.st.tabs = &c.tabs;
 		c.st.quick_menu = true;
+		c.st.over_play = true;
 		c.st.sel_out = &c.seen;
 		if (gm_ctltab(&u)) {
 			c.st.side = ctlscr_side;

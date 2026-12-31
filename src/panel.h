@@ -129,6 +129,9 @@ typedef struct {
 	bool     zyper;
 	/* Only the first menu. Its child pages keep MENU as the way out. */
 	bool     quick_menu;
+	/* Over a game or a port: a press made before the menu's first picture was
+	 * for the game, and does nothing here but MENU and SELECT (menu_run) */
+	bool     over_play;
 	/* The row the cursor starts on: 0, the first, unless a screen says
 	 * otherwise (MENU > Language starts on the language that is on) */
 	int      start_sel;

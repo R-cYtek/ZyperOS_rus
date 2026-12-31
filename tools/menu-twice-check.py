@@ -13,6 +13,11 @@ command's `press` is never thrown away and would show nothing.
     over the menu each time; MENU once more: the home.
   - With the menu up: MENU, and MENU again as quickly: the sheet and gone.
   - The same in MP4, over its Library.
+  - Over a paused game, a Diatom of the check's own on the resident's socket.
+    A menu opens on the row it was left on, here Reset, where A loses play
+    at once: an A pressed in the game must never be that A. Not when MENU closed
+    a page of the menu or a question just before, not after a pause that says
+    when its MENU was let go (up=), and MENU twice is still Quick Settings.
 
 And without a screen (tools/padq-check.c), the kernel's queue as the menu over
 a game reads it. Every wait but the gap between two presses is for an event.
@@ -24,6 +29,7 @@ import importlib.machinery
 import importlib.util
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -34,6 +40,7 @@ import scratch  # noqa: E402
 
 GAPS = (3, 8, 15, 25, 40, 70)       # ms between a let-go and the next press
 DOWN = 0.030                        # a quick finger's press
+RESET = 'Reset'
 
 
 def module(name, path):
@@ -98,6 +105,97 @@ def walk(w, home, name):
           (f' (not at {"; ".join(lost)})' if lost else ''))
 
 
+def over_a_game(c):
+    g = module('ingame_colors', ROOT / 'tools/ingame-colors-check.py')
+
+    class Paused(g.Diatom):
+        """The stand-in, which can pause by itself, as MENU in a game does"""
+
+        def __init__(self, path):
+            self.conns = []
+            super().__init__(path)
+
+        def talk(self, conn):
+            self.conns.append(conn)
+            super().talk(conn)
+
+        def pause(self, more=''):
+            for conn in self.conns:
+                try:
+                    conn.sendall(f'PAUSED{more}\n'.encode())
+                except OSError:
+                    pass            # an earlier connection, gone
+
+    card = c.card('game')
+    rom = sorted(p for p in (card / 'Roms/NES').iterdir() if p.is_file())[0].name
+    g.GAME_TAG, g.GAME_FOLDER, g.GAME = 'NES', 'NES', rom
+    g.game_left_running(card)
+    dsock = Path(tempfile.gettempdir()) / f'zymt-{os.getpid()}-d.sock'
+    dsock.unlink(missing_ok=True)
+    d = Paused(dsock)
+
+    def goes_on(w, button):
+        n = d.words().count('RESUME')
+        w.press(button)
+        return dw.until(lambda: d.words().count('RESUME') > n, 5)
+
+    def let_go():
+        t = time.clock_gettime(time.CLOCK_MONOTONIC)
+        time.sleep(0.01)            # a computer's keys have milliseconds
+        return f'\tup={int(t * 1e6)}'
+
+    def kept(w, what, up=''):
+        """A pause with an A of the game's in the queue: the menu, its cursor
+        on Reset, and no reset"""
+        n = d.words().count('RESET')
+        d.pause(up)
+        shown = dw.until(lambda: w.at(None, RESET) or d.words().count('RESET') > n, 5)
+        w.state()
+        w.state()                   # and its next two polls
+        check(shown and d.words().count('RESET') == n, what)
+
+    try:
+        with sw.Run(c, 'game', {'ZYPEROS_DIATOM_SOCKET': dsock,
+                                'ZYPEROS_DIATOM_PIDFILE': c.tmp / 'game/diatom.pid'}, card) as r:
+            w = r.w
+            up = w.up() and dw.until(lambda: 'PAUSE' in d.words() and w.state().get('focus'))
+            if not check(up and w.to('down', RESET) and goes_on(w, 'b'), f'the menu over a game, left on {RESET}'):
+                return
+            key(w, 'a')
+            kept(w, 'left with B: A in the game is not the menu\'s')
+            goes_on(w, 'b')
+
+            d.pause('\tfor=quick')
+            ok = dw.until(lambda: w.at(dw.SHEET), 5) and sw.find(w, 'Player 2') and w.step('a', 'Player 2')
+            if check(ok and goes_on(w, 'menu'), 'MENU on a page of Quick Settings: the game goes on'):
+                key(w, 'a')
+                kept(w, 'and A in the game after it is not the menu\'s')
+                goes_on(w, 'b')
+
+            d.pause('\tfor=reset')
+            ok = dw.until(lambda: w.state().get('screen') and not w.at(None, RESET), 5)
+            if check(ok and goes_on(w, 'menu'), 'MENU on a question over the game: it goes on'):
+                key(w, 'a')
+                kept(w, 'and A in the game after it is not the menu\'s')
+                goes_on(w, 'b')
+
+            t = let_go()
+            key(w, 'a')
+            kept(w, 'A between MENU\'s let-go and the menu\'s first picture was for the game', t)
+            check(goes_on(w, 'b'), 'B closes it')
+
+            t = let_go()
+            key(w)
+            d.pause(t)
+            check(dw.until(lambda: w.at(dw.SHEET), 3), 'a second MENU there is Quick Settings')
+            w.step('b', None, RESET)
+            w.press('a')
+            check(dw.until(lambda: 'RESET' in d.words(), 3), f'and A on {RESET}, once it is seen, resets')
+    finally:
+        d.close()
+        dsock.unlink(missing_ok=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
@@ -114,6 +212,7 @@ def main():
             walk(w, 'systems', 'the home')
             if check(w.mp4(sw.LIBRARY), 'MP4 is up'):
                 walk(w, sw.LIBRARY, 'MP4')
+    over_a_game(c)
     print('check-menu-twice: ' + (f'{len(sw.fails)} FAILED' if sw.fails else 'ok'))
     return 1 if sw.fails else 0
 

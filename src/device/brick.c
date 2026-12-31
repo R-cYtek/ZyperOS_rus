@@ -794,7 +794,7 @@ void plat_input_flush_to(uint64_t us)
 #ifdef ZYPEROS_DESK
 	/* Desk mode keeps what is not a stale press: its socket's commands, the
 	 * window closed, a controller plugged in */
-	if (desk_on()) desk_flush();
+	if (desk_on()) desk_flush(us);
 	else
 #endif
 	{
@@ -807,7 +807,7 @@ void plat_input_flush_to(uint64_t us)
 	padq_drop(fd_pad, us, flushed_up);
 	outdev_flush();
 #else
-	(void)us;   /* a computer's keys have no time that Diatom says */
+	(void)us;
 #endif
 	plat_menu_forget();
 }

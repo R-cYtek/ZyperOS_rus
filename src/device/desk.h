@@ -119,8 +119,8 @@ unsigned desk_game_wait(unsigned ms);
 
 /* plat_input_flush's: the queued presses dropped, as on a handheld, and the
  * rest kept for the next poll (the socket's commands, the window closed, a
- * controller plugged in) */
-void desk_flush(void);
+ * controller plugged in), with the keys that came after `us` (platform.h) */
+void desk_flush(uint64_t us);
 
 /* POWER in a game: 1 down, 0 up, -1 none left (device_power_pressed) */
 int desk_power_edge(void);

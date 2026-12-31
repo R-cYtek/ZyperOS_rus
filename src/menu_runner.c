@@ -271,6 +271,19 @@ static unsigned zyper_key(const zr_rig *z, unsigned t)
 	return pace_int(h, (int)lroundf(p.mouth * 50.0f));
 }
 
+/* What a poll read before anybody saw the menu, over a game (over_play): MENU
+ * and SELECT, which are why it is kept at all (plat_input_open), and the
+ * handheld's own keys. The rest was pressed for the game. A menu opens on the
+ * row it was left on, and A on Reset Game there is play lost. */
+static void unseen_presses(in_state *in)
+{
+	int b;
+
+	for (b = 0; b < IN_COUNT; b++)
+		if (b != IN_MENU && b != IN_SELECT && b != IN_POWER && b != IN_VOLUP && b != IN_VOLDN &&
+		    b != IN_BRIGHTUP && b != IN_BRIGHTDN) in->pressed[b] = false;
+}
+
 /* `rows` and `now` hold `cap` rows each: the rows built for the frame, and
  * built again to hear a side key's change (menu_side_key) */
 static menu_exit menu_run_body(app *a, const menu_style *st,
@@ -280,6 +293,9 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 	const char *heading = NULL;
 	int sel = st->start_sel, n = 0, b;
 	int held = -1;       /* the row under the cursor, by id (st->ids) */
+	/* The first picture is on its way to the panel, and a poll has read what
+	 * came until then: from the next one on, presses are made for the menu */
+	bool shown = false, seen = !st->over_play;
 	float k;
 	/* A menu over the shelf draws when its picture changes (src/pace.h).
 	 * One over a game's paused frame or Now Playing (st->backdrop) draws
@@ -327,6 +343,10 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		held = st->ids ? st->ids[sel] : -1;
 
 		plat_input_poll(&a->in);
+		if (!seen) {
+			unseen_presses(&a->in);
+			seen = shown;
+		}
 		/* The memory back at full before a press is acted on, whatever it
 		 * opens, as the shelf's loop has it (main.c). This loop raised it
 		 * only as it drew, after the keys below: A on a row runs the
@@ -542,6 +562,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 #endif
 		plat_draw_osd(a->r);
 		plat_present();
+		shown = true;
 		ui_frame_rest(8);
 	}
 	return MENU_LEFT_GONE;

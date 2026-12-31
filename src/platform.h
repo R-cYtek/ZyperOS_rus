@@ -373,11 +373,11 @@ void plat_input_flush_to(uint64_t us);   /* required */
  * flush: the presses that are not its own go, and one made since MENU was let
  * go stays, a second MENU on its way to Quick Settings among them. `menu`:
  * MENU opened it, a poll or two ago. Also known here: that the last poll
- * ended with MENU (each does, at its let-go), and a game's (plat_input_from).
- * Anything else opened it: a plain flush. */
+ * ended with MENU (each does, at its let-go) and nothing was emptied since, and
+ * a game's (plat_input_from). Anything else opened it: a plain flush. */
 void plat_input_open(bool menu);   /* shared: platform.c */
-/* The game's MENU was let go at `us` (PAUSED up=), for the next
- * plat_input_open; until a poll. */
+/* A game's pause: its MENU was let go at `us` (PAUSED up=), for the next
+ * plat_input_open, until a poll; 0 for one that says no time. */
 void plat_input_from(uint64_t us);   /* shared: platform.c */
 /* A keyboard plugged into the handheld types in the on-screen keyboard
  * (src/keyboard.c): plat_text(true) as it opens, false as it goes. While on,

@@ -611,10 +611,16 @@ void plat_menu_as(in_button as)
 
 void plat_menu_forget(void)
 {
+	g_by_menu = false;
 	ie_forget(engine());
 }
 
-void plat_input_from(uint64_t us) { g_from = us; }
+/* The last poll was before the game, and its MENU is not the one that paused it */
+void plat_input_from(uint64_t us)
+{
+	g_from = us;
+	g_by_menu = false;
+}
 
 void plat_input_open(bool menu)
 {

@@ -1670,10 +1670,11 @@ static int diatom_wait(void)
 				}
 				{
 					/* When its MENU was let go: the menu's presses
-					 * begin there */
+					 * begin there. With no time said, nothing in the
+					 * queue is the menu's */
 					const char *u = strstr(l, "\tup=");
 
-					if (u) plat_input_from(strtoull(u + 4, NULL, 10));
+					plat_input_from(u ? strtoull(u + 4, NULL, 10) : 0);
 				}
 				d_shown = false;        /* the launcher draws from here */
 				d_apply_levels();
