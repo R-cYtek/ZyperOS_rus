@@ -241,6 +241,31 @@ drafts). It sends only the post's title, text and fields, the reporter's own
 comments after its ask, and the Board's index and nearest items: never logs,
 pictures, videos or who posted (only that a maintainer did, when so).
 
+**Test reports.** ZyperBot also checks the test reports that wait for a check
+(`src/reports-bot.js`): the sent ones whose logs do not name the version, for the logs of
+the others prove them. The timer reads two of them a tick, the oldest first, each once and
+alone, after the posts. ZyperBot says `real`, `not_real` or `unsure`, how sure it is, and
+why in one line (`report_reviews`).
+
+- **Real, and as sure as `ZYPERBOT_CONFIDENCE` asks**: ZyperBot counts the report itself,
+  in its own name, and its bones count at once, as from a maintainer's **Count its bones**.
+  They are not held for the Undo window, as a post's are: they would miss the season's end.
+  The open Triage station lists it for 7 days with an **Undo**, which puts the bones, the
+  rank and the report back as they were. Zyper's words in Discord about a new rank stay.
+- **Anything else** is a row for the coordinator, with ZyperBot's line. ZyperBot turns no
+  report down itself. It does not read a report again after an Undo, a person's or its own.
+
+A report is no row while it waits for ZyperBot, for `ZYPERBOT_WAIT_MAX` minutes at most;
+with ZyperBot off it is one at once. Reports count toward `ZYPERBOT_DAILY`, and take half
+of it at most. Claude gets the version, the handheld and its board, whether logs came with
+it, the minutes from the first answer to the sending, the tests with their answers and
+notes, and how many other reports of that tester were proved or turned down (without the
+ones that ZyperBot counted): never the logs, and never who the tester is.
+
+Who answered a report, with which tool and when is on its page for the maintainers, and in
+the MCP's `test_reports`. The tool `check_report` (maintainers) gives the same three
+answers as the page: `count`, `not_a_test` and `undo`. Nobody checks their own report.
+
 Use a key for the Board alone, in a Claude Console workspace of its own with
 a monthly spend limit, so a key that leaks costs no more than that limit and
 is revoked without touching anything else. The key lives only in the Worker's
@@ -256,8 +281,9 @@ stopped** says so, and it tries again each tick.
 
 - `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself
   (`high`; `medium` lets more through); below it, the post is a maintainer's.
-- `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
-  turns it off); a post stops being tried after 3 calls with no answer.
+- `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most, of posts and
+  test reports together (40; `"0"` turns it off); a post or a report stops
+  being tried after 3 calls with no answer.
 - `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a
   batch goes. At about 20 posts a day, about 4 batches, and a post reaches a
   maintainer about 2 hours 15 minutes after it came in, at most.
@@ -1268,7 +1294,7 @@ for the lane:
 | `close-<id>` | a reporter who asks to close what others share | on the row, as on the item's page |
 | `claim-<id>` | somebody who asks to work on an item whose design is agreed | on the row, as on the item's page |
 | `prlink-<number>` | a contributor's pull request with no Board item (`unlinked_prs`) | on the row: Link, Make an item, Not needed |
-| `report-<id>` | a test report without logs of its build | on the report's own page |
+| `report-<id>` | a test report without logs of its build that ZyperBot did not count, with its line | on the report's own page, or with `check_report` |
 | `publish` | the posts moved from Discord and GitHub that are not published, with their count | at `/board/control-room/drafts` |
 | `alarm-<key>` | an alarm that is on and whose last note asks them by name | by its alarm |
 
@@ -1303,11 +1329,12 @@ beat }`, the part of the same name in the script's config), and the Board rememb
 the last one a machine named. While the newest beat from the maintainer's own machines
 is at most 90 minutes old, the coordinator is on duty, and the routine rows wait with
 it first, in a fold under the others that the count leaves out: `draft`, `post`,
-`close`, `pull`, `claim`, `prlink`, `report`, `publish`, and a session that waits for an answer or stopped after a refused
+`close`, `pull`, `claim`, `prlink`, `publish`, and a session that waits for an answer or stopped after a refused
 step. The maintainer may still answer one there. These are always the maintainer's own: a
 decision, an alarm that asks them, a session that asks for a permission or shows a
 form, and the coordinator's own session. A row that waited more than a day moves up,
-and says so. With no coordinator on duty there is one list, with everything.
+and says so. With no coordinator on duty there is one list, with everything but the test
+reports: a `report` row is the coordinator's, on duty or not, and never moves up.
 `control_room` says with whom each row is (`with`: `you` or `coordinator`) and when one
 moves up (`up_at`); the read tool `coordinator_rows` gives the coordinator's rows alone,
 with `on_duty` and `on_duty_until`.

@@ -67,6 +67,7 @@ import * as apps from "./apps.js";
 import * as appPages from "./pages/apps.js";
 import { appsHook } from "./apps-hook.js";
 import { reviewApps } from "./apps-bot.js";
+import { reviewReports } from "./reports-bot.js";
 import { answerPage, undoPage, dropOldDecisions } from "./decisions.js";
 import { holdPage, unholdPage, dropOldHolds } from "./pull-holds.js";
 import { eventDonePage } from "./event-ends.js";
@@ -205,6 +206,7 @@ export const ROUTES = [
   ["GET", /^\/board\/t\/([\w.-]+)\/report\/(\d+)$/, (req, env, ctx, m) => runs.reportPage(req, env, m[0], Number(m[1]))],
   ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/count$/, (req, env, ctx, m) => runs.checkReport(req, env, ctx, m[0], Number(m[1]), true)],
   ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/reject$/, (req, env, ctx, m) => runs.checkReport(req, env, ctx, m[0], Number(m[1]), false)],
+  ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/undo$/, (req, env, ctx, m) => runs.undoCheck(req, env, ctx, m[0], Number(m[1]))],
   ["POST", /^\/board\/(\d+)\/crash$/, (req, env, ctx, m) => maint.markCrash(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/logs\/helped$/, (req, env, ctx, m) => media.logsHelped(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
@@ -422,6 +424,8 @@ const board = {
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
+    // And the test reports that their logs do not prove (src/reports-bot.js)
+    await reviewReports(env, ctx).catch(e => console.error("zyperbot, test reports", e.message));
     // Apps (src/apps.js), when the setting is on: what a delivery that never
     // came would have told, the checks GitHub did not answer about, ZyperBot's
     // read of a version, and the 48 hours that ended

@@ -781,7 +781,7 @@
  "The welcome post": "ウェルカム投稿",
  "Then run {cmd}, pick the Board and sign in. Other tools take the server's address:": "次に {cmd} を実行し、Board を選んでサインインします。ほかのツールにはサーバーのアドレスを入力します：",
  "There is nothing here. {back}.": "ここには何もありません。{back}。",
- "These logs do not name {v}, so a maintainer checks the report before its bones count.": "このログには {v} が含まれていないため、ホネを数える前にメンテナーがレポートを確認します。",
+ "These logs do not name {v}, so ZyperBot or a maintainer checks the report before its bones count.": "このログには {v} が含まれていないため、ホネを数える前に ZyperBot かメンテナーがレポートを確認します。",
  "These logs do not name {v}: check them before counting.": "このログには {v} が含まれていません：数える前に確認してください。",
  "They count when your account is a little older": "アカウントがもう少し古くなるとカウントされます",
  "They helped": "このログが役立った",
@@ -890,7 +890,7 @@
  "Why: {why}": "理由：{why}",
  "Wi-Fi": "Wi-Fi",
  "With Claude Code, add the Board once:": "Claude Code なら、Board を一度追加するだけです：",
- "Without logs your report goes too, and a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "ログがなくてもレポートは送られ、ホネを数える前にメンテナーが確認します。ログを追加するには：「このビルドをテスト」、「完了」、そして新しいコードを読み取ります。",
+ "Without logs your report goes too, and ZyperBot or a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "ログがなくてもレポートは送られ、ホネを数える前に ZyperBot かメンテナーが確認します。ログを追加するには：「このビルドをテスト」、「完了」、そして新しいコードを読み取ります。",
  "Work on it": "担当する",
  "Work:": "作業：",
  "Working on ZyperOS? Your coding tool can use the Board while you work: read a bug with its comments, pictures and videos, claim it, and tell people how it goes. The Board is an MCP server, so any tool that speaks MCP can connect.": "ZyperOS の開発をしていますか？コーディングツールが作業中に Board を使えます：コメント・画像・動画付きで不具合を読み、担当して、進み具合を伝えられます。Board は MCP サーバーなので、MCP に対応したツールならどれでも接続できます。",
@@ -1949,5 +1949,14 @@
  "Write a few words too: a comment needs text.": "ひとこと書いてください。コメントには文章が必要です。",
  "{n} log files added. Only the developers working on it and maintainers can open them.": {
   "other": "ログファイル {n} 件を追加しました。開けるのは、担当の開発者とメンテナーだけです。"
- }
+ },
+ "{name} counted its bones": "{name} がホネを数えました",
+ "{name} said it is not a real test": "{name} が「本物のテストではない」と判断しました",
+ "{name} took the check back": "{name} が確認を取り消しました",
+ "#{id} is not on the board now ({status}), so nothing can merge into it.": "#{id} は現在 Board にありません（{status}）。そのため、ここには何も統合できません。",
+ "#{id} is still New, so nothing can merge into it. Accept it first, then merge again.": "#{id} はまだ「新規」のため、何も統合できません。先に受け付けてから、もう一度統合してください。",
+ "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "ZyperBot が判断できなかったテストレポートはここに残ります。コーディネーターが確認します。",
+ "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "ログで裏づけられないテストレポートについては、回答とメモも読みます。あわせて、本体、テストにかかった時間、あなたのほかのレポートがカウントされた数と却下された数も読みます。ログや名前を読むことはありません。",
+ "There is no check to take back on this report.": "このレポートには、取り消せる確認はありません。",
+ "This report waits for no check: somebody checked it, or its logs prove it.": "このレポートは確認待ちではありません。誰かが確認したか、ログで裏づけられています。"
 }

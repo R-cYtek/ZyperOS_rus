@@ -781,7 +781,7 @@
  "The welcome post": "Bài chào mừng",
  "Then run {cmd}, pick the Board and sign in. Other tools take the server's address:": "Sau đó chạy {cmd}, chọn Board và đăng nhập. Các công cụ khác dùng địa chỉ máy chủ:",
  "There is nothing here. {back}.": "Không có gì ở đây. {back}.",
- "These logs do not name {v}, so a maintainer checks the report before its bones count.": "Nhật ký này không ghi {v}, nên người bảo trì sẽ kiểm tra báo cáo trước khi tính xương.",
+ "These logs do not name {v}, so ZyperBot or a maintainer checks the report before its bones count.": "Nhật ký này không ghi {v}, nên ZyperBot hoặc người bảo trì sẽ kiểm tra báo cáo trước khi tính xương.",
  "These logs do not name {v}: check them before counting.": "Nhật ký này không ghi {v}: hãy kiểm tra trước khi tính.",
  "They count when your account is a little older": "Sẽ được tính khi tài khoản của bạn cũ hơn một chút",
  "They helped": "Đã giúp ích",
@@ -890,7 +890,7 @@
  "Why: {why}": "Lý do: {why}",
  "Wi-Fi": "Wi-Fi",
  "With Claude Code, add the Board once:": "Với Claude Code, thêm Board một lần:",
- "Without logs your report goes too, and a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "Không có nhật ký thì báo cáo vẫn được gửi, và người bảo trì sẽ kiểm tra trước khi tính xương. Để thêm nhật ký: Thử bản này, Tôi xong rồi, rồi quét mã mới.",
+ "Without logs your report goes too, and ZyperBot or a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "Không có nhật ký thì báo cáo vẫn được gửi, và ZyperBot hoặc người bảo trì sẽ kiểm tra trước khi tính xương. Để thêm nhật ký: Thử bản này, Tôi xong rồi, rồi quét mã mới.",
  "Work on it": "Nhận làm",
  "Work:": "Làm việc:",
  "Working on ZyperOS? Your coding tool can use the Board while you work: read a bug with its comments, pictures and videos, claim it, and tell people how it goes. The Board is an MCP server, so any tool that speaks MCP can connect.": "Bạn đang làm ZyperOS? Công cụ lập trình của bạn có thể dùng Board trong lúc bạn làm: đọc một lỗi kèm bình luận, ảnh và video, nhận làm, và cho mọi người biết tiến độ. Board là một máy chủ MCP, nên công cụ nào hỗ trợ MCP cũng kết nối được.",
@@ -1949,5 +1949,14 @@
  "Write a few words too: a comment needs text.": "Hãy viết thêm vài lời: bình luận cần có chữ.",
  "{n} log files added. Only the developers working on it and maintainers can open them.": {
   "other": "Đã thêm {n} tệp nhật ký. Chỉ các nhà phát triển đang làm mục này và người bảo trì mở được."
- }
+ },
+ "{name} counted its bones": "{name} đã tính xương",
+ "{name} said it is not a real test": "{name} cho biết đây không phải bài thử thật",
+ "{name} took the check back": "{name} đã thu hồi việc kiểm tra",
+ "#{id} is not on the board now ({status}), so nothing can merge into it.": "#{id} hiện không có trên Board ({status}), nên không thể gộp gì vào đó.",
+ "#{id} is still New, so nothing can merge into it. Accept it first, then merge again.": "#{id} vẫn đang ở trạng thái Mới, nên không thể gộp gì vào đó. Hãy nhận nó trước, rồi gộp lại.",
+ "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "Báo cáo thử mà ZyperBot không quyết định được sẽ nằm lại đây: điều phối viên sẽ kiểm tra.",
+ "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "Nó cũng đọc câu trả lời và ghi chú của báo cáo thử mà nhật ký kèm theo không chứng minh được, cùng với máy, thời gian làm các bài thử, và số báo cáo khác của bạn đã được tính hoặc bị từ chối; không bao giờ đọc nhật ký hay tên của bạn.",
+ "There is no check to take back on this report.": "Báo cáo này không có lần kiểm tra nào để thu hồi.",
+ "This report waits for no check: somebody checked it, or its logs prove it.": "Báo cáo này không chờ kiểm tra: đã có người kiểm tra, hoặc nhật ký của nó đã chứng minh."
 }

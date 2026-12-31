@@ -23,7 +23,8 @@
 // - close: a reporter's ask to close an item that others share.
 // - claim: somebody's ask to work on an item whose design is agreed.
 // - prlink: a contributor's pull request with no Board item.
-// - report: a test report without logs of its build, which a maintainer checks.
+// - report: a test report without logs of its build that ZyperBot did not count
+//   (src/reports-bot.js). It is the coordinator's, and stays with it.
 // - publish: the posts moved from Discord and GitHub that are not published
 //   yet (src/imports.js), one row with their count.
 // - alarm: an alarm that is on, whose last note asks this maintainer by name.
@@ -37,7 +38,8 @@
 //   at the machine can answer;
 // - the coordinator's own session;
 // - a row that waited longer than UP_MS, with up: true.
-// With no coordinator on duty every row is the maintainer's.
+// With no coordinator on duty every row is the maintainer's, but for a test
+// report: it is the coordinator's to check, on duty or not, for as long as it takes.
 //
 // A new post whose reporter was asked something waits for the reporter
 // (statesOf in src/zyperbot-queue.js), so it is in neither list until the
@@ -59,9 +61,9 @@ const HOLDS = ["queue", "held", "gates"];
 // A coordinator is on duty for this long after its last beat, so a restart of
 // the machine or of its watch moves no row
 export const DUTY_MS = 90 * 60000;
-// A row waits with the coordinator for this long at most
+// A row waits with the coordinator for this long at most (a test report: any time)
 export const UP_MS = 24 * 3600000;
-const ROUTINE = ["draft", "post", "close", "pull", "session", "claim", "prlink", "report", "publish"];
+const ROUTINE = ["draft", "post", "close", "pull", "session", "claim", "prlink", "publish"];
 // What a session waits for that nobody can answer from another session
 const IN_PERSON = ["permission", "form"];
 
@@ -148,7 +150,7 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
   // Rank: a contributor waits, to start or to have their work seen
   for (const it of items) if (it.ask) rows.push({ id: `claim-${it.id}`, kind: "claim", rank: RANK.contributor, since: it.ask.at, claim: { id: it.id, title: it.title, names: it.ask.names } });
   for (const u of sources.links) rows.push({ id: `prlink-${u.number}`, kind: "prlink", rank: RANK.contributor, since: u.created_at, link: u });
-  for (const x of sources.reports) rows.push({ id: `report-${x.id}`, kind: "report", rank: RANK.rest, since: x.sent_at, report: x });
+  for (const x of sources.reports) rows.push({ id: `report-${x.id}`, kind: "report", rank: RANK.rest, since: x.at, report: x });
   if (sources.imports.n) rows.push({ id: "publish", kind: "publish", rank: RANK.rest, since: sources.imports.since, n: sources.imports.n });
   for (const c of sources.closes) rows.push({ id: `close-${c.id}`, kind: "close", rank: RANK.rest, since: c.close_ask_at, ask: c });
   // Rank: by the alarm. "contributors" is a contributor who waits, one with
@@ -159,5 +161,5 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
   }
   const own = s => (duty.host && s.host === duty.host) || s.session === duty.session;
   const routine = r => !!duty && !r.quiet && ROUTINE.includes(r.kind) && !(r.kind === "session" && (IN_PERSON.includes(r.session.why) || own(r.session)));
-  return rows.map(r => (!routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
+  return rows.map(r => (r.kind === "report" ? { ...r, with: "coordinator" } : !routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
 }

@@ -781,7 +781,7 @@
  "The welcome post": "欢迎帖",
  "Then run {cmd}, pick the Board and sign in. Other tools take the server's address:": "然后运行 {cmd}，选择 Board 并登录。其他工具填写服务器地址：",
  "There is nothing here. {back}.": "这里什么都没有。{back}。",
- "These logs do not name {v}, so a maintainer checks the report before its bones count.": "这些日志中没有 {v}，所以维护者会先检查报告，再计入骨头。",
+ "These logs do not name {v}, so ZyperBot or a maintainer checks the report before its bones count.": "这些日志中没有 {v}，所以 ZyperBot 或维护者会先检查报告，再计入骨头。",
  "These logs do not name {v}: check them before counting.": "这些日志中没有 {v}：计入前请检查。",
  "They count when your account is a little older": "等你的账号再老一点就会计入",
  "They helped": "帮上忙了",
@@ -890,7 +890,7 @@
  "Why: {why}": "原因：{why}",
  "Wi-Fi": "Wi-Fi",
  "With Claude Code, add the Board once:": "使用 Claude Code 时，只需添加一次 Board：",
- "Without logs your report goes too, and a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "没有日志也能发送报告，维护者会先检查，再计入骨头。要添加日志：测试此版本，我完成了，然后扫描新的二维码。",
+ "Without logs your report goes too, and ZyperBot or a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "没有日志也能发送报告，ZyperBot 或维护者会先检查，再计入骨头。要添加日志：测试此版本，我完成了，然后扫描新的二维码。",
  "Work on it": "认领",
  "Work:": "工作：",
  "Working on ZyperOS? Your coding tool can use the Board while you work: read a bug with its comments, pictures and videos, claim it, and tell people how it goes. The Board is an MCP server, so any tool that speaks MCP can connect.": "在开发 ZyperOS？你的编程工具可以在你工作时使用 Board：阅读问题及其评论、图片和视频，认领它，并告诉大家进展。Board 是一个 MCP 服务器，任何支持 MCP 的工具都能连接。",
@@ -1949,5 +1949,14 @@
  "Write a few words too: a comment needs text.": "也请写几句话：评论需要有文字。",
  "{n} log files added. Only the developers working on it and maintainers can open them.": {
   "other": "已添加 {n} 个日志文件。只有处理此项的开发者和维护者可以打开。"
- }
+ },
+ "{name} counted its bones": "{name} 计入了它的骨头",
+ "{name} said it is not a real test": "{name} 表示它不是真正的测试",
+ "{name} took the check back": "{name} 收回了检查结果",
+ "#{id} is not on the board now ({status}), so nothing can merge into it.": "#{id} 目前不在 Board 上（{status}），因此无法将任何内容合并到它。",
+ "#{id} is still New, so nothing can merge into it. Accept it first, then merge again.": "#{id} 仍是“新”状态，因此无法将任何内容合并到它。请先接受它，然后再合并。",
+ "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "ZyperBot 无法判定的测试报告会留在这里：由协调者检查。",
+ "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "对于日志无法证实的测试报告，它还会读取其中的回答和备注，以及掌机、测试用时、你的其他报告中有多少被计入或被拒绝；绝不读取你的日志或名字。",
+ "There is no check to take back on this report.": "这份报告没有可收回的检查结果。",
+ "This report waits for no check: somebody checked it, or its logs prove it.": "这份报告无需等待检查：已有人检查过，或它的日志已能证实。"
 }

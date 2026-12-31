@@ -22,6 +22,7 @@ import { appsOn, STOP_CHARS } from "../apps.js";
 import * as appPages from "../pages/apps.js";
 import { markUrgent, WHY_MAX } from "../urgent.js";
 import { recount } from "../kept.js";
+import { checkReport, undoCheck, bonesOf } from "../runs.js";
 import { sha256 } from "../auth/session.js";
 
 const MAX_WAITING = 200;
@@ -298,6 +299,26 @@ const tool = (name, d) => ({ name, title: d.title, description: d.description + 
     return runCall(env, ctx, person, client, name, args);
   } });
 
+// A test report's check, through the website's own buttons. Its row in the Control Room is
+// the coordinator's, and an Undo takes every bone back, so it waits for no OK
+const CHECKS = { count: "count", not_a_test: "reject", undo: "undo" };
+async function checkOf(env, ctx, person, client, id, answer) {
+  const read = () => env.DB.prepare(`SELECT r.id, r.version, r.sent_at, r.logs_ok, r.checked, r.person_id, pe.name, c.name AS checker FROM reports r
+    JOIN people pe ON pe.id = r.person_id LEFT JOIN people c ON c.id = r.checked_by WHERE r.id = ?`).bind(id).first();
+  const r = await read();
+  if (!r) return { error: `There is no test report ${id}.` };
+  if (r.person_id === person.id) return { error: `Report ${id} is this maintainer's own: another one checks it.` };
+  if (!r.sent_at) return { error: `Report ${id} is not sent yet.` };
+  if (answer === "undo" ? !r.checked : r.checked) return { error: answer === "undo" ? `Nothing changed: nobody checked report ${id}, or somebody took that back already.`
+    : `Nothing changed: ${r.checker || "a maintainer"} ${r.checked === 1 ? "counted" : "turned down"} report ${id} already. Take that back first, with answer undo.` };
+  if (r.logs_ok && r.checked !== 2) return { error: `Report ${id} needs no check: its logs name the build, so its bones count.` };
+  const path = `/board/t/${r.version}/report/${id}`;
+  const out = await act(env, ctx, person, client, (rq, e, c) => answer === "undo" ? undoCheck(rq, e, c, r.version, id) : checkReport(rq, e, c, r.version, id, answer === "count"), `${path}/${CHECKS[answer]}`);
+  if (!out.ok) return { error: out.error };
+  const is = await read();
+  return { done: true, report: id, tester: is.name, bones: bonesOf(is), ...(answer === "undo" ? {} : { undo: "check_report with answer undo" }), url: env.ORIGIN + path };
+}
+
 export const WRITES = [
   ...Object.entries(DEFS).map(([k, d]) => tool(k, d)),
   // Only maintainers see the mark (src/urgent.js), so it is no public change:
@@ -317,6 +338,14 @@ export const WRITES = [
     async run({ env, args }) {
       if (args.id !== undefined && !n(args.id)) return { error: "Give the item's number (id), or none for every item." };
       return recount(env.DB, n(args.id) || null);
+    } },
+  { name: "check_report", title: "Check a test report", scope: "write", maint: true,
+    description: "Maintainers: answer a tester's report that waits for a check, by its id (test_reports, inbox's reports_to_check and coordinator_rows give it). count: they ran these tests, so its bones count now. not_a_test: it is not a real test, and its bones are taken back; the tester sees that on their page. undo: take the last answer back, a person's or ZyperBot's, and the report waits again. Read its answers, its notes and its logs with test_reports first. It runs at once, with no draft, and sends the tester no message; bones that count can raise their rank, which Discord shows. A report whose logs name the build needs no check, and nobody checks their own.",
+    input: obj({ ...ID, answer: { type: "string", enum: Object.keys(CHECKS) } }, ["id", "answer"]),
+    async run({ env, ctx, person, client, args }) {
+      if (!n(args.id)) return { error: "Give the report's number (id)." };
+      if (!Object.hasOwn(CHECKS, args.answer)) return { error: `answer is one of: ${Object.keys(CHECKS).join(", ")}.` };
+      return checkOf(env, ctx, person, client, n(args.id), args.answer);
     } },
   { name: "drop_draft", title: "Drop a draft", scope: "write", maint: true,
     description: "Maintainers: drop one of your tools' drafts that still waits for your OK (the id from drafts), so it never runs.",

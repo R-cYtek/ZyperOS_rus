@@ -787,7 +787,7 @@
  "The welcome post": "Приветственное сообщение",
  "Then run {cmd}, pick the Board and sign in. Other tools take the server's address:": "Затем запустите {cmd}, выберите Board и войдите. Другим инструментам нужен адрес сервера:",
  "There is nothing here. {back}.": "Здесь ничего нет. {back}.",
- "These logs do not name {v}, so a maintainer checks the report before its bones count.": "В этих логах нет {v}, поэтому сопровождающий проверит отчёт, прежде чем начислить за него кости.",
+ "These logs do not name {v}, so ZyperBot or a maintainer checks the report before its bones count.": "В этих логах нет {v}, поэтому ZyperBot или сопровождающий проверит отчёт, прежде чем начислить за него кости.",
  "These logs do not name {v}: check them before counting.": "В этих логах нет {v}: проверьте их, прежде чем засчитывать.",
  "They count when your account is a little older": "Засчитаются, когда аккаунт станет чуть старше",
  "They helped": "Они помогли",
@@ -896,7 +896,7 @@
  "Why: {why}": "Почему: {why}",
  "Wi-Fi": "Wi-Fi",
  "With Claude Code, add the Board once:": "С Claude Code добавьте Board один раз:",
- "Without logs your report goes too, and a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "Без логов отчёт тоже уйдёт, и сопровождающий проверит его, прежде чем начислить кости. Чтобы добавить логи: «Проверить сборку», «Я закончил», затем отсканируйте новый код.",
+ "Without logs your report goes too, and ZyperBot or a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "Без логов отчёт тоже уйдёт, и ZyperBot или сопровождающий проверит его, прежде чем начислить кости. Чтобы добавить логи: «Проверить сборку», «Я закончил», затем отсканируйте новый код.",
  "Work on it": "Взять в работу",
  "Work:": "Работа:",
  "Working on ZyperOS? Your coding tool can use the Board while you work: read a bug with its comments, pictures and videos, claim it, and tell people how it goes. The Board is an MCP server, so any tool that speaks MCP can connect.": "Работаете над ZyperOS? Ваш инструмент для кода может пользоваться Board, пока вы работаете: читать ошибку с комментариями, картинками и видео, брать её в работу и сообщать людям, как идут дела. Board является сервером MCP, поэтому подключиться может любой инструмент с поддержкой MCP.",
@@ -2129,5 +2129,14 @@
   "few": "Добавлено {n} файла логов. Открыть их могут только разработчики, работающие над записью, и сопровождающие.",
   "many": "Добавлено {n} файлов логов. Открыть их могут только разработчики, работающие над записью, и сопровождающие.",
   "other": "Добавлено {n} файла логов. Открыть их могут только разработчики, работающие над записью, и сопровождающие."
- }
+ },
+ "{name} counted its bones": "{name}: кости засчитаны",
+ "{name} said it is not a real test": "{name}: это не настоящий тест",
+ "{name} took the check back": "{name}: проверка отозвана",
+ "#{id} is not on the board now ({status}), so nothing can merge into it.": "#{id} сейчас нет на доске ({status}), поэтому объединить с ним ничего нельзя.",
+ "#{id} is still New, so nothing can merge into it. Accept it first, then merge again.": "#{id} всё ещё в статусе «Новый», поэтому объединить с ним ничего нельзя. Сначала примите его, затем объедините снова.",
+ "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "Отчёт о проверке, по которому ZyperBot не смог принять решение, остаётся здесь: его проверяет координатор.",
+ "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "Он также читает ответы и заметки из отчёта о проверке, который не подтверждается его логами, а вместе с ними: какая это консоль, сколько времени заняли тесты и сколько других ваших отчётов засчитали или отклонили; ваши логи и имя он не читает никогда.",
+ "There is no check to take back on this report.": "В этом отчёте нет проверки, которую можно отозвать.",
+ "This report waits for no check: somebody checked it, or its logs prove it.": "Этот отчёт не ждёт проверки: его уже проверили, или его подтверждают логи."
 }

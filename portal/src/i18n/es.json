@@ -783,7 +783,7 @@
  "The welcome post": "La publicación de bienvenida",
  "Then run {cmd}, pick the Board and sign in. Other tools take the server's address:": "Luego ejecuta {cmd}, elige el Board e inicia sesión. Otras herramientas usan la dirección del servidor:",
  "There is nothing here. {back}.": "Aquí no hay nada. {back}.",
- "These logs do not name {v}, so a maintainer checks the report before its bones count.": "Estos registros no mencionan {v}, así que un mantenedor revisa el informe antes de que cuenten sus huesos.",
+ "These logs do not name {v}, so ZyperBot or a maintainer checks the report before its bones count.": "Estos registros no mencionan {v}, así que ZyperBot o un mantenedor revisa el informe antes de que cuenten sus huesos.",
  "These logs do not name {v}: check them before counting.": "Estos registros no mencionan {v}: revísalos antes de contar.",
  "They count when your account is a little older": "Cuentan cuando tu cuenta sea un poco más antigua",
  "They helped": "Ayudaron",
@@ -892,7 +892,7 @@
  "Why: {why}": "Por qué: {why}",
  "Wi-Fi": "Wi-Fi",
  "With Claude Code, add the Board once:": "Con Claude Code, agrega el Board una vez:",
- "Without logs your report goes too, and a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "Sin registros tu informe también se envía, y un mantenedor lo revisa antes de que cuenten sus huesos. Para agregarlos: Probar esta versión, Terminé, y luego escanea el código nuevo.",
+ "Without logs your report goes too, and ZyperBot or a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.": "Sin registros tu informe también se envía, y ZyperBot o un mantenedor lo revisa antes de que cuenten sus huesos. Para agregarlos: Probar esta versión, Terminé, y luego escanea el código nuevo.",
  "Work on it": "Trabajar en esto",
  "Work:": "Trabajar:",
  "Working on ZyperOS? Your coding tool can use the Board while you work: read a bug with its comments, pictures and videos, claim it, and tell people how it goes. The Board is an MCP server, so any tool that speaks MCP can connect.": "¿Trabajas en ZyperOS? Tu herramienta de programación puede usar el Board mientras trabajas: leer un error con sus comentarios, imágenes y videos, tomarlo y contarle a la gente cómo va. El Board es un servidor MCP, así que cualquier herramienta que hable MCP puede conectarse.",
@@ -2009,5 +2009,14 @@
  "{n} log files added. Only the developers working on it and maintainers can open them.": {
   "one": "{n} archivo de registro añadido. Solo los desarrolladores que trabajan en esto y los mantenedores pueden abrirlo.",
   "other": "{n} archivos de registro añadidos. Solo los desarrolladores que trabajan en esto y los mantenedores pueden abrirlos."
- }
+ },
+ "{name} counted its bones": "{name} contó sus huesos",
+ "{name} said it is not a real test": "{name} dijo que no es una prueba real",
+ "{name} took the check back": "{name} revocó la revisión",
+ "#{id} is not on the board now ({status}), so nothing can merge into it.": "#{id} no está en el Board ahora ({status}), así que nada se puede fusionar con ella.",
+ "#{id} is still New, so nothing can merge into it. Accept it first, then merge again.": "#{id} todavía está como Nuevo, así que nada se puede fusionar con ella. Acéptala primero y luego vuelve a fusionar.",
+ "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "Un informe de prueba sobre el que ZyperBot no pudo decidir se queda aquí: lo revisa el coordinador.",
+ "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "También lee las respuestas y notas de un informe de prueba que sus registros no demuestran, junto con la consola, cuánto duraron las pruebas y cuántos de tus otros informes contaron o fueron rechazados; nunca tus registros ni tu nombre.",
+ "There is no check to take back on this report.": "En este informe no hay ninguna revisión que revocar.",
+ "This report waits for no check: somebody checked it, or its logs prove it.": "Este informe no espera ninguna revisión: alguien ya lo revisó, o sus registros lo demuestran."
 }
