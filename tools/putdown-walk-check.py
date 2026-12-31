@@ -18,6 +18,12 @@ it comes again, at its time.
 The gauge and the sensor are the launcher's stand-in files, in a
 ZYPEROS_FLAG_DIR of this check's own.
 
+And the memory's clock (`state`'s ram_slow), which a home left still slows
+after 2 s: the screensaver comes on such a home, and its pictures that move
+have the memory at full, as every screen that moves does, while the clock's
+ten small frames a second leave it as it was. The dark home after it has it
+slow again.
+
     python3 tools/putdown-walk-check.py          (make check-putdown-walk, after make native)
     python3 tools/putdown-walk-check.py --binary PATH    another launcher's walk
 """
@@ -38,6 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 fails = []
 
 SAVER_S = 3
+STILL_S = 6          # past the start's own reading of the card, and 2 s more
 FAR_S = 600
 AWAY = 3
 STARTS, ENDED = 'saver: starts', 'saver: ended'
@@ -129,6 +136,24 @@ def walk(s, name, spoil, mend, why, said):
     check(s.waited(lambda: s.count(STARTS) == 2), f'{name}: after a press it comes again')
 
 
+def memory(s, shows, slow):
+    """The screensaver on a home that slowed the memory, to its end and into the dark"""
+    if not check(s.walk.up('systems') and s.waited(lambda: s.walk.state().get('ram_slow') is True) and s.count(STARTS) == 0,
+                 f'{shows}: the still home slows the memory before the screensaver comes'):
+        return
+    if not check(s.waited(lambda: s.count(STARTS) == 1), f'{shows}: the screensaver comes'):
+        return
+    seen = []
+    while s.count(ENDED) == 0 and s.proc.poll() is None and len(seen) < 40:
+        seen.append(s.walk.state().get('ram_slow'))
+        time.sleep(0.1)
+    # The first look can come before its first pass is over
+    check(len(seen) == 40 and set(seen[5:]) == {slow}, f'{shows}: the memory is {"slow" if slow else "at full"} while it plays '
+          f'({seen.count(True)} of {len(seen)} looks slow)')
+    check(s.waited(lambda: s.walk.state().get('lit') is False) and s.waited(lambda: s.walk.state().get('ram_slow') is True),
+          f'{shows}: and slow in the dark after it')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
@@ -164,6 +189,24 @@ def main():
                 check(False, f'{name}: the launcher answered its socket ({e})')
             finally:
                 s.stop()
+        art = module('saver_art', ROOT / 'tools/saver-art-check.py')
+        for shows, kind, slow in (('Clock', 0, True), ('Game Videos', 1, False)):
+            card = tmp / f'memory-{kind}'
+            shutil.copytree(base, card, symlinks=True)
+            for rom in [p for p in sorted((card / 'Roms').glob('*/*')) if p.is_file() and p.suffix != '.xml'][:6]:
+                (rom.parent / '.media').mkdir(exist_ok=True)
+                art.png(rom.parent / '.media' / f'{rom.stem}.png')
+            with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as dev, dev:
+                for kv in (('saver', STILL_S), ('saver.play', 8), ('autooff', 0), ('saver.shows', kind)):
+                    dev.execute('INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)', kv)
+            print(f'as the r36s, {shows} on a home left still:', flush=True)
+            s = Start(binary, desk, tmp, card, f'memory-{kind}')
+            try:
+                memory(s, shows, slow)
+            except OSError as e:
+                check(False, f'{shows}: the launcher answered its socket ({e})')
+            finally:
+                s.stop()
     finally:
         if not fails:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -171,7 +214,7 @@ def main():
         print(f'check-putdown-walk: {len(fails)} failed (logs in {tmp})')
         return 1
     print('ok: a low battery and a hot chip end the screensaver once, the home is lit and says it, '
-          'and it comes again after a press')
+          'and it comes again after a press; what moves in it has the memory at full, and the dark has it slow')
     return 0
 
 

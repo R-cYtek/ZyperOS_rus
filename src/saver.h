@@ -3,6 +3,7 @@
 #define ZYPEROS_SAVER_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* The screensaver (DESIGN.md 11.37): after a while with nothing pressed on the
@@ -126,6 +127,23 @@ void saver_beat_clear(saver_beat *b);
 #define SAVER_POLL_MS 16u
 #define SAVER_REST_MS 100u
 unsigned saver_rest(bool says, unsigned due, bool busy, unsigned now_ms);
+
+/* ---- its frames, for the log ------------------------------------------------ */
+
+/* What its frames took, said as it ends: how far apart they came, and each
+ * one's time in two parts, making it and putting it up (plat_present: the
+ * GPU's work and the wait for the panel). A run that looked slow and one of
+ * the same that did not are told apart by these. All in ms. */
+typedef struct {
+	unsigned n, last;
+	unsigned gap, draw, up;
+	unsigned gap_most, draw_most, up_most;
+} saver_frames;
+
+/* A frame begun at `began`, made at `drawn` and on the panel at `up` */
+void saver_frame_was(saver_frames *f, unsigned began, unsigned drawn, unsigned up);
+/* "2990 frames, 100 ms apart (134 at most), made in 6 ms (21), put up in 4 ms (17)" */
+void saver_frames_say(const saver_frames *f, char *out, size_t n);
 
 /* ---- which one ------------------------------------------------------------- */
 

@@ -301,6 +301,22 @@ int main(void)
 		saver_show_step(&s, t0 + 96000 + DS_MS_DEMO_OPEN, true, &a);
 		CHECK(s.tell.at == 1 && s.t == t0 + 96000, "a demo says nothing as it is seen");
 	}
+	/* Its frames, as the log says them */
+	{
+		saver_frames f = { 0 };
+		char said[160];
+
+		saver_frames_say(&f, said, sizeof said);
+		CHECK(!strncmp(said, "0 frames, 0 ms apart", 20), "none drawn: %s", said);
+		/* Ten of them 100 ms apart over the clock's wrap, one of those late */
+		for (unsigned i = 0; i < 10; i++) {
+			const unsigned t = 0xfffffe00u + i * 100u, slow = i == 4 ? 30 : 0;
+
+			saver_frame_was(&f, t, t + 6 + slow, t + 10 + slow);
+		}
+		saver_frames_say(&f, said, sizeof said);
+		CHECK(!strcmp(said, "10 frames, 100 ms apart (130 at most), made in 9 ms (36), put up in 4 ms (4)"), "said: %s", said);
+	}
 	/* Album has time for all of it before its next picture */
 	CHECK(DS_MS_HOLD_SHOW >= DS_MS_HOLD_TELL + DS_MS_TELL + 2000, "a picture of Album's has the screen under two seconds");
 	CHECK(DS_MS_SHOW_FADE >= DS_MS_TELL, "a picture's words are in before it");

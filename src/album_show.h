@@ -29,9 +29,8 @@ typedef enum { ALBUM_SAVER_NONE, ALBUM_SAVER_WAIT, ALBUM_SAVER_READY } album_sav
 album_saver_is album_saver_begin(app *a);
 /* One pass: true when a frame is due (a fade moves, or a picture came) */
 bool album_saver_step(app *a, unsigned now);
-void album_saver_draw(app *a, unsigned now);
-/* The same picture with nothing presented, into the target that is set: the
- * tutorial's demo of it (src/saver_demo.h) */
+/* Its picture into the target that is set, nothing presented: the
+ * screensaver's own frame, and the tutorial's demo of it (src/saver_demo.h) */
 void album_saver_frame(unsigned now);
 /* The demo's picture has grown to be looked at, whole at `whole`: its time
  * and its words start again */

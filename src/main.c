@@ -12174,6 +12174,9 @@ int main(int argc, char *argv[])
 		if (home != HOME_LIT && home != HOME_SAVER) {
 			switch (home) {
 			case HOME_GO_DARK:
+				/* Nothing is drawn from here, and no pass comes to where the
+				 * memory's clock is looked at: slow, unless files move */
+				if (!xs_moving()) ram_idle_set(true);
 				continue;
 			case HOME_DARK:
 				/* Dark, and still moving files behind it */
@@ -12268,6 +12271,12 @@ int main(int argc, char *argv[])
 		 * commands, which a screensaver must not hold up. */
 		if (last_render && saver_pass(&a, home == HOME_SAVER)) {
 			putdown_home_passed();
+			/* It takes the pass before the memory's clock is looked at
+			 * (below), and comes on a home still for long, whose memory is
+			 * slow already: what moves in it has the memory at full, and the
+			 * home after it for its own 2 s */
+			last_busy = plat_now_ms();
+			ram_idle_set(saver_memory_slow());
 			screenshare_poll(&a);   /* somebody who joins ends it, and a share left alone ends */
 			continue;
 		}

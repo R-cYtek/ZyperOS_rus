@@ -7695,7 +7695,12 @@ before that, and so do the chip at "Getting hot" (11.23), the battery under
 there and the screensaver stays away until a button. Its cost is kept low by
 what it does not do: it plays muted, draws a frame only when the daemon has
 put out a new picture, while a fade moves, for the volume bar and once a
-second (a cover is one drawn frame for 8 s).
+second (a cover is one drawn frame for 8 s). It comes on a home left still,
+whose memory runs at its slow clock: **Game Videos and Album have it at
+full**, as every screen that moves does, and Clock, ten or twenty small
+frames a second, leaves it slow *(2026-12-31; all three ran at the clock the
+home was left at)*. As it ends, the log says how far apart its frames came,
+and what making one and putting it up took.
 
 **Buttons.** START boots the game as Random Game's pick does (pick_launch:
 the shelf is put on the game and A's launch runs). The volume and brightness

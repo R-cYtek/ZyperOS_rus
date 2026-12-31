@@ -299,6 +299,7 @@ restart_said_keys a key of the home, no work
 restore_place
 result_message
 saver_load
+saver_memory_slow two flags read, once the screensaver took the pass
 saver_pass
 scan_thread
 scraper_after_run

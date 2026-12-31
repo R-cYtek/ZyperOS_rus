@@ -595,13 +595,6 @@ bool album_saver_stand_in(app *a, const char *from)
 	return true;
 }
 
-void album_saver_draw(app *a, unsigned now)
-{
-	album_saver_frame(now);
-	plat_draw_osd(a->r);
-	plat_present();
-}
-
 /* ---- a shot --------------------------------------------------------------- */
 
 void album_show_shot(album_state *st, bool fade)
