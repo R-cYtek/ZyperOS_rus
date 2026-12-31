@@ -450,6 +450,39 @@ static void slowed(int w, int h, const tape_look *l, uint64_t ms)
 	}
 }
 
+/* A clip's time bar: dark, the part set and what is played lighter, and a
+ * mark where it is */
+static void timebar(uint32_t *px, int w, int h, int s, const tape_look *l)
+{
+	const int x0 = 14 * s, x1 = w - 14 * s, tall = 3 * s, y0 = h - 10 * s, len = x1 - x0;
+	const double on = clamp(l->bar, 0.0, 1.0);
+	const int at = x0 + (int)lrint(clamp(l->at, 0.0, 1.0) * len);
+	const int from = x0 + (int)lrint(clamp(l->from, 0.0, 1.0) * len), to = x0 + (int)lrint(clamp(l->to, 0.0, 1.0) * len);
+	int x, y;
+
+	if (on <= 0.0 || len < 20 || y0 < tall + 3 * s) return;
+	for (y = y0 - 3 * s; y < y0 + tall + 3 * s; y++)
+		for (x = x0 - 2 * s; x < x1 + 2 * s; x++) {
+			const bool mark = x >= at - s && x <= at + s, track = y >= y0 && y < y0 + tall && x >= x0 && x < x1;
+			const bool edge = l->to > 0.0 && (x == from || x == to) && y >= y0 - 2 * s && y < y0 + tall + 2 * s;
+			const bool rim = y >= y0 - s && y < y0 + tall + s && x >= x0 - s && x < x1 + s;
+			const bool part = l->to > 0.0 && x >= from && x <= to;
+			double to_v, much;
+			uint32_t c, o = 0;
+			int ch;
+
+			if (mark) { to_v = 255.0; much = 1.0; }
+			else if (edge) { to_v = 240.0; much = .95; }
+			else if (track) { to_v = x < at ? 225.0 : part ? 150.0 : 90.0; much = .85; }
+			else if (rim) { to_v = 0.0; much = .55; }
+			else continue;
+			c = px[y * w + x];
+			for (ch = 0; ch < 24; ch += 8)
+				o |= (uint32_t)((double)((c >> ch) & 255) * (1.0 - much * on) + to_v * much * on) << ch;
+			px[y * w + x] = o;
+		}
+}
+
 const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, const tape_look *l,
                           uint64_t ms, int *ow, int *oh)
 {
@@ -505,13 +538,18 @@ const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, c
 	}
 	*ow = W;
 	*oh = H;
-	if (l->k < .01) return T.raw;
+	if (l->k < .01) {
+		timebar(T.raw, W, H, s, l);
+		return T.raw;
+	}
 	if (l->slow) {
 		slowed(W, H, l, ms);
+		timebar(T.out, W, H, s, l);
 		return T.out;
 	}
 	/* Within the hour, so the waves' sines keep their precision */
 	lines(W, H, l, (double)(ms % 3600000u) / 1000.0);
+	timebar(T.out, W, H, s, l);
 	return T.out;
 }
 

@@ -272,6 +272,7 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETSCREEN"))    out->kind = DIATOM_MSG_SETSCREEN;
 	else if (!strcmp(field, "SETPOP"))       out->kind = DIATOM_MSG_SETPOP;
 	else if (!strcmp(field, "SETREC"))     { out->kind = DIATOM_MSG_SETREC; out->recwhole = -1; }
+	else if (!strcmp(field, "SETCLIP"))      out->kind = DIATOM_MSG_SETCLIP;
 	else if (!strcmp(field, "FLUSH"))        out->kind = DIATOM_MSG_FLUSH;
 	else {
 		log_(DIATOM_LOG_WARN, "proto: ignoring unknown verb '%s'", field);
@@ -393,6 +394,15 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->ffspeed, sizeof out->ffspeed, "%s", v);
 		else if (!strcmp(field, "shots"))
 			snprintf(out->shots, sizeof out->shots, "%s", v);
+		else if (!strcmp(field, "clipof"))
+			snprintf(out->clipof, sizeof out->clipof, "%s", v);
+		else if (!strcmp(field, "clip"))
+			snprintf(out->clip, sizeof out->clip, "%s", v);
+		else if (!strcmp(field, "clipenc"))
+			snprintf(out->clipenc, sizeof out->clipenc, "%s", v);
+		else if (!strcmp(field, "clipnav")) out->clipnav = (int)strtol(v, NULL, 10);
+		else if (!strcmp(field, "do")) snprintf(out->clipdo, sizeof out->clipdo, "%s", v);
+		else if (!strcmp(field, "loop")) out->clipon = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "tapewords"))
 			snprintf(out->tapewords, sizeof out->tapewords, "%s", v);
 		else if (!strcmp(field, "rec"))

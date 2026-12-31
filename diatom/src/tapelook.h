@@ -40,6 +40,10 @@ typedef struct {
 	/* VHS Effect off, in a language with drawn words (tapewords.h): one
 	 * small clean line at the top right, and nothing else on the picture */
 	bool     plain;
+	/* A clip's time bar at the foot, never bent by the tape's look: how much
+	 * of it is on (0 none), the place on it, and the part set, from `from` to
+	 * `to`, all 0 to 1 (`to` 0: no part) */
+	double   bar, at, from, to;
 } tape_look;
 
 /* A rewind begins: the hold it had on its picture is forgotten */

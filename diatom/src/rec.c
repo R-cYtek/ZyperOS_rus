@@ -35,7 +35,7 @@ atomic_bool rec_running;
 
 static struct {
 	pthread_mutex_t mx;
-	pthread_cond_t  cv;
+	pthread_cond_t  cv, less;    /* less: some of it was taken out */
 	pthread_t       th;
 	bool            made;        /* the thread is there to be joined */
 
@@ -60,7 +60,7 @@ static struct {
 	atomic_bool done;            /* the thread's last word is in `res` */
 	bool own;                    /* the encoder said that it made its file */
 	rec_result res;
-} R = { .mx = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
+} R = { .mx = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER, .less = PTHREAD_COND_INITIALIZER };
 
 /* ---- the ring ------------------------------------------------------------ */
 
@@ -218,6 +218,7 @@ static void *run(void *unused)
 		pthread_mutex_lock(&R.mx);
 		R.used -= n;
 		if (!R.used) R.head = 0;
+		pthread_cond_signal(&R.less);
 	}
 	pthread_mutex_unlock(&R.mx);
 	if (fd >= 0) {
@@ -384,6 +385,15 @@ void rec_rest(bool on)
 	if (!rec_on() || on == (R.rest != 0)) return;
 	if (!on) R.from += now - R.rest;
 	R.rest = on ? now : 0;
+}
+
+void rec_keep_up(void)
+{
+	if (!rec_on()) return;
+	pthread_mutex_lock(&R.mx);
+	/* The thread empties the ring with the encoder gone too, so this ends */
+	while (R.used > R.cap / 2) pthread_cond_wait(&R.less, &R.mx);
+	pthread_mutex_unlock(&R.mx);
 }
 
 uint32_t rec_ms(void)

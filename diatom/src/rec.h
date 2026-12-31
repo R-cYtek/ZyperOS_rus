@@ -90,6 +90,10 @@ void rec_turn(const void *px, int w, int h, size_t pitch, diatom_pixfmt fmt, dou
 /* The game rests (its menu is up) or goes on. Nothing of a rest is in the
  * recording, whose clock is the game's sound: the two sides of it meet. */
 void rec_rest(bool on);
+/* For a recording that is made of what is there already, and not of a game
+ * somebody plays: waits until the ring is half empty or the encoder is through,
+ * so nothing is left out and it goes as fast as the encoder does */
+void rec_keep_up(void);
 /* How long it is so far, ms */
 uint32_t rec_ms(void);
 

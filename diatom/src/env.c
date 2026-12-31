@@ -63,6 +63,8 @@ static bool clear_thread_waits(unsigned clear, void *data)
 static void capture_descriptors(const struct retro_input_descriptor *d);
 
 static diatom_policy    *g_policy;
+static char              g_save_dir[4096];
+static bool              g_save_asked;
 static diatom_core      *g_bound;   /* the core this callback answers for */
 static diatom_port_caps *g_caps;
 static bool              g_geometry_dirty;
@@ -615,15 +617,12 @@ static bool env_cb(unsigned cmd, void *data)
 		*(const char **)data = dir;
 		return true;
 	}
-	case MASK(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY): {
-		static char dir[4096];
-
+	case MASK(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY):
+		g_save_asked = true;
 		if (!g_policy->save_dir) return false;
-		memset(dir, 0, sizeof dir);
-		snprintf(dir, sizeof dir, "%s", g_policy->save_dir);
-		*(const char **)data = dir;
+		diatom_env_save_dir_now();
+		*(const char **)data = g_save_dir;
 		return true;
-	}
 
 	/* ---- core options ---------------------------------------------------- */
 	case MASK(RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION):
@@ -1710,6 +1709,22 @@ void diatom_env_set_game_info_ext(const struct retro_game_info_ext *ext)
 	if (ext) g_ext = *ext;
 	else memset(&g_ext, 0, sizeof g_ext);
 	g_ext_on = ext != NULL;
+}
+
+/* The folder as the policy has it now, in the bytes a core that keeps the
+ * pointer it was given reads */
+void diatom_env_save_dir_now(void)
+{
+	memset(g_save_dir, 0, sizeof g_save_dir);
+	if (g_policy && g_policy->save_dir) snprintf(g_save_dir, sizeof g_save_dir, "%s", g_policy->save_dir);
+}
+
+bool diatom_env_save_asked(void)
+{
+	const bool asked = g_save_asked;
+
+	g_save_asked = false;
+	return asked;
 }
 
 void diatom_env_bind(diatom_core *c, diatom_policy *p, diatom_port_caps *caps)
