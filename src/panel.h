@@ -593,7 +593,8 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_SHARE: Share Screen's list of places and a TV's page
  * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
-       PANEL_LINK, PANEL_CONFIRM, PANEL_CODE, PANEL_SHARE };
+       PANEL_LINK, PANEL_CONFIRM, PANEL_CODE, PANEL_SHARE,
+       PANEL_MENU_ROOT, PANEL_MENU_PAUSED };
 typedef struct {
 	bool     run;            /* ours runs now, as `mode`, and has the name (mdns) */
 	bool     up;             /* sshlink_start or sshlink_start_net said yes */

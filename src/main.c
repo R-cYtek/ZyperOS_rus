@@ -5647,7 +5647,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_snap_drawing = true;
 		menu_panel(a, s->heading, s->rows, s->n, s->sel, s->fixed_w, s->accent,
 		           s->has_vcolors ? s->vcolors : NULL, s->visits_all, s->loop_at,
-		           s->note, pose);
+		           s->note, pose, s->kind);
 		g_snap_drawing = false;
 		g_row_mark = mark;
 		g_menu_header = head;
@@ -5719,7 +5719,7 @@ void panel_show(app *a, int kind, const char *heading,
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, n, sel, fixed_w, true, f.panel);
 	else menu_panel(a, heading, rows, n, sel, fixed_w, accent, vcolors,
-	                visits_all, loop_at, heading_note, f.panel);
+	                visits_all, loop_at, heading_note, f.panel, kind);
 }
 
 /* A question in tiles through panel_show: its style as the kind
@@ -5766,7 +5766,9 @@ void menu_draw(app *a, const char *heading, const menu_row *rows, int n,
 void menu_draw_styled(app *a, const menu_style *st, const char *heading,
                       const menu_row *rows, int n, int sel)
 {
-	const float alpha = g_pframe.panel.alpha;
+	/* Keep the first menu's hints and its layout in the closing frame. */
+	const int kind = !st->quick_menu ? PANEL_MENU :
+	                 st->backdrop ? PANEL_MENU_PAUSED : PANEL_MENU_ROOT;
 
 	g_menu_tabs = st->tabs;
 	g_row_mark = st->row_mark;
@@ -5779,9 +5781,8 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_secret = st->secret;
 	g_menu_close = st->close;
 	if (st->row_icon) g_row_icon = st->row_icon;
-	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
-	             st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0);
-	if (st->quick_menu) quick_menu_hint(a, alpha);
+	panel_show(a, kind, heading, rows, n, sel, st->fixed_w,
+	           st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0, NULL);
 	if (st->row_icon) g_row_icon = NULL;
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
