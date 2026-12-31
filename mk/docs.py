@@ -941,9 +941,9 @@ def render(page, books, built, order, live, assets):
     k = order.index(e)
     prev = order[k - 1] if k > 0 and order[k - 1]['book'] == e['book'] else None
     nxt = order[k + 1] if k + 1 < len(order) and order[k + 1]['book'] == e['book'] else None
-    a = (f'<a class="legend-prev" href="{address(prev)}" rel="prev" data-prev><kbd class="key round">&larr;</kbd><span><small>Previous</small>{esc(built[prev["key"]].title)}</span></a>'
+    a = (f'<a class="legend-prev" href="{address(prev)}" rel="prev" data-prev><kbd class="key round">&larr;</kbd><span><small>Previous</small><span>{esc(built[prev["key"]].title)}</span></span></a>'
          if prev else '<span></span>')
-    b = (f'<a class="legend-next" href="{address(nxt)}" rel="next" data-next><span><small>Next</small>{esc(built[nxt["key"]].title)}</span><kbd class="key round">&rarr;</kbd></a>'
+    b = (f'<a class="legend-next" href="{address(nxt)}" rel="next" data-next><span><small>Next</small><span>{esc(built[nxt["key"]].title)}</span></span><kbd class="key round">&rarr;</kbd></a>'
          if nxt else '<span></span>')
     lead = f'<p class="lead">{page.lead}</p>' if page.lead else ''
     twin = text_copy(e)
