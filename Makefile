@@ -451,12 +451,12 @@ HARE_GAME_MEDIA = src/esmedia.c src/library.c src/snaps.c src/db.c
 HARE_CARD2_LIB = src/card2lib.c src/folderpick.c src/config.c src/savedlib.c src/gamedel.c \
                  src/portinfo.c src/favorites.c src/stats.c src/mediafile.c src/artsrc.c
 
-build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c src/shotname.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DHARE_RENAME_WAIT_MS=500 -Dfsync=check_fsync -Drenameatx_np=check_renameatx_np -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/hare-check-artnames"' -DREPO_WEB='"$(CURDIR)/res/web"' \
-	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c \
+	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c src/shotname.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lsqlite3 -lpthread
 
 # The File Transfer page on the host, over a scratch card: the same routes and

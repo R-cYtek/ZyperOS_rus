@@ -11499,7 +11499,8 @@ It is a list and not a read-only page (11.28) because each row needs its line.
 
 **While Rewind is held:** R2 goes forward again, Left and Right step a
 picture at a time, A sets a mark and B goes back to it and times the try, Up
-and Down jump to a save or a mark, and Y puts the game back where it was. A Load or a Reset is on the tape too, so a
+and Down jump to a save or a mark, Y puts the game back where it was, and X saves the
+last 30 seconds as a clip (11.68). A Load or a Reset is on the tape too, so a
 rewind right after one undoes it. A mark is a place on the tape and goes with
 it, so B only goes where a rewind shows. It writes Undo Load's state first, as
 each load does, and stays where it is when the game's battery save changed
@@ -13178,6 +13179,39 @@ opened puts it off; B, Left and Right leave at once. A video the handheld is
 too slow for, or has no picture of, says what MP4 says of one (11.14). The key
 goes to the server alone, never with a redirect, and a request ends as the
 network changes.
+
+**A clip of a rewind** *(2026-12-30)* is X while Rewind is held (11.61): the
+last 30 seconds of the tape, up to the live point wherever X is pressed, less
+where less was played, in one file beside the game's screenshots,
+`<Game> 2026-12-30 21.40.05.clip`. It is a PNG of its last picture with the
+tape's piece in chunks of its own (diatom/src/clipfile.h), so it is a picture
+wherever pictures are read, and no video: Diatom plays it with the game's own
+core, from its states and its pad. People read "clip", never "rewind". Its tile
+has a recording's pill, and it is in the Library and its game's album, not in
+Videos; the slideshow and Immich's backup pass it by, and in Recently Deleted it
+is its picture alone. **A** in the viewer plays it (src/clip_screen.h):
+
+| Key | In the clip |
+|---|---|
+| A | holds it, and plays on; STILL while held |
+| L2, R2 held | back and ahead at about 4x, with sound |
+| Left, Right | 5 seconds, or a picture while held still; kept down, end to end in 2 seconds, silent |
+| Y | slow motion |
+| L1, R1 | the clip before and after |
+| X | its menu |
+| B | the viewer, on the clip last shown |
+
+The time bar is there with a key and goes while it plays. The menu is the bottom
+menu (11.3): **Play from Here**, the game played on from that moment with MENU
+back to the clip; **Loop**, Off, Whole Clip or Part; **Save This Frame**;
+**Trim**, A at its start and A at its end, a new clip; **Name**, kept in the
+file and not in its name; **Export as Video**, an MP4 beside it. What it saves
+is in the list as Album comes back. A clip runs with a save folder of its own
+that is emptied after it: the game's save, its states, its tape, its time played,
+Recents and its achievements are as they were. A clip whose game is not on the
+card, one of another version of its core, and one cut short are not played, and
+a message says which. No clip is made while cheats are on, as a clip could not
+play them back.
 
 A still picture does not hold the screensaver.
 

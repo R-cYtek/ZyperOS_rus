@@ -1510,7 +1510,7 @@ goes a system at a time.
 
 Once the card has a picture, the home has an **Album** right after MP4,
 the last shelf when there is no music or video. It holds every screenshot you take (MENU+L1, under
-Hotkeys above), every recording of a game, and every picture you put in the card's **`Pictures`**
+Hotkeys above), every recording of a game, every clip you save from a rewind, and every picture you put in the card's **`Pictures`**
 folder, PNG or JPEG, in folders of your own if you like. **A** opens it.
 
 - **Library** is every picture, the newest first, under a heading for each
@@ -1548,6 +1548,31 @@ A recording has a play mark: there **A** plays it and pauses it, and the bar
 at the foot shows where it is. The name and the strip go away while it plays,
 and any button brings them back, or only **A** if you hid them. Music that was playing in MP4 waits, and goes
 on when you leave the recording. A recording does not zoom.
+
+A **clip** has a play mark too. It is the last 30 seconds of a game, saved
+with X while you hold Rewind (Rewind, below). It is not a video: the game
+itself plays it, so it is sharp and small. **A** plays it, and then:
+
+| Button | What it does |
+|---|---|
+| **A** | pauses, and plays on |
+| **L2** and **R2**, held | rewind and fast forward, with sound |
+| **Left** and **Right** | a tap goes 5 seconds back or ahead, or one picture while it is paused. Held, they run through the whole clip in about 2 seconds, with no sound |
+| **Y** | slow motion |
+| **L1** and **R1** | the clip before and the clip after |
+| **X** | the clip's menu |
+| **B** | back to Album |
+
+The menu has **Play from Here**, which lets you play the game from that
+moment: nothing you do there is saved, and MENU goes back to the clip;
+**Loop** (`Off`, `Whole Clip` or `Part`); **Save This Frame**, a screenshot
+of it; **Trim**, which saves a part as a new clip; **Name**; and **Export as
+Video**, which makes an MP4 to share and keeps the clip. Your save, your
+resume point and your play time are never touched. A clip needs its game on
+the card, and the emulator it was made with: after an update that changes
+that emulator, Album says so and the clip shows only its picture. Clips do
+not go to [Immich](#immich); export one as a video for that.
+
 **X** opens **Details**, here and on the page:
 
 | Row | What it does |
@@ -1840,6 +1865,9 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   There are no marks where the emulator keeps the save to itself, as ZyperOS
   cannot see it there: Neo Geo Pocket, Atari Lynx, Pokémon Mini, arcade, MAME,
   Neo Geo, MSX2, 3DO and PICO-8.
+- **Save a clip:** press X while you hold Rewind. It saves the last 30
+  seconds of play, wherever on the tape you are, and
+  [Album](#album) plays it.
 - **After a Load or a Reset:** rewind to before it, and it is undone.
 
 **Rewind and Speed > Button Guide** lists all of these with your own buttons.

@@ -806,12 +806,13 @@ function albumDraw() {
 		b.title = picName(e) + ' · ' + e.w.slice(11);
 		b.setAttribute('aria-label', b.title);
 		b.setAttribute('aria-pressed', 'false');
-		if (/\.mp4$/i.test(e.p)) {
+		if (/\.(mp4|clip)$/i.test(e.p)) {
 			const s = document.createElement('span');
 			s.className = 'len';
 			s.textContent = '▶';
 			b.append(s);
-		} else {
+		}
+		if (!/\.mp4$/i.test(e.p)) {
 			const i = document.createElement('img');
 			i.alt = '';
 			i.loading = 'lazy';

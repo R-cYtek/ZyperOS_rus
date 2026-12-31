@@ -509,6 +509,20 @@ vi = Đến bản lưu hoặc dấu
 ko = 저장이나 표시로
 ru = К сохранению или метке
 
+[speed.g_clip]
+note = Button Guide: X while Rewind is held.
+en = Save a Clip
+zh-Hans = 保存片段
+es = Guardar un clip
+pt-BR = Salvar um clipe
+fr = Enregistrer un clip
+de = Clip sichern
+ja = クリップを保存
+it = Salva una clip
+vi = Lưu đoạn clip
+ko = 클립 저장
+ru = Сохранить клип
+
 [speed.g_undo]
 note = Button Guide: the rewind taken back.
 en = Undo the Rewind
@@ -648,6 +662,20 @@ it = Su indietro, giù avanti.
 vi = Lên là lùi, xuống là tiến.
 ko = 위는 뒤로, 아래는 앞으로
 ru = Вверх - назад, вниз - вперед.
+
+[speed.g_clip_note]
+note = The line under speed.g_clip. Album is the home's, as album.txt names it.
+en = The last 30 seconds, in Album.
+zh-Hans = 最后 30 秒，存入相册。
+es = Últimos 30 segundos, en Álbum.
+pt-BR = Últimos 30 segundos, no Álbum.
+fr = 30 dernières secondes, Album.
+de = Letzte 30 Sekunden, im Album.
+ja = 最後の30秒をアルバムへ。
+it = Ultimi 30 secondi, in Album.
+vi = 30 giây cuối, trong Album.
+ko = 마지막 30초를 앨범에.
+ru = Последние 30 секунд, в Альбоме.
 
 [speed.g_undo_note]
 note = The line under speed.g_undo.

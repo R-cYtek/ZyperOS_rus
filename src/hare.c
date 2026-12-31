@@ -36,6 +36,7 @@
 #include "wipe.h"
 #include "xfer.h"
 #include "sheet.h"
+#include "shotname.h"
 
 #define PIN_LEN        4
 /* A move's files: the entry, and a sheet's names and side files with it */
@@ -3520,7 +3521,9 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		if (thumb[0] || strchr(base_of(rel), '"') ||
 		    snprintf(extra, sizeof extra, "Content-Disposition: attachment; filename=\"%s\"\r\n", base_of(rel)) >= (int)sizeof extra)
 			extra[0] = 0;
-		if (httpd_reply_fd(r, fd, mime_for(rel), extra[0] ? extra : NULL) && !thumb[0]) {
+		/* A clip is a PNG to look at, and no PNG to keep: a browser that is
+		 * told so may put .png after its name */
+		if (httpd_reply_fd(r, fd, !thumb[0] && shot_is_clip(rel) ? "application/octet-stream" : mime_for(rel), extra[0] ? extra : NULL) && !thumb[0]) {
 			note(T(S_HARE_SENDING), base_of(rel));
 			httpd_set_tag(r, TAG_SENDING);
 			g_sends++;
