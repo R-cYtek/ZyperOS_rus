@@ -365,6 +365,20 @@ void plat_input_poll(in_state *st);   /* required */
  * since something was asked for, on whatever page */
 unsigned plat_presses(void);   /* shared: platform.c */
 void plat_input_flush(void);   /* required */
+/* Only what the kernel has from `us` (CLOCK_MONOTONIC, microseconds) or
+ * before: what came after it stays for the next poll. All of it for 0, and
+ * from a pad plugged in, or on a computer, where nobody says the time. */
+void plat_input_flush_to(uint64_t us);   /* required */
+/* A screen that MENU may open is about to read the pad, in place of the
+ * flush: the presses that are not its own go, and one made since MENU was let
+ * go stays, a second MENU on its way to Quick Settings among them. `menu`:
+ * MENU opened it, a poll or two ago. Also known here: that the last poll
+ * ended with MENU (each does, at its let-go), and a game's (plat_input_from).
+ * Anything else opened it: a plain flush. */
+void plat_input_open(bool menu);   /* shared: platform.c */
+/* The game's MENU was let go at `us` (PAUSED up=), for the next
+ * plat_input_open; until a poll. */
+void plat_input_from(uint64_t us);   /* shared: platform.c */
 /* A keyboard plugged into the handheld types in the on-screen keyboard
  * (src/keyboard.c): plat_text(true) as it opens, false as it goes. While on,
  * a keyboard's letters, digits and symbols are text and no button

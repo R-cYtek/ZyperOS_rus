@@ -1011,6 +1011,7 @@ void diatom_port_input_poll(void)
 
 uint32_t diatom_port_input_state(void) { return g_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
+uint64_t diatom_port_input_menu_up(void) { return 0; }   /* no kernel's times here */
 
 /* The script's pad, which nothing here can plug in (test/usb2.py) */
 bool diatom_port_usb(diatom_usb *u)

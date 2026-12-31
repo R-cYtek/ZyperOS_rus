@@ -544,6 +544,16 @@ bool diatom_port_input_sticks_pushed(void);
  * and diatom_port_input_reset clears it. */
 uint32_t diatom_port_input_pressed(void);
 
+/* When MENU (or the button that is MENU too, diatom_port_input_menu) first
+ * came up during the last poll: the kernel's own time of the event, in
+ * microseconds of CLOCK_MONOTONIC, which every reader of the pad has the
+ * same. The host says it with PAUSED, and the launcher takes what the pad
+ * said after it as the menu's own: a second MENU is Quick Settings however
+ * long the menu took to come. 0 when it did not come up, and where the port
+ * has no such time (the desktop, a pad plugged in): the launcher then starts
+ * its menu with an empty queue. */
+uint64_t diatom_port_input_menu_up(void);
+
 /* The pads and keyboards plugged into the handheld (a USB pad), apart from
  * its own buttons, so the host can have them play as player 1 with the
  * handheld or as player 2 (env.c). */

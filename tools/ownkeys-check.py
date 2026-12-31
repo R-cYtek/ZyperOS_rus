@@ -77,8 +77,12 @@ def between(path, first, last):
     return f'#line {text[:at].count(chr(10)) + 1} "{path}"\n' + text[at:text.index(last, at)]
 
 
+# What each kept device is asked as it is opened (src/device/padq.h, diatom/port/padwait.h)
+PADQ = 'static bool padq_wall;\n' + function('src/device/padq.h', 'static void padq_open(int fd)\n{')
+PADCLOCK = 'static bool g_pad_mono;\n' + function('diatom/port/padwait.h', 'static inline bool diatom_pad_clock(int fd)\n{')
+
 CASES = {
-    'the launcher, pixel2.c': (BITS + NOCOPY + '''
+    'the launcher, pixel2.c': (BITS + NOCOPY + PADQ + '''
 #define RK_JACK 1
 #define RK_FN_SW -1
 static int fd_pad, pad_node, motor_node, fd_keys, fd_power, jack_fd, mute_fd;
@@ -94,7 +98,7 @@ static void plat_motor_found(bool on) { own_motor = on; }
 	CHECK(jack_fd == FD(W_JACK), "the jack");
 	CHECK(own_motor && motor_node == w_node(W_PAD), "the motor");
 ''' + OWN),
-    'the launcher, brick.c': (BITS + NOCOPY + '''
+    'the launcher, brick.c': (BITS + NOCOPY + PADQ + '''
 static int fd_pad, fd_keys, fd_power, jack_fd;
 static bool plat_in_wants_axis(int code) { return code < 2; }
 static void plat_in_axis(int c, int v, int a, int b, int f) { (void)c; (void)v; (void)a; (void)b; (void)f; }
@@ -106,7 +110,7 @@ static void plat_in_axis(int c, int v, int a, int b, int f) { (void)c; (void)v; 
 	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
 	CHECK(jack_fd == FD(W_JACK), "the jack");
 ''' + OWN),
-    'the launcher, rg35xxsp.c': (BITS + NOCOPY + '''
+    'the launcher, rg35xxsp.c': (BITS + NOCOPY + PADQ + '''
 static int fd_pad, pad_node, fd_keys, fd_power, jack_fd;
 static void stick_probe(void) { }
 ''' + function('src/device/rg35xxsp.c', 'static void input_scan(void)\n{')
@@ -119,7 +123,7 @@ static void stick_probe(void) { }
 	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
 	CHECK(jack_fd == FD(W_JACK), "the jack");
 ''' + OWN + reading('jack_fd')),
-    "Diatom, port/pixel2.c": (BITS + '''
+    "Diatom, port/pixel2.c": (BITS + PADCLOCK + '''
 #define RK_JACK 1
 static int g_pad_fd, g_keys_fd, g_jack_fd;
 static char g_pad_path[32], g_motor_path[32];
@@ -137,7 +141,7 @@ static char g_pad_path[32], g_motor_path[32];
 	CHECK(g_jack_fd == FD(W_JACK), "the jack");
 	CHECK(!g_motor_path[0], "the motor is a plugged-in pad's");
 ''' + OWN + reading('g_jack_fd')),
-    "Diatom, port/brick.c": (BITS + '''
+    "Diatom, port/brick.c": (BITS + PADCLOCK + '''
 static int g_pad_fd, g_keys_fd, g_jack_fd, g_axis_max;
 ''' + function('diatom/port/brick.c', 'static void input_scan(void)\n{'), '''
 	g_pad_fd = g_keys_fd = g_jack_fd = -1;

@@ -1645,7 +1645,7 @@ static int diatom_wait(void)
 			 * GKD Pixel 2 2026-10-02, raised to 18 in a game, and the menu's
 			 * first press went to 3. */
 			else if (strncmp(l, "PAUSED", 6) == 0)  {
-				{   /* PAUSED's fields: for= a hotkey's pause, rumble=1 */
+				{   /* PAUSED's fields: for= a hotkey's pause, rumble=1, up= */
 					const char *f = strstr(l, "\tfor=");
 					int fl = f ? (int)strcspn(f + 5, "\t") : 0;
 
@@ -1667,6 +1667,13 @@ static int diatom_wait(void)
 					const char *r = strstr(l, "\trecms=");
 
 					d_rec_ms = r ? strtol(r + 7, NULL, 10) : -1;
+				}
+				{
+					/* When its MENU was let go: the menu's presses
+					 * begin there */
+					const char *u = strstr(l, "\tup=");
+
+					if (u) plat_input_from(strtoull(u + 4, NULL, 10));
 				}
 				d_shown = false;        /* the launcher draws from here */
 				d_apply_levels();

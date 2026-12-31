@@ -570,7 +570,8 @@ void message_back(message_under was)
  * of them - which every menu defect this project has had came down to.
  *
  * The flush is here rather than in the body: the press that opens a screen must
- * not also close it, and the press that closes one must not arrive again at
+ * not also close it (a second MENU made since the first is the menu's own, and
+ * stays: plat_input_open), and the press that closes one must not arrive again at
  * whatever is underneath. This file does that by hand about twenty times, and
  * the body has nine ways out, so putting it at each of them would eventually
  * mean missing one. */
@@ -581,7 +582,7 @@ menu_exit menu_run(app *a, const menu_style *st,
 	int lv;
 	const message_under was = message_over(st, ctx);
 
-	plat_input_flush();
+	plat_input_open(false);
 	memset(&a->in, 0, sizeof a->in);
 	/* A cursor move is for the runner it was asked of: none left over from
 	 * a screen that ended on the handler's press reaches this one, or the

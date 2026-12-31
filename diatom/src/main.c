@@ -1834,6 +1834,10 @@ static void speed_emit(void)
 /* What a pause a hotkey asks for is for, "reset" or "quit"; "" for MENU's;
  * "link" and "linklost" for the Link Cable's holds (link_hold) */
 static char g_pause_for[16];
+/* And when the MENU that asked for it came up, by the kernel's clock
+ * (diatom_env_menu_up), 0 for any other pause and where nobody says: PAUSED's
+ * up=, from which the launcher's menu has the pad */
+static uint64_t g_pause_up;
 
 /* The Link Cable's hold (link_hold): the session it holds a frame of, how
  * long it held this turn's frame (0 none), and whether the launcher ended
@@ -2185,14 +2189,16 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	 * the motor, for the in-game menu's Rumble row (an old launcher reads
 	 * the verb alone). */
 	{
-		char rec[32] = "";
+		char rec[32] = "", up[32] = "";
 
 		/* And how long the recording that rests with it has run */
 		if (rec_on()) snprintf(rec, sizeof rec, "\trecms=%lu", (unsigned long)rec_ms());
-		diatom_proto_send("PAUSED%s%s%s%s", g_pause_for[0] ? "\tfor=" : "", g_pause_for,
-		                  diatom_rumble_asked() ? "\trumble=1" : "", rec);
+		if (g_pause_up) snprintf(up, sizeof up, "\tup=%llu", (unsigned long long)g_pause_up);
+		diatom_proto_send("PAUSED%s%s%s%s%s", g_pause_for[0] ? "\tfor=" : "", g_pause_for,
+		                  diatom_rumble_asked() ? "\trumble=1" : "", rec, up);
 	}
 	g_pause_for[0] = '\0';
+	g_pause_up = 0;
 	if (link_fd >= 0) diatom_proto_watch_fd(link_fd);
 
 	/* NOT for(;;). A paused Diatom blocks here on a socket with no timeout,
@@ -5028,6 +5034,7 @@ static int run_session_inner(const diatom_session *sn)
 	uint32_t stick_hold = 0;    /* Stick While Held buttons held as one (not a chord's) */
 	uint32_t sty_wait = 0;      /* d-pad and A held as the stylus came on */
 	bool     menu_armed = false, menu_chorded = false, menu_up = false;
+	uint64_t menu_up_us = 0;    /* when the MENU that is armed came up */
 	bool     state_late;        /* the state goes in after the warmup */
 	bool     resumed = false;   /* and it went in */
 	bool     saved = true;      /* the state on exit, when one was asked for */
@@ -6342,10 +6349,14 @@ keys:
 		{
 			uint32_t pressed = buttons & ~prev_buttons;
 
+			const uint64_t up = diatom_env_menu_up();
+
 			if (pressed & DIATOM_BIT(DIATOM_BTN_MENU)) {
 				menu_armed = true;
 				menu_chorded = false;
+				menu_up_us = 0;
 			}
+			if (!menu_up_us) menu_up_us = up;
 			/* A level that moves while MENU is held made MENU a modifier
 			 * too: the Pixel 2's brightness is MENU plus the volume keys,
 			 * and letting go of MENU afterwards must not open the menu.
@@ -6395,11 +6406,14 @@ keys:
 		 * what it means is host policy: standalone it ends the session, under
 		 * the launcher it opens the launcher's menu. On release, and only for a
 		 * press this loop saw, unless that press became a chord: a MENU still
-		 * held when a menu resumes the game was not pressed here. */
-		if (rewinds || g_link_held_us ||
-		    (menu_armed && !menu_chorded &&
-		     ((prev_buttons & ~buttons) & DIATOM_BIT(DIATOM_BTN_MENU))) ||
-		    take_pause_request()) {
+		 * held when a menu resumes the game was not pressed here. It came up
+		 * where the kernel says so too, though it is down again already by
+		 * the time a slow game's turn asks: that one is the menu's. */
+		const bool let_go = menu_armed && !menu_chorded &&
+		                    (((prev_buttons & ~buttons) & DIATOM_BIT(DIATOM_BTN_MENU)) || menu_up_us);
+
+		if (rewinds || g_link_held_us || let_go || take_pause_request()) {
+			g_pause_up = let_go && !rewinds && !g_link_held_us ? menu_up_us : 0;
 			menu_armed = false;
 			if (!rewinds && !diatom_proto_active()) {
 				stop = true;

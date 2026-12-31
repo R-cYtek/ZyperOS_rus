@@ -798,6 +798,9 @@ uint32_t diatom_env_input_state(void);
  * otherwise is kept, and the core's next poll has it as if it had come then:
  * the game and the hotkeys see nothing of this look. */
 bool     diatom_env_menu_let_go(void);
+/* When MENU first came up since this was last asked, the port's word
+ * (diatom_port_input_menu_up); 0 when it did not, or has no time */
+uint64_t diatom_env_menu_up(void);
 /* Before each retro_run: the pad is read once a frame, at the core's poll or
  * its first question, whichever comes first (env.c, cb_input_poll) */
 void diatom_env_frame_begin(void);

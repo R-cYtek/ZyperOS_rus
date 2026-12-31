@@ -1,17 +1,36 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* The frame loop's sleep on the pad's own files, for the ports that read them
- * from the kernel (port/pixel2.c, port/brick.c). */
+/* The frame loop's sleep on the pad's own files, and the time of what they
+ * say, for the ports that read them from the kernel (port/pixel2.c,
+ * port/brick.c). */
 #ifndef DIATOM_PADWAIT_H
 #define DIATOM_PADWAIT_H
 
+#include <linux/input.h>
 #include <math.h>
 #include <poll.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <sys/ioctl.h>
 #include <sys/select.h>
 #include <time.h>
 
 #include "port_clock.h"
+
+/* A pad's events by CLOCK_MONOTONIC, asked as it is opened, while its queue is
+ * empty (the kernel throws a queue with something in it away): false where it
+ * will not, and its times are then the wall clock's and nobody's to use */
+static inline bool diatom_pad_clock(int fd)
+{
+	int clk = CLOCK_MONOTONIC;
+
+	return ioctl(fd, EVIOCSCLOCKID, &clk) == 0;
+}
+
+/* An event's time in microseconds */
+static inline uint64_t diatom_pad_us(const struct input_event *ev)
+{
+	return (uint64_t)ev->time.tv_sec * 1000000u + (uint64_t)ev->time.tv_usec;
+}
 
 /* A wait of `us` (diatom_port_input_wait), ended early once one of the `n`
  * descriptors has something to read: true then. One that only says it is

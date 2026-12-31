@@ -965,6 +965,31 @@ static void reply(int fd, const char *fmt, ...)
 	hang_up(fd);
 }
 
+/* "key down|up BUTTON": a key of the computer's own keyboard, in SDL's queue
+ * as it comes, however busy the launcher is, and thrown away by what throws a
+ * real one away (desk_flush). A command's `press` is none of these: it waits
+ * for the launcher to look and no flush takes it, so it cannot show a press
+ * that a slow screen loses (tools/menu-twice-check.py). */
+static bool key_line(const char *line)
+{
+	char way[8], name[16];
+	int sc;
+
+	if (sscanf(line, "key %7s %15s", way, name) != 2 || (strcmp(way, "down") && strcmp(way, "up"))) return false;
+	for (sc = 0; sc < SDL_NUM_SCANCODES; sc++) {
+		const in_button b = keymap_button((SDL_Scancode)sc);
+		SDL_Event e;
+
+		if (b == IN_NONE || !in_info_of(b) || strcmp(in_info_of(b)->word, name)) continue;
+		SDL_zero(e);
+		e.type = way[0] == 'd' ? SDL_KEYDOWN : SDL_KEYUP;
+		e.key.state = way[0] == 'd' ? SDL_PRESSED : SDL_RELEASED;
+		e.key.keysym.scancode = (SDL_Scancode)sc;
+		return SDL_PushEvent(&e) == 1;
+	}
+	return false;
+}
+
 static void *ctl_thread(void *arg)
 {
 	(void)arg;
@@ -991,6 +1016,10 @@ static void *ctl_thread(void *arg)
 		}
 		line[used] = '\0';
 		line[strcspn(line, "\r\n")] = '\0';
+		if (!strncmp(line, "key ", 4)) {
+			reply(fd, key_line(line) ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"key down|up BUTTON\"}");
+			continue;
+		}
 		SDL_Event e;
 		SDL_zero(e);
 		e.type = g_ctl_event;

@@ -30,6 +30,7 @@ static struct {
  * the presses there had been */
 static struct {
 	bool on;
+	bool menu;                   /* MENU asked, not SELECT */
 	const menu_style *page;
 	unsigned presses;
 } g_ask;
@@ -118,6 +119,9 @@ static void ask_drop(void)
 
 bool sheet_menu_press(const app *a, const menu_style *page)
 {
+	/* The sheet asked for by the MENU before this one still waits for the
+	 * page's frame: this one is what MENU is on it, both closed */
+	if (g_ask.on && g_ask.menu && page == g_ask.page && plat_presses() == g_ask.presses + 1) return false;
 	/* inengine only emits a press on release when no shortcut took it. */
 	return a->in.pressed[IN_MENU] && page && page->quick_menu && !a->in.pressed[IN_BACK] &&
 	       !g_menu_closing && !g_sheet.up && sheet_opens(sheet_place());
@@ -146,6 +150,7 @@ bool select_now(app *a, bool shelf, const menu_style *page)
 		return false;
 	}
 	g_ask.on = true;
+	g_ask.menu = a->in.pressed[IN_MENU];
 	g_ask.page = page;
 	g_ask.presses = plat_presses();
 	mk_frame_ask();
@@ -171,6 +176,7 @@ static select_end sheet_run(app *a, const menu_style *over, void *ctx, bool over
 	const sheet_where w = sheet_place();
 	message_under was;
 	bool rec, gone, mp4, shelf, close_menu, now = false;
+	const bool menu = g_framed && g_ask.menu;
 
 	/* From a page that the sheet opened: it is up already */
 	if (g_sheet.up || !sheet_opens(w)) return SELECT_BACK;
@@ -190,8 +196,8 @@ static select_end sheet_run(app *a, const menu_style *over, void *ctx, bool over
 	ask_drop();
 	was = message_over(over, ctx);
 	/* What was pressed before is not the sheet's, nor its presses the
-	 * caller's */
-	plat_input_flush();
+	 * caller's; since the MENU that opened it, it is */
+	plat_input_open(menu);
 	memset(&a->in, 0, sizeof a->in);
 	g_open(a, w);
 	rec = record_waits();

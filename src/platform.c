@@ -582,10 +582,17 @@ void plat_in_sync(in_state *st)
 	ie_sync(engine(), &s);
 }
 
+/* The last poll ended with MENU let go, and a game's MENU, both until the
+ * next one */
+static bool g_by_menu;
+static uint64_t g_from;
+
 void plat_in_begin(in_state *st)
 {
 	const ie_sink s = sink_of(st);
 
+	g_by_menu = false;
+	g_from = 0;
 	ie_poll_begin(engine(), &s);
 	ie_tick(engine(), &s, menu_ms());
 }
@@ -605,6 +612,18 @@ void plat_menu_as(in_button as)
 void plat_menu_forget(void)
 {
 	ie_forget(engine());
+}
+
+void plat_input_from(uint64_t us) { g_from = us; }
+
+void plat_input_open(bool menu)
+{
+	const uint64_t from = g_from;
+
+	g_from = 0;
+	if (from) plat_input_flush_to(from);
+	else if (!menu && !g_by_menu) plat_input_flush();
+	g_by_menu = false;
 }
 
 void plat_flushed_up(in_button b)
@@ -631,6 +650,7 @@ void plat_menu_after(in_state *st)
 {
 	in_button b;
 
+	g_by_menu = st->pressed[IN_MENU];
 	/* SELECT's hold as MENU, and then MENU+START's way Home, on the pill,
 	 * as this poll left them */
 	menu_pill();

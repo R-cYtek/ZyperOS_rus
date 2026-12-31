@@ -140,6 +140,8 @@ static uint32_t          g_buttons;
 /* MENU as the host says it besides MENU's own key (diatom_port_input_menu):
  * the buttons that are MENU too, and MENU held by its rule */
 static uint32_t g_menu_also;
+static uint64_t g_menu_up;          /* when MENU came up in the last poll (padwait.h) */
+static bool     g_pad_mono;         /* the pad says its times by CLOCK_MONOTONIC */
 static bool     g_menu_held;
 
 void diatom_port_input_menu(uint32_t also, bool held)
@@ -504,6 +506,7 @@ static void input_scan(void)
 			struct input_absinfo ax;
 
 			g_pad_fd = fd;
+			g_pad_mono = diatom_pad_clock(fd);
 			if (ioctl(fd, EVIOCGABS(ABS_X), &ax) == 0 && ax.maximum > 0)
 				g_axis_max = ax.maximum;
 		}
@@ -3196,6 +3199,7 @@ void diatom_port_input_poll(void)
 	/* Every press since the last poll, a tap gone up again too
 	 * (diatom_port_input_pressed) */
 	g_pressed = 0;
+	g_menu_up = 0;
 	while (g_pad_fd >= 0 && (n = read(g_pad_fd, ev, sizeof ev)) > 0) {
 		for (i = 0; i < (size_t)n / sizeof ev[0]; i++) {
 			if (ev[i].type == EV_SYN && ev[i].code == SYN_DROPPED) {
@@ -3229,6 +3233,9 @@ void diatom_port_input_poll(void)
 					g_pressed |= DIATOM_BIT(keymap[k].btn);
 				} else {
 					g_buttons &= ~DIATOM_BIT(keymap[k].btn);
+					if (g_pad_mono && !g_menu_up &&
+					    (DIATOM_BIT(keymap[k].btn) & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also)))
+						g_menu_up = diatom_pad_us(&ev[i]);
 				}
 			}
 		}
@@ -3263,6 +3270,7 @@ void diatom_port_input_poll(void)
 
 uint32_t diatom_port_input_state(void) { return g_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
+uint64_t diatom_port_input_menu_up(void) { return g_menu_up; }
 
 bool diatom_port_input_axes(int16_t axes[4])
 {

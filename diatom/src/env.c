@@ -965,12 +965,23 @@ static uint32_t as_menu(uint32_t pad)
 	return (pad & ~g_menu_as) | DIATOM_BIT(DIATOM_BTN_MENU);
 }
 
+static uint64_t g_menu_up;
+
+uint64_t diatom_env_menu_up(void)
+{
+	const uint64_t up = g_menu_up;
+
+	g_menu_up = 0;
+	return up;
+}
+
 void diatom_env_input_poll(void)
 {
 	int16_t x, y;
 
 	g_pad_was = as_menu(diatom_port_input_state()) | g_lstick;
 	diatom_port_input_poll();
+	if (!g_menu_up) g_menu_up = diatom_port_input_menu_up();
 	g_lstick = g_lstick_on && diatom_port_input_lstick(&x, &y)
 	         ? stick_dpad_of(g_lstick, x, y, STICK_FULL) : 0;
 	g_lstick_down = g_lstick & ~g_pad_was;
@@ -1022,7 +1033,8 @@ bool diatom_env_menu_let_go(void)
 #else
 	diatom_env_input_poll();
 	g_early |= env_input_pressed();
-	if (diatom_env_input_state() & DIATOM_BIT(DIATOM_BTN_MENU)) return false;
+	/* Up, and perhaps down again already */
+	if ((diatom_env_input_state() & DIATOM_BIT(DIATOM_BTN_MENU)) && !g_menu_up) return false;
 	/* Another button went down first: a chord, perhaps, and the poll's to say */
 	if (g_early & ~DIATOM_BIT(DIATOM_BTN_MENU)) return false;
 	g_early = 0;
@@ -1060,6 +1072,7 @@ uint32_t diatom_env_pressed(void)
 void diatom_env_pad_forget(void)
 {
 	g_pressed = g_early = 0;
+	g_menu_up = 0;
 }
 
 uint32_t diatom_env_p2_pad(void)

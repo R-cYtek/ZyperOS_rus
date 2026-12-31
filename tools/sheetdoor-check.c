@@ -93,6 +93,8 @@ unsigned plat_presses(void) { return presses; }
 void uisound_play(ds_sound s) { denies += s == DS_SOUND_DENY; }
 bool plat_run_power_pressed(void) { return pressed; }
 void plat_input_flush(void) { flushes++; }
+static int opened_menu;              /* the sheet's openings that kept what came after MENU */
+void plat_input_open(bool menu) { menu ? (void)opened_menu++ : plat_input_flush(); }
 bool sysrec_can(void) { return screen_can; }
 void sysrec_held(void) { held++; }
 bool record_runs(void) { return own_runs || screen_runs; }
@@ -388,6 +390,37 @@ int main(void)
 		frame_there = true;
 		press(IN_COUNT);
 		ck(!select_now(&a, true, NULL) && !select_waits() && !frame_there, "nor over the shelf");
+		/* MENU again on a menu that has it: one pressed since is the
+		 * sheet's own (plat_input_open), where SELECT's sheet empties
+		 * the queue */
+		{
+			const menu_style twice = { .quick_menu = true };
+
+			opened_menu = flushes = 0;
+			press(IN_MENU);
+			select_now(&a, false, &twice);
+			frame_there = true;
+			press(IN_COUNT);
+			ck(select_now(&a, false, &twice) && select_open(&a, &twice, NULL) == SELECT_BACK &&
+			   opened_menu == 1 && flushes == 1, "MENU's sheet keeps what was pressed since MENU was let go");
+			press(IN_SELECT);
+			select_now(&a, false, &twice);
+			frame_there = true;
+			press(IN_COUNT);
+			ck(select_now(&a, false, &twice) && select_open(&a, &twice, NULL) == SELECT_BACK &&
+			   opened_menu == 1 && flushes == 3, "SELECT's after it keeps nothing");
+			/* A third MENU before the page's frame came: what it does
+			 * on the sheet, both closed, and not the sheet once more */
+			press(IN_MENU);
+			ck(sheet_menu_press(&a, &twice) && !select_now(&a, false, &twice) && select_waits(), "MENU on the menu asks for the sheet");
+			press(IN_MENU);
+			ck(!sheet_menu_press(&a, &twice), "MENU again before it is up is the menu's way out");
+			press(IN_BACK);      /* the menu gone, opened again, and MENU at once */
+			press(IN_MENU);
+			ck(sheet_menu_press(&a, &twice), "in the next menu it asks for the sheet");
+			press(IN_COUNT);
+			ck(!select_now(&a, false, NULL) && !select_waits(), "nothing of it left");
+		}
 		/* A picture nobody took: MENU+SELECT in a game is over the game */
 		game();
 		frame_there = true;

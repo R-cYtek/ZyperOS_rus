@@ -147,6 +147,7 @@
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
 #include "../safemove.h"
 #include "evown.h"
+#include "padq.h"        /* the queues, read and thrown away */
 #include <signal.h>
 #include <stdio.h>
 #include <pthread.h>
@@ -1370,7 +1371,8 @@ static void input_scan(void)
 		else if (RK_FN_SW >= 0 && mute_fd < 0 && BIT_IS_SET(sw, RK_FN_SW >= 0 ? RK_FN_SW : 0)) mute_fd = fd;
 		else kept = false;
 		if (!kept && ff_node < 0 && BIT_IS_SET(ff, FF_RUMBLE)) ff_node = i;
-		if (!kept) close(fd);
+		if (kept) padq_open(fd);
+		else close(fd);
 	}
 	/* The joypad's own motor, which a profile with none may still have (an
 	 * R36S with one added: plat_has_rumble), before any other device's */
@@ -1392,24 +1394,20 @@ bool plat_input_init(void)
 	return true;
 }
 
-static void drain(int fd)
-{
-	struct input_event ev;
-
-	while (fd >= 0 && read(fd, &ev, sizeof ev) == (ssize_t)sizeof ev)
-		if (ev.type == EV_KEY && ev.value == 0) plat_flushed_up(ie_code(plat_profile(), ev.code));
-}
+static void flushed_up(int code) { plat_flushed_up(ie_code(plat_profile(), code)); }
 
 /* Throw away everything that queued up while a game owned the screen. */
-void plat_input_flush(void)
+void plat_input_flush(void) { plat_input_flush_to(0); }
+
+void plat_input_flush_to(uint64_t us)
 {
 	SDL_Event e;
 
 	SDL_PumpEvents();
 	while (SDL_PollEvent(&e)) { }
-	drain(fd_pad);
-	drain(fd_keys);
-	drain(fd_power);
+	padq_drop(fd_pad, us, flushed_up);
+	padq_drop(fd_keys, us, flushed_up);
+	padq_drop(fd_power, us, flushed_up);
 	outdev_flush();
 	plat_menu_forget();
 }
@@ -1521,7 +1519,9 @@ static void poll_fd(int fd, in_state *st)
 {
 	struct input_event ev;
 
-	while (fd >= 0 && read(fd, &ev, sizeof ev) == (ssize_t)sizeof ev) {
+	/* MENU let go ends the poll: what came after it is for the screen it
+	 * opens (plat_input_open) */
+	while (!st->pressed[IN_MENU] && padq_read(fd, &ev)) {
 		if (ev.type == EV_ABS && fd == fd_pad) {
 			plat_in_abs(ev.code, ev.value);
 		} else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
@@ -1549,6 +1549,7 @@ void plat_input_wait(unsigned ms)
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
 	wdog_feed();
 	ms = plat_input_wait_hook(plat_power_wait(ms));
+	if (padq_waits()) return;
 	if (!n) { SDL_Delay(ms); return; }
 	/* A signal ends it early too, which is what a stop should do */
 	poll(p, n, (int)ms);
