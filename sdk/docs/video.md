@@ -45,6 +45,9 @@ own size and rate.
 | GKD Pixel 2 | H.264, 640 x 480 at 60 a second in four slices, and what is smaller or slower | The same in one slice; 1280 x 720 at 30; HEVC |
 | R36S | H.264, 640 x 480 at 60 a second in four slices, and what is smaller or slower | The same in one slice, which holds at 30. Not measured: 1280 x 720 and HEVC |
 
+The R36S's yes is for the R36S's own board. A clone board says no: its memory
+runs slower, or nobody has measured it.
+
 No other handheld has been measured yet. A yes is for **four slices a
 picture**: `zy_video_can` does not know how many a sender will send, so an
 app whose sender gives one asks it for fewer pictures a second.
