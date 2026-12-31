@@ -263,6 +263,7 @@ static bool plan_now(app *a, quick_where where)
 	const int n = items_now(a, where, items, &key);
 	int i;
 
+	V.over_menu = sheet_over_menu();
 	if (g_planned && key == g_plan_key && V.where == where) return V.plan.n > 0;
 	(void)quick_layout(canvas_w, canvas_h, items, n, &V.plan);
 	g_plan_key = key;
@@ -917,6 +918,10 @@ bool quick_open(app *a, quick_where where)
 				now = last = has_at = anim_now();
 			}
 			if (go == GO_UP) {
+				/* On a joint exit, replace the menu in the existing still
+				 * before the first frame reveals the screen underneath. */
+				if (a->in.pressed[IN_MENU] && !a->in.pressed[IN_BACK] &&
+				    sheet_close_menu() && !under_kept()) break;
 				up_at = now ? now : 1;
 				up_from = V.down;
 			}

@@ -42,8 +42,7 @@ bool mk_no_key(void);
 /* How many times the handheld's own MENU key has gone down, its stand-in's
  * not counted: a change says the key is there */
 unsigned mk_own_menus(void);
-/* The word MENU is named by, and whether it is held to open it: the
- * handheld's own key's where it has one (mb_shown), else the MENU Button's */
+/* The key the prompts show (mb_shown), and whether to hold it. */
 const char *mk_menu_word(void);
 bool mk_menu_held(void);
 

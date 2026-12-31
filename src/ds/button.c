@@ -56,8 +56,11 @@ ds_key ds_key_of(const char *name)
 	if (!strcmp(name, "DPAD")) return (ds_key){ DS_KEY_DPAD, DS_KEY_MARK_NONE, name };
 	if (!strcmp(name, "VOL")) return (ds_key){ DS_KEY_ROCKER, DS_KEY_MARK_NONE, name };
 	id = ds_key_id(name);
-	/* MENU is drawn as the button that opens it: R3's stick, SELECT */
-	if (id == IN_MENU && g_menu_as != IN_NONE) {
+	/* A setting can offer the physical key and its replacement together. */
+	if (id == IN_NONE && !strcmp(name, DS_MENU_KEY)) {
+		id = IN_MENU;
+		name = "MENU";
+	} else if (id == IN_MENU && g_menu_as != IN_NONE) {
 		id = g_menu_as;
 		name = in_info_of(id)->name;
 	}

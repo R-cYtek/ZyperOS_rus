@@ -167,7 +167,9 @@ static unsigned lit_raw(const tour *t, tour_step s)
 	case TOUR_X:      return 1u << TD_X;
 	case TOUR_FAV:    return 1u << TD_Y;
 	case TOUR_MENU:   return 1u << TD_MENU;
-	case TOUR_QUIT:   return 1u << TD_MENU | 1u << TD_X;
+	case TOUR_QUIT:   return t->game == TG_SHEET ? 1u << TD_B : 1u << TD_MENU | 1u << TD_X;
+	case TOUR_QUICK:  return t->game == TG_RETURN || (t->game == TG_SHEET && !t->done)
+	                         ? 1u << TD_B : 1u << TD_MENU;
 	case TOUR_SHOT:
 	case TOUR_RECORD: return 1u << TD_MENU | chord_key_bit(0);
 	case TOUR_LOCK:   return 1u << TD_MENU | chord_key_bit(1);

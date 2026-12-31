@@ -112,7 +112,7 @@ in_button mb_stand_in(mb_choice c)
 
 mb_choice mb_shown(const device_profile *p, mb_choice c)
 {
-	return mb_offered(p, MB_OWN) ? MB_OWN : c;
+	return c == MB_SELECT && mb_offered(p, MB_OWN) ? MB_OWN : c;
 }
 
 const char *mb_menu_word(const device_profile *p, mb_choice c)

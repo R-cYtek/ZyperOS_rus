@@ -208,10 +208,13 @@ static void choices(const device_profile *p)
 	   "%s: SELECT's and R3's words", p->id);
 	ck(mb_stand_in(MB_OWN) == IN_NONE && mb_stand_in(MB_R3) == IN_R3 && mb_stand_in(MB_SELECT) == IN_SELECT,
 	   "%s: the stand-ins", p->id);
-	/* Shown as its own key wherever it has one; else as the choice */
-	for (i = 0; i < n; i++)
-		ck(mb_shown(p, o[i]) == (own ? MB_OWN : o[i]), "%s: %s shown as %s", p->id, mb_word(o[i]),
-		   own ? "its own key" : "itself");
+	/* Teach the selected stick, even beside FN. A working key still gives
+	 * Hold SELECT a short way in. */
+	for (i = 0; i < n; i++) {
+		const mb_choice shown = own && o[i] == MB_SELECT ? MB_OWN : o[i];
+
+		ck(mb_shown(p, o[i]) == shown, "%s: %s shown as %s", p->id, mb_word(o[i]), mb_word(shown));
+	}
 }
 
 /* ---- a unit without the MENU key its profile prints ------------------------- */
@@ -244,7 +247,8 @@ static void no_key(const device_profile *p)
 		ck(!strcmp(s, mb_word(o[i])), "%s, no MENU key: %s kept as its word ('%s')", p->id, mb_word(o[i]), s);
 		mb_no_key(false);
 		ck(mb_parse(p, s) == o[i], "%s: and %s reads back without the fact", p->id, s);
-		ck(mb_shown(p, o[i]) == MB_OWN, "%s: its key there after all: %s shown as the key", p->id, s);
+		ck(mb_shown(p, o[i]) == (o[i] == MB_SELECT ? MB_OWN : o[i]),
+		   "%s: recovering its own key keeps a chosen stick visible: %s", p->id, s);
 		mb_no_key(true);
 	}
 	ck(mb_parse(p, "menu") == mb_default(p) && mb_parse(p, "") == mb_default(p),
@@ -623,6 +627,9 @@ static void glyph(const device_profile *p)
 	   "%s: MENU Button SELECT held: MENU drawn as SELECT", p->id);
 	if (count_of(p, IN_R3)) {
 		ds_keys_menu_as(IN_R3);
+		if (count_of(p, IN_MENU))
+			ck(!strcmp(ds_key_of(DS_MENU_KEY).text, dev_menu_word(p)),
+			   "%s: the physical key is still a distinct Hotkeys choice", p->id);
 		k = ds_key_of("MENU");
 		ck(k.shape == DS_KEY_STICK && !strcmp(k.text, "R3"), "%s: MENU Button R3: MENU drawn as R3's stick", p->id);
 	}

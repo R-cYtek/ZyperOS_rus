@@ -93,8 +93,7 @@ const char *mk_menu_word(void) { return mb_menu_word(plat_profile(), mb_shown(pl
 
 bool mk_menu_held(void) { return mb_held(mb_shown(plat_profile(), g_mb)); }
 
-/* The glyph MENU is drawn as, the drawing's key and the words that name it,
- * which show the handheld's own key where it has one (mb_shown) */
+/* The glyph, handheld drawing and instructions all use the same key. */
 static void menu_button_show(void)
 {
 	const in_button shown = mb_stand_in(mb_shown(plat_profile(), g_mb));
@@ -166,7 +165,7 @@ unsigned mk_own_menus(void) { return g_own_menus; }
 
 /* The handheld's own MENU key went down: a unit said to have none has one.
  * The button chosen without it stays the MENU Button, as one picked in
- * Hotkeys beside the key; only what shows MENU goes back to the key. Inside
+ * Hotkeys beside the key. A selected stick stays visible. Inside
  * the poll that read it, so the buttons are left as they are (the stand-in
  * is the same one). */
 static void own_menu(void)

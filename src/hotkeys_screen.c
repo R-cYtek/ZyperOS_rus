@@ -12,6 +12,7 @@
 #include "controls.h"
 #include "design.h"
 #include "device/profile.h"
+#include "ds/button.h"
 #include "gamedel_screen.h"
 #include "hkstore.h"
 #include "home.h"
@@ -606,7 +607,7 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 			for (k = 0; k < no; k++) {
 				if (mb_held(o[k])) snprintf(p->mb_txt[k], sizeof p->mb_txt[k], "%s", T(S_HOTKEYS_MENU_BUTTON_HOLD));
 				else snprintf(p->mb_txt[k], sizeof p->mb_txt[k], "%s%s", MENU_KEYS_MARK,
-				              in_info_of(mb_button(o[k]))->name);
+				              o[k] == MB_OWN ? DS_MENU_KEY : in_info_of(mb_button(o[k]))->name);
 				p->mb_lab[k] = p->mb_txt[k];
 				if (o[k] == c) on = k;
 			}

@@ -984,6 +984,7 @@ static void shot_draw_ctltab(app *a, menu_tabs *tabs)
 		return;
 	}
 	st.tabs = tabs;
+	st.quick_menu = true;
 	st.side = ctlscr_side;
 	st.side_w = CTLSCR_SIDE_W;
 	st.vcolors = vcol;
@@ -1225,6 +1226,7 @@ static void shot_draw_gamemenu(app *a)
 		st.fixed_w = gm_width(a);
 		st.follow_tint = true;
 		st.tabs = &tabs;
+		st.quick_menu = true;
 		an = achtab_rows(a, &f, gm_at_source(), &ab, arows, MENU_RUN_ROWS, st.fixed_w, &st);
 		asel = shot_gamemenu_sel < an ? shot_gamemenu_sel : an - 1;
 		/* Where the runner puts the cursor (menu_run_body): off a dead row
@@ -1294,9 +1296,9 @@ static void shot_draw_gamemenu(app *a)
 		if (bg) SDL_DestroyTexture(bg);
 		return;
 	}
-	menu_draw(a, gm_tab_name(tabs.at), rows, n,
-	          shot_gamemenu_sel < n ? shot_gamemenu_sel : n - 1,
-	          gm_width(a), a->tint);
+	menu_draw_styled(a, &(menu_style){ .tabs = &tabs, .quick_menu = true, .side = g_menu_side,
+	                                  .fixed_w = gm_width(a), .follow_tint = true },
+	                 gm_tab_name(tabs.at), rows, n, shot_gamemenu_sel < n ? shot_gamemenu_sel : n - 1);
 	g_menu_side = NULL;
 	g_menu_tabs = NULL;
 	if (bg) SDL_DestroyTexture(bg);

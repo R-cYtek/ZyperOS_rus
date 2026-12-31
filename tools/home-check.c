@@ -221,6 +221,26 @@ int main(void)
         for(int j=0;j<HOME_STILLS;j++) if(h.still[j].tex) resident++;
         assert(resident==n);
     }
+    /* A menu owns the key legend. No clipped Home shortcuts can show
+     * below it. Once uncovered, the keys must come back on every layout. */
+    home preview={0};
+    home_reset(&preview,0,5,0);
+    home_prepare(&preview,r,"design/systems",items,5,0,0);
+    for(int layout=0;layout<HOME_LAYOUTS;layout++) {
+        for(int covered=1;covered>=0;covered--) {
+            preview.covered=covered;
+            SDL_SetRenderDrawColor(r,71,81,91,255);
+            SDL_RenderClear(r);
+            home_draw(&preview,r,(home_layout)layout,items,5,0,"1 game","Open games",0,false);
+            SDL_RenderPresent(r);
+            const Uint32 *row=(const Uint32*)((const Uint8*)surface->pixels+720*surface->pitch);
+            const Uint32 bg=SDL_MapRGBA(surface->format,71,81,91,255);
+            int ink=0;
+            for(int x=64;x<260;x++) ink+=row[x]!=bg;
+            assert(covered ? ink==0 : ink>0);
+        }
+    }
+    home_free(&preview);
     /* The selected atlas honors every source delay, including its loop seam. */
     home_reset(&h,0,5,0);
     const sa_asset *gb=&SA_ASSETS[h.atlas.asset];

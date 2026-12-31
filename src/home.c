@@ -1847,7 +1847,7 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
     /* The foot, as Spotlight's: MENU and START at the left, the place in
      * the middle, SELECT at the right,
      * on the one foot (DS_FOOT_Y, the shelf grid's) */
-    {
+    if (!h->covered) {
         char index[32];
         int end = home_foot_keys(r, HOME_GRID, HG_MARGIN);
         TTF_Font *chrome = page_font(PAGE_CHROME);
@@ -1936,25 +1936,28 @@ uint32_t home_draw(home *h,SDL_Renderer *r,home_layout layout,
             ui_cap_y(page_font(PAGE_META),title_y+HOME_LINE),gallery?0:-1,ui_fade(UI_TEXT_DIM,came));
     /* Bar's bar where the underline always was: a pill, on whole pixels */
     if(marks.bar) ds_focus_bar(r,(SDL_FRect){HOME_MID_X-64,(float)under_y-8,128,0},255);
-    char index[32]; snprintf(index,sizeof index,"%d / %d",cursor+1,count);
-    int keys_end=home_foot_keys(r,layout,HOME_MARGIN);
-    /* The gallery's right end is A's */
-    if(!gallery) home_foot_select(r,HOME_MARGIN);
-    /* The gallery's A hint starts at 768 and keeps there while it ends by 1000;
-     * a longer label (the pseudo-locale's) slides left to end there instead of
-     * running off the screen */
-    const char *open=open_label?open_label:T(S_HOME_OPEN_GAMES);
-    int open_x=gallery?HOME_GALLERY_A_X:HOME_MARGIN+HOME_TEXT_IN;
-    if(gallery) {
-        int total=ui_button_width("A",40)+12+ui_text_width(page_font(PAGE_ACTION),open);
-        if(open_x+total>ZYPEROS_SCREEN_W-DS_INSET) open_x=ZYPEROS_SCREEN_W-DS_INSET-total;
+    /* A menu supplies its own keys. The shelf's would peek out below it. */
+    if(!h->covered) {
+        char index[32]; snprintf(index,sizeof index,"%d / %d",cursor+1,count);
+        int keys_end=home_foot_keys(r,layout,HOME_MARGIN);
+        /* The gallery's right end is A's */
+        if(!gallery) home_foot_select(r,HOME_MARGIN);
+        /* The gallery's A hint starts at 768 and keeps there while it ends by 1000;
+         * a longer label (the pseudo-locale's) slides left to end there instead of
+         * running off the screen */
+        const char *open=open_label?open_label:T(S_HOME_OPEN_GAMES);
+        int open_x=gallery?HOME_GALLERY_A_X:HOME_MARGIN+HOME_TEXT_IN;
+        if(gallery) {
+            int total=ui_button_width("A",40)+12+ui_text_width(page_font(PAGE_ACTION),open);
+            if(open_x+total>ZYPEROS_SCREEN_W-DS_INSET) open_x=ZYPEROS_SCREEN_W-DS_INSET-total;
+        }
+        /* On the hints' line, clear of the gallery's A or SELECT at its right */
+        int index_x=home_foot_mid(keys_end,gallery?open_x:home_foot_select_x(HOME_MARGIN),
+                                  ui_text_width(page_font(PAGE_CHROME),index));
+        if(index_x>=0) ui_text(r,page_font(PAGE_CHROME),index,index_x,
+                               ui_cap_y(page_font(PAGE_CHROME),canvas_foot_y()),0,UI_TEXT_DIM);
+        page_hint(r,"A",open,open_x,gallery?canvas_foot_y():HOME_STILL_MID_Y+HOME_A_DOWN,true,false);
     }
-    /* On the hints' line, clear of the gallery's A or SELECT at its right */
-    int index_x=home_foot_mid(keys_end,gallery?open_x:home_foot_select_x(HOME_MARGIN),
-                              ui_text_width(page_font(PAGE_CHROME),index));
-    if(index_x>=0) ui_text(r,page_font(PAGE_CHROME),index,index_x,
-                           ui_cap_y(page_font(PAGE_CHROME),canvas_foot_y()),0,UI_TEXT_DIM);
-    page_hint(r,"A",open,open_x,gallery?canvas_foot_y():HOME_STILL_MID_Y+HOME_A_DOWN,true,false);
     if(animate && row_moving(&h->motion,now)) wait=0;
     if(!animate) wait=UINT32_MAX;
     restore_state(r,saved);
