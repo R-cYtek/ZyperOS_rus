@@ -56,6 +56,7 @@ typedef struct {
 	const char *who[P2PANEL_STATUS], *state[P2PANEL_STATUS];
 	int         nwho;
 	const char *legend;     /* the key legend (src/keyhints.h) */
+	const char *local;      /* second line for a ready local name */
 } p2panel;
 
 /* Where the panel is, at rest, in the launcher's 1024x768 */

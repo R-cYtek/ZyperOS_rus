@@ -126,6 +126,8 @@ static void f_hotspot_stop(void)   { say("hotspot_stop"); }
 static void f_cable_up(void)       { say("cable_up"); }
 static void f_cable_down(void)     { say("cable_down"); }
 static bool f_cable_ready(void)    { g_ready_asks++; return g_cable_ready; }
+static const char *cable_name = "zyperos.local", *cable_ip = "10.42.0.1";
+static const char *f_cable_name(const char *ip) { return !strcmp(ip, cable_ip) ? cable_name : NULL; }
 static bool f_mdns_start(void)     { say("mdns_start"); return g_mdns_ok; }
 static void f_mdns_poll(unsigned now) { (void)now; }
 static void f_mdns_stop(void)      { say("mdns_stop"); }
@@ -210,7 +212,7 @@ static const p2_ops FAKE = {
 	f_net_addr, f_net_mdns_start, f_pin, f_pin_wrong, f_pin_wrong_clear,
 	f_net_turning,
 	f_usb_pad,
-	"/card/ZyperOS/p2d", "/card/ZyperOS/res/web", "10.42.0.1",
+	"/card/ZyperOS/p2d", "/card/ZyperOS/res/web", "10.42.0.1", f_cable_name,
 };
 
 /* A fresh start for each case: everything off, the fakes as they begin */
@@ -773,6 +775,15 @@ static void start_order_cable(void)
 		fresh();
 		CHECK(p2_start("fceumm", P2_CABLE));
 		CHECK(log_is(0, brick));
+		CHECK(!strcmp(p2_join_url(), "http://10.55.0.2/play/"));
+		cable_ip = "10.55.0.2";
+		cable_name = "zyperos-2.local";
+		CHECK(!strcmp(p2_join_url(), "http://zyperos-2.local/play/") && !*p2_join_code());
+		cable_name = NULL;
+		CHECK(!strcmp(p2_join_url(), "http://10.55.0.2/play/"));
+		cable_name = "zyperos.local";
+		CHECK(!strcmp(p2_join_url(), "http://zyperos.local/play/"));
+		cable_ip = "10.42.0.1";
 		/* and no address at all is no p2d: a failed start, nothing bound */
 		ops.cable_addr = NULL;
 		fresh();
@@ -786,11 +797,13 @@ static void start_order_cable(void)
 	fresh();
 	g_mdns_ok = false;
 	CHECK(p2_start("fceumm", P2_CABLE));
+	CHECK(!strcmp(p2_join_url(), "http://10.42.0.1/play/") && !*p2_join_code());
 	ticks(500);
 	CHECK(g_nlog == 6);
 	g_mdns_ok = true;
 	ticks(600);
 	CHECK(g_nlog == 7 && !strcmp(g_log[6], "mdns_start"));
+	CHECK(!strcmp(p2_join_url(), "http://zyperos.local/play/") && !*p2_join_code());
 	ticks(2000);
 	CHECK(g_nlog == 7);
 }
@@ -814,7 +827,7 @@ static void cable_waits_for_its_address(void)
 	CHECK(p2_start("fceumm", P2_CABLE));
 	CHECK(log_is(0, want));
 	CHECK(p2_state_now() == P2_WAITING && p2_link_on() == P2_CABLE && !p2_starting());
-	CHECK(!strcmp(p2_join_url(), "http://zyperos.local/play/"));
+	CHECK(!strcmp(p2_join_url(), "http://10.42.0.1/play/"));
 	/* Not there for half a second: no p2d, and the cable looked at in
 	 * every tick, so the link's work goes on during the game too */
 	asks = g_ready_asks;
@@ -825,6 +838,7 @@ static void cable_waits_for_its_address(void)
 	g_cable_ready = true;
 	ticks(100);
 	CHECK(log_is(5, then) && p2_state_now() == P2_WAITING);
+	CHECK(!strcmp(p2_join_url(), "http://zyperos.local/play/"));
 	asks = g_ready_asks;
 	ticks(1000);
 	CHECK(g_nlog == 6 && g_ready_asks == asks);

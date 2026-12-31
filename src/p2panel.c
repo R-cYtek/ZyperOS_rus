@@ -229,7 +229,11 @@ static codepage code_page(const p2panel *p)
 	c.part[c.n++] = (codepage_part){ CODEPAGE_NAME, p->ssid_what ? p->ssid_what : T(S_HOTPANEL_NETWORK), p->ssid ? p->ssid : "", NULL };
 	c.part[c.n++] = (codepage_part){ p->pass_big ? CODEPAGE_CELLS : CODEPAGE_NAME, p->pass_what ? p->pass_what : T(S_PANEL_PASSWORD),
 	                                 p->pass ? p->pass : "", NULL };
-	if (p->addr && *p->addr) c.part[c.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, p->addr, NULL };
+	if (p->addr && *p->addr) {
+		if (p->local && *p->local)
+			c.part[c.n++] = (codepage_part){ CODEPAGE_LINK, p->addr, p->local, NULL };
+		else c.part[c.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, p->addr, NULL };
+	}
 	for (i = 0; i < p->nwho && c.n < CODEPAGE_PARTS; i++)
 		c.part[c.n++] = (codepage_part){ CODEPAGE_ROW, p->who[i] ? p->who[i] : "", p->state[i] ? p->state[i] : "", NULL };
 	return c;

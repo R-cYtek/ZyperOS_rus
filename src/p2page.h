@@ -48,6 +48,7 @@ typedef struct {
 	 * is plugged in now (`usb_in`) */
 	bool        usb_can, usb, usb_in;
 	int         cur;
+	const char *local;     /* the ready name and the same path, over Wi-Fi */
 } p2_view;
 
 /* The choices the page has, in the order of its top, into `list`: Off, Same

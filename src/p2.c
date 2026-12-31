@@ -719,7 +719,15 @@ const char *p2_join_url(void)
 
 	switch (p2_link_on()) {
 	case P2_HOTSPOT: return "http://" P2_HOTSPOT_ADDR "/play/";
-	case P2_CABLE:   return "http://zyperos.local/play/";
+	case P2_CABLE: {
+		const char *ip = g_ops->cable_addr;
+		const char *name;
+
+		if (!ip || !*ip) return "";
+		name = g.mdns && !g.cable_wait && g_ops->cable_name ? g_ops->cable_name(ip) : NULL;
+		snprintf(url, sizeof url, "http://%s/play/", name && *name ? name : ip);
+		return url;
+	}
 	case P2_NETWORK:
 		if (g.joining || !g.addr[0]) return "";
 		snprintf(url, sizeof url, "http://%s/play/", g.addr);

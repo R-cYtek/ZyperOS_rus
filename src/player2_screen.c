@@ -8,6 +8,7 @@
 #include "ingame_screen.h"
 #include "keyhints.h"
 #include "look.h"
+#include "localaddress.h"
 #include "mdns.h"
 #include "notice.h"
 #include "noticeq.h"
@@ -148,6 +149,7 @@ void p2_panel(app *a, const char *heading, const menu_row *rows, int n, int sel,
 	p.pass_what = rows[P2R_PASS].label;
 	p.pass_big = rows[P2R_PASS].live;
 	p.addr = rows[P2R_ADDR].label;
+	p.local = rows[P2R_ADDR].value;
 	p.how = rows[P2R_HOW].label;
 	p.chosen = -1;
 	for (i = 0; i < P2PANEL_CHOICES; i++) {
@@ -269,12 +271,12 @@ static p2_link p2_other(p2_link can)
 	return P2_NO_LINK;
 }
 
-/* The page as it is now, the address shown without its http:// and slash,
+/* The page as it is now, the address shown without its http://,
  * the cursor on `cur` */
 static void p2_view_now(p2_view *v, const system_cfg *q, p2_link can, bool starting, bool closing,
                         int cur)
 {
-	static char url[64];
+	static char url[64], local[80];
 	const p2_system *sys = p2_system_of(q->core);
 	const char *u = p2_join_url();
 	size_t un;
@@ -307,7 +309,9 @@ static void p2_view_now(p2_view *v, const system_cfg *q, p2_link can, bool start
 	if (!strncmp(u, "http://", 7)) u += 7;
 	snprintf(url, sizeof url, "%s", u);
 	un = strlen(url);
-	if (un && url[un - 1] == '/') url[un - 1] = '\0';
+	if (v->link == P2_CABLE && un && url[un - 1] == '/') url[un - 1] = '\0';
+	if ((v->link == P2_NETWORK || v->link == P2_HOTSPOT) && local_address(local, sizeof local, url))
+		v->local = local;
 	v->url = url;
 }
 
@@ -600,13 +604,28 @@ static bool p2op_theme(void)
 }
 
 static webway g_p2_via;         /* the hotspot or the cable while Player 2 is on it (webway.h) */
+static unsigned g_p2_name;
 
 static bool p2op_hotspot_start(void)
 {
 	return !screenshare_uses_network() && webway_open(&g_p2_via, HOT_PLAYER, WEBWAY_HOTSPOT);
 }
-static int  p2op_hotspot_poll(void)  { webway_poll(&g_p2_via); return (int)g_p2_via.hs; }
-static void p2op_hotspot_stop(void)  { webway_close(&g_p2_via); }
+static int p2op_hotspot_poll(void)
+{
+	const bool was = g_p2_via.came_up;
+
+	webway_poll(&g_p2_via);
+	if (!was && g_p2_via.came_up) g_p2_name = mdns_take_idle(P2_HOTSPOT_ADDR);
+	if (g_p2_name) mdns_poll(plat_now_ms());
+	return (int)g_p2_via.hs;
+}
+
+static void p2op_hotspot_stop(void)
+{
+	mdns_drop_idle(g_p2_name);
+	g_p2_name = 0;
+	webway_close(&g_p2_via);
+}
 static void p2op_cable_up(void)      { webway_open(&g_p2_via, HOT_PLAYER, WEBWAY_CABLE); }
 static void p2op_cable_down(void)    { webway_close(&g_p2_via); }
 
@@ -627,6 +646,7 @@ static bool p2op_cable_ready(void)
 	return sshlink_if_addr("usb0", ip, sizeof ip) && !strcmp(ip, plat_cable_addr());
 }
 
+static const char *p2op_cable_name(const char *addr) { return mdns_ready_name_on("usb0", addr); }
 static bool p2op_mdns_start(void)    { return mdns_start("usb0", plat_cable_addr(), false); }
 static void p2op_mdns_poll(unsigned now) { mdns_poll(now); }
 
@@ -749,7 +769,7 @@ static p2_ops g_p2_ops = {
 	p2op_net_addr, p2op_net_mdns_start, p2op_pin, p2op_pin_wrong, p2op_pin_wrong_clear,
 	p2op_net_turning,
 	plat_usb_pad,
-	NULL, NULL, NULL,
+	NULL, NULL, NULL, p2op_cable_name,
 };
 
 /* Once, as the launcher starts: p2d beside it on the card, the page in its

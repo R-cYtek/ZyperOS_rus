@@ -88,6 +88,11 @@ bool mdns_start(const char *ifname, const char *addr, bool probe);
  * name, so a computer forgets it at once. */
 void mdns_stop(void);
 
+/* A short-lived page may start an idle responder. Its claim expires
+ * when another caller takes over, even on the same address. */
+unsigned mdns_take_idle(const char *addr);
+void mdns_drop_idle(unsigned claim);
+
 /* Bounded: the packets that came (a few at most), the answers, and the
  * probes and announcements due. Call it from the screen's loop. */
 void mdns_poll(unsigned now_ms);
@@ -105,6 +110,8 @@ const char *mdns_name(void);
 /* The same where it answers with `addr`, else NULL: it is on one link at a
  * time, and Share Screen's address is Wi-Fi's */
 const char *mdns_name_at(const char *addr);
+/* Only an announced name on this interface and address. */
+const char *mdns_ready_name_on(const char *ifname, const char *addr);
 
 /* An answer somebody else sent, as it came to the name's socket: its bytes,
  * whom it is from and its TTL (-1 unknown). The kernel gives a packet sent to
