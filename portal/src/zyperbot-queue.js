@@ -146,6 +146,7 @@ export async function reportsNow(env) {
 }
 // What it says of one, in a line; the same words as on its page's buttons
 export const reportSays = v => tr("{name}: {step}.", { name: NAME, step: v.verdict === "real" ? tr("Count its bones") : v.verdict === "not_real" ? tr("Not a real test") : v.verdict ? tr("Needs your call") : tr("Could not review it") });
-// The reports it counted itself since a time, while that stands: beside its steps on posts
+// The reports it counted itself since a time, while that stands and there is something to
+// take back (their logs did not prove them since): beside its steps on posts
 export const didReports = async (db, from) => (await db.prepare(`SELECT v.report_id AS report, r.version, pe.name, v.why, v.acted_at FROM report_reviews v JOIN reports r ON r.id = v.report_id JOIN people pe ON pe.id = r.person_id
-    WHERE v.created_at > ? AND v.acted_at IS NOT NULL AND v.undone_at IS NULL AND r.checked = 1 ORDER BY v.acted_at DESC LIMIT ?`).bind(from, DID_MAX).all()).results;
+    WHERE v.created_at > ? AND v.acted_at IS NOT NULL AND v.undone_at IS NULL AND r.checked = 1 AND r.logs_ok = 0 ORDER BY v.acted_at DESC LIMIT ?`).bind(from, DID_MAX).all()).results;

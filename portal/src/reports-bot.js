@@ -10,8 +10,9 @@
 // that cannot be read is a row for the coordinator (src/for-you.js), with
 // ZyperBot's line. Each report is read once, also when its count was undone.
 //
-// The row of a review is written before the call goes out, and the answer before it is
-// carried out: a tick that is cut short loses no report, and no answer is paid for twice.
+// Its count gives bones, and proves nothing for a rank (LOGS_PROVED in src/bones.js). The
+// row of a review is written before the call goes out, and the answer before it is carried
+// out: a tick that is cut short loses no report, and no answer is paid for twice.
 //
 // What it reads: the answers with the tester's notes, the tests' own words, and
 // a few facts the Board has. Never the logs, a picture, or who the tester is.
@@ -19,6 +20,7 @@
 // gives the bones of that report and nothing else, within the tester's day.
 import Anthropic from "@anthropic-ai/sdk";
 import { now, getSetting } from "./db.js";
+import { LOGS_PROVED } from "./bones.js";
 import { MODEL, LINKISH, LEVELS, effortOf, barOf, costOf, newClient, refused, stopped, botPerson } from "./zyperbot.js";
 import { isOn, conf, roomForReport, WAITS } from "./zyperbot-queue.js";
 import { testsOf, fits, settleReport } from "./runs.js";
@@ -75,8 +77,8 @@ export async function reportInput(env, id) {
   const db = env.DB, r = await db.prepare("SELECT id, version, handheld, board, logs_key, person_id, created_at, sent_at FROM reports WHERE id = ?").bind(id).first();
   const [tests, answers, others] = await Promise.all([testsOf(db, r.version),
     db.prepare("SELECT a.answer, a.note, t.n, t.title, t.body FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ? ORDER BY t.n").bind(id).all(),
-    db.prepare(`SELECT COALESCE(SUM((logs_ok = 1 AND checked != 2) OR (checked = 1 AND COALESCE(checked_by, 0) != ?1)), 0) AS proved, COALESCE(SUM(checked = 2), 0) AS down
-      FROM reports WHERE person_id = ?2 AND id != ?3 AND sent_at IS NOT NULL`).bind(Number(await getSetting(db, "zyperbot_person")) || -1, r.person_id, id).first()]);
+    db.prepare(`SELECT COALESCE(SUM(${LOGS_PROVED}), 0) AS proved, COALESCE(SUM(checked = 2), 0) AS down
+      FROM reports WHERE person_id = ? AND id != ? AND sent_at IS NOT NULL`).bind(r.person_id, id).first()]);
   return {
     report: { version: r.version, handheld: r.handheld, board: r.board || null, logs: r.logs_key ? "attached, but they do not name this version" : "none",
       minutes_from_first_answer_to_sending: Math.max(0, Math.round((r.sent_at - r.created_at) / 60000)), tests_in_the_list: tests.filter(t => fits(t, r.handheld, r.board)).length },

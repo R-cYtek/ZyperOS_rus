@@ -252,7 +252,13 @@ no proved report, is never counted, whatever the answer says: the code holds tha
   in its own name, and its bones count at once, as from a maintainer's **Count its bones**.
   They are not held for the Undo window, as a post's are: they would miss the season's end.
   The open Triage station lists it for 7 days with an **Undo**, which puts the bones, the
-  rank and the report back as they were. Zyper's words in Discord about a new rank stay.
+  rank and the report back as they were.
+- **It proves nothing for a rank.** A rank that asks for a test report with logs
+  (Tracker and up) waits for logs that name the version, a fixed bug, or a person: a
+  maintainer who agrees with ZyperBot presses **Undo**, then **Count its bones**. When its
+  bones raise somebody who had such a proof before, the rank and its Discord role come at
+  once, and the line in #general after the 7 days (`shouts.not_before`). An Undo before a
+  line went out takes the line away too, also after a person's count.
 - **Anything else** is a row for the coordinator, with ZyperBot's line. ZyperBot turns no
   report down itself. It does not read a report again after an Undo, a person's or its own.
 

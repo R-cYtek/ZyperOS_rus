@@ -11,6 +11,8 @@ import { reviewReports, request as ask, readVerdict, reportInput, SYSTEM } from 
 import { MODEL, NAME, SYSTEM as POSTS } from "../src/zyperbot.js";
 import { used, reportsNow } from "../src/zyperbot-queue.js";
 import { controlRoomData } from "../src/control-room.js";
+import { checkRank } from "../src/bones.js";
+import { deliverShouts, queueShout } from "../src/discord.js";
 import { toolToken, session, tool } from "./oauth-helpers.js";
 import worker from "../src/index.js";
 
@@ -263,6 +265,78 @@ describe("when ZyperBot reads it, and what waits meanwhile", () => {
     await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 31, 10, 30) }, { ...on, ZYPERBOT_WAIT_MAX: "360" }, ctx);
     expect(said).toHaveLength(1);
     expect((await one("SELECT checked FROM reports WHERE id = ?", r.id)).checked).toBe(1);
+  });
+});
+
+describe("a rank, and its line in #general", () => {
+  const E = { ...on, DISCORD_GUILD_ID: "G", DISCORD_GENERAL_ID: "GEN", DISCORD_TOKEN: "b" }, DAY = 24 * HOUR;
+  const rank = async p => (await one("SELECT rank_role FROM people WHERE id = ?", p)).rank_role, NEW = "**joshua** is a **Tracker** now!";
+  let posts;
+  // Who has n bones of accepted ideas: no fixed bug, and no test report before this one
+  const helped = async (n, answers) => { const r = await sent("joshua", { answers }); await run("INSERT INTO bones (person_id, amount, kind, ref, status, created_at) VALUES (?, ?, 'idea_ok', 'req:900', 'ok', 1)", r.p, n); await checkRank(E, null, r.p); return r; };
+  const later = async f => { const l = [], x = await f({ waitUntil: p => l.push(p) }); await Promise.all(l); return x; };
+  const press = (r, what) => call(`${r.at}/${what}`, { method: "POST", cookie: m, envOver: { DISCORD_GUILD_ID: "G", DISCORD_GENERAL_ID: "GEN", DISCORD_TOKEN: "b" } });
+  beforeEach(() => { posts = []; vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
+    if (String(url).includes("/channels/GEN/messages") && init.method === "POST") posts.push(JSON.parse(init.body).content);
+    return String(url).endsWith("/roles") && (init.method || "GET") === "GET" ? Response.json([]) : Response.json({ id: "x", roles: [] }); }); });
+  const NOTE = [["ok"], ["bad", "It starts the game from the title screen again."]];
+
+  it("ZyperBot's own count gives the bones at once, and no rank that asks for a proof: that waits for a person", async () => {
+    const r = await helped(600, NOTE);
+    await later(x => reviewReports(E, x, { client: api(reply({})) }));
+    expect(await bones(r.p)).toEqual(OK);
+    expect(await rank(r.p)).toBe("Fetcher");
+    await checkRank(E, null, r.p); await deliverShouts(E);
+    expect([await rank(r.p), posts, await all("SELECT id FROM shouts")]).toEqual(["Fetcher", [], []]);
+    // The pack's page and the ranking say the same
+    expect(await (await call(`/board/u/${r.p}`)).text()).toContain("Next: <b>Tracker</b> at 600 bones");
+    expect((await press(r, "undo")).status).toBe(303);
+    expect((await press(r, "count")).status).toBe(303);
+    expect(await rank(r.p)).toBe("Tracker");
+    await deliverShouts(E);
+    expect(posts).toEqual([NEW]);
+  });
+  it("logs that prove it later give the rank too", async () => {
+    const r = await helped(600, NOTE);
+    await later(x => reviewReports(E, x, { client: api(reply({})) }));
+    const gz = await new Response(new Blob([`Version: ${V}\nHandheld: R36S`]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+    await env.MEDIA.put("tk/abcdefghjk", gz);
+    await run("INSERT INTO tickets (id, key, size, ip_hash, created_at) VALUES ('abcdefghjk', 'tk/abcdefghjk', ?, 'x', ?)", gz.byteLength, Date.now());
+    await call(`/board/t?h=r36s&v=${V}&b=plus-v20&t=abcdefghjk`, { cookie: r.c });
+    expect(await one("SELECT logs_ok, checked FROM reports WHERE id = ?", r.id)).toEqual({ logs_ok: 1, checked: 1 });
+    expect(await rank(r.p)).toBe("Tracker");
+    // Its logs carry it now: nothing is left to take back, so it is in no list with an Undo
+    expect((await controlRoomData(E, { id: mid, name: "tarik", github: "tarikbc" })).triage.did).toEqual([]);
+  });
+  it("with a proof from before, the rank comes at once and its line waits for the 7 days of the Undo", async () => {
+    const r = await helped(598, NOTE);
+    await run("INSERT INTO reports (version, person_id, handheld, created_at, sent_at, logs_ok) VALUES (?, ?, 'GKD Pixel 2', 1, 2, 1)", V, r.p);
+    await later(x => reviewReports(E, x, { client: api(reply({})) }));
+    await deliverShouts(E);
+    expect([await rank(r.p), posts]).toEqual(["Tracker", []]);
+    expect((await press(r, "undo")).status).toBe(303);
+    expect([await rank(r.p), await all("SELECT id FROM shouts")]).toEqual(["Fetcher", []]);
+    // Counted by a person, it is said at the next look; and ZyperBot's own, once the 7 days are over
+    await run("UPDATE reports SET checked_at = NULL WHERE id = ?", r.id); await run("DELETE FROM report_reviews");
+    await later(x => reviewReports(E, x, { client: api(reply({})) }));
+    const t = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(t + 7 * DAY - HOUR); await deliverShouts(E);
+    expect(posts).toEqual([]);
+    vi.spyOn(Date, "now").mockReturnValue(t + 7 * DAY + HOUR); await deliverShouts(E); await deliverShouts(E);
+    expect(posts).toEqual([NEW]);
+  });
+  it("a line that was not said yet goes with the rank it was about, and comes again with a right count", async () => {
+    const r = await helped(600, NOTE);
+    // Another line of theirs went out today, so this one waits
+    await queueShout(E, null, r.p, "toy", "tag", "got it"); await run("UPDATE shouts SET sent_at = ?", Date.now());
+    await press(r, "count");
+    expect([await rank(r.p), await all("SELECT ref FROM shouts WHERE sent_at IS NULL")]).toEqual(["Tracker", [{ ref: `${r.p}:Tracker` }]]);
+    await press(r, "undo");
+    expect([await rank(r.p), await all("SELECT ref FROM shouts WHERE sent_at IS NULL")]).toEqual(["Fetcher", []]);
+    await run("UPDATE shouts SET sent_at = 1"); await deliverShouts(E);
+    expect(posts).toEqual([]);
+    await press(r, "count"); await deliverShouts(E);
+    expect(posts).toEqual([NEW]);
   });
 });
 

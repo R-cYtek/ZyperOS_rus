@@ -17,7 +17,7 @@ import { linkPerson } from "./media.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
 import { context } from "./ctx.js";
-import { reportSays } from "./zyperbot-queue.js";
+import { reportSays, DID_DAYS } from "./zyperbot-queue.js";
 import { dayTag } from "./when.js";
 import { unlimited } from "./limits.js";
 
@@ -135,6 +135,8 @@ async function claimForReport(env, ctx, ticket, rep) {
   await env.DB.prepare("UPDATE reports SET logs_key = ?, logs_size = ?, logs_at = ?, logs_ok = ? WHERE id = ?").bind(key, row.size, now(), ok, rep.id).run();
   // Logs of this rc after the report was sent: its held bones count now
   if (rep.sent_at && ok) await release(env, ctx, "answer", `report:${rep.id}:%`);
+  // Counted before them by ZyperBot, which is no proof for a rank; its logs are (src/bones.js)
+  if (rep.checked === 1 && ok) await checkRank(env, ctx, rep.person_id);
   return true;
 }
 
@@ -419,6 +421,7 @@ export const bonesOf = r => r.checked === 2 ? "not a real test" : r.checked === 
 // (ok) or is not a real test. Kept with who, with which tool, and when. Nobody answers on
 // their own. The report, its bones and that ZyperBot did it are one transaction: cut short,
 // none of it is there. False: it waits for no check now.
+// A rank that ZyperBot's count gives has no line in #general while its Undo is offered
 export async function settleReport(env, ctx, by, id, ok, { bot = false } = {}) {
   const db = env.DB, t = now(), ref = `report:${id}:%`;
   const mine = " AND EXISTS (SELECT 1 FROM reports WHERE id = ? AND checked = ? AND checked_by = ? AND checked_at = ?)", its = [id, ok ? 1 : 2, by.id, t];
@@ -429,7 +432,7 @@ export async function settleReport(env, ctx, by, id, ok, { bot = false } = {}) {
     ...(bot ? [db.prepare(`UPDATE report_reviews SET acted_at = ? WHERE report_id = ?${mine}`).bind(t, id, ...its)] : []),
   ]);
   if (!r.results.length) return false;
-  await checkRank(env, ctx, r.results[0].person_id);
+  await checkRank(env, ctx, r.results[0].person_id, bot ? DID_DAYS * 86400000 : 0);
   return true;
 }
 // That answer taken back: the report waits again, and its bones are as they were when it

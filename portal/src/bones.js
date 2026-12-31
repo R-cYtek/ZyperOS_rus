@@ -46,8 +46,11 @@ const CAP = { answer: 120, verify: 25, bug_ok: 50, idea_ok: 50, merged_second: 2
 export const KIND_OF = { bug_ok: "bug", bug_fixed: "bug", idea_ok: "idea", idea_shipped: "idea", answer: "test", verify: "test", pr_merged: "code", pr_released: "code" };
 
 const OK = "status = 'ok'";
-// A test report that proves its logs, by the archive or by a maintainer's look
-export const LOGS_PROVED = "sent_at IS NOT NULL AND ((logs_ok = 1 AND checked != 2) OR checked = 1)";
+// A test report that proves its logs, by the archive or by a person's look. ZyperBot's own
+// count (src/reports-bot.js) gives the report's bones and is no proof here: a rank that asks
+// for one, and its line in #general, wait for logs, a fixed bug or a person
+export const LOGS_PROVED = `sent_at IS NOT NULL AND ((logs_ok = 1 AND checked != 2) OR (checked = 1
+  AND checked_by IS NOT COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'zyperbot_person'), -1)))`;
 export async function totals(db, personId) {
   const r = await db.prepare(`SELECT COALESCE(SUM(CASE WHEN status = 'ok' THEN amount END), 0) AS all_,
       COALESCE(SUM(CASE WHEN status = 'ok' AND season IS NULL THEN amount END), 0) AS season,
@@ -69,15 +72,18 @@ export async function rankFor(db, personId) {
   return rankOf((await totals(db, personId)).all, await facts(db, personId));
 }
 
-// A new rank: the Discord role follows, and rank 4 and up is a shout-out
-export async function checkRank(env, ctx, personId) {
+// A new rank: the Discord role follows, and rank 4 and up is a shout-out, which says
+// nothing for hold ms. A rank that is lost takes back a shout-out that did not go yet
+export async function checkRank(env, ctx, personId, hold = 0) {
   const p = await env.DB.prepare("SELECT rank_role FROM people WHERE id = ?").bind(personId).first();
   const i = await rankFor(env.DB, personId), name = RANKS[i].name;
   if (!p || p.rank_role === name) return;
   const before = RANKS.findIndex(r => r.name === p.rank_role);
+  const lost = RANKS.slice(i + 1).map(r => `${personId}:${r.name}`);
+  if (i < before) await env.DB.prepare(`DELETE FROM shouts WHERE kind = 'rank' AND sent_at IS NULL AND ref IN (${lost.map(() => "?").join(", ")})`).bind(...lost).run();
   // Kept last: cut short before that, the next look sees the difference and does it again
   await syncRole(env, ctx, personId, name);
-  if (i >= 3 && i > before) await queueShout(env, ctx, personId, "rank", name, `is a **${name}** now!`);
+  if (i >= 3 && i > before) await queueShout(env, ctx, personId, "rank", name, `is a **${name}** now!`, hold);
   await env.DB.prepare("UPDATE people SET rank_role = ? WHERE id = ?").bind(name, personId).run();
 }
 

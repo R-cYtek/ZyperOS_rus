@@ -10,6 +10,9 @@ ALTER TABLE reports ADD COLUMN checked_at INTEGER;
 -- The ones that wait: the timer asks for them at each tick, so it reads these
 -- alone and not every report
 CREATE INDEX reports_waiting ON reports(sent_at) WHERE sent_at IS NOT NULL AND logs_ok = 0 AND checked = 0;
+-- A line for #general that may not go before a time: a new rank that ZyperBot's own
+-- count gave, while the Triage station still offers its Undo (src/bones.js)
+ALTER TABLE shouts ADD COLUMN not_before INTEGER;
 -- What ZyperBot said of a report: one a report, read once. verdict NULL: no
 -- answer yet (error says why, after the last try). The row is there before the
 -- call goes out, so a call that is cut short is counted, and no second tick asks too
