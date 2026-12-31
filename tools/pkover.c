@@ -34,6 +34,15 @@ static void grow(pk_rect *u, int x, int y, int w, int h)
 	u->h = y1 - u->y;
 }
 
+/* The same center for the window bounds and the scan lines inside it. */
+static int disc_center(const pk_scene *s)
+{
+	const pk_layer *sign = &s->layer[PK_LAYER_REC];
+	const int below = sign->y + sign->h + (sign->h + 3) / 6 + PK_DISC_R;
+
+	return sign->px && below > PK_DISC_IN ? below : PK_DISC_IN;
+}
+
 pk_rect pkover_union(const pk_scene *s)
 {
 	pk_rect u = { 0, 0, 0, 0 };
@@ -43,6 +52,8 @@ pk_rect pkover_union(const pk_scene *s)
 		if (s->layer[i].px) grow(&u, s->layer[i].x, s->layer[i].y, s->layer[i].w, s->layer[i].h);
 	if (s->disc) {
 		pk_rect d = pkover_disc_rect(s->lw);
+
+		d.y = disc_center(s) - PK_DISC_R;
 
 		grow(&u, d.x, d.y, d.w, d.h);
 	}
@@ -105,7 +116,7 @@ void pkover_render(const pk_scene *s, pk_rect u, pk_window win, bool turned, uin
 	/* The disc as Diatom draws it: horizontal spans, each sqrt(v) rounded,
 	 * the largest dx with (2dx - 1)^2 <= 4v, so the two match to the pixel */
 	if (s->disc) {
-		const int cx = s->lw - PK_DISC_IN, cy = PK_DISC_IN;
+		const int cx = s->lw - PK_DISC_IN, cy = disc_center(s);
 		int dy;
 
 		for (dy = -PK_DISC_R; dy <= PK_DISC_R; dy++) {

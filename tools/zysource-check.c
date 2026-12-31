@@ -207,6 +207,24 @@ static void sign(const char *zycap)
 	sign_file(up, true);
 	g = watch(1000);
 	CHECK(g.shown >= 1 && !g.cards);
+	/* Same synthetic page, three different sender lifetimes. */
+	CHECK(capsay_sensitive(CAPSAY_WAIT_MS) == CAPSAY_HIDDEN);
+	g = watch(700);
+	CHECK(g.cards && !g.shown && !g.loud && src_again(&p) && !of_panel(&p));
+	src_close();
+	CHECK(src_open_choice(SRC_CAPTURE, sock, 30, false, true));
+	g = watch(1000);
+	CHECK(g.shown && g.loud && src_again(&p) && of_panel(&p));
+	CHECK(capsay_hide(CAPSAY_WAIT_MS) == CAPSAY_HIDDEN);
+	g = watch(700);
+	CHECK(g.cards && !g.shown && !g.loud && src_again(&p) && !of_panel(&p));
+	CHECK(capsay_sensitive(CAPSAY_WAIT_MS) == CAPSAY_HIDDEN);
+	g = watch(1000);
+	CHECK(g.shown && g.loud);
+	src_close();
+	CHECK(src_open(SRC_CAPTURE, sock, 30, false));
+	g = watch(700);
+	CHECK(g.cards && !g.shown && !g.loud && src_again(&p) && !of_panel(&p));
 	src_close();
 	capsay_close();
 	kill(pid, SIGTERM);

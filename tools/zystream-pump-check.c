@@ -48,6 +48,20 @@ int main(void)
 	int64_t at;
 	int failed = 0;
 
+	/* No address, peer or socket. Only ready changes enter the history. */
+	g_v[0].used = true;
+	drop(&g_v[0], "incomplete");
+	if (g_change || g_events[0] || watching()) return 1;
+	for (int i = 0; i < 10; i++) {
+		g_v[0].used = g_v[0].ready = true;
+		viewer_changed(true);
+		if (watching() != 1 || g_change != 2 * i + 1) return 1;
+		drop(&g_v[0], "synthetic");
+		if (watching() || g_change != -(2 * i + 2)) return 1;
+	}
+	if (strcmp(g_events, "+-+-+-+-+-+-+-+-")) return 1;
+	g_change = 0;
+	g_events[0] = 0;
 	if (!zcw_open(&capture, path) || !src_open(SRC_FILE, path, 30, false)) return 1;
 	unlink(path);
 	/* Start reading at the capture's present end before the first picture. */

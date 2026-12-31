@@ -94,15 +94,25 @@
     return `<div class="bar" style="--pc:var(${kind === "volume" ? "--accent-ink" : "--light"})">${kind === "volume" ? SPK : SUN}<div class="segs">${s}</div></div>`;
   }
 
-  /* src/recpill.c's: `left` is where the first of the top bar's marks is, none
-   * on a screen with no bar. The shapes are design units */
+  /* The top-right corner in src/recpill.c. A viewer count in place
+   * of the timer uses the sharing mark. */
   function recPill(o = {}) {
     const s = T.space, h = s["rec-pill"], k = s["rec-pill-lock"], d = s["rec-pill-dot"], t = k / 9;
     const w = s["lock-shackle"] / 100 * k - t, b = s["lock-body"] / 100 * k, bh = s["lock-body-h"] / 100 * k, r = w / 2, top = -k / 2 + t / 2;
     const mark = o.lock
       ? `<path d="M${-r} 0V${top + r}a${r} ${r} 0 0 1 ${w} 0V0" fill="none" stroke="var(--text)" stroke-width="${t}"/><rect x="${-b / 2}" y="${k / 2 - bh}" width="${b}" height="${bh}" rx="${k / 8}" fill="var(--text)"/>`
       : `<circle r="${d / 2}" fill="var(--warning)"/>`;
-    const place = `right:${o.left ? 1024 - o.left + s["rec-pill-beside"] : s["topbar-in"]}px;top:${s["topbar-mid"] - h / 2}px`;
+    if (o.viewers != null) {
+      const n = Math.min(4, Math.max(0, Math.trunc(Number(o.viewers))));
+      if (!n) return "";
+      return `<div class="rec-pill" style="width:78px;height:${h}px">
+        <svg viewBox="0 0 30 30" aria-hidden="true" style="position:absolute;left:11px;width:${k}px;height:${k}px"
+          stroke="var(--warning)" fill="none" stroke-width="3" stroke-linecap="round">
+          <rect x="3" y="11" width="16" height="12" rx="2.5"/><path d="M7 27.5h8M19 5.5a5.5 5.5 0 0 1 5.5 5.5"/>
+          <path opacity=".55" d="M19 1.5a9.5 9.5 0 0 1 9.5 9.5"/>
+        </svg><b style="position:absolute;left:40px;width:24px;text-align:center;font-weight:400">${n}</b></div>`;
+    }
+    const place = "top:0;right:0";
     return `<div class="rec-pill" style="${place};height:${h}px;padding:0 ${s["rec-pill-pad"]}px"><svg viewBox="${-k / 2} ${-k / 2} ${k} ${k}" style="width:${k}px;height:${k}px;margin:0 ${(d - k) / 2 + s["rec-pill-gap"]}px 0 ${(d - k) / 2}px">${mark}</svg>${o.time || "1:23"}${o.words ? `<span style="margin-left:${s["rec-pill-after"]}px">${o.words}</span>` : ""}</div>`;
   }
 

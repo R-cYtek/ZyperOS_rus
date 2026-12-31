@@ -228,6 +228,19 @@ static void files(void)
 			pcm = buf ? uisound_wav(buf, n, &frames) : NULL;
 			snprintf(what, sizeof what, "%s reads, and is under a second", path);
 			ck(pcm && frames > 0 && frames < UIS_RATE, what);
+			if (pcm && (s == DS_SOUND_SHARE_JOIN || s == DS_SOUND_SHARE_LEAVE)) {
+				const int ms = s == DS_SOUND_SHARE_JOIN ? 220 : 240;
+				bool first = false, gap = false, second = false;
+
+				for (int i = 0; i < frames; i++) {
+					if (!pcm[i]) continue;
+					if (i < UIS_RATE * 92 / 1000) first = true;
+					else if (i < UIS_RATE / 10) gap = true;
+					else second = true;
+				}
+				ck(frames == UIS_RATE * ms / 1000 && first && !gap && second,
+				   "both viewer notes fit the border motion, with the second at 100 ms");
+			}
 			free(pcm);
 			free(buf);
 		}

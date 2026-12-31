@@ -115,8 +115,8 @@ STARTS = {
 SIGN = [
     ("diatom/src/main.c", "rec_tick", "rec_share_pill();", "Diatom looks at a share at every turn"),
     ("diatom/src/main.c", "rec_share_pill", "sharesign_look(&s,", "and asks who watches"),
-    ("diatom/src/main.c", "rec_share_pill", "rec_share_set(g_rec_pill ? 0 : n ? n : tv ? RECPILL_TV : 0);", "how many, or the TV, on its pill"),
-    ("diatom/src/main.c", "rec_share_set", "diatom_port_rec_share(share);", "which the port is told"),
+    ("diatom/src/main.c", "rec_share_pill", "rec_share_set(g_rec_pill ? 0 : n ? n : tv ? RECPILL_TV : motion < 0 ? RECPILL_EXIT : 0, motion);", "how many, or the TV, on its pill"),
+    ("diatom/src/main.c", "rec_share_set", "diatom_port_rec_share(share, motion);", "which the port is told"),
     ("diatom/port/rec_host.h", "rec_paint", "l.share = g_rec_share;", "and paints"),
     ("src/recsign.c", "tick_share", "sharesign_look(&s, now, &tv);", "the launcher asks who watches"),
     ("src/recsign.c", "tick_share", "G.up = put(&l, sw, scale);", "and puts its pill up"),
@@ -126,7 +126,7 @@ SIGN = [
     ("src/main.c", "port_menu_poll", "\n\tsysrec_poll_port();", "that menu's poll looks after it"),
     ("src/main.c", "port_menu_main", "\n\tplat_each_poll(port_menu_poll);", "and is asked at every pass of that menu"),
     ("src/shareview_screen.c", "code_show", "if (tv_now() != TV_OFF) p.look |= SHAREPANEL_HIDE;", "the code's page is hidden while a TV has the picture"),
-    ("src/sharepanel.c", "code_draw", "if (look & SHAREPANEL_HIDE) private_mark();", "in every frame of it, those of a page that closes too"),
+    ("src/sharepanel.c", "code_draw", "private_mark();", "in every frame of it, those of a page that closes too"),
     ("src/putdown_home.c", "putdown_home", "in.hold = screenshare_watched() ||", "the home stays lit while somebody watches"),
     ("src/quick_radio.c", "wifi_used", "if (screenshare_wifi_watched()) return CQ_WIFI_OFF_SHARE;", "Quick Settings' Wi-Fi off asks while somebody watches over Wi-Fi"),
     ("src/main.c", "port_menu_main", "\n\tscreenshare_beside();", "the menu over a port ends no share that portkeys holds"),
@@ -149,32 +149,32 @@ SIGN = [
     ("src/shareview_screen.c", "poll_at", "address_look(now);", "and the address follows at every look"),
     ("src/shareview_screen.c", "poll_at", "webway_poll(&g_via);", "after the hotspot, whose DNS a phone asks as it joins"),
     ("src/shareview_screen.c", "network_show", 'if (pin[0]) p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, "PIN", pin, NULL };', "the page in the phone's sign-in sheet asks for the PIN that stands beside the network"),
-    ("tools/portkeys.c", "pill_touch", "recplane_mark_put(P.map, P.size, n * 4, P.share != 0, P.at.bw, P.at.bh);", "the pill over a port says that it is a share's"),
+    ("tools/portkeys.c", "pill_touch", "recplane_mark_put(P.map, P.size, n * 4, recpill_live(P.share), P.at.bw, P.at.bh);", "the pill over a port says that it is a share's"),
     ("tools/portkeys.c", "end_port", "\n\tsharesign_stop();", "a port that ends for good takes the share with it"),
     ("src/recsign.c", "tick_share", "if (plat_sign_shown() && !memcmp(", "again where the platform took it down"),
     ("diatom/src/main.c", "rec_tick", "rec_share_refused();", "a pill that Diatom's display refuses is looked for at every turn"),
-    ("diatom/src/main.c", "rec_share_refused", "sharesign_refused(&no, g_rec_share && diatom_port_rec_refused(),", "by the one rule for it"),
+    ("diatom/src/main.c", "rec_share_refused", "sharesign_refused(&no, recpill_live(g_rec_share) && diatom_port_rec_refused(),", "by the one rule for it"),
     ("diatom/src/main.c", "rec_share_refused", "\n\tsharesign_stop();", "and ends the share"),
-    ("diatom/port/pixel2.c", "rec_beside", "__atomic_store_n(&g_rec_refused, d.look.share && !g_beside_up, __ATOMIC_RELAXED);", "as the display itself said"),
-    ("src/recsign.c", "tick_share", "if (sharesign_refused(&G.no, !G.up, now)) G.refused = true;", "the launcher's pill refused, by the same rule"),
+    ("diatom/port/pixel2.c", "rec_beside", "__atomic_store_n(&g_rec_refused, recpill_live(d.look.share) && !g_beside_up, __ATOMIC_RELAXED);", "as the display itself said"),
+    ("src/recsign.c", "tick_share", "if (sharesign_refused(&G.no, recpill_live(l.share) && !G.up, now)) G.refused = true;", "the launcher's pill refused, by the same rule"),
     ("src/shareview_screen.c", "poll_at", "if (recsign_refused()) screenshare_leave(SCREENSHARE_WAY_NO_SIGN);", "ends it too"),
     ("src/shareview_screen.c", "screenshare_leave", "\n\t\tsharesign_stop();", "and a share found where Share Screen was never set up ends by its own file"),
-    ("src/recsign.c", "put", "return plat_sign_show(G.px, w, h, x, y, l->share != 0);", "the launcher's pill says that it is a share's"),
-    ("diatom/port/pixel2.c", "rec_beside", "recplane_show(&p, d.px, d.w, d.h, x, y, d.look.share != 0);", "and so does Diatom's"),
+    ("src/recsign.c", "put", "return plat_sign_show(G.px, w, h, x, y, recpill_live(l->share));", "the launcher's pill says that it is a share's"),
+    ("diatom/port/pixel2.c", "rec_beside", "recplane_show(&p, d.px, d.w, d.h, x, y, recpill_live(d.look.share));", "and so does Diatom's"),
     ("src/device/pixel2.c", "plat_sign_show", "sign_on = px && recplane_show(&p, px, w, h, x, y, share);", "which it knows from what it put there last"),
     ("src/device/pixel2.c", "plat_sign_shown", "return sign_on && plat_sign_room(&w, &scale);", "and only while the display is the launcher's"),
     ("src/device/pixel2.c", "device_display_release", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "taken down as a game gets the display"),
     ("src/device/pixel2.c", "take_back", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it comes back"),
     ("src/device/pixel2.c", "plat_video_quit", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it closes"),
-    ("diatom/port/brick.c", "rec_beside", "__atomic_store_n(&g_rec_refused, d.look.share && !up, __ATOMIC_RELAXED);", "the A133's engine: as the display itself said"),
-    ("diatom/port/brick.c", "rec_beside", "sunxisign_show(&g_beside_panel, d.px, d.w, d.h, x, y, d.look.share != 0);", "Diatom's pill says that it is a share's"),
+    ("diatom/port/brick.c", "rec_beside", "__atomic_store_n(&g_rec_refused, recpill_live(d.look.share) && !up, __ATOMIC_RELAXED);", "the A133's engine: as the display itself said"),
+    ("diatom/port/brick.c", "rec_beside", "sunxisign_show(&g_beside_panel, d.px, d.w, d.h, x, y, recpill_live(d.look.share));", "Diatom's pill says that it is a share's"),
     ("diatom/port/brick.c", "give_display", "rec_beside_off();", "off as the GPU's path gives the display"),
     ("diatom/port/brick.c", "cpu_present_stop", "rec_beside_off();", "and as the CPU's does"),
     ("src/device/brick.c", "plat_sign_show", "sunxisign_show(&sign_panel, px, w, h, x, y, share);", "and so does the launcher's"),
     ("src/device/brick.c", "device_display_release", "if (sign_on) plat_sign_show(NULL, 0, 0, 0, 0, false);", "taken down as a game gets the display"),
     ("src/device/brick.c", "device_display_take", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it comes back"),
     ("src/device/brick.c", "plat_video_quit", "plat_sign_show(NULL, 0, 0, 0, 0, false);", "and as it closes"),
-    ("tools/portkeys.c", "layer_put", "sc.layer[PK_LAYER_REC].px && P.share);", "the pill over a port on the A133's layer says that it is a share's"),
+    ("tools/portkeys.c", "layer_put", "sc.layer[PK_LAYER_REC].px && recpill_live(P.share));", "the pill over a port on the A133's layer says that it is a share's"),
 ]
 # Where the launcher's pill is looked after at every pass, by file and function: nothing returns before the line, which SIGN has too.
 # A handheld that offers no recording (src/recsys.h, a release where none was measured) shares its screen all the same
@@ -462,14 +462,19 @@ for name, lines in sorted(files.items()):
         check(False, "%s names a port to launch.sh past launch_port_core" % name)
 
 # One at a time with a recording: what starts a share asks first
-starts = sorted((n, fn) for n, lines in files.items() for fn, a, b in functions(lines) for x in lines[a:b + 1]
-                if re.search(r"\b(screenshare|sharetv)_start\(", x))
+starts = sorted((n, fn) for n, lines in files.items() for fn, a, b in functions(lines) if n != "screenshare.c" or fn != "screenshare_start"
+                for x in lines[a:b + 1] if re.search(r"\b(screenshare_start(?:_choice)?|sharetv_start)\(", x))
 check(starts == [("shareview_screen.c", "browsers_start"), ("shareview_screen.c", "tv_start")],
       "a share is started by browsers_start and tv_start alone (%s)" % ", ".join("%s, %s" % x for x in starts))
+choice = body("shareview_screen.c", "choose_way")
+check(-1 < at(choice, "*show = false;") < at(choice, "while (!want_quit") < at(choice, "*show = confirm_ask_over(a, CQ_SHARE_SHOW_ALL"),
+      "a new choice hides until the warning gets an explicit answer")
+check(at(body("shareview_screen.c", "browsers_start"), "screenshare_start_choice(false, show)") >= 0,
+      "only the current answer goes to the browser sender")
 where = body("shareview_screen.c", "where_page")
 check(-1 < at(where, "recording_first()") < at(where, "tv_start(a,"), "a place in the list asks after a recording before it starts a share")
 row = body("shareview_screen.c", "row_open")
-check(-1 < at(row, "recording_first()") < at(row, "return screenshare_screen(a, &o, way)"), "and so does the row")
+check(-1 < at(row, "recording_first()") < at(row, "return screenshare_screen(a, &o, way, show)"), "and so does the row")
 for fn in ("screenshare_row_open_over", "screenshare_open_sheet"):
     check(at(body("shareview_screen.c", fn), "return row_open(a, ") > -1, "which %s opens by the same way" % fn)
 page = body("shareview_screen.c", "screenshare_screen")

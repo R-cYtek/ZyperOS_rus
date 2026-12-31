@@ -2,7 +2,7 @@
 /* Vendored from ZyperOS src/recpill.h, which is where it is changed. Copy it
  * back here whole, below this note, when it changes there: make check fails
  * while the two differ (tools/check-copies.py). */
-/* The pill over a game that is being recorded (DESIGN.md 11.61), as pixels:
+/* The corner box over a game that is being recorded (DESIGN.md 11.61), as pixels:
  * a dot that blinks, how long it is so far, and for its first moments how to
  * stop it, the words and the handheld's own buttons. Drawn by Diatom, at the
  * top right of the screen, over the game and never in the recording; and by
@@ -38,6 +38,16 @@
 
 /* `share` for a TV that watches */
 #define RECPILL_TV 255
+/* A local exit only. Never authorize a frame with this sign. */
+#define RECPILL_EXIT 254
+/* First row below a corner sign, including the gap. Coordinates are
+ * physical pixels on the final output surface. */
+static inline int recpill_floor(float scale)
+{
+	return (int)(DS_REC_PILL * scale + .5f) + (int)(DS_REC_PILL_UNDER * scale + .5f);
+}
+
+static inline bool recpill_live(int share) { return share != 0 && share != RECPILL_EXIT; }
 
 /* What it shows at a moment */
 typedef struct {
@@ -47,6 +57,7 @@ typedef struct {
 	uint8_t  share;      /* 0 for a recording's. The share's: 1 to 4 browsers watch, or
 	                      * RECPILL_TV; it has no time and no words */
 	float    open;       /* how much of the words' width is there, 0 to 1 */
+	int16_t motion;      /* signed (age in ms + 1), positive for a join. Zero at rest. */
 } recpill_look;
 
 /* `ms` into the recording: the words whole for **hold-rec-words**, then
@@ -60,11 +71,7 @@ int recpill_words_wait(uint32_t ms, uint32_t from);
 
 /* Its size in pixels with words `ww` wide (0 for none yet) */
 void recpill_size(float scale, const recpill_look *l, int ww, int *w, int *h);
-/* Where its top left goes on a surface `sw` pixels wide. The right edge
- * stays as the words close: where the top bar ends, in the bar's row, on a
- * screen with none too. Under `under` (the bottom of On-Screen Stats, in
- * pixels, where they are in that corner; 0 for not), and beside the
- * low-battery disc while that is up (`disc`). */
+/* Flush at the top right. Other overlays keep clear of this box. */
 void recpill_place(float scale, int w, int sw, int under, bool disc, int *x, int *y);
 /* Into px, w x h from recpill_size, `stride` pixels a row: 0xAARRGGBB,
  * straight alpha. `words` is ww x wh pixels, BGRA with straight alpha, NULL

@@ -849,6 +849,18 @@ static void headsets(const char *dir)
 	ck(got[0] == INT16_MAX || got[0] > 32000, "on top of what the codec plays", "%d", got[0]);
 	munmap(s.h, HEARD_BYTES);
 
+	/* During a restart a new, empty file cannot stand for the old stream. */
+	{
+		const int fresh = (unlink(path), open(path, O_WRONLY | O_CREAT | O_EXCL, 0600));
+
+		ck(fresh >= 0, "a new empty headset file", "%s", strerror(errno));
+		if (fresh >= 0) close(fresh);
+		memset(got, 0, sizeof got);
+		t += 2000 * MS;
+		headset_add(&e, path, got, 480, t, t);
+		ck(!e.map && !e.on, "a short replacement drops the previous headset mapping", "mapping retained");
+	}
+
 	/* Bluetooth off and on: another daemon, another file. Its clock is 300
 	 * parts in a million fast or slow, a hundred times a computer's */
 	for (int k = 0; k < 4; k++) {

@@ -120,6 +120,8 @@ void screenshare_use(const screenshare_ops *ops, const screenshare_places *place
 /* Starts a share; `heavy` for a game that fills the handheld: the smaller
  * picture, 20 a second, from the start */
 screenshare_fail screenshare_start(bool heavy);
+/* Only from the connection list, after a separate Show All Screens. */
+screenshare_fail screenshare_start_choice(bool heavy, bool show_sensitive);
 void screenshare_stop(void);
 /* The same with no wait for zystream to be gone: for a moment that may not
  * wait (the frame in which a lid shuts, a port that starts). zystream is told
@@ -147,6 +149,8 @@ void screenshare_tick(unsigned now_ms);
 
 bool screenshare_on(void);
 int  screenshare_viewers(void);
+/* Display only. The running sender owns the choice. */
+bool screenshare_show_sensitive(void);
 /* For the code's screen, "" while off: the page's address as a QR code holds
  * it (with the key), as a person types it (without), and the PIN */
 const char *screenshare_code(void);

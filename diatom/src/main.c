@@ -1878,23 +1878,29 @@ static void rec_pill_off(void)
 /* The pill of a screen that is shared, while somebody watches it and nothing is
  * recorded (port/sharesign.h): there is one pill, and a recording's comes first */
 static int  g_rec_share;
+static sharesign g_game_sign;
 static bool g_rec_share_moved;     /* rec_moves has not shown it yet */
 
-static void rec_share_set(int share)
+static void rec_share_set(int share, int motion)
 {
-	if (share == g_rec_share) return;
+	static int last;
+	if (share == g_rec_share && last == motion) return;
+	last = motion;
 	g_rec_share = share;
 	g_rec_share_moved = true;
-	diatom_port_rec_share(share);
+	diatom_port_rec_share(share, motion);
 }
 
 static void rec_share_pill(void)
 {
-	static sharesign s;
+	sharesign s = g_game_sign;
 	bool tv;
-	const int n = sharesign_look(&s, (int64_t)(diatom_port_now_us() / 1000), &tv);
+	const int64_t now = (int64_t)(diatom_port_now_us() / 1000);
+	const int n = sharesign_look(&s, now, &tv);
+	const int motion = g_rec_pill ? 0 : sharesign_motion(&s, now, DS_MS_TURN);
 
-	rec_share_set(g_rec_pill ? 0 : n ? n : tv ? RECPILL_TV : 0);
+	g_game_sign = s;
+	rec_share_set(g_rec_pill ? 0 : n ? n : tv ? RECPILL_TV : motion < 0 ? RECPILL_EXIT : 0, motion);
 }
 
 /* The display takes no pill of a share's: nothing on the handheld says that the
@@ -1904,7 +1910,7 @@ static void rec_share_refused(void)
 {
 	static sharesign_no no;
 
-	if (!sharesign_refused(&no, g_rec_share && diatom_port_rec_refused(), (int64_t)(diatom_port_now_us() / 1000))) return;
+	if (!sharesign_refused(&no, recpill_live(g_rec_share) && diatom_port_rec_refused(), (int64_t)(diatom_port_now_us() / 1000))) return;
 	sharesign_stop();
 	printf("diatom: the display takes no sign that the screen is shared: the share ends\n");
 	fflush(stdout);
@@ -2158,7 +2164,8 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	 * invisible, which is why this handover never flashed. */
 	present_stop(DIATOM_PARK_KEEP);
 	/* A share's pill stays with its frame until the display is let go of */
-	rec_share_set(0);
+	g_game_sign = (sharesign){ 0 };
+	rec_share_set(0, 0);
 	g_paused_preview = sn->preview;
 	/* A rumble the game had going would run under the launcher's menu for as
 	 * long as the menu is up: the core is not running to stop it. */
@@ -3429,7 +3436,7 @@ static bool rec_moves(bool fresh)
 	/* A share's comes, goes and counts, and is still in between */
 	g_rec_share_moved = false;
 	/* One the display refused is put up again, over a picture that stands still too */
-	if (!g_rec_pill && !moved && !(g_rec_share && diatom_port_rec_refused())) return false;
+	if (!g_rec_pill && !moved && !(recpill_live(g_rec_share) && diatom_port_rec_refused())) return false;
 	now = diatom_port_now_us();
 	if (!fresh && !moved && now - shown < 250000) return false;
 	shown = now;
@@ -6854,7 +6861,8 @@ static int run_session_inner(const diatom_session *sn)
 	 * assume anyway. */
 	present_stop(DIATOM_PARK_BLANK);
 	/* Up through the saves above, and gone with the display */
-	rec_share_set(0);
+	g_game_sign = (sharesign){ 0 };
+	rec_share_set(0, 0);
 	/* The next game is one screen until it says otherwise; the planes go
 	 * now, so nothing presented between games is cut in two. */
 	g_dual = false;

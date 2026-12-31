@@ -532,6 +532,12 @@ int main(void)
 		const int wide_as = less(CANVAS_W - DS_INSET - DS_PAGE_HEAD_X);
 
 		i18n_set(LANG_EN);
+		check(!hotfit_named(out, sizeof out, "Waiting", "TV", wide_as, 1, wide, &t) && !out[0],
+		      "a missing name slot must leave no stale subtitle");
+		check(hotfit_named(out, sizeof out, "On %s", "TV 50%", wide_as, 1, wide, &t) && !strcmp(out, "On TV 50%"),
+		      "a percent in a name stays literal");
+		check(!hotfit_named(out, 4, "On %s", "TV", wide_as, 1, wide, &t) && !out[0],
+		      "a short buffer cannot hold a partial subtitle");
 		check(!hotfit_all(T(S_SCREENSHARE_TV_HEADSET), l, lb_fill(T(S_SCREENSHARE_TV_HEADSET), wide_as, 1, wide, &t, l)),
 		      "a line cut at the end of one is not seen");
 		check(!hotfit_named(out, sizeof out, "%s and a sentence round it that is much too long for the one line that it is given here", "TV", wide_as, 1, wide, &t),

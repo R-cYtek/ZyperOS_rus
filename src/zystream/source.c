@@ -34,7 +34,7 @@
 #define SOUND_VOUCHED (SRC_RATE * 9 / 10)
 
 static struct {
-	bool      open, ended, half;
+	bool      open, ended, half, show_sensitive;
 	src_kind  kind;
 	int       fps;
 	/* the capture */
@@ -174,7 +174,8 @@ static bool map_fd(int fd)
 /* One call at the capture's door; the descriptor of its memory, -1 for none */
 static int cap_call(const struct sockaddr_un *a, int64_t until)
 {
-	cap_hello hi = { CAP_MAGIC, CAP_VERSION, CAP_READER, (uint32_t)S.fps, S.half ? CAP_HALF : CAP_WHOLE, 1, "stream" };
+	cap_hello hi = { CAP_MAGIC, CAP_VERSION, CAP_READER, (uint32_t)S.fps, S.half ? CAP_HALF : CAP_WHOLE,
+	                 S.show_sensitive ? CAP_SHARE_ALL : CAP_SHARE, "stream" };
 	cap_welcome wel;
 	char ctl[CMSG_SPACE(sizeof(int))];
 	struct iovec io = { &wel, sizeof wel };
@@ -300,10 +301,16 @@ static int64_t sound_until(void)
 
 bool src_open(src_kind kind, const char *where, int fps, bool half)
 {
+	return src_open_choice(kind, where, fps, half, false);
+}
+
+bool src_open_choice(src_kind kind, const char *where, int fps, bool half, bool show_sensitive)
+{
 	src_close();
 	memset(&S, 0, sizeof S);
 	S.sock = -1;
 	S.kind = kind;
+	S.show_sensitive = show_sensitive;
 	S.fps = fps;
 	S.half = half;
 	S.sound_at = -1;

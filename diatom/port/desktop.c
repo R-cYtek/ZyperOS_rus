@@ -1262,8 +1262,9 @@ void diatom_port_rec_beside(uint32_t ms)
 	fflush(stdout);
 }
 
-void diatom_port_rec_share(int share)
+void diatom_port_rec_share(int share, int motion)
 {
+	(void)motion;
 	if (!getenv("DIATOM_HOLD_LOG")) return;
 	printf("diatom: rec pill share=%d\n", share);
 	fflush(stdout);

@@ -100,8 +100,8 @@
   display: flex; align-items: center; padding-left: 20px;
 }
 .zs .rec-pill {
-  position: absolute; box-sizing: border-box; border-radius: 999px; background: var(--surface);
-  box-shadow: 0 0 0 2px var(--edge) inset; display: flex; align-items: center; white-space: nowrap;
+  position: absolute; top: 0; right: 0; box-sizing: border-box; border-radius: 0 0 0 14px; background: var(--surface);
+  box-shadow: 2px -2px 0 var(--edge) inset; display: flex; align-items: center; white-space: nowrap;
   font-size: 28px; font-variant-numeric: tabular-nums; color: var(--text);
 }
 .zs .rec-pill svg { flex: none; overflow: visible; }

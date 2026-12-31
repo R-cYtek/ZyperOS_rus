@@ -3279,6 +3279,18 @@ it on, in **MENU > Connections > Share Screen**, in the middle of a game
 in **MENU > Display > Share Screen**, or from its tile in
 [Quick Settings](#quick-settings).
 
+**Before you start.** Choose USB Cable, Wi-Fi or Hotspot. The last row,
+**Hide Sensitive Screens**, starts On for each share. Viewers see a card
+and hear silence when you open a private ZyperOS screen. This includes
+the code for joining the share.
+
+To show those screens, select **Hide Sensitive Screens** before you choose
+a connection. Read the warning. **Cancel** keeps them hidden. If you choose
+**Show All Screens**, everyone who watches now or joins later can see
+passwords, PINs, sign-in codes, private photos and what you type. They can
+record it on their device. To change this choice during a share, stop
+sharing and start again. This setting does not change **Record Screen**.
+
 **To watch.** Point a phone's camera at the code on the handheld's screen:
 the page opens and shows the handheld. On a computer, type the **Address**
 into a browser, `zyperos.local`, then the four digits of the **Code**. With
@@ -3311,11 +3323,11 @@ Share Screen says so; press A again to stop the recording and share. The
 recording is saved, and is in Album. While it is being saved, the browser
 shows a card for a moment.
 
-**While you share.** Press B to go back to what you were doing: the share
-goes on. A mark in the top bar shows for as long as somebody watches, and a
-pop-up, over a game too, says when somebody comes or goes.
-Passwords, sign-in codes and what you type in ZyperOS are never shown: the
-other screen sees a card until they are gone. If ZyperOS
+**While you share.** Press B to close the page and keep sharing.
+The box in the top right corner shows how many people watch. The line
+around the box moves up when someone joins and down when someone leaves.
+With UI Sounds on, two notes go up for a join and down for a departure.
+Viewers who turn on Sound can hear them too. If ZyperOS
 cannot send whole pictures in time, it sends smaller ones and tells you. On the
 TrimUIs a heavy game may run slower while you share. Share only on a
 Wi-Fi that you trust: the page and its code are not encrypted on their way, as

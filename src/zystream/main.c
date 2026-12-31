@@ -132,11 +132,28 @@ static volatile sig_atomic_t g_sig_door;
 static volatile sig_atomic_t g_sig_size;   /* 1: half, 2: whole, asked by a signal */
 static char g_name_header[96];
 static int g_port, g_media, g_fps = 30, g_wrong;   /* the page's port, and the UDP one */
-static bool g_test_page, g_pin_closed, g_half, g_has_source;
+static bool g_test_page, g_pin_closed, g_half, g_has_source, g_show_sensitive;
 static bool g_no_picture;                  /* the capture has none to give: the end's reason */
 static src_kind g_kind;
 static viewer g_v[ZS_VIEWERS];
 static int g_udp = -1, g_watching = -1;
+/* An offer alone is not a viewer. Keep the last real change even when two
+ * viewers trade places in the same pass and the count stays the same. */
+static int g_change, g_published;
+static char g_events[17];   /* the last sixteen directions, oldest first */
+static void viewer_changed(bool joined)
+{
+	int serial = abs(g_change) + 1;
+
+	if (serial > 999999999) serial = 1;
+	g_change = joined ? serial : -serial;
+	size_t n = strlen(g_events);
+	if (n == sizeof g_events - 1) {
+		memmove(g_events, g_events + 1, n);
+		n--;
+	}
+	g_events[n] = joined ? '+' : '-';
+}
 static sharetie g_tie = { .fd = -1 };
 static SSL_CTX *g_ctx;
 static char g_fp[SDP_FP];
@@ -172,6 +189,8 @@ static int64_t wall_ms(void)
 }
 
 /* The state's file, whole by a rename (the comment at the top) */
+static int watching(void);
+
 static void state_keep(void)
 {
 	char part[600];
@@ -179,9 +198,10 @@ static void state_keep(void)
 
 	if (!g_state || snprintf(part, sizeof part, "%s.part", g_state) >= (int)sizeof part) return;
 	if (!(f = fopen(part, "w"))) return;
-	fprintf(f, "pid %ld\nport %d\naddr %s\nviewers %d\npin %s\nsize %s\n%s", (long)getpid(), g_port, g_addr, g_watching < 0 ? 0 : g_watching,
+	fprintf(f, "pid %ld\nport %d\naddr %s\nviewers %d\npin %s\nsize %s\n%s", (long)getpid(), g_port, g_addr, watching(),
 		g_pin_closed ? (g_closures >= ZS_CLOSURES ? "off" : "closed") : "open", g_half ? "half" : "whole",
 		g_no_picture ? "end no-picture\n" : "");
+	fprintf(f, "change %d\nshow %d\nevents %s\n", g_change, g_show_sensitive, g_events);
 	if (fclose(f) == 0) rename(part, g_state);
 	else unlink(part);
 }
@@ -208,6 +228,7 @@ static void drop(viewer *v, const char *why)
 {
 	if (!v->used) return;
 	fprintf(stderr, "zystream: viewer %d leaves: %s\n", (int)(v - g_v), why);
+	if (v->ready) viewer_changed(false);
 	if (v->ssl) SSL_free(v->ssl);       /* its BIOs with it */
 	memset(v, 0, sizeof *v);
 }
@@ -252,6 +273,7 @@ static bool dtls_done(viewer *v)
 	if (SSL_export_keying_material(v->ssl, m, sizeof m, "EXTRACTOR-dtls_srtp", 19, NULL, 0, 0) != 1) return false;
 	if (!srtp_keys(&v->keys, m)) return false;
 	v->ready = true;
+	viewer_changed(true);
 	g_want_key = true;
 	fprintf(stderr, "zystream: viewer %d watches, %lld ms after its offer\n", (int)(v - g_v), (long long)(now_ms() - v->start_ms));
 	return true;
@@ -739,6 +761,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--cap-file") && v) g_kind = SRC_FILE, g_where = v, g_test_page = true, sources++, i++;
 		else if (!strcmp(argv[i], "--test")) g_kind = SRC_TEST, g_test_page = true, sources++;
 		else if (!strcmp(argv[i], "--half")) g_half = true;
+		else if (!strcmp(argv[i], "--show-sensitive")) g_show_sensitive = true;
 		else if (!strcmp(argv[i], "--name") && v) name = v, i++;
 		else if (!strcmp(argv[i], "--lang") && v) g_lang = v, i++;
 		else if (!strcmp(argv[i], "--theme") && v) g_theme = v, i++;
@@ -748,7 +771,7 @@ int main(int argc, char **argv)
 		else sources = 9, i = argc;
 	}
 	if (!g_root || !g_addr || g_port < 1 || g_port > 65535 || !g_door || sources != 1 || g_fps < 1 || g_fps > 60 || g_pin_wait_s < 1 || g_pin_wait_s > 3600) {
-		fprintf(stderr, "usage: zystream --root DIR --addr IP --port N --door FILE (--cap SOCKET | --cap-file FILE | --test) [--fps N] [--half] [--name NAME] [--lang CODE] [--theme PATH] [--state FILE] [--launcher-fd N [--tie PATH]]\n");
+		fprintf(stderr, "usage: zystream --root DIR --addr IP --port N --door FILE (--cap SOCKET | --cap-file FILE | --test) [--fps N] [--half] [--show-sensitive] [--name NAME] [--lang CODE] [--theme PATH] [--state FILE] [--launcher-fd N [--tie PATH]]\n");
 		return 2;
 	}
 	/* A language is a file's name, and a name goes into a header: plain letters only */
@@ -790,7 +813,7 @@ int main(int argc, char **argv)
 		struct pollfd p[4] = { { httpd_fd(), POLLIN, 0 }, { g_udp, POLLIN, 0 }, { -1, POLLIN, 0 }, { g_tie.fd, POLLIN, 0 } };
 		const tie_by held = g_tie.by;
 		const int64_t now = now_ms();
-		const int w = watching();
+		int w;
 		int wait = g_has_source ? src_wait_ms() : 20;
 
 		if (httpd_conn_count() > 0 && wait > 2) wait = 2;
@@ -831,10 +854,14 @@ int main(int argc, char **argv)
 			if (now - v->heard_ms > ZS_GONE_MS) { drop(v, "silent"); continue; }
 			if (!v->ready && v->has_to && DTLSv1_handle_timeout(v->ssl) > 0) dtls_flush(v);
 		}
-		if (w != g_watching) say("VIEWERS %d", g_watching = w);
+		w = watching();
+		if (w != g_watching || g_change != g_published) {
+			g_published = g_change;
+			say("VIEWERS %d", g_watching = w);
+		}
 		/* Between two programs nobody starts the capture, and there is nothing to read */
 		if (w && !g_has_source && g_tie.by != TIE_BETWEEN) {
-			if (!src_open(g_kind, g_where, g_fps, g_half)) {
+			if (!src_open_choice(g_kind, g_where, g_fps, g_half, g_show_sensitive)) {
 				fprintf(stderr, "zystream: no source\n");
 				g_no_picture = true;
 				say("ENDED%.0d", 0);

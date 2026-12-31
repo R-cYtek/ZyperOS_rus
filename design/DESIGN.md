@@ -481,16 +481,16 @@ the pause's word, the print) stays Lexend.
 | **boost-gap** | 12 | the bar's gap at the top, its thin mark in the middle, before the boost cells |
 | **boost-charge-w** | 36 | the bar's charging cell before the boost opens, wide... |
 | **boost-charge-h** | 30 | ...and tall: big, so its fill is easy to see |
-| **topbar-in** | 64 | the top bar's row, in from both sides: the clock's left edge, and the battery's right one or a recording's pill's in its place |
+| **topbar-in** | 64 | the top bar's row, in from both sides: the clock's left edge, and the battery's right one |
 | **topbar-mid** | 64 | ...its middle, from the top: the words' capitals, the marks, the pill |
-| **rec-pill** | 48 | a recording's pill, its height; its middle on **topbar-mid** on every screen |
+| **rec-pill** | 48 | height of the recording and sharing box at the top right |
 | **rec-pill-pad** | 16 | ...its ends to what is in it |
 | **rec-pill-dot** | 16 | ...its dot |
 | **rec-pill-lock** | 26 | ...the padlock on the dot's middle, while a private screen is hidden |
 | **rec-pill-gap** | 11 | ...the dot to the time |
 | **rec-pill-after** | 14 | ...the time to the words |
 | **rec-pill-beside** | 16 | ...to the first of the marks it stands left of |
-| **rec-pill-under** | 8 | ...under On-Screen Stats where they are in its corner, and beside the low-battery disc |
+| **rec-pill-under** | 8 | ...space below the corner box for the low battery disc and On-Screen Stats |
 | **low-disc-in** | 54 | the low-battery disc over a game: its middle from the top and from the right |
 | **low-disc-r** | 15 | ...its radius |
 | **lock-shackle** | 46 | the padlock, in hundredths of its size, a square: its shackle across |
@@ -1173,6 +1173,8 @@ audio rows.)*
 | **back** | B, a menu closing | sine 924-880 Hz 60 ms 0.075 at 0; sine 1760 Hz 24 ms 0.018 at 0 | triangle 820 Hz 50 ms 0.08 at 0 | sine 1300-650 Hz 50 ms 0.07 at 0 |
 | **deny** | a press nothing can act on | triangle 466.2 Hz 50 ms 0.08 at 0; triangle 440 Hz 60 ms 0.08 at 85 | square 330 Hz 40 ms 0.04 at 0; square 330 Hz 40 ms 0.04 at 70 | triangle 520-400 Hz 45 ms 0.07 at 0; triangle 520-400 Hz 45 ms 0.07 at 80 |
 | **reward** | something good | sine 1098.83-1046.5 Hz 220 ms 0.08 at 0; sine 4186 Hz 8 ms 0.015 at 0; sine 1646.4-1568 Hz 380 ms 0.07 at 100; sine 6272 Hz 8 ms 0.012 at 100 | triangle 1318.5 Hz 160 ms 0.08 at 0; triangle 1975.5 Hz 260 ms 0.07 at 90 | sine 900-1318.5 Hz 160 ms 0.075 at 0; sine 1300-1975.5 Hz 280 ms 0.065 at 90 |
+| **share-join** | a viewer joined Share Screen | sine 823.2-784 Hz 92 ms 0.062 at 0; sine 1568 Hz 31 ms 0.016 at 0; sine 3136 Hz 7 ms 0.011 at 0; sine 1233.43-1174.7 Hz 120 ms 0.068 at 100; sine 2349.4 Hz 39 ms 0.013 at 100; sine 4698.8 Hz 7 ms 0.009 at 100 | triangle 784 Hz 70 ms 0.05 at 0; sine 2352 Hz 37 ms 0.009 at 0; triangle 1174.7 Hz 120 ms 0.055 at 100; sine 3524.1 Hz 58 ms 0.009 at 100 | sine 556-784 Hz 88 ms 0.055 at 0; sine 1112-1568 Hz 32 ms 0.008 at 0; sine 885-1174.7 Hz 120 ms 0.062 at 100; sine 1770-2349.4 Hz 40 ms 0.008 at 100 |
+| **share-leave** | a viewer left Share Screen | sine 1233.43-1174.7 Hz 78 ms 0.052 at 0; sine 2349.4 Hz 30 ms 0.012 at 0; sine 4698.8 Hz 6 ms 0.008 at 0; sine 823.2-784 Hz 140 ms 0.059 at 100; sine 1568 Hz 45 ms 0.013 at 100; sine 3136 Hz 8 ms 0.009 at 100 | triangle 1174.7 Hz 75 ms 0.048 at 0; sine 3524.1 Hz 35 ms 0.007 at 0; triangle 784 Hz 140 ms 0.052 at 100; sine 2352 Hz 64 ms 0.009 at 100 | sine 1460-1174.7 Hz 82 ms 0.05 at 0; sine 2920-2349.4 Hz 34 ms 0.006 at 0; sine 1014-784 Hz 140 ms 0.057 at 100; sine 2028-1568 Hz 44 ms 0.007 at 100 |
 | **shutter** | the Screenshot hotkey's shot, over a game or your PICO-8 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 |
 | **tape-key** | MP4's tape, A pressed: its mechanism's click (the Cassette look) | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 |
 | **tape-wind** | MP4's tape, a new song: the click as it winds (the Cassette look) | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 |
@@ -11909,7 +11911,7 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   it to the daemon that encodes it, so the daemon keeps the last third of a
   second for the capture (src/zycap/headset.h), at full level whatever the
   headset's volume is.
-- **Its pill is a game's** *(2026-12-24)*, in the top right of every screen,
+- **One corner box**, in the top right of every screen,
   for as long as it runs. It is on the display's cursor window (src/recplane.h)
   and never in the frame, so it is not in the video. Whoever draws the screen
   puts it there: the launcher (src/recsign.h), Diatom, told how long it has run
@@ -11920,33 +11922,27 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   A display with neither shows none. While the video has the
   card in place of a private screen, the lock screen's padlock is where the dot
   was, in **text** and still, and the time does not move. The first time in a
-  recording the pill opens again with it, for as long as with its first words:
+  recording the box opens again with it, for as long as with its first words:
   "Hidden in the recording" *(2026-12-24)*; after that the padlock says it. It follows what the
   file has (zyrec's HIDDEN), not what a screen meant.
-- **Its look and its two places.** **surface** under a 2-unit **edge** rim,
-  **rec-pill** high with round ends; **rec-pill-pad** in, the dot
-  (**rec-pill-dot**) in **warning**, and in **track** for the half of a blink
-  it is out; **rec-pill-gap**, the time in **support**, **text**;
-  **rec-pill-after**, the words in **text-soft**. The padlock is **text**,
-  **rec-pill-lock** square on the dot's middle, drawn from the numbers the lock
-  screen's is (**lock-shackle**, **lock-body**, **lock-body-h**). It is in
-  the top bar's row on every screen, its middle on **topbar-mid**. Where the
-  frame has the top bar it stands left of the first mark there,
-  **rec-pill-beside** from it, and where there is none, in a game, a port, a
-  video or a picture with its bars hidden, its right end is where the bar's
-  is, **topbar-in** from the edge *(2026-12-26)*. No picture is exported: src/recpill.c draws it at each scale,
-  and `ZK.recPill` in the mock kit.
-- **Its second kind says that somebody watches** *(2026-12-24)*. While the
-  screen is shared live and a browser or a TV has it, the pill is there, in the
-  same two places and beside the frame, so nobody who watches sees it. On the
-  dot's middle, **rec-pill-lock** square as the padlock is, is the top bar's own
-  mark for it, a screen that sends, in **warning** as a
-  recording's dot is, its far arc in 55% of it *(2026-12-26)*: it does not blink. In the time's place is how many browsers watch, one
-  digit; a TV has the mark alone, and its pill is round. It has no words. It
-  comes within a quarter of a second of who watches and goes within one
-  (src/sharesign.h), which the
-  launcher, Diatom and portkeys each look at themselves. There is one pill: a
-  recording's comes first, and a share's is back as that ends.
+- **Placement.** The box touches the top and right edges of the display.
+  The bottom left corner alone uses **radius.row**. Use **surface** under
+  a 2-unit **edge** on the left and bottom. Keep **rec-pill** for the height,
+  **rec-pill-dot** for the blinking dot, and the current clock and lock.
+  The words open to the left. The low battery disc and top right statistics
+  leave **rec-pill-under** units below the box. Use the same geometry for
+  the launcher, Diatom and portkeys.
+- **Viewers.** One through four viewers get the same 78-unit width. The
+  sharing mark has its center at (24, 24) and the digit at x 52. A TV
+  alone gets the mark without the count. The number changes immediately.
+  A 4-unit highlight in **accent-ink** follows the bottom edge, curve and
+  left edge on arrival. It runs the other way on departure. The highlight
+  has a 24-unit tail and uses **turn**. Fade it during the final **quick**.
+  The last departure clears the digit at once and fades the box during
+  the final **exit**. That last picture never permits a stream frame.
+  The chosen UI Sounds voice plays **share-join** or **share-leave** once.
+  The shared mix includes it. No extra viewer notice. The stop and
+  failure notices remain.
 - **One at a time** *(2026-12-24)*. Whoever starts the second of the two, a
   recording or a share, is told that the first one runs and can end it there. A
   hold while the screen is shared, watched or not, records nothing and says "Your
@@ -11954,15 +11950,9 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   eight seconds does that. The same on the home, over a game and over a port, for
   a game's own recording too (`sharesign_first`, src/sharesign.h). Both together
   wait for a measure that a game keeps its speed.
-- **The top bar is drawn as ever** *(2026-12-26)*, once, with every mark at its
-  own place: the frame, and so the video, a screenshot and who watches, has the
-  battery, the time left and Wi-Fi, and no pill. The pill goes with what the frame
-  on the panel has at the top right (src/corner.h): with the marks
-  as one comes or goes, and to the edge with the first frame that has none. It has
-  no motion of its own for that. Its words open to the left from there; where they
-  have no room it is moved over the marks as far as they need, and goes back as
-  they close. Album's viewer has its count there, and the pill stands left of it.
-  Where a handheld has no layer beside the frame there is no pill.
+- **Top bar.** The battery, time left and Wi-Fi marks keep their places.
+  The recording and the viewer receive the picture without the corner box.
+  Only the handheld shows it on its separate layer.
 - **One press ends what runs.** A recording begun on the home goes on through
   the games opened after it, and there the press ends it, in a system on the
   list too: there is never one of the game beside one of the screen. It has the
@@ -17220,10 +17210,10 @@ and films at any depth), and on the real launcher `check-video-pages`, the
 pages walked, and `check-film-next`, L1 and R1 on a film from each list.
 ### 11.95 Private screens
 
-A recording or a stream of the whole system never holds what lets somebody in,
-or who and where the player is. **A screen with either is hidden whole**: the
-picture is a card and the sound is silence. The handheld's own screen is the
-same with a capture and without, so nobody has to wonder what changed.
+A recording always hides private frames. Share Screen does the same by
+default. The viewer sees a card and hears silence. The player sees the
+normal screen. The one exception for a live browser share follows the
+explicit confirmation in 11.96.
 
 **Hidden**: everything typed, on the keyboard and the number pad, as a name is
 typed on the keys a password is; a password, a PIN, a code to compare and a QR
@@ -17289,8 +17279,7 @@ state, never a choice: **Off**, **On**, **2 watching**, the TV's name while a TV
 shows it, or **Needs Wi-Fi** on no network, where the row stays, quiet, and A
 says what it needs (as Sync's, 11.83). A asks where to show it, or opens the
 page of the share that runs: the TV's where there is one, else the code's
-screen. An image with no zycast has no place to ask about, and A goes to the
-code's screen at once.
+screen. Without zycast a connection opens its code page directly.
 
 **The list of places** is a page (11.35's frame, src/sharepanel.c): Zyper, the
 title and "Where do you want to see this handheld?" under it. Under them a
@@ -17408,10 +17397,10 @@ starts with a new key and a new count. Nothing on the handheld's network
 port answers anybody who has neither.
 
 **While somebody watches**, a TV too, the player always sees it. On the home and in the
-menus, and in a game's corner, that is the pill's second kind (11.61): the
+menus, and in a game's corner, that is the corner box (11.61): the
 sharing mark, a screen on its stand that sends, with how many browsers watch,
 or alone for a TV, beside the frame and so not in the shared picture. There is
-one sign, and the top bar stays as it is under it. A pop-up says when somebody comes or goes (11.7). The handheld does
+one sign, and the top bar stays as it is under it. The border and two notes signal a change (11.61). The handheld does
 not turn itself off for being idle while somebody watches.
 
 **No sign, no picture.** The capture itself looks for the pill on the display with
@@ -17476,19 +17465,21 @@ is killed takes the share with it, at once. A launcher that starts takes back a
 share that was handed over, and no other: what it finds of one, it ends and
 clears away. With nobody there twenty seconds after a hand-over, it ends.
 
-**Its own page is shared as it is.** Whoever watches has used the code
-already, so the code's screen hides nothing from them. A recording is kept and
-may be given away, so it has the card there, as on any private screen; while one
-runs beside the share, the viewer has the card on that page too, since both read
-the same picture (`private_mark_live`, src/private.h). While a TV has the picture
-the page is hidden: who sits before it did not come in by the code.
+**Hide Sensitive Screens.** Each new connection list starts with hiding
+on. Use the USB Cable list, with a pixel drawing and a second line in
+each row. USB Cable, Wi-Fi and Hotspot keep their places. Start on the
+first available connection. The fourth row has a padlock and a switch.
+A, Left or Right asks before turning it off. Cancel starts selected. B
+cancels. Show All Screens permits this share alone to show the marked
+pages. A connection still has to be chosen. A new start or retry needs
+fresh permission.
 
-**What is never shared.** A password, a sign-in code, a name typed on the
-keyboard, and a TV's name, which is its owner's word
-(in the list, on the TV's page and in MENU's row): while one is on the handheld's screen
-the viewer sees a card and hears nothing, by the capture's one rule for a
-recording and a share (src/capshare.h). The share starts hidden and shows
-only once the program that draws says it may.
+The joining code and the PIN count as sensitive too. With hiding off,
+all current and later viewers can see private screens and record them.
+Keep the choice on the sender through the game and port handovers.
+With another reader present the capture continues to protect the frame.
+A missing display, a missing live sign or an unavailable program still
+blocks the picture. What a third-party port draws itself is its own.
 
 **The picture's size.** No handheld here has a video chip ZyperOS can use,
 so one CPU core makes the video. A share starts at the whole size and 30

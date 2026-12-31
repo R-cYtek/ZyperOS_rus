@@ -75,7 +75,7 @@ static inline bool sharesign_tv_beside(void)
 #endif
 
 #define SHARESIGN_MOST    4            /* browsers at once */
-#define SHARESIGN_LOOK_MS 1000
+#define SHARESIGN_LOOK_MS 250
 #define SHARESIGN_SOON_MS 250
 
 /* What one of the files says */
@@ -83,6 +83,8 @@ typedef struct {
 	int  pid;                      /* 0 for none that can be a sender's */
 	int  viewers;                  /* 0 to SHARESIGN_MOST */
 	bool watching;                 /* the TV has the picture */
+	int  change;                   /* serial of the last join (+) or departure (-) */
+	char events[17];
 } sharesign_said;
 
 /* A whole number and nothing else, `n` characters of it; -1 for anything else */
@@ -102,7 +104,7 @@ static inline int sharesign_number(const char *s, size_t n)
  * know, and numbers that are none, are as if they were not there. */
 static inline sharesign_said sharesign_parse(const char *text)
 {
-	sharesign_said f = { 0, 0, false };
+	sharesign_said f = { 0 };
 
 	while (*text) {
 		const size_t n = strcspn(text, "\n");
@@ -116,6 +118,14 @@ static inline sharesign_said sharesign_parse(const char *text)
 			const int v = sharesign_number(text + 8, n - 8);
 
 			f.viewers = v < 0 ? 0 : v > SHARESIGN_MOST ? SHARESIGN_MOST : v;
+		} else if (n > 7 && !memcmp(text, "change ", 7)) {
+			const int minus = text[7] == '-';
+			const int v = sharesign_number(text + 7 + minus, n - 7 - minus);
+
+			if (v > 0) f.change = minus ? -v : v;
+		} else if (n > 7 && n - 7 < sizeof f.events && !memcmp(text, "events ", 7)) {
+			memcpy(f.events, text + 7, n - 7);
+			f.events[n - 7] = 0;
 		} else if (n > 6 && !memcmp(text, "state ", 6)) {
 			f.watching = n == 14 && !memcmp(text + 6, "watching", 8);
 		}
@@ -182,7 +192,7 @@ static inline sharesign_said sharesign_file(const char *path, const char *name)
 /* The TV's file, which is not opened where there can be none */
 static inline sharesign_said sharesign_tv(void)
 {
-	return SHARESIGN_TV_HERE ? sharesign_file(SHARESIGN_TV, "zycast") : (sharesign_said){ 0, 0, false };
+	return SHARESIGN_TV_HERE ? sharesign_file(SHARESIGN_TV, "zycast") : (sharesign_said){ 0 };
 }
 
 /* How many browsers watch now, 0 to SHARESIGN_MOST, and whether a TV does */
@@ -192,22 +202,49 @@ static inline int sharesign_now(bool *tv)
 	return sharesign_file(SHARESIGN_STREAM, "zystream").viewers;
 }
 
-/* sharesign_now for whoever asks at every frame: looked at once a second while
- * somebody watches, sooner while nobody does, so that the sign is up as the
- * first picture goes out, and the last answer in between. All zeros to begin with; `now_ms` is any clock
- * that goes on, and one that began again is a new second. */
+/* sharesign_now for whoever asks at every frame: use the same interval
+ * as screenshare_tick for a join, replacement or departure. All zeros to begin with;
+ * `now_ms` is any clock
+ * that goes on, and one that began again starts a new interval. */
 typedef struct {
 	bool    looked, tv;
 	int     n;
 	int64_t at;
+	int     pid, change, direction;
+	int64_t moved;
+	char    events[17];
 } sharesign;
+
+/* A handover reads the current count without replaying the last join. */
+static inline int sharesign_motion(const sharesign *s, int64_t now, int duration)
+{
+	const int64_t age = now - s->moved;
+
+	return age >= 0 && age < duration ? s->direction * ((int)age + 1) : 0;
+}
 
 static inline int sharesign_look(sharesign *s, int64_t now_ms, bool *tv)
 {
 	if (!s->looked || now_ms < s->at || now_ms - s->at >= (s->n || s->tv ? SHARESIGN_LOOK_MS : SHARESIGN_SOON_MS)) {
+		const sharesign_said f = sharesign_file(SHARESIGN_STREAM, "zystream");
+		const bool same = f.pid && f.pid == s->pid && now_ms >= s->at;
+		const bool first = s->looked && !s->pid && f.pid && f.viewers && now_ms >= s->at;
+
+		if (!same) s->direction = 0;
+		if ((same || first) && f.change && f.change != s->change) {
+			/* A burst is one visible change. The net count determines its
+			 * direction. A swap at a nonzero count follows the last event. */
+			if (!f.viewers && !s->n) s->direction = 0;
+			else s->direction = f.viewers == s->n ? (f.change > 0 ? 1 : -1) : f.viewers > s->n ? 1 : -1;
+			s->moved = now_ms;
+		}
 		s->looked = true;
 		s->at = now_ms;
-		s->n = sharesign_now(&s->tv);
+		s->n = f.viewers;
+		s->pid = f.pid;
+		s->change = f.change;
+		memcpy(s->events, f.events, sizeof s->events);
+		s->tv = sharesign_tv().watching;
 	}
 	*tv = s->tv;
 	return s->n;
@@ -248,7 +285,7 @@ typedef struct {
  * a second apart are not one time: the display was another's between them. */
 static inline bool sharesign_refused(sharesign_no *r, bool no, int64_t now_ms)
 {
-	if (!no || !r->no || now_ms < r->last || now_ms - r->last > SHARESIGN_LOOK_MS) r->since = now_ms;
+	if (!no || !r->no || now_ms < r->last || now_ms - r->last > 1000) r->since = now_ms;
 	r->no = no;
 	r->last = now_ms;
 	if (!no || now_ms - r->since < SHARESIGN_REFUSED_MS) return false;

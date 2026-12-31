@@ -141,7 +141,7 @@ static void door(void)
 	int port, i;
 
 	snprintf(at, sizeof at, "/tmp/zyperos-gate-%d.sock", (int)getpid());
-	CHECK(serve_open(&s, at, -1), "door: none");
+	CHECK(serve_open(&s, at), "door: none");
 	port = knock(at);
 	CHECK(send(port, &h, sizeof h, 0) == (ssize_t)sizeof h && send(port, &clear, sizeof clear, 0) == (ssize_t)sizeof clear,
 	      "door: the port says nothing");
@@ -244,6 +244,64 @@ static void door(void)
 	serve_close(&s);
 }
 
+/* A choice belongs to one sender. A second reader cannot inherit it.
+ * The screen can still require total silence (a handover, no program). */
+static void door_sensitive(void)
+{
+	static serve s;
+	char at[80];
+	const cap_hello h = { .magic = CAP_MAGIC, .version = CAP_VERSION, .role = CAP_SCREEN, .name = "a page" };
+	cap_hello r = { .magic = CAP_MAGIC, .version = CAP_VERSION, .role = CAP_READER, .fps = 30, .share = CAP_SHARE_ALL };
+	const cap_say page = { CAP_SENSITIVE }, hide = { CAP_HIDE };
+	int display, sender;
+
+	snprintf(at, sizeof at, "/tmp/zyperos-gate-choice-%d.sock", (int)getpid());
+	CHECK(serve_open(&s, at), "choice: no door");
+	display = knock(at);
+	send(display, &h, sizeof h, 0);
+	send(display, &page, sizeof page, 0);
+	serve_turn(&s, 10);
+	CHECK(serve_hidden(&s), "choice: nobody agreed");
+	sender = knock(at);
+	send(sender, &r, sizeof r, 0);
+	serve_turn(&s, 10);
+	CHECK(!serve_hidden(&s) && serve_live(&s), "choice: one confirmed reader");
+	for (unsigned mode = 0; mode < CAP_SHARE_ALL; mode++) {
+		int extra = knock(at);
+		r.share = mode;
+		send(extra, &r, sizeof r, 0);
+		serve_turn(&s, 10);
+		CHECK(serve_hidden(&s), "choice: another reader, mode %u", mode);
+		close(extra);
+		serve_turn(&s, 10);
+		CHECK(!serve_hidden(&s), "choice: only the confirmed reader remains");
+	}
+	send(display, &hide, sizeof hide, 0);
+	serve_turn(&s, 10);
+	CHECK(serve_hidden(&s), "choice: a hard block still applies");
+	{
+		const cap_say clear = { CAP_CLEAR };
+		const uint64_t before = s.readers_epoch;
+		const int next = knock(at);
+
+		close(display);
+		serve_turn(&s, 10);
+		send(next, &h, sizeof h, 0);
+		send(next, &page, sizeof page, 0);
+		serve_turn(&s, 10);
+		CHECK(serve_hidden(&s), "choice: a private menu does not lift the previous application's block");
+		send(next, &clear, sizeof clear, 0);
+		serve_turn(&s, 10);
+		CHECK(!serve_hidden(&s), "choice: a clear picture releases the block");
+		close(next);
+		close(sender);
+		serve_turn(&s, 10);
+		CHECK(s.readers_epoch != before, "choice: a reader departure invalidates outstanding frames");
+	}
+	/* Both socket pairs have closed. */
+	serve_close(&s);
+}
+
 /* The door's side: live for a share alone */
 static void door_live(void)
 {
@@ -255,7 +313,7 @@ static void door_live(void)
 	int page, share, rec, other;
 
 	snprintf(at, sizeof at, "/tmp/zyperos-gate-live-%d.sock", (int)getpid());
-	CHECK(serve_open(&s, at, -1), "door, live: none");
+	CHECK(serve_open(&s, at), "door, live: none");
 	page = knock(at);
 	share = knock(at);
 	send(share, &r, sizeof r, 0);
@@ -338,7 +396,7 @@ int main(void)
 	CHECK(start(), "the capture did not take it");
 	for (i = 0; i < 5; i++) CHECK(frame(true, "first"), "first: a frame is held back while it is hidden already");
 	seen("first");
-	CHECK(g_hidden && !g_clears && !g_hides, "the first secret: the capture was told to look");
+	CHECK(g_hidden && !g_clears && g_hides == 1, "the first private frame must identify itself exactly once");
 
 	CHECK(!private_wants_frame(), "first: a still secret keeps the screen drawing");
 
@@ -354,7 +412,7 @@ int main(void)
 	CHECK(i >= 2, "the capture looks after %d frames", i);
 	for (i = 0; i < 50; i++) frame(false, "plain");
 	settle();
-	CHECK(g_clears == 1 && g_hides == 0, "plain frames say something");
+	CHECK(g_clears == 1 && g_hides == 1, "plain frames must not repeat the initial privacy message");
 
 	/* In and out, a frame each: never seen */
 	for (i = 0; i < 60; i++) { CHECK(frame(i % 7 < 2, "in and out"), "in and out: held back"); seen("in and out"); }
@@ -509,8 +567,26 @@ int main(void)
 	CHECK(!g_hidden, "met: hidden for good");
 	stop();
 
+	/* No opt-in can open a blocked app, even with a sensitive menu on top. */
+	CHECK(start(), "blocked app: no capture");
+	for (i = 0; i < 5; i++) frame(false, "before blocked app");
+	private_block();
+	private_mark();
+	CHECK(private_may_show() && g_blocked, "app block must win over a later mark");
+	swap(true);
+	private_shown(landed);
+	for (i = 0; i < 2; i++) {
+		frame(true, "leaving blocked app");
+		settle();
+		CHECK(g_blocked, "blocked app still on the panel");
+	}
+	for (i = 0; i < 4; i++) frame(true, "sensitive menu");
+	settle();
+	CHECK(!g_blocked && g_hidden, "only a sensitive menu remains");
+	stop();
 	lives();
 	door();
+	door_sensitive();
 	door_live();
 
 	/* The socket of a capture that crashed is none: a page goes up at once */

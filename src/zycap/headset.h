@@ -29,6 +29,7 @@
 
 typedef struct {
 	const uint8_t *map;
+	dev_t    dev;
 	ino_t    ino;
 	int64_t  look_ns;                 /* when the file is looked for again */
 	bool     on;                      /* in the middle of a sound */

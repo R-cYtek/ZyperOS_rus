@@ -69,6 +69,7 @@
 #include "immichd.h"
 #include "immichpics.h"
 #include "shareview_screen.h"
+#include "screenshare.h"
 #include "shareidle.h"  /* SCREENSHARE_ALONE_MS, for game_idle_tell */
 #include "sharepanel.h"
 #include "syncd.h"
@@ -218,6 +219,7 @@
 #include "ds/mark.h"    /* badges, switch marks, the progress bar */
 #include "ds/page.h"    /* a page: its frame, heading, line over the keys, foot */
 #include "ds/tiles.h"   /* a question in tiles, or a list */
+#include "ds/layout.h"
 #include "ds/button.h"  /* the buttons as this handheld prints them */
 #include "wifi_menu.h"
 #include "zyperrig.h"
@@ -7049,13 +7051,19 @@ static int g_cq_first;
 #define CQ_MARK_MORE ((int)DS_PIXEL_COUNT + 2)
 #define CQ_MARK_FIRST ((int)DS_PIXEL_COUNT + 3)
 
+static void confirm_lock(SDL_Renderer *r, int x, int y)
+{
+	quickart_draw(r, quickart_at("padlock"), QUICKART_COLOR, (float)x, (float)y, DS_LIST_MARK, 255);
+}
+
 static ds_confirm confirm_of(const char *heading, const menu_row *rows, const int *marks, int n, int sel,
                              int width)
 {
 	static ds_ask_row asks[DS_CONFIRM_ROWS];
 	ds_confirm c = { heading, rows[0].label, { rows[1].label, rows[2].label },
 	                 { (unsigned)marks[1], (unsigned)marks[2] }, width, sel, (float)sel, -1, 0.0f,
-	                 anim_now() - g_cq_t0, NULL, 0, NULL, 0, NULL };
+	                 anim_now() - g_cq_t0, NULL, 0, NULL, 0, NULL,
+	                 marks[1] & DS_CONFIRM_ICON ? confirm_lock : NULL };
 	int i;
 
 	for (i = 3; i < n && i < CQ_ROWS; i++) {
@@ -7101,6 +7109,7 @@ static int confirm_rows_of(cq_id q, const char *text, menu_row rows[CQ_ROWS], in
 	rows[2] = (menu_row){ d->flags & CQ_ONE ? NULL : T(d->right), NULL, true };
 	marks[0] = 0;
 	marks[1] = d->flags & CQ_B_NONE ? 0 : DS_CONFIRM_B;
+	if (q == CQ_SHARE_SHOW_ALL) marks[1] |= DS_CONFIRM_ICON;
 	marks[2] = d->flags & CQ_LOSES ? DS_CONFIRM_WARN : 0;
 	/* ...and what the app asks for, a row and its mark each */
 	for (i = 0; i < g_cq_nrows; i++) {
@@ -8501,6 +8510,8 @@ static int port_rec_main(const char *folder)
  * draw until it lent this menu the display */
 static void port_menu_poll(void)
 {
+	/* portkeys waits for the menu. This process owns the cues until exit. */
+	screenshare_tick(plat_now_ms());
 	capjoin_poll();
 	sysrec_poll_port();
 }
@@ -8514,7 +8525,7 @@ static void port_menu_poll(void)
 static bool g_port_unseen;
 static void port_overlay(SDL_Renderer *r)
 {
-	if (g_port_unseen) private_mark();
+	if (g_port_unseen) private_block();
 	mk_overlay(r);
 }
 

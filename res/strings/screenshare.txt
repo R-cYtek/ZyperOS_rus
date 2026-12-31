@@ -695,3 +695,129 @@ it = Stai registrando. Premi ancora A per fermare e condividere.
 vi = Đang ghi. Nhấn A lần nữa để dừng ghi và chia sẻ màn hình.
 ko = 녹화 중이에요. A를 다시 누르면 중지하고 공유해요.
 ru = Идёт запись. Нажмите A ещё раз, чтобы остановить её и начать показ.
+
+[screenshare.way_usb]
+note = USB Cable under Share Screen, when the cable is available. One short line.
+en = on this computer
+zh-Hans = 在此电脑上
+es = en este ordenador
+pt-BR = neste computador
+fr = sur cet ordinateur
+de = auf diesem Computer
+ja = このパソコンで
+it = su questo computer
+vi = trên máy tính này
+ko = 이 컴퓨터에서
+ru = на этом компьютере
+
+[screenshare.way_wifi]
+note = Wi-Fi under Share Screen. The viewer must be on the same network.
+en = on the same network
+zh-Hans = 在同一网络中
+es = en la misma red
+pt-BR = na mesma rede
+fr = sur le même réseau
+de = im selben Netzwerk
+ja = 同じネットワークで
+it = sulla stessa rete
+vi = trên cùng mạng
+ko = 같은 네트워크에서
+ru = в той же сети
+
+[screenshare.way_hot]
+note = Hotspot under Share Screen. The handheld makes the network.
+en = on this handheld’s network
+zh-Hans = 在掌机的网络中
+es = en la red de la consola
+pt-BR = na rede do portátil
+fr = sur le réseau de la console
+de = im Netz des Handhelds
+ja = 本体のネットワークで
+it = sulla rete della console
+vi = trên mạng của máy
+ko = 이 기기의 네트워크에서
+ru = в сети этой консоли
+
+[screenshare.hide]
+note = A switch on the connection list. On is the default for each share.
+en = Hide Sensitive Screens
+zh-Hans = 隐藏敏感画面
+es = Ocultar datos sensibles
+pt-BR = Ocultar telas privadas
+fr = Masquer les écrans privés
+de = Private Seiten ausblenden
+ja = 個人情報の画面を隠す
+it = Nascondi schermate private
+vi = Ẩn màn hình riêng tư
+ko = 민감한 화면 숨기기
+ru = Скрывать личные данные
+
+[screenshare.hide_on]
+note = The switch is on for this share.
+en = On for this share
+zh-Hans = 本次共享时隐藏
+es = Sí, al compartir
+pt-BR = Sim, nesta sessão
+fr = Oui, pour ce partage
+de = Für diese Freigabe an
+ja = 今回の共有ではオン
+it = Sì, per questa sessione
+vi = Bật cho lần chia sẻ này
+ko = 이번 공유에서 켜짐
+ru = Вкл. для этого показа
+
+[screenshare.hide_off]
+note = The switch is off. Everyone watching sees private screens. Short.
+en = Off · Viewers see private pages
+zh-Hans = 关闭 · 观众能看到敏感画面
+es = No · Se ven datos privados
+pt-BR = Não · Telas privadas visíveis
+fr = Non · Écrans privés visibles
+de = Aus · Private Seiten sichtbar
+ja = オフ · 個人情報も表示
+it = No · Dati privati visibili
+vi = Tắt · Hiện cả trang riêng tư
+ko = 꺼짐 · 개인 화면도 표시
+ru = Выкл. · Всё видно
+
+[screenshare.show_ask]
+note = First part of the warning. The permission includes later viewers.
+en = Everyone who watches now or joins later can see passwords, PINs and sign-in codes.
+zh-Hans = 现在和稍后加入的所有观众都能看到密码、PIN 码和登录验证码。
+es = Quien mire ahora o se una después podrá ver contraseñas, PIN y códigos de acceso.
+pt-BR = Quem assistir agora ou entrar depois poderá ver senhas, PINs e códigos de acesso.
+fr = Les personnes qui regardent ou qui arrivent plus tard verront les mots de passe, les PIN et les codes de connexion.
+de = Alle, die jetzt oder später zusehen, können Passwörter, PINs und Anmeldecodes sehen.
+ja = 今見ている人にも後から参加する人にも、パスワード、PIN、ログインコードが見えます。
+it = Chi guarda ora o si unisce dopo può vedere password, PIN e codici di accesso.
+vi = Người đang xem hoặc tham gia sau đều có thể thấy mật khẩu, mã PIN và mã đăng nhập.
+ko = 지금 보는 사람과 나중에 참여하는 사람 모두 비밀번호, PIN, 로그인 코드를 볼 수 있습니다.
+ru = Все зрители, даже те, кто подключится позже, смогут видеть пароли, ПИН-коды и коды входа.
+
+[screenshare.show_record]
+note = Last sentence of the warning. The viewer can make a copy.
+en = Viewers can record the screen.
+zh-Hans = 观众可以录屏。
+es = Los espectadores pueden grabar la pantalla.
+pt-BR = Quem assiste pode gravar a tela.
+fr = Ces personnes peuvent enregistrer l’écran.
+de = Sie können den Bildschirm aufnehmen.
+ja = 視聴者は画面を録画できます。
+it = Chi guarda può registrare lo schermo.
+vi = Người xem có thể ghi lại màn hình.
+ko = 시청자는 화면을 녹화할 수 있습니다.
+ru = Зрители могут записать экран.
+
+[screenshare.show_yes]
+note = Explicit approval. Cancel has the focus first.
+en = Show All Screens
+zh-Hans = 显示所有画面
+es = Mostrar todo
+pt-BR = Mostrar tudo
+fr = Tout afficher
+de = Alles zeigen
+ja = すべて表示
+it = Mostra tutto
+vi = Hiện tất cả
+ko = 모두 표시
+ru = Показать всё

@@ -329,7 +329,7 @@ KNOWN = {
     "album_show.c:draw_words": "if (alb_from_immich(w->it[d->i])) private_mark();",
     "album_show.c:slide_want": "see album_show.c:draw_slide",
     # Share Screen: its code, and the names of TVs
-    "sharepanel.c:code_draw": "private_mark_live();",
+    "sharepanel.c:code_draw": "private_mark();",
     "shareview_screen.c:screenshare_show": "see sharepanel.c:code_draw",
     "shareview_screen.c:code_show": "see sharepanel.c:code_draw",
     "shareview_screen.c:screenshare_row_tv": "see quick_radio.c:share_state",
@@ -590,7 +590,7 @@ def look(src, cut=None):
     menu = fns["main.c"].get("port_menu_main", (0, ""))[1]
     if re.findall(r"\bplat_set_overlay\((\w*)", menu) != ["port_overlay"] or "g_port_unseen = !port_seen(tag);" not in menu:
         bad.append("src/main.c: port_menu_main sets one overlay, port_overlay, and says whether the port may be seen")
-    if not re.search(r"if \(g_port_unseen\) private_mark\(\);\s*mk_overlay\(r\);", fns["main.c"].get("port_overlay", (0, ""))[1]):
+    if not re.search(r"if \(g_port_unseen\) private_block\(\);\s*mk_overlay\(r\);", fns["main.c"].get("port_overlay", (0, ""))[1]):
         bad.append("src/main.c: port_overlay hides a port that may not be seen, and draws the notice")
     for f in GATED:
         body = "".join(b for _, b in fns[f].values())
@@ -789,7 +789,7 @@ def main():
     # The menu over a port, with a second overlay after the one that hides, and with that one's mark gone
     table = functions(src["main.c"])
     for fn, was, now in (("port_menu_main", "plat_set_overlay(port_overlay);", "plat_set_overlay(port_overlay);\n\tplat_set_overlay(mk_overlay);"),
-                         ("port_overlay", "if (g_port_unseen) private_mark();", "")):
+                         ("port_overlay", "if (g_port_unseen) private_block();", "")):
         line, body = table[fn]
         tried += 1
         if was not in body or not look(src, {"main.c": {**table, fn: (line, body.replace(was, now))}}):

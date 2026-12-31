@@ -104,15 +104,17 @@ int main(void)
 						green += (p >> 24) > 200 && ((p >> 8) & 255) > 200 && ((p >> 16) & 255) < 60;
 					}
 				}
-			ck(!(px[0] >> 24) && !(px[w - 1] >> 24), "round at its ends", s);
+			ck((px[0] >> 24) == 255 && (px[w - 1] >> 24) == 255, "both top corners touch", s);
+			ck(!(px[(h - 1) * (w + 4)] >> 24) && (px[(h - 1) * (w + 4) + w - 1] >> 24) == 255,
+			   "only the bottom left corner is round", s);
 			ck(solid > (long)w * h * 7 / 10, "whole inside", s);
 			if (l.open == 1) ck(labs(green - lroundf((float)ww * s) * lroundf((float)wh * s)) < (ww + wh) * 2, "the words are in it whole", s);
 			if (l.open == 0) ck(!green, "and gone", s);
-			/* Beside the low-battery disc: 69 units in, 39 to 69 down */
+			/* Other overlays reserve this corner. */
 			recpill_place(s, w, sw, 0, true, &x, &y);
-			ck((float)(x + w) <= (1024 - 69) * s, "clear of the low-battery disc", s);
+			ck(x + w == sw && y == 0, "the battery does not move the sign", s);
 			recpill_place(s, w, sw, 70, false, &x, &y);
-			ck(y > 70, "under On-Screen Stats in its corner", s);
+			ck(x + w == sw && y == 0, "stats do not move it", s);
 		}
 	}
 	/* The padlock is where the dot was, and the time where it was */

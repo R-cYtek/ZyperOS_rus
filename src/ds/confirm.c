@@ -192,12 +192,13 @@ void ds_confirm_layout(const ds_confirm *c, int screen_w, int screen_h, int top,
 	 * two, never slid (my pick, 2026-11-22) */
 	l->head_lines = 1;
 	snprintf(l->head[0], sizeof l->head[0], "%s", heading);
-	if (ui_text_width(fh, heading) > c->width) {
-		int k = ui_balance_lines(fh, heading, c->width, 2, l->head);
+	const int head_room = c->width - (c->icon ? 88 : 0);
+	if (ui_text_width(fh, heading) > head_room) {
+		int k = ui_balance_lines(fh, heading, head_room, 2, l->head);
 
 		l->head_lines = k > 1 ? 2 : 1;
 		for (i = 0; i < l->head_lines; i++)
-			if (ui_text_width(fh, l->head[i]) > c->width) l->whole = false;
+			if (ui_text_width(fh, l->head[i]) > head_room) l->whole = false;
 	}
 	l->head_h = ui_font_line(UI_F_LABEL) * l->head_lines + pad;
 	content_off = l->head_h + pad / 2;
@@ -419,8 +420,17 @@ void ds_confirm_draw(SDL_Renderer *r, const ds_confirm *c, int screen_w, int scr
 		int block = cap + (l.head_lines - 1) * line_head;
 		int hy = l.panel.y + UI_PANEL_BORDER + (l.head_h - UI_PANEL_BORDER - block) / 2 - (asc - cap);
 
+		if (c->icon) {
+			int wide = 0;
+
+			for (i = 0; i < l.head_lines; i++) {
+				const int w = ui_text_width(fh, l.head[i]);
+				if (w > wide) wide = w;
+			}
+			c->icon(r, cx - (wide + 88) / 2 + 32, l.panel.y + l.head_h / 2);
+		}
 		for (i = 0; i < l.head_lines; i++)
-			ui_text(r, fh, l.head[i], cx, hy + i * line_head, 0, UI_TEXT_SOFT);
+			ui_text(r, fh, l.head[i], cx + (c->icon ? 44 : 0), hy + i * line_head, 0, UI_TEXT_SOFT);
 		if (l.head_lines > 1) ui_fit_drawn(c->heading);
 		ds_panel_rule(r, l.content_x, l.panel.y + l.head_h, l.content_w, ui_col(thm->edge, 255));
 	}

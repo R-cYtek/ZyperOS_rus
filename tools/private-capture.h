@@ -24,6 +24,7 @@ static int bad;
 static int g_end = -1;                  /* its end of the pair */
 static volatile int g_answers;          /* false: it reads and says nothing */
 static volatile int g_met;              /* false: it has not looked at its door yet */
+static volatile int g_blocked;
 static volatile int g_hidden;           /* what it does with the panel now */
 static volatile int g_live;             /* ...and it is only for who watches now */
 static volatile int g_hides, g_clears, g_lives;
@@ -47,13 +48,14 @@ static inline void *capture(void *arg)
 		if (poll(&p, 1, 2) > 0) {
 			const ssize_t got = recv(g_end, &m, sizeof m, 0);
 
-			if (got != (ssize_t)sizeof m || m.say > CAP_LIVE) break;
+			if (got != (ssize_t)sizeof m || m.say > CAP_SENSITIVE) break;
 			if (n < 64) owed[n++] = m.say;
 		}
 		if (!g_answers) continue;
 		for (i = 0; i < n; i++) {
 			m.say = owed[i];
-			g_hidden = m.say == CAP_HIDE;
+			g_blocked = m.say == CAP_HIDE;
+			g_hidden = m.say == CAP_HIDE || m.say == CAP_SENSITIVE;
 			g_live = m.say == CAP_LIVE;
 			if (g_hidden) g_hides++; else if (g_live) g_lives++; else g_clears++;
 			if (send(g_end, &m, sizeof m, 0) < 0) break;

@@ -76,23 +76,21 @@ static bool near(int a, int b) { return abs(a - b) <= 1; }
 
 static void go(const char *what)
 {
-	const int edge = canvas_w - DS_TOPBAR_IN;
+	const int edge = canvas_w;
 	int puts, x, y;
 
 	/* Its words are over */
 	clock_ms += 60000;
 	rec.ms += 60000;
 	pass(700);
-	CK(panel.up && near(end(), 700 - DS_REC_PILL_BESIDE), "%s, %g: the home: it ends at %d, not left of the marks at 700", what, scale, end());
-	CK(near((int)lroundf(((float)panel.y + (float)panel.h / 2) / scale), DS_TOPBAR_MID), "%s, %g: not in the bar's row", what, scale);
-	/* Wi-Fi comes, then headphones: it is moved with the frame that has them */
+	CK(panel.up && panel.x + panel.w == sw && panel.y == 0, "%s, %g: outside the corner", what, scale);
+	/* Adding top bar marks must not push the sign away from the corner. */
 	for (int left = 660; left >= 620; left -= 40) {
 		pass(left);
-		CK(near(end(), left - DS_REC_PILL_BESIDE), "%s, %g: a mark came: %d, not left of %d in the same frame", what, scale, end(), left);
+		CK(near(end(), edge) && panel.y == 0, "%s, %g: moved for a new mark", what, scale);
 	}
-	/* The home's small frames, over the whole one */
 	for (int i = 0; i < 5; i++) pass(-1);
-	CK(near(end(), 620 - DS_REC_PILL_BESIDE), "%s, %g: a frame drawn over the last: %d", what, scale, end());
+	CK(near(end(), edge), "%s, %g: over the previous picture", what, scale);
 	/* The screensaver, a video, Album with its bars hidden */
 	pass(0);
 	CK(near(end(), edge), "%s, %g: no bar: %d, not at the edge, %d", what, scale, end(), edge);
@@ -100,7 +98,7 @@ static void go(const char *what)
 	CK(near(end(), edge), "%s, %g: over a frame with none: %d", what, scale, end());
 	/* A paused game's MENU, and back */
 	pass(640);
-	CK(near(end(), 640 - DS_REC_PILL_BESIDE), "%s, %g: MENU over a game: %d", what, scale, end());
+	CK(near(end(), edge), "%s, %g: MENU over a game: %d", what, scale, end());
 	pass(0);
 	CK(near(end(), edge), "%s, %g: and out of it: %d", what, scale, end());
 	/* A running game, by Diatom or portkeys: the same place */
@@ -135,14 +133,14 @@ int main(void)
 		pass(420);
 		CK(panel.x >= (int)(DS_TOPBAR_IN * scale) - 1, "the words begin at %d, %g", panel.x, scale);
 		CK(end() > 420, "the words had room, so this row shows nothing, %g", scale);
-		was = end();
+		was = panel.w;
 		for (int k = 0; k < 400; k++) {
 			pass(420);
-			CK(panel.x >= (int)(DS_TOPBAR_IN * scale) - 1 && end() <= was + 1, "as they close it goes to %d from %d, %g", end(), was, scale);
-			moved |= end() < was;
-			was = end();
+			CK(panel.x >= (int)(DS_TOPBAR_IN * scale) - 1 && panel.w <= was && panel.x + panel.w == sw && panel.y == 0, "as they close it goes to %d from %d, %g", end(), was, scale);
+			moved |= panel.w < was;
+			was = panel.w;
 		}
-		CK(moved && near(was, 420 - DS_REC_PILL_BESIDE), "the words closed: it ends at %d, %g", was, scale);
+		CK(moved && near(end(), canvas_w), "the words closed: it ends at %d, %g", was, scale);
 		go("recorded");
 		rec = (sysrec){ .state = SYSREC_NONE };
 		watch = 2;

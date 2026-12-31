@@ -49,16 +49,17 @@
 #define STILL_SHARE (SECOND / 2)      /* and to a share, whose sound goes only as long as its pictures come */
 
 static struct {
-	share       mem;
+	share       output[SERVE_PEERS]; /* one mapping per reader, slot zero also keeps the clock */
+	int         count;
 	serve       door;
 	pace        pace;
 	atomic_bool hidden, listen;
+	_Atomic int64_t audible_from;     /* first permitted sample on the capture clock */
 	bool        said;                 /* somebody waits for an answer */
 	pthread_t   ear;
 	bool        hears;
 	capcard     card;
 	sign_seen   sign;
-	bool        lived;                /* the newest picture may be seen live and not kept */
 	int64_t     since;                /* the first reader came */
 	uint32_t    read, given;          /* pictures of the panel since then */
 	int64_t     last;                 /* the one before began to be read, 0 for none */
@@ -86,6 +87,20 @@ static void nap(int64_t ns)
 
 /* ---- the sound ----------------------------------------------------------- */
 
+/* Drop a block spanning the end of a private page. The headset can
+ * contribute older samples (headset.c: LAG, FAR and interpolation). */
+static bool audible(int64_t at, const headset *ears)
+{
+	if (atomic_load(&Z.hidden)) return false;
+	return at >= atomic_load(&Z.audible_from) + (ears->map ? RATE / 10 : 0);
+}
+
+/* The membership list cannot move while this thread runs. */
+static void publish_sound(int64_t at, const int16_t *pcm, int64_t n)
+{
+	for (int i = 0; i < Z.count; i++) share_sound(&Z.output[i], at, pcm, n);
+}
+
 static void *hear(void *unused)
 {
 	static ear e;
@@ -104,7 +119,7 @@ static void *hear(void *unused)
 #endif
 	/* On from where the readers' clock is, should this be another reader's turn */
 	ask_at = now_ns();
-	ear_clock_said(&clock, ask_at, cap_at(Z.mem.base, ask_at), RATE);
+	ear_clock_said(&clock, ask_at, cap_at(Z.output[0].base, ask_at), RATE);
 	while (atomic_load(&Z.listen)) {
 		int64_t now = now_ns(), from, at;
 		int n;
@@ -141,19 +156,19 @@ static void *hear(void *unused)
 			placed = true;
 			ear_clock_said(&clock, now, base + at, RATE);
 			headset_add(&ears, source_headset(), got, (unsigned)n, ear_clock_ns(&clock, base + from + n, RATE), now);
-			share_sound(&Z.mem, base + from, atomic_load(&Z.hidden) ? NULL : got, n);
+			publish_sound(base + from, audible(base + from, &ears) ? got : NULL, n);
 			missed = e.missed;
 		} else {
 			/* No codec: the clock goes on by itself, and a headset with it */
 			const int64_t to = ear_clock_at(&clock, now, RATE);
-			const int64_t end = ((const cap_head *)(const void *)Z.mem.base)->sound_end;
+			const int64_t end = ((const cap_head *)(const void *)Z.output[0].base)->sound_end;
 			const unsigned last = to - end > (int64_t)EAR_KEEP ? EAR_KEEP : to > end ? (unsigned)(to - end) : 0;
 
 			memset(got, 0, (size_t)last * 4);
 			headset_add(&ears, source_headset(), got, last, now, now);
-			share_sound(&Z.mem, to - last, atomic_load(&Z.hidden) ? NULL : got, last);
+			publish_sound(to - last, audible(to - last, &ears) ? got : NULL, last);
 		}
-		share_tick(&Z.mem, ear_clock_at(&clock, now, RATE), now);
+		for (int i = 0; i < Z.count; i++) share_tick(&Z.output[i], ear_clock_at(&clock, now, RATE), now);
 		nap(SOURCE_TURN_MS * MS);
 	}
 	if (open) source_mute();
@@ -180,20 +195,75 @@ static void listen_off(void)
 
 /* ---- the picture --------------------------------------------------------- */
 
-/* The last picture is a card once nobody reads, so the next reader finds
- * nothing of what this one was shown. And as one comes who keeps what a share
- * alone was shown (CAP_LIVE): before its welcome. */
-static void leave_a_card(void)
+static bool put_frame(share *mem, const cap_slot *is, const uint8_t *px, int64_t at)
+{
+	uint8_t *to = share_begin(mem, is);
+
+	if (!to) return false;
+	memcpy(to, px, cap_bytes(is));
+	share_commit(mem, at);
+	return true;
+}
+
+static bool leave_a_card(void)
 {
 	cap_slot is;
 	const uint8_t *px;
-	uint8_t *to;
+	const int64_t at = cap_at(Z.output[0].base, now_ns());
 
-	if (!share_newest(&Z.mem, &is) || (is.flags & CAP_HIDDEN) || !(px = capcard_get(&Z.card, &is))) return;
+	if (!share_newest(&Z.output[0], &is) || (is.flags & CAP_HIDDEN)) return true;
 	is.flags = CAP_HIDDEN;
-	if (!(to = share_begin(&Z.mem, &is))) return;
-	memcpy(to, px, cap_bytes(&is));
-	share_commit(&Z.mem, cap_at(Z.mem.base, now_ns()));
+	if (!(px = capcard_get(&Z.card, &is))) return false;
+	for (int i = 0; i < Z.count; i++)
+		if (!put_frame(&Z.output[i], &is, px, at)) return false;
+	return true;
+}
+
+/* The sound thread has stopped. Keep surviving sockets on their own
+ * mappings. Retire closed ones before admitting new readers, even if the
+ * kernel assigns a new socket the same number as a closed one. */
+static bool readers_changed(void)
+{
+	const int64_t now = now_ns(), at = cap_at(Z.output[0].base, now);
+	cap_slot is;
+	const bool had = share_newest(&Z.output[0], &is) != NULL;
+
+	for (int i = Z.count - 1; i >= 0; i--) {
+		bool keep = false;
+
+		for (int j = 0; j < Z.door.n; j++) {
+			const serve_peer *p = &Z.door.p[j];
+
+			if (p->role == CAP_READER && p->output == Z.output[i].ro) keep = true;
+		}
+		if (keep) continue;
+		share_close(&Z.output[i]);
+		Z.count--;
+		if (i != Z.count) Z.output[i] = Z.output[Z.count];
+	}
+	/* With no connections only a fresh clock mapping remains. */
+	if (!Z.count && !Z.output[0].base) {
+		if (!share_open(&Z.output[0], RATE)) return false;
+		share_tick(&Z.output[0], at, now);
+	}
+	for (int j = 0; j < Z.door.n; j++) {
+		serve_peer *p = &Z.door.p[j];
+		share *mem;
+
+		if (p->role != CAP_READER || p->output >= 0) continue;
+		mem = &Z.output[Z.count];
+		if (Z.count && !share_open(mem, RATE)) return false;
+		Z.count++;
+		share_tick(mem, at, now);
+		if (had) {
+			const uint8_t *card;
+
+			is.flags = CAP_HIDDEN;
+			if (!(card = capcard_get(&Z.card, &is)) || !put_frame(mem, &is, card, at)) return false;
+		}
+		p->output = mem->ro;
+	}
+	return true;
 }
 
 /* Who comes, goes and says something, for `ms` at most. It is hidden from here
@@ -202,23 +272,29 @@ static void leave_a_card(void)
 static void door_turn(int ms)
 {
 	const bool was = atomic_load(&Z.hidden);
+	const uint64_t epoch = Z.door.readers_epoch;
 	bool now;
 
 	Z.said |= serve_turn(&Z.door, ms);
 	now = serve_hidden(&Z.door);
-	atomic_store(&Z.hidden, now);
-	/* The page may have left since, or be hidden by now: the newest picture is still of it */
-	if (Z.lived && serve_kept(&Z.door)) {
-		leave_a_card();
-		Z.lived = false;
+	const bool changed = epoch != Z.door.readers_epoch;
+
+	if (now || changed) atomic_store(&Z.hidden, true);
+	if (changed) listen_off();
+	if ((now && !was && !leave_a_card()) || (changed && !readers_changed())) {
+		g_stop = 1;
+		return;
 	}
+	if (!now && (was || changed)) atomic_store(&Z.audible_from, cap_at(Z.output[0].base, now_ns()));
+	atomic_store(&Z.hidden, now);
+	if (changed && Z.count) listen_on();
 	if (now == was) return;
 	fprintf(stderr, "zycap: the screen %s\n", now ? "is hidden" : "may be seen");
 }
 
 static void door_answer(uint32_t fps, uint32_t size)
 {
-	if (Z.said) serve_answer(&Z.door, fps, size);
+	if (!g_stop && Z.said) serve_answer(&Z.door, fps, size);
 	Z.said = false;
 }
 
@@ -226,12 +302,12 @@ static void door_answer(uint32_t fps, uint32_t size)
 static bool picture(int64_t now, int64_t *given)
 {
 	const bool hidden = atomic_load(&Z.hidden), half = serve_size(&Z.door) == CAP_HALF;
-	const int64_t at = cap_at(Z.mem.base, now);
+	const int64_t at = cap_at(Z.output[0].base, now);
+	const uint64_t readers = Z.door.readers_epoch;
 	const uint8_t *px, *was;
 	double waited = 0;
 	cap_slot is = { 0 }, old;
-	uint8_t *to;
-	bool sign, lived = serve_live(&Z.door);    /* or by the end of the look */
+	bool sign;
 
 	source_sign(serve_shared(&Z.door));
 	if (hidden) px = source_is(half, &is) ? capcard_get(&Z.card, &is) : NULL;
@@ -243,7 +319,9 @@ static bool picture(int64_t now, int64_t *given)
 	} else Z.last = 0;
 	sign = sign_look(&Z.sign, source_signed(), now);
 	if (!px) {
-		if (hidden || !sign) share_unsigned(&Z.mem, at);
+		if (!hidden && !sign)
+			for (int i = 0; i < Z.count; i++) share_unsigned(&Z.output[i], at);
+		if (hidden && !leave_a_card()) g_stop = 1;
 		return false;
 	}
 	if (!hidden) {
@@ -251,24 +329,22 @@ static bool picture(int64_t now, int64_t *given)
 		 * answer from here (src/private.h): its word is at the door by
 		 * then, and this picture is nobody's */
 		door_turn(0);
-		if (atomic_load(&Z.hidden)) {
+		/* A new reader cannot receive a frame acquired for an earlier
+		 * reader, even when the screen became clear during source_look. */
+		if (g_stop || readers != Z.door.readers_epoch || atomic_load(&Z.hidden)) {
 			source_done();
 			return true;
 		}
 	}
-	lived = !hidden && (lived || serve_live(&Z.door));
 	is.flags = hidden ? CAP_HIDDEN | (serve_nobody(&Z.door) ? CAP_NOBODY : 0) : sign ? CAP_SIGNED : 0;
-	was = share_newest(&Z.mem, &old);
+	was = share_newest(&Z.output[0], &old);
 	/* The same as the last one: nothing for an encoder to do */
 	if (!was || now - *given >= (serve_shared(&Z.door) ? STILL_SHARE : STILL) || old.w != is.w || old.h != is.h || old.fmt != is.fmt || old.flags != is.flags ||
 	    memcmp(was, px, cap_bytes(&is)) != 0) {
-		if ((to = share_begin(&Z.mem, &is))) {
-			memcpy(to, px, cap_bytes(&is));
-			share_commit(&Z.mem, at);
-			*given = now;
-			Z.lived = lived;
-			if (!hidden) Z.given++;
-		}
+		for (int i = 0; i < Z.count; i++)
+			if (!put_frame(&Z.output[i], &is, px, at)) { g_stop = 1; break; }
+		*given = now;
+		if (!hidden) Z.given++;
 	}
 	if (!hidden) {
 		source_done();
@@ -276,7 +352,7 @@ static bool picture(int64_t now, int64_t *given)
 			fprintf(stderr, "zycap: %d pictures a second\n", Z.pace.fps);
 			serve_note(&Z.door, CAP_CHANGED, (uint32_t)Z.pace.fps, serve_size(&Z.door));
 		}
-		share_waited(&Z.mem, Z.pace.mid);
+		for (int i = 0; i < Z.count; i++) share_waited(&Z.output[i], Z.pace.mid);
 	}
 	return true;
 }
@@ -297,7 +373,6 @@ static void spent_say(void)
 
 static void run(bool stay)
 {
-	const cap_head *h = (const cap_head *)(const void *)Z.mem.base;
 	int64_t next = 0, given = 0, noted = 0, heard = 0, alone = now_ns() + FIRST - LINGER;
 	uint64_t frames = 0;
 	bool on = false, dark = false;
@@ -308,14 +383,16 @@ static void run(bool stay)
 		if (on && wait > NOTE_MS * MS) wait = NOTE_MS * MS;
 		if (Z.said) wait = 0;
 		door_turn(wait > 0 ? (int)((wait + MS - 1) / MS) : 0);
+		if (g_stop) break;
 		if (!serve_readers(&Z.door)) {
+no_readers:
 			door_answer(0, CAP_WHOLE);
 			if (on) {
 				on = false;
 				spent_say();
 				listen_off();
 				source_close();
-				leave_a_card();
+				if (!leave_a_card()) { g_stop = 1; break; }
 				alone = now_ns();
 			}
 			now = now_ns();
@@ -326,7 +403,7 @@ static void run(bool stay)
 		if (!on) {
 			on = true;
 			pace_open(&Z.pace, (int)serve_fps(&Z.door));
-			share_waited(&Z.mem, 0);
+			for (int i = 0; i < Z.count; i++) share_waited(&Z.output[i], 0);
 			listen_on();
 			given = 0;
 			Z.since = now_ns();
@@ -340,6 +417,10 @@ static void run(bool stay)
 			 * one that stands still is not given again for a second */
 			next = now_ns();
 			dark = !picture(next, &given);
+			if (g_stop) break;
+			/* The first acquisition polls the door again. Its only reader
+			 * may already have left, so retire this run before pacing. */
+			if (!serve_readers(&Z.door)) goto no_readers;
 			next += SECOND / Z.pace.fps;
 		}
 		pace_most(&Z.pace, (int)serve_fps(&Z.door));
@@ -350,6 +431,8 @@ static void run(bool stay)
 			const int64_t one = SECOND / Z.pace.fps;
 			const bool there = picture(now, &given);
 
+			if (g_stop) break;
+
 			if (there == dark) {
 				dark = !there;
 				fprintf(stderr, "zycap: the panel is %s\n", dark ? "dark" : "lit");
@@ -359,6 +442,7 @@ static void run(bool stay)
 		}
 		busy_look(&Z.busy, now_ns());
 		now = now_ns();
+		const cap_head *h = (const cap_head *)(const void *)Z.output[0].base;
 		if (h->frames != frames || now - noted >= NOTE_MS * MS) {
 			const int64_t end = __atomic_load_n(&h->sound_end, __ATOMIC_ACQUIRE);
 			const uint32_t what = (h->frames != frames ? CAP_NEW_FRAME : 0) | (end != heard ? CAP_NEW_SOUND : 0);
@@ -396,12 +480,12 @@ int main(int argc, char **argv)
 	sigaction(SIGTERM, &sa, NULL);
 	sigaction(SIGINT, &sa, NULL);
 	atomic_store(&Z.hidden, true);
-	if (!share_open(&Z.mem, RATE)) {
+	if (!share_open(&Z.output[0], RATE)) {
 		perror("zycap: the shared memory");
 		return 1;
 	}
-	share_tick(&Z.mem, 0, now_ns());
-	if (!serve_open(&Z.door, sock, Z.mem.ro)) {
+	share_tick(&Z.output[0], 0, now_ns());
+	if (!serve_open(&Z.door, sock)) {
 		fprintf(stderr, "zycap: %s is another capture's, or cannot be made\n", sock);
 		return 1;
 	}
@@ -411,7 +495,7 @@ int main(int argc, char **argv)
 	serve_close(&Z.door);         /* first: the next one waits for the name */
 	listen_off();
 	source_close();
-	share_close(&Z.mem);
+	for (int i = 0; i < Z.count || i == 0; i++) share_close(&Z.output[i]);
 	capcard_close(&Z.card);
 	return 0;
 }
