@@ -10,8 +10,8 @@
  * signal let through to the app's own process id alone, and tkill never;
  * limits and the scheduler for its own process alone, by its id or by 0;
  * clone refused with any namespace flag and let through with a thread's or
- * a fork's, clone3 answered ENOSYS; sendfile, splice, tee and vmsplice
- * answered ENOSYS; the fcntl and ioctl commands that give a
+ * a fork's, clone3 answered ENOSYS; sendfile, splice, tee, vmsplice and
+ * copy_file_range answered ENOSYS; the fcntl and ioctl commands that give a
  * file an owner to signal or type into a terminal refused, and the sound
  * card's mixer's (a control set, locked, made or taken away), every other
  * let through; every ioctl of the pad's that has the write direction
@@ -981,6 +981,7 @@ static const struct {
 	uint32_t nr;
 } MOVES[] = {
 	{ "sendfile", 71 }, { "vmsplice", 75 }, { "splice", 76 }, { "tee", 77 },
+	{ "copy_file_range", 285 },
 }, COPIES[] = {
 	{ "read", 63 }, { "write", 64 }, { "readv", 65 }, { "writev", 66 }, { "pread64", 67 }, { "pwrite64", 68 },
 	{ "preadv", 69 }, { "pwritev", 70 }, { "lseek", 62 }, { "ftruncate", 46 }, { "fsync", 82 }, { "pipe2", 59 },
@@ -1497,7 +1498,8 @@ static void filter(void)
 		printf("       %s (%u) is not answered ENOSYS\n", MOVES[i].name, (unsigned)MOVES[i].nr);
 		ok = 0;
 	}
-	check(ok, "sendfile, vmsplice, splice and tee: ENOSYS, so a library that knows them goes on to read and write");
+	check(ok, "sendfile, vmsplice, splice, tee and copy_file_range: ENOSYS, so a library that knows them goes on to "
+	          "read and write");
 	ok = 1;
 	for (i = 0; i < (int)(sizeof COPIES / sizeof COPIES[0]); i++) {
 		if (answer(plain, nplain, COPIES[i].nr, 0) == ALLOW && answer(net, nnet, COPIES[i].nr, 3) == ALLOW) continue;

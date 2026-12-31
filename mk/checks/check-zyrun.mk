@@ -97,9 +97,9 @@ CHECKS += check-zyrun
 #| ask (ENOSYS, the first 128 with each of its two flags, and `pthread_mutex_init` with priority
 #| inheritance says ENOTSUP while the other locks work); `MSG_PEEK` in `recvfrom`, `recvmsg` and
 #| `recvmmsg`, alone and beside each other flag (EPERM, and the same bytes then received without
-#| it); `sendfile`, `splice`, `tee` and `vmsplice` (ENOSYS, with nothing moved, and a file copied
-#| whole by read and write and by the C library's streams); shared memory and semaphores let
-#| through. The
+#| it); `sendfile`, `splice`, `tee`, `vmsplice` and `copy_file_range` (ENOSYS, with nothing moved,
+#| and a file copied whole by read and write and by the C library's streams); shared memory and
+#| semaphores let through. The
 #| sound's nodes by their names: a card's control node and playback streams and the timer, never
 #| a capture stream, the sequencer or a MIDI node, and in the root half a `/dev/snd` made there
 #| with one of each. In the root half too: a child's signals and a signal to a child; a crowd

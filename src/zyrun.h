@@ -957,13 +957,13 @@ struct zyrun_insn {
 #define ZYRUN_MSG_PEEK    0x00000002u
 
 /* Bytes moved from one open file to another with no copy in the program:
- * sendfile, splice, tee and vmsplice, each answered ENOSYS, "this kernel has
- * no such call". No library in the API level's promise makes one, nor any
+ * sendfile, splice, tee, vmsplice and copy_file_range, each answered ENOSYS,
+ * "this kernel has no such call". No library in the API level's promise makes one, nor any
  * that those need. A library that knows them (C++'s copy_file, GLib's) goes
  * on to read and write at ENOSYS, as on a kernel without them, and would
  * give up at EPERM. */
 #define ZYRUN_ABSENT(X) \
-	X(sendfile, 71) X(vmsplice, 75) X(splice, 76) X(tee, 77)
+	X(sendfile, 71) X(vmsplice, 75) X(splice, 76) X(tee, 77) X(copy_file_range, 285)
 
 /* The newest call this list was written against: rseq_slice_yield, 471, of
  * Linux 7.1 (one number on every architecture since 5.1). A number above it

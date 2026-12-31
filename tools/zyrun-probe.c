@@ -23,8 +23,8 @@
  * the filter on; the highest out-of-memory score, which it cannot lower;
  * the C library's locks and waits working, a mutex with priority inheritance
  * said not to be there, and no look into a socket that leaves its bytes;
- * sendfile, splice, tee and vmsplice not there and nothing moved by them,
- * and a file copied by read and write and by the C library's streams.
+ * sendfile, splice, tee, vmsplice and copy_file_range not there and nothing
+ * moved by them, and a file copied by read and write and by the C library's streams.
  * Of the pad, always: each ioctl that changes it refused (a grab, an effect
  * for its motor and one taken away, another key, an axis's range, the
  * repeat), the three of its own open file and the ones that read the pad
@@ -572,7 +572,7 @@ static int file_is(const char *path, const char *want, size_t n)
 	return r == 0 && at == n;
 }
 
-/* Bytes from one file to another: the four calls that move them with no
+/* Bytes from one file to another: the five calls that move them with no
  * copy in the program are not there, and move nothing; a file is copied as
  * any program copies it, by read and write and by the C library's streams */
 static void moves(void)
@@ -595,8 +595,9 @@ static void moves(void)
 		check(absent(syscall(SYS_sendfile, to, from, NULL, (size_t)64)) &&
 		      absent(syscall(SYS_splice, from, NULL, a[1], NULL, (size_t)64, 0)) &&
 		      absent(syscall(SYS_vmsplice, a[1], &iov, 1UL, 0)) && write(a[1], "1", 1) == 1 &&
-		      absent(syscall(SYS_tee, a[0], b[1], (size_t)1, 0)),
-		      "sendfile, splice, vmsplice and tee say there is no such call (ENOSYS)");
+		      absent(syscall(SYS_tee, a[0], b[1], (size_t)1, 0)) &&
+		      absent(syscall(SYS_copy_file_range, from, NULL, to, NULL, (size_t)64, 0)),
+		      "sendfile, splice, vmsplice, tee and copy_file_range say there is no such call (ENOSYS)");
 		check(lseek(from, 0, SEEK_CUR) == 0 && lseek(to, 0, SEEK_END) == 0 && read(a[0], part, 64) == 1 && part[0] == '1' &&
 		      read(b[0], part, 1) == -1 && errno == EAGAIN,
 		      "and nothing was moved: the file is where it was, the other is empty, the pipes have what was written");
