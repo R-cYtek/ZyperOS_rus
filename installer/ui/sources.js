@@ -339,7 +339,7 @@ const zSrc = (() => {
 					if (r.details) f.det = r.details;
 				} else {
 					const got = m.at && m.at[i] || await invoke("art_one", { tag: x.tag, name: m.full, kind: m.pics[i][0] });
-					if (!got) throw new Error("The free box art library has no such picture.");
+					if (!got) throw new Error(tr("The free box art library has no such picture."));
 					f.art = { path: got[0], what: word };
 				}
 				if (!w.el.classList.contains("on")) return;

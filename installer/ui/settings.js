@@ -91,10 +91,10 @@
 		const l = [], u = zSrc.used();
 		if (ssAcct.ready) l.push(row("ScreenScraper", ssAcct.user ? tr("Signed in as {user}", { user: ssAcct.user }) + (u ? " · " + u : "") : tr("Downloads box art, videos and details for games. Requires a free account."),
 			ssAcct.user ? btn(tr("Sign Out"), () => zSrc.signOut()) : btn(tr("Sign In…"), () => zSrc.signIn())));
-		if (tmdbOn()) l.push(row("TMDB", kept.tmdb_own ? tr("Using a personal key") : tr("Downloads posters and details for movies and TV shows") + (kept.tmdb ? "" : ". Requires a free key."),
+		if (tmdbOn()) l.push(row("TMDB", kept.tmdb_own ? tr("Using a personal key") : kept.tmdb ? tr("Downloads posters and details for movies and TV shows") : tr("Downloads posters and details for movies and TV shows. Requires a free key."),
 			kept.tmdb_own ? btn(tr("Remove Key"), () => invoke("settings_tmdb_key", { key: null }).then(() => { kept.tmdb_own = false; fill(); }, fail)) : btn(tr("Add Key…"), () => { askKey = !askKey; fill(); if (askKey) q(".st-key input", win.el).focus(); })));
 		if (tmdbOn() && askKey && !kept.tmdb_own) {
-			const i = h("input", { type: "password", "aria-label": "TMDB key", placeholder: "TMDB key", autocomplete: "off", spellcheck: "false" }), ok = h("button", { type: "submit", class: "ss-no", text: tr("Save") }), err = h("p", { class: "ss-err", role: "alert" });
+			const i = h("input", { type: "password", "aria-label": tr("TMDB key"), placeholder: tr("TMDB key"), autocomplete: "off", spellcheck: "false" }), ok = h("button", { type: "submit", class: "ss-no", text: tr("Save") }), err = h("p", { class: "ss-err", role: "alert" });
 			const f = h("form", { class: "st-key" }, i, ok, btn(tr("Get a Key…"), () => invoke("open_page", { page: "tmdb" }), "link"));
 			f.addEventListener("submit", (e) => {
 				e.preventDefault();

@@ -1,7 +1,8 @@
 // Every text of the installer is in every language of ui/lang/: node check-lang.mjs. A text missing or left over, a value ({name}) or an
-// element lost, or a count without one of its language's forms fails. The texts are what words.mjs finds
+// element lost, or a count without one of its language's forms fails; and so does a text the pages show without tr(), which no language
+// has. The texts are what words.mjs finds
 import { readFileSync, readdirSync } from "node:fs";
-import { pageWords, saidWords } from "./words.mjs";
+import { leftOut, pageWords, saidWords } from "./words.mjs";
 
 const UI = new URL("../ui/", import.meta.url), { words, plural } = pageWords(), said = saidWords();
 const names = Object.keys(new Function("return {" + /TR_NAMES = \{([^}]*)\}/.exec(readFileSync(new URL("i18n.js", UI), "utf8"))[1] + "}")()).filter((l) => l !== "en");
@@ -9,6 +10,13 @@ const files = readdirSync(new URL("lang/", UI)).filter((f) => f.endsWith(".js"))
 const bad = [], say = (l, what, key) => bad.push(l + ": " + what + ": " + JSON.stringify(key));
 for (const l of names) if (!files.includes(l)) bad.push(l + ": i18n.js offers it, and there is no lang/" + l + ".js");
 for (const l of files) if (!names.includes(l)) bad.push(l + ": lang/" + l + ".js is not in i18n.js's TR_NAMES");
+
+// The texts that are English in every language: a sample's names and the demo's own, and the games, jokes and achievements
+const ENGLISH = new Set(["Chrono Trigger", "Final Fight", "Pok\u00e9mon: Red", "Table of contents", "Disc data track", "(demo: the log opens in Finder here)",
+	"(demo: the log opens in the file manager here)", "Zyper Visits", "Achievement unlocked", "Points since the installer was opened", "Points for installs, games copied, and what Zyper gets up to. Click for your achievements."]);
+const out = leftOut(), plain = new Set(out.map(([, s]) => s));
+for (const [f, s] of out) if (!ENGLISH.has(s)) bad.push(f + ": shown without tr(), so in English in every language: " + JSON.stringify(s));
+for (const s of ENGLISH) if (!plain.has(s)) bad.push("check-lang.mjs: ENGLISH has a text that no page shows: " + JSON.stringify(s));
 
 // The forms a count has in each language, for whole numbers. Said here and not asked of Intl.PluralRules alone: the installer runs on the
 // language data of whatever computer it is on, and that differs (Vietnamese has "one" for 0 and 1 in newer data, only "other" in older).

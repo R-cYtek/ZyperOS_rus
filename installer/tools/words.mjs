@@ -22,7 +22,7 @@ function tokens(s, rust) {
 			const v = raw.replace(/\\(\r?\n\s*|u\{(\w+)\}|u(\w{4})|x(\w\w)|[\s\S])/g, (m, e, a, b, h) => a || b || h ? String.fromCodePoint(parseInt(a || b || h, 16)) : /^\r?\n/.test(e) ? "" : { n: "\n", t: "\t", r: "\r", 0: "\0" }[e] ?? e);
 			push("str", '"', byte ? null : v); i = j + 1; continue;
 		}
-		if (!rust && c === "`") { const [parts, e] = template(s, i + 1); push("tpl", "`", parts); i = e; continue; }
+		if (!rust && c === "`") { const [parts, e, plain] = template(s, i + 1); push("tpl", "`", parts); out[out.length - 1].push(plain); i = e; continue; }
 		if (!rust && c === "/" && !/^[\w$)\]"`}]$/.test(last.slice(-1) || "(") || (!rust && c === "/" && /^(return|typeof|case)$/.test(last))) {
 			let j = i + 1, set = false; while (end(s, j, i) && (s[j] !== "/" || set)) { if (s[j] === "\\") j++; else if (s[j] === "[") set = true; else if (s[j] === "]") set = false; j++; }
 			j++; while (/^[a-z]$/.test(s[j])) j++; push("re", "/", s.slice(i, j)); i = j; continue;
@@ -32,12 +32,12 @@ function tokens(s, rust) {
 	}
 	return out.filter((t) => t[0] !== "ws");
 }
-// the code inside a template's ${ }, each as its own tokens
+// the code inside a template's ${ }, each as its own tokens; and its own text, a \0 in each one's place
 function template(s, i) {
-	const parts = [];
+	const parts = []; let plain = "";
 	for (;;) {
-		if (s[i] === "\\") { i += 2; continue; }
-		if (s[i] === "`") return [parts, i + 1];
+		if (s[i] === "\\") { plain += s.slice(i, i + 2); i += 2; continue; }
+		if (s[i] === "`") return [parts, i + 1, plain];
 		if (s[i] === "$" && s[i + 1] === "{") {
 			let j = i + 2, d = 1;
 			while (d) {
@@ -47,9 +47,9 @@ function template(s, i) {
 				if (c === "{") d++; else if (c === "}") d--;
 				j++;
 			}
-			parts.push(s.slice(i + 2, j - 1)); i = j; continue;
+			parts.push(s.slice(i + 2, j - 1)); plain += "\0"; i = j; continue;
 		}
-		i++;
+		plain += s[i++];
 	}
 }
 // The arguments of the call whose "(" is at `at`: each a list of tokens
@@ -100,6 +100,48 @@ export function pageWords(files = readdirSync(new URL("ui/", ROOT)).filter((f) =
 		}
 	}
 	return { words, plural };
+}
+
+// The texts a page shows without tr(), so in English in every language: [file, text]. Shown is what an element's text or spoken name is set
+// to, an error's message, a text added to a translated one, and the words in a piece of HTML
+const SHOWN = /^(text|title|placeholder|alt|label|textContent|innerText|aria-label|data-tip)$/, SAYS = /^(tr|trn|trKids|trHas|trSaid)$/;
+// (two words side by side; a list of class names is none, nor a style rule)
+const wordy = (s) => /[A-Za-z]{2,}[,.:;!?)]* \(?[A-Za-z]{2,}/.test(s) && !/^[a-z\d -]*-[a-z\d -]*$/.test(s.trim()) && !/^[#.:].*\{.*\}$/.test(s);
+export function leftOut(files = readdirSync(new URL("ui/", ROOT)).filter((f) => f.endsWith(".js"))) {
+	const out = [];
+	const html = (s, f) => {
+		const names = [...s.matchAll(/\s(?:title|aria-label|placeholder|alt|data-tip)=\\?"([^"\\]*)/g)].map((m) => m[1]);
+		for (const x of [...names, ...s.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]*>?/g, "\n").split(/[\n\0]/)]) if (wordy(x)) out.push([f, x.trim()]);
+	};
+	const walk = (src, f) => {
+		const t = tokens(src), open = [], shut = [];	// each token's brackets, by where they open; and where each closes
+		const at = t.map(([k, x], i) => {
+			if (k === "p" && ")]}".includes(x)) shut[open.pop()] = i;
+			const now = open.slice();
+			if (k === "p" && "([{".includes(x)) open.push(i);
+			return now;
+		});
+		const is = (i, k, re) => !!t[i] && t[i][0] === k && re.test(t[i][1]), called = (b) => is(b, "p", /^\($/) && is(b - 1, "id", /./) ? t[b - 1][1] : "";
+		// one member of a list, or one argument: what stands between two commas
+		const member = (i) => {
+			const d = at[i].length, end = (j, re) => !t[j] || at[j].length < d || at[j].length === d && is(j, "p", re);
+			let a = i, b = i; while (!end(a - 1, /^[,;:={}]$/)) a--; while (!end(b + 1, /^[,;}]$/)) b++;
+			return [a, b];
+		};
+		t.forEach(([k, , v, plain], i) => {
+			if (k === "tpl") { v.forEach((p) => walk(p, f)); if (/<\w/.test(plain)) html(plain, f); return; }
+			if (k !== "str" || !v || SAYS.test(called(at[i].at(-1)))) return;
+			if (/<\w/.test(v)) return html(v, f);
+			if (!wordy(v)) return;
+			// out of the brackets that only hold it together: tr("...") + (key ? "" : ". And so on")
+			let from = i, to = i; for (let b = at[i].at(-1); b !== undefined && is(b, "p", /^\($/) && !called(b); b = at[b].at(-1)) { from = b; to = shut[b]; }
+			const [a, b] = member(from), given = is(a - 1, "p", /^[:=]$/) && t[a - 2] ? t[a - 2][0] === "str" ? t[a - 2][2] : t[a - 2][1] : "";
+			const added = (is(from - 1, "p", /^\+$/) || is(to + 1, "p", /^\+$/)) && t.slice(a, b + 1).some((x, n) => x[0] === "id" && SAYS.test(x[1]) && is(a + n + 1, "p", /^\($/));
+			if (SHOWN.test(given) || called(at[from].at(-1)) === "Error" || added) out.push([f, v]);
+		});
+	};
+	for (const f of files) walk(read("ui/" + f), f);
+	return out;
 }
 
 // What the app's own side can say: its strings that are sentences or the start of one, outside its tests and its log

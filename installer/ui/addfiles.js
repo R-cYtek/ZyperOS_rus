@@ -594,7 +594,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			if (one) { try { await applyNow(g, one); took++; } catch (err) { bad = bad || String(err); } } else if (ms.length) pst.ask.push(qOf(g));
 		}
 		pst.run = false;
-		if (bad) toast(bad);
+		if (bad) toast(trSaid(bad));
 		if (!quiet) toast(trn(took, "{took} poster downloaded", "{took} posters downloaded", { took }) + (pst.ask.length ? ". " + trn(pst.ask.length, "{n} needs a choice.", "{n} need a choice.", { n: pst.ask.length }) : ""));
 	};
 
@@ -2422,7 +2422,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// (what is under a choice: its own picture, or one downloaded before; with neither there is nothing to go back to)
 		const inFiles = !poster && artOfAlbum(what.name) === "tags";
 		const own = cov && (poster || inFiles || art.got.has(what.name)) ? [poster ? "TMDB Poster" : inFiles ? tr("Your Files") : tr("Downloaded"), poster ? tr("The poster downloaded before") : inFiles ? tr("The picture in the files") : tr("The cover downloaded before"), () => { setTag(what, ts, "cover", "", poster ? tr("the poster") : tr("the cover")); showInfo(infoAt); }] : null;
-		const file = () => zApp.invoke("pick_cover_file").then((pc) => { if (!pc) return; record(tview(what), tr("change the poster of “{name}”", { name: what.name }), () => { for (const t of ts) { const id = tid(what, t); tags[tview(what)][id] = { ...(tags[tview(what)][id] || {}), cover: "pick", coverPath: pc.path, coverData: pc.data }; } }); showInfo(infoAt); }, (e) => toast(String(e)));
+		const file = () => zApp.invoke("pick_cover_file").then((pc) => { if (!pc) return; record(tview(what), tr("change the poster of “{name}”", { name: what.name }), () => { for (const t of ts) { const id = tid(what, t); tags[tview(what)][id] = { ...(tags[tview(what)][id] || {}), cover: "pick", coverPath: pc.path, coverData: pc.data }; } }); showInfo(infoAt); }, (e) => toast(trSaid(String(e))));
 		zSrc.bar(b, poster ? tr("Poster source") : what.k === "books" ? tr("Cover source") : tr("Album art source"), () => poster
 			? [tmdbOn() ? ["TMDB", tr("Poster and details"), () => lookup(what, null, null, true)] : null, what.onCard ? null : [tr("Choose a File…"), tr("A picture on this computer"), file], what.onCard || !pickedOf(what) ? null : own,
 				what.onCard || cov === "none" ? null : [tr("None"), tr("No picture on the card"), () => { setTag(what, ts, "cover", "none", tr("the poster")); showInfo(infoAt); }]]
@@ -5320,7 +5320,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// a video's source: the file itself, streamed (the app lets that one file through its asset protocol); the demo's sample
 	const videoSrc = async (path) => {
 		if (DEMO) return "../_mockup/sample-video.mp4";
-		if (!path) throw new Error("That video's file is not known.");
+		if (!path) throw new Error(tr("That video's file is not known."));
 		await zApp.invoke("video_allow", { path });
 		return zApp.TAURI.core.convertFileSrc(path);
 	};
@@ -5341,7 +5341,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		vp.querySelector("b").textContent = b.dataset.mkVideo;
 		const v = vp.querySelector("video");
 		vp.hidden = false;
-		videoSrc(b.dataset.path).then((u) => { if (vp.hidden) return; v.src = u; v.play().catch(() => {}); }, (err) => { vclose(); toast(trSaid(String(err))); });
+		videoSrc(b.dataset.path).then((u) => { if (vp.hidden) return; v.src = u; v.play().catch(() => {}); }, (err) => { vclose(); toast(trSaid(String(err.message || err))); });
 	}, true);
 	const decorate = () => {
 		for (const row of d.querySelectorAll("#av-body .av-item, #av-body .av-track")) {

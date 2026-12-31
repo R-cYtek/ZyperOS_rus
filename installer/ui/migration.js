@@ -166,7 +166,7 @@
 				const linux = parts.filter((x) => x.fs === "ext4");
 				const lp = linux.find((x) => /storage|games|roms|share/i.test(x.label)) || linux[linux.length - 1];
 				const gp = parts.filter((x) => x.fs === "exfat").sort((a, b) => b.bytes - a.bytes)[0];
-				if (!lp && !gp) throw new Error("This card has no partition the installer can read.");
+				if (!lp && !gp) throw new Error(tr("This card has no partition the installer can read."));
 				s.src = gp && lp ? { kind: "split", games: at(gp), linux: at(lp) } : at(gp || lp);
 			}
 			if (!s.det) s.det = await invoke("import_detect_in", { source: s.src, labels: (s.card && s.card.labels) || [] });
@@ -423,7 +423,7 @@
 		try {
 			const parts = (await invoke("import_card_parts", { card: s.card.id })).filter((x) => x.fs === "ext4");
 			const p = parts.find((x) => /storage/i.test(x.label)) || parts[0];
-			if (!p) throw new Error("This card has no Linux partition.");
+			if (!p) throw new Error(tr("This card has no Linux partition."));
 			const linux = p.mounted ? { kind: "folder", path: p.mounted } : { kind: "ext4", card: s.card.id, slot: p.slot };
 			const split = { kind: "split", games: s.src, linux };
 			const plan = await invoke("import_plan", { source: split, os: s.osKey, games: s.games });
@@ -960,7 +960,7 @@
 		if (!on) return footGone(pls.e);
 		const c = selected(), l = places(), many1 = l.length > 1;
 		const e = pls.e || (pls.e = h("div", { class: "two two-pl" }, endBtn("from", "plc-b"), arrow(), endBtn("to")));
-		const fresh = state.action === "fresh", os = fresh || c.device ? "ZyperOS" : c.os || "SD", dest = [fresh ? tr("New ZyperOS card") : c.device ? tr("ZyperOS card") : c.os ? tr("{os} card", { os: c.os }) : c.name || "SD card", toSub(c, fresh ? DEVICE[state.device] || "" : handheldOf(c))];
+		const fresh = state.action === "fresh", os = fresh || c.device ? "ZyperOS" : c.os || "SD", dest = [fresh ? tr("New ZyperOS card") : c.device ? tr("ZyperOS card") : c.os ? tr("{os} card", { os: c.os }) : c.name || tr("SD card"), toSub(c, fresh ? DEVICE[state.device] || "" : handheldOf(c))];
 		const from = l.length ? [many1 ? tr("{l} places", { l: l.length }) : l[0].name, many1 ? l.map((x) => x.name).join(", ") : l[0].kind === "folder" || l[0].kind === "backup" ? tr("On this computer") : l[0].kind === "drive" ? inDrive(l[0]) : l[0].path.split(/[\\/]/).pop()] : state.step === "games" && !state.basic && state.games.view === "card" ? [tr("No files added"), tr("Optional")] : [tr("No files yet"), tr("Add from this computer")];
 		const key = JSON.stringify([l.map((x) => [x.kind, x.os, x.path, x.what[0]]), from, dest, os]);
 		if (e.dataset.key !== key) {
@@ -1035,7 +1035,7 @@
 		const busy = state.screen !== "main", c = M.picked ? selected() || (M.size && !M.dest ? planned() : null) : selected();
 		if (!c) return [tr("Copying to"), [epRow(sdPic(""), tr("No card yet"), tr("The card you're migrating to"))], [], []];
 		const fresh = M.picked ? M.install || !c.os : state.action === "fresh", hh = c.id === "planned" ? "" : handheldOf(c), zy = fresh || c.device || M.picked;
-		const row = epRow(sdPic(zy ? "ZyperOS" : c.os || "SD"), fresh ? tr("New ZyperOS card") : zy ? tr("ZyperOS card") : c.os ? tr("{os} card", { os: c.os }) : c.name || "SD card", c.id === "planned" ? [tr("{gb} GB", { gb: c.gb }), tr("Not in the reader yet")] : [!fresh && hh, [c.name !== hh && c.name, printedSize(c.size_bytes), c.reader && c.reader !== c.name ? c.reader : ""].filter(Boolean).join(" · ")]);
+		const row = epRow(sdPic(zy ? "ZyperOS" : c.os || "SD"), fresh ? tr("New ZyperOS card") : zy ? tr("ZyperOS card") : c.os ? tr("{os} card", { os: c.os }) : c.name || tr("SD card"), c.id === "planned" ? [tr("{gb} GB", { gb: c.gb }), tr("Not in the reader yet")] : [!fresh && hh, [c.name !== hh && c.name, printedSize(c.size_bytes), c.reader && c.reader !== c.name ? c.reader : ""].filter(Boolean).join(" · ")]);
 		const later = state.action === "fresh" && state.setup === "later" && !M.picked, n = M.picked ? (M.plan ? need() : 0) : basicBytes(), fr = M.picked ? (M.plan ? M.install ? gamesRoom(c).bytes : free() : null) : later ? null : roomLeft(c), facts = [];
 		if (!busy && fr != null) {
 			facts.push(epFact(fresh ? tr("Free after the install") : cardFreed() ? tr("Free after deletions") : tr("Free now"), size(fr)));
@@ -1173,7 +1173,7 @@
 	}
 	// a name too long for the label's one line breaks where its words do: Unofficial OS, Amber ELEC. A family of three
 	// ("ROCKNIX, AURKNIX or UnofficialOS") has no room on it: the words beside the picture name it
-	const nameOn = (os) => { if (/, .* or /.test(os || "")) return ["SD card"]; const m = os && os.length > 8 && /^(.*[a-z])([A-Z]+)$/.exec(os); return m ? [m[1], h("wbr"), m[2]] : [os || ""]; };
+	const nameOn = (os) => { if (/, .* or /.test(os || "")) return [tr("SD card")]; const m = os && os.length > 8 && /^(.*[a-z])([A-Z]+)$/.exec(os); return m ? [m[1], h("wbr"), m[2]] : [os || ""]; };
 	// an SD card with its system written on it; none, an empty place for one
 	function sdPic(os, cls, sub) {
 		const zy = os === "ZyperOS", c = h("span", { class: "sdp" + (zy ? " zy" : os === tr("To") ? " new" : os ? "" : " none") + (cls ? " " + cls : ""), "aria-hidden": "true" }, h("b", {}, ...nameOn(os), sub ? h("small", { text: sub }) : null));
@@ -1316,7 +1316,7 @@
 	const outSee = () => { const on = wfSwap() && outStill(); if (outIn && !on && wfSwap() && !still1()) { clearTimeout(outHold); outHold = setTimeout(() => { outHold = 0; render(); }, 900); } outIn = on; };
 	const outSlot = wfSlot(), fromSlot = wfSlot(), toSlot = wfSlot(), fromList = h("div", { class: "wf-list" }), fromTail = h("div");
 	wfG("from").in.append(fromSlot.el, fromList, fromTail); wfG("to").in.append(toSlot.el); wfG("out").in.append(outSlot.el);
-	const picFor = (os, c) => { const x = os ? sdPic(os, "", os === "ZyperOS" ? shortOf(handheldOf(c)) : "") : sdPic(tr("To")); if (!os) x.querySelector("b").textContent = c.name || "SD card"; return x; };
+	const picFor = (os, c) => { const x = os ? sdPic(os, "", os === "ZyperOS" ? shortOf(handheldOf(c)) : "") : sdPic(tr("To")); if (!os) x.querySelector("b").textContent = c.name || tr("SD card"); return x; };
 	// one card reader: the whole card is copied to this computer first. What that needs, what's free, and how long, said
 	// where the reader is chosen (the user, 2026-12-22). The time is for a card copied and read again, at 80 to 25 MB/s
 	const pcFree = () => parent && parent[1] != null ? parent[1] : null;
@@ -1449,7 +1449,7 @@
 					const pc = () => h("span", { class: "imp-way-pic wf-pc", "aria-hidden": "true" }, icon("computer"));
 					const cards = l.map((s) => h("button", { type: "button", class: "tile imp-way" + (okd && M.from === s ? " on" : ""), role: "radio", "aria-checked": String(okd && M.from === s), "data-imp": s.key },
 						s.backedUp ? pc() : h("span", { class: "imp-way-pic", "aria-hidden": "true" }, sdPic(s.os || tr("From"), "", s.os === "ZyperOS" ? shortOf(handheldOf(s.card)) : "")),
-						h("b", {}, s.backedUp ? (s.os ? tr("{os} backup", { os: s.os }) : tr("Backup")) : s.os ? tr("{os} card", { os: s.os }) : s.card.name || "SD card", s === hint && l.length > 1 ? h("span", { class: "badge", text: tr("Suggested") }) : null),
+						h("b", {}, s.backedUp ? (s.os ? tr("{os} backup", { os: s.os }) : tr("Backup")) : s.os ? tr("{os} card", { os: s.os }) : s.card.name || tr("SD card"), s === hint && l.length > 1 ? h("span", { class: "badge", text: tr("Suggested") }) : null),
 						h("span", { text: s.backedUp ? gb(s.backedUp.bytes) + " " + onPlace(s.backedUp.path) : [s.os === "ZyperOS" ? handheldOf(s.card) : s.os && s.card.name, srcSize(s), s.os ? "" : tr("System not recognized")].filter(Boolean).join(" · ") }),
 						!s.backedUp && s.os === "ZyperOS" && contents(s.card).length ? h("span", { text: trList(contents(s.card)) }) : null));
 					if (made) return cards;
@@ -2888,7 +2888,7 @@
 		const c = M.from, card = selected();
 		const oldWord = c.backedUp ? tr("Backup") : c.folder ? tr("Folder") : tr("From");
 		const oldName = c.folder && !c.backedUp ? (c.path || "").replace(/\/+$/, "").split("/").pop() : srcName(c);
-		const newName = card ? card.name || "SD card" : "";
+		const newName = card ? card.name || tr("SD card") : "";
 		const oldGB = c.card ? Math.round(c.card.size_bytes / 1e9) : c.backedUp ? Math.round(c.backedUp.bytes / 1e9) : null;
 		const newGB = card ? Math.round(card.size_bytes / 1e9) : null;
 		const same = !!newName && oldName.toLowerCase() === newName.toLowerCase();
