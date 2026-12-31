@@ -1035,9 +1035,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			if (wont) L.push(["warn", (trn(wont, "{wont} unsupported file", "{wont} unsupported files", { wont })), () => listShow(true, "bad")]);
 			if (TEST_ISSUES.av.length && samplesIn()) L.push(["warn", (trn(TEST_ISSUES.av.length, "{av} corrupted file", "{av} corrupted files", { av: TEST_ISSUES.av.length })), () => fixer(TEST_ISSUES.av)]);
 		} else if (tab === "bios") {
-			const n = +((d.getElementById("bios-sum") || { dataset: {} }).dataset.missing || 0);
+			const sum = (d.getElementById("bios-sum") || { dataset: {} }).dataset, n = +(sum.missing || 0), wrong = +(sum.wrong || 0);
 			const open = () => setTimeout(() => selectTab("bios"), 0);
 			if (n) L.push(["warn", (trn(n, "{n} missing BIOS file", "{n} missing BIOS files", { n })), open]);
+			if (wrong) L.push(["warn", tr("{wrong} wrong size", { wrong }), open]);
 			if (TEST_ISSUES.bios.length && samplesIn()) L.push(["warn", (trn(TEST_ISSUES.bios.length, "{bios} unrecognized BIOS file", "{bios} unrecognized BIOS files", { bios: TEST_ISSUES.bios.length })), open]);
 		} else if (tab === "media") {
 			if (art.ask.size) L.push(["choose", (trn(art.ask.size, "{ask} album with multiple cover matches", "{ask} albums with multiple cover matches", { ask: art.ask.size })), () => { selectTab("media"); setTimeout(() => { const run = d.getElementById("mk-mcrun"); if (run && !run.querySelector(".mk-lk")) pickAll("album", run); const c = d.getElementById("mk-mchoose"); if (c) c.scrollIntoView({ block: "start", behavior: stillMo() ? "auto" : "smooth" }); }, 50); }]);

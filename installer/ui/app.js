@@ -3593,7 +3593,7 @@ function foldSummaries() {
 		else if (!card && !b.optional) missing++;
 	}
 	const parts = [missing && trn(missing, "{missing} missing", "{missing} missing", { missing }), wrong && tr("{wrong} wrong size", { wrong }), copy && tr("{copy} to copy", { copy })].filter(Boolean);
-	out.bios = [parts.join(" · ") || tr("All set"), missing + wrong > 0, missing];
+	out.bios = [parts.join(" · ") || tr("All set"), missing + wrong > 0, { missing, wrong }];
 	return out;
 }
 function renderFolds() {
@@ -3603,7 +3603,7 @@ function renderFolds() {
 		const sum = $(k + "-sum");
 		sum.textContent = sums[k][0];
 		sum.classList.toggle("warn", !!sums[k][1]);
-		if (k === "bios") sum.dataset.missing = sums[k][2];
+		if (k === "bios") Object.assign(sum.dataset, sums[k][2]);
 	}
 	$("sources-none").hidden = state.games.paths.length > 0;
 	$("src-files").title = !state.games.paths.length ? tr("Add the folders or files your games are in.") : tr("{pathsSaid} added", { pathsSaid: pathsSaid() }) + " · " + tr("See, add or remove");
