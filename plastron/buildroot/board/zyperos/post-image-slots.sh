@@ -75,7 +75,9 @@ python3 -I "$COMMON/../../../scripts/image-modules-check.py" --target "$TARGET_D
 # it is the number that decision needs.
 # In MiB (1,048,576 bytes), the unit of genimage.cfg's 512M slot; not decimal MB
 GL32_ROOT_MIB=460
+ROOT_WARN_MIB=490
 if grep -q '^BR2_PACKAGE_LIB32_GL32=y' "${BR2_CONFIG:-/dev/null}" 2> /dev/null; then
+	ROOT_WARN_MIB=455
 	LIB32_KB=$(du -sk "$TARGET_DIR/usr/lib32" 2> /dev/null | cut -f1)
 	echo "post-image-slots: the 32-bit libraries (/usr/lib32) are $(( ${LIB32_KB:-0} / 1024 )) MiB before the root is packed"
 	if [ "$ROOT_BYTES" -gt $(( GL32_ROOT_MIB * 1048576 )) ]; then
@@ -84,6 +86,33 @@ if grep -q '^BR2_PACKAGE_LIB32_GL32=y' "${BR2_CONFIG:-/dev/null}" 2> /dev/null; 
 			"of its $SLOT slot. No image is made: this needs a decision" >&2
 		exit 1
 	fi
+fi
+
+# Some images share a board directory. Read the device from the root.
+ROOT_DEVICE=
+if [ -f "$TARGET_DIR/etc/zyperos/system" ]; then
+	ROOT_DEVICE=$(sed -n 's/^device //p' "$TARGET_DIR/etc/zyperos/system")
+fi
+# The 1.1.3-rc.2 log gives whole MiB only. Keep the byte count for next time.
+PREV_MIB=$(awk -v device="$ROOT_DEVICE" '$1 == device { print $2 }' <<'BASELINES'
+r36s 486
+pixel2 481
+g350 480
+rg35xxsp 456
+brick 451
+smartpro 450
+smartpros 452
+BASELINES
+)
+PREV_MIB=${PREV_MIB:-unknown}
+CHANGE=unknown
+if [ "$PREV_MIB" != unknown ]; then
+	CHANGE=$(printf '%+d' "$(( ROOT_BYTES / 1048576 - PREV_MIB ))")
+fi
+echo "post-image-slots: ${ROOT_DEVICE:-unknown} root $ROOT_BYTES bytes," \
+	"1.1.3-rc.2 $PREV_MIB whole MiB, change $CHANGE whole MiB"
+if [ "$ROOT_BYTES" -ge $(( ROOT_WARN_MIB * 1048576 )) ]; then
+	echo "post-image-slots: warning: ${ROOT_DEVICE:-unknown} root reached the $ROOT_WARN_MIB MiB warning level" >&2
 fi
 
 VERSION=$(sed -n 's/^version //p' "$TARGET_DIR/etc/zyperos/system" 2>/dev/null || true)
