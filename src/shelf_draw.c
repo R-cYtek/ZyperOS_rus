@@ -1204,14 +1204,17 @@ static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool 
 		g_snap_shelf.at_once = at_once;
 		g_grid_mode = expand;
 	}
-	const bool moved = g && ((expand && (owner != g_snap_focus.owner || g_snap_focus.card != g->card ||
-	                                     g_snap_focus.sib != g->sib)) ||
-	                         snapshelf_refocus((snapshelf_at){ g_snap_focus.sys, g_snap_focus.cursor,
-	                                                           g_snap_focus.file, g_snap_focus.gen },
-	                                           (snapshelf_at){ a->sys_cursor, v->cursor, g->file,
-	                                                           snapshelf_media_gen() }) ||
+	/* A fresh media lookup can affect any game. Only a selection change
+	 * releases a preview the player dismissed with B or a size change. */
+	const snapshelf_at was = { g_snap_focus.sys, g_snap_focus.cursor, g_snap_focus.file, g_snap_focus.gen };
+	const snapshelf_at at = { a->sys_cursor, v->cursor, g ? g->file : NULL, snapshelf_media_gen() };
+	const bool different = expand && g && (owner != g_snap_focus.owner ||
+	                                       g_snap_focus.card != g->card || g_snap_focus.sib != g->sib);
+	const bool moved = g && (different || snapshelf_refocus(was, at) ||
 	                         (g_snap_focus.es_wait && es_ready(game_roms_root(&a->sys.systems[owner], g),
 	                                                           game_folder(&a->sys.systems[owner], g))));
+	const bool dismissed = expand && g && g_grid_demo.seen && !different &&
+	                       !snapshelf_changed_game(was, at);
 
 	/* Under a page or a menu, which snapshelf holds the Video view's snap
 	 * through (snapshelf.h) */
@@ -1221,7 +1224,7 @@ static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool 
 	 * and once it has stopped: a snap waits for that anyway, and on All
 	 * Games every row of a held list is another folder's */
 	if (!g || (moved && !settled)) {
-		g_snap_focus.sys = -1;
+		if (!dismissed) g_snap_focus.sys = -1;
 		g_snap_focus.path[0] = '\0';
 	} else if (moved) {
 		MEDIA_READ();
@@ -1247,7 +1250,7 @@ static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool 
 			g_snap_focus.es_wait = !es_ready(roms, folder);
 	}
 	if (expand && !shot_path) {
-		grid_preview(a, moved, front, now, info);
+		grid_preview(a, moved && !dismissed, front, now, info);
 		return;
 	}
 	req = snapshelf_step(&g_snap_shelf, g ? g_snap_focus.path : "", front,

@@ -2250,6 +2250,7 @@ build-native/snaprest-check: tools/snaprest-check.c src/snaprest.c src/snaprest.
 check-gridrule: build-native/gridrule-check
 	@./build-native/gridrule-check
 	@python3 -B tools/grid-zoom-check.py
+	@python3 -B tools/grid-media-check.py
 
 build-native/gridrule-check: tools/gridrule-check.c src/gridrule.c src/gridrule.h FORCE
 	@mkdir -p build-native

@@ -162,7 +162,7 @@ $(BUILD)/cardpaint-check: tools/cardpaint-check.c $(CHECK_OBJS) FORCE
 SNAP_SAN := $(shell echo 'int main(void){return 0;}' | $(CC) -fsanitize=undefined -x c - -o /dev/null 2>/dev/null && echo -fsanitize=undefined -fno-sanitize-recover=all)
 $(BUILD)/snapsize-check: tools/snapsize-check.c src/snapview.c $(filter-out $(OBJ)/snapview.o,$(CHECK_OBJS)) FORCE
 	$(CC) $(CFLAGS) $(SNAP_SAN) -DSNAP_FRAMES='"$(CURDIR)/$(BUILD)/snapsize-frames"' -o $@ \
-	      tools/snapsize-check.c src/snapview.c $(filter-out $(OBJ)/snapview.o,$(CHECK_OBJS)) $(LDLIBS)
+	      tools/snapsize-check.c $(filter-out $(OBJ)/snapview.o,$(CHECK_OBJS)) $(LDLIBS)
 
 $(BUILD)/putpace-check: tools/putpace-check.c $(CHECK_OBJS) FORCE
 	$(CC) $(CFLAGS) -o $@ tools/putpace-check.c $(CHECK_OBJS) $(LDLIBS)

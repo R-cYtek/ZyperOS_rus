@@ -107,8 +107,13 @@ unsigned snapshelf_media_gen(void)
 	return g_media_gen;
 }
 
+bool snapshelf_changed_game(snapshelf_at was, snapshelf_at now)
+{
+	return was.sys != now.sys || was.cursor != now.cursor ||
+	       strcmp(was.file ? was.file : "", now.file ? now.file : "") != 0;
+}
+
 bool snapshelf_refocus(snapshelf_at was, snapshelf_at now)
 {
-	return was.sys != now.sys || was.cursor != now.cursor || was.gen != now.gen ||
-	       strcmp(was.file ? was.file : "", now.file ? now.file : "") != 0;
+	return was.gen != now.gen || snapshelf_changed_game(was, now);
 }
