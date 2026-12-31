@@ -1702,6 +1702,7 @@ for _name, _tag, _flags in (
         ("keys", "PS1", ["--gamemenu", "13", "--gm-keys", "0"]),
         ("keys-ingame", "PS1", ["--gamemenu", "13", "--gm-keys", "1"]),
         ("n64-end", "N64", ["--gamemenu", "13"]),
+        ("n64-alone", "N64", ["--gamemenu", "10"]), ("alone", "PS1", ["--gamemenu", "9"]),
         ("dc", "DC", ["--gamemenu", "2"]), ("dc-end", "DC", ["--gamemenu", "13"]),
         ("dc-place", "DC", ["--gamemenu", "2"]), ("dc-mixed", "DC", ["--gamemenu", "2"]),
         ("stick", "PS1", ["--gamemenu", "9"]),
@@ -1800,6 +1801,7 @@ CTL_FOCUS = {"gamemenu-pak": "Mario Kart 64 (USA).z64",
              "gamemenu-rumble-list": "Mario Kart 64 (USA).z64",
              "gamemenu-rumble-own-list": "Mario Kart 64 (USA).z64",
              "gamemenu-controls-n64-end": "Mario Kart 64 (USA).z64",
+             "gamemenu-controls-n64-alone": "Mario Kart 64 (USA).z64",
              **{"gamemenu-controls-" + _n: _SONIC for _n in ("dc", "dc-end", "dc-place", "dc-mixed")}}
 # A game's details with its own buttons (Buttons, This Game), the cursor on
 # the row (below the first screenful since File, DESIGN.md 11.69), and the
@@ -1823,7 +1825,10 @@ SHOT_LIB = {"gamemenu-rumble-own-list": {"rumble.N64.Mario Kart 64 (USA).z64": "
             # Y on cross, which B gives, in Y's list: the foot's A Swap and Y
             # Both, and what each does; and Y given cross as well, the two
             # rows each with the other's glyph (issue #305)
-            "gamemenu-controls-shared": {_MGS: "1;y:b"}}
+            "gamemenu-controls-shared": {_MGS: "1;y:b"},
+            # L2 and R2 Alone on On: the button each has taken, under it
+            "gamemenu-controls-n64-alone": {"hotkeys": "2;alone:1"},
+            "gamemenu-controls-alone": {"hotkeys": "2;alone:1"}}
 # mGBA's palette row on a Game Boy Color palette, as the page keeps a pick
 for _name, _pick in (("coreopts-page-arrows", "GBC Gray \u2190B"), ("coreopts-page-arrows-up", "GBC Red \u2191A")):
     SHOT_LIB[_name] = {"coreopt.GB.mgba_gb_colors": _pick}
@@ -2824,8 +2829,12 @@ for _row in (140, 141, 142, 143, 146, 147, 148, 149, 150, 151, 152, 153):
     EXTRA.setdefault("speed-guide-%d" % _row, ("demo", "SFC", ["--screen", "games", "--hk-game", "--hotkeys", str(_row)]))
 EXTRA.setdefault("speed-set", ("demo", "PS1", ["--hotkeys", "122"]))
 SHOT_LIB["speed-set"] = {"hotkeys": "2;ffspeed:max,ffmute:1,rwon:1,rwsecs:60,slow:0.25,vhs:0,alone:0"}
+# L2 and R2 Alone on On for every game, which takes the two from PS1 and N64 games
+EXTRA.setdefault("speed-alone-on", ("demo", "PS1", ["--hotkeys", "126"]))
+SHOT_LIB["speed-alone-on"] = {"hotkeys": "2;alone:1"}
 for _name, _tag, _row in (("game", "SFC", "122"), ("game-alone", "SFC", "126"), ("game-heavy", "PS1", "122"),
-                          ("game-used", "PS1", "126"), ("game-never", "N64", "122")):
+                          ("game-used", "PS1", "126"), ("game-one", "N64", "126"), ("game-spare", "DC", "126"), ("game-saves", "PS1", "128"),
+                          ("game-never", "N64", "122")):
     EXTRA.setdefault("speed-" + _name, ("demo", _tag, ["--screen", "games", "--hk-game", "--hotkeys", _row]))
 EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-capture", "2", "--hk-key", "3"]))
 # Player 2 (src/p2.h): its one page over a paused NES game in every state

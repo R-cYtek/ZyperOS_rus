@@ -137,8 +137,11 @@ ran, text = run("bare-none", "200:l2;290:;500:r2;590:;", 1, 700, ALL + "\talone=
                 then=((100, b"SETMAP\tmap=l2:none,r2:none\n"),))
 check("a button given nothing is rewind's too", len(jumps(ran)) == 1 and speeds == ["2", "1"], (jumps(ran), speeds))
 ran, text = run("bare-given", "200:l2;290:;500:r2;590:;", 0, 700, ALL + "\talone=l2r2",
-                then=((100, b"SETMAP\tmap=l2:a,r2:b\n"),))
-check("and one given a game button is the game's", not jumps(ran) and not speeds, (jumps(ran), speeds))
+                then=((100, b"SETMAP\tmap=l2:a,r2:b\nSETHOTKEYS\tkeys=rewind:l2,ffwd:r2\trewind=30\n"),))
+check("and one given a game button is the game's, as the launcher says with its map", not jumps(ran) and not speeds, (jumps(ran), speeds))
+ran, text = run("bare-map", "200:l2;290:;500:r2;590:;", 1, 700, ALL + "\talone=l2r2\tmap=l1:l2,l2:l1,r1:r2,r2:r1")
+check("on a system whose own map moves them (Dreamcast), theirs all the same", len(jumps(ran)) == 1 and speeds == ["2", "1"] and
+      not any(b for _, b in ran), (jumps(ran), speeds))
 ran, text = run("lead", "200:l2;203:l2+select;209:;400:r2;403:r2+select;409:;", 1, 600, ALL + "\talone=l2r2")
 check("SELECT a moment after them is their chord, a tap", speeds[:1] == ["0.5"] and speeds[1:] == ["2", "1"] and not jumps(ran), (speeds, jumps(ran)))
 ran, text = run("bare-off", "200:l2;290:;300:r2;390:;", 0, 500, ALL)

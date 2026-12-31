@@ -214,8 +214,8 @@ static void speeds(void)
 
 	printf("rewind and speed\n");
 	hk_default(&t);
-	ck(t.rewind == HK_RW_AUTO && hk_seconds(t.length) == 30 && hk_slow_quarters(t.slow) == 2 && t.vhs && t.alone,
-	   "from the start: Rewind by the system, 30 seconds, 1/2x, the tape's look, L2 and R2 alone");
+	ck(t.rewind == HK_RW_AUTO && hk_seconds(t.length) == 30 && hk_slow_quarters(t.slow) == 2 && t.vhs && t.alone == HK_RW_AUTO,
+	   "from the start: Rewind by the system, 30 seconds, 1/2x, the tape's look, L2 and R2 alone by the system");
 	ck(hk_rewinds(&t, true) && !hk_rewinds(&t, false), "Auto is the system's answer");
 	hk_run_speed(&t, true, true, true, s, sizeof s);
 	ck(!strcmp(s, "ffspeed=2\tslow=0.5\trewind=30\tvhs=1\trewsave=1\tlasttime=day\talone=l2r2"), "what an SNES game is told");
@@ -227,7 +227,8 @@ static void speeds(void)
 	u.rewind = HK_RW_ON;
 	u.length = HK_RL_60;
 	u.slow = HK_SM_14;
-	u.vhs = u.alone = false;
+	u.vhs = false;
+	u.alone = HK_RW_OFF;
 	u.ff_mute = true;
 	ck(!hk_equal(&t, &u) && hk_keys_equal(&t, &u) && !hk_speed_equal(&t, &u), "each half told from the other");
 	hk_store(&u, s, sizeof s);
@@ -235,6 +236,10 @@ static void speeds(void)
 	   "all of it kept and read back");
 	hk_run_speed(&u, false, true, true, s, sizeof s);
 	ck(!strcmp(s, "ffspeed=2\tslow=0.25\tffmute=1\trewind=60"), "and told: On over the system's Off, no look, no L2 and R2 alone");
+	u.alone = HK_RW_ON;
+	hk_store(&u, s, sizeof s);
+	ck(strstr(s, ",alone:1") && hk_load(s, &t) && t.alone == HK_RW_ON, "On kept beside Auto, and read back");
+	u.alone = HK_RW_OFF;
 	u.rewind = HK_RW_OFF;
 	ck(!hk_rewinds(&u, true), "Off over the system's On");
 	for (i = 0; i < sizeof BAD / sizeof BAD[0]; i++) ck(!hk_load(BAD[i], &t), BAD[i]);

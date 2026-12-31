@@ -185,7 +185,7 @@ static void refresh(const ctlscr_game *g)
 		m->lstick_own = lstick_own(g->s->tag, lf, &own);
 	}
 	m->pak = g->pak;
-	hotkeys_alone(g->s, file, &m->alone[0], &m->alone[1]);
+	hotkeys_alone(g->s, file, &m->alone[0], &m->alone[1], m->taken);
 	/* The scope's level: the system's under Applies To's system, else the
 	 * game's; each falls back as src/rumble.h says */
 	if (g->rumble) {

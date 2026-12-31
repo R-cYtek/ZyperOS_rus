@@ -11467,11 +11467,19 @@ goes forward again as far as the game had come and Y puts it back where it
 was. A table kept from before (`1;`) that left the speed's three hotkeys as they came takes the new
 keys; one that changed any keeps the player's, and Rewind is None.
 
-**L2 and R2 alone**, held with no SELECT, rewind and fast forward too, where
-the game leaves them free: on a core found to read neither, or to read them for
-something the console's own pad has no such button for (`ctl_free_triggers`:
-mGBA's Turbo L and R, Beetle PCE's six-button switch), and on any system a
-button the player gave nothing. A button the player gave a job keeps it.
+**L2 and R2 alone**, held with no SELECT, rewind and fast forward too. **Auto**
+gives them those where the game can spare them: on a core found to read
+neither, or to read them for something it can do without (`ctl_free_triggers`:
+mGBA's Turbo L and R, Beetle PCE's six-button switch, and two keys of the
+Atari 5200's keypad), and on any system a button the player gave nothing.
+**On** gives them those on every other system too (PlayStation, Virtual Boy,
+WonderSwan, where they are down and up of the second d-pad, and the Atari 2600,
+whose keypad games have their * and # on them), whose games then go without the
+two *(2026-12-30: the row was Not Available there)*. The line under the list
+says so: for every game that PS1 and N64 games lose them, for a system or a game
+that games here use these buttons, but not on Dreamcast and PSP, where neither
+does anything. The Controls tab says what the game has lost under each button On
+took, as for a button on Nothing: "Z has no button now". A button the player gave a job keeps it.
 Diatom is told which of the two are free (`alone=l2r2`), and the game does not
 see those. The Controls tab and the read-only pages then say Rewind and Fast
 Forward on them. Held only: a tap is nothing. Where a system does not rewind,
@@ -11483,11 +11491,13 @@ Controls tab under Hotkeys. Every row is a choice, round on Left and Right, A
 its list: **Rewind** (Auto, On, Off; a system's and a game's On or Off, what
 Auto comes to there), **Rewind Length** (10, 30, 60 Seconds), **Fast Forward
 Speed** (1.5x, 2x, 3x, Max), **Slow Motion Speed** (3/4x, 1/2x, 1/4x),
-**Sound** (Off, Follow Speed), **VHS Effect** and **L2 and R2 Alone** (Off,
-On), **Last Time On...** (Off, After a Day, Always) and **Rewind Saves** (Auto,
+**Sound** (Off, Follow Speed), **VHS Effect** and **L2 and R2 Alone** (Auto,
+On, Off; a system's and a game's Auto says what it comes to there: `Auto · On`,
+`Auto · Off`, or the one button that is free), **Last Time On...** (Off, After a Day, Always) and **Rewind Saves** (Auto,
 On, Off). A row that can do nothing here is quiet and says why in its value,
-as everywhere: L2 and R2 Alone **Not Available** where the game plays with
-both, Last Time On... **No Rewind Saves** while those are off. Auto is on for the systems with a `rewind|` line in config/systems.cfg,
+as everywhere: L2 and R2 Alone **Not Available** where both have a job that
+stays (a DS game's screens and stylus, or one the player gave), or the game is
+a program of its own (OpenBOR), Last Time On... **No Rewind Saves** while those are off. Auto is on for the systems with a `rewind|` line in config/systems.cfg,
 measured on the slowest handheld, and off for the rest, where the footer says
 the games may stutter. A system whose cores draw with the GPU cannot rewind:
 its row is quiet and says **Not Available**, and Rewind Length and VHS Effect

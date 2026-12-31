@@ -1564,7 +1564,7 @@ static void controls_pages(app *a, SDL_Texture *bg, const menu_style *over, void
 			const char *file = sv_game(sv, sv->cursor)->file;
 
 			hks_get(HKS_GAME, s->tag, file, &hk);
-			hotkeys_alone(s, file, &l2, &r2);
+			hotkeys_alone(s, file, &l2, &r2, NULL);
 		} else {
 			hks_get(HKS_EVERY, NULL, NULL, &hk);
 		}
