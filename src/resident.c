@@ -2,6 +2,7 @@
 /* The Diatom transport: the launcher's side of the socket to the resident
  * emulator. Nothing in it knows which device it runs on. */
 #include "startparent.h"
+#include "mixsession.h"
 #include "diatompid.h"
 #include "gamestall.h"
 #include "device.h"
@@ -403,6 +404,26 @@ static bool d_starting(void)
 	return diatom_pid(&age) > 0 && age < RESIDENT_START_MS;
 }
 
+/* Like launch.sh's start_resident, including the hook after the base
+ * ALSA setup. Keep that hook out of the launcher and the output worker.
+ * Make the environment for this child only, before its fork. */
+static long resident_spawn(char *const argv[])
+{
+	const char *base = getenv("ALSA_CONFIG_PATH");
+	const char *extra[3] = { "ZYPEROS_MIX_PCM=1" };
+	char path[1024];
+
+	if (!mix_pcm_enabled()) return plat_spawn_detached_pid(argv, NULL, P_ROOT);
+	int n = snprintf(path, sizeof path, "ALSA_CONFIG_PATH=%s:/tmp/zyperos_game.hook",
+	                 base && *base ? base : "/usr/share/alsa/alsa.conf");
+	if (n < 0 || (size_t)n >= sizeof path) {
+		errno = E2BIG;
+		return -1;
+	}
+	extra[1] = path;
+	return plat_spawn_detached_pid(argv, extra, P_ROOT);
+}
+
 void plat_resident_restart(void)
 {
 	char elf[512], save[512], bios[512], cores[512];
@@ -438,7 +459,7 @@ void plat_resident_restart(void)
 	argv[9] = (char *)"--language";
 	argv[10] = (char *)lang_code(i18n_lang());
 	argv[11] = NULL;
-	started = plat_spawn_detached_pid(argv, NULL, P_ROOT);
+	started = resident_spawn(argv);
 	d_started = started;
 	d_started_at = plat_now_ms();
 	if (started <= 0)

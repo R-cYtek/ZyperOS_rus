@@ -715,7 +715,7 @@ bool aout_port_release(void)
 
 bool aout_port_handoff(void)
 {
-	if (!mix_enabled() || !getenv("ZYPEROS_MIX_PCM")) return true;
+	if (!mix_enabled() || !mix_pcm_enabled()) return true;
 	eq_share_port_set(plat_volume_get(), plat_muted(), plat_headphones_present());
 	aout_apply_now(true);
 	return mix_handoff();
@@ -723,7 +723,7 @@ bool aout_port_handoff(void)
 
 void aout_port_follow(bool fresh)
 {
-	if (!mix_enabled() || !getenv("ZYPEROS_MIX_PCM")) return;
+	if (!mix_enabled() || !mix_pcm_enabled()) return;
 	if (fresh) {
 		g_aout_policy = aout_load();
 		g_channels = channels_load();

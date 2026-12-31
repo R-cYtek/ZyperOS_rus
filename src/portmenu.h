@@ -21,6 +21,7 @@
  * Continue: the game goes on, which is never the wrong thing to do with a
  * game nobody asked to end. */
 
+#include "mixsession.h"
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -80,7 +81,7 @@ static inline bool port_menu_for(const char *core)
  * menu opens MP4. tools/pico8-mp4-check.py holds all of it. */
 static inline bool port_keeps_mp4(const char *core)
 {
-	return port_menu_for(core) && (getenv("ZYPEROS_MIX_PCM") ||
+	return port_menu_for(core) && (mix_pcm_enabled() ||
 	       !strcmp(core, "run:ZyperOS/pico8/PICO-8.sh"));
 }
 #define PORT_KEEPS_MP4  "mp4"

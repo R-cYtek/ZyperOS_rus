@@ -13,7 +13,7 @@ MIX_MENU_LIBS := -Wl,--wrap=bgm_dec_read $(shell pkg-config --libs sdl2)
 endif
 build-native/mixbus-check: src/btvol.h $(MIX_MENU_SRC) src/bgm.h src/bgm_dec.h src/pcm_share.h
 
-build-native/mixbus-check: tools/mixbus-check.c src/mixbus.c src/mixbus.h src/mixlevels.h src/pcmmix.c src/pcmmix.h src/pcm_out.h src/spawn.c src/spawn.h src/eqdsp.h src/eqtune.h src/eqtune_follow.h src/speakerhold.h src/xrunburst.h src/boost.h src/audioout.h diatom/port/mixgame.h
+build-native/mixbus-check: tools/mixbus-check.c src/mixbus.c src/mixbus.h src/mixsession.h src/mixlevels.h src/pcmmix.c src/pcmmix.h src/pcm_out.h src/spawn.c src/spawn.h src/eqdsp.h src/eqtune.h src/eqtune_follow.h src/speakerhold.h src/xrunburst.h src/boost.h src/audioout.h diatom/port/mixgame.h
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O2 -g -Isrc $(MIX_MENU_FLAGS) -o $@ \
 	      tools/mixbus-check.c src/pcmmix.c src/spawn.c $(MIX_MENU_SRC) -lm -lpthread $(MIX_MENU_LIBS)

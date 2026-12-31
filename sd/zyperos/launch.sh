@@ -500,9 +500,15 @@ diatom_running() {
 # A complete set of matching audio clients, checked at packaging time.
 # The listener belongs to this session across launcher restarts. Nothing
 # opens a device or waits for the worker here.
-unset ZYPEROS_MIX_V1 ZYPEROS_MIX_PCM
+unset ZYPEROS_MIX_V1 ZYPEROS_MIX_PCM ZYPEROS_EARLY_MIX
 if [ -f "$ZYPEROS_DIR/mix-v1" ]; then
-	export ZYPEROS_MIX_V1="zyperos-mix-$$"
+	# Keep the first launcher's session for the full life of this shell,
+	# including ports, a failed first launcher and later replacements.
+	if [ -n "$EARLY" ]; then
+		export ZYPEROS_MIX_V1="zyperos-mix-early-$EARLY"
+	else
+		export ZYPEROS_MIX_V1="zyperos-mix-$$"
+	fi
 	# A matching system image supplies the PCM for every ABI it runs.
 	# Only the resident (Java Sound) and the port process inherit a hook.
 	if [ -s /usr/lib/alsa-lib/libasound_module_pcm_zymix.so ] &&
@@ -513,7 +519,8 @@ if [ -f "$ZYPEROS_DIR/mix-v1" ]; then
 		   sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_game.conf > /tmp/zyperos_game.hook &&
 		   ZYPEROS_RELAY=1 sh "$ZYPEROS_DIR/eq-port.sh" --mix > /tmp/zyperos_port_eq.conf &&
 		   sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_port_eq.conf > /tmp/zyperos_port_eq.hook &&
-		   cp /tmp/zyperos_port_eq.hook /tmp/zyperos_port_bt.hook; then
+		   cp /tmp/zyperos_port_eq.hook /tmp/zyperos_port_bt.hook &&
+		   { [ -z "$EARLY" ] || : > /dev/early.mix-pcm; }; then
 			export ZYPEROS_MIX_PCM=1
 		else
 			echo "audio: cannot configure the shared ALSA output" >> "$LOG"
@@ -1913,7 +1920,7 @@ mix_workers() {
 	for p in $(grep -l -a -e '-[-]audio-mix' /proc/[0-9]*/cmdline 2> /dev/null); do
 		p=${p%/cmdline}
 		# This session's, by the name launch.sh gave it
-		grep -q -a -F "ZYPEROS_MIX_V1=$ZYPEROS_MIX_V1" "$p/environ" 2> /dev/null && echo "${p##*/}"
+		grep -q -a -F -e "ZYPEROS_MIX_V1=$ZYPEROS_MIX_V1" -e "ZYPEROS_EARLY_MIX=$ZYPEROS_MIX_V1" "$p/environ" 2> /dev/null && echo "${p##*/}"
 	done
 }
 mix_gone() {
