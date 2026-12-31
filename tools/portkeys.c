@@ -3175,6 +3175,17 @@ static bool stopped(int pid)
 	return p && p[1] == ' ' && (p[2] == 'T' || p[2] == 't');
 }
 
+/* A port told to stop, waited for until it has: 50 naps of 2 ms at the most,
+ * false where they ran out */
+static bool stop_waited(int pid)
+{
+	for (int i = 0; i < 50; i++) {
+		if (stopped(pid)) return true;
+		usleep(2000);
+	}
+	return stopped(pid);
+}
+
 static bool write_all(int fd, const void *buf, size_t n)
 {
 	const uint8_t *b = buf;
@@ -4284,7 +4295,7 @@ static int menu_over(const char *extra)
 	fprintf(stderr, "portkeys: %s over pid %d\n", lock ? "MENU's lock" : "MENU, the in-game menu", pid);
 	app_pause(pg);
 	kill(-pg, SIGSTOP);
-	for (i = 0; i < 50 && !stopped(pid); i++) usleep(2000);
+	if (!stop_waited(pid)) fprintf(stderr, "portkeys: pid %d has not stopped in time; its frame as it is\n", pid);
 	/* A refresh more, for a flip it had asked for to land: then the frame on
 	 * the panel is the one it stopped on */
 	usleep(20000);

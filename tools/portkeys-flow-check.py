@@ -6,7 +6,8 @@ for an app from the pipe it writes its wishes into (rumble_tick, with the real r
 tools/pkrumble.c), and the degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles.
 And the screenshot's button with the recording it starts and ends (rec_pressed to rec_tick), in a
 program of its own (portkeys-rec-check.c), and the holds judged while the joypad is held, START+
-SELECT and MENU+START, over a port and over your PICO-8 (portkeys-hold-check.c)."""
+SELECT and MENU+START, over a port and over your PICO-8 (portkeys-hold-check.c), and how the wait
+for a port told to stop ends (portkeys-stop-check.c)."""
 from pathlib import Path
 import os
 import shlex
@@ -69,6 +70,9 @@ for a, b in (("/* The joypad `fd` held by this program's file of it.", 'static v
 # menu's end, whole, for the way back into it after a power-off
 states = source.index("/* What there is to say of a port's states once in a start")
 states_end = source.index('/* A load the port could not go on from, said over', states)
+# And the wait for a port told to stop, whole: stopped and stop_waited
+stop = source.index("/* The process stopped, as /proc says: state T.")
+stop_end = source.index('static bool write_all(', stop)
 with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     generated = Path(tmp) / 'portkeys-flow.inc'
     generated.write_text(
@@ -127,3 +131,8 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     subprocess.run(cc + ['-std=gnu11', '-D_GNU_SOURCE', '-I' + tmp, '-I' + str(root / 'src'), '-I' + str(root / 'tools'),
                          str(root / 'tools/portkeys-back-check.c'), '-o', back], check=True)
     subprocess.run([back], check=True, timeout=15)
+    (Path(tmp) / 'portkeys-stop.inc').write_text(
+        f'#line {source[:stop].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[stop:stop_end])
+    waits = str(Path(tmp) / 'stop-check')
+    subprocess.run(cc + ['-std=gnu11', '-D_GNU_SOURCE', '-I' + tmp, str(root / 'tools/portkeys-stop-check.c'), '-o', waits], check=True)
+    subprocess.run([waits], check=True, timeout=15)

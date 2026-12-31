@@ -53,4 +53,6 @@ CHECKS += check-portkeys-flow
 #| whatever the trip (warn_c); and the holds judged here while
 #| portkeys holds the joypad, over a port's copy and over your PICO-8: START+SELECT ten seconds makes
 #| SELECT held the MENU Button, once a hold, at once and for the next launcher, and MENU+START goes
-#| home
+#| home; and how the wait for a port told to stop ends before the in-game menu
+#| (portkeys-stop-check.c): it has stopped, by its own line in /proc and as soon as that says so, or
+#| the time ran out, for one that still runs and for one that is gone
