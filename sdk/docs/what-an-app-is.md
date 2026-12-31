@@ -29,14 +29,14 @@ An app does not start from an empty screen. The library draws and sounds as the 
 
 Use `zy_screen_of` for the screen layout. Use `zy_has` for features such as a second stick or a motor.
 
-From **ZyperOS 1.1.3-rc.3**, every handheld whose image supports apps opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does.
+From **ZyperOS 1.1.3-rc.3**, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does.
 
 | Handheld | Can I try my own app? | Limit Test on a real one |
 |---|---|---|
 | R36S and models that use the R36S image | Yes | Passed |
 | TrimUI Brick Pro | Yes | Passed |
 | GKD Pixel 2, BatleXP G350, TrimUI Brick, Smart Pro and Smart Pro S | Yes | Not run yet |
-| Anbernic RG35XX SP | This image does not support apps. | Not run yet |
+| Anbernic RG35XX SP | Yes. Not tested on a real one yet. | Not run yet |
 
 Limit Test is a small app of ours. It starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.
 

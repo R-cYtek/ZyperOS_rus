@@ -300,7 +300,7 @@ LEVEL = ROOT / 'build-native/zyrun-level'
 # hand, so that a line of a device.sh that is lost or changed closes no
 # handheld, and opens none, without a word: an image opens with its APPS_OPEN
 # and with this list, together
-OPEN = ('brick', 'g350', 'pixel2', 'r36s', 'smartpro', 'smartpros')
+OPEN = ('brick', 'g350', 'pixel2', 'r36s', 'rg35xxsp', 'smartpro', 'smartpros')
 NO_FILTER = 'zyrun: no box on this system: its kernel takes no system call filter (seccomp, CONFIG_SECCOMP_FILTER): Invalid argument'
 
 
@@ -312,7 +312,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         on_card=True, store=None, said=None, eq=False, card2=False, picker='a', keys=True, probe=None,
         image=IMAGE, fb=False, pipe=True, comm=None, left=(), group=False, kernel=KERNEL, kept=None,
         device='pixel2', asks=1, opened='1', ca=False, first=None, sums=True, books=None, files=None, gap=False,
-        worker=None, more_packs=None):
+        worker=None, more_packs=None, ports=True):
     """launch.sh with one app request; portkeys's stand-in sends
     `signal_name` (None: nothing) once the app runs. `store` is zystore's
     stand-in in the system image: None for an image with none, else gate's
@@ -351,7 +351,8 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     holds as it ends: what the panel shows until the next program draws.
     `worker`: the launcher's worker of the shared output is still up as it
     ends, held by MP4's connection ('ends': it goes 0.4 s after MP4 has;
-    'stays': it does not).
+    'stays': it does not). `ports`: what the RG35XX SP's device.sh is told of
+    its ports' files, whole or not, where a real one reads its own.
     The stand-ins' lines, the launcher's log, and the scratch folder"""
     # A handheld's image names it: one device.sh can be two handhelds'
     image = image.replace('device pixel2\n', f'device {device}\n')
@@ -427,6 +428,9 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     # Its own two lines for apps go, and the check's come in their place
     script = '\n'.join(l for l in edit(ROOT / 'sd' / device / 'device.sh').split('\n')
                        if not l.startswith(('APPS_KERNEL=',) + (() if opened is None else ('APPS_OPEN=',))))
+    if device == 'rg35xxsp':
+        script, asked = re.subn(r'(?m)^if ! rg35xxsp_ports_ready .*; then$', f'if ! {"true" if ports else "false"}; then', script)
+        check(asked == 1, 'the RG35XX SP asks once whether its ports\' files are whole')
     put(zy / 'device.sh', script + '\ndevice_radios() { :; }\n' +
         ('' if asks is None else f'APPS_KERNEL={asks}\n') + ('' if opened is None else f'APPS_OPEN={opened}\n') +
         ('' if has_apps else 'HAS_APPS=0\n') + ('' if keys else 'HAS_PORTKEYS=0\n') +
@@ -701,6 +705,10 @@ def gates(tmp, shell, name):
                       f'{dev}, {what} on a kernel with no word: open or not, nothing starts, and there are no Apps')
             else:
                 check(not any_app, f'{dev}, not in the list here, {what}: not open')
+    # Its portkeys go with its ports' files (sd/rg35xxsp/device.sh), and an app has no MENU and no POWER without them
+    lines, log, d = run(tmp, shell, None, device='rg35xxsp', opened=None, ports=False)
+    check(closed(lines, d) and not any(l.startswith('zyrun ') for l in lines),
+          'rg35xxsp whose ports\' files are not whole: no portkeys, so nobody is asked, and there are no Apps')
     print(f'launch.sh run by {name}, the two lines\' other forms:')
     for asks in ('', '0', '01', '1x', '-1', '10000', '"1 2"'):
         lines, log, d = run(tmp, shell, None, asks=asks, kept=f'{KERNEL}|version 9.9.9|{asks.strip(chr(34))}\nyes\n')

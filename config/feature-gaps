@@ -487,17 +487,17 @@ brick | App store | untried | it opens every app, and nobody has run Limit Test 
 smartpro | App store | untried | it opens every app, and nobody has run Limit Test on a Smart Pro yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
 g350 | App store | untried | it opens every app, and nobody has run Limit Test on a G350 yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
 smartpros | App store | untried | it opens every app, and nobody has run Limit Test on a Smart Pro S yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
-rg35xxsp | App store | unbuilt | its image cannot start apps yet | board/124 pull/1635
+rg35xxsp | App store | untried | it opens every app, and nobody has run Limit Test on an RG35XX SP yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
 pixel2 | Files, with its text editor | untried | it is an app of the store, and nobody has said yet that it opens on a Pixel 2 // `zyapp` is in its image | board/22 pull/1635
 brick | Files, with its text editor | untried | it is an app of the store, and nobody has said yet that it opens on a Brick // `zyapp` is in its image | board/22 pull/1635
 smartpro | Files, with its text editor | untried | it is an app of the store, and nobody has said yet that it opens on a Smart Pro // `zyapp` is in its image | board/22 pull/1635
-rg35xxsp | Files, with its text editor | unbuilt | it is an app, and its image cannot start apps yet | board/22 pull/1635
+rg35xxsp | Files, with its text editor | untried | it is an app of the store, and nobody has said yet that it opens on an RG35XX SP // `zyapp` is in its image | board/22 pull/1635
 pixel2 | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a Pixel 2 // `zyapp` is in its image | board/253 pull/1635
 brick | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a Brick // `zyapp` is in its image | board/253 pull/1635
 smartpro | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a Smart Pro // `zyapp` is in its image | board/253 pull/1635
 g350 | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a G350 // `zyapp` is in its image | board/253 pull/1635
 brickpro | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a Brick Pro // `zyapp` is in its image | board/253 pull/1635
-rg35xxsp | Book reader | unbuilt | it is an app, and its image cannot start apps yet | board/253 pull/1635
+rg35xxsp | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on an RG35XX SP // `zyapp` is in its image | board/253 pull/1635
 * | Video in apps | unbuilt | what it plays for an app is to be measured on one first | pull/1635
 pixel2 | Video in apps | untried | it is measured, and nobody has seen an app play video on a Pixel 2 yet // `video` is in `pixel2_profile.c` | pull/1635
 r36s | Save states for Java games | untried | nobody has saved and loaded a Java game on one yet // its image has CRIU (`BR2_PACKAGE_ZYPEROS_CRIU`), which writes the game to files and makes it again | board/80

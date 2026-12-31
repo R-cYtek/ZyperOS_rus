@@ -136,9 +136,9 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | 32-bit ports | Yes | Not tried yet | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes | Yes | Not tried yet | Yes | Yes |
 | Desktop OpenGL for ports | Yes | Not built yet | Not built yet | Yes | Not tried yet | Yes | Not built yet | Yes | Yes | Yes | Not built yet | Yes | Yes |
 | Vulkan for ports | Not tried yet | Not built yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not built yet | Not tried yet | Not tried yet | Not tried yet | Not built yet | Not tried yet | Not tried yet |
-| App store | Not tried yet | Not tried yet | Not tried yet | Yes | Not built yet | Not tried yet | Not tried yet | Yes | Yes | Yes | Yes | Yes | Yes |
-| Files, with its text editor | Not tried yet | Not tried yet | Not tried yet | Yes | Not built yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| Book reader | Not tried yet | Not tried yet | Not tried yet | Yes | Not built yet | Not tried yet | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes |
+| App store | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Yes | Yes | Yes | Yes | Yes | Yes |
+| Files, with its text editor | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Book reader | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet | Yes | Yes | Yes | Yes | Not tried yet | Yes | Yes |
 | Video in apps | Not tried yet | Not built yet | Not built yet | Yes | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet | Not built yet |
 | Save states for Java games | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Save states in ports | 1 port | Not built yet | Not built yet | Not tried yet (1 port) | Not built yet | Not tried yet (1 port) | Not built yet | Not tried yet (1 port) | Not tried yet (1 port) | Not tried yet (1 port) | Not built yet | Not tried yet (1 port) | Not tried yet (1 port) |
@@ -1491,7 +1491,7 @@ Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a por
 - **GKD Pixel 2** (Not tried yet): it opens every app, and nobody has run Limit Test on a Pixel 2 yet. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **TrimUI Brick** (Not tried yet): it opens every app, and nobody has run Limit Test on a Brick yet. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **TrimUI Smart Pro** (Not tried yet): it opens every app, and nobody has run Limit Test on a Smart Pro yet. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
-- **Anbernic RG35XX SP** (Not built yet): its image cannot start apps yet. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
+- **Anbernic RG35XX SP** (Not tried yet): it opens every app, and nobody has run Limit Test on an RG35XX SP yet. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **BatleXP G350** (Not tried yet): it opens every app, and nobody has run Limit Test on a G350 yet. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **TrimUI Smart Pro S** (Not tried yet): it opens every app, and nobody has run Limit Test on a Smart Pro S yet. ([Board #124](https://zyperos.com/board/124)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 
@@ -1499,8 +1499,7 @@ Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a por
 
 Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_APPS=1` in its device.sh, and `APPS_OPEN=1`, which opens every app in a release too. Not tried yet until Limit Test passed on one.
 
-- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, BatleXP G350, TrimUI Smart Pro S: `zyapp` and `zystore` are in its image, and its kernel states level 1
-- Anbernic RG35XX SP: `HAS_APPS=0` in `sd/rg35xxsp/device.sh`: no apps yet: nobody has started one on it
+- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S: `zyapp` and `zystore` are in its image, and its kernel states level 1
 
 </details>
 
@@ -1509,14 +1508,13 @@ Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_
 - **GKD Pixel 2** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on a Pixel 2. ([Board #22](https://zyperos.com/board/22)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **TrimUI Brick** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on a Brick. ([Board #22](https://zyperos.com/board/22)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **TrimUI Smart Pro** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on a Smart Pro. ([Board #22](https://zyperos.com/board/22)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
-- **Anbernic RG35XX SP** (Not built yet): it is an app, and its image cannot start apps yet. ([Board #22](https://zyperos.com/board/22)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
+- **Anbernic RG35XX SP** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on an RG35XX SP. ([Board #22](https://zyperos.com/board/22)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 
 <details><summary>How the table knows</summary>
 
 Yes where it starts apps, as for the App store: Files is one.
 
-- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro: `zyapp` is in its image
-- Anbernic RG35XX SP: `HAS_APPS=0` in `sd/rg35xxsp/device.sh`: no apps yet: nobody has started one on it
+- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP: `zyapp` is in its image
 
 </details>
 
@@ -1525,7 +1523,7 @@ Yes where it starts apps, as for the App store: Files is one.
 - **GKD Pixel 2** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on a Pixel 2. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **TrimUI Brick** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on a Brick. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **TrimUI Smart Pro** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on a Smart Pro. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
-- **Anbernic RG35XX SP** (Not built yet): it is an app, and its image cannot start apps yet. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
+- **Anbernic RG35XX SP** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on an RG35XX SP. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **BatleXP G350** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on a G350. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 - **TrimUI Brick Pro** (Not tried yet): it is an app of the store, and nobody has said yet that it opens on a Brick Pro. ([Board #253](https://zyperos.com/board/253)) ([pull request #1635](https://github.com/tarikbc/ZyperOS/pull/1635))
 
@@ -1533,8 +1531,7 @@ Yes where it starts apps, as for the App store: Files is one.
 
 Yes where it starts apps, as for the App store: Books is one.
 
-- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, BatleXP G350, TrimUI Brick Pro: `zyapp` is in its image
-- Anbernic RG35XX SP: `HAS_APPS=0` in `sd/rg35xxsp/device.sh`: no apps yet: nobody has started one on it
+- GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, BatleXP G350, TrimUI Brick Pro: `zyapp` is in its image
 
 </details>
 

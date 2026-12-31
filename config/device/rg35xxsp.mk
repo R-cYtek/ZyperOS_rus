@@ -6,5 +6,5 @@ ZYDEV_MCPU = cortex-a53
 ZYDEV_CPU = cortex-a53
 ZYDEV_BACKEND = rg35xxsp
 ZYDEV_DIATOM_PORT = rg35xxsp
-ZYDEV_HELPERS = portkeys zyhome update p2d ports zycap zystream zycast tests
+ZYDEV_HELPERS = portkeys zyhome update p2d ports zycap zystream zycast apps store tests
 ZYDEV_SHADERDEMO = 640x480

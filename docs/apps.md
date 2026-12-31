@@ -839,7 +839,8 @@ missing or says nothing, the handheld has no apps.
 `/usr/lib/zyperos`, `apps` in the "has" line of `/etc/zyperos/system`, and
 `HAS_APPS=1` in the card folder's device.sh. An image carries them where
 the handheld has portkeys, which is an app's MENU, its POWER and its way
-home. The RG35XX SP's has portkeys and no zyapp yet, so it starts no apps.
+home. On the RG35XX SP portkeys goes with its ports' files: where device.sh
+finds those not whole, it says `HAS_APPS=0` too.
 
 **Whether the kernel can hold a box** only the kernel that runs can say, so
 it is asked: the card's launch.sh runs `zyrun --probe` when the first app is
@@ -929,7 +930,7 @@ Which handhelds start apps, as built today:
 | G350 | open | not run yet | Files, 1.1.3-rc.1 |
 | Pixel 2 | open | not run yet | none yet but the first cut of the box (above) |
 | Smart Pro | open | not run yet | none yet |
-| RG35XX SP | no | | Its image has no zyapp and its kernel states no level yet (`HAS_APPS=0`). |
+| RG35XX SP | open | not run yet | none yet |
 
 `make check-zyapp` has a row for each handheld: that it has the tools or
 not, and what its kernel as built answers. `make check-appslevel` holds each
