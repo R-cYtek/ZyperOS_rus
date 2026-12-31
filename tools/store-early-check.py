@@ -10,6 +10,8 @@ import subprocess
 import tempfile
 import time
 
+import scratch
+
 spec = importlib.util.spec_from_file_location("store", Path(__file__).with_name("store-ui-check.py"))
 S = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(S)
@@ -201,7 +203,7 @@ plan = json.load"""))
 
 
 if __name__ == '__main__':
-    S.scratch.programs()
+    scratch.programs()
     with tempfile.TemporaryDirectory() as t:
         subprocess.run([str(S.ROOT / 'build-native/apphandoff-check')], cwd=t, check=True)
         print('record checks passed')

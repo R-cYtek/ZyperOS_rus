@@ -11,9 +11,13 @@ import re
 import select
 import shlex
 import subprocess as sp
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))      # python3 -I leaves it off
+import scratch  # noqa: E402
+
 Z = ROOT / 'plastron/buildroot/package/zystart/src'
 SRC = ROOT / 'src'
 LAUNCH = (ROOT / 'sd/zyperos/launch.sh').read_text()
@@ -225,4 +229,5 @@ def main():
 
 
 if __name__=='__main__':
+    scratch.programs()             # those it starts end with it
     main()
