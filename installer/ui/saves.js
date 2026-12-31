@@ -110,7 +110,7 @@ function savesDraw() {
 			picBox.tabIndex = 0;
 			picBox.setAttribute("role", "button");
 			picBox.setAttribute("aria-label", tr("View {title}", { title: title.toLowerCase() }));
-			picBox.dataset.tip = "View larger";
+			picBox.dataset.tip = tr("View larger");
 			picBox.addEventListener("click", (e) => { if (!e.target.closest(".link")) savesView(slot); });
 			picBox.addEventListener("keydown", (e) => { if (e.target === picBox && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); savesView(slot); } });
 		}

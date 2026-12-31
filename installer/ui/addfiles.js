@@ -2352,7 +2352,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const v = vals.length > 1 ? null : vals[0];
 			const dot = ts.some((t) => edited(what, t, f)) ? ` <span class="mk-tdot" title="${dotTip(what)}">●</span>` : "";
 			const shown = v === null ? "<i class=\"mk-mixed\">" + tr("Mixed") + "</i>" : esc(v || "—");
-			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="Click to edit"`}>${shown}${dot}</td></tr>`;
+			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="${tr("Click to edit")}"`}>${shown}${dot}</td></tr>`;
 		});
 		return `<table class="s-facts mk-tags">${rows.join("")}</table>`;
 	};
@@ -2612,7 +2612,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const rows = fields.map(([f, label]) => {
 			const vals = [...new Set(flat.map(([g, t]) => String(tagOf(g, t, f) ?? "")))];
 			const dot = flat.some(([g, t]) => edited(g, t, f)) ? ` <span class="mk-tdot" title="${dotTip(groups[0])}">●</span>` : "";
-			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="Click to edit all ${flat.length}"`}>${vals.length > 1 ? "<i class=\"mk-mixed\">" + tr("Mixed") + "</i>" : esc(vals[0] || "—")}${dot}</td></tr>`;
+			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="${tr("Click to edit all {n}", { n: flat.length })}"`}>${vals.length > 1 ? "<i class=\"mk-mixed\">" + tr("Mixed") + "</i>" : esc(vals[0] || "—")}${dot}</td></tr>`;
 		}).join("");
 		mp.stop();
 		sh.innerHTML = `<div class="s-head"><div><div class="s-eyebrow"><span class="s-vchip">${tr("{flat} files", { flat: flat.length })}</span>${view === "card" ? "<span class=\"s-vchip\">" + tr("On the card") + "</span>" : ""}</div><h2>${trn(groups.length, "{groups} highlighted", "{groups} highlighted", { groups: groups.length })}</h2>${kinds.length === 1 && k === "videos" && tmdbOn() ? "<div class=\"s-acts s-head-acts\"><div class=\"s-icons\"><button type=\"button\" class=\"s-ico s-ico-l\" data-lkall=\"1\">" + tr("Look up details…") + "</button></div></div>" : ""}</div>

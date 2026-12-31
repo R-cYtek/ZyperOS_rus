@@ -955,7 +955,7 @@ function wantBlocked(card) {
 	if (noSystem(card)) return { text: "", warn: true };
 	// (for another handheld: Zyper asks which, renderCardSay)
 	if (otherHandheld(card) && (state.want !== "fresh" || state.cardKept !== cardKeptKey())) return { text: tr("Choose the handheld, or another card.") };
-	if (state.want === "fresh") return card.flash_drive ? warn("To install ZyperOS, insert the card in a card reader.") : null;
+	if (state.want === "fresh") return card.flash_drive ? warn(tr("To install ZyperOS, insert the card in a card reader.")) : null;
 	if (state.want === "update") return warn(updatable(card) ? driveBlocked(card) : updateBlocked(card));
 	if (!gamesAble(card)) return warn(card.flash_drive ? FLASH_DRIVE : tr("This card has not been started in the handheld yet. Start the handheld with the card in it once, then add games."));
 	const why = gamesBlocked(card);
@@ -3790,12 +3790,12 @@ function renderBios() {
 		// On the card (and nothing of the player's to copy over it): Delete,
 		// asking first in the row
 		if (card && !mine) {
-			const del = h("button", { type: "button", class: "link warn bios-del", "data-bios-del": b.key, text: "Delete",
+			const del = h("button", { type: "button", class: "link warn bios-del", "data-bios-del": b.key, text: tr("Delete"),
 				title: tr("Delete {biosFile} from the card", { biosFile: biosFile(b) }), disabled: !!g.biosDeleting });
 			r.append(del);
 			if (g.biosAsk === b.key) r.append(h("div", { class: "bios-ask" },
 				tr("Delete {biosFile} from the card?", { biosFile: biosFile(b) }) + (b.optional ? "" : " " + tr("Games that need it will not start.")),
-				h("button", { type: "button", class: "link warn", "data-bios-yes": b.key, text: "Delete", disabled: !!g.biosDeleting }),
+				h("button", { type: "button", class: "link warn", "data-bios-yes": b.key, text: tr("Delete"), disabled: !!g.biosDeleting }),
 				h("button", { type: "button", class: "link", "data-bios-no": b.key, text: tr("Cancel") })));
 		}
 		return r;
@@ -4155,7 +4155,7 @@ function czToolsDraw() {
 	const n = F.want.size, b = czTools.querySelector(".mk-fbtn"), f = b.querySelector(".mk-fn");
 	b.classList.toggle("on", n > 0);
 	f.hidden = !n; f.textContent = n || "";
-	b.dataset.tip = n ? "Filter: " + czChips().filter(([k]) => F.want.has(k)).map((c) => c[2]).join(", ") : "Filter";
+	b.dataset.tip = n ? tr("Filter: {label}", { label: czChips().filter(([k]) => F.want.has(k)).map((c) => c[2]).join(", ") }) : tr("Filter");
 }
 function czMenu(b) {
 	const F = czNow(), av = czIsAv(), chips = czChips(), all = czAll(), pick = new Set(F.want), menu = document.createElement("div");
@@ -5710,7 +5710,7 @@ function avDelAsk() {
 	const six = list.slice(0, 6).map((x) => x.name).join(", "), names = n > 6 ? tr("{names}, and {n} more", { names: six, n: n - 6 }) : six;
 	const said = h("span", { class: "s-said", role: "status" });
 	const cancel = h("button", { type: "button", "data-cancel": "", text: tr("Cancel"), onclick: () => delClose() });
-	const go = h("button", { type: "button", class: "go warn", text: "Delete" });
+	const go = h("button", { type: "button", class: "go warn", text: tr("Delete") });
 	// deleted at Save to Card, as every change to the card: gone from the list until then (avGone), Undo takes it back
 	go.onclick = () => {
 		const names = list.map((x) => [x.kind, x.name]);
@@ -6326,7 +6326,7 @@ function cardRow(x) {
 	r.setAttribute("role", "row");
 	const tick = h("label", { class: "gt-tick" }, h("input", { type: "checkbox", "data-ctick": x.id, "aria-label": tr("Select {name}", { name: x.name }) }));
 	const name = cell("gt-name");
-	if (x.missing && x.missing.length) name.append(h("button", { type: "button", class: "gt-prob", "data-prob": x.id, title: tr("A problem. Click to see it and fix it."), "aria-label": "A problem", text: "⚠" }));
+	if (x.missing && x.missing.length) name.append(h("button", { type: "button", class: "gt-prob", "data-prob": x.id, title: tr("A problem. Click to see it and fix it."), "aria-label": tr("A problem"), text: "⚠" }));
 	if (favOf(x)) name.append(favStar());
 	name.append(cell("gt-title", x.name), infoButton(x));
 	name.title = x.folder + "/" + x.file;
@@ -6704,7 +6704,7 @@ function renderDl() {
 	const kept = $("dl-kept");
 	if (a.ask && a.kept) {
 		kept.replaceChildren(h("span", { text: tr("Delete {size} of downloaded box art from this Mac? It downloads again when needed.", { size: size(a.kept) }) }),
-			h("span", null, h("button", { type: "button", class: "link warn", "data-kept": "yes", text: "Delete" }), " ", h("button", { type: "button", class: "link", "data-kept": "no", text: tr("Cancel") })));
+			h("span", null, h("button", { type: "button", class: "link warn", "data-kept": "yes", text: tr("Delete") }), " ", h("button", { type: "button", class: "link", "data-kept": "no", text: tr("Cancel") })));
 	} else {
 		// Box art downloaded before, kept so it isn't downloaded again: one
 		// link to clear it, its size beside it (nothing kept, no line)

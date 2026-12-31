@@ -1083,7 +1083,7 @@
 	function endDraw() {
 		// (once the whole page is drawn: Next gets its last words after this, and its width says what fits)
 		queueMicrotask(endFit);
-		for (const [i, x] of [...document.querySelectorAll('.step[data-step="imp-sum"] .imp-from')].flatMap((f) => { const l = [...f.querySelectorAll(".imp-end")]; return l.length > 1 ? [[0, l[0]], [1, l[l.length - 1]]] : []; })) if (!x.dataset.end) { x.dataset.end = i ? "to" : "from"; x.setAttribute("role", "button"); x.tabIndex = 0; x.setAttribute("aria-haspopup", "dialog"); x.setAttribute("aria-expanded", "false"); x.dataset.tip = i ? "See the free space, or change the card" : "See the files, or change the source"; }
+		for (const [i, x] of [...document.querySelectorAll('.step[data-step="imp-sum"] .imp-from')].flatMap((f) => { const l = [...f.querySelectorAll(".imp-end")]; return l.length > 1 ? [[0, l[0]], [1, l[l.length - 1]]] : []; })) if (!x.dataset.end) { x.dataset.end = i ? "to" : "from"; x.setAttribute("role", "button"); x.tabIndex = 0; x.setAttribute("aria-haspopup", "dialog"); x.setAttribute("aria-expanded", "false"); x.dataset.tip = i ? tr("See the free space, or change the card") : tr("See the files, or change the source"); }
 		if (!EP.e || EP.hold) return;
 		if (EP.at !== epAt() || !epBtn()) return endClose();
 		const [title, rows, facts, btns] = EP.k === "from" ? epFrom() : epTo(), fs = facts.filter(Boolean), bs = btns.filter(Boolean), key = JSON.stringify([title, rows.map((x) => x.textContent), fs.map((x) => x.textContent), bs.map((x) => x.textContent)]);
@@ -1626,7 +1626,7 @@
 		render();
 		try {
 			if (!s.src) await readSource(s);
-			if (!s.src) throw new Error(M.error || "The card could not be read.");
+			if (!s.src) throw new Error(M.error || tr("The card could not be read."));
 			if (!parent) parent = await invoke("import_backup_parent", { folder: saveAt });
 			// (the date here, not UTC's: in the evening that is tomorrow)
 			const now = new Date(), day = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");

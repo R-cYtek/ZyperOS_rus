@@ -77,7 +77,7 @@
 			n.classList.add("erase");
 			n.classList.toggle("dl", dl);
 			if (dl) { n.disabled = true; n.style.setProperty("--fill", (pf && pf.total ? 100 * pf.done / pf.total : 0).toFixed(1) + "%"); }
-			n.dataset.nextTip = n.dataset.tip = "Erases the card and installs ZyperOS. Next: Add Files, while it installs";
+			n.dataset.nextTip = n.dataset.tip = tr("Erases the card and installs ZyperOS. Next: Add Files, while it installs");
 		}
 		where();
 	};
