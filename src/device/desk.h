@@ -80,8 +80,12 @@ void desk_note_dim(bool dim);
  * slow, the screen still, or full, for `state`'s "ram_slow", and as it was
  * when the socket's last press went down, "ram_slow_pressed": the host has
  * no DDR to slow, so this is where a script sees which a screen runs at and
- * which a press was read at (tools/playtime-frames-check.py) */
+ * which a press was read at (tools/playtime-frames-check.py). And how many
+ * times it was asked for since the start, "ram_changes": a clock that goes
+ * up and down is seen there, between two looks at "ram_slow"
+ * (tools/putdown-walk-check.py) */
 void desk_note_ram(bool slow);
+bool desk_ram_slow(void);
 /* How many times MP4 has looked on the card for an album's cover (a folder
  * listed, a file asked after), "cover_looks": a look is made once for an
  * album and not once a frame while its card waits for its picture

@@ -2550,6 +2550,10 @@ void plat_ram_idle(bool idle)
 	(void)idle;
 #endif
 }
+#ifdef ZYPEROS_DESK
+/* The host stands in for a memory with two clocks */
+plat_ram plat_ram_held(void) { return desk_ram_slow() ? PLAT_RAM_SLOW : PLAT_RAM_FULL; }
+#endif
 /* No clock of its own changes under the Brick's sound */
 void plat_sound_clocks(bool playing) { (void)playing; }
 

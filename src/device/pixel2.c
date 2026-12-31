@@ -30,6 +30,7 @@
 #include "clamp.h"
 #include "db.h"
 #include "device.h"
+#include "devtools.h"
 #include "displayback.h"
 #include "recplane.h"
 #include "fileio.h"
@@ -3373,6 +3374,24 @@ void plat_ram_idle(bool idle)
 {
 	ram_still = idle;
 	ram_apply();
+}
+
+/* A memory with one step stays on it whatever its ceiling says: the R36S's
+ * has 528 MHz alone. The steps are the device tree's, so once is enough. */
+plat_ram plat_ram_held(void)
+{
+	static int steps = -1;
+	char v[256];
+	int mhz[2];
+	bool slow;
+
+	if (steps < 0)
+		steps = file_head("/sys/class/devfreq/dmc/available_frequencies", v, sizeof v) > 0 ? devtools_freqs(v, 1000000, mhz, 2) : 0;
+	if (steps < 2) return PLAT_RAM_ONE;
+	pthread_mutex_lock(&ram_mx);
+	slow = ram_done == RAM_SLOW;
+	pthread_mutex_unlock(&ram_mx);
+	return slow ? PLAT_RAM_SLOW : PLAT_RAM_FULL;
 }
 
 /* The DDR's switches so far (devfreq's trans_stat, its last line), for the

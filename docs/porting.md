@@ -855,7 +855,8 @@ say how each was found):
   `diatom_port_fast_clock` set the ceilings and floors of the CPU, the GPU and
   the memory from a table of the chip's own operating points
   (`diatom/port/port_power.h`); a port whose clocks are not measured has none.
-  `plat_ram_idle` slows the memory on a still shelf, and `plat_sound_clocks`
+  `plat_ram_idle` slows the memory on a still shelf, `plat_ram_held` says for
+  the log what became of that, and `plat_sound_clocks`
   holds the clocks still while the launcher plays sound, where a change would
   be heard. The image picks the governor (the Pixel 2's `S01governor`:
   performance until the splash ends, then ondemand) and the CPU's ceiling for

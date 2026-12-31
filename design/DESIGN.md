@@ -7699,8 +7699,11 @@ second (a cover is one drawn frame for 8 s). It comes on a home left still,
 whose memory runs at its slow clock: **Game Videos and Album have it at
 full**, as every screen that moves does, and Clock, ten or twenty small
 frames a second, leaves it slow *(2026-12-31; all three ran at the clock the
-home was left at)*. As it ends, the log says how far apart its frames came,
-and what making one and putting it up took.
+home was left at)*. A volume or brightness key held over Clock has it at full
+until 2 s after it is let go, as on the home: one change up and one down. As
+it ends, the log says how far apart its frames came, what drawing one and
+putting it up took, and the memory's clock where the handheld has more than
+one.
 
 **Buttons.** START boots the game as Random Game's pick does (pick_launch:
 the shelf is put on the game and A's launch runs). The volume and brightness

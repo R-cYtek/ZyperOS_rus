@@ -1137,7 +1137,14 @@ void desk_note_dim(bool dim) { g_dim = dim; }
  * down, before the launcher read it */
 static bool g_ram_slow, g_ram_slow_pressed;
 
-void desk_note_ram(bool slow) { g_ram_slow = slow; }
+static unsigned g_ram_changes;
+
+void desk_note_ram(bool slow)
+{
+	g_ram_slow = slow;
+	g_ram_changes++;
+}
+bool desk_ram_slow(void) { return g_ram_slow; }
 
 /* MP4's looks on the card for a cover, so far */
 static unsigned g_cover_looks;
@@ -1334,7 +1341,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
 		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s,"
-		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
+		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,\"ram_changes\":%u,"
 		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
 		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s,\"osd\":[%d,%d],\"osd_done\":%s,"
 		          "\"every\":[%u,%u],\"tiles\":[%u,%u],\"cover_looks\":%u,\"text_work\":%u,\"message\":%s,\"messages\":%u}",
@@ -1342,7 +1349,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
 		      lost ? "true" : "false", texload_idle() ? "true" : "false", g_songpop_up ? "true" : "false",
-		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false",
+		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false", g_ram_changes,
 		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
 		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false",
 		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN],

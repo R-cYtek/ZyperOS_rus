@@ -121,6 +121,7 @@ PLAT_DEFAULT bool plat_usb_audio_present(void) { return false; }
 PLAT_DEFAULT void plat_sound_clocks(bool playing) { (void)playing; }
 /* No memory clock of its own to lower */
 PLAT_DEFAULT void plat_ram_idle(bool idle) { (void)idle; }
+PLAT_DEFAULT plat_ram plat_ram_held(void) { return PLAT_RAM_ONE; }
 
 /* ---- the battery past its level ---- */
 

@@ -142,8 +142,9 @@ typedef struct {
 
 /* A frame begun at `began`, made at `drawn` and on the panel at `up` */
 void saver_frame_was(saver_frames *f, unsigned began, unsigned drawn, unsigned up);
-/* "2990 frames, 100 ms apart (134 at most), made in 6 ms (21), put up in 4 ms (17)" */
-void saver_frames_say(const saver_frames *f, char *out, size_t n);
+/* "2990 frames, 100 ms apart (134 at most), made in 6 ms (21), put up in 4 ms (17),
+ * the memory slow": `memory` its clock's word, NULL where it has only one */
+void saver_frames_say(const saver_frames *f, const char *memory, char *out, size_t n);
 
 /* ---- which one ------------------------------------------------------------- */
 

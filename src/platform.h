@@ -1252,6 +1252,10 @@ void plat_side_lights_say(const char *line);   /* optional: nothing */
  * before anything is drawn for it (the main loop). Called only on a change. A
  * device with no memory clock of its own to set does nothing. */
 void plat_ram_idle(bool idle);   /* optional: nothing */
+/* And what became of that, for the log: the clock the memory is held to now,
+ * or PLAT_RAM_ONE where it has only one, whatever was asked for */
+typedef enum { PLAT_RAM_ONE, PLAT_RAM_FULL, PLAT_RAM_SLOW } plat_ram;
+plat_ram plat_ram_held(void);    /* optional: PLAT_RAM_ONE */
 
 /* The launcher's own sound, MP4's music or the menu's, playing or not, with
  * one of the launcher's screens up (src/aout_route.c): said as it starts and

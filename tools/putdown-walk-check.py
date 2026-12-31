@@ -45,6 +45,9 @@ fails = []
 
 SAVER_S = 3
 STILL_S = 6          # past the start's own reading of the card, and 2 s more
+HELD_S = 5           # a volume key held: twice the 2 s the slow memory waits, and more
+PLAY_S = 8
+PLAY_HELD_S = 15     # with the hold in it: a key held on into the dim lights the home
 FAR_S = 600
 AWAY = 3
 STARTS, ENDED = 'saver: starts', 'saver: ended'
@@ -150,8 +153,30 @@ def memory(s, shows, slow):
     # The first look can come before its first pass is over
     check(len(seen) == 40 and set(seen[5:]) == {slow}, f'{shows}: the memory is {"slow" if slow else "at full"} while it plays '
           f'({seen.count(True)} of {len(seen)} looks slow)')
+    if slow:
+        held(s, shows)
     check(s.waited(lambda: s.walk.state().get('lit') is False) and s.waited(lambda: s.walk.state().get('ram_slow') is True),
           f'{shows}: and slow in the dark after it')
+    word = 'slow' if slow else 'at full'
+    check(s.waited(lambda: s.count(f', the memory {word}\n') == 1), f'{shows}: its line in the log says "the memory {word}"')
+
+
+def held(s, shows):
+    """A volume key held over it is one change to full, and one back once it is
+    let go: a memory clock that goes up and down with the passes is how a
+    handheld freezes"""
+    was = s.walk.state().get('ram_changes')
+    dw.ask(s.sock, 'press volup')
+    end = time.monotonic() + HELD_S
+    while time.monotonic() < end and s.proc.poll() is None:
+        time.sleep(0.05)
+    st = s.walk.state()
+    dw.ask(s.sock, 'release volup')
+    check(s.count(ENDED) == 0 and st.get('held') == ['volup'], f'{shows}: a volume key held leaves it be (held {st.get("held")})')
+    check(st.get('ram_changes') == was + 1 and st.get('ram_slow') is False,
+          f'{shows}: the held key has the memory at full, in one change ({st.get("ram_changes") - was} in {HELD_S} s)')
+    check(s.waited(lambda: s.walk.state().get('ram_slow') is True) and s.count(ENDED) == 0 and
+          s.walk.state().get('ram_changes') == was + 2, f'{shows}: let go, it is slow again, in one more')
 
 
 def main():
@@ -197,7 +222,7 @@ def main():
                 (rom.parent / '.media').mkdir(exist_ok=True)
                 art.png(rom.parent / '.media' / f'{rom.stem}.png')
             with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as dev, dev:
-                for kv in (('saver', STILL_S), ('saver.play', 8), ('autooff', 0), ('saver.shows', kind)):
+                for kv in (('saver', STILL_S), ('saver.play', PLAY_HELD_S if slow else PLAY_S), ('autooff', 0), ('saver.shows', kind)):
                     dev.execute('INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)', kv)
             print(f'as the r36s, {shows} on a home left still:', flush=True)
             s = Start(binary, desk, tmp, card, f'memory-{kind}')

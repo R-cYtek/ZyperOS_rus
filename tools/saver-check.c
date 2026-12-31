@@ -306,7 +306,7 @@ int main(void)
 		saver_frames f = { 0 };
 		char said[160];
 
-		saver_frames_say(&f, said, sizeof said);
+		saver_frames_say(&f, NULL, said, sizeof said);
 		CHECK(!strncmp(said, "0 frames, 0 ms apart", 20), "none drawn: %s", said);
 		/* Ten of them 100 ms apart over the clock's wrap, one of those late */
 		for (unsigned i = 0; i < 10; i++) {
@@ -314,8 +314,10 @@ int main(void)
 
 			saver_frame_was(&f, t, t + 6 + slow, t + 10 + slow);
 		}
-		saver_frames_say(&f, said, sizeof said);
-		CHECK(!strcmp(said, "10 frames, 100 ms apart (130 at most), made in 9 ms (36), put up in 4 ms (4)"), "said: %s", said);
+		saver_frames_say(&f, "slow", said, sizeof said);
+		CHECK(!strcmp(said, "10 frames, 100 ms apart (130 at most), made in 9 ms (36), put up in 4 ms (4), the memory slow"), "said: %s", said);
+		saver_frames_say(&f, NULL, said, sizeof said);
+		CHECK(!strstr(said, "memory"), "a memory with one clock is not spoken of: %s", said);
 	}
 	/* Album has time for all of it before its next picture */
 	CHECK(DS_MS_HOLD_SHOW >= DS_MS_HOLD_TELL + DS_MS_TELL + 2000, "a picture of Album's has the screen under two seconds");

@@ -14,9 +14,10 @@ void saver_shot(app *a);
 /* `due`: the home's clock says it is its time (src/putdown_home.h) */
 bool saver_pass(app *a, bool due);
 bool saver_up(void);
-/* What it shows leaves the memory at its slow clock (plat_ram_idle): the
- * clock, whose frames are few and small. The videos and Album move as any
- * screen does, and nothing is said of one that is not up */
+/* What it shows leaves the memory to its slow clock (plat_ram_idle) once no
+ * key was down for a moment, as a still home does: the clock, whose frames
+ * are few and small. The videos and Album move as any screen does, and
+ * nothing is said of one that is not up */
 bool saver_memory_slow(void);
 /* It could not be shown - no picture, the chip getting hot - and is not tried
  * again until a button (saver_fresh) */

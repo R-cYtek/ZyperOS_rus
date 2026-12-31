@@ -12100,15 +12100,14 @@ int main(int argc, char *argv[])
 		/* The memory back at full before a press is acted on, whatever it
 		 * opens: a menu, a game, the next shelf's art. Games set their own
 		 * clocks from there (Diatom's power profiles), and a port runs at
-		 * full. */
-		if (g_ram_idle) {
-			for (int b = 0; b < IN_COUNT; b++)
-				if (a.in.pressed[b] || a.in.down[b]) {
-					ram_idle_set(false);
-					last_busy = plat_now_ms();
-					break;
-				}
-		}
+		 * full. A key held is one all along, at either clock: the 2 s to
+		 * the slow one count from when it is let go. */
+		for (int b = 0; b < IN_COUNT; b++)
+			if (a.in.pressed[b] || a.in.down[b]) {
+				ram_idle_set(false);
+				last_busy = plat_now_ms();
+				break;
+			}
 
 		/* Followed here as well as during a game. Diatom is resident and takes
 		 * SETAUDIO while idle, so a cable plugged in at the shelf moves the
@@ -12273,10 +12272,12 @@ int main(int argc, char *argv[])
 			putdown_home_passed();
 			/* It takes the pass before the memory's clock is looked at
 			 * (below), and comes on a home still for long, whose memory is
-			 * slow already: what moves in it has the memory at full, and the
-			 * home after it for its own 2 s */
-			last_busy = plat_now_ms();
-			ram_idle_set(saver_memory_slow());
+			 * slow already. What moves in it has the memory at full, and the
+			 * home after it for its own 2 s. The clock has the home's own
+			 * rule: slow 2 s after the last key, and a volume key held over
+			 * it holds the memory at full, not up and down with each pass. */
+			if (!saver_memory_slow()) last_busy = plat_now_ms();
+			ram_idle_set(plat_now_ms() - last_busy >= RAM_IDLE_MS);
 			screenshare_poll(&a);   /* somebody who joins ends it, and a share left alone ends */
 			continue;
 		}

@@ -140,12 +140,13 @@ void saver_frame_was(saver_frames *f, unsigned began, unsigned drawn, unsigned u
 	most(&f->up_most, up - drawn);
 }
 
-void saver_frames_say(const saver_frames *f, char *out, size_t n)
+void saver_frames_say(const saver_frames *f, const char *memory, char *out, size_t n)
 {
 	const unsigned all = f->n ? f->n : 1, gaps = f->n > 1 ? f->n - 1 : 1;
 
-	snprintf(out, n, "%u frames, %u ms apart (%u at most), made in %u ms (%u), put up in %u ms (%u)", f->n,
-	         f->gap / gaps, f->gap_most, f->draw / all, f->draw_most, f->up / all, f->up_most);
+	snprintf(out, n, "%u frames, %u ms apart (%u at most), made in %u ms (%u), put up in %u ms (%u)%s%s", f->n,
+	         f->gap / gaps, f->gap_most, f->draw / all, f->draw_most, f->up / all, f->up_most,
+	         memory ? ", the memory " : "", memory ? memory : "");
 }
 
 /* ---- which one ------------------------------------------------------------- */
