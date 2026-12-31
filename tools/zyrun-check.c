@@ -404,7 +404,7 @@ static void probe_words(void)
 	static const enum zyrun_lack LACKS[] = {
 		ZYRUN_LACK_NO_NEW_PRIVS, ZYRUN_LACK_FILTER, ZYRUN_LACK_ROOT, ZYRUN_LACK_NAMESPACE,
 		ZYRUN_LACK_LOOP, ZYRUN_LACK_SQUASHFS, ZYRUN_LACK_ASKED, ZYRUN_LACK_PROC,
-		ZYRUN_LACK_LIMIT, ZYRUN_LACK_LEVEL, ZYRUN_LACK_GROUPS,
+		ZYRUN_LACK_LIMIT, ZYRUN_LACK_LEVEL, ZYRUN_LACK_GROUPS, ZYRUN_LACK_BOX,
 	};
 	/* /proc/filesystems as a handheld's kernel writes it */
 	static const char LIST[] = "nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\n\text4\n\tsquashfs\n\tvfat\n\texfat\n";
@@ -421,21 +421,40 @@ static void probe_words(void)
 		char *other[] = { "zyrun", "--probes", NULL }, *asks[] = { "zyrun", "--probe", "--kernel", "3", NULL };
 		char *empty[] = { "zyrun", "--probe", "--kernel", "", NULL }, *cut[] = { "zyrun", "--probe", "--kernel", NULL };
 		char *wrong[] = { "zyrun", "--probe", "--net", "3", NULL };
-		const char *level = "left over";
+		char *both[] = { "zyrun", "--probe", "--kernel", "3", "--box", "2", NULL };
+		char *half[] = { "zyrun", "--probe", "--kernel", "3", "--box", NULL };
+		char *turned[] = { "zyrun", "--probe", "--box", "2", "--kernel", "3", NULL };
+		char *other_word[] = { "zyrun", "--probe", "--kernel", "3", "--boxes", "2", NULL };
+		const char *level = "left over", *box = "left over";
 
-		check(zyrun_probe_asked(2, alone, &level) && level == NULL, "--probe, alone: the question, with no level named");
-		check(zyrun_probe_asked(4, asks, &level) && level && strcmp(level, "3") == 0 &&
-		      zyrun_probe_asked(4, empty, &level) && level && !*level,
+		check(zyrun_probe_asked(2, alone, &level, &box) && !level && !box, "--probe, alone: the question, with no level and no box named");
+		check(zyrun_probe_asked(4, asks, &level, &box) && level && strcmp(level, "3") == 0 && !box &&
+		      zyrun_probe_asked(4, empty, &level, &box) && level && !*level && !box,
 		      "--probe --kernel and a word: the question, with that word as it is, an empty one too");
-		check(!zyrun_probe_asked(3, more, &level) && !zyrun_probe_asked(3, late, &level) &&
-		      !zyrun_probe_asked(1, none, &level) && !zyrun_probe_asked(2, other, &level) &&
-		      !zyrun_probe_asked(3, cut, &level) && !zyrun_probe_asked(4, wrong, &level),
+		check(zyrun_probe_asked(6, both, &level, &box) && level && strcmp(level, "3") == 0 && box && strcmp(box, "2") == 0,
+		      "--box and a word after them: the question, with that word too");
+		check(!zyrun_probe_asked(5, half, &level, &box) && !zyrun_probe_asked(6, turned, &level, &box) &&
+		      !zyrun_probe_asked(6, other_word, &level, &box),
+		      "--box with nothing after it, before --kernel, or another word there: not the question");
+		check(!zyrun_probe_asked(3, more, &level, &box) && !zyrun_probe_asked(3, late, &level, &box) &&
+		      !zyrun_probe_asked(1, none, &level, &box) && !zyrun_probe_asked(2, other, &level, &box) &&
+		      !zyrun_probe_asked(3, cut, &level, &box) && !zyrun_probe_asked(4, wrong, &level, &box),
 		      "with another word beside it, with none, --kernel with nothing after it, or a word that only starts "
 		      "like it: not the question");
 	}
 	check(parse(&p, &at, LINE("--probe", "--app", "/a", "--data", "/d", "--", "/app/x")) == ZYRUN_BAD_OPTION &&
 	      at && strcmp(at, "--probe") == 0, "and in a command line that starts an app it is an option zyrun "
 	      "does not know: no app is started by a line that asks");
+	{
+		char now[16], next[16];
+
+		snprintf(now, sizeof now, "%d", ZYRUN_BOX);
+		snprintf(next, sizeof next, "%d", ZYRUN_BOX + 1);
+		check(zyrun_box_holds(NULL) && zyrun_box_holds("1") && zyrun_box_holds(now) && !zyrun_box_holds(next),
+		      "the box's version: this one and those before it are held, the next is not, and with none asked it is");
+		check(!zyrun_box_holds("") && !zyrun_box_holds("0") && !zyrun_box_holds("02") && !zyrun_box_holds("-1") &&
+		      !zyrun_box_holds("1x") && !zyrun_box_holds("10000"), "and a word that is no version is held by none");
+	}
 	check(ZYRUN_HOLDS == 0, "a system that holds a box: status 0");
 	ok = 1;
 	for (i = 0; i < n; i++) {

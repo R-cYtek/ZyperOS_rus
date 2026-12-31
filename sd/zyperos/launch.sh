@@ -1642,6 +1642,16 @@ APP_CARD2=/run/cardslot/state
 # answer is System Update, not a wait. Written with the shell's own words:
 # no program is started for it. A zyrun from before the probe does not know the option
 # and says so with its usage (125): no apps, as before it.
+#
+# The box is the image's, so it can be older than this folder. The question
+# names the version that an app of the store needs, APPS_BOX (src/zyrun.h,
+# ZYRUN_BOX, raised with it in one change). Where the image's is older (21,
+# or 125 from one that knows no version), the kernel is asked alone, and with
+# its yes the first packs are the only apps that start, as in a release
+# candidate on a handheld that is not open: any other is refused, and the
+# launcher says that it needs a newer ZyperOS and where System Update is.
+# The answer is kept as "first".
+APPS_BOX=2
 SYSTEM_FILE=/etc/zyperos/system
 SYSTEM_NOW=/tmp/zyperos_system
 APPS_KERNEL_LINE=/proc/version
@@ -1707,6 +1717,12 @@ apps_first() {
 	done
 	return 1
 }
+# From here on the first packs are the only apps that start: for run_app,
+# and for zystore too, which mounts no other pack to read its name
+apps_first_only() {
+	APPS_FIRST_ONLY=1
+	export ZYPEROS_APPS_FIRST="$APPS_FIRST_PACKS"
+}
 apps_open() {
 	local pre=
 	APPS_FIRST_ONLY=
@@ -1724,9 +1740,7 @@ apps_open() {
 	case $pre in
 	rc.*)
 		case $APPS_FIRST_PACKS in *=[0-9a-f]*) ;; *) return 1 ;; esac
-		APPS_FIRST_ONLY=1
-		# For zystore too, which mounts no other pack to read its name
-		export ZYPEROS_APPS_FIRST="$APPS_FIRST_PACKS"
+		apps_first_only
 		echo "apps: open here for the first packs alone, in a release candidate; a release has no apps on this handheld yet" >> "$LOG"
 		return 0 ;;
 	esac
@@ -1734,7 +1748,8 @@ apps_open() {
 	return 0
 }
 # The system an answer is for, into APPS_KEY: the running kernel's own line,
-# the image's version line and the level asked of the kernel. The version
+# the image's version line, the level asked of the kernel and the version
+# asked of the box. The image's version
 # alone into APPS_VERSION. No program.
 apps_key() {
 	local k= v= line
@@ -1746,31 +1761,44 @@ apps_key() {
 	fi
 	APPS_VERSION=${v#version }
 	APPS_KEY=
-	[ -n "$k" ] && [ -n "$v" ] && APPS_KEY="$k|$v|$APPS_KERNEL"
+	[ -n "$k" ] && [ -n "$v" ] && APPS_KEY="$k|$v|$APPS_KERNEL|$APPS_BOX"
 }
-# The kept answer, where it is this system's: APPS_KEPT_SAYS is "yes" or
-# "no <why>". False with none, another system's, or a file that is neither.
+# The kept answer, where it is this system's: APPS_KEPT_SAYS is "yes",
+# "first" (the first packs alone) or "no <why>". False with none, another system's, or a file that is neither.
 apps_kept() {
 	local key= says=
 	APPS_KEPT_SAYS=
 	[ -n "$APPS_KEY" ] && [ -f "$APPS_KEPT" ] || return 1
 	{ IFS= read -r key; IFS= read -r says; } < "$APPS_KEPT" 2> /dev/null
 	[ "$key" = "$APPS_KEY" ] || return 1
-	case $says in yes | "no "?*) APPS_KEPT_SAYS=$says; return 0 ;; esac
+	case $says in yes | first | "no "?*) APPS_KEPT_SAYS=$says; return 0 ;; esac
 	return 1
 }
 apps_keep() {
 	[ -n "$APPS_KEY" ] || return 0
 	printf '%s\n%s\n' "$APPS_KEY" "$1" > "$APPS_KEPT.new" 2>> "$LOG" && mv -f "$APPS_KEPT.new" "$APPS_KEPT" 2>> "$LOG"
 }
-# The kernel asked, and its answer kept. Run when the first app is started
+# The box and the kernel asked, and the answer kept. Run when the first app is started
 # on a system with no answer yet, never at a start of the handheld.
 apps_probe() {
-	local said rc
-	said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" 2>&1)
+	local said rc older=
+	said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" --box "$APPS_BOX" 2>&1)
 	rc=$?
+	case $rc in
+	21 | 125)
+		older=1
+		said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" 2>&1)
+		rc=$? ;;
+	esac
 	if [ "$rc" = 0 ]; then
 		APPS_CAN=1
+		if [ -n "$older" ]; then
+			echo "apps: this system's box is older than this ZyperOS folder asks for ($APPS_BOX): only the first packs start until System Update" >> "$LOG"
+			apps_keep first
+			apps_first_only
+			apps_hide first
+			return 0
+		fi
 		echo "apps: this system holds an app's box" >> "$LOG"
 		apps_keep yes
 		return 0
@@ -1803,18 +1831,16 @@ apps_ask() {
 		if [ -x "$ZYRUN" ] && [ -x "$ZYAPP" ]; then
 			apps_key
 			if apps_open; then
+				apps_kept
+				[ "$APPS_KEPT_SAYS" != first ] || apps_first_only
 				[ -z "$APPS_FIRST_ONLY" ] || apps_hide first
 				[ "${ZYPEROS_SYSTEM_FILE:-}" != /dev/null ] || return 0
 				APPS_SHOW=open
 				[ -z "$APPS_FIRST_ONLY" ] || APPS_SHOW="first $APPS_FIRST_PACKS"
-				if ! apps_kept; then
-					APPS_CAN=ask
-					return 0
-				fi
-				if [ "$APPS_KEPT_SAYS" = yes ]; then
-					APPS_CAN=1
-					return 0
-				fi
+				case $APPS_KEPT_SAYS in
+				'') APPS_CAN=ask; return 0 ;;
+				yes | first) APPS_CAN=1; return 0 ;;
+				esac
 				APPS_WHY=${APPS_KEPT_SAYS#no }
 			fi
 		else
@@ -2033,9 +2059,10 @@ run_app() {
 		echo "app: $id not started: no $dir/app.zyper" >> "$LOG"
 		return
 	fi
-	# A release candidate on a handheld that is not open (apps_open)
+	# A release candidate on a handheld that is not open (apps_open), or a
+	# system whose box is older than this folder asks for (apps_probe)
 	if [ -n "$APPS_FIRST_ONLY" ] && ! apps_first "$id"; then
-		echo "app: $id not started: on this handheld a release candidate starts only the first packs (APPS_FIRST_PACKS)" >> "$LOG"
+		echo "app: $id not started: this system starts only the first packs (APPS_FIRST_PACKS)" >> "$LOG"
 		app_no newer "$id"
 		return
 	fi

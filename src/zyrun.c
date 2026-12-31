@@ -169,14 +169,23 @@ const char *zyrun_bad_text(enum zyrun_bad bad)
 	return "a command line it does not take";
 }
 
-bool zyrun_probe_asked(int argc, char **argv, const char **level)
+bool zyrun_probe_asked(int argc, char **argv, const char **level, const char **box)
 {
-	*level = NULL;
-	if ((argc != 2 && argc != 4) || !argv[1] || strcmp(argv[1], "--probe") != 0) return false;
+	*level = *box = NULL;
+	if ((argc != 2 && argc != 4 && argc != 6) || !argv[1] || strcmp(argv[1], "--probe") != 0) return false;
 	if (argc == 2) return true;
 	if (!argv[2] || strcmp(argv[2], "--kernel") != 0) return false;
+	if (argc == 6 && (!argv[4] || strcmp(argv[4], "--box") != 0)) return false;
 	*level = argv[3];
+	if (argc == 6) *box = argv[5];
 	return true;
+}
+
+bool zyrun_box_holds(const char *asked)
+{
+	const int need = zyrun_level_read(asked);
+
+	return !asked || (need > 0 && need <= ZYRUN_BOX);
 }
 
 int zyrun_level_read(const char *text)
@@ -249,6 +258,7 @@ const char *zyrun_lack_text(enum zyrun_lack lack)
 	case ZYRUN_LACK_LIMIT: return "nothing limits how many processes an app makes";
 	case ZYRUN_LACK_LEVEL: return "its kernel does not state the level apps on this handheld need";
 	case ZYRUN_LACK_GROUPS: return "its start mounted no cgroup2 at " ZYRUN_TASKS_MOUNT ", so an app's processes have no limit";
+	case ZYRUN_LACK_BOX: return "its box is older than the ZyperOS folder on the card asks for";
 	}
 	return "something this zyrun has no word for";
 }

@@ -29,7 +29,7 @@ CHECKS += check-zyrun
 #| three sizes each (another mode, a pan, the screen off, its colors, a wait for the blank), but
 #| the one that reads the mode, and a call of another type with 0x46 as its number let through;
 #| `--fb` read as the frame buffer's node asked for; the question `--probe`: that option, with
-#| `--kernel` and a level or alone, and never beside an app's command line, a status and a line of
+#| `--kernel` and a level, with those and `--box` and a version, or alone, and never beside an app's command line, a status and a line of
 #| its own for each thing a system can lack (no_new_privs, the filter, root, a mount namespace, a
 #| loop device, squashfs, the limit on processes, the level), and squashfs found in the kernel's
 #| list of filesystems as a whole name; what a kernel states about apps (`zyapps=N` in its version
@@ -53,7 +53,7 @@ CHECKS += check-zyrun
 #| no word) on the computer that just held a box, where it limits processes and its kernel is made
 #| to state the level asked (`tools/uname-said.c`), no (18) where it does not limit them or (20)
 #| where no cgroup2 is mounted, no (19)
-#| for no level stated, a lower one, none asked and the computer's own kernel, whoever asked left with no filter and its rights
+#| for no level stated, a lower one, none asked and (21) a later box asked for, and the computer's own kernel, whoever asked left with no filter and its rights
 #| its own, nothing made or mounted, no (status 12, one line) by a user who is not root, and
 #| refused beside an app's command line; with `--fb`, where the computer has a frame buffer: its
 #| node in the box another user's and read only, never opened for writing, its mode read, another

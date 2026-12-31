@@ -842,11 +842,20 @@ the handheld has portkeys, which is an app's MENU, its POWER and its way
 home. On the RG35XX SP portkeys goes with its ports' files: where device.sh
 finds those not whole, it says `HAS_APPS=0` too.
 
+**Which box the image has.** The box is the image's, and launch.sh is the
+card's, which can be the newer of the two. So the box has a version
+(`ZYRUN_BOX` in `src/zyrun.h`), and launch.sh asks for the one that an app of
+the store needs (`APPS_BOX`), with the question below. On a system whose box
+is older, Files, Books and Limit Test start, the builds that launch.sh names.
+Every other app is refused, and the launcher says that it needs a newer
+ZyperOS and where System Update is.
+
 **Whether the kernel can hold a box** only the kernel that runs can say, so
 it is asked: the card's launch.sh runs `zyrun --probe` when the first app is
 started (`apps_probe`), never at a start of the handheld, which runs no
 program for apps. The answer is kept in the system's own folder on the
-card, under the kernel's own line, the image's version and the level asked, so a later start
+card, under the kernel's own line, the image's version, the level asked and
+the version asked of the box, so a later start
 reads one small file and asks nobody, and a new kernel or system is asked
 again. A no that may be over at the next start (the question could not be
 asked, no cgroup2 was mounted) is not kept. Until the answer is known, the

@@ -16,9 +16,12 @@ CHECKS += check-app-run
 #| whose system starts no apps (`HAS_APPS=0`), an id that is no id (`../Roms`, a capital, a space,
 #| none), an app that is not on the card; whether the kernel holds a box asked when the first app
 #| is started, never before the launcher (`zyrun --probe`, launch.sh's `apps_probe`), and the answer
-#| kept on the card under the kernel's own line, the image's version and the level asked, so a
-#| start with a kept answer asks nobody and one kept for another kernel, version or level is asked
-#| again, and a no of one start alone (the question not asked, no cgroup2 mounted, zyrun killed) is
+#| kept on the card under the kernel's own line, the image's version, the level asked and the
+#| version asked of the box, so a
+#| start with a kept answer asks nobody and one kept for another kernel, version, level or box is asked
+#| again; on a system whose box is older than the card's ZyperOS folder asks for, on each open
+#| handheld, Books, Files and Limit Test start and any other app is refused as one that needs a
+#| newer ZyperOS, and after System Update any app starts; and a no of one start alone (the question not asked, no cgroup2 mounted, zyrun killed) is
 #| not kept; on each handheld that has the tools, with its own device.sh and zyrun's own reader
 #| (`tools/zyrun-level.c`), nothing starts and there are no Apps on a kernel that states no level,
 #| on one that states less than `APPS_KERNEL`, and with no such line; with each handheld's own

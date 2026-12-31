@@ -365,6 +365,14 @@ if [ -n "$runs" ]; then
 		asks "$one" --kernel ""
 		[ "$rc" = 19 ] && ok "asked with an empty one, as a device.sh with no line gives: no" ||
 			bad "zyrun --probe --kernel '' gave $rc and: $said"
+		V=$(sed -n 's/^#define ZYRUN_BOX \([0-9]*\)$/\1/p' src/zyrun.h)
+		asks "$one" --kernel 1 --box "$V"
+		[ -n "$V" ] && [ "$rc" = 0 ] && [ -z "$said" ] && ok "asked for this box's own version too (--box $V): yes, no word" ||
+			bad "zyrun --probe --kernel 1 --box $V gave $rc and: $said"
+		asks "$one" --kernel 1 --box $((V + 1))
+		[ "$rc" = 21 ] && [ "$said" = "${none}its box is older than the ZyperOS folder on the card asks for" ] &&
+			ok "asked for the next one: no, with a status of its own (21) and one line" ||
+			bad "zyrun --probe --kernel 1 --box $((V + 1)) gave $rc and: $said"
 		said=$($AS "$Z" --probe --kernel 1 2>&1)
 		rc=$?
 		[ "$rc" = 19 ] && ok "and zyrun as the image has it reads this computer's own kernel, which states none: no" ||

@@ -6,7 +6,7 @@
  *   zyrun [--net] [--folder SRC NAME]... [--cache DIR]
  *         [--cards STAGE [--send]] [--eq SHARE CONF HOOK] [--rumble DIR [--motor]]
  *         [--keys FILE] [--fb] --app DIR --data DIR -- /app/PROGRAM [ARGS...]
- *   zyrun --probe --kernel LEVEL
+ *   zyrun --probe --kernel LEVEL [--box VERSION]
  *
  * The second starts no app: it says whether this system can hold a box at
  * all (probe, below; src/zyrun.h, "Whether a box can be made here").
@@ -992,8 +992,9 @@ static int in_child(int (*ask)(void))
 	return WEXITSTATUS(status);
 }
 
-/* `level`: what the handheld asks of its kernel (--kernel), NULL for none */
-static int probe(const char *level)
+/* `level`: what the handheld asks of its kernel (--kernel), and `box` what
+ * the card's launch.sh asks of this box (--box), NULL for none */
+static int probe(const char *level, const char *box)
 {
 	char list[4096], why[160];
 	const char *no_limit;
@@ -1001,6 +1002,7 @@ static int probe(const char *level)
 	ssize_t n = 0, got;
 	int fd, lack;
 
+	if (!zyrun_box_holds(box)) return lacks(ZYRUN_LACK_BOX, 0);
 	if ((lack = in_child(ask_filter)) != ZYRUN_HOLDS) return lack;
 	if (geteuid() != 0) return lacks(ZYRUN_LACK_ROOT, 0);
 	if ((lack = in_child(ask_namespace)) != ZYRUN_HOLDS) return lack;
@@ -1042,20 +1044,20 @@ int main(int argc, char **argv)
 {
 	struct zyrun_plan plan;
 	char path[PATH_MAX];
-	const char *at, *level;
+	const char *at, *level, *box;
 	enum zyrun_bad bad;
 	bool pipes;
 
 	/* Before anything of a box: the probe changes nothing of its own
 	 * process either */
-	if (zyrun_probe_asked(argc, argv, &level)) return probe(level);
+	if (zyrun_probe_asked(argc, argv, &level, &box)) return probe(level, box);
 	oom_first();
 	if ((bad = zyrun_parse(argc, argv, &plan, &at)) != ZYRUN_OK) {
 		fprintf(stderr, "zyrun: %s%s%s\n", zyrun_bad_text(bad), at ? ": " : "", at ? at : "");
 		fprintf(stderr, "usage: zyrun [--net] [--folder SRC NAME]... [--cache DIR] [--cards STAGE [--send]]\n"
 		                "             [--eq SHARE CONF HOOK] [--rumble DIR [--motor]] [--keys FILE] [--fb]\n"
 		                "             --app DIR --data DIR -- /app/PROGRAM [ARGS...]\n"
-		                "       zyrun --probe --kernel LEVEL\n");
+		                "       zyrun --probe --kernel LEVEL [--box VERSION]\n");
 		return ZYRUN_FAILED;
 	}
 	close_others();

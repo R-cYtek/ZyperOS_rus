@@ -290,9 +290,11 @@ NO_WORD = 'Linux version 6.1.99 (build@host) (gcc 13.2.0) #1 SMP PREEMPT Thu Dec
 KERNEL = NO_WORD.replace('#1 ', '#1 zyapps=1 ')
 # The packs of a handheld's first test, as launch.sh knows them: by their sums
 LIMIT_PACK, BOOKS_PACK, FILES_PACK = 'the pack of Limit Test\n', 'the pack of Books\n', 'the pack of Files\n'
-KEY = KERNEL + '|version 9.9.9|1'
+KEY = KERNEL + '|version 9.9.9|1|2'
 # What zyrun's stand-in writes down for the question
-ASKED = 'zyrun --probe --kernel 1'
+ASKED = 'zyrun --probe --kernel 1 --box 2'
+# And for the question after it, where the box is older: the kernel's alone
+ALONE = 'zyrun --probe --kernel 1'
 # zyrun's own answer about a level (tools/zyrun-level.c, src/zyrun.c)
 LEVEL = ROOT / 'build-native/zyrun-level'
 # The images that start any app of the store, in a release as in a release
@@ -312,7 +314,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         on_card=True, store=None, said=None, eq=False, card2=False, picker='a', keys=True, probe=None,
         image=IMAGE, fb=False, pipe=True, comm=None, left=(), group=False, kernel=KERNEL, kept=None,
         device='pixel2', asks=1, opened='1', ca=False, first=None, sums=True, books=None, files=None, gap=False,
-        worker=None, more_packs=None, ports=True):
+        worker=None, more_packs=None, ports=True, box=2):
     """launch.sh with one app request; portkeys's stand-in sends
     `signal_name` (None: nothing) once the app runs. `store` is zystore's
     stand-in in the system image: None for an image with none, else gate's
@@ -336,7 +338,8 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     folder is there with that pack, with the next build ('new'), or with
     'foreign'. The 'other' fixture puts the Files fixture in the Books
     folder. `more_packs` puts the next builds before or after the first.
-    `fb`: device.sh says APP_FB=1.
+    `box`: the version of the image's box, None for a zyrun that knows no
+    --box and ends with its usage. `fb`: device.sh says APP_FB=1.
     `pipe`: the pipe for the app's output can be made (False: mkfifo fails
     for it, as on a /tmp that takes none). `comm`: the name the app gives
     its own process (None: its program's). `left`: programs of the
@@ -373,7 +376,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
                     'APP_LIGHTS=/run/zyperos/app_lights',
                     'ZYSTORE=/usr/lib/zyperos/zystore', 'APP_RUNNING=/tmp/zyperos_app_running',
                     'SYSTEM_FILE=/etc/zyperos/system', 'SYSTEM_NOW=/tmp/zyperos_system',
-                    'said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" 2>&1)', 'APPS_KERNEL_LINE=/proc/version'):
+                    'said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" --box "$APPS_BOX" 2>&1)', 'APPS_KERNEL_LINE=/proc/version'):
             if src.name == 'launch.sh' and pat not in text:
                 check(False, f'launch.sh has {pat!r}')
         # A computer with no /proc (a Mac): launch.sh asks /proc whether the
@@ -486,7 +489,10 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     put(d / 'program', PROGRAM)
     # zyrun: the question alone, answered as `probe` says
     answer = f'exec "{LEVEL}" "$(cat "{d}/kernel-line")" "$3" > /dev/null' if probe is None else "cat >&2 << 'SAID'\n%s\nSAID\nexit %d" % (probe[1], probe[0])
-    put(lib / 'zyrun', f'#!/bin/sh\n[ "$1" = --probe ] || exit 0\necho "zyrun $*" >> "{calls}"\n{answer}\n')
+    says = ('[ $# -lt 4 ] || { echo "zyrun: an option it does not know: --probe" >&2; echo "usage: zyrun [--net]" >&2; exit 125; }'
+            if box is None else
+            f'[ "$4" != --box ] || [ "$5" -le {box} ] || {{ echo "zyrun: no box on this system: its box is older" >&2; exit 21; }}')
+    put(lib / 'zyrun', f'#!/bin/sh\n[ "$1" = --probe ] || exit 0\necho "zyrun $*" >> "{calls}"\n{says}\n{answer}\n')
     # zyapp: start becomes the app, as the real one becomes zyrun and then
     # the app; extract leaves a manifest; log is tee
     if zyapp:
@@ -630,13 +636,13 @@ def gates(tmp, shell, name):
     opts = dict(device='brick', opened='', files='pack', request='files\taspect', mode='ends')
     lines, log, d = run(tmp, shell, None, image=old, probe=(17, 'zyrun: /proc was not mounted'), **opts)
     kept = d / 'card/.userdata/brick/apps-box'
-    refusal = f'{KERNEL}|version 9.9.9-rc.1|1\nno {why}\n'
+    refusal = f'{KERNEL}|version 9.9.9-rc.1|1|2\nno {why}\n'
     check(closed(lines, d) and kept.read_text() == refusal, 'the failed procfs probe closes Apps for this image')
     lines, log, d = run(tmp, shell, None, image=old, kept=refusal, **opts)
     check(ASKED not in lines and closed(lines, d), 'the same image still honors the refusal')
     lines, log, d = run(tmp, shell, None, image=new, kept=refusal, **opts)
     check(lines.count(ASKED) == 1 and ran(lines) and back(lines) and
-          kept.read_text() == f'{KERNEL}|version 9.9.9-rc.2|1\nyes\n',
+          kept.read_text() == f'{KERNEL}|version 9.9.9-rc.2|1|2\nyes\n',
           'the next image asks once and starts Files only after the new probe succeeds')
     print(f'launch.sh run by {name}, the kernel\'s level and the open line, on each handheld with the tools:')
     for dev in tools_for_apps():
@@ -647,7 +653,7 @@ def gates(tmp, shell, name):
         check(ASKED in lines and 'its kernel states no level for apps' in log and closed(lines, d) and back(lines),
               f'{dev}, a kernel with no word: zyrun refuses, nothing starts, and there are no Apps')
         lines, log, d = run(tmp, shell, None, device=dev, asks=2)
-        check('zyrun --probe --kernel 2' in lines and 'states level 1 for apps, and apps on this handheld need level 2' in log
+        check('zyrun --probe --kernel 2 --box 2' in lines and 'states level 1 for apps, and apps on this handheld need level 2' in log
               and closed(lines, d) and back(lines),
               f'{dev}, a kernel that states less than its line asks: refused, nothing starts, no Apps')
         lines, log, d = run(tmp, shell, None, device=dev, asks=None, kept=None)
@@ -709,9 +715,46 @@ def gates(tmp, shell, name):
     lines, log, d = run(tmp, shell, None, device='rg35xxsp', opened=None, ports=False)
     check(closed(lines, d) and not any(l.startswith('zyrun ') for l in lines),
           'rg35xxsp whose ports\' files are not whole: no portkeys, so nobody is asked, and there are no Apps')
+    print(f'launch.sh run by {name}, on a system whose box is older than the card\'s ZyperOS folder:')
+    said = re.findall(r'^#define ZYRUN_BOX (\d+)$', (ROOT / 'src/zyrun.h').read_text(), re.M)
+    check(said == re.findall(r'^APPS_BOX=(\d+)$', (ROOT / 'sd/zyperos/launch.sh').read_text(), re.M) == ['2'],
+          'launch.sh asks for the version that zyrun of this tree is (APPS_BOX, ZYRUN_BOX)')
+    old = IMAGE.replace('9.9.9', '9.9.9-rc.2')
+    for dev in OPEN:
+        mine = old.replace('device pixel2\n', f'device {dev}\n')
+        key = f'{KERNEL}|version 9.9.9-rc.2|1|2\n'
+        # A yes that the folder before this one kept is no answer to this question
+        for box, kept in ((None, None), (None, f'{KERNEL}|version 9.9.9-rc.2|1\nyes\n'), (1, None)):
+            lines, log, d = run(tmp, shell, None, device=dev, opened=None, image=old, box=box, kept=kept)
+            now, at = d / 'tmp/zyperos_system', d / f'card/.userdata/{dev}/apps-box'
+            check(lines.count(ASKED) == 1 and lines.count(ALONE) == 1 and not ran(lines) and back(lines) and
+                  not any(l.startswith(('zyapp', 'zystore', 'portkeys')) for l in lines) and
+                  said_no(d) == 'newer\tblock-drop' and 'box is older than this ZyperOS folder asks for' in log and
+                  at.read_text() == key + 'first\n' and now.exists() and
+                  now.read_text() == mine.replace('has ', 'has apps-first ') and
+                  [l for l in lines if l.startswith('system file ')] == ['system file image', f'system file {now}'],
+                  f'{dev}, a box {"with no version" if box is None else "of version 1"}, {"a yes kept by an older folder" if kept else "nothing kept"}: '
+                  'an app of another maker does not start, and the launcher is told that it needs a newer ZyperOS')
+        lines, log, d = run(tmp, shell, None, device=dev, opened=None, image=old, box=None, kept=key + 'first\n')
+        check(not any(l.startswith('zyrun ') for l in lines) and not ran(lines) and back(lines) and
+              said_no(d) == 'newer\tblock-drop' and lines.count(f'system file {now}') == 2 and 'system file image' not in lines,
+              f'{dev}, the next start: nobody is asked, and the first packs alone are open from the first frame')
+        for app_id, more in (('files', dict(files='pack')), ('books', dict(books='pack')), ('limit-test', dict(first='pack'))):
+            lines, log, d = run(tmp, shell, None, mode='ends', device=dev, opened=None, image=old, box=None,
+                                request=app_id + '\taspect', **more)
+            check(ran(lines) and 'app: ended, 0' in log, f'{dev}, a box with no version: {app_id} starts')
+        lines, log, d = run(tmp, shell, None, device=dev, opened=None, image=old, box=None, kernel=NO_WORD, files='pack',
+                            request='files\taspect')
+        check('its kernel states no level for apps' in log and closed(lines, d) and back(lines),
+              f'{dev}, the same on a kernel with no word: no Apps')
+        lines, log, d = run(tmp, shell, None, mode='ends', device=dev, opened=None, image=old.replace('rc.2', 'rc.3'),
+                            kept=key + 'first\n')
+        check(lines.count(ASKED) == 1 and ALONE not in lines and ran(lines) and 'app: ended, 0' in log and
+              at.read_text() == key.replace('rc.2', 'rc.3') + 'yes\n',
+              f'{dev}, after System Update: asked again, and any app of the store starts')
     print(f'launch.sh run by {name}, the two lines\' other forms:')
     for asks in ('', '0', '01', '1x', '-1', '10000', '"1 2"'):
-        lines, log, d = run(tmp, shell, None, asks=asks, kept=f'{KERNEL}|version 9.9.9|{asks.strip(chr(34))}\nyes\n')
+        lines, log, d = run(tmp, shell, None, asks=asks, kept=f'{KERNEL}|version 9.9.9|{asks.strip(chr(34))}|2\nyes\n')
         check(closed(lines, d) and not any(l.startswith('zyrun ') for l in lines),
               f'APPS_KERNEL={asks}: no level, so no Apps, over a kept yes too')
     for opened in ('0', '01', '11', '124', 'no', 'yes', '-1', '"1 2"'):
@@ -1119,9 +1162,11 @@ def one_shell(tmp, shell, name):
         check(f'(zyrun --probe: {rc})' in log and closed(lines, d) and back(lines) and not kept_at.exists(),
               f'no, for {what}: nothing started and no Apps for the rest of this start, and the answer is not '
               'kept, so the next start asks again')
-    for other, what in ((('Linux version 5.10.1 (other) #7', 'version 9.9.9', '1'), 'another kernel'),
-                        ((KERNEL, 'version 9.9.8', '1'), 'another version of the system'),
-                        ((KERNEL, 'version 9.9.9', '2'), 'another level'),
+    for other, what in ((('Linux version 5.10.1 (other) #7', 'version 9.9.9', '1', '2'), 'another kernel'),
+                        ((KERNEL, 'version 9.9.8', '1', '2'), 'another version of the system'),
+                        ((KERNEL, 'version 9.9.9', '2', '2'), 'another level'),
+                        ((KERNEL, 'version 9.9.9', '1', '1'), 'another version of the box'),
+                        ((KERNEL, 'version 9.9.9', '1'), 'a launch.sh that asked for no version of the box'),
                         ((KERNEL, 'version 9.9.9'), 'a launch.sh that asked for none')):
         lines, log, d = run(tmp, shell, None, mode='ends', kept='|'.join(other) + '\nno it held no box\n')
         check(lines.count(ASKED) == 1 and start in lines and kept_at.read_text() == KEY + '\nyes\n' and

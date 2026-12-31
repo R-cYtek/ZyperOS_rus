@@ -31,7 +31,7 @@
  *   zyrun [--net] [--folder SRC NAME]... [--cache DIR]
  *         [--cards STAGE [--send]] [--eq SHARE CONF HOOK] [--rumble DIR [--motor]]
  *         [--keys FILE] [--fb] --app DIR --data DIR -- /app/PROGRAM [ARGS...]
- *   zyrun --probe --kernel LEVEL
+ *   zyrun --probe --kernel LEVEL [--box VERSION]
  *
  * --app: the pack's folder, /app in the box, read only. --data: the app's
  * own folder, /data. --cache: what it can make again, /cache. --folder: a
@@ -271,7 +271,7 @@ bool zyrun_closed_library(const char *name, const char *target);
 
 /* ---- Whether a box can be made here ----
  *
- * `zyrun --probe --kernel LEVEL`, those words alone, starts no app: it asks
+ * `zyrun --probe --kernel LEVEL --box VERSION`, those words alone, starts no app: it asks
  * the running kernel for what a box is made of and says the answer by its
  * status, 0 where this system can hold one. An image carries zyrun and
  * zyapp or it does not, which is said when it is built; whether its kernel
@@ -280,6 +280,8 @@ bool zyrun_closed_library(const char *name, const char *target);
  * launcher shows no Apps (sd/zyperos/launch.sh, "Whether this system holds
  * a box"). It asks in this order and stops at the first no, with one line
  * that says what is missing:
+ *   this box is of VERSION or a later one ("The box's version" below).
+ *   Without --box nobody asks for one, and the question is the kernel's;
  *   a process can give up new rights and take a system call filter (asked
  *   in a process of the probe's own, which ends with the question);
  *   it is run by user 0, as mounts are root's;
@@ -302,8 +304,21 @@ bool zyrun_closed_library(const char *name, const char *target);
  * kernel would pass the rest.
  *
  * True for a command line that is the question; `level` gets the word after
- * --kernel, NULL for none. */
-bool zyrun_probe_asked(int argc, char **argv, const char **level);
+ * --kernel and `box` the one after --box, NULL for none. */
+bool zyrun_probe_asked(int argc, char **argv, const char **level, const char **box);
+
+/* ---- The box's version ----
+ *
+ * The box is the image's, and launch.sh is the card's: a ZyperOS folder can
+ * be newer than the system it runs on. So the box has a version, raised with
+ * each change of what it allows, and launch.sh names the one that an app of
+ * the store needs (APPS_BOX, raised in that same change). A zyrun from
+ * before there was one knows no --box, and answers with its usage
+ * (ZYRUN_FAILED), as to any option it does not know. */
+#define ZYRUN_BOX 2
+/* Whether this box is of the version `asked` or a later one. NULL, nobody
+ * asked: yes. A word that is no number from 1 to 9999: no. */
+bool zyrun_box_holds(const char *asked);
 
 /* ---- /proc in the box ----
  *
@@ -521,6 +536,7 @@ enum zyrun_lack {
 	ZYRUN_LACK_LIMIT,              /* no limit for an app's processes ("How many processes") */
 	ZYRUN_LACK_LEVEL,              /* the kernel states less than apps here need ("What a kernel states") */
 	ZYRUN_LACK_GROUPS,             /* the kernel has the limit, and this start mounted no cgroup2 */
+	ZYRUN_LACK_BOX,                /* this box is older than was asked for ("The box's version") */
 };
 
 /* Whether the answer is this start's alone and no word about the system: a

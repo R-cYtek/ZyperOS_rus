@@ -34,6 +34,7 @@ APPS_KERNEL_LINE=$PWD/kernel
 APPS_KEPT=$PWD/apps-box
 APPS_CAN=0
 APPS_KERNEL=1
+APPS_BOX=2
 HAS_APPS=1
 ZYRUN=/bin/sh
 ZYAPP=/bin/sh
@@ -52,7 +53,7 @@ apps_publish_early || exit 2
 printf '%s\n%s\n%s\n' "$APPS_CAN" "$ZYPEROS_SYSTEM_FILE" "$ZYPEROS_APPS_FIRST"
 '''
     if mode == 'closed':
-        (base / 'apps-box').write_text("fixture|version 9.9.9-rc.3|1\nno prior probe failure\n")
+        (base / 'apps-box').write_text("fixture|version 9.9.9-rc.3|1|2\nno prior probe failure\n")
     can, system, pairs = subprocess.check_output(['sh', '-c', script, 'fixture', str(pid), mode, PAIR],
                                                  cwd=base, text=True).splitlines()
     check(can == ('ask' if mode in ('first', 'open') else '0'), mode + ': kernel decision')
