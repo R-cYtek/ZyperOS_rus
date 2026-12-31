@@ -55,5 +55,6 @@
  "It could not install the pack. What it said is above the line.": "パッケージをインストールできませんでした。そのメッセージはこの行の上にあります。",
  "the handheld's zyapp refused the pack": "the handheld's zyapp refused the pack（携帯ゲーム機の zyapp がパッケージを拒否した）",
  "Its reader refused it (125), and its reason is above the line: a manifest it does not take, an icon over 256 KB. <code class=\"nb\">zyper check</code> on the pack says the same on the computer. The pack stays on the card and does not start; push a good one over it.": "読み込みプログラムが拒否しました（125）。理由はこの行の上にあります。受け付けないマニフェストや、256 KB を超えるアイコンなどです。パソコンでパッケージに <code class=\"nb\">zyper check</code> を実行しても同じ内容が出ます。パッケージはカードに残り、起動しません。正しいパッケージを上からプッシュしてください。",
- "An app's output (what it prints) goes to <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> on the card, held to 256 KB: its start and its newest lines.": "アプリの出力（アプリが表示する内容）は、カードの <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> に書かれます。上限は 256 KB で、冒頭と最新の行が残ります。"
+ "An app's output (what it prints) goes to <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> on the card, held to 256 KB: its start and its newest lines.": "アプリの出力（アプリが表示する内容）は、カードの <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> に書かれます。上限は 256 KB で、冒頭と最新の行が残ります。",
+ "Terminal, on a Mac": "ターミナル（Mac の場合）"
 }

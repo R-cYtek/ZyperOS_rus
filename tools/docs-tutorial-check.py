@@ -7,7 +7,8 @@ their order and run or applied as the words around them say: `zyper
 version`, `zyper new`, the new `draw` function in place of the template's,
 the `case` for A's sound, a run that is driven by a button script, the same
 app as each handheld the page names and in the dark theme, and `zyper
-check`. It fails when a command fails, when the compiler warns, when a run
+check`. Then the commands of "On a handheld" (sdk/docs/handheld.md) for a
+Mac with Docker, see on_a_mac(). It fails when a command fails, when the compiler warns, when a run
 writes no picture, or when what a command prints is not what the page's
 "It prints" block says. So a step that stops working stops this check, and
 the page cannot say what `zyper` no longer does.
@@ -24,8 +25,11 @@ fails: nothing would be compared. A page that names no tag runs on this tree.
 
 It needs what the SDK needs to build for a computer: a C compiler,
 pkg-config, SDL2 and SDL2_ttf. Steps 1 (the install lines) and 8 (a
-handheld on a cable) are not run: a check cannot do either.
+handheld on a cable) are not run: a check cannot do either. The Mac's
+commands run with stand-ins for `curl` and `docker`: nothing is downloaded
+and no container starts.
 """
+import hashlib
 import os
 import re
 import struct
@@ -37,6 +41,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / 'sdk/docs/start.md'
+HANDHELD = ROOT / 'sdk/docs/handheld.md'
 KEYS = '20 RIGHT down\n+12 RIGHT up\n+2 A down\n+6 shot lit\n+2 A up\n+4 quit\n'
 
 
@@ -114,6 +119,73 @@ def write_png(path, w, h, rows):
     raw = b''.join(b'\x00' + r for r in rows)
     path.write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
                      + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+
+
+CURL = """#!/bin/sh
+# the release's two files: an archive with a few bytes in it, and its sum in the list
+for a; do url=$a; done
+f=${url##*/}
+echo "$url" >> "$STAND/curl.calls"
+case $f in SHA256SUMS) cp "$STAND/sums" "$f" ;; *) printf archive > "$f" ;; esac
+"""
+DOCKER = """#!/bin/sh
+{ for a; do printf '%s\\n' "$a"; done; echo "ZYPER_CC=$ZYPER_CC"; echo "ZYPER_SYSROOT=$ZYPER_SYSROOT"; echo ==; } >> "$STAND/docker.calls"
+"""
+
+
+def on_a_mac(tag, run, app, tmp):
+    """The commands for a Mac with Docker, as the page has them: the archive is the
+    one of the tutorial's release, it is unpacked only when its sum is right, and
+    `zyper build --device` then starts the same image with the same volume, at the
+    place where the compiler was unpacked."""
+    bl = blocks(HANDHELD.read_text(encoding='utf-8').replace('\n### ', '\n## '))
+    linux = [t for s, l, _, t in bl if s == 'The compiler, one time' and l == 'sh']
+    mac = [t for s, l, _, t in bl if s == 'On a Mac with Apple silicon' and l == 'sh']
+    if len(linux) != 1 or len(mac) != 3 or not mac[0].startswith('brew install'):
+        fail('sdk/docs/handheld.md has no longer one block for ARM Linux and three for a Mac: change this check with it')
+    get, exports = mac[1:]
+    for name, text in (('ARM Linux', linux[0]), ('a Mac', get)):
+        found = set(re.findall(r'toolchain-([0-9][\w.]*?(?:-rc\.\d+)?)-linux', text)) | {v[1:] for v in re.findall(r'download/(v[^/\s]+)', text)}
+        if tag and found != {tag[1:]}:
+            fail(f'the toolchain for {name} is of {", ".join(sorted(found))}, and the tutorial takes the SDK of {tag}')
+    archive = re.search(r'^archive=(\S+)$', get, re.M).group(1)
+    stand = tmp / 'stand'
+    stand.mkdir()
+    for name, text in (('curl', CURL), ('docker', DOCKER)):
+        (stand / name).write_text(text)
+        (stand / name).chmod(0o755)
+    extra = {'STAND': str(stand), 'PATH': f'{stand}:' + os.environ['PATH']}
+
+    def calls():
+        f = stand / 'docker.calls'
+        got = f.read_text().split('==\n')[:-1] if f.is_file() else []
+        f.unlink(missing_ok=True)
+        return [c.split('\n') for c in got]
+
+    def mounts(call):
+        return [call[i + 1] for i, a in enumerate(call) if a == '-v']
+
+    for sum_, want in (('0' * 64, 0), (hashlib.sha256(b'archive').hexdigest(), 1)):
+        (stand / 'sums').write_text(f'{sum_}  {archive}\n')
+        at = tmp / f'mac-{want}'
+        at.mkdir()
+        run(get, at, extra, ok=bool(want))
+        unpack = calls()
+        if len(unpack) != want:
+            fail(f'the Mac\'s commands start Docker {len(unpack)} times with a {"right" if want else "wrong"} checksum, not {want}')
+    volume = next((m for m in mounts(unpack[0]) if '/' not in m.split(':')[0]), '')
+    name, _, place = volume.partition(':')
+    words = '\n'.join(unpack[0])
+    if not place or f'tar -xJf /in/{archive} -C {place} ' not in words or f'{place}/relocate-sdk.sh' not in words:
+        fail(f'the Mac\'s commands do not unpack {archive} into the volume and relocate it there:\n{words}')
+    image = unpack[0][unpack[0].index('sh') - 1]
+    run(f'{exports}\nzyper build --device', app, dict(extra, PATH=f'{stand}:' + run('echo "$PATH"', app).stdout.strip()))
+    build = calls()
+    compiler = [p.replace('$T', place) for p in re.findall(r'^export ZYPER_(?:CC|SYSROOT)="([^"]+)"$', linux[0], re.M)]
+    if len(build) != 1 or f'{name}:{place}:ro' not in mounts(build[0]) or image not in build[0]:
+        fail(f'`zyper build --device` does not start {image} with the volume {name} at {place}: {build}')
+    if len(compiler) != 2 or build[0][-3:-1] != [f'ZYPER_CC={compiler[0]}', f'ZYPER_SYSROOT={compiler[1]}']:
+        fail(f'the Mac\'s compiler is not where the archive has it, {compiler}: {build[0][-3:-1]}')
 
 
 def main():
@@ -214,6 +286,9 @@ def main():
             for g, w in zip(got + [''] * len(want), want + [''] * len(got)):
                 if g != w:
                     fail(f'`zyper check` prints\n  {g}\nwhere the page says\n  {w}')
+
+        # "On a handheld": the handheld build on a Mac with Docker
+        on_a_mac(tag.group(1) if tag else '', run, app, tmp)
 
         if shots:
             shots.mkdir(parents=True, exist_ok=True)

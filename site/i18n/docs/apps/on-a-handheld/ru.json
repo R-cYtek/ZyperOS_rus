@@ -55,5 +55,6 @@
  "It could not install the pack. What it said is above the line.": "Установить пакет не удалось. Его сообщение — над этой строкой.",
  "the handheld's zyapp refused the pack": "the handheld's zyapp refused the pack (zyapp на консоли отклонил пакет)",
  "Its reader refused it (125), and its reason is above the line: a manifest it does not take, an icon over 256 KB. <code class=\"nb\">zyper check</code> on the pack says the same on the computer. The pack stays on the card and does not start; push a good one over it.": "Программа чтения отклонила пакет (125), а причина — над этой строкой: манифест, который она не принимает, или значок больше 256 КБ. <code class=\"nb\">zyper check</code> для этого пакета скажет то же на компьютере. Пакет остаётся на карте и не запускается; отправьте поверх него исправный.",
- "An app's output (what it prints) goes to <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> on the card, held to 256 KB: its start and its newest lines.": "Вывод приложения (то, что оно печатает) пишется в <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> на карте, не более 256 КБ: начало и самые новые строки."
+ "An app's output (what it prints) goes to <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> on the card, held to 256 KB: its start and its newest lines.": "Вывод приложения (то, что оно печатает) пишется в <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> на карте, не более 256 КБ: начало и самые новые строки.",
+ "Terminal, on a Mac": "Терминал на Mac"
 }

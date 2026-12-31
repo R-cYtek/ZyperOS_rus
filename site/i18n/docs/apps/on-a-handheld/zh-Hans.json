@@ -55,5 +55,6 @@
  "It could not install the pack. What it said is above the line.": "无法安装该安装包。它的信息显示在该行上方。",
  "the handheld's zyapp refused the pack": "the handheld's zyapp refused the pack（掌机的 zyapp 拒绝了安装包）",
  "Its reader refused it (125), and its reason is above the line: a manifest it does not take, an icon over 256 KB. <code class=\"nb\">zyper check</code> on the pack says the same on the computer. The pack stays on the card and does not start; push a good one over it.": "读取程序拒绝了它（125），原因显示在该行上方：例如它不接受的清单，或超过 256 KB 的图标。在电脑上对安装包运行 <code class=\"nb\">zyper check</code> 会给出同样的结果。安装包会留在存储卡上但无法启动；请推送一个正确的包覆盖它。",
- "An app's output (what it prints) goes to <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> on the card, held to 256 KB: its start and its newest lines.": "应用的输出（它打印的内容）写入存储卡上的 <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code>，上限为 256 KB：保留开头和最新的若干行。"
+ "An app's output (what it prints) goes to <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> on the card, held to 256 KB: its start and its newest lines.": "应用的输出（它打印的内容）写入存储卡上的 <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code>，上限为 256 KB：保留开头和最新的若干行。",
+ "Terminal, on a Mac": "终端（Mac）"
 }

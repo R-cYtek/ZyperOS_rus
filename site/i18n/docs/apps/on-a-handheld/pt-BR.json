@@ -55,5 +55,6 @@
  "It could not install the pack. What it said is above the line.": "Ele não conseguiu instalar o pacote. O que ele disse está acima da linha.",
  "the handheld's zyapp refused the pack": "the handheld's zyapp refused the pack (o zyapp do portátil recusou o pacote)",
  "Its reader refused it (125), and its reason is above the line: a manifest it does not take, an icon over 256 KB. <code class=\"nb\">zyper check</code> on the pack says the same on the computer. The pack stays on the card and does not start; push a good one over it.": "O leitor dele recusou o pacote (125), e o motivo está acima da linha: um manifesto que ele não aceita, um ícone com mais de 256 KB. <code class=\"nb\">zyper check</code> no pacote diz o mesmo no computador. O pacote fica no cartão e não inicia; envie por push um correto por cima.",
- "An app's output (what it prints) goes to <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> on the card, held to 256 KB: its start and its newest lines.": "A saída de um app (o que ele imprime) vai para <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> no cartão, limitada a 256 KB: o começo e as linhas mais recentes."
+ "An app's output (what it prints) goes to <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> on the card, held to 256 KB: its start and its newest lines.": "A saída de um app (o que ele imprime) vai para <code class=\"nb\">Apps/&lt;id&gt;/log.txt</code> no cartão, limitada a 256 KB: o começo e as linhas mais recentes.",
+ "Terminal, on a Mac": "Terminal, em um Mac"
 }
