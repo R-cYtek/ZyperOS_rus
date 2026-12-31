@@ -104,31 +104,12 @@ grep -q '^ZYSTORE=/usr/lib/zyperos/zystore$' sd/zyperos/launch.sh &&
 	grep -q '^#define STORE_RUNNING  *"/tmp/zyperos_app_running"$' store/store.h &&
 	ok "launch.sh asks the image's zystore, and names the running app where zystore reads it" ||
 	bad "launch.sh and store/store.h do not agree on zystore's place or the running app's file"
-# The list an image brings (res/apps/lists): where zystore looks, and only
-# lists the store's own keys signed, each for the level its name says
+# The list an image brings (res/apps/lists): where zystore looks
 grep -q '^#define STORE_IMAGE_LISTS  *"/usr/share/zyperos/catalog"$' store/store.h &&
 	grep -q '^	for l in $(@D)/res/apps/lists/apps-\*.txt; do ' $MK &&
 	grep -q '$(INSTALL) -m 0644 "$$l" $(TARGET_DIR)/usr/share/zyperos/catalog/' $MK &&
 	ok "an image with the store gets res/apps/lists in the folder zystore looks in (STORE_IMAGE_LISTS)" ||
 	bad "plastron's package/zyperos does not put res/apps/lists where store/store.h's STORE_IMAGE_LISTS says"
-api=$(sed -n 's/^#define ZY_API  *\([0-9][0-9]*\).*/\1/p' sdk/include/zyper/zyper.h)
-lists=
-for l in res/apps/lists/apps-*.txt; do
-	[ -f "$l" ] || continue
-	n=${l##*/apps-}; n=${n%.txt}
-	if ! sh tools/catalog-key.sh verify "$l" > /dev/null 2>&1; then
-		bad "$l is signed by no key in res/apps/keys"
-	elif [ "$(sed -n '3s/^api //p' "$l")" != "$n" ]; then
-		bad "$l is a list for another level than its name's"
-	else
-		lists="$lists $n"
-	fi
-done
-case "$lists " in
-" ") echo "  no list in res/apps/lists: an image built from here brings none" ;;
-*" $api "*) ok "the lists an image brings are signed by the store's key, and level $api, this system's, is among them:$lists" ;;
-*) bad "res/apps/lists has a list, and none for level $api, which this system asks for:$lists" ;;
-esac
 
 rm -rf "$T"
 mkdir -p "$T"
@@ -221,6 +202,27 @@ case $(openssl version 2>/dev/null) in
 *) echo "skipped: no OpenSSL 3 here for Ed25519"; echo "zystore: $fails failed"; [ $fails = 0 ]; exit ;;
 esac
 [ -x "$BIN" ] && [ -x "$SHIP" ] || { echo "FAIL no $BIN or $SHIP: make check-zystore builds them" >&2; exit 1; }
+
+# The lists in res/apps/lists: only ones the store's own keys signed, each for
+# the level its name says. Here, since a signature is read with OpenSSL 3
+api=$(sed -n 's/^#define ZY_API  *\([0-9][0-9]*\).*/\1/p' sdk/include/zyper/zyper.h)
+lists=
+for l in res/apps/lists/apps-*.txt; do
+	[ -f "$l" ] || continue
+	n=${l##*/apps-}; n=${n%.txt}
+	if ! sh tools/catalog-key.sh verify "$l" > /dev/null 2>&1; then
+		bad "$l is signed by no key in res/apps/keys"
+	elif [ "$(sed -n '3s/^api //p' "$l")" != "$n" ]; then
+		bad "$l is a list for another level than its name's"
+	else
+		lists="$lists $n"
+	fi
+done
+case "$lists " in
+" ") echo "  no list in res/apps/lists: an image built from here brings none" ;;
+*" $api "*) ok "the lists an image brings are signed by the store's key, and level $api, this system's, is among them:$lists" ;;
+*) bad "res/apps/lists has a list, and none for level $api, which this system asks for:$lists" ;;
+esac
 
 CARD=$T/card
 WWW=$T/www
@@ -1108,6 +1110,11 @@ sign 30 "$T/other.pem" "$T/keys2" "$T/image-other/apps-$client_api.txt" < "$T/re
 IMAGE=$T/image-other
 run gate dice-tray
 expect "a list in the image that no key of the image signed is none" "$rc" "0"
+mkdir -p "$T/image-cut"
+head -c "$(($(wc -c < "$T/list-30.txt") - 20))" "$T/list-30.txt" > "$T/image-cut/apps-$client_api.txt"
+IMAGE=$T/image-cut
+run gate dice-tray
+expect "a list in the image that was cut off is none" "$rc" "0"
 IMAGE=$T/no-image-list
 cp "$T/kept30" "$ST/apps-$client_api.txt"
 run gate dice-tray

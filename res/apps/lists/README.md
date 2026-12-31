@@ -16,4 +16,7 @@ in the image at each read.
   `https://github.com/tarikbc/ZyperOS-Apps/releases/latest/download/apps-<level>.txt`.
 - Never write or change one by hand, and never give a list of another level
   this level's name: `make check-zystore` refuses both.
+- With a list here, there must be one for this system's level (`ZY_API`). When
+  the level goes up, take the older file away until the new level's list is
+  published.
 - With no file here an image brings no list, and works as before.
