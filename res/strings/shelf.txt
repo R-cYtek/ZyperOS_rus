@@ -19,7 +19,7 @@ it.one = %d gioco
 it.other = %d giochi
 vi = %d trò chơi
 ko = 게임 %d개
-ru.one = Игр: %d
+ru.one = %d игра
 ru.other = Игр: %d
 
 [shelf.no_games]
@@ -54,7 +54,7 @@ it.one = %d album
 it.other = %d album
 vi = %d album
 ko = 앨범 %d개
-ru.one = Альбомов: %d
+ru.one = %d альбом
 ru.other = Альбомов: %d
 
 [shelf.books]
@@ -75,7 +75,7 @@ it.one = %d libro
 it.other = %d libri
 vi = %d sách
 ko = 책 %d권
-ru.one = Книг: %d
+ru.one = %d книга
 ru.other = Книг: %d
 
 [shelf.videos]
@@ -96,8 +96,8 @@ it.one = %d video
 it.other = %d video
 vi = %d video
 ko = 영상 %d개
-ru.one = Видео: %d
-ru.other = Видео: %d
+ru.one = %d видео
+ru.other = %d видео
 
 [shelf.list_sep]
 note = Between MP4's counts on the home: "3 albums, 2 books, 1 video".

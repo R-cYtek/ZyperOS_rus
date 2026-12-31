@@ -27,7 +27,7 @@ ja = プレイ時間 %s
 it = Tempo di gioco: %s
 vi = Đã chơi %s
 ko = 플레이 %s
-ru = Играли %s
+ru = Время в игре: %s
 
 [games.achievements]
 note = Under the game's name: achievements earned of the game's set (Achievements 4 / 54)
@@ -139,7 +139,7 @@ ja = 見る
 it = Vedi
 vi = Xem
 ko = 보기
-ru = Вид
+ru = Просмотр
 
 [games.back]
 note = The hint by B in a folder of games on a shelf: back to the folder it is in, or the shelf's top

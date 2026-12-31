@@ -30,7 +30,7 @@ ja = PortMaster チーム制作
 it = Dal team di PortMaster
 vi = Của nhóm PortMaster
 ko = PortMaster 팀 제작
-ru = Команда PortMaster
+ru = От команды PortMaster
 
 [portmaster.point_store]
 note = The first of the page's two points, at most two lines: what PortMaster is. A port is a PC game made to run on handhelds
@@ -44,7 +44,7 @@ ja = 携帯ゲーム機向けに移植された PC ゲームをダウンロー�
 it = Giochi PC adattati alle console portatili, pronti da scaricare.
 vi = Trò chơi PC được port sang máy cầm tay, sẵn sàng để tải.
 ko = 휴대용 기기로 이식한 PC 게임을 다운로드합니다.
-ru = Игры с ПК, перенесённые на консоли, готовые к загрузке.
+ru = Игры с ПК, перенесённые на консоли, готовые к скачиванию.
 
 [portmaster.point_files]
 note = The second point, at most two lines: some ports are free, others need the data files of a commercial game the player owns
@@ -86,7 +86,7 @@ ja = Wi-Fi で GitHub からダウンロードします。
 it = Si scarica da GitHub tramite Wi-Fi.
 vi = Tải từ GitHub qua Wi-Fi.
 ko = Wi-Fi를 통해 GitHub에서 받습니다.
-ru = Загружается с GitHub по Wi-Fi.
+ru = Скачивается с GitHub по Wi-Fi.
 
 [portmaster.from_card]
 note = Where the bar goes, before Install is pressed, when PortMaster's own release file is on the card (in Roms/Ports/PortMaster-offline, put there by ZyperOS Installer or File Transfer): it installs from that file, with no download and no Wi-Fi
@@ -114,7 +114,7 @@ ja = Wi-Fi に接続してダウンロードするか、ZyperOS インストー�
 it = Connettiti al Wi-Fi per scaricarlo, o aggiungilo alla scheda con l'Installer di ZyperOS.
 vi = Hãy kết nối Wi-Fi để tải về, hoặc thêm vào thẻ nhớ bằng ZyperOS Installer.
 ko = Wi-Fi에 연결해 다운로드하거나 ZyperOS Installer로 카드에 추가하세요.
-ru = Скачайте по Wi-Fi или добавьте на карту через ZyperOS Installer.
+ru = Подключитесь к Wi-Fi, чтобы скачать, или добавьте на карту через ZyperOS Installer.
 
 [portmaster.looking]
 note = The line under "PortMaster" while it asks GitHub which release is the newest
@@ -156,7 +156,7 @@ ja = ダウンロードを確認中
 it = Verifica del download
 vi = Đang kiểm tra bản tải
 ko = 다운로드 검사 중
-ru = Проверка загрузки
+ru = Проверка скачанного файла
 
 [portmaster.reading]
 note = Under the bar, left, while PortMaster's file on the card is read through and checked, and PortMaster and its runtimes are taken out of it
@@ -310,7 +310,7 @@ ja = ダウンロードしたファイルが PortMaster の公開内容と一致
 it = Il download non corrisponde a quanto pubblicato da PortMaster, quindi non è stato installato nulla. Riprova.
 vi = Bản tải không khớp với bản PortMaster đã phát hành, nên chưa cài gì. Hãy thử lại.
 ko = 배포된 원본과 파일이 달라 설치하지 않았습니다. 다시 시도하세요.
-ru = Загрузка не совпала с тем, что опубликовал PortMaster, поэтому ничего не установлено. Попробуйте снова.
+ru = Скачанный файл не совпал с тем, что опубликовал PortMaster, поэтому ничего не установлено. Попробуйте снова.
 
 [portmaster.err_space]
 note = The problem, said in full: %s is the room PortMaster needs free on the card, "108 MB"
@@ -324,7 +324,7 @@ ja = PortMaster には、カードに %s の空きが必要です。空きを作
 it = La scheda deve avere %s liberi per PortMaster. Libera spazio, poi riprova.
 vi = Thẻ nhớ cần trống %s cho PortMaster. Hãy dọn chỗ, rồi thử lại.
 ko = PortMaster 설치에 %s 공간이 필요합니다. 공간을 확보한 뒤 다시 시도하세요.
-ru = Для PortMaster нужно %s свободного места на карте. Освободите место и попробуйте снова.
+ru = Для PortMaster требуется %s свободного места на карте. Освободите место и попробуйте снова.
 
 [portmaster.err_unpack]
 note = The problem, said in full: the card refused a write while PortMaster was unpacked onto it
@@ -366,7 +366,7 @@ ja = PortMaster のバージョン一覧を読み取れませんでした。し�
 it = Impossibile leggere l'elenco delle versioni di PortMaster. Riprova più tardi.
 vi = Danh sách bản phát hành của PortMaster không hợp lệ. Hãy thử lại sau.
 ko = PortMaster 배포 목록을 읽지 못했습니다. 나중에 다시 시도하세요.
-ru = Список выпусков PortMaster оказался непонятным. Попробуйте позже.
+ru = Не удалось прочитать список выпусков PortMaster. Попробуйте позже.
 
 [portmaster.err_internal]
 note = The problem, said in full: the installer stopped on an error it has no words for
@@ -380,7 +380,7 @@ ja = エラーのためインストールが止まりました。もう一度お
 it = L'installazione si è interrotta per un errore. Riprova.
 vi = Việc cài đặt dừng do lỗi. Hãy thử lại.
 ko = 오류로 설치가 중단되었습니다. 다시 시도하세요.
-ru = Установка остановилась с ошибкой. Попробуйте снова.
+ru = Установка прервалась из-за ошибки. Попробуйте снова.
 
 [portmaster.err_stopped]
 note = The problem, said in full: the install was cut off (the handheld turned off) before it finished
@@ -394,7 +394,7 @@ ja = インストールが完了する前に止まりました。もう一度お
 it = L'installazione si è interrotta prima della fine. Riprova.
 vi = Việc cài đặt dừng trước khi xong. Hãy thử lại.
 ko = 설치가 끝나기 전에 중단되었습니다. 다시 시도하세요.
-ru = Установка остановилась, не закончившись. Попробуйте снова.
+ru = Установка была прервана до завершения. Попробуйте снова.
 
 [portmaster.needs_system]
 note = The problem, said in full: the card's system is older than the one PortMaster runs on (it has no Python). MENU and System Update are as the menu says them
@@ -408,13 +408,13 @@ ja = PortMaster には新しい ZyperOS システムが必要です。MENU > ア
 it = PortMaster richiede un sistema ZyperOS più recente. Aggiornalo in MENU > Aggiornamento, poi torna qui.
 vi = PortMaster cần hệ thống ZyperOS mới hơn. Hãy cập nhật trong MENU > Cập nhật, rồi quay lại.
 ko = 더 새로운 ZyperOS 시스템이 필요합니다. MENU > 시스템 업데이트 후 다시 시도하세요.
+ru = PortMaster требуется более новая версия ZyperOS. Обновите её в MENU > Обновление, затем вернитесь.
 
 # Reinstall PortMaster (pm-install.py --reinstall): the same page, opened from
 # the row on PortMaster's details page (X on its entry), or by itself when
 # PortMaster closed with an error. A fresh copy of the newest stable release;
 # the ports, their saves, PortMaster's runtimes and themes stay; its settings
 # start over.
-ru = PortMaster нужна более новая система ZyperOS. Обновите её в MENU > Обновление, затем вернитесь.
 
 [portmaster.ports_on]
 note = The row on PortMaster's details page, on a handheld with a second card: which card PortMaster installs ports on. Its value is System Card or Second Card (card2.system_card, card2.second_card).
@@ -428,7 +428,7 @@ ja = 移植ゲームの保存先
 it = Installa i port su
 vi = Cài port vào
 ko = 포트 설치 위치
-ru = Ставить порты на
+ru = Установка портов на
 
 [portmaster.reinstall_title]
 note = The page's heading when it reinstalls PortMaster, and the row on PortMaster's details page that opens it
@@ -470,7 +470,7 @@ ja = 移植ゲーム、そのセーブデータ、ランタイムは残ります
 it = I tuoi port, i loro salvataggi e i runtime restano.
 vi = Bản port, bản lưu và runtime vẫn được giữ.
 ko = 게임·저장 데이터·런타임은 유지됩니다.
-ru = Ваши порты, их сохранения и среды останутся.
+ru = Ваши порты, их сохранения и среды выполнения останутся.
 
 [portmaster.reinstall_resets]
 note = The second point, at most two lines: PortMaster's own settings (its theme, its release channel, its language) go back to how a new install has them
@@ -484,7 +484,7 @@ ja = PortMaster 自体の設定は最初の状態に戻ります。
 it = Le impostazioni di PortMaster ripartono da zero.
 vi = Cài đặt riêng của PortMaster sẽ trở về ban đầu.
 ko = PortMaster 자체 설정은 초기화됩니다.
-ru = Собственные настройки PortMaster начнутся заново.
+ru = Собственные настройки PortMaster будут сброшены.
 
 [portmaster.reinstalled]
 note = The first point once a reinstall is done, before "Open it to get ports. It updates itself."
@@ -512,4 +512,4 @@ ja = PortMaster はエラーで終了しました。再インストールで直�
 it = PortMaster si è chiuso con un errore. Reinstallalo per sistemarlo: i tuoi port e i loro salvataggi restano.
 vi = PortMaster đã đóng do lỗi. Hãy cài lại để sửa: bản port và bản lưu vẫn được giữ.
 ko = 오류로 종료되었습니다. 재설치로 복구하세요. 게임과 저장 데이터는 유지됩니다.
-ru = PortMaster закрылся с ошибкой. Переустановите его, чтобы исправить: ваши порты и сохранения останутся.
+ru = PortMaster завершил работу с ошибкой. Переустановите его для исправления: ваши порты и сохранения останутся.

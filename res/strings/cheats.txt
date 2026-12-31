@@ -222,7 +222,7 @@ ja = MENU の「%s」で libretro から入手できます。
 it = %s nel MENU li prende da libretro.
 vi = %s trong MENU sẽ tải chúng từ libretro.
 ko = MENU의 %s에서 받을 수 있습니다.
-ru = Раздел «%s» в MENU загрузит их из libretro.
+ru = Раздел «%s» в MENU скачает их из libretro.
 
 [cheats.by_hand]
 note = A line of the list with no cheats: how to add a file by hand. %s is the system's folder ("SNES").
@@ -326,7 +326,7 @@ it.one = %d trucco attivo
 it.other = %d trucchi attivi
 vi = Đang bật %d mã gian lận
 ko = 치트 %d개 켜짐
-ru.one = Включено читов: %d
+ru.one = Включён %d чит
 ru.other = Включено читов: %d
 
 [cheats.shelf_crashed]
@@ -341,7 +341,7 @@ ja = 前回のセッションはクラッシュで終了
 it = l'ultima sessione è finita con un crash
 vi = lần chơi trước bị lỗi
 ko = 지난 실행이 오류로 종료됨
-ru = в прошлый раз игра остановилась сама
+ru = прошлый сеанс завершился сбоем
 
 [cheats.shelf_crashed_line]
 note = The same as cheats.shelf_crashed as a line of its own under "2 cheats on" in the shelf's List view, whose panel is narrow: the game stopped by itself last time while cheats were on. Begun with a capital; as short as it can be.
@@ -355,7 +355,7 @@ ja = 前回クラッシュ
 it = Crash l'ultima volta
 vi = Lần trước bị lỗi
 ko = 지난번 오류로 종료됨
-ru = Был сбой в прошлый раз
+ru = Сбой в прошлый раз
 
 [cheats.ach_paused]
 note = The in-game Achievements row's value while a cheat has been on in this game: they stop until the next start with every cheat off. Begun with a capital.
@@ -369,7 +369,7 @@ ja = 一時停止中
 it = In pausa
 vi = Tạm dừng
 ko = 일시 중지
-ru = На паузе
+ru = Приостановлены
 
 [cheats.ach_why]
 note = The Achievements tab's sentence while a cheat has been on in this game.

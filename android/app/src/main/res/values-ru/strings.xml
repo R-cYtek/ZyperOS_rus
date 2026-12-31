@@ -20,12 +20,12 @@
     <string name="about">О приложении</string>
     <string name="writing_image">Запись образа</string>
     <string name="no_thanks">Нет, спасибо</string>
-    <string name="i_did_not_unplug_it">Я его не выдёргивал!</string>
+    <string name="i_did_not_unplug_it">Я его не отключал!</string>
     <string name="how_did_this_happen">Как это случилось?</string>
     <string name="perhaps_your_usb_port_is_dirty">Возможно, USB-порт загрязнён, переходник неисправен или устройству не хватает питания. Попробуйте другой переходник или устройство.</string>
     <string name="usb_drives_are_unreliable">USB-накопители ненадёжны, а Android не даёт достаточно прав для автоматического восстановления. Приходится обходиться тем, что есть!</string>
-    <string name="this_is_unexpected_it_s_probably_a_bug_please_report_it">Это неожиданно, похоже на ошибку. Пожалуйста, сообщите о ней!</string>
-    <string name="to_recover_unplug">Для восстановления отключите USB-накопитель, подключите его снова и снова разрешите доступ к нему.</string>
+    <string name="this_is_unexpected_it_s_probably_a_bug_please_report_it">Это неожиданно — похоже на ошибку. Пожалуйста, сообщите о ней!</string>
+    <string name="to_recover_unplug">Для восстановления отключите USB-накопитель, подключите его заново и снова разрешите доступ.</string>
     <string name="representation_of_the_required_steps">Схема нужных действий: отключить, подключить снова, разрешить доступ</string>
     <string name="plug_in_the_same_usb">Подключите то же самое USB-устройство, что и раньше!</string>
     <string name="usb_device_reconnected_resuming">USB-устройство подключено снова, запись продолжается</string>

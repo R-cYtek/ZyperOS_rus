@@ -209,7 +209,7 @@ ja = この zip は ZyperOS が読めない圧縮方式です。一般的な Def
 it = Questo zip usa una compressione che ZyperOS non sa leggere. Comprimi di nuovo il gioco con Deflate, il metodo usuale.
 vi = Tệp zip này dùng kiểu nén mà ZyperOS không đọc được. Hãy nén lại trò chơi bằng Deflate, kiểu nén thông dụng.
 ko = 지원하지 않는 압축 방식입니다. 일반적인 Deflate 방식으로 다시 압축하세요.
-ru = В этом zip используется сжатие, которое ZyperOS не читает. Перепакуйте игру в Deflate, обычным способом.
+ru = В этом zip используется сжатие, которого ZyperOS не понимает. Перепакуйте игру с методом Deflate — это обычный способ.
 
 [launch.core_machine]
 note = A message under the game's name when its core's file would not load because it is a build for another kind of computer (an x86-64 or 32-bit one: an added core). %s is the core's file name (bsnes_libretro.so), never translated. Linux, ARM and the numbers are as written. Drawn on up to five lines

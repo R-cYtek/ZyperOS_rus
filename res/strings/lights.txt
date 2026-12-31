@@ -329,7 +329,7 @@ ja = 中央のライト
 it = Luce centrale
 vi = Đèn giữa
 ko = 가운데 조명
-ru = Центральный огонь
+ru = Центральный индикатор
 
 [lights.zone_top]
 note = A row of MENU > LED Lights, under Brightness, On or Off (menu.on_title, menu.off_title), on the TrimUI Brick Pro: the two lights at the top of its face, between the D-pad and the face buttons, show the color at rest or stay dark. Title Case in English
@@ -343,7 +343,7 @@ ja = 上部のライト
 it = Luci superiori
 vi = Đèn trên
 ko = 위쪽 조명
-ru = Верхние огни
+ru = Верхние индикаторы
 
 [lights.zone_left]
 note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro and Brick Pro: the ring of lights round the left stick shows the color at rest or stays dark. Title Case in English
@@ -385,4 +385,4 @@ ja = 背面のライト
 it = Luci posteriori
 vi = Đèn mặt sau
 ko = 뒷면 조명
-ru = Задние огни
+ru = Задняя подсветка

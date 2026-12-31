@@ -83,7 +83,7 @@ ja = 大きすぎて、ここでは\nなめらかに再生できません。
 it = Troppo grande per una riproduzione fluida qui.
 vi = Video quá nặng để phát mượt trên máy này.
 ko = 영상이 너무 커서 원활히 재생할 수 없습니다.
-ru = Слишком большой, чтобы здесь играть плавно.
+ru = Слишком большое видео для плавного показа.
 
 [mp4.no_picture]
 note = A notice over a video's black picture box (DESIGN.md 11.14), when nothing on this handheld decodes its picture's format (in the line above: "ProRes · 1920x1080"). The sound plays on. Up to two lines, balanced; Chinese and Japanese set their own break (a line break) where the two lines part.
@@ -97,11 +97,11 @@ ja = この動画の映像は、\nここでは再生できません。
 it = L'immagine di questo video non si può riprodurre qui.
 vi = Hình của video này không phát được trên máy này.
 ko = 이 영상의 화면을 재생할 수 없습니다.
+ru = Изображение этого видео не воспроизводится.
 
 # MP4's music and books (src/main.c): Now Playing, an album's tracks and Album
 # Art. MP4 is the player's name and is never translated. A key legend is
 # its parts joined by three spaces, most needed first.
-ru = Картинка этого видео здесь не воспроизводится.
 
 [mp4.chapter_of]
 note = Now Playing, over a book's title: which chapter of how many is playing
@@ -1507,7 +1507,7 @@ ja = 残り %s
 it = mancano %s
 vi = còn %s
 ko = %s 남음
-ru = ещё %s
+ru = Осталось %s
 
 [mp4.and_more]
 note = After what is said of the first video of Continue Watching: how many others there are. %d is the number
@@ -1542,7 +1542,7 @@ ja = 大きすぎ
 it = Troppo grande
 vi = Quá lớn
 ko = 너무 큼
-ru = Тяжёлое
+ru = Слишком большое
 
 [mp4.hint_continue]
 note = A's word on a video that was started: it goes on from there
@@ -1780,7 +1780,7 @@ ja = %s：最後まで見ました
 it = %s: finita
 vi = %s: đã xem hết
 ko = %s: 끝까지 봤어요
-ru = %s: конец
+ru = %s: завершено
 
 [mp4.vid_finished]
 note = A film played to its end: a pop-up says so
@@ -2158,7 +2158,7 @@ ja = 残り %s
 it = Mancano %s
 vi = Còn %s
 ko = %s 남음
-ru = Ещё %s
+ru = Осталось %s
 
 [mp4.shuffle_clips]
 note = Y on MP4 home and the first Videos shortcut. Play music videos in a random order.
@@ -2172,7 +2172,7 @@ ja = MVをシャッフル
 it = Videoclip casuali
 vi = Phát MV ngẫu nhiên
 ko = 뮤직비디오 셔플
-ru = Перемешать клипы
+ru = Клипы вперемешку
 
 [mp4.clips]
 note = Videos category and folder type for music videos.

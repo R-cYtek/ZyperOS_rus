@@ -110,7 +110,7 @@ ja = 未接続
 it = Non connesso
 vi = Chưa kết nối
 ko = 연결 안 됨
-ru = Нет сети
+ru = Не подключено
 
 [quickradio.turning_on]
 note = Under the name of the Wi-Fi and the Bluetooth tile while it turns on; the mark beside it moves, so no dots. As bt.turning_on. tight: 280 units

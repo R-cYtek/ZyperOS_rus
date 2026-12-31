@@ -43,7 +43,7 @@ ja = まだリリースキーがないため、アップデートを検証でき
 it = Questa immagine non ha ancora una chiave di rilascio e non può verificare gli aggiornamenti. Usa ZyperOS Installer.
 vi = Hệ thống này chưa có khóa phát hành, nên không kiểm tra được bản cập nhật. Hãy dùng ZyperOS Installer.
 ko = 배포 검증 키가 없어 업데이트의 진위를 확인할 수 없습니다. ZyperOS Installer를 사용하세요.
-ru = В этом образе системы пока нет ключа выпуска, поэтому он не может проверить, что обновление настоящее. Используйте ZyperOS Installer.
+ru = В этом образе системы пока нет ключа выпуска, поэтому нельзя проверить подлинность обновления. Используйте ZyperOS Installer.
 
 [sysupdate.busy]
 note = The page: an update is running; a file sent now would get in its way.
@@ -57,7 +57,7 @@ ja = アップデートを実行中です。完了までお待ちください。
 it = Un aggiornamento è in corso. Attendi che finisca.
 vi = Đang có bản cập nhật chạy. Hãy chờ xong.
 ko = 업데이트 중입니다. 완료될 때까지 기다리세요.
-ru = Обновление уже идёт. Дождитесь его окончания.
+ru = Обновление уже идёт. Дождитесь его завершения.
 
 [sysupdate.not_update_file]
 note = The page: a file sent that is not one of this handheld's update files.
