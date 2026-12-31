@@ -70,7 +70,7 @@ ja = ゲーム中も、どの画面でも %s を長押し。もう一度で停�
 it = Tieni premuto %s ovunque, anche in gioco. Ripeti per fermare.
 vi = Giữ %s ở mọi màn hình, cả trong trò chơi. Giữ lần nữa để dừng.
 ko = 게임 중에도, 어느 화면에서든 %s을 길게 누르세요. 다시 길게 누르면 멈춰요.
-ru = Удерживайте %s где угодно, и в игре. Ещё раз: остановить.
+ru = Удерживайте %s на любом экране, даже в игре. Удерживайте ещё раз, чтобы остановить.
 
 [whatsnew.quick_line]
 note = Under Quick Settings (quick.name): a sheet that comes down from the top with the things one press switches. SELECT is the button. At most three lines of 600 units, beside its picture.

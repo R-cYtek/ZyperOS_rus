@@ -1243,7 +1243,7 @@ ja = 届いた分は残ります。そこから再開します。
 it = La parte qui resta. Riprenderà da lì.
 vi = Phần ở đây vẫn còn. Sẽ nhận tiếp từ đó.
 ko = 받은 부분은 남아요. 거기서 이어서 해요.
-ru = Полученное тут останется. Продолжим с него.
+ru = Полученное останется. Продолжим с этого места.
 
 [share.going_on]
 note = The line over the button hints for a moment after the other handheld is back: the size it goes on from (%s, "753 MB").
