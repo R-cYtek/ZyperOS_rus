@@ -13,6 +13,7 @@ const PULL = "https://github.com/tarikbc/ZyperOS/pull/";
 const STEP = { work: [tk("Work")], main: [tk("Checks")], build: [tk("Build")], hands: [tk("Testing on handhelds"), tk("Handhelds")], release: [tk("Release")] };
 const STATE = { ready: tk("Ready to test"), done: tk("Done, in the next test version"), work: tk("In progress"), reporter: tk("Waiting for an answer"), none: tk("Not started") };
 const SAYS = { work: tk("We are working on it."), main: tk("The work for this test version is done. Now we check all of it together."), build: tk("The work for this test version is done and checked. Now we build it for each handheld."),
+  blind: tk("The work for this test version is done and checked. Now we build it and play it on real handhelds."),
   hands: tk("It is built. Now we play it on real handhelds."), release: tk("It ran on the handhelds. The release is next.") };
 
 const steps = r => { const here = ROAD.indexOf(r.at);
@@ -44,18 +45,16 @@ function lately(r, rows) {
   return html`<section class="rdnews"><h2>${tr("Lately")}</h2>${lines.length ? html`<ul>${lines.map(l => html`<li><span>${dayTag(l.at)}</span><div>${l.a}<small>${l.more}</small></div></li>`)}</ul>` : html`<p class="rdnone">${tr("Nothing here right now.")}</p>`}</section>`;
 }
 
-// ---- the version's page. maybe: a maintainer's own list of the items to
-// check, with no tick set, as each tick tells the people who follow the item
+// ---- the version's page
 const SHOW = 6;
 // Every item here is for this version, so a row does not say it again
 const line = x => row({ ...x, planned_for: null });
-export function versionRoad(r, all, { maybe = [], rc = "" } = {}) {
+export function versionRoad(r, all) {
   const rows = all.filter(x => x.status !== "new").map(x => ({ ...x, state: stateOf(x) })), fresh = all.filter(x => x.status === "new"), n = Object.fromEntries(STATES.map(s => [s, rows.filter(x => x.state === s).length]));
   const group = (id, name, key, l) => (l.length ? html`<section class="vgroup" id="${id}"><h2>${key}${name} <span class="n">${l.length}</span></h2><ol class="rows">${l.slice(0, SHOW).map(line)}</ol>${l.length > SHOW ? html`<details class="vmore"><summary>${tr("{n} more", { n: l.length - SHOW })}</summary><ol class="rows">${l.slice(SHOW).map(line)}</ol></details>` : ""}</section>` : "");
   return html`<div class="rd"><section class="${"rdcard " + r.at}"><p class="k">${kicker(r)}</p><h1>${r.v} <span class="${"chip " + (r.out ? "ready" : "progress")}">${r.out ? tr("Ready to test") : tr("In progress")}</span></h1>
-<p class="rdsay">${r.out ? tr("It is out. Try it and tell us how it runs.") : tr(SAYS[r.at])}</p>${steps(r)}${r.heard ? html`<p class="rdold">${tr("The last news is from {when}.", { when: timeTag(r.heard) })}</p>` : ""}${open(rows)}</section>${lately(r, rows)}
+<p class="rdsay">${r.out ? tr("It is out. Try it and tell us how it runs.") : tr(SAYS[r.blind ? "blind" : r.at])}</p>${steps(r)}${r.heard ? html`<p class="rdold">${tr("The last news is from {when}.", { when: timeTag(r.heard) })}</p>` : ""}${open(rows)}</section>${lately(r, rows)}
 <section class="rditems"><h2>${tr("Planned for {v}", { v: r.version })} <span>${tr("Plans can change before the release.")}</span></h2>${count(n.ready + n.done, rows.length)}${bar(n)}${legend(n)}</section></div>
-${maybe.length ? html`<form class="vmay" id="maybe"><h2>${maybe.length} to check</h2><p>Some work for them is in ${rc}. Tick the ones that are done. The people who follow them get a message. Only maintainers see this list.</p><ul>${maybe.map(x => html`<li><label><input type="checkbox"><span>${x.title}</span></label><a href="/board/${x.id}">#${x.id}</a></li>`)}</ul><button class="btn" type="button" disabled>Mark as ready to test</button></form>` : ""}
 <div class="vtwo">${STATES.map(s => group(s, tr(STATE[s]), html`<i class="${"key s-" + s}" aria-hidden="true"></i>`, rows.filter(x => x.state === s)))}${group("new", tr("New"), "", fresh)}</div>`;
 }
 

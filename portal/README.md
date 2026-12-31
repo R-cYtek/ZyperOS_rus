@@ -49,6 +49,38 @@ Cloudflare's Email Service. Its look is the site's: `public/board/board.css`
 carries the tokens `make design` writes (`design/tools/designdef.py`), and
 `tools/gen-header.mjs` copies the site's header and list of handhelds in.
 
+## When an item takes a vote
+
+`src/vote-rule.js` has the rule once, for the pages, the steps and, as SQL, the
+database. A vote says what comes next, so an idea takes one while nobody has
+chosen it: no version has it and nobody works on it. After that its button is
+Follow, then Test this, and its votes stand in words. No vote is ever taken away.
+A late one, from a page that was open before, changes nothing and gets one line.
+
+A bug is not voted on. "Same here" is a row of `votes` too, with the handheld its
+person has it on (`votes.handheld`, migration 0055; empty on the rows from before),
+and stays open while the bug is worked on.
+
+Vote and Follow without an account go to the sign-in. What was pressed is in the
+cookie `zb_want` for half an hour: only the Board's own form sets it, only the
+sign-in page that names the item keeps it, and the next page after the sign-in does
+it. Anyone whose votes count can say "Still broken"; a young account follows first.
+
+## The next test version's road
+
+The version's page and the first page show how far the next test version is.
+`publicRoad` in `src/road.js` makes it when the alarms are written, from what they
+have read, into one row of `settings` (`road`): the step, two counts, the numbers of
+items and merged pull requests. That row is public, so it has no machine, job,
+handheld or title in it. With no row the pages are as they were before.
+
+- Work ends when the version's pull request is there, titled `1.1.3-rc.3: ...`.
+  Checks ends when it is merged. While a second one is open it is Checks again.
+- Build and Testing on handhelds need the machine's report to say `release`:
+  `{ version, done: [[device, at]], tried: [{ device, ok, at }] }`. With no such
+  report the page stays at Build and names both.
+- Release is GitHub's: a version that is out keeps the road for a day.
+
 ## How a text is drawn
 
 A post and a comment are kept as they were typed. `public/board/richtext.js` draws one
@@ -918,7 +950,7 @@ in the launcher's light theme (Beard) and, with `-dark`, its dark one (Salt
 & Pepper):
 
 - `/board/readme.png` and `/board/readme-dark.png` (1280 x 700): the five
-  open ideas with the most votes, then up to four items in progress or ready
+  ideas to vote on with the most votes, then up to four items in progress or ready
   to test (the newest step first) and, while there is room, the latest
   released ones.
 - `/board/readme-community.png` and `/board/readme-community-dark.png`

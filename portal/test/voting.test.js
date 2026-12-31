@@ -75,7 +75,7 @@ describe("without an account", () => {
     const id = await request({ status: "accepted", title: "Play a game together" });
     const r = await press(id, undefined, { return: "board" }), to = r.headers.get("location");
     expect(to).toBe(`/board/signin?return=%2Fboard&for=vote.${id}`);
-    const t = await text(call(to)); expect(t).toContain("Sign in to vote"); expect(t).toContain("Play a game together");
+    const t = await text(call(to, { cookie: cookieOf(r) })); expect(t).toContain("Sign in to vote"); expect(t).toContain("Play a game together");
     const [c] = await signedIn("noor"), back = await call("/board", { cookie: `${c}; ${cookieOf(r)}` });
     expect(back.status).toBe(303); expect(said(back)).toBe("voted"); expect(await votes(id)).toBe(1);
     expect(back.headers.getSetCookie().some(x => /^zb_want=;/.test(x))).toBe(true);
@@ -86,7 +86,21 @@ describe("without an account", () => {
     expect((await call("/board", { cookie: `${c}; zb_want=vote.999999.x` })).status).toBe(303);
     // The sign-in never says the title of an item that waits
     const fresh = await request({ title: "Not accepted yet" });
-    expect(await text(call(`/board/signin?for=vote.${fresh}`))).not.toContain("Not accepted yet");
+    expect(await text(call(`/board/signin?for=vote.${fresh}`, { cookie: `zb_want=vote.${fresh}.` }))).not.toContain("Not accepted yet");
+  });
+  it("a link alone makes nobody vote, and names nothing", async () => {
+    const id = await request({ status: "accepted", title: "Vote for me" }), [c] = await signedIn("noor"), to = `/board/signin?return=%2Fboard%2F${id}&for=vote.${id}`;
+    const r = await call(to); expect(r.headers.get("set-cookie") || "").not.toContain("zb_want"); expect(await r.text()).not.toContain("Vote for me");
+    for (const path of [to, `/board/${id}?for=vote.${id}`, `/board?for=vote.${id}`]) await call(path, { cookie: c });
+    // The press itself, sent from another site
+    expect((await call(`/board/${id}/vote`, { method: "POST", headers: { Origin: "https://evil.example" } })).status).toBe(403);
+    expect(await votes(id)).toBe(0);
+  });
+  it("another way to the sign-in ends the press before it, so the next person here does not vote", async () => {
+    const id = await request({ status: "accepted" }), cookie = `zb_want=vote.${id}.`, drops = r => /zb_want=;[^]*Max-Age=0/.test(r.headers.get("set-cookie") || "");
+    expect(drops(await call("/board/signin?return=%2Fboard", { cookie }))).toBe(true);
+    expect(drops(await call(`/board/signin?for=vote.${id + 1}`, { cookie }))).toBe(true);
+    expect(drops(await call(`/board/signin?for=vote.${id}`, { cookie }))).toBe(false);
   });
   it("Follow does the same", async () => {
     const id = await request({ status: "progress" }), r = await call(`/board/${id}/follow`, { method: "POST" }), [c, p] = await signedIn("noor");

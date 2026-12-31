@@ -24,7 +24,7 @@ import { mePage, setNotify, saveName as saveMyName } from "./pages/me.js";
 import { boardPage } from "./pages/board.js";
 import { newPage, sendNew } from "./pages/new.js";
 import { requestPage } from "./pages/request.js";
-import { toggleVote, toggleFollow, works, broken, giveWish, wishOf } from "./requests.js";
+import { toggleVote, toggleFollow, works, broken, giveWish, keptWish } from "./requests.js";
 import { postComment, toggleHelpful } from "./comments.js";
 import * as maint from "./maint.js";
 import * as claims from "./claims.js";
@@ -363,7 +363,7 @@ const board = {
       if (!person && dbRefused(e)) throw e;
     }
     // Vote or Follow, pressed before the sign-in: done now (src/requests.js)
-    if (person && req.method === "GET" && /^\/board(\/\d+)?$/.test(url.pathname) && wishOf(cookies(req).zb_want)) { const r = await giveWish(req, env, person); await pagesChanged(env); return r; }
+    if (person && req.method === "GET" && /^\/board(\/\d+)?$/.test(url.pathname) && keptWish(req)) { const r = await giveWish(req, env, person); await pagesChanged(env); return r; }
     const adds = onlyAdds(url.pathname);
     const res = await withContext({ person, waiting, tipsToCheck, lang, path: pathOf(url), req, kept: !!key }, async () => {
       for (const [method, re, handler] of ROUTES) {

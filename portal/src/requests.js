@@ -117,11 +117,13 @@ function signFirst(id, f, wish) {
   const to = f.get("return") === "board" ? "/board" : `/board/${id}`;
   return redirect(`/board/signin?return=${encodeURIComponent(to)}&for=${wish}.${id}`, { "set-cookie": `${WISH}=${wish}.${id}.${encodeURIComponent(String(f.get("handheld") || "").slice(0, 40))}; Path=/board; Max-Age=${KEEP}; HttpOnly; Secure; SameSite=Lax` });
 }
+export const keptWish = req => wishOf(cookies(req)[WISH]);
+export const dropWish = `${WISH}=; Path=/board; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 export const wishOf = value => { const m = String(value || "").match(/^(vote|follow)\.(\d{1,9})(?:\.(.*))?$/); return m && { kind: m[1], id: Number(m[2]), handheld: m[3] || "" }; };
 export async function giveWish(req, env, p) {
-  const w = wishOf(cookies(req)[WISH]), r = w && !p.blocked ? await requestById(env.DB, w.id, p.id) : null, u = new URL(req.url);
+  const w = keptWish(req), r = w && !p.blocked ? await requestById(env.DB, w.id, p.id) : null, u = new URL(req.url);
   const out = r && canSee(r, p) ? done(u.pathname + u.search, w.kind === "follow" ? (await follow(env.DB, w.id, p.id).run(), "followed") : await addVote(env.DB, w.id, p.id, haveHandheld(w.handheld)) ? (r.kind === "bug" ? "same" : "voted") : closedWord(r)) : redirect(u.pathname + u.search);
-  out.headers.append("set-cookie", `${WISH}=; Path=/board; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+  out.headers.append("set-cookie", dropWish);
   return out;
 }
 // A handheld that a person can have: one of the list

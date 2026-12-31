@@ -10,7 +10,7 @@ const road = async () => JSON.parse((await env.DB.prepare("SELECT value FROM set
 const pull = (n, title, o = {}) => ({ n, title, created: Date.now() - 9 * H, merged: Date.now() - 2 * H, author: "tarikbc", outside: false, ...o });
 const IDS = ["pixel2", "brick", "r36s", "smartpro", "g350", "smartpros", "rg35xxsp"];
 // What a report says, and what GitHub said last
-async function told({ merged = [], open = [], done = [], tried = [] } = {}) {
+async function told({ merged = [], open = [], done = [], tried = [], says = true } = {}) {
   const t = Date.now();
   await run("INSERT OR REPLACE INTO people (id, name, created_at) VALUES (900, 'Boss', 1)");
   await run("INSERT OR REPLACE INTO identities (provider, provider_id, person_id, login) VALUES ('github', '900', 900, 'boss')");
@@ -19,10 +19,10 @@ async function told({ merged = [], open = [], done = [], tried = [] } = {}) {
   await run("DELETE FROM settings WHERE key IN ('control_room_alarms', 'road')");
   const { token } = await newMachine(env, 900, "Secret Mac");
   const lane = { name: "R36S", kind: "device", connected: true, running: [{ what: "secret-job", since: t - H }], waiting: [] };
-  const r = await call("/board/machine", { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({ lanes: [lane], release: { version: "1.1.3-rc.3", done: done.map(d => [d, t - H]), tried } }) });
+  const r = await call("/board/machine", { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({ lanes: [lane], release: !says ? null : { version: "1.1.3-rc.3", done: done.map(d => [d, t - H]), tried } }) });
   expect(r.status).toBe(200);
 }
-const LOOK = { ROAD_LOOKS: "1" }, page = async (path = "/board/v/1.1.3") => (await call(path, { envOver: LOOK })).text();
+const page = async (path = "/board/v/1.1.3") => (await call(path)).text();
 beforeEach(async () => { await wipe(); await run("INSERT OR REPLACE INTO settings (key, value) VALUES ('versions', '1.1.2,1.1.3-rc.2')"); });
 const item = async (o = {}) => { const id = await request({ status: "progress", ...o }); await run("UPDATE requests SET planned_for = '1.1.3' WHERE id = ?", id); return id; };
 
@@ -42,6 +42,8 @@ describe("the road's row", () => {
     await told(); expect((await road()).at).toBe("work");
     await told({ open: [pull(10, "1.1.3-rc.3: all of it")] }); expect((await road()).at).toBe("main");
     const merged = [pull(10, "1.1.3-rc.3: all of it")];
+    // A second one after the first: the version is in its checks again
+    await told({ merged, open: [pull(11, "1.1.3-rc.3: one more repair")], done: IDS }); expect((await road()).at).toBe("main");
     await told({ merged, done: IDS.slice(1) }); expect((await road()).at).toBe("build");
     await told({ merged, done: IDS }); expect((await road()).at).toBe("hands");
     await told({ merged, done: IDS, tried: [{ device: "r36s", ok: false, at: Date.now() - H }] }); expect((await road()).at).toBe("hands");
@@ -49,6 +51,15 @@ describe("the road's row", () => {
   });
 });
 describe("a visitor's pages", () => {
+  it("are as before while there is no road", async () => {
+    await item({ title: "Planned" });
+    expect(await page()).toContain("Planned"); expect(await page()).not.toContain("rdcard"); expect(await page("/board")).toContain(`href="/board/v/1.1.3"`);
+  });
+  it("name both steps when nobody says how far the build is", async () => {
+    await item(); const merged = [pull(10, "ZyperOS 1.1.3-rc.3: all of it")], both = "Now we build it and play it on real handhelds.";
+    await told({ merged, says: false }); expect(await road()).toMatchObject({ at: "build", blind: true }); expect(await page()).toContain(both);
+    await told({ merged }); expect((await road()).blind).toBeUndefined(); expect(await page()).not.toContain(both);
+  });
   it("show an item that is hidden meanwhile no more, and nothing that only maintainers see", async () => {
     const id = await item({ title: "Gone soon" });
     await run("INSERT INTO prs (number, request_id, rel, state, merged_at) VALUES (7, ?, 'fixes', 'merged', ?)", id, Date.now() - 2 * H);
@@ -56,7 +67,7 @@ describe("a visitor's pages", () => {
     await told({ merged: [pull(7, "Ours")] });
     const a = await page(), home = await page("/board");
     expect(a).toContain("Gone soon"); expect(home).toContain("rdhome");
-    for (const w of ["Not on the Board yet", "Secret Mac", "secret-job", "to check"]) { expect(a).not.toContain(w); expect(home).not.toContain(w); }
+    for (const w of ["Not on the Board yet", "Secret Mac", "secret-job"]) { expect(a).not.toContain(w); expect(home).not.toContain(w); }
     await run("UPDATE requests SET status = 'hidden' WHERE id = ?", id);
     expect(await page()).not.toContain("Gone soon");
   });

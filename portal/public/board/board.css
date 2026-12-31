@@ -2030,15 +2030,6 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .rd > .rditems > :is(.rdbig, .rdbar) { margin: 0; }
 }
 /* A maintainer's own list on that page */
-.vmay { margin: 0 0 26px; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--light); background: color-mix(in srgb, var(--light) 8%, var(--surface)); }
-.vmay h2 { margin: 0; font-size: 19px; }
-.vmay p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--text-soft); }
-.vmay ul { list-style: none; margin: 12px 0 16px; padding: 0; columns: 2; column-gap: 28px; }
-.vmay li { display: flex; align-items: center; gap: 12px; break-inside: avoid; min-height: 40px; }
-.vmay label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15.5px; font-weight: 400; line-height: 1.35; cursor: pointer; }
-.vmay input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent-ink); }
-.vmay li a { font-size: 14px; color: var(--text-dim); }
-@media (max-width: 760px) { .vmay ul { columns: 1; } .vmay li { padding: 6px 0; } .vmay .btn { width: 100%; } }
 @media (max-width: 1000px) { .rd { grid-template: "road" auto "news" auto "items" auto / minmax(0, 1fr); } }
 /* The card on the Board's first page */
 .rdhome { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 34px; align-items: end; margin: 18px 0 10px; padding: 14px 18px 16px; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); color: var(--text); text-decoration: none; }
@@ -2086,7 +2077,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 /* An item's one useful action (src/pages/parts.js): one shape for each state, so the
    left of every list is where you press. Lime once it is yours. A released item has
    its version there, with no edge, as there is nothing to press */
-.do { display: grid; place-items: center; align-content: center; gap: 3px; width: 92px; min-height: 62px; padding: 6px; border: 1px solid var(--edge); border-radius: 12px; background: var(--ground); color: var(--text); font: 600 14.5px/1.15 Lexend, "Lexend Fallback", system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; transition: background var(--t-quick) var(--ease-out), color var(--t-quick) var(--ease-out), transform var(--t-press) var(--ease-out); }
+.do { display: grid; place-items: center; align-content: center; gap: 3px; min-width: 92px; width: max-content; max-width: 136px; min-height: 62px; padding: 6px 9px; border: 1px solid var(--edge); border-radius: 12px; background: var(--ground); color: var(--text); font: 600 14.5px/1.15 Lexend, "Lexend Fallback", system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; transition: background var(--t-quick) var(--ease-out), color var(--t-quick) var(--ease-out), transform var(--t-press) var(--ease-out); }
 .do.vote, .do.go { border-color: var(--accent-ink); color: var(--accent-ink); }
 .do.vote { background: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
 .do:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
@@ -2097,8 +2088,11 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .do .px { width: 14px; height: 14px; }
 .do .n { display: inline-flex; align-items: center; gap: 6px; font-size: 19px; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
 .do.on .n, .do:hover .n { color: inherit; }
-.do .w > :last-child, .do.on .w > :first-child, .do.follow .px-check, .do.follow.on .px-bell { display: none; }
-.do.on .w > :last-child { display: inline; } .do.follow.on .px-check { display: block; }
+/* Both words of a button have its place, so it keeps its width when it is pressed */
+.do .w { display: grid; justify-items: center; } .do .w > * { grid-area: 1 / 1; }
+.do .w > :last-child, .do.on .w > :first-child { visibility: hidden; }
+.do.follow .px-check, .do.follow.on .px-bell { display: none; }
+.do.on .w > :last-child { visibility: visible; } .do.follow.on .px-check { display: block; }
 .do.out, .do.out:hover { border-color: transparent; background: none; color: var(--text-dim); cursor: default; }
 .do.bump .n b { animation: bump var(--t-move) var(--ease-out); }
 .do.bump .px { animation: rise var(--t-zyper-hop) var(--ease-out); }
