@@ -4,9 +4,10 @@
  * (bsp/drivers/power/supply at 2045a3ca, the commit
  * scripts/build-smartpros-kernel.sh takes), before ZyperOS's patches: the
  * struct of the device tree's numbers (axp2202_charger.h) and, from
- * axp2202_battery.c, the battery's struct, axp2202_init_chip and
- * axp2202_bat_dt_parse, as they stand there, the rest left out. plastron's `make measure-start-check` puts
- * linux/patches/0013-...patch on this file and runs what comes out.
+ * axp2202_battery.c, the battery's struct, axp2202_get_temp, axp2202_init_chip
+ * and axp2202_bat_dt_parse, as they stand there, the rest left out. plastron's
+ * `make measure-start-check` puts the kernel patches on this file and on
+ * measure-start-shared.c, and runs what comes out.
  *
  * Copyright(c) 2020 - 2023 Allwinner Technology Co.,Ltd. All rights reserved.
  */
@@ -198,6 +199,57 @@ struct axp2202_bat_power {
 	/* charge_cycle_count */
 	atomic_t	 	charge_cycle_count;
 };
+
+/* read temperature */
+static int axp2202_get_temp(struct power_supply *ps,
+			     union power_supply_propval *val)
+{
+	struct axp2202_bat_power *bat_power = power_supply_get_drvdata(ps);
+	struct regmap *regmap = bat_power->regmap;
+	struct axp_config_info *axp_config = &bat_power->dts_info;
+
+	uint8_t data[2];
+	uint16_t temp;
+	int ret = 0, i = 0, tmp, old_temp;
+
+	ret = regmap_update_bits(regmap, AXP2202_ADC_DATA_SEL, 0x03, AXP2202_ADC_TS_SEL); /* ADC channel select */
+	if (ret < 0)
+		return ret;
+	mdelay(1);
+
+	ret = regmap_bulk_read(regmap, AXP2202_ADC_DATA_H, data, 2);
+	if (ret < 0)
+		return ret;
+	temp = (((data[0] & GENMASK(5, 0)) << 0x08) | (data[1]));
+	tmp = temp * 500 / 1000;
+
+	old_temp = axp_vts_to_temp(tmp, axp_config);
+
+	/* read until abs(old_temp - temp) < 10*/
+	ret = regmap_bulk_read(regmap, AXP2202_ADC_DATA_H, data, 2);
+	if (ret < 0)
+		return ret;
+	temp = (((data[0] & GENMASK(5, 0)) << 0x08) | (data[1]));
+	tmp = temp * 500 / 1000;
+	tmp = axp_vts_to_temp(tmp, axp_config);
+
+	PMIC_DEBUG("old_temp:%d, temp:%d\n", old_temp, temp);
+	while ((abs(old_temp - temp) > 100) && (i < 10)) {
+		old_temp = temp;
+		ret = regmap_bulk_read(regmap, AXP2202_ADC_DATA_H, data, 2);
+		if (ret < 0)
+			return ret;
+		temp = (((data[0] & GENMASK(5, 0)) << 0x08) | (data[1]));
+		tmp = temp * 500 / 1000;
+		tmp = axp_vts_to_temp(tmp, axp_config);
+		i++;
+		PMIC_DEBUG("turn[%d]:old_temp:%d, temp:%d\n", i, old_temp, temp);
+	}
+
+	val->intval = tmp;
+
+	return 0;
+}
 
 static int axp2202_init_chip(struct axp2202_bat_power *bat_power)
 {

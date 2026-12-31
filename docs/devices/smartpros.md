@@ -313,7 +313,10 @@ the current into the battery in mA (`ma`) and the charger's current limit in
 mA. Up to 1.1.3-rc.2 `chip` and `ma` are one old number in every line: TrimUI's
 boot0 turns the two measurements on at each start, this boot loader does not,
 and the driver now does (`linux/patches/0013`, `make check-measure-start`; not
-tried on a unit yet).
+tried on a unit yet). The chip has one pair of data registers for its own
+temperature and the battery's, and two drivers read them: each could say the
+other's number when both were read at once, and one lock now keeps them apart
+(`linux/patches/0014`).
 
 Two of its numbers say nothing here. `vbus` is 0, as TrimUI's system does not
 measure the charger's voltage either. `temp` is not the battery's as long as it
