@@ -716,10 +716,10 @@ static void in_a_game(void)
 			{ "PCE", "pce", "mednafen_pce_fast", true }, { "PCE", "pce", "mednafen_supergrafx", true },
 			{ "SFC", "sfc", "snes9x", true }, { "32X", "32x", "picodrive", true },
 			{ "PS1", "chd", "pcsx_rearmed", false }, { "NDS", "nds", "dsperate", false },
-			{ "WS", "ws", "mednafen_wswan", true }, { "VB", "vb", "mednafen_vb", false },
+			{ "WS", "ws", "mednafen_wswan", false }, { "VB", "vb", "mednafen_vb", false },
 			{ "A5200", "a52", "a5200", true }, { "SATURN", "chd", "yabasanshiro", false },
 			{ "A2600", "a26", "stella2014", true }, { "3DO", "chd", "opera", true },
-			{ "WSC", "wsc", "mednafen_wswan", true },
+			{ "WSC", "wsc", "mednafen_wswan", false },
 		};
 		ctl_game g = { "GBA", "Game Boy Advance", "GBA", "", turbo_of("GBA"), "gba" };
 		seen_row all[64];

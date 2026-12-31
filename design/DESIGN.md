@@ -11471,11 +11471,10 @@ keys; one that changed any keeps the player's, and Rewind is None.
 gives them those where the game can spare them: on a core found to read
 neither, or to read them for something it can do without (`ctl_free_triggers`:
 mGBA's Turbo L and R, Beetle PCE's six-button switch, the Atari 2600's
-difficulty switches, two keys of the Atari 5200's keypad, and the WonderSwan's
-second d-pad's up and down, which only the games held upright play with), and
-on any system a button the player gave nothing. **On** gives them those on
-every other system too (PlayStation, Virtual Boy), whose games then go without
-the two *(2026-12-30: the row was Not Available there)*. A button the player gave a job keeps it.
+difficulty switches, and two keys of the Atari 5200's keypad), and on any
+system a button the player gave nothing. **On** gives them those on every other
+system too (PlayStation, Virtual Boy, and WonderSwan, where they are down and
+up of the second d-pad), whose games then go without the two *(2026-12-30: the row was Not Available there)*. A button the player gave a job keeps it.
 Diatom is told which of the two are free (`alone=l2r2`), and the game does not
 see those. The Controls tab and the read-only pages then say Rewind and Fast
 Forward on them. Held only: a tap is nothing. Where a system does not rewind,

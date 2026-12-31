@@ -784,11 +784,11 @@ bool ctl_free_triggers(const char *tag, const char *ext, const char *core)
 		 * names: mGBA's a turbo of L and R, Beetle PCE's the switch of a
 		 * six-button pad, Stella's and a5200's a switch of the console's
 		 * and keys of a keypad L1 shows whole. L2 and R2 Alone takes them,
-		 * and Off gives them back (2026-12-29). WonderSwan's are two of its
-		 * second d-pad, which the games held upright play with: On there
-		 * all the same, as most are held sideways (2026-12-30). Opera reads
-		 * them for a light gun alone. */
-		"stella2014", "a5200", "mednafen_wswan", "opera",
+		 * and Off gives them back (2026-12-29). Opera reads them for a
+		 * light gun alone. Beetle WonderSwan is not here: they are down and
+		 * up of the console's second d-pad in every game until SELECT turns
+		 * the picture (2026-12-31). */
+		"stella2014", "a5200", "opera",
 		"mgba", "mednafen_pce_fast", "mednafen_pce_fast_beehive", "mednafen_supergrafx",
 		"mednafen_supergrafx_beehive"
 	};
