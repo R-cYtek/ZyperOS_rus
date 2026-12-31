@@ -345,10 +345,11 @@ export async function mergeSearch(req, env, id, url) {
   const q = (url.searchParams.get("q") || "").trim();
   const back = url.searchParams.get("back") === "1" ? "?back=1" : "";
   const num = q.match(/^#?(\d+)$/);
-  let rows = [];
+  let rows = [], no = null;
   if (num) {
     const hit = await env.DB.prepare(`SELECT r.id, r.title, r.status, r.handheld, r.votes_n AS votes FROM requests r WHERE r.id = ? AND r.id != ? AND r.status IN ${BOARD}`).bind(Number(num[1]), id).first();
     if (hit) rows.push(hit);
+    else if (Number(num[1]) !== id) no = await noMergeInto(env, p, Number(num[1]));
   }
   for (const s of await findSimilar(env, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
   // The nearest to a new post is one press away; any other is compared first
@@ -358,13 +359,24 @@ export async function mergeSearch(req, env, id, url) {
 ${like ? html`<p class="looks">${tr("Looks like {item} ({votes}).", { item: html`<b>#${like.id} ${like.title}</b>`, votes: votes(like.votes) })}</p>
 <form method="post" action="${`/board/inbox/${id}/merge/${like.id}`}">${back ? html`<input type="hidden" name="back" value="1">` : ""}<button class="btn pri full">${tr("Merge into #{id}", { id: like.id })}</button></form>` : ""}
 <form method="get" class="stack" role="search">${back ? html`<input type="hidden" name="back" value="1">` : ""}<label for="q">${tr("Find by words or by number (#41)")}</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
-<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${tr(STATUS[s.status])} · ${votes(s.votes)} · ${hhName(s.handheld)}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}${back}`}">${tr("Pick")}</a></li>`) : html`<li class="small">${tr("Nothing found. Try other words or a number.")}</li>`}</ul>` });
+${no ? html`<p class="looks">${no}</p>` : ""}<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${tr(STATUS[s.status])} · ${votes(s.votes)} · ${hhName(s.handheld)}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}${back}`}">${tr("Pick")}</a></li>`) : html`<li class="small">${tr("Nothing found. Try other words or a number.")}</li>`}</ul>` });
+}
+
+// Why nothing can merge into that item now, in words; null when it can, when
+// there is no such item, and when it is one that this person may not know of
+async function noMergeInto(env, p, target) {
+  const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(target).first();
+  if (!r || LINKABLE.includes(r.status) || (!p.roles.has("maint") && ["hidden", "draft"].includes(r.status))) return null;
+  return r.status === "new" ? tr("#{id} is still New, so nothing can merge into it. Accept it first, then merge again.", { id: target })
+    : tr("#{id} is not on the board now ({status}), so nothing can merge into it.", { id: target, status: tr(STATUS[r.status] || r.status) });
 }
 
 export async function mergeConfirm(req, env, id, target, url) {
   const [p, r] = await inboxItem(req, env, id, moderator);
   const t = p && await requestById(env.DB, target);
   if (!p || !t || target === id) return notFound();
+  const no = await noMergeInto(env, p, target);
+  if (no) return refuse(target, 409, no);
   const card = (x, label) => html`<div class="box"><p class="meta">${label} · #${x.id} · ${tr(STATUS[x.status])} · ${votes(x.votes)}</p><h2>${x.title}</h2>${x.body ? rich(x.body, "body") : ""}</div>`;
   return page({ title: tr("Merge"), body: html`<a class="back" href="${`/board/inbox/${id}/merge`}">${tr("‹ Find another")}</a><h1>${tr("Merge these two?")}</h1>
 <div class="pair">${card(r, tr("This one"))}${card(t, tr("Into"))}</div>
@@ -373,8 +385,9 @@ export async function mergeConfirm(req, env, id, target, url) {
 
 export async function merge(req, env, ctx, id, target) {
   const [p] = await inboxItem(req, env, id, moderator);
-  const t = p && await mergeTarget(env, target);
-  if (!p || !t || target === id) return notFound();
+  if (!p || target === id) return notFound();
+  const t = await mergeTarget(env, target);
+  if (!t) { const no = await noMergeInto(env, p, target); return no ? refuse(target, 409, no) : notFound(); }
   await mergeItem(env, ctx, p, id, t);
   return done(await backTo(req, `/board/${target}`), "merged");
 }

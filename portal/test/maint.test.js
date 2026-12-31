@@ -124,6 +124,33 @@ describe("acting", () => {
     expect(side).toContain("Swap A/B buttons");
     expect(side).toContain(`action="/board/inbox/${id}/merge/${a}"`);
   });
+  it("a post that is still New takes no merge: its page and the search say to accept it first", async () => {
+    const into = await request({ title: "Swap A/B buttons" }), id = await request({ title: "Swap buttons", person_id: reporter });
+    const why = `#${into} is still New, so nothing can merge into it. Accept it first, then merge again.`;
+    const side = await call(`/board/inbox/${id}/merge/${into}`, { cookie: m }), t = await side.text();
+    expect(side.status).toBe(409);
+    expect(t).toContain(why);
+    expect(t).not.toContain("Merge these two?");
+    expect(t).toContain(`href="/board/${into}"`);
+    const r = await act(`/board/inbox/${id}/merge/${into}`);
+    expect(r.status).toBe(409);
+    expect(await r.text()).toContain(`<h1>${why}</h1>`);
+    expect(await (await call(`/board/inbox/${id}/merge?q=%23${into}`, { cookie: m })).text()).toContain(why);
+    expect([await one("SELECT status FROM requests WHERE id = ?", id), await told(reporter)]).toEqual([{ status: "new" }, []]);
+  });
+  it("nothing merges into a closed item, itself or none, and a moderator is told of no hidden one", async () => {
+    const shut = await request({ status: "closed" }), gone = await request({ status: "hidden" }), id = await request({ person_id: reporter });
+    const at = async (into, cookie = m) => { const r = await act(`/board/inbox/${id}/merge/${into}`, {}, cookie); return [r.status, ((await r.text()).match(/<h1>([^<]*)<\/h1>/) || [])[1]]; };
+    expect(await at(shut)).toEqual([409, `#${shut} is not on the board now (Closed), so nothing can merge into it.`]);
+    expect(await at(gone)).toEqual([409, `#${gone} is not on the board now (Hidden), so nothing can merge into it.`]);
+    expect((await at(id))[0]).toBe(404);
+    expect((await at(999))[0]).toBe(404);
+    const [mod, mid] = await signedIn("mira");
+    await env.DB.prepare("UPDATE people SET is_mod = 1, mod_checked_at = ? WHERE id = ?").bind(Date.now(), mid).run();
+    expect((await at(shut, mod))[0]).toBe(409);
+    expect((await at(gone, mod))[0]).toBe(404);
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "new" });
+  });
   it("hide tells nobody", async () => {
     const id = await request({ person_id: reporter });
     await act(`/board/inbox/${id}/hide`);

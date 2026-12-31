@@ -263,6 +263,16 @@ export async function draftIt(env, person, client, name, raw, why = null) {
   if (name === "unlink_pr" && !a.number) return { error: "Give the pull request's number." };
   if (name === "link_pr" && !(a.number && ["fixes", "part"].includes(raw.rel))) return { error: "Give the pull request's number, and rel: fixes or part." };
   if (name === "set_area" && !a.area) return { error: `area is one of: ${AREAS.join(", ")}.` };
+  // Where it goes: one that is New or a Draft can be accepted while this waits
+  let first = null;
+  if (name === "merge") {
+    if (!a.into) return { error: "Give the number of the item that it goes into (into)." };
+    if (a.into === a.id) return { error: "An item cannot merge into itself." };
+    const t = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(a.into).first();
+    if (!t) return { error: `There is no #${a.into}.` };
+    if (["new", "draft"].includes(t.status)) first = `#${a.into} is ${STATUS[t.status]}, and nothing can merge into it yet. Accept #${a.into} before this draft is approved.`;
+    else if (!STEP.link_pr.includes(t.status)) return { error: `#${a.into} is not on the board now (${STATUS[t.status] || t.status}), so nothing can merge into it.` };
+  }
   // Which way it turns now, so the draft says it
   if (name === "needs_design") {
     const r = await env.DB.prepare("SELECT needs_design FROM requests WHERE id = ?").bind(a.id).first();
@@ -273,7 +283,7 @@ export async function draftIt(env, person, client, name, raw, why = null) {
   if (!unlimited(person) && waiting >= MAX_WAITING) return { error: `${MAX_WAITING} drafts already wait for your OK. Approve or drop some on the Board first.` };
   const r = await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, why, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
     .bind(person.id, client, name, JSON.stringify(a), summary(name, a), n(a.id) || null, why ? oneLine(why) : null, now()).first();
-  return { draft: r.id, waiting: `Waiting for your OK: ${env.ORIGIN}/board/inbox/sessions`, summary: summary(name, a) };
+  return { draft: r.id, waiting: `Waiting for your OK: ${env.ORIGIN}/board/inbox/sessions`, summary: summary(name, a), ...(first ? { first } : {}) };
 }
 
 const tool = (name, d) => ({ name, title: d.title, description: d.description + (d.public === true ? " A maintainer's change waits for their OK as a draft." : ""), input: d.input,
