@@ -2107,17 +2107,24 @@ static void lyrics_get(app *a)
 		lyrrun_status_get(&st);
 		music_lyrics_took(&st);
 
-		ui_fit_text(ui_font(UI_F_LABEL),
-		            working ? (st.now[0] ? st.now : T(S_MP4_ART_STARTING))
-		            : st.problem[0] ? st.problem
-		            : n == 0 ? T(S_MP4_LYR_NONE_LEFT) : T(S_MP4_ART_DONE),
-		            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
-		snprintf(head, sizeof head, "%s\n%s", T(S_SYSMENU_MP4_LYRICS), fit);
+		/* A heading scrolls its full second line. Never shorten the
+		 * reason the run stopped before the panel gets it. */
+		if (working)
+			ui_fit_text(ui_font(UI_F_LABEL), st.now[0] ? st.now : T(S_MP4_ART_STARTING),
+			            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
+		const char *status = working ? fit : st.problem[0] ? st.problem
+		                   : n == 0 ? T(S_MP4_LYR_NONE_LEFT) : T(S_MP4_ART_DONE);
+		snprintf(head, sizeof head, "%s\n%s", T(S_SYSMENU_MP4_LYRICS), status);
 		snprintf(where, sizeof where, "%d / %d", st.done, st.n);
 		if (st.failed) snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS_FAILED), st.found, st.missing, st.failed);
 		else           snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS), st.found, st.missing);
 		rows[0] = (menu_row){ T(S_MP4_LIB_SONGS), where, false };
-		rows[1] = (menu_row){ T(S_MP4_LYRICS), counts, false };
+		/* The heading already names lyrics. Give long counts the full
+		 * row, with the panel's scrolling note for the longest ones. */
+		const int width = menu_std_width(a);
+		TTF_Font *fm = ui_font(UI_F_MENU);
+		rows[1] = ui_text_width(fm, T(S_MP4_LYRICS)) + menu_row_h() / 2 + ui_text_width(fm, counts) <= width
+		        ? (menu_row){ T(S_MP4_LYRICS), counts, false } : MENU_NOTE(counts);
 		n_rows = 2;
 		/* LRCLIB asked for time: how long, counted down, in a line of its
 		 * own; the heading's is too short for it and cut the time off */
@@ -2126,7 +2133,7 @@ static void lyrics_get(app *a)
 
 			snprintf(left, sizeof left, "%u:%02u", sec / 60, sec % 60);
 			snprintf(waits, sizeof waits, T(S_RADL_RETRYING), left);
-			rows[n_rows++] = MENU_QUIET(waits);
+			rows[n_rows++] = ui_text_width(ui_font(UI_F_META), waits) <= width ? MENU_QUIET(waits) : MENU_NOTE(waits);
 		}
 		rows[n_rows++] = (menu_row){ working ? b_legend(S_KEYHINT_STOP) : b_legend(S_KEYHINT_CLOSE), NULL, false };
 
@@ -2156,7 +2163,7 @@ static void lyrics_get(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw(a, head, rows, n_rows, -1, menu_std_width(a), ZYPEROS_ACCENT);
+		menu_draw(a, head, rows, n_rows, -1, width, ZYPEROS_ACCENT);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

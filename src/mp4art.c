@@ -294,6 +294,7 @@ enum { S_NEXT, S_SEARCH, S_COVER, S_DONE };
 
 static mp4art_job   *g_jobs;
 static int            g_n, g_i, g_state = S_DONE, g_retried, g_fails;
+static int            g_busy_albums;
 static int            g_try, g_ntries;       /* which search of this album's */
 static char           g_try_artist[MP4ART_TRIES][128], g_try_album[MP4ART_TRIES][128];
 static bool           g_asked;
@@ -319,7 +320,7 @@ bool mp4art_begin(const mp4art_job *jobs, int n, const char *reply)
 	memcpy(g_jobs, jobs, sizeof *g_jobs * (size_t)n);
 	g_n = g_st.n = n;
 	g_i = 0;
-	g_retried = g_fails = 0;
+	g_retried = g_fails = g_busy_albums = 0;
 	g_asked = false;
 	g_until = 0;
 	g_state = S_NEXT;
@@ -327,23 +328,26 @@ bool mp4art_begin(const mp4art_job *jobs, int n, const char *reply)
 	return true;
 }
 
-/* On to the next album, counting this one as `outcome` said. Three failures in
- * a row - not a miss, a failure - means the network has gone, and a run that
- * carried on would spend a minute a album discovering it again. */
-static void next(int *outcome)
+/* Count terminal responses per album, never individual retries. */
+static void next_http(int *outcome, int http)
 {
 	if (outcome) (*outcome)++;
 	g_fails = outcome == &g_st.failed ? g_fails + 1 : 0;
+	g_busy_albums = g_fails && (http == 429 || http == 503) ? g_busy_albums + 1 : 0;
 	g_i++;
 	g_st.done = g_i;
 	g_retried = 0;
 	g_try = g_ntries = 0;
 	g_state = S_NEXT;
 	if (g_fails >= 3) {
-		snprintf(g_st.problem, sizeof g_st.problem, "%s", T(S_MUSICLIB_ART_NO_NETWORK));
+		g_st.service_busy = g_busy_albums == g_fails;
+		snprintf(g_st.problem, sizeof g_st.problem, "%s",
+		         g_st.service_busy ? T(S_MUSICLIB_ART_BUSY) : T(S_MUSICLIB_ART_NO_NETWORK));
 		finish();
 	}
 }
+
+static void next(int *outcome) { next_http(outcome, 0); }
 
 int mp4art_step(unsigned now)
 {
@@ -387,7 +391,7 @@ int mp4art_step(unsigned now)
 				g_state = S_NEXT;
 				return 1;
 			}
-			next(&g_st.failed);
+			next_http(&g_st.failed, http);
 			return g_state != S_DONE;
 		}
 		if (!(body = file_read(g_reply, 4L * 1024 * 1024 + 1, &len))) {
@@ -426,7 +430,8 @@ int mp4art_step(unsigned now)
 		if (r < 0) {
 			/* 404: MusicBrainz knows the record and nobody has given the
 			 * archive its front cover - not found, not a failure. */
-			next(net_async_http() == 404 ? &g_st.missing : &g_st.failed);
+			http = net_async_http();
+			next_http(http == 404 ? &g_st.missing : &g_st.failed, http);
 			return g_state != S_DONE;
 		}
 		/* The cover the files carried may have been a PNG. It is the old

@@ -449,6 +449,33 @@ static void the_run(void)
 	CHECK(st.failed == 3 && st.problem[0], "stops after three failures: %d, \"%s\"",
 	      st.failed, st.problem);
 
+	/* A service that replies 503 twice per album has answered. Do not
+	 * report a lost network to the music lane for these three failures. */
+	{
+		mp4art_status offline = st;
+		g_nscript = g_at = g_nurls = 0;
+		for (i = 0; i < 8; i++) g_script[g_nscript++] = (answer){ 503, NULL };
+		CHECK(mp4art_begin(jobs, 4, reply), "busy covers begin");
+		run(100, &st, landed, 0);
+		CHECK(g_nurls >= 6 && g_nurls <= 8 && !st.missing && !st.found, "busy covers: %d asks", g_nurls);
+		CHECK(strcmp(st.problem, offline.problem) != 0, "503 replies and no network give the same stop reason");
+		CHECK(st.service_busy && !offline.service_busy && st.problem[0] && st.failed == 3 &&
+		      st.done == 3 && g_nurls == 6, "wrong retry count or stop reason");
+		g_nscript = g_at = g_nurls = 0;
+		for (i = 0; i < 3; i++) {
+			g_script[g_nscript++] = (answer){ 200, ONE };
+			g_script[g_nscript++] = (answer){ 429, NULL };
+		}
+		CHECK(mp4art_begin(jobs, 4, reply), "busy archive");
+		run(100, &st, landed, 0);
+		CHECK(st.service_busy && st.failed == 3 && g_nurls == 6, "busy archive stop");
+		g_nscript = g_at = g_nurls = 0;
+		for (i = 0; i < 3; i++) g_script[g_nscript++] = (answer){ i == 1 ? 0 : 429, NULL };
+		CHECK(mp4art_begin(jobs, 4, reply), "mixed failures");
+		run(100, &st, landed, 0);
+		CHECK(!st.service_busy && st.problem[0] && st.failed == 3, "mixed failures must stop");
+	}
+
 	{
 		char cmd[128];
 

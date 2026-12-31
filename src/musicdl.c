@@ -76,6 +76,7 @@ static void covers_step(unsigned now_ms, musicseq_step_t *out)
 	}
 	out->going = mp4art_step(now_ms) != 0;
 	mp4art_status_get(&st);
+	out->covers_busy = st.service_busy;
 	if (st.landed >= 0 && g_app) mp4_art_landed(g_app, st.landed, st.rg);
 	out->done = g_covers_done = st.done;
 	out->found = g_covers_found = st.found;

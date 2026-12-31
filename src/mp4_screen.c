@@ -1214,12 +1214,12 @@ static void album_art(app *a)
 		mp4art_status_get(&st);
 		if (st.landed >= 0) album_art_landed(a, st.landed, st.rg);
 
-		ui_fit_text(ui_font(UI_F_LABEL),
-		            working ? (st.now[0] ? st.now : T(S_MP4_ART_STARTING))
-		            : st.problem[0] ? st.problem
-		            : n == 0 ? T(S_MP4_ART_ALL_CRISP) : T(S_MP4_ART_DONE),
-		            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
-		snprintf(head, sizeof head, "%s\n%s", T(S_MP4_ART_TITLE), fit);
+		if (working)
+			ui_fit_text(ui_font(UI_F_LABEL), st.now[0] ? st.now : T(S_MP4_ART_STARTING),
+			            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
+		const char *status = working ? fit : st.problem[0] ? st.problem
+		                   : n == 0 ? T(S_MP4_ART_ALL_CRISP) : T(S_MP4_ART_DONE);
+		snprintf(head, sizeof head, "%s\n%s", T(S_MP4_ART_TITLE), status);
 		snprintf(where, sizeof where, "%d / %d", st.done, st.n);
 		if (st.failed)
 			snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS_FAILED),
