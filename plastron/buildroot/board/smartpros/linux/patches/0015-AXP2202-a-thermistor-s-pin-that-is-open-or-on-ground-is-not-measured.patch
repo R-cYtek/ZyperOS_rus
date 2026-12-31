@@ -1,0 +1,139 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Thu, 31 Dec 2026 18:00:00 -0300
+Subject: [PATCH] AXP2202: a thermistor's pin that is open or on ground is not
+ measured, where the board's tree says ntc_status 0 (the name TrimUI's own
+ trees have). TrimUI's U-Boot reads it at each start and, on the Smart Pro S,
+ turns the thermistor off and gives the chip a fixed 25.4 C, which the charge
+ limits then watch. ZyperOS's boot loader does not do it, and the chip keeps
+ TrimUI's state only until it loses all its power. From there it measures the
+ pin again (the data sheet's defaults), and a unit with nothing at it would not
+ charge. The driver now looks at a pin it finds measured and gives an open or
+ grounded one TrimUI's state, the same writes in the same order. A pin that can
+ have a thermistor stays measured and watched, and so does one that is not read
+ for certain. One line in the log says the numbers and what was done. The
+ driver does it, not the boot loader: both run at the same starts, the chip
+ keeps it through a power-off, and an update does not write the boot loader. No
+ voltage, no current and no limit changes
+
+---
+--- a/bsp/drivers/power/supply/axp2202_battery.c
++++ b/bsp/drivers/power/supply/axp2202_battery.c
+@@ -1376,2 +1376,106 @@
+ 
++/*
++ * TrimUI's U-Boot turns the thermistor off on a board with ntc_status 0 in its
++ * tree, and the chip keeps that until it loses all its power. Then it measures
++ * the pin again (C0h is 03h, the data sheet's default), and an open pin reads as
++ * too cold, one on ground as too hot: no charge. Only what is found measured is
++ * looked at, and only such a pin gets TrimUI's state back. A pin that can have a
++ * thermistor keeps it measured and the charge watched. Where the chip has found
++ * no battery (it looks only with a charger in), nothing is done: the set-up below
++ * takes the pin out of the charger then, and the next start looks again.
++ *
++ * Open is over the tree's -15 C (pmu_bat_temp_para2): the data sheet's own table
++ * goes on to 3150 mV, so the 50 uA bring an open pin over it. On ground is under
++ * AXP2202_TS_GROUND_MV, a limit of our own, not the data sheet's or X-Powers':
++ * the tree's table ends at 80 C with 83 mV, and its curve carried on is at 20 mV
++ * at about 140 C, where no battery works.
++ *
++ * The chip has no sign for a finished conversion, and the data sheet no time for
++ * one. The select, the 1 ms and the 100 steps that two readings may differ by
++ * are axp2202_read_temp's, and the 1 ms is before each of the two here, so that
++ * they are not one conversion read twice. A 0 is the data's reset value as well
++ * as a pin on ground, so the battery's voltage is read first: it is measured from
++ * the same reset on, and while it is 0 the converter has given nothing yet. That
++ * it is not 0 is a sign for the pin's own channel, not a proof
++ */
++#define AXP2202_TS_GROUND_MV	20
++
++static void axp2202_thermistor_at_start(struct axp2202_bat_power *bat_power)
++{
++	struct axp20x_dev *axp_dev = dev_get_drvdata(bat_power->dev->parent);
++	struct regmap *regmap = bat_power->regmap;
++	int cold = bat_power->dts_info.pmu_bat_temp_para2;
++	int i, ret, vbat = 0, raw[2] = { 0, 0 };
++	unsigned int status, channels, cfg;
++	bool measured = false, none;
++	uint8_t data[2];
++	u32 ntc_status;
++
++	if (of_property_read_u32(bat_power->dev->of_node, "ntc_status", &ntc_status) || ntc_status)
++		return;
++
++	ret = regmap_read(regmap, AXP2202_COMM_STAT0, &status);
++	if (!ret && !(status & AXP2202_MASK_BAT_STAT)) {
++		PMIC_INFO("battery thermistor: no battery, left as it is\n");
++		return;
++	}
++
++	if (!ret)
++		ret = regmap_read(regmap, AXP2202_ADC_CH_EN0, &channels);
++	if (!ret)
++		ret = regmap_read(regmap, AXP2202_TS_CFG, &cfg);
++	if (!ret) {
++		/* the pin's channel is on, and the current in the pin */
++		measured = (channels & BIT(1)) && (cfg & GENMASK(3, 2));
++		ret = regmap_bulk_read(regmap, AXP2202_VBAT_H, data, 2);
++	}
++	if (!ret)
++		vbat = ((data[0] & GENMASK(5, 0)) << 0x08) | (data[1]);
++
++	if (!ret && measured) {
++		/* The USB driver has started by now and reads its own channel */
++		mutex_lock(&axp_dev->adc_lock);
++		ret = regmap_update_bits(regmap, AXP2202_ADC_DATA_SEL, 0x03, AXP2202_ADC_TS_SEL);
++		for (i = 0; !ret && i < 2; i++) {
++			mdelay(1);
++			ret = regmap_bulk_read(regmap, AXP2202_ADC_DATA_H, data, 2);
++			if (!ret)
++				raw[i] = ((data[0] & GENMASK(5, 0)) << 0x08) | (data[1]);
++		}
++		mutex_unlock(&axp_dev->adc_lock);
++	}
++
++	if (ret) {
++		PMIC_INFO("battery thermistor: not read (%d), left as it is\n", ret);
++		return;
++	}
++	if (!measured) {
++		PMIC_INFO("battery thermistor: battery %d mV, pin not measured, left so\n", vbat);
++		return;
++	}
++
++	/* 0.5 mV a step */
++	none = (cold && raw[0] / 2 > cold && raw[1] / 2 > cold) ||
++	       (raw[0] / 2 < AXP2202_TS_GROUND_MV && raw[1] / 2 < AXP2202_TS_GROUND_MV);
++	if (none && vbat && abs(raw[0] - raw[1]) <= 100)
++		ret = regmap_update_bits(regmap, AXP2202_ADC_CH_EN0, BIT(1), 0);
++	else
++		none = false;
++
++	/*
++	 * The rest of what TrimUI's U-Boot writes, in its order: no current in
++	 * the pin, the two faults of a wrong temperature cleared (written as
++	 * 1), and 501.5 mV, 25.4 C, in the pin's place for the charge limits
++	 */
++	if (none && !ret) {
++		regmap_update_bits(regmap, AXP2202_TS_CFG,
++				   AXP2202_TS_ENABLE_MARK | GENMASK(3, 2), AXP2202_TS_ENABLE_MARK);
++		regmap_write_bits(regmap, AXP2202_COMM_FAULT, GENMASK(1, 0), GENMASK(1, 0));
++		regmap_write(regmap, AXP2202_TS_CFG_DATA_H, 0x03);
++		regmap_write(regmap, AXP2202_TS_CFG_DATA_L, 0xeb);
++	}
++	PMIC_INFO("battery thermistor: battery %d mV, pin %d and %d mV, %s\n", vbat, raw[0] / 2, raw[1] / 2,
++		  none && !ret ? "turned off" : "left on");
++}
++
+ static int axp2202_init_chip(struct axp2202_bat_power *bat_power)
+@@ -1398,6 +1502,10 @@
+ 	/* default sets */
+ 	atomic_set(&bat_power->pmu_limit_status, 0);
+ 
++	/* Before the battery's model: a chip that lost its power has lost that
++	 * too, and an update that fails ends the set-up */
++	axp2202_thermistor_at_start(bat_power);
++
+ 	/* get battery exist*/
+ 	if (!bat_power->qc_supply_exist) {
+ 		regmap_read(bat_power->regmap, AXP2202_COMM_STAT0, &val);

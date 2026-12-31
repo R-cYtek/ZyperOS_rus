@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Thu, 31 Dec 2026 18:10:00 -0300
+Subject: [PATCH] AXP2202: no battery temperature is said where none is measured.
+ With the thermistor off (register C0h, bit 1), as TrimUI's U-Boot leaves it on
+ the Smart Pro S and patch 0015 where nothing is at the pin, the chip's data is
+ the fixed number its charge limits watch, and the battery's temp file said it
+ as the battery's heat, 25.4 C. The file now has no data then (ENODATA, the
+ power supply class's own answer for it). Where the thermistor is measured, it
+ says that number, as before. The chip's limits do not use this file
+
+---
+--- a/bsp/drivers/power/supply/axp2202_battery.c
++++ b/bsp/drivers/power/supply/axp2202_battery.c
+@@ -326,6 +326,17 @@
+ 	uint8_t data[2];
+ 	uint16_t temp;
+ 	int ret = 0, i = 0, tmp, old_temp;
++	unsigned int measured;
++
++	/*
++	 * No thermistor is measured (C0h bit 1 is 0): the data is then the
++	 * fixed number the charge limits watch, not the battery's temperature
++	 */
++	ret = regmap_read(regmap, AXP2202_ADC_CH_EN0, &measured);
++	if (ret < 0)
++		return ret;
++	if (!(measured & BIT(1)))
++		return -ENODATA;
+ 
+ 	ret = regmap_update_bits(regmap, AXP2202_ADC_DATA_SEL, 0x03, AXP2202_ADC_TS_SEL); /* ADC channel select */
+ 	if (ret < 0)

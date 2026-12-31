@@ -1810,6 +1810,14 @@
 			pmu_bat_para31 = <100>;
 			pmu_bat_para32 = <100>;
 			pmu_bat_temp_enable = <1>;
+			/*
+			 * TrimUI's U-Boot tree has this line too (power_sply; 1 in the
+			 * Brick's, the Brick Pro's and the Smart Pro's) and leaves the
+			 * thermistor off. Kernel patch 0015 gives a pin that is open or
+			 * on ground that state back after a loss of all power: the
+			 * limits below then watch a fixed 25.4 C.
+			 */
+			ntc_status = <0>;
 			pmu_jetia_en = <1>;
 			pmu_bat_charge_ltf = <1390>;
 			pmu_bat_charge_htf = <206>;

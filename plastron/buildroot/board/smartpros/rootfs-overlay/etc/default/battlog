@@ -15,7 +15,11 @@ CABLE=/sys/class/power_supply/axp2202-usb/online
 # No registers: this kernel has no /sys/class/axp/axp_reg (each read "-" in
 # 1.1.3-rc.1's logs). What the drivers' own files give instead, for a
 # handheld that gets hot on its charger (Board 476):
-#   temp   the battery, tenths of a degree     chip  the AXP2202, the same
+#   temp   the battery's, where its thermistor is measured. "-" with it off, as
+#          TrimUI's system leaves it (linux/patches/0015, 0016); 254 in every
+#          line is one from before that, the fixed 25.4 C of the chip's limits.
+#          The kernel's log says at each start what the thermistor's pin has
+#   chip   the AXP2202, tenths of a degree
 #   cpub, cpul, gpu  the processor's zones, thousandths of a degree
 #   fan    the fan's step: 0 off, 11 to 21 (board/smartpros/dts)
 #   ma     the current into the battery, mA, as measured

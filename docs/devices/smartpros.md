@@ -307,7 +307,69 @@ whose own firmware in TrimUI's system is another build; how warm the fan's
 curve keeps it, and what warms it on the charger. Off on a charger, it is
 awake on the charging screen, as this kernel has no sleep yet. battery.log
 (in **Download logs**) says which part it is: with the cable in it has a line
-every ten minutes, with the battery's temperature (`temp`, tenths of a
-degree), the power chip's (`chip`, the same), the processor's (`cpub`,
-`cpul`, `gpu`, thousandths), the fan's step, the current into the battery in
-mA, the charger's voltage in mV and its current limit in mA.
+every ten minutes, with the power chip's temperature (`chip`, tenths of a
+degree), the processor's (`cpub`, `cpul`, `gpu`, thousandths), the fan's step,
+the current into the battery in mA (`ma`) and the charger's current limit in
+mA. Up to 1.1.3-rc.2 `chip` and `ma` are one old number in every line: TrimUI's
+boot0 turns the two measurements on at each start, this boot loader does not,
+and the driver now does (`linux/patches/0013`, `make check-measure-start`; not
+tried on a unit yet). The chip has one pair of data registers for its own
+temperature and the battery's, and two drivers read them: each could say the
+other's number when both were read at once, and one lock now keeps them apart
+(`linux/patches/0014`).
+
+Two of its numbers say nothing here. `vbus` is 0, as TrimUI's system does not
+measure the charger's voltage either. `temp` is `-`, and Developer Tools' Power
+and USB has no **Battery Heat**, as long as the thermistor is off, as TrimUI's
+system leaves it: the driver then says no temperature (`linux/patches/0016`).
+Before that patch both said the chip's fixed 25.4 C as the battery's. A unit whose
+thermistor stays measured (below) says its real number in both.
+
+### The thermistor
+
+TrimUI's U-Boot turns the thermistor off on this handheld at each start
+(`ntc_status` 0 in its own device tree, 1 in the Brick's, the Brick Pro's and
+the Smart Pro's) and gives the power chip a fixed 25.4 C, which the charge
+limits then watch. The chip keeps that through a power-off, so it is still there
+under this system, and the kernel here leaves it.
+
+The chip does not keep it when it loses all its power (an empty or unplugged
+battery, or POWER held for 16 seconds): by its data sheet every register is then
+back at its default, the thermistor's measurement on. Whether a unit has a
+thermistor at all is not known. One log had 29.3 C, a likely number for a battery
+with one. With the measurement on and none there, an open pin reads as too cold
+and one on ground as too hot, and the battery is not charged.
+
+So the driver looks at the pin when a start finds it measured (`ntc_status` 0 in
+this board's tree, `linux/patches/0015`, `make check-measure-start`; not tried on
+a unit yet):
+
+- Over 2781 mV, the tree's -15 C, the pin is open. Under 20 mV it is on ground:
+  the tree's table ends at 80 C with 83 mV, and 20 mV is a limit of our own, about
+  140 C on the same curve. The driver then writes what TrimUI's U-Boot writes, and
+  the chip keeps it, for a charge with the handheld off too.
+- Any other pin can have a thermistor. It stays measured, and the charge is
+  watched. What it costs: a real one that is under -15 C at any start that finds
+  it measured, not only the first, is taken for none until the next loss of all
+  power.
+- A read that fails, two readings that do not agree, a converter that has not run
+  yet (the battery's voltage is still 0) and a chip that has found no battery
+  change nothing. The chip looks for a battery only with a charger in, so the
+  first start after a loss of power can be one without. The driver then keeps the
+  pin out of the charger, and the next start looks again.
+
+The USB driver reads the power chip's own temperature through the same registers
+10 ms after it has registered, which falls into this look at the pin. One lock
+holds the select, the wait and both readings together (`linux/patches/0014`), so
+the pin's number is never the chip's.
+
+The kernel's log has one line on it at each start, which tells what a unit has:
+
+- `battery thermistor: battery 3900 mV, pin not measured, left so`: TrimUI's state.
+- `battery thermistor: battery 3900 mV, pin 428 and 428 mV, left on`: a thermistor,
+  or a fixed resistor of about its size.
+- `battery thermistor: battery 3900 mV, pin 3300 and 3300 mV, turned off`: none.
+- `battery thermistor: no battery, left as it is`: the chip has found none.
+
+The boot loader does not do it as well: it runs at the same starts as the kernel,
+and an update does not write it.
