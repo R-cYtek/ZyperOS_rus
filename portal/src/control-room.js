@@ -25,6 +25,7 @@ import { zone, dayStart, byDay } from "./zone.js";
 import { maintainersOf } from "./claims.js";
 import { lapsed, allHolds } from "./pull-holds.js";
 import { releaseNow, stoppedSince, releaseRows, isReleaseRow } from "./release.js";
+import { publicRoad, keepRoad } from "./road.js";
 
 const MIN = 60000, DAY = 86400000;
 export const STATION_IDS = ["reports", "triage", "backlog", "work", "prs", "slots", "train", "main", "tests", "testers", "release"];
@@ -584,6 +585,8 @@ const KEPT = "control_room_alarms", KEPT_MS = 5 * MIN, KEPT_LEAST_MS = MIN;
 export async function recordAlarms(env, t = now(), old = 0) {
   const snap = await snapshot(env, null, t, old), room = line(snap);
   await writeAlarms(env.DB, room.alarms, snap.alarms, t);
+  // What everyone may see of the next version's road, from this same read
+  await keepRoad(env, publicRoad(snap, room));
   if (snap.over.length) await env.DB.batch(snap.over.map(key => env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(key)));
   const open = await openAlarms(env.DB);
   const alarms = room.alarms.map(a => { const k = open.get(a.key); return { key: a.key, level: a.level, on: !!k, since: k ? k.on_since : null, taken_client: (k && k.taken_client) || null }; });

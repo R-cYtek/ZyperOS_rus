@@ -9,6 +9,9 @@ import { page, notFound } from "./pages/layout.js";
 import { row } from "./pages/parts.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
+import { roadNow, stateOf, maybeDone, testsOf } from "./road.js";
+import { versionRoad } from "./pages/road.js";
+import { keptGithub } from "./github.js";
 
 // A version as people type it ("1.1.3", "v1.2.0"); test builds are not plans
 const VERSION = /^v?(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
@@ -141,6 +144,14 @@ async function fromNotes(env, v) {
   return [...lines.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title));
 }
 
+// For a maintainer alone: the items in work that may be done already (maybeDone)
+async function toCheck(env, v, rows) {
+  const last = testsOf(await keptGithub(env), v)[0], prs = new Map();
+  if (!last) return {};
+  for (const x of (await env.DB.prepare("SELECT p.request_id, p.state, p.merged_at AS at FROM prs p JOIN requests r ON r.id = p.request_id WHERE r.planned_for = ? AND r.status = 'progress'").bind(v).all()).results) prs.set(x.request_id, [...(prs.get(x.request_id) || []), x]);
+  return { rc: last.v, maybe: rows.filter(r => maybeDone(prs.get(r.id) || [], stateOf(r), last.at)) };
+}
+
 export async function versionPage(req, env, ver) {
   const v = planVersion(ver);
   if (!v || v !== ver) return notFound();
@@ -148,6 +159,10 @@ export async function versionPage(req, env, ver) {
   const rows = await versionItems(env, v, p);
   const fin = await newestFinal(env);
   const out = !!fin && cmpVersion(fin, v) >= 0;
+  // The version whose test versions are made now: its road, and its items by their state
+  const road = out ? null : await roadNow(env);
+  if (road && road.version === v) return page({ title: tr("Planned for {v}", { v }), person: p || null, crumb: v, road: true, description: tr("What is planned for ZyperOS {v}, and how much of it is done.", { v }),
+    body: html`<a class="back" href="/board">${tr("‹ Bugs and ideas")}</a>${versionRoad(road, rows, p && p.roles.has("maint") ? await toCheck(env, v, rows) : {})}` });
   // A notes line that has its own item shows once, as the item
   const have = new Set(rows.map(r => r.title.toLowerCase()));
   const notes = out ? (await fromNotes(env, v)).filter(l => !have.has(l.title.toLowerCase())) : [];

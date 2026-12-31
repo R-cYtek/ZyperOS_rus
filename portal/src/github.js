@@ -623,7 +623,7 @@ async function readGithub(env, t, last) {
   const merges = after => `out: search(query: ${q(`repo:${repo} is:pr is:merged merged:>=${utcDay(from)}`)}, type: ISSUE, first: 100${after ? `, after: ${q(after)}` : ""}) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { mergedAt } } }`;
   const pulls = after => `open: pullRequests(states: OPEN, first: 100, orderBy: { field: CREATED_AT, direction: ASC }${after ? `, after: ${q(after)}` : ""}) { pageInfo { hasNextPage endCursor } nodes { ${PR_FIELDS} } }`;
   const first = await graphql(env, `query { repository(owner: ${q(owner)}, name: ${q(name)}) { ${pulls()}
-    merged: pullRequests(states: MERGED, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number title createdAt mergedAt } }
+    merged: pullRequests(states: MERGED, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number title createdAt mergedAt author { login __typename } authorAssociation } }
     releases(first: 40, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { tagName isPrerelease isDraft publishedAt } } }
     ${merges()} }`);
   const out = last ? last.out.filter(x => x >= first8 && x < from) : [];
@@ -646,7 +646,7 @@ async function readGithub(env, t, last) {
   const running = await timedGet(env, "/actions/runs?status=in_progress&per_page=1"), queued = await timedGet(env, "/actions/runs?status=queued&per_page=1");
   const count = x => (x && Number.isInteger(x.total_count) ? x.total_count : null);
   return { form: STATE_FORM, at: t, open: pullsNow, out,
-    merged: first.repository.merged.nodes.filter(p => p.mergedAt).map(p => ({ n: p.number, title: String(p.title || "").slice(0, 200), created: Date.parse(p.createdAt) || 0, merged: Date.parse(p.mergedAt) || 0 })).sort((a, b) => b.merged - a.merged),
+    merged: first.repository.merged.nodes.filter(p => p.mergedAt).map(p => ({ n: p.number, title: String(p.title || "").slice(0, 200), created: Date.parse(p.createdAt) || 0, merged: Date.parse(p.mergedAt) || 0, author: p.author ? p.author.login : "", outside: !!p.author && isOutside(p.author.__typename === "Bot", p.authorAssociation) })).sort((a, b) => b.merged - a.merged),
     releases: first.repository.releases.nodes.filter(x => !x.isDraft && x.publishedAt).map(x => ({ tag: x.tagName, pre: !!x.isPrerelease, at: Date.parse(x.publishedAt) || 0 })),
     runs: count(running) == null || count(queued) == null ? null : { running: count(running), queued: count(queued) } };
 }

@@ -13,6 +13,8 @@ import { latestRun } from "../runs.js";
 import { packCard } from "../pack.js";
 import { tr, tk } from "../i18n.js";
 import { appsOn } from "../apps.js";
+import { roadNow } from "../road.js";
+import { roadCard } from "./road.js";
 
 const TABS = [["open", tk("Open")], ["ready", tk("Ready to test")], ["released", tk("Released")]];
 
@@ -31,7 +33,7 @@ export async function boardPage(req, env, url) {
   const hh = hhs.includes(sp.get("hh")) ? sp.get("hh") : "";
   const kind = ["bug", "idea"].includes(sp.get("kind")) ? sp.get("kind") : "";
   // Reads that do not wait for each other run at once
-  const [[plans, next], run, pc] = await Promise.all([plannedVersions(env.DB).then(async vs => [vs, await nextVersion(env, vs)]), latestRun(env.DB), packCard(env, p)]);
+  const [[plans, road, next], run, pc] = await Promise.all([Promise.all([plannedVersions(env.DB), roadNow(env)]).then(async ([vs, r]) => [vs, r, r ? null : await nextVersion(env, vs)]), latestRun(env.DB), packCard(env, p)]);
   const v = plans.includes(sp.get("v")) ? sp.get("v") : "";
   const rows = await listRequests(env.DB, { tab, sort, q, hh, kind, planned: v, viewerId: p ? p.id : 0, apps: appsOn(env) });
   const tabs = [...TABS, ...(p ? [["new", tk("New")]] : []), ...(dev ? [["picked", tk("Picked")]] : [])];
@@ -45,6 +47,7 @@ export async function boardPage(req, env, url) {
 ${next || run ? html`<p class="boardlinks">${next ? html`<a href="${`/board/v/${next}`}">${tr("Coming in {v}", { v: next })}</a>` : ""}${run ? html`<a href="${`/board/t/${run.version}`}">${tr("Testing {v}? Your tests", { v: run.version })}</a>` : ""}</p>` : ""}
 ${appsOn(env) ? html`<p class="boardlinks"><a href="/board/apps">${tr("Apps: what is in the store, and what is on its way")}</a></p>` : ""}</div>
 <a class="btn pri" href="/board/new">${tr("Post a bug or idea")}</a></div>
+${road ? roadCard(road) : ""}
 ${pc}
 <form class="${plans.length ? "finder plans" : "finder"}" method="get" action="/board" role="search">${tab !== "open" ? html`<input type="hidden" name="f" value="${tab}">` : ""}
 <label class="searchin"><span class="sr">${tr("Search")}</span>${px("find")}<input type="search" name="q" value="${q}" placeholder="${tr("Search bugs and ideas")}" autocomplete="off"></label>

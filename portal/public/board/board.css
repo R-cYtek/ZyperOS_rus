@@ -1970,3 +1970,130 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .rich.shown[hidden] { display: none; }
 .composer .rich.shown { min-height: 84px; border: 0; }
 .rich.shown .none { color: var(--text-dim); }
+
+/* The next test version's road, for everyone (src/pages/road.js): the version
+   with Zyper on the step it is at, what is still open, what got done lately and its items */
+.wrap.road, .wrap0.road { width: min(100% - 32px, 1228px); }
+.rd { display: grid; grid-template: "road news" auto "items items" auto / minmax(0, 2fr) minmax(0, 1fr); gap: 10px; margin: 8px 0 30px; }
+.rd > .rdcard { grid-area: road; } .rd > .rdnews { grid-area: news; } .rd > .rditems { grid-area: items; }
+.rd > section { min-width: 0; padding: 20px 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--edge); }
+.rd h2 { margin: 0; font-size: 19px; }
+:is(.rdcard, .rdhome) .k { margin: 0; font-size: 15px; color: var(--text-dim); }
+.rdcard .k { margin-bottom: 6px; }
+.rdcard h1 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: clamp(34px, 4.4vw, 56px); line-height: 1; letter-spacing: -.045em; }
+.rdcard h1 .chip { font-size: 13px; padding: 3px 11px; letter-spacing: 0; line-height: 1.4; }
+.rdsay { margin: 12px 0 0; font-size: 18px; line-height: 1.4; }
+.rdway { list-style: none; position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 100px; margin: 100px 0 0; padding: 0; }
+.rdway li { position: relative; display: grid; justify-items: start; align-content: start; gap: 2px; padding-right: 8px; }
+.rdway li:not(:last-child)::before { content: ""; position: absolute; left: 38px; right: 8px; top: 12px; height: 6px; background: repeating-linear-gradient(90deg, var(--track) 0 6px, transparent 6px 10px); }
+.rdway li.on:not(:last-child)::before { background: repeating-linear-gradient(90deg, var(--accent-ink) 0 6px, transparent 6px 10px); }
+.rdway i:not(.zyside) { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 8px; border-radius: 7px; background: var(--ground); border: 1px solid var(--edge); font-style: normal; font-size: 14px; font-weight: 600; color: var(--text-dim); }
+.rdway li.on i:not(.zyside) { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--surface); }
+.rdway li.at i:not(.zyside) { background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
+.rdway .px { width: 14px; height: 14px; vertical-align: 0; }
+.rdway b { font-size: 16px; line-height: 1.25; }
+.rdway small { font-size: 13.5px; line-height: 1.35; color: var(--text-dim); }
+.rdway li:not(.on):not(.at) b { font-weight: 500; color: var(--text-soft); }
+.rdway .sh, .rdhome .rdway .lg { display: none; }
+.rdhome .rdway .sh { display: inline; }
+.rdway .zyside { position: absolute; left: -10px; bottom: 100%; width: 117px; margin: 0; }
+.rdway .zyside.stand { height: 84px; background-size: 936px 84px; animation-name: rdstand; }
+@keyframes rdstand { to { background-position-x: -936px; } }
+@keyframes rdstand2 { to { background-position-x: -624px; } }
+.rdold { margin: 14px 0 0; font-size: 15px; line-height: 1.45; color: var(--light); }
+.rdhold ul, .rdnews ul, .rdkeys { list-style: none; margin: 14px 0 0; padding: 0; }
+.rdhold { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--edge); }
+.rdhold h2 { font-size: 16px; }
+.rdhold ul { margin-top: 6px; }
+.rdhold li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; padding: 6px 0; }
+.rdt { color: inherit; font-size: 16px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; text-underline-offset: 4px; text-decoration-color: var(--edge); }
+.rdt:hover { text-decoration-color: currentColor; }
+.rdhold li small { font-size: 14px; line-height: 1.4; color: var(--text-dim); }
+.rdask { font-size: 15px; font-weight: 600; color: var(--accent-ink); text-underline-offset: 4px; }
+.rdnone { margin: 8px 0 0; font-size: 15px; color: var(--text-soft); }
+.rdbig { margin: 10px 0 0; font-size: 17px; color: var(--text-soft); }
+.rdbig b { font-size: 34px; line-height: 1; letter-spacing: -.04em; color: var(--text); font-variant-numeric: tabular-nums; }
+.rditems h2 span { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--text-dim); }
+.rdbar { display: flex; gap: 3px; height: 16px; margin: 14px 0 0; }
+.rdbar i { min-width: 8px; border-radius: 3px; }
+.s-ready { background: var(--accent-ink); }
+.s-done { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.s-work { background: var(--light); }
+.s-reporter { background: var(--surface); box-shadow: inset 0 0 0 2px var(--light); }
+.s-none { background: var(--track); }
+.rdkeys { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.rdkeys a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 15px; color: inherit; text-decoration: none; }
+.rdkeys a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.rdkeys i { flex: none; width: 13px; height: 13px; border-radius: 3px; }
+.rdkeys b { font-variant-numeric: tabular-nums; }
+.rdkeys span { color: var(--text-soft); }
+.rdnews li { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--edge); font-size: 14.5px; line-height: 1.4; }
+.rdnews li > span { color: var(--accent-ink); font-weight: 600; }
+.rdnews li > div { min-width: 0; }
+.rdnews li b { font-size: 16px; }
+.rdnews li small { display: block; margin-top: 2px; font-size: 14px; color: var(--text-dim); }
+.rdnews li small a { color: inherit; font-weight: 600; text-underline-offset: 3px; text-decoration-color: var(--edge); }
+/* The items by their state, two beside each other where there is room */
+.vgroup h2 .key { width: 13px; height: 13px; border-radius: 3px; }
+.vgroup h2 .key.s-reporter { background: var(--ground); }
+.vmore { margin-top: 8px; }
+.vmore > summary { padding: 10px 4px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--text-soft); cursor: pointer; }
+@media (min-width: 1001px) {
+  .vtwo .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  .rd > .rditems { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 24px; align-items: center; }
+  .rd > .rditems > :is(h2, .rdkeys) { grid-column: 1 / -1; margin: 0; }
+  .rd > .rditems > :is(.rdbig, .rdbar) { margin: 0; }
+}
+/* A maintainer's own list on that page */
+.vmay { margin: 0 0 26px; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--light); background: color-mix(in srgb, var(--light) 8%, var(--surface)); }
+.vmay h2 { margin: 0; font-size: 19px; }
+.vmay p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--text-soft); }
+.vmay ul { list-style: none; margin: 12px 0 16px; padding: 0; columns: 2; column-gap: 28px; }
+.vmay li { display: flex; align-items: center; gap: 12px; break-inside: avoid; min-height: 40px; }
+.vmay label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 15.5px; font-weight: 400; line-height: 1.35; cursor: pointer; }
+.vmay input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent-ink); }
+.vmay li a { font-size: 14px; color: var(--text-dim); }
+@media (max-width: 760px) { .vmay ul { columns: 1; } .vmay li { padding: 6px 0; } .vmay .btn { width: 100%; } }
+@media (max-width: 1000px) { .rd { grid-template: "road" auto "news" auto "items" auto / minmax(0, 1fr); } }
+/* The card on the Board's first page */
+.rdhome { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 34px; align-items: end; margin: 18px 0 10px; padding: 14px 18px 16px; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); color: var(--text); text-decoration: none; }
+.rdhome:hover { border-color: var(--accent-ink); }
+.rdhome .k { display: block; }
+.rdhome .rdv, .rdhome .rdn { align-self: center; }
+.rdhome .rdv b { display: block; font-size: 32px; line-height: 1.1; letter-spacing: -.04em; white-space: nowrap; }
+.rdhome .rdbig { margin: 4px 0 0; font-size: 15px; white-space: nowrap; }
+.rdhome .rdbig b { font-size: 26px; }
+.rdhome .rdgo { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; }
+.rdhome .rdway { margin-top: 58px; grid-template-columns: repeat(4, minmax(0, 1fr)) 60px; }
+.rdhome .rdway b { font-size: 13px; white-space: nowrap; }
+.rdhome .rdway small { display: none; }
+.rdhome .rdway i:not(.zyside) { width: 26px; height: 26px; margin-bottom: 4px; }
+.rdhome .rdway li:not(:last-child)::before { left: 32px; right: 6px; top: 10px; }
+.rdhome .rdway .zyside { left: -8px; width: 78px; }
+.rdhome .rdway .zyside.stand { height: 56px; background-size: 624px 56px; animation-name: rdstand2; }
+@media (max-width: 760px) {
+  .rd > section { padding: 16px; }
+  .rdsay { font-size: 16.5px; }
+  /* The road on a phone: the same five steps, closer, with a word under the present one alone */
+  .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; margin-top: 74px; }
+  .rdway li { padding-right: 7px; }
+  .rdway li:last-child { padding-right: 0; }
+  .rdway li:not(:last-child)::before { left: 36px; right: 6px; }
+  :is(.rdway, .rdhome .rdway) b { font-size: 12.5px; letter-spacing: -.01em; white-space: nowrap; }
+  .rdway small { font-size: 12.5px; white-space: nowrap; }
+  .rdway li:not(.at) small { display: none; }
+  .rdway .lg { display: none; } .rdway .sh { display: inline; }
+  .rdway .zyside { left: -6px; width: 78px; }
+  .rdway .zyside.stand { height: 56px; background-size: 624px 56px; animation-name: rdstand2; }
+  .rdway li:last-child .zyside { left: auto; right: -8px; }
+  .rdhold li { display: block; padding: 9px 0; }
+  .rdhold li > :last-child { display: block; margin-top: 3px; }
+  .rditems h2 span { display: block; margin: 2px 0 0; }
+  .rdkeys { display: grid; gap: 0; }
+  .rdkeys a { min-height: 40px; }
+  .rdhome { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .rdhome .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; }
+  .rdhome .rdn { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 18px; margin-top: 8px; }
+  .rdhome .rdn .k { flex-basis: 100%; }
+}
+@media (max-width: 379px) { :is(.rdway, .rdhome .rdway) b { font-size: 11px; } }
