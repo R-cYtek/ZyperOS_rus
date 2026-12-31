@@ -12,6 +12,7 @@ brew install pkg-config sdl2 sdl2_ttf
 ```
 
 ```sh title="Terminal, on Debian or Ubuntu"
+sudo apt update
 sudo apt install git build-essential pkg-config libsdl2-dev libsdl2-ttf-dev python3
 ```
 
