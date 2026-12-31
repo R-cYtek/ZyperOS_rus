@@ -148,7 +148,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-rewind check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-rec check-crashcode check-frameswap check-procclock check-procstate
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-rewind check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-pixrow check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-rec check-crashcode check-frameswap check-procclock check-procstate
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -165,6 +165,19 @@ $(LOADPIC_TEST): test/loadpic_test.c src/loadpic.c src/loadpic.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
 	      -fno-omit-frame-pointer -Isrc -o $@ test/loadpic_test.c src/loadpic.c -lm
+
+# A preview's rows (src/pixrow.h), sixteen pixels at a time on an ARM core:
+# byte for byte the pixel-by-pixel rule's, every RGB565 value, at every width
+# around the sixteen, under ASan and UBSan. Offline: the header alone.
+PIXROW_TEST := $(BUILD)/pixrow-test
+
+check-pixrow: $(PIXROW_TEST)
+	@./$(PIXROW_TEST)
+
+$(PIXROW_TEST): test/pixrow_test.c src/pixrow.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+	      -fno-omit-frame-pointer -Isrc -o $@ test/pixrow_test.c
 
 # The loading picture end to end (test/loading.py): a stub core whose load
 # takes longer than the hold asks for the picture, a stand-in launcher writes

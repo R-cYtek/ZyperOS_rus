@@ -23,6 +23,7 @@
 #include <sys/stat.h>
 #include <zlib.h>
 
+#include "pixrow.h"
 #include "clip.h"
 #include "rewsave.h"
 #include "rewind.h"
@@ -332,7 +333,7 @@ static bool show_overlay(const char *path, unsigned ms)
 static uint8_t *bmp_encode(const void *pixels, int w, int h, size_t pitch, size_t *len)
 {
 	uint8_t *out, *o;
-	int y, x;
+	int y;
 	size_t row = (size_t)w * 3, pad = (4 - (row & 3)) & 3;
 	unsigned int size = 54 + (unsigned int)((row + pad) * (size_t)h);
 
@@ -356,20 +357,9 @@ static uint8_t *bmp_encode(const void *pixels, int w, int h, size_t pitch, size_
 		const unsigned char *src = (const unsigned char *)pixels
 		                         + (size_t)y * pitch;
 
-		for (x = 0; x < w; x++, o += 3) {
-			if (g_policy.pixfmt == DIATOM_PIX_RGB565) {
-				unsigned v = ((const unsigned short *)src)[x];
-				o[2] = (unsigned char)(((v >> 11) & 0x1f) * 255 / 31);
-				o[1] = (unsigned char)(((v >>  5) & 0x3f) * 255 / 63);
-				o[0] = (unsigned char)(( v        & 0x1f) * 255 / 31);
-			} else {   /* XRGB8888 */
-				unsigned v = ((const unsigned *)src)[x];
-				o[2] = (unsigned char)(v >> 16);
-				o[1] = (unsigned char)(v >> 8);
-				o[0] = (unsigned char)v;
-			}
-		}
-		o += pad;
+		if (g_policy.pixfmt == DIATOM_PIX_RGB565) pixrow_bgr_565(o, (const uint16_t *)src, w);
+		else                                      pixrow_bgr_8888(o, (const uint32_t *)src, w);
+		o += row + pad;
 	}
 	*len = size;
 	return out;
