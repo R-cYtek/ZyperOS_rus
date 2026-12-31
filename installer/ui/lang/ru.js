@@ -2852,7 +2852,7 @@ trLoad("ru", {
 	"Box art, album art and game details": "Обложки игр, обложки альбомов и сведения об играх",
 	"Add BIOS folder": "Добавить папку BIOS",
 	"Add Audio and Video folders": "Добавить папки аудио и видео",
-	"Add game folders": "Добавить папки игр",
+	"Add game folders": "Добавить игры",
 	"Add or remove folders of music, audiobooks and videos": "Добавить или убрать папки с музыкой, аудиокнигами и видео",
 	"Add a folder that has your BIOS files": "Добавить папку с файлами BIOS",
 	"Add or remove folders of games and BIOS files": "Добавить или убрать папки с играми и файлами BIOS",

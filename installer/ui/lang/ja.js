@@ -2291,7 +2291,7 @@ trLoad("ja", {
 	"Source: TMDB, matched by name and year. No account needed. This product uses the TMDB API but is not endorsed or certified by TMDB.": "入手元：TMDB（名前と年で照合）。アカウント不要。この製品は TMDB API を使用していますが、TMDB による推奨や認定を受けたものではありません。",
 	"Video posters and details": "動画のポスターと詳細",
 	"Game details": "ゲームの詳細",
-	"Download Now": "今すぐダウンロード",
+	"Download Now": "ダウンロード",
 	"Nothing to download. {n} items need a choice.": {"other":"ダウンロードするものはありません。{n} 件は選択が必要です。"},
 	"{have} of {al}": "{have} / {al}",
 	"No albums": "アルバムなし",
