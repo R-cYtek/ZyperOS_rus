@@ -19,6 +19,7 @@ import { unlimited } from "../limits.js";
 import { STATUS } from "../pages/parts.js";
 import { saveDraft } from "../imports.js";
 import { appsOn, STOP_CHARS } from "../apps.js";
+import { publishOn } from "../apps-github.js";
 import * as appPages from "../pages/apps.js";
 import { markUrgent, WHY_MAX } from "../urgent.js";
 import { recount } from "../kept.js";
@@ -102,13 +103,10 @@ export const DEFS = {
     title: "Ask the reporter", description: "Ask the reporter for logs, the board, the version or more.",
     web: a => [(r, e, c) => asks.ask(r, e, c, a.id), `/board/${a.id}/ask`, { need: (Array.isArray(a.needs) ? a.needs : []).filter(k => NEEDS[k]).join(","), ...(a.note ? { note: s(a.note, 300) } : {}) }], text: ["note"] },
   // Apps (src/apps.js), by the number of the app's item. A maintainer's own: each waits as a draft for their OK
-  app_approve: { public: true, maint: true, on: appsOn, input: obj({ ...ID, commit: { type: "string", description: "The commit app_decisions showed for it; empty when it showed none" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" } }, ["id", "commit", "decision"]), title: "Approve an app",
-    description: "Approve the version of an app that waits for a maintainer (the id is its item's number and commit its commit, both from app_decisions): the catalog's status goes green, the Board merges the pull request, and the catalog publishes it. It is for that commit and for what app_decisions showed only: when the app has another commit by then, or a report came since, it answers that it changed. On an app with nothing to publish, it sets the flag aside. The Board asks GitHub again first: the same commit, one entry changed, its checks green.",
-    web: a => [(r, e, c) => appPages.approveRoute(r, e, c, a.id), `/board/${a.id}/app/approve`, { sha: s(a.commit, 40), upto: String(n(a.decision)) }] },
   app_refuse: { public: true, maint: true, on: appsOn, input: obj({ ...ID, commit: { type: "string", description: "The commit app_decisions showed for it" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" }, reason: { type: "string", maxLength: STOP_CHARS } }, ["id", "commit", "decision", "reason"]), title: "Refuse an app",
     description: "Refuse the version of an app that is being decided (its commit, from app_decisions), with a reason in one line: the catalog's status goes red with it, and its maker reads it on the item. It is for that commit only.",
     web: a => [(r, e, c) => appPages.refuseRoute(r, e, c, a.id), `/board/${a.id}/app/refuse`, { reason: s(a.reason, STOP_CHARS), sha: s(a.commit, 40), upto: String(n(a.decision)) }] },
-  app_stop: { public: true, maint: true, on: appsOn, input: obj({ ...ID, reason: { type: "string", maxLength: STOP_CHARS }, build: { type: "integer", minimum: 1, description: "The build to stop: the one app_decisions showed in the store, or an older or newer one" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" },
+  app_stop: { public: true, maint: true, on: publishOn, input: obj({ ...ID, reason: { type: "string", maxLength: STOP_CHARS }, build: { type: "integer", minimum: 1, description: "The build to stop: the one app_decisions showed in the store, or an older or newer one" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" },
       older: { type: "boolean", description: "True only to stop a build below the one in the store: the store's build then keeps running" } }, ["id", "reason", "build"]), title: "Stop an app",
     description: "Stop an app that is in the store, with a reason in one line that the handheld shows: a line in the catalog's stops.txt, published at once. That build and every older one do not start. Name the build: the Board picks none. A build below the one in the store, or below one that is merged and on its way there (in_store.build, on_its_way.build), leaves that build running, and is refused unless older is true. A stop never lowers a stop that is there: only Undo does.",
     web: a => [(r, e, c) => appPages.stopRoute(r, e, c, a.id), `/board/${a.id}/app/stop`, { reason: s(a.reason, STOP_CHARS), build: String(n(a.build) || ""), upto: String(n(a.decision)), ...(a.older ? { older: "1" } : {}) }] },
@@ -149,7 +147,7 @@ async function draftEdit(env, person, client, raw) {
 function summary(name, a) {
   const t = { set_area: `Set the area of #${a.id} to ${a.area}`, needs_design: a.on ? `Needs design: turn it on for #${a.id}` : `The design of #${a.id} is agreed`, comment: `Comment on #${a.id}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
     close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, link_pr: `Link pull request #${n(a.number)} to #${a.id} (${a.rel === "part" ? "Part of" : "Fixes"})`, unlink_pr: `Remove the link of pull request #${n(a.number)} to #${a.id}`, edit_post: `Edit #${a.id}, in place of what it has now: ${[a.title && `title "${a.title}"`, a.body && `text "${s(a.body, 200)}"`].filter(Boolean).join(", ")}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}`,
-    app_approve: `Approve the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}`, app_refuse: `Refuse the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}: ${s(a.reason, 120)}`, app_stop: `Stop the app of #${a.id}${a.build ? `, build ${n(a.build)} and older` : ""}${a.older ? " (older builds only: the store's build keeps running)" : ""}: ${s(a.reason, 120)}` };
+    app_refuse: `Refuse the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}: ${s(a.reason, 120)}`, app_stop: `Stop the app of #${a.id}${a.build ? `, build ${n(a.build)} and older` : ""}${a.older ? " (older builds only: the store's build keeps running)" : ""}: ${s(a.reason, 120)}` };
   return t[name] || `${name} #${a.id}`;
 }
 

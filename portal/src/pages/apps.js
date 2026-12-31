@@ -8,28 +8,24 @@ import { currentPerson } from "../auth/session.js";
 import { page, notFound } from "./layout.js";
 import { zyper } from "./zyper.js";
 import { timeTag } from "../when.js";
-import { waitWords } from "../limits.js";
-import { now } from "../db.js";
-import { repoOf } from "../apps-github.js";
-import { appsOn, appOfItem, pullOf, reportOf, decisionsOf, decidable, undoable, listApps, flaggedApps, reasonWords, STATES, STOP_CHARS, OWNED, compareLink, sourceLink,
+import { repoOf, publishOn } from "../apps-github.js";
+import { appsOn, appOfItem, pullOf, reportOf, decisionsOf, appOwner, ownerPost, approvalReady, approvalRevision, undoable, listApps, flaggedApps, reasonWords, STATES, STOP_CHARS, OWNED, compareLink, sourceLink,
   approveApp, asideApp, refuseApp, stopApp, leaveApp, undoDecision, storeBuild, twinPulls } from "../apps.js";
 
 const list = s => String(s || "").split(",").filter(Boolean);
 const size = n => n >= 100000 ? `${(n / 1e6).toFixed(1)} MB` : `${(n / 1e3).toFixed(1)} KB`;
 
-// An app's lamp: its state as one of the Board's chips; a wait says how long is left
+// An app's state, without a publication date.
 const LAMP = { review: "new", waiting: "progress", flagged: "asked", approved: "accepted", published: "released", stopped: "design flag", left: "merged", refused: "design", withdrawn: "design" };
 export function lamp(app) {
-  const left = app.state === "waiting" && app.clock_until ? html` · ${app.clock_until > now() ? waitWords(app.clock_until - now()) : tr("now")}` : "";
-  return html`<span class="${`chip ${LAMP[app.state] || "new"}`}">${tr(STATES[app.state] || app.state)}${left}</span>`;
+  return html`<span class="${`chip ${LAMP[app.state] || "new"}`}">${tr(STATES[app.state] || app.state)}</span>`;
 }
 // Where it is, in a sentence
 function says(app) {
-  const r = reportOf(app);
   switch (app.state) {
     case "review": return tr("The catalog's checks and ZyperBot look at it first.");
-    case "waiting": return tr("ZyperBot found nothing to flag. It goes into the store in 48 hours, unless someone reports it.");
-    case "flagged": return tr("A maintainer decides: {why}.", { why: list(app.flags).map(k => tr(reasonWords(k))).join("; ") });
+    case "waiting": return tr("The store owner must approve each app and each update.");
+    case "flagged": return html`${tr("The store owner must approve each app and each update.")} ${list(app.flags).map(k => tr(reasonWords(k))).join(" · ")}`;
     case "approved": return tr("Approved. The catalog builds it again, signs it and puts it in the store.");
     case "published": return app.published_version ? tr("In the store: {v}, build {n}.", { v: app.published_version, n: app.published_build }) : tr("In the store.");
     case "stopped": return tr("Stopped: {reason} Build {n} and older do not start on a handheld that has read the new list.", { reason: app.stop_reason, n: app.stop_build });
@@ -45,7 +41,7 @@ export async function appsPage(req, env) {
   const p = await currentPerson(req, env);
   const rows = await listApps(env.DB, { all: !!(p && p.roles.has("maint")) });
   return page({ title: tr("Apps"), person: p || null, crumb: tr("Apps"), description: tr("Apps and games made for ZyperOS: what is in the store, and what is on its way."), body: html`<h1>${tr("Apps")}</h1>
-<p class="sub">${tr("Apps and games made for ZyperOS: what is in the store, and what is on its way. Each one waits 48 hours in the open before it goes out, and anyone can report one.")}</p>
+<p class="sub">${tr("The store owner must approve each app and each update.")}</p>
 ${rows.length ? html`<ul class="minis">${rows.map(a => html`<li><a class="mini" href="${a.request_id ? `/board/${a.request_id}` : `https://github.com/${repoOf(env)}/pull/${Number(a.pr) || ""}`}"><span class="ti">${a.name || a.id}</span>
 <span class="minimeta">${lamp(a)}${a.published_version ? html`<span>${a.published_version}</span>` : ""}${a.comments ? html`<span>${tr("{n} comments", { n: a.comments })}</span>` : ""}</span></a></li>`)}</ul>`
   : html`<div class="lone">${zyper("", "small")}<p class="sub">${tr("No app yet. The store opens with the first one.")}</p></div>`}` });
@@ -85,31 +81,34 @@ function facts(env, app, r) {
 ${r.tested.length ? html`<dt>${tr("Tested on")}</dt><dd>${r.tested.join(", ")}</dd>` : ""}</dl>`;
 }
 
-// A maintainer's buttons for an app: Approve (a version being decided, or a
-// flag to set aside), Refuse with a reason, Stop with a reason and a build,
-// Take it out, and Undo of the newest step that can be undone
+// Only the owner has Approve. All maintainers keep the moderation controls.
 // store: the build a stop is measured against (apps.js storeBuild): the one in the store, or a higher one that is merged and on its way
-function controls(app, pull, decisions, { back = "", store = 0 } = {}) {
+async function controls(app, pull, decisions, { back = "", store = 0, owner = false, publish = false } = {}) {
   // What this page shows goes with every step: the commit, and the newest decision on it. A yes, a no or a
   // set-aside for another commit, or with a report on the app that this page did not show, is refused (apps.js sameAsSeen, marksSeen)
   const a = path => `/board/${app.request_id}/app/${path}`, hid = html`${back ? html`<input type="hidden" name="back" value="${back}">` : ""}<input type="hidden" name="sha" value="${app.head_sha || ""}"><input type="hidden" name="upto" value="${decisions.length ? decisions[0].id : 0}">`;
-  const live = decidable(app, pull) && !list(app.flags).includes("report_unreadable");
-  const yes = live && ["flagged", "waiting", "review", "stopped"].includes(app.state);
+  const yes = owner && decisions.length > 0 && approvalReady(app, pull);
+  const revision = yes ? await approvalRevision(app, pull, decisions[0].id) : null;
+  const report = yes ? reportOf(app) : null;
   const aside = app.state === "flagged" && (!(pull && pull.state === "open") || list(app.flags).every(k => OWNED.includes(k)));
   const canRefuse = pull && pull.state === "open" && pull.kind === "app" && app.head_sha === pull.head_sha && ["flagged", "waiting", "review", "approved"].includes(app.state);
   const newest = decisions.find(d => !d.undone_at && ["clear", "approve", "refuse", "stop", "leave"].includes(d.what));
-  const undo = undoable(app, pull, newest) ? newest : null;
+  const undo = undoable(app, pull, newest) && (publish || !["stop", "leave"].includes(newest.what)) ? newest : null;
   const why = html`<input name="reason" maxlength="${STOP_CHARS}" required aria-label="${tr("Reason")}" placeholder="${tr("One line, as its maker and players read it")}">`;
-  return html`<div class="ibtn">${yes ? html`<form method="post" action="${a("approve")}">${hid}<button class="btn pri full">${tr("Approve this version")}</button></form>` : ""}
+  return html`<div class="ibtn">${yes ? html`<form method="post" action="${a("approve")}">${hid}
+<input type="hidden" name="revision" value="${revision}">
+<p class="small">${tr("build {n}", { n: report.build })} · ${tr("Source")} <code>${report.source.commit}</code><br>
+${tr("pull request #{n}", { n: app.pr })} · <code>${app.head_sha}</code></p>
+<button class="btn pri full">${tr("Approve this version")}</button></form>` : ""}
 ${aside ? html`<form method="post" action="${a("aside")}">${hid}<button class="${yes ? "btn full" : "btn pri full"}">${tr("Set the flag aside")}</button></form>` : ""}
 ${undo ? html`<form method="post" action="${a("undo")}">${hid}<input type="hidden" name="d" value="${undo.id}"><button class="btn full">${undo.what === "clear" ? tr("Hold it") : tr("Undo: {step}", { step: tr(WHAT[undo.what]) })}</button></form>` : ""}
 ${canRefuse ? html`<details class="closepick"><summary class="btn">${tr("Refuse…")}</summary><form method="post" action="${a("refuse")}" class="row2">${hid}${why}<button class="btn">${tr("Refuse")}</button></form></details>` : ""}
-${!["left"].includes(app.state) && (store || app.stop_build) ? html`<details class="closepick"><summary class="btn warn">${tr("Stop…")}</summary><form method="post" action="${a("stop")}" class="stack">${hid}${why}
+${publish && app.state !== "left" && (store || app.stop_build) ? html`<details class="closepick"><summary class="btn warn">${tr("Stop…")}</summary><form method="post" action="${a("stop")}" class="stack">${hid}${why}
 <input type="hidden" name="store" value="${store || ""}"><div class="row2"><input name="build" inputmode="numeric" pattern="[0-9]+" aria-label="${tr("Build number")}" placeholder="${tr("Build {n} and older", { n: store || app.stop_build })}"><button class="btn warn">${tr("Stop")}</button></div>
 ${store > (app.published_build || 0) ? html`<p class="small flag">${tr("Build {n} is merged and on its way to the store", { n: store })}</p>` : ""}
 <label class="small"><input type="checkbox" name="older" value="1"> ${tr("Only older builds: the build in the store keeps running")}</label>
 <p class="small">${tr("That build and every older one do not start on a handheld that has read the new list. With no build: the one in the store.")}</p></form></details>` : ""}
-${!["left", "withdrawn", "refused"].includes(app.state) && app.published_build ? html`<form method="post" action="${a("leave")}">${hid}<button class="btn quiet full">${tr("Take it out of the store")}</button></form>` : ""}</div>`;
+${publish && !["left", "withdrawn", "refused"].includes(app.state) && app.published_build ? html`<form method="post" action="${a("leave")}">${hid}<button class="btn quiet full">${tr("Take it out of the store")}</button></form>` : ""}</div>`;
 }
 
 // The app's panel on its item's page, above the item's text
@@ -125,18 +124,16 @@ export async function appPanel(env, r, p) {
 <p class="stepsay">${says(app)}</p>
 ${rep ? facts(env, app, rep) : ""}
 <div class="btns">${open ? html`<a class="btn" href="${`/board/new?kind=bug&app=${app.id}`}">${tr("Report this app")}</a>` : ""}
-${mine && !maint && app.published_build && open ? html`<form method="post" action="${`/board/${r.id}/app/leave`}"><button class="btn quiet">${tr("Take it out of the store")}</button></form>` : ""}</div>
-${maint ? controls(app, pull, decisions, { store: await storeBuild(env.DB, app) }) : ""}
+${publishOn(env) && mine && !maint && app.published_build && open ? html`<form method="post" action="${`/board/${r.id}/app/leave`}"><button class="btn quiet">${tr("Take it out of the store")}</button></form>` : ""}</div>
+${maint ? await controls(app, pull, decisions, { owner: appOwner(env, p), publish: publishOn(env), store: await storeBuild(env.DB, app) }) : ""}
 <details class="how"><summary>${tr("Decisions")} · ${decisions.length}</summary><ol class="stream">${decisions.map(d => decisionRow(d, maint))}</ol></details></section>` };
 }
 
-// The Control Room's rows for apps, under For you: what is flagged, each with
-// ZyperBot's line, the reasons and the buttons; then the versions on their
-// way out by themselves, each with a way to hold it
+// Clear and flagged versions share the review queue. Merged versions wait for the catalog.
 export async function appQueue(env, p) {
   if (!appsOn(env) || !p.roles.has("maint")) return "";
   const db = env.DB, flagged = await flaggedApps(db);
-  const moving = (await db.prepare("SELECT * FROM apps WHERE state IN ('waiting', 'approved') AND pr IS NOT NULL AND request_id IS NOT NULL ORDER BY COALESCE(clock_until, updated_at) LIMIT 50").all()).results;
+  const moving = (await db.prepare("SELECT * FROM apps WHERE state = 'approved' AND pr IS NOT NULL AND request_id IS NOT NULL ORDER BY updated_at LIMIT 50").all()).results;
   // Pull requests held as twins of each other, beside an app that carries no mark for them
   const alone = await twinPulls(db);
   if (!flagged.length && !moving.length && !alone.length) return "";
@@ -153,10 +150,10 @@ export async function appQueue(env, p) {
     return html`<article class="ibx"><p class="meta">${tr("App")} · <code>${app.id}</code>${app.request_id ? html` · <a href="${`/board/${app.request_id}`}">#${app.request_id}</a>` : ""}${app.pr ? html` · <a href="${`https://github.com/${repoOf(env)}/pull/${Number(app.pr)}`}">${tr("pull request #{n}", { n: app.pr })}</a>` : ""}</p>
 <h2>${app.name || app.id}${rep ? html` ${rep.version}` : ""}</h2>
 ${rep ? html`<p class="from"><span>${rep.what} · ${tr("by {name}", { name: rep.by })}</span><span>${size(rep.pack.size)}</span><span>${rep.asks.length || rep.folder ? [...rep.asks.map(x => x.what), ...(rep.folder ? [rep.folder.name] : [])].join(", ") : tr("Nothing beyond its own folder.")}</span>${cmp ? html`<span><a href="${cmp}" rel="nofollow noopener">${tr("What changed since the version in the store")}</a></span>` : ""}</p>` : ""}
-<p class="looks">${tr("Yours to decide: {why}.", { why: list(app.flags).map(k => tr(reasonWords(k))).join("; ") })}${hold && hold.why ? html` ${hold.why}` : ""}</p>
+<p class="looks">${app.state === "waiting" ? says(app) : list(app.flags).map(k => tr(reasonWords(k))).join(" · ")}${hold && hold.why ? html` ${hold.why}` : ""}</p>
 ${twins.length ? html`<ul class="minis">${twins.map(x => html`<li><a class="mini" href="${`https://github.com/${repoOf(env)}/pull/${Number(x.number)}`}"><span class="ti">${tr("pull request #{n}", { n: x.number })}</span><span class="minimeta">${tr("by {name}", { name: x.author_login || "?" })}</span></a></li>`)}</ul>` : ""}
 ${bot ? html`<div class="looks bot"><p><b>${tr("{name}: {step}.", { name: "ZyperBot", step: tr(WHAT[bot.what]) })}</b> ${bot.why || ""}</p></div>` : ""}
-${app.request_id ? controls(app, pull, decisions, { back: "inbox", store: await storeBuild(db, app) }) : ""}</article>`;
+${app.request_id ? await controls(app, pull, decisions, { owner: appOwner(env, p), publish: publishOn(env), back: "inbox", store: await storeBuild(db, app) }) : ""}</article>`;
   }));
   const rows = await Promise.all(moving.map(async app => {
     const [pull, decisions] = await Promise.all([pullOf(db, app.pr), decisionsOf(db, app.id, 12)]);
@@ -184,9 +181,9 @@ const answer = async (req, id, f, r, ok) => done(f.get("back") === "inbox" ? "/b
 
 export async function approveRoute(req, env, ctx, id) {
   const { p, app } = await who(req, env, id);
-  if (!app) return notFound();
+  if (!app || !ownerPost(env, req, p, id)) return notFound();
   const f = await req.formData();
-  return answer(req, id, f, await approveApp(env, ctx, app, p, f.get("sha"), f.get("upto")), "app-approved");
+  return answer(req, id, f, await approveApp(env, ctx, app, req, f), "app-approved");
 }
 export async function asideRoute(req, env, ctx, id) {
   const { p, app } = await who(req, env, id);
@@ -201,6 +198,7 @@ export async function refuseRoute(req, env, ctx, id) {
   return answer(req, id, f, await refuseApp(env, ctx, app, p, f.get("reason"), f.get("sha"), f.get("upto")), "app-refused");
 }
 export async function stopRoute(req, env, ctx, id) {
+  if (!publishOn(env)) return notFound();
   const { p, app } = await who(req, env, id);
   if (!app) return notFound();
   const f = await req.formData();
@@ -210,6 +208,7 @@ export async function stopRoute(req, env, ctx, id) {
 }
 // A maintainer's, or its maker's own: an app that is in the store
 export async function leaveRoute(req, env, ctx, id) {
+  if (!publishOn(env)) return notFound();
   const { p, app, maint } = await who(req, env, id, { maker: true });
   if (!app) return notFound();
   const f = await req.formData();

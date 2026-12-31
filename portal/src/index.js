@@ -424,7 +424,7 @@ const board = {
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
     // Apps (src/apps.js), when the setting is on: what a delivery that never
     // came would have told, the checks GitHub did not answer about, ZyperBot's
-    // read of a version, and the 48 hours that ended
+    // read of a version, and removal of old deadlines
     if (apps.appsOn(env)) {
       await apps.sweep(env, ctx).catch(e => console.error("apps, pull requests", e.message));
       await apps.readWaiting(env, ctx).catch(e => console.error("apps, reports", e.message));
