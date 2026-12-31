@@ -198,7 +198,7 @@ ZyperOS is fast, and its motion is short: it says where something went, and then
 - **Counts as "3 / 12".**
 - **No exclamation marks.**
 - **An error says what happened and what to do**, with no apology: "The card is full. Make room on it, then try again."
-- **Your words go in `i18n/<language>.txt`**, one line for each: `key = text`. `zy_tr` reads the line in the player's language, then the line of `i18n/en.txt`, then the key itself. ZyperOS has ten languages: `en`, `es`, `pt-BR`, `fr`, `de`, `it`, `vi`, `zh-Hans`, `ja` and `ko`. A language with no file of its own reads its first part's: `pt-BR` reads `i18n/pt.txt`. The keyboard's words and the system's own words are translated already.
+- **Your words go in `i18n/<language>.txt`**, one line for each: `key = text`. `zy_tr` reads the line in the player's language, then the line of `i18n/en.txt`, then the key itself. ZyperOS has eleven languages: `en`, `es`, `pt-BR`, `fr`, `de`, `it`, `vi`, `zh-Hans`, `ja`, `ko` and `ru`. A language with no file of its own reads its first part's: `pt-BR` reads `i18n/pt.txt`. The keyboard's words and the system's own words are translated already.
 
 A whole file, from the example `hello-buttons`:
 
