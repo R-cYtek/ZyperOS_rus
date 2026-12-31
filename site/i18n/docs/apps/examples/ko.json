@@ -27,7 +27,7 @@
  "The example uses plain HTTP. See <a href=\"/docs/apps/internet/\">Use the internet</a> for HTTPS and network permissions.": "이 예제는 일반 HTTP를 사용해요. HTTPS와 네트워크 권한은 <a href=\"/docs/apps/internet/\">인터넷 사용하기</a>를 참고하세요.",
  "The video example shows a short clip": "짧은 영상을 보여 주는 동영상 예제",
  "sdk/examples/video": "sdk/examples/video",
- "The app checks the video size and frame rate with <code class=\"nb\">zy_video_can</code>. It plays a short H.264 clip in a loop.": "앱은 <code class=\"nb\">zy_video_can</code>로 동영상 크기와 프레임 속도를 확인해요. 짧은 H.264 클립을 반복 재생해요.",
+ "The app checks the video size and frame rate with <code class=\"nb\">zy_video_can</code>. It plays a short H.264 clip in a loop.": "앱은 <code class=\"nb\">zy_video_can</code>으로 동영상 크기와 프레임 속도를 확인해요. 짧은 H.264 클립을 반복 재생해요.",
  "Press <kbd class=\"key round\">A</kbd> to pause or resume the clip. Open <strong>X &gt; Details &gt; Start Over</strong> to restart it.": "<kbd class=\"key round\">A</kbd>를 누르면 클립을 일시 정지하거나 다시 재생해요. 처음부터 다시 보려면 <strong>X &gt; 상세 정보 &gt; 처음부터</strong>를 여세요.",
  "Install the <a href=\"/docs/apps/video/\">FFmpeg development files</a> before you run this example on your computer.": "컴퓨터에서 이 예제를 실행하기 전에 <a href=\"/docs/apps/video/\">FFmpeg 개발 파일</a>을 설치하세요.",
  "<code class=\"nb\">make check-sdk</code> checks the example files and the SDK. <code class=\"nb\">make check-zyvideo</code> also tests playback and the case where the handheld cannot play the clip.": "<code class=\"nb\">make check-sdk</code>는 예제 파일과 SDK를 검사해요. <code class=\"nb\">make check-zyvideo</code>는 재생과, 게임기가 클립을 재생할 수 없는 경우도 테스트해요."
