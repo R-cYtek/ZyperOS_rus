@@ -1,3 +1,14 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "For an app whose manifest asks for rumble and whose player said yes.": "供清单中请求振动且玩家同意的应用。",
+ "For an app whose manifest asks for <code>rumble</code> and whose player said yes.": "供清单中请求 <code>rumble</code> 且玩家同意的应用。",
+ "Header": "头文件",
+ "1 function, 0 types": "1 个函数，0 个类型",
+ "Function": "函数",
+ "Run the motor at <code>strength</code>, 0 to 1, for <code>ms</code> milliseconds (5 s at the most)": "以强度 <code>strength</code>（0 到 1）运转马达 <code>ms</code> 毫秒（最多 5 s）",
+ "<a href=\"#zy_rumble\">zy_rumble</a>": "<a href=\"#zy_rumble\">zy_rumble</a>",
+ "Level 1": "级别 1",
+ "Run the motor at <code>strength</code>, 0 to 1, for <code>ms</code> milliseconds (5 s at the most); a new call takes the place of the one running, and 0 of either stops it. The player's own level (MENU &gt; Sound &gt; Rumble) is over the app's. False, with nothing done, where the app is not allowed (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a> \"rumble\") or the handheld has no motor (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a> <code>ZY_HAS_RUMBLE</code>). It stops by itself at the end of its time, when the app is paused and when it closes.": "以强度 <code>strength</code>（0 到 1）运转马达 <code>ms</code> 毫秒（最多 5 s）；新调用取代正在进行的那次，任一为 0 即停止。玩家自己的强度（MENU &gt; 声音 &gt; 振动）高于应用的。当应用未获许可（<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a> \"rumble\"）或掌机没有马达（<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a> <code>ZY_HAS_RUMBLE</code>）时返回 false 且什么也不做。时间结束、应用暂停和关闭时它会自行停止。",
+ "On a handheld the system runs the motor for the app, and true says the system has the wish. What it makes of it is the system's: the player's level, with Rumble Off nothing; 20 wishes a second at the most, the last of them the one that counts, so call it when the shake changes and not every frame; and 10 s in a row at the most, then half of the time. False there when the system has not come to the wishes before this one. On a computer, where a pad's motor is run directly, true is the motor running, and false also the player's level at Off.": "在掌机上由系统替应用运转马达，true 表示系统收到了请求。如何处理由系统决定：按玩家的强度，振动设为“关闭”时没有任何动作；每秒最多 20 个请求，以最后一个为准，因此在振动变化时调用而不是每帧调用；连续最多 10 s，之后只有一半时间。当系统还没处理到之前的请求时，在那里返回 false。在电脑上，手柄马达直接运转，true 表示马达在转；玩家强度为“关闭”时也返回 false。",
+ "<span>In an example: hello-buttons/main.c, line 216</span>": "<span>示例：hello-buttons/main.c，第 216 行</span>"
 }

@@ -1,3 +1,22 @@
 {
- "What it does": "Tác dụng"
+ "What it does": "Tác dụng",
+ "In this part: zy_battery, zy_clock, zy_statusbar.": "Trong phần này: zy_battery, zy_clock, zy_statusbar.",
+ "In this part: <code>zy_battery</code>, <code>zy_clock</code>, <code>zy_statusbar</code>.": "Trong phần này: <code>zy_battery</code>, <code>zy_clock</code>, <code>zy_statusbar</code>.",
+ "Header": "Header",
+ "3 functions, 0 types": "3 hàm, 0 kiểu",
+ "zy_battery": "zy_battery",
+ "zy_clock": "zy_clock",
+ "zy_statusbar": "zy_statusbar",
+ "Function": "Hàm",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging": "Mức pin, từ 0 đến 100, vào *percent, và có đang cắm sạc không vào *charging",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes": "Giờ trong ngày theo đúng cách người chơi đặt cho hệ thống ghi, vào <code>out</code> gồm <code>n</code> byte",
+ "The system's status bar, drawn over the frame": "Thanh trạng thái của hệ thống, vẽ đè lên khung hình",
+ "<a href=\"#zy_battery\">zy_battery</a>": "<a href=\"#zy_battery\">zy_battery</a>",
+ "Level 1": "Cấp 1",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging; either may be NULL. False, with 0 and false, where there is no battery to read: a computer. Call it as often as you draw: it reads the battery once a second at the most.": "Mức pin, từ 0 đến 100, vào *percent, và có đang cắm sạc không vào *charging; cả hai đều có thể là NULL. Trả về false, cùng 0 và false, khi không có pin để đọc: máy tính. Cứ gọi mỗi lần vẽ cũng được: nó đọc pin nhiều nhất một lần mỗi giây.",
+ "<a href=\"#zy_clock\">zy_clock</a>": "<a href=\"#zy_clock\">zy_clock</a>",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes: \"10:08\" with a 12-hour clock, which has no AM or PM, \"22:08\" and \"09:05\" with a 24-hour one. False with \"\" while the clock was never set (a year before 2026): write no time then.": "Giờ trong ngày theo đúng cách người chơi đặt cho hệ thống ghi, vào <code>out</code> gồm <code>n</code> byte: “10:08” với đồng hồ 12 giờ, không có AM hay PM, “22:08” và “09:05” với đồng hồ 24 giờ. Trả về false cùng “” khi đồng hồ chưa bao giờ được đặt (một năm trước 2026): khi đó đừng ghi giờ.",
+ "<a href=\"#zy_statusbar\">zy_statusbar</a>": "<a href=\"#zy_statusbar\">zy_statusbar</a>",
+ "The system's status bar, drawn over the frame: the clock at the top left and the battery, with its charge in it, at the top right, in the theme's colors, where the system's own screens have them. It takes the row from 49 to 79 units under the top, <code>ZY_MARGIN</code> in from each side: keep that row clear between them or put a title there, and draw it on the theme's ground. A part the handheld cannot give (no battery, a clock never set) is left out.": "Thanh trạng thái của hệ thống, vẽ đè lên khung hình: đồng hồ ở trên bên trái và pin, có mức sạc bên trong, ở trên bên phải, theo màu của chủ đề, đúng chỗ như trên các màn hình của hệ thống. Nó chiếm hàng từ 49 đến 79 đơn vị dưới cạnh trên, cách mỗi bên <code>ZY_MARGIN</code>: hãy để trống hàng này ở giữa hai thứ đó hoặc đặt tiêu đề vào đó, và vẽ nó trên nền của chủ đề. Phần mà máy không cung cấp được (không có pin, đồng hồ chưa đặt) thì bị bỏ qua.",
+ "<span>In an example: hello-buttons/main.c, line 103</span>": "<span>Trong một ví dụ: hello-buttons/main.c, dòng 103</span>"
 }

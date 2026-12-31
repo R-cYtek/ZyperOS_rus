@@ -1,3 +1,24 @@
 {
- "What it does": "Cosa fa"
+ "What it does": "Cosa fa",
+ "For an app whose manifest asks for them (asks lights) and that the player allowed them (zy_allowed(app, \"lights\")), on a handheld that has LEDs...": "Per un’app il cui manifest le chiede (asks lights) e a cui il giocatore le ha concesse (zy_allowed(app, \"lights\")), su una console che ha dei LED...",
+ "For an app whose manifest asks for them (<code>asks lights</code>) and that the player allowed them (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), on a handheld that has LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). An app drives no LED: it says what happened, and the system shows it as it shows its own signs, by what the player set in LED Lights. So the color, the brightness and the length are the system's and the same in every app; a sign the player turned off does not show; a battery warning always comes first; and the system shows one sign of an app a second at the most.": "Per un’app il cui manifest le chiede (<code>asks lights</code>) e a cui il giocatore le ha concesse (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), su una console che ha dei LED (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). Un’app non pilota alcun LED: dice che cosa è successo, e il sistema lo mostra come mostra i propri segnali, secondo quanto il giocatore ha impostato in Luci LED. Quindi il colore, la luminosità e la durata sono del sistema e uguali in ogni app; un segnale che il giocatore ha spento non appare; un avviso di batteria viene sempre per primo; e il sistema mostra al massimo un segnale di un’app al secondo.",
+ "Header": "Header",
+ "2 functions, 1 type": "2 funzioni, 1 tipo",
+ "zy_light_sign": "zy_light_sign",
+ "zy_light_has": "zy_light_has",
+ "zy_light": "zy_light",
+ "Function": "Funzione",
+ "Whether this handheld's LEDs have the sign <code>what</code>": "Se i LED di questa console hanno il segnale <code>what</code>",
+ "Give the sign <code>what</code>.": "Dà il segnale <code>what</code>.",
+ "<a href=\"#zy_light_sign\">zy_light_sign</a>": "<a href=\"#zy_light_sign\">zy_light_sign</a>",
+ "Type": "Tipografia",
+ "Name": "Nome",
+ "Meaning": "Significato",
+ "a thing the player waited for is done: a download, a save, a level": "una cosa che il giocatore aspettava è pronta: un download, un salvataggio, un livello",
+ "a thing to cheer: a record, a prize, a win": "una cosa da festeggiare: un record, un premio, una vittoria",
+ "<a href=\"#zy_light_has\">zy_light_has</a>": "<a href=\"#zy_light_has\">zy_light_has</a>",
+ "Level 1": "Livello 1",
+ "Whether this handheld's LEDs have the sign <code>what</code>: not every handheld with LEDs has every one, and a later API level may add signs. Ask this and never go by the handheld's name.": "Se i LED di questa console hanno il segnale <code>what</code>: non tutte le console con LED li hanno tutti, e un livello API successivo può aggiungere segnali. Chiedi questo e non basarti mai sul nome della console.",
+ "<a href=\"#zy_light\">zy_light</a>": "<a href=\"#zy_light\">zy_light</a>",
+ "Give the sign <code>what</code>. True where the wish went to the system; whether and when it shows is the system's. False, with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> saying why, where the handheld has no such sign, the app is not allowed the LEDs, or no LEDs are run here (a computer).": "Dà il segnale <code>what</code>. True quando la richiesta è arrivata al sistema; se e quando appare spetta al sistema. False, con <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> che dice perché, quando la console non ha quel segnale, l’app non ha il permesso dei LED, o qui non si pilotano LED (un computer)."
 }

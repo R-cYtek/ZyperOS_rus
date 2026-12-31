@@ -25,7 +25,7 @@
  "Key": "키",
  "Button": "버튼",
  "The arrow keys": "방향키",
- "The d-pad": "십자 버튼",
+ "The d-pad": "방향 패드",
  "<kbd>X</kbd> and <kbd>Z</kbd>": "<kbd>X</kbd>와 <kbd>Z</kbd>",
  "<kbd class=\"key round\">A</kbd> and <kbd class=\"key round\">B</kbd>": "<kbd class=\"key round\">A</kbd>와 <kbd class=\"key round\">B</kbd>",
  "<kbd>S</kbd> and <kbd>A</kbd>": "<kbd>S</kbd>와 <kbd>A</kbd>",

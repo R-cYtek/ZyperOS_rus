@@ -1,3 +1,12 @@
 {
- "What it does": "Was er tut"
+ "What it does": "Was es tut",
+ "In this part: zy_keep_awake.": "In diesem Teil: zy_keep_awake.",
+ "In this part: <code>zy_keep_awake</code>.": "In diesem Teil: <code>zy_keep_awake</code>.",
+ "Header": "Header",
+ "1 function, 0 types": "1 Funktion, 0 Typen",
+ "Function": "Funktion",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile": "Meldet, dass die App etwas tut, bei dem der Spieler zusieht, ohne Tasten zu drücken (ein Timer, eine Diashow, ein langes Kopieren), damit sich das Handheld währenddessen nicht ausschaltet",
+ "<a href=\"#zy_keep_awake\">zy_keep_awake</a>": "<a href=\"#zy_keep_awake\">zy_keep_awake</a>",
+ "Level 1": "Level 1",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile; false ends it. Over an app, MENU &gt; Auto Off counts the time with no button pressed, as it does on the system's own screens, and then tells the app to leave (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>) and turns the handheld off. While this is on and the app goes on showing frames (<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>), that time does not count; it starts whole once the app says false, stops showing frames, or is paused. POWER and a battery run flat are never held. Say true only for as long as the thing lasts.": "Meldet, dass die App etwas tut, bei dem der Spieler zusieht, ohne Tasten zu drücken (ein Timer, eine Diashow, ein langes Kopieren), damit sich das Handheld währenddessen nicht ausschaltet; false beendet es. Während eine App läuft, zählt MENU &gt; „Automatisch aus“ die Zeit ohne Tastendruck, wie auf den eigenen Bildschirmen des Systems, fordert dann die App zum Beenden auf (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>), und schaltet das Handheld aus. Solange dies an ist und die App weiter Frames zeigt (<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>), zählt diese Zeit nicht; sie beginnt wieder bei null, sobald die App false sagt, keine Frames mehr zeigt oder angehalten wird. POWER und ein leerer Akku wirken immer. Übergib true nur so lange, wie der Vorgang dauert."
 }

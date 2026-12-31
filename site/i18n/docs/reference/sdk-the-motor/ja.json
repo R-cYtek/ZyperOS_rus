@@ -1,3 +1,14 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "For an app whose manifest asks for rumble and whose player said yes.": "マニフェストが振動を求め、プレイヤーが許可したアプリ向けです。",
+ "For an app whose manifest asks for <code>rumble</code> and whose player said yes.": "マニフェストが <code>rumble</code> を求め、プレイヤーが許可したアプリ向けです。",
+ "Header": "ヘッダー",
+ "1 function, 0 types": "1 個の関数、0 個の型",
+ "Function": "関数",
+ "Run the motor at <code>strength</code>, 0 to 1, for <code>ms</code> milliseconds (5 s at the most)": "モーターを強さ <code>strength</code>（0 から 1）で <code>ms</code> ミリ秒回します（最大 5 s）",
+ "<a href=\"#zy_rumble\">zy_rumble</a>": "<a href=\"#zy_rumble\">zy_rumble</a>",
+ "Level 1": "レベル 1",
+ "Run the motor at <code>strength</code>, 0 to 1, for <code>ms</code> milliseconds (5 s at the most); a new call takes the place of the one running, and 0 of either stops it. The player's own level (MENU &gt; Sound &gt; Rumble) is over the app's. False, with nothing done, where the app is not allowed (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a> \"rumble\") or the handheld has no motor (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a> <code>ZY_HAS_RUMBLE</code>). It stops by itself at the end of its time, when the app is paused and when it closes.": "モーターを強さ <code>strength</code>（0 から 1）で <code>ms</code> ミリ秒回します（最大 5 s）。新しい呼び出しは実行中のものに置き換わり、どちらかが 0 なら止まります。プレイヤー自身の設定（MENU &gt; サウンド &gt; 振動）はアプリより優先します。アプリに許可がない（<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a> \"rumble\"）か、携帯ゲーム機にモーターがない（<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a> <code>ZY_HAS_RUMBLE</code>）場合は何もせず false です。時間の終わり、アプリの一時停止、終了のときは自動で止まります。",
+ "On a handheld the system runs the motor for the app, and true says the system has the wish. What it makes of it is the system's: the player's level, with Rumble Off nothing; 20 wishes a second at the most, the last of them the one that counts, so call it when the shake changes and not every frame; and 10 s in a row at the most, then half of the time. False there when the system has not come to the wishes before this one. On a computer, where a pad's motor is run directly, true is the motor running, and false also the player's level at Off.": "携帯ゲーム機ではシステムがアプリのためにモーターを回し、true はシステムが依頼を受けたことを示します。扱い方はシステム次第です。プレイヤーの強さに従い、「振動」がオフなら何もしません。依頼は一秒に多くても 20 回で、最後のものが有効なので、揺れが変わるときに呼び、毎フレームは呼ばないでください。連続は最大 10 s で、その後は時間の半分です。システムがこれより前の依頼にまだ取りかかれていない場合、そこでは false です。パッドのモーターを直接回すパソコンでは、true はモーターが回っていることで、プレイヤーの強さがオフの場合も false です。",
+ "<span>In an example: hello-buttons/main.c, line 216</span>": "<span>サンプルでの例：hello-buttons/main.c、216 行目</span>"
 }

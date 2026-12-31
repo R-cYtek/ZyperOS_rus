@@ -1,3 +1,12 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "In this part: zy_keep_awake.": "本部分包括：zy_keep_awake。",
+ "In this part: <code>zy_keep_awake</code>.": "本部分包括：<code>zy_keep_awake</code>。",
+ "Header": "头文件",
+ "1 function, 0 types": "1 个函数，0 个类型",
+ "Function": "函数",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile": "声明应用正在做一件玩家只看不按键的事情（计时器、幻灯片、长时间复制），这样掌机在此期间不会自行关机",
+ "<a href=\"#zy_keep_awake\">zy_keep_awake</a>": "<a href=\"#zy_keep_awake\">zy_keep_awake</a>",
+ "Level 1": "级别 1",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile; false ends it. Over an app, MENU &gt; Auto Off counts the time with no button pressed, as it does on the system's own screens, and then tells the app to leave (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>) and turns the handheld off. While this is on and the app goes on showing frames (<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>), that time does not count; it starts whole once the app says false, stops showing frames, or is paused. POWER and a battery run flat are never held. Say true only for as long as the thing lasts.": "声明应用正在做一件玩家只看不按键的事情（计时器、幻灯片、长时间复制），这样掌机在此期间不会自行关机；传 false 结束。在应用之上，MENU &gt; 自动关机会统计没有按键的时间，和在系统自己的画面上一样，然后通知应用退出（<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>）并关闭掌机。当此项开启且应用持续显示帧时（<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>），这段时间不计入；一旦应用传 false、停止显示帧或被暂停，就重新完整计时。POWER 键和电量耗尽永远拦不住。只在事情持续期间传 true。"
 }

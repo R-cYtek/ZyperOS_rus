@@ -1,3 +1,22 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "Before something that stays or cannot be undone, ask as the system asks: a panel over the screen with the action as its heading, the question in whole...": "在做会长期保留或无法撤销的事情之前，像系统那样询问：叠在画面上的面板，以该操作为标题，以完整的……",
+ "Before something that stays or cannot be undone, ask as the system asks: a panel over the screen with the action as its heading, the question in whole sentences, and two answers side by side. To tell what the player must know before going on (\"The card is full.\"), the same panel with one answer.": "在做会长期保留或无法撤销的事情之前，像系统那样询问：叠在画面上的面板，以该操作为标题，以完整的句子写问题，并排两个回答。要告诉玩家继续之前必须知道的事（“The card is full.”），用只有一个回答的同一面板。",
+ "Header": "头文件",
+ "1 function, 1 type": "1 个函数，1 个类型",
+ "zy_question": "zy_question",
+ "zy_ask": "zy_ask",
+ "Function": "函数",
+ "Ask, and return the answer.": "询问并返回回答。",
+ "<a href=\"#zy_question\">zy_question</a>": "<a href=\"#zy_question\">zy_question</a>",
+ "Type": "字体",
+ "<a href=\"#zy_ask\">zy_ask</a>": "<a href=\"#zy_ask\">zy_ask</a>",
+ "Level 1": "级别 1",
+ "Ask, and return the answer. The cursor starts on the safe answer, at the left; Left and Right move it, A takes the answer under it and B the safe one, whose word carries B's glyph. A notice has its one answer under the cursor, with A's glyph; A and B both give it, as <code>ZY_ANSWER_SAFE</code>.": "询问并返回回答。光标从左侧的安全回答开始；左和右移动它，A 选中光标下的回答，B 选中安全回答，其文字带 B 图标。通知的唯一回答在光标下，带 A 图标；A 和 B 都给出它，即 <code>ZY_ANSWER_SAFE</code>。",
+ "B never starts work. In most questions the safe answer changes nothing (\"Cancel\"), so B can give it. Where both answers do something, set <code>back</code>: B then gives neither, the panel leaves, and the answer is <a class=\"codelink\" href=\"/docs/reference/sdk-the-question-with-two-answers-and-the-notice-with-one/#zy_question\"><code>ZY_ANSWER_BACK</code></a>. The cursor still starts on the safe answer, and A takes the answer under it.": "B 从不启动任何操作。多数询问中安全回答什么也不改变（“Cancel”），所以 B 可以给出它。当两个回答都会做事时，设置 <code>back</code>：此时 B 两个都不给，面板离开，回答为 <a class=\"codelink\" href=\"/docs/reference/sdk-the-question-with-two-answers-and-the-notice-with-one/#zy_question\"><code>ZY_ANSWER_BACK</code></a>。光标仍从安全回答开始，A 选中光标下的回答。",
+ "The panel stands over the picture the renderer holds when this is called: draw the frame, then ask, in the place of that frame's <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>. It runs its own loop on <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> and <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> until the answer.": "面板叠在调用时渲染器保存的画面上：先绘制帧，再在该帧的 <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> 位置询问。它在 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> 和 <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> 上运行自己的循环直到得到回答。",
+ "What happens to the events that come while it is open:": "打开期间到来的事件会怎样：",
+ "- The presses are its own, none is the app's: those still waiting when": "- 按键归它，没有一个归应用：那些仍在等待的，当",
+ "So after it the app acts on <code>ZY_ANSWER_SAFE</code> and <code>ZY_ANSWER_OTHER</code> in the same frame, with no frame's wait to see whether the system cut in. It says <code>ZY_ANSWER_CUT</code> too where it cannot ask: no question, no app, an app with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a>.": "因此之后应用在同一帧内对 <code>ZY_ANSWER_SAFE</code> 和 <code>ZY_ANSWER_OTHER</code> 采取行动，无需等一帧查看系统是否插入。无法询问时它也返回 <code>ZY_ANSWER_CUT</code>：没有问题、没有应用、应用带有 <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a>。",
+ "<span>In an example: hello-buttons/main.c, line 270</span>": "<span>示例：hello-buttons/main.c，第 270 行</span>"
 }

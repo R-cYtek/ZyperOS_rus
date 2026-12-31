@@ -1,3 +1,21 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "What the buttons do on this screen, at the screen's foot as the system writes it: each button's glyph and a word, spread across the foot.": "この画面でのボタンの働きを、システムの書き方で画面下に示します。各ボタンのアイコンと語を下に並べます。",
+ "Header": "ヘッダー",
+ "2 functions, 1 type": "2 個の関数、1 個の型",
+ "zy_hint": "zy_hint",
+ "zy_legend": "zy_legend",
+ "zy_legend_measure": "zy_legend_measure",
+ "Function": "関数",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut": "<code>n</code> 件のヒントを順に描きます（最大 8 件）。一行に入るだけ並べ、ヒントは切りません",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn": "これらのヒントに <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> が返すはずの上端を、何も描かずに返します",
+ "<a href=\"#zy_hint\">zy_hint</a>": "<a href=\"#zy_hint\">zy_hint</a>",
+ "Type": "文字",
+ "<a href=\"#zy_legend\">zy_legend</a>": "<a href=\"#zy_legend\">zy_legend</a>",
+ "Level 1": "レベル 1",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut; a second row stands over the first. A hint for a button this handheld does not have is left out. Returns the top of what it drew, in units: keep the screen's content <code>ZY_FOOT_GAP</code> over it.": "<code>n</code> 件のヒントを順に描きます（最大 8 件）。一行に入るだけ並べ、ヒントは切りません。二行目は一行目の上に乗ります。この携帯ゲーム機にないボタンのヒントは省きます。描いたものの上端（単位）を返します。画面の内容はその上、<code>ZY_FOOT_GAP</code> の位置に保ってください。",
+ "<span>In an example: hello-buttons/main.c, line 161</span>": "<span>サンプルでの例：hello-buttons/main.c、161 行目</span>",
+ "<a href=\"#zy_legend_measure\">zy_legend_measure</a>": "<a href=\"#zy_legend_measure\">zy_legend_measure</a>",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn: for a page that lays itself out before it draws. One row on most screens and two where the hints do not fit one (a square screen), so ask, and never count on one row. The legend is as wide as the screen less <code>ZY_MARGIN</code> at each side, and takes the screen from its top to the screen's foot.": "これらのヒントに <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> が返すはずの上端を、何も描かずに返します。描く前にレイアウトするページ向けです。多くの画面では一行、ヒントが一行に収まらない場合（正方形の画面）は二行なので、必ず尋ね、一行を前提にしないでください。操作ガイドの幅は画面から左右それぞれ <code>ZY_MARGIN</code> を引いたもので、その上端から画面の下端までを使います。",
+ "<span>In an example: list-and-details/main.c, line 309</span>": "<span>サンプルでの例：list-and-details/main.c、309 行目</span>"
 }

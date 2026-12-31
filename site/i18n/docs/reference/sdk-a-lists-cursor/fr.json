@@ -1,3 +1,22 @@
 {
- "What it does": "Son rôle"
+ "What it does": "Son rôle",
+ "The moves of a list as the system's lists make them, for rows the app draws itself: Up and Down a row at a time, L1 and R1 a window at a time.": "Les déplacements des listes du système, pour les lignes que l’application dessine : haut et bas d’une ligne, L1 et R1 d’une fenêtre.",
+ "The moves of a list as the system's lists make them, for rows the app draws itself: Up and Down a row at a time, L1 and R1 a window at a time. A press on the last row goes round to the first, and on the first to the last. Held, a direction repeats, faster the longer it is held, and stops at the end; the next press goes round. The window follows the cursor.": "Les déplacements d’une liste tels que les font les listes du système, pour les lignes que l’application dessine elle-même : haut et bas d’une ligne à la fois, L1 et R1 d’une fenêtre à la fois. Un appui sur la dernière ligne revient à la première, et sur la première à la dernière. Maintenue, une direction se répète, plus vite à mesure qu’on la tient, et s’arrête au bout ; l’appui suivant fait le tour. La fenêtre suit le curseur.",
+ "Header": "En-tête",
+ "2 functions, 1 type": "2 fonctions, 1 type",
+ "zy_scroll": "zy_scroll",
+ "zy_scroll_press": "zy_scroll_press",
+ "zy_scroll_hold": "zy_scroll_hold",
+ "Function": "Fonction",
+ "Give it every event <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> gives": "Donnez-lui chaque événement que donne <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a>",
+ "Once a frame, after the events": "Une fois par trame, après les événements",
+ "<a href=\"#zy_scroll\">zy_scroll</a>": "<a href=\"#zy_scroll\">zy_scroll</a>",
+ "Type": "Typographie",
+ "<a href=\"#zy_scroll_press\">zy_scroll_press</a>": "<a href=\"#zy_scroll_press\">zy_scroll_press</a>",
+ "Level 1": "Niveau 1",
+ "Give it every event <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> gives: true when it moved the cursor.": "Donnez-lui chaque événement que donne <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> : true quand il a déplacé le curseur.",
+ "<span>In an example: list-and-details/main.c, line 319</span>": "<span>Dans un exemple : list-and-details/main.c, ligne 319</span>",
+ "<a href=\"#zy_scroll_hold\">zy_scroll_hold</a>": "<a href=\"#zy_scroll_hold\">zy_scroll_hold</a>",
+ "Once a frame, after the events: true when a held direction moved the cursor this frame. It also brings a cursor or a window the app set, or a list that got shorter, back inside the list.": "Une fois par trame, après les événements : true quand une direction maintenue a déplacé le curseur dans cette trame. Il ramène aussi dans la liste un curseur ou une fenêtre que l’application a réglés, ou une liste qui a raccourci.",
+ "<span>In an example: list-and-details/main.c, line 286</span>": "<span>Dans un exemple : list-and-details/main.c, ligne 286</span>"
 }

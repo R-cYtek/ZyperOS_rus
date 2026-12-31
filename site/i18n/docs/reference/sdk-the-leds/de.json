@@ -1,3 +1,24 @@
 {
- "What it does": "Was er tut"
+ "What it does": "Was es tut",
+ "For an app whose manifest asks for them (asks lights) and that the player allowed them (zy_allowed(app, \"lights\")), on a handheld that has LEDs...": "Für eine App, deren Manifest sie anfordert (asks lights) und der der Spieler sie erlaubt hat (zy_allowed(app, „lights“)), auf einem Handheld mit LEDs...",
+ "For an app whose manifest asks for them (<code>asks lights</code>) and that the player allowed them (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), on a handheld that has LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). An app drives no LED: it says what happened, and the system shows it as it shows its own signs, by what the player set in LED Lights. So the color, the brightness and the length are the system's and the same in every app; a sign the player turned off does not show; a battery warning always comes first; and the system shows one sign of an app a second at the most.": "Für eine App, deren Manifest sie anfordert (<code>asks lights</code>) und der der Spieler sie erlaubt hat (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, „lights“)), auf einem Handheld mit LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). Eine App steuert keine LED: Sie sagt, was passiert ist, und das System zeigt es, wie es seine eigenen Zeichen zeigt, nach dem, was der Spieler in LED-Lichter eingestellt hat. Farbe, Helligkeit und Länge bestimmt also das System und sind in jeder App gleich; ein Zeichen, das der Spieler ausgeschaltet hat, erscheint nicht; eine Akkuwarnung kommt immer zuerst; und das System zeigt höchstens ein Zeichen einer App pro Sekunde.",
+ "Header": "Header",
+ "2 functions, 1 type": "2 Funktionen, 1 Typ",
+ "zy_light_sign": "zy_light_sign",
+ "zy_light_has": "zy_light_has",
+ "zy_light": "zy_light",
+ "Function": "Funktion",
+ "Whether this handheld's LEDs have the sign <code>what</code>": "Ob die LEDs dieses Handhelds das Zeichen <code>what</code> haben",
+ "Give the sign <code>what</code>.": "Das Zeichen <code>what</code> geben.",
+ "<a href=\"#zy_light_sign\">zy_light_sign</a>": "<a href=\"#zy_light_sign\">zy_light_sign</a>",
+ "Type": "Schrift",
+ "Name": "Name",
+ "Meaning": "Bedeutung",
+ "a thing the player waited for is done: a download, a save, a level": "etwas, auf das der Spieler gewartet hat, ist fertig: ein Download, ein Speichern, ein Level",
+ "a thing to cheer: a record, a prize, a win": "etwas zum Jubeln: ein Rekord, ein Preis, ein Sieg",
+ "<a href=\"#zy_light_has\">zy_light_has</a>": "<a href=\"#zy_light_has\">zy_light_has</a>",
+ "Level 1": "Level 1",
+ "Whether this handheld's LEDs have the sign <code>what</code>: not every handheld with LEDs has every one, and a later API level may add signs. Ask this and never go by the handheld's name.": "Ob die LEDs dieses Handhelds das Zeichen <code>what</code> haben: Nicht jedes Handheld mit LEDs hat jedes, und ein späteres API-Level kann Zeichen hinzufügen. Frage dies und richte dich nie nach dem Namen des Handhelds.",
+ "<a href=\"#zy_light\">zy_light</a>": "<a href=\"#zy_light\">zy_light</a>",
+ "Give the sign <code>what</code>. True where the wish went to the system; whether and when it shows is the system's. False, with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> saying why, where the handheld has no such sign, the app is not allowed the LEDs, or no LEDs are run here (a computer).": "Gibt das Zeichen <code>what</code>. True, wenn die Bitte an das System ging; ob und wann es erscheint, liegt beim System. False, wobei <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> sagt, warum, wenn das Handheld kein solches Zeichen hat, der App die LEDs nicht erlaubt sind oder hier keine LEDs laufen (ein Computer)."
 }

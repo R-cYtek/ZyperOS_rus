@@ -1,3 +1,12 @@
 {
- "What it does": "Son rôle"
+ "What it does": "Son rôle",
+ "In this part: zy_size_text.": "Dans cette partie : zy_size_text.",
+ "In this part: <code>zy_size_text</code>.": "Dans cette partie : <code>zy_size_text</code>.",
+ "Header": "En-tête",
+ "1 function, 0 types": "1 fonction, 0 types",
+ "Function": "Fonction",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any)": "<code>bytes</code> tel que le système écrit une taille, dans la langue du joueur, dans <code>out</code> de <code>n</code> octets (32 suffisent toujours)",
+ "<a href=\"#zy_size_text\">zy_size_text</a>": "<a href=\"#zy_size_text\">zy_size_text</a>",
+ "Level 1": "Niveau 1",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", and \"1,4 Go\" in French, which writes octets and a comma. Whole kilobytes under a megabyte, rounded up; whole megabytes under a gigabyte; from there gigabytes, and from 1000 GB terabytes, with one decimal; a unit is 1000 of the one under it, as a card's size is printed on it. The units and the decimal mark are the system's own words, so an app has none of its own. False with \"\" where <code>out</code> has no room.": "<code>bytes</code> tel que le système écrit une taille, dans la langue du joueur, dans <code>out</code> de <code>n</code> octets (32 suffisent toujours) : \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", et \"1,4 Go\" en français, qui écrit des octets et une virgule. Des kilooctets entiers sous un mégaoctet, arrondis au supérieur ; des mégaoctets entiers sous un gigaoctet ; à partir de là des gigaoctets, et à partir de 1000 Go des téraoctets, avec une décimale ; une unité vaut 1000 de celle d’en dessous, comme la taille imprimée sur une carte. Les unités et le séparateur décimal sont les mots du système, une application n’a donc pas les siens. False avec \"\" quand <code>out</code> n’a pas la place."
 }

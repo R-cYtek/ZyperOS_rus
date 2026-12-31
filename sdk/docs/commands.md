@@ -87,12 +87,8 @@ it once, and give `ZYPER_CC` its `bin/aarch64-buildroot-linux-gnu-gcc`,
 `ZYPER_SYSROOT` its `aarch64-buildroot-linux-gnu/sysroot`, and
 `ZYPER_MKSQUASHFS` and `ZYPER_UNSQUASHFS` its `bin/mksquashfs` and
 `bin/unsquashfs`. Its README has the lines, and
-[On a handheld](handheld.md#the-compiler-one-time) has them too. A release
-of ZyperOS carries the file from 1.1.3 on, beside the images, with its sum
-in `SHA256SUMS`; plastron writes it only where ZyperOS's own release build
-is. It runs on Linux on the CPU it was built on, and a release has one
-file: aarch64 today. The catalog builds every app in a container made from
-it, and that container has no image yet.
+[On a handheld](handheld.md#the-compiler-one-time) shows the setup.
+The archive of a release requires a 64-bit ARM Linux build computer.
 
 Where that file does not run, a Mac or another CPU, there are two ways.
 One is any aarch64 Linux
@@ -291,5 +287,4 @@ than one Simulator running it asks which: `--simulator=NAME`. The
 Simulator's system must be one that runs apps; an older image is told
 apart before anything is copied.
 
-A handheld whose ZyperOS does not run apps is told apart before anything is
-copied, and `zyper` says so. Apps come with ZyperOS 1.1.3.
+`zyper push` checks for the pack reader before it copies the file. A release candidate can still limit the packs it starts. See [app support by image](what-an-app-is.md#an-app-never-asks-which-handheld-it-is-on).

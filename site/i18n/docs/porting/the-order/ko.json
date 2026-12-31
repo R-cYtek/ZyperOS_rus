@@ -9,7 +9,7 @@
  "Step": "단계",
  "It is done when": "완료 기준",
  "What proves it": "검증 방법",
- "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Pick what to copy</a>, and <a href=\"/docs/porting/adding-a-handheld/#the-rule-for-device-code\">the rule for device code</a>": "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">본뜰 기기 고르기</a>와 <a href=\"/docs/porting/adding-a-handheld/#the-rule-for-device-code\">기기 코드 원칙</a>",
+ "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">Pick what to copy</a>, and <a href=\"/docs/porting/adding-a-handheld/#the-rule-for-device-code\">the rule for device code</a>": "<a href=\"/docs/porting/adding-a-handheld/#pick-the-device-to-copy\">본뜰 기기 고르기</a>와 <a href=\"/docs/porting/adding-a-handheld/#the-rule-for-device-code\">게임기 코드 원칙</a>",
  "You know which board and which platform code yours starts from.": "내 이식이 어느 보드와 어느 플랫폼 코드에서 출발하는지 알아요.",
  "<strong>On a computer.</strong> <code class=\"nb\">make check-devices</code> fails a device's name in shared code.": "<strong>컴퓨터에서.</strong> <code class=\"nb\">make check-devices</code>는 공용 코드에 기기 이름이 있으면 실패해요.",
  "<a href=\"/docs/porting/boot-display-input/#1-boot-display-input\">1. Boot, display, input</a>": "<a href=\"/docs/porting/boot-display-input/#1-boot-display-input\">1. 부팅, 화면, 입력</a>",

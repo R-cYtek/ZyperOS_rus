@@ -1,3 +1,23 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "A button drawn as this handheld prints it: A as a round key with its letter, a shoulder as a pill with its word, a key with a mark as that mark, a...": "이 기기에 인쇄된 모습대로 버튼을 그려요. A는 글자가 있는 둥근 키, 숄더 버튼은 단어가 있는 알약 모양, 기호가 있는 키는 그 기호, ...",
+ "A button drawn as this handheld prints it: A as a round key with its letter, a shoulder as a pill with its word, a key with a mark as that mark, a direction as the d-pad with that arm marked. The same call draws another picture on another handheld, and an app never asks which.": "이 기기에 인쇄된 모습대로 버튼을 그려요. A는 글자가 있는 둥근 키, 숄더 버튼은 단어가 있는 알약 모양, 기호가 있는 키는 그 기호, 방향은 해당 팔을 표시한 방향 패드예요. 같은 호출이라도 다른 기기에서는 다른 그림이 나오며, 앱은 어떤 기기인지 묻지 않아요.",
+ "Header": "헤더",
+ "3 functions, 0 types": "함수 3개, 타입 0개",
+ "zy_glyph": "zy_glyph",
+ "zy_glyph_size": "zy_glyph_size",
+ "zy_glyph_on_accent": "zy_glyph_on_accent",
+ "Function": "함수",
+ "The glyph of <code>button</code> (a <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> or a <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*), its box's top left corner at (x, y), a round key <code>size</code> units tall": "<code>button</code>(<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> 또는 <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*)의 아이콘이에요. 상자의 왼쪽 위 모서리가 (x, y)이고, 둥근 키의 높이는 <code>size</code> 단위예요",
+ "The box that glyph takes, in units": "그 아이콘이 차지하는 상자(단위)",
+ "A button's glyph for a place on the accent's fill": "강조색 채움 위에 놓는 버튼 아이콘",
+ "<a href=\"#zy_glyph\">zy_glyph</a>": "<a href=\"#zy_glyph\">zy_glyph</a>",
+ "Level 1": "레벨 1",
+ "The glyph of <code>button</code> (a <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> or a <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*), its box's top left corner at (x, y), a round key <code>size</code> units tall: 32 beside a word in the legend, 40 in a row, 96 where a screen teaches the button. <code>lit</code> draws it pressed: a key a little smaller in the accent's ring, a d-pad's arm filled. Returns its box's width, 0 for a button this handheld does not have.": "<code>button</code>(<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> 또는 <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*)의 아이콘이에요. 상자의 왼쪽 위 모서리가 (x, y)이고, 둥근 키의 높이는 <code>size</code> 단위예요. 조작 안내의 단어 옆은 32, 행 안은 40, 화면에서 버튼을 알려 줄 때는 96이에요. <code>lit</code> 값은 눌린 모습으로 그려요. 키는 조금 작게 강조색 고리 안에, 방향 패드는 팔이 채워져요. 상자의 너비를 반환하며, 이 기기에 없는 버튼은 0이에요.",
+ "<span>In an example: hello-buttons/main.c, line 50</span>": "<span>예제: hello-buttons/main.c, 50번째 줄</span>",
+ "<a href=\"#zy_glyph_size\">zy_glyph_size</a>": "<a href=\"#zy_glyph_size\">zy_glyph_size</a>",
+ "The box that glyph takes, in units: as tall as <code>size</code> but for the d-pad, which is a quarter larger each way so that it reads as large as a round key. False with 0 and 0 for a button this handheld does not have.": "그 아이콘이 차지하는 상자(단위)예요. 높이는 <code>size</code>이지만, 방향 패드는 둥근 키만큼 커 보이도록 가로세로가 사분의 일 더 커요. 이 기기에 없는 버튼은 0과 0이며 false예요.",
+ "<span>In an example: hello-buttons/main.c, line 49</span>": "<span>예제: hello-buttons/main.c, 49번째 줄</span>",
+ "<a href=\"#zy_glyph_on_accent\">zy_glyph_on_accent</a>": "<a href=\"#zy_glyph_on_accent\">zy_glyph_on_accent</a>",
+ "A button's glyph for a place on the accent's fill: the row under the cursor, a focused answer, the list's \"A Open\" on its plate. The key is the accent itself inside a ring of the color that is read on it, with its letter in that color, as the system draws a key on its focus. Its box is <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph_size\"><code>zy_glyph_size</code></a>'s, and the fill under it is the app's to draw. The d-pad has no such drawing and is drawn as <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph\"><code>zy_glyph</code></a> draws it. Returns its box's width, 0 for a button this handheld does not have.": "강조색 채움 위에 놓는 버튼 아이콘이에요. 커서가 있는 행, 포커스가 있는 답, 목록 판 위의 \"A 열기\" 같은 곳이에요. 키는 강조색 자체이며 그 위에서 읽히는 색의 고리 안에 있고, 글자도 같은 색이에요. 시스템이 포커스 위에 키를 그리는 방식과 같아요. 상자는 <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph_size\"><code>zy_glyph_size</code></a> 함수와 같고, 아래의 채움은 앱이 그려요. 방향 패드는 이런 그림이 없어 <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph\"><code>zy_glyph</code></a> 함수처럼 그려요. 상자의 너비를 반환하며, 이 기기에 없는 버튼은 0이에요."
 }

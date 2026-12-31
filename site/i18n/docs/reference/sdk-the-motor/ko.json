@@ -1,3 +1,14 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "For an app whose manifest asks for rumble and whose player said yes.": "매니페스트가 진동을 요청하고 플레이어가 허용한 앱을 위한 것이에요.",
+ "For an app whose manifest asks for <code>rumble</code> and whose player said yes.": "매니페스트가 <code>rumble</code> 권한을 요청하고 플레이어가 허용한 앱을 위한 것이에요.",
+ "Header": "헤더",
+ "1 function, 0 types": "함수 1개, 타입 0개",
+ "Function": "함수",
+ "Run the motor at <code>strength</code>, 0 to 1, for <code>ms</code> milliseconds (5 s at the most)": "모터를 세기 <code>strength</code>(0에서 1)로 <code>ms</code>밀리초 동안 돌려요(최대 5 s)",
+ "<a href=\"#zy_rumble\">zy_rumble</a>": "<a href=\"#zy_rumble\">zy_rumble</a>",
+ "Level 1": "레벨 1",
+ "Run the motor at <code>strength</code>, 0 to 1, for <code>ms</code> milliseconds (5 s at the most); a new call takes the place of the one running, and 0 of either stops it. The player's own level (MENU &gt; Sound &gt; Rumble) is over the app's. False, with nothing done, where the app is not allowed (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a> \"rumble\") or the handheld has no motor (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a> <code>ZY_HAS_RUMBLE</code>). It stops by itself at the end of its time, when the app is paused and when it closes.": "모터를 세기 <code>strength</code>(0에서 1)로 <code>ms</code>밀리초 동안 돌려요(최대 5 s). 새 호출은 돌고 있는 것을 대신하며, 둘 중 하나라도 0이면 멈춰요. 플레이어 자신의 세기(MENU &gt; 소리 &gt; 진동)가 앱보다 위예요. 앱에 허용되지 않았거나(<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a> \"rumble\") 게임기에 모터가 없으면(<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a> <code>ZY_HAS_RUMBLE</code>) 아무것도 하지 않고 false예요. 시간이 끝날 때, 앱이 일시 정지될 때, 닫힐 때 스스로 멈춰요.",
+ "On a handheld the system runs the motor for the app, and true says the system has the wish. What it makes of it is the system's: the player's level, with Rumble Off nothing; 20 wishes a second at the most, the last of them the one that counts, so call it when the shake changes and not every frame; and 10 s in a row at the most, then half of the time. False there when the system has not come to the wishes before this one. On a computer, where a pad's motor is run directly, true is the motor running, and false also the player's level at Off.": "게임기에서는 시스템이 앱 대신 모터를 돌리며, true는 시스템이 요청을 받았다는 뜻이에요. 어떻게 할지는 시스템이 정해요. 플레이어의 세기를 따르며 “진동”이 “꺼짐”이면 아무것도 없어요. 요청은 많아야 1초에 20번이고 마지막 것이 유효하므로, 흔들림이 바뀔 때 호출하고 프레임마다 호출하지 마세요. 연속으로는 최대 10 s이며 이후에는 시간의 절반이에요. 시스템이 이전 요청까지 처리하지 못했으면 거기서는 false예요. 패드의 모터를 직접 돌리는 컴퓨터에서는 true가 모터가 돈다는 뜻이고, 플레이어의 세기가 “꺼짐”이어도 false예요.",
+ "<span>In an example: hello-buttons/main.c, line 216</span>": "<span>예제: hello-buttons/main.c, 216번째 줄</span>"
 }

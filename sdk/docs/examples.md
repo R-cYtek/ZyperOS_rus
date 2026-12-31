@@ -1,6 +1,6 @@
-# The four examples
+# The five examples
 
-The SDK has four small apps. Each is one `main.c` that you can read in one sitting, and a whole folder that you can copy. Start from the one that is nearest to your app.
+Each example has a `main.c` file, a manifest and its own folder. Copy the example that does the part you want to learn.
 
 ## Copy one and run it
 
@@ -42,8 +42,18 @@ Read it for: a save that you can still read after your app's next version.
 
 An app that asks for the internet, with its reason. It asks `zy_allowed` before it opens a socket, fetches one small text on a thread of its own while every frame is drawn, and says each state in words: not allowed, no network, nothing at the address, a slow answer.
 
-Read it for: work that takes time, with no frame that waits for it. It uses plain HTTP: its README says what HTTPS needs, and that the SDK does not promise it yet.
+The example uses plain HTTP. See [Use the internet](internet.md) for HTTPS and network permissions.
 
-## They are checked
+## Video
 
-`make check-sdk` builds each example, drives it by a button script with no window, and compares its saves and its pictures with what the script did. So an example cannot stop working without a check that fails.
+![The video example shows a short clip](../examples/video/shots/1.png "sdk/examples/video")
+
+The app checks the video size and frame rate with `zy_video_can`. It plays a short H.264 clip in a loop.
+
+Press **A** to pause or resume the clip. Open **X > Details > Start Over** to restart it.
+
+Install the [FFmpeg development files](video.md) before you run this example on your computer.
+
+## How to check the examples
+
+`make check-sdk` checks the example files and the SDK. `make check-zyvideo` also tests playback and the case where the handheld cannot play the clip.

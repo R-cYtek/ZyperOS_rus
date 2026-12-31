@@ -1,3 +1,24 @@
 {
- "What it does": "Что делает"
+ "What it does": "Что делает",
+ "For an app whose manifest asks for them (asks lights) and that the player allowed them (zy_allowed(app, \"lights\")), on a handheld that has LEDs...": "Для приложения, чей манифест просит их (asks lights) и которому игрок их разрешил (zy_allowed(app, «lights»)), на консоли со светодиодами...",
+ "For an app whose manifest asks for them (<code>asks lights</code>) and that the player allowed them (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), on a handheld that has LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). An app drives no LED: it says what happened, and the system shows it as it shows its own signs, by what the player set in LED Lights. So the color, the brightness and the length are the system's and the same in every app; a sign the player turned off does not show; a battery warning always comes first; and the system shows one sign of an app a second at the most.": "Для приложения, чей манифест просит их (<code>asks lights</code>) и которому игрок их разрешил (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, «lights»)), на консоли со светодиодами (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). Приложение не управляет светодиодом: оно говорит, что случилось, а система показывает это так же, как свои сигналы, согласно тому, что игрок задал в «Светодиоды». Поэтому цвет, яркость и длительность принадлежат системе и одинаковы во всех приложениях; сигнал, выключенный игроком, не показывается; предупреждение о батарее всегда идёт первым; и система показывает не более одного сигнала приложения в секунду.",
+ "Header": "Header",
+ "2 functions, 1 type": "2 функции, 1 тип",
+ "zy_light_sign": "zy_light_sign",
+ "zy_light_has": "zy_light_has",
+ "zy_light": "zy_light",
+ "Function": "Функция",
+ "Whether this handheld's LEDs have the sign <code>what</code>": "Есть ли у светодиодов этой консоли сигнал <code>what</code>",
+ "Give the sign <code>what</code>.": "Подать сигнал <code>what</code>.",
+ "<a href=\"#zy_light_sign\">zy_light_sign</a>": "<a href=\"#zy_light_sign\">zy_light_sign</a>",
+ "Type": "Шрифт",
+ "Name": "Имя",
+ "Meaning": "Значение",
+ "a thing the player waited for is done: a download, a save, a level": "то, чего игрок ждал, готово: загрузка, сохранение, уровень",
+ "a thing to cheer: a record, a prize, a win": "повод порадоваться: рекорд, приз, победа",
+ "<a href=\"#zy_light_has\">zy_light_has</a>": "<a href=\"#zy_light_has\">zy_light_has</a>",
+ "Level 1": "Уровень 1",
+ "Whether this handheld's LEDs have the sign <code>what</code>: not every handheld with LEDs has every one, and a later API level may add signs. Ask this and never go by the handheld's name.": "Есть ли у светодиодов этой консоли сигнал <code>what</code>: не у каждой консоли со светодиодами есть все, а более поздний уровень API может добавить сигналы. Спрашивайте это и никогда не судите по названию консоли.",
+ "<a href=\"#zy_light\">zy_light</a>": "<a href=\"#zy_light\">zy_light</a>",
+ "Give the sign <code>what</code>. True where the wish went to the system; whether and when it shows is the system's. False, with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> saying why, where the handheld has no such sign, the app is not allowed the LEDs, or no LEDs are run here (a computer).": "Подать сигнал <code>what</code>. True, когда пожелание ушло в систему; покажется ли оно и когда — решает система. False, а <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> объясняет причину, когда на консоли нет такого сигнала, приложению не разрешены светодиоды или здесь никакие светодиоды не работают (компьютер)."
 }

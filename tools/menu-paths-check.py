@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Every "MENU > ..." the docs and the handheld's own texts name is there.
+"""Every "MENU > ..." the docs, the app guide and the handheld's own texts name is there.
 
-    make check-menu-paths            docs/ and res/strings
+    make check-menu-paths            docs/, sdk/docs/ and res/strings
     tools/menu-paths-check.py --released
                                      the texts of the released version too
 
@@ -135,7 +135,7 @@ RELEASED = ["site/*.html", "README.md", "SECURITY.md", "SUPPORT.md", "portal/src
 
 
 def files(released):
-    where = ["docs/*.md"] + (RELEASED if released else [])
+    where = ["docs/*.md", "sdk/docs/*.md"] + (RELEASED if released else [])
     out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--"] + where, capture_output=True, text=True, check=True).stdout
     for f in out.splitlines():
         if not re.match(r"docs/releases/|docs/feature-matrix\.md|site/blog/zyperos-\d", f):

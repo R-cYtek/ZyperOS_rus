@@ -1,6 +1,6 @@
 # Test without a handheld
 
-You can try everything about an app on your computer, but the feel of the buttons. `zyper run` gives the app the screen and the buttons of any handheld, a script presses the buttons with no hand on the app, and the library writes the frames as pictures. This page says how to run an app as each handheld, as each player set it, with no window, and with a card that is a folder.
+Run your app on your computer with the screen and buttons of a handheld. Test layouts, try different themes and save pictures of each step. Check performance and controls on real hardware.
 
 ## Every shape of handheld
 

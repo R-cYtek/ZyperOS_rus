@@ -1,3 +1,24 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "For an app whose manifest asks for them (asks lights) and that the player allowed them (zy_allowed(app, \"lights\")), on a handheld that has LEDs...": "매니페스트가 조명을 요청하고(asks lights) 플레이어가 허용한(zy_allowed(app, \"lights\")) 앱을 위한 것이며, LED가 있는 기기에서...",
+ "For an app whose manifest asks for them (<code>asks lights</code>) and that the player allowed them (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), on a handheld that has LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). An app drives no LED: it says what happened, and the system shows it as it shows its own signs, by what the player set in LED Lights. So the color, the brightness and the length are the system's and the same in every app; a sign the player turned off does not show; a battery warning always comes first; and the system shows one sign of an app a second at the most.": "매니페스트가 조명을 요청하고(<code>asks lights</code>) 플레이어가 허용한(<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")) 앱을 위한 것이며, LED가 있는 기기(<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>))에서 써요. 앱은 LED를 직접 다루지 않아요. 무슨 일이 있었는지 말하면, 시스템이 플레이어의 “LED 조명” 설정에 따라 자체 신호처럼 보여 줘요. 그래서 색, 밝기, 길이는 시스템의 것이며 모든 앱에서 같아요. 플레이어가 끈 신호는 나오지 않고, 배터리 경고가 항상 먼저이며, 시스템은 한 앱의 신호를 많아야 1초에 하나 보여 줘요.",
+ "Header": "헤더",
+ "2 functions, 1 type": "함수 2개, 타입 1개",
+ "zy_light_sign": "zy_light_sign",
+ "zy_light_has": "zy_light_has",
+ "zy_light": "zy_light",
+ "Function": "함수",
+ "Whether this handheld's LEDs have the sign <code>what</code>": "이 기기의 LED에 신호 <code>what</code>이 있는지 여부",
+ "Give the sign <code>what</code>.": "신호 <code>what</code>을 보내요.",
+ "<a href=\"#zy_light_sign\">zy_light_sign</a>": "<a href=\"#zy_light_sign\">zy_light_sign</a>",
+ "Type": "글꼴",
+ "Name": "이름",
+ "Meaning": "의미",
+ "a thing the player waited for is done: a download, a save, a level": "플레이어가 기다리던 일이 끝남: 다운로드, 저장, 레벨",
+ "a thing to cheer: a record, a prize, a win": "축하할 일: 기록, 상품, 승리",
+ "<a href=\"#zy_light_has\">zy_light_has</a>": "<a href=\"#zy_light_has\">zy_light_has</a>",
+ "Level 1": "레벨 1",
+ "Whether this handheld's LEDs have the sign <code>what</code>: not every handheld with LEDs has every one, and a later API level may add signs. Ask this and never go by the handheld's name.": "이 기기의 LED에 신호 <code>what</code>이 있는지 여부예요. LED가 있는 모든 기기에 모든 신호가 있는 것은 아니며, 이후 API 레벨에서 신호가 늘 수 있어요. 게임기 이름으로 판단하지 말고 이것을 물으세요.",
+ "<a href=\"#zy_light\">zy_light</a>": "<a href=\"#zy_light\">zy_light</a>",
+ "Give the sign <code>what</code>. True where the wish went to the system; whether and when it shows is the system's. False, with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> saying why, where the handheld has no such sign, the app is not allowed the LEDs, or no LEDs are run here (a computer).": "신호 <code>what</code>을 보내요. 요청이 시스템에 전달되면 true이며, 보이는지와 언제인지는 시스템이 정해요. 게임기에 그 신호가 없거나, 앱에 LED가 허용되지 않았거나, 여기서 LED를 돌리지 않으면(컴퓨터) false이며 <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> 함수가 이유를 알려 줘요."
 }

@@ -1,37 +1,27 @@
 # On a handheld
 
-`zyper push` puts an app on your own handheld over the USB cable, to try
-it where it will run. It needs a handheld that starts apps, with ZyperOS
-1.1.3 or later; `zyper push` tells an older system apart before it copies
-anything, and says so.
+`zyper push` builds a pack and copies it over a USB data cable. It checks for the pack reader on the handheld. The launcher checks whether the image permits your pack when you start it.
 
-[What an app is](what-an-app-is.md#an-app-never-asks-which-handheld-it-is-on)
-says which handhelds start apps.
-
-The catalog builds your app's pack for the handhelds. On your computer you
-build and try the app with `zyper run`, which works on every PC and Mac.
-So no app needs this page to get into the store. It is for a maker whose
-computer can build for a handheld.
+Check [app support for your image](what-an-app-is.md#an-app-never-asks-which-handheld-it-is-on) before you connect the cable. You can also [test on your computer](test.md) with `zyper run`.
 
 ## The compiler, one time
 
-`zyper push` builds the app for the handheld, and that takes the
-handhelds' own C compiler and their SDL2. A release of ZyperOS carries both
-as one file, from 1.1.3 on: `zyperos-sdk-toolchain-<version>-linux-<cpu>.tar.xz`,
-beside the images, with its sum in the release's `SHA256SUMS`. It has
-`mksquashfs` and `unsquashfs` too, which pack the app.
+The handheld build needs a compiler for aarch64 Linux and the handheld's SDL2 and SDL2_ttf libraries. Packaging also needs squashfs-tools 4.4 or later.
 
-The file runs on Linux, on the CPU in its name. Unpack it where it is to
-stay, and say where it is:
+The [release](https://github.com/tarikbc/ZyperOS/releases) with your SDK's version includes a toolchain for **64-bit ARM Linux** build computers. The archive does not run directly on macOS or x86 Linux. See [other build options](commands.md#build) for those systems.
+
+Download the archive and `SHA256SUMS` into the same folder. Run these commands there. Stop if the checksum check fails.
 
 ```sh
-tar -xJf zyperos-sdk-toolchain-1.1.3-linux-aarch64.tar.xz
-T=$PWD/zyperos-sdk-toolchain-1.1.3-linux-aarch64
-$T/relocate-sdk.sh
-export ZYPER_CC=$T/bin/aarch64-buildroot-linux-gnu-gcc
-export ZYPER_SYSROOT=$T/aarch64-buildroot-linux-gnu/sysroot
-export ZYPER_MKSQUASHFS=$T/bin/mksquashfs
-export ZYPER_UNSQUASHFS=$T/bin/unsquashfs
+archive=zyperos-sdk-toolchain-1.1.3-rc.2-linux-aarch64.tar.xz
+grep -F "  $archive" SHA256SUMS | sha256sum -c - &&
+tar -xJf "$archive"
+T=$PWD/zyperos-sdk-toolchain-1.1.3-rc.2-linux-aarch64
+"$T/relocate-sdk.sh"
+export ZYPER_CC="$T/bin/aarch64-buildroot-linux-gnu-gcc"
+export ZYPER_SYSROOT="$T/aarch64-buildroot-linux-gnu/sysroot"
+export ZYPER_MKSQUASHFS="$T/bin/mksquashfs"
+export ZYPER_UNSQUASHFS="$T/bin/unsquashfs"
 ```
 
 `relocate-sdk.sh` runs one time: it writes the folder's place into the
@@ -51,17 +41,9 @@ zyper push              # onto the handheld on the cable
 `zyper pack` builds first and `zyper push` packs first, so the last one
 alone does all of it.
 
-**On a Mac, and on a Linux computer with an Intel or AMD CPU, that file
-does not run.** A release has one file, for the CPU of the computer that
-built the release: aarch64 today. There is no compiler file for a PC with
-an Intel or AMD CPU, and no ready container for a Mac.
-[The commands](commands.md#build) has
-the two other ways: a toolchain of your own, or ZyperOS built from its
-source.
-
 ## 1. Developer Mode
 
-On the handheld, open **MENU > About > About ZyperOS** and hold **L2** and **R2**
+On the handheld, open **MENU > System > About ZyperOS** and hold **L2** and **R2**
 together for five seconds on its first page. Developer Mode is now on, and
 **MENU > System > Developer Mode**, the tab's last row, opens its page. The
 same hold turns it off again. While it is on and the handheld is on a
@@ -140,14 +122,12 @@ What is on the card then, beside the app's own `data/`:
 | `Apps/<id>/allowed` | What the app may use of what it asks for, one word a line: `rumble`, `lights`, `internet`, `card`, `folder` (`folder` for the card folder its manifest names). An app that asks for nothing has an empty file. The handheld gives the app only what is both in its manifest and here. |
 | `Apps/<id>/from-card` | An empty file. That it is there says the pack came over the cable and not from the store; nothing is read out of it. The shelf says **From the card** under such an app's name, and its page says **Not checked by ZyperOS**. |
 
-Then it says where to open it: the Apps shelf. Its page says Not checked
-by ZyperOS, since no catalog built it. It runs in the same box as an app
-from the store.
+On an image that permits the pack, open **Apps**. Its page says **Not checked by ZyperOS**. The same app permissions apply to packs from the store and packs from the card.
 
 A second push of the same app replaces the pack and keeps
 `Apps/<id>/data/`, its saves.
 
-`zyper push --simulator` puts the app into the ZyperOS Simulator that runs on your computer, in place of a handheld: no cable and no Developer Mode. After the copy, the app starts in its box.
+With a compatible ZyperOS Simulator image, `zyper push --simulator` lets you test the pack without a cable.
 
 ## When it does not work
 

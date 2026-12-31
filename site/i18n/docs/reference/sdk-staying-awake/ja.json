@@ -1,3 +1,12 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "In this part: zy_keep_awake.": "この章の内容：zy_keep_awake。",
+ "In this part: <code>zy_keep_awake</code>.": "この章の内容：<code>zy_keep_awake</code>。",
+ "Header": "ヘッダー",
+ "1 function, 0 types": "1 個の関数、0 個の型",
+ "Function": "関数",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile": "ボタンを押さずにプレイヤーが見ていること（タイマー、スライドショー、長いコピー）をアプリが行っていると伝え、その間は携帯ゲーム機が自動で電源を切らないようにします",
+ "<a href=\"#zy_keep_awake\">zy_keep_awake</a>": "<a href=\"#zy_keep_awake\">zy_keep_awake</a>",
+ "Level 1": "レベル 1",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile; false ends it. Over an app, MENU &gt; Auto Off counts the time with no button pressed, as it does on the system's own screens, and then tells the app to leave (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>) and turns the handheld off. While this is on and the app goes on showing frames (<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>), that time does not count; it starts whole once the app says false, stops showing frames, or is paused. POWER and a battery run flat are never held. Say true only for as long as the thing lasts.": "ボタンを押さずにプレイヤーが見ていること（タイマー、スライドショー、長いコピー）をアプリが行っていると伝え、その間は携帯ゲーム機が自動で電源を切らないようにします。false で終了します。アプリの上では、MENU &gt; 自動電源オフが、システム自身の画面と同じようにボタンを押していない時間を数え、アプリに終了を伝えて（<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>）携帯ゲーム機の電源を切ります。これがオンで、アプリがフレームを表示し続けている間（<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>）は、その時間は数えません。アプリが false を伝えるか、フレームの表示をやめるか、一時停止すると、最初から数え直します。POWER ボタンと電池切れは抑えられません。そのことが続く間だけ true にしてください。"
 }

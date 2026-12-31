@@ -22,7 +22,7 @@
  "The clone is about 1 GB. The first run builds the launcher, Diatom and one NES core, which takes about a minute on a recent Mac. It also makes a sample card: the names of a few games on each system, and one small game that runs. Then a window opens: a GKD Pixel 2, drawn to its measures, with ZyperOS on its screen.": "克隆下来约 1 GB。首次运行会构建启动器、Diatom 和一个 NES 核心，在较新的 Mac 上约需一分钟。它还会生成一张示例存储卡：每个系统有几个游戏名称，外加一个能运行的小游戏。随后会打开一个窗口：一台按实际尺寸绘制的 GKD Pixel 2，屏幕上显示着 ZyperOS。",
  "This is desk mode. It is the same code that runs on a handheld, built for your computer.": "这就是桌面模式。它与掌机上运行的是同一套代码，只是为你的电脑构建。",
  "Your keyboard is the handheld's buttons. The keys go by their place on a US keyboard.": "你的键盘就是掌机的按键。各按键按美式键盘上的位置对应。",
- "Key": "键盘按键",
+ "Key": "键",
  "Button": "掌机按键",
  "The arrow keys": "方向键",
  "The d-pad": "十字键",

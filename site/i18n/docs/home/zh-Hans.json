@@ -31,5 +31,14 @@
  "Held by a check": "由检查把关",
  "A page that names a file, a command or another page which does not exist fails <code class=\"nb\">make check-docs</code>. So does a reference table that is behind the code.": "页面如果提到不存在的文件、命令或其他页面，<code class=\"nb\">make check-docs</code> 就会失败。参考表格落后于代码时也一样。",
  "For people and for programs": "供人阅读，也供程序读取",
- "Every page is also plain text, at the same address with <code>.md</code> at its end.": "每个页面也有纯文本版本，在原地址末尾加上 <code>.md</code> 即可。"
+ "Every page is also plain text, at the same address with <code>.md</code> at its end.": "每个页面也有纯文本版本，在原地址末尾加上 <code>.md</code> 即可。",
+ "Build an app on your computer, change ZyperOS or add a handheld. Start with a small app and try it on three screen shapes.": "在电脑上制作应用、修改 ZyperOS 或添加新掌机。从一个小应用开始，在三种屏幕比例上试一试。",
+ "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Make your first app</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/apps/first-app/\">制作你的第一个应用</a> <a class=\"btn alt\" href=\"/docs/system/start/\">了解它如何运作</a>",
+ "<b>Make an app or a game</b><span>Use the C SDK to draw a screen, read the buttons and save your progress.</span>": "<b>制作应用或游戏</b><span>用 C SDK 绘制画面、读取按键并保存你的进度。</span>",
+ "Starts with<em>Your first app</em>": "从<em>你的第一个应用</em>开始",
+ "Find functions, types and examples from <code>zyper.h</code>.": "从 <code>zyper.h</code> 中查找函数、类型和示例。",
+ "Made from the header": "由头文件生成",
+ "The zyper command": "zyper 命令",
+ "new, build, run, check, pack and push, each whole.": "new、build、run、check、pack 和 push，均完整列出。",
+ "The SDK's own file": "SDK 自带的文件"
 }
