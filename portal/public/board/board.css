@@ -1521,7 +1521,9 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .opt > span { min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .opt b { font-weight: 600; }
 .opt small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.45; color: var(--text-soft); }
-.opt.sug .tg { display: inline-block; margin-left: 6px; background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
+/* The gap is the title's: a label that wraps starts where the title does */
+.opt.sug b { margin-right: 6px; }
+.opt.sug .tg { display: inline-block; background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
 .fold { max-width: 92ch; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--edge); }
 .fold > summary { padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--text-soft); cursor: pointer; border-radius: 12px; }
 .fold > summary:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
