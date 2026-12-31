@@ -106,8 +106,8 @@ static bool play_songs(app *a, const ms_lib *m, const int *songs, int n, int sta
 			mp4_play(paths, n, mp4_shuffle_start(n), 0, false, 1.0, artist, album);
 		} else if (!same || !mp4c_same_songs(paths, n)) {
 			mp4_play(paths, n, start, same ? mp4c_at_live() : 0, false, 1.0, artist, album);
-		} else if (!mp4c_playing()) {
-			mp4c_toggle();
+		} else {
+			mp4c_go_on();
 		}
 		free(paths);
 	}
@@ -301,7 +301,8 @@ void music_sleep_step(void)
 	if (mp4c_lost()) return;
 	if (!slp_due(&g_sleep, plat_now_ms(), mn->state == MU_PLAYING, mp4c_at_live(), mn->len)) return;
 	fprintf(stderr, "mp4: sleep timer, paused\n");
-	mp4c_toggle();
+	/* Held as it opens, it is what the timer wants already */
+	if (mp4c_to_play()) mp4c_toggle();
 }
 
 void music_sleep_turn(int d)

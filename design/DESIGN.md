@@ -17083,11 +17083,14 @@ the newest first; a show leaves it with its last episode.
 **From the press on it is the video's page**: its title, its keys and an
 empty picture, black, before the file is open, which takes half a second and
 more on a slow CPU. No song's page comes first, and by L1 and R1, or as the
-next one starts by itself, no last picture of the video before. A video whose
-picture is not here after **hold-load** has Album's ring in the middle of its
-place (`ds_wait_ring`) until it is; one that opens sooner shows none. A holds
-it as it opens, and Up, Down and X have their panels. A file with sound alone
-has a song's page, once it is open. (`check-video-opens`)
+next one starts by itself, no last picture of the video before. The same video
+once more (Repeat One) goes on over its own last picture, with no black between
+two rounds. A video whose picture is not here after **hold-load** has Album's
+ring in the middle of its place (`ds_wait_ring`) until it is; one that opens
+sooner shows none. A holds it as it opens, and lets it go again; Up, Down and X
+have their panels. A file with sound alone has a song's page, once it is open.
+From a place that its pictures end before, a file shows its last one while the
+sound goes on. (`check-video-opens`, `check-vidstart`)
 
 **One that does not play** stops there, on the player as in the queue: the
 player leaves with the toast (11.7) "Cannot play Harbor Watch", and nothing after it

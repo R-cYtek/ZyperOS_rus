@@ -143,6 +143,7 @@ typedef struct {
 	AVCodecContext  *cc;
 	AVPacket        *pkt;
 	AVFrame         *fr;
+	AVFrame         *way;         /* the newest one from before skip_before */
 	struct SwsContext *sws;
 	int              si;
 	int              ssi;         /* the text track read with it, -1 none */
@@ -193,6 +194,7 @@ static void vdec_close(vdec *d)
 	if (!d) return;
 	sws_freeContext(d->sws);
 	av_frame_free(&d->fr);
+	av_frame_free(&d->way);
 	av_packet_free(&d->pkt);
 	avcodec_free_context(&d->cc);
 	far_close(&d->fmt);
@@ -323,7 +325,8 @@ static vdec *vdec_open(const char *path, unsigned req, unsigned sub_req)
 	}
 	d->pkt = av_packet_alloc();
 	d->fr = av_frame_alloc();
-	if (!d->pkt || !d->fr) goto fail;
+	d->way = av_frame_alloc();
+	if (!d->pkt || !d->fr || !d->way) goto fail;
 	d->tb = av_q2d(st->time_base);
 	d->fdur = st->avg_frame_rate.num > 0 ? 1.0 / av_q2d(st->avg_frame_rate) : 1.0 / 25;
 	d->stream_turn = turn_stream(st->codecpar, &d->turn);
@@ -407,6 +410,7 @@ static void vdec_seek(vdec *d, double at)
 	if (words_before(d, at + d->origin)) av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
 	avcodec_flush_buffers(d->cc);
 	if (!d->stream_turn && at == 0) d->turn = 0;
+	av_frame_unref(d->way);
 	d->flushed = d->eof = false;
 	d->skip_before = at;
 	d->pos = at;
@@ -446,9 +450,11 @@ static int vdec_next(vdec *d, double *pts, double by)
 					*pts = t;
 					return VDEC_WAY;
 				}
-				av_frame_unref(d->fr);
+				av_frame_unref(d->way);
+				av_frame_move_ref(d->way, d->fr);
 				continue;
 			}
+			av_frame_unref(d->way);
 			d->skip_before = -1;
 			*pts = t;
 			return 1;
@@ -702,7 +708,24 @@ static void *vthread(void *arg)
 			continue;
 		}
 		if (!d || !V.show || (d->eof && !have)) {
-			pthread_cond_wait(&V.cv, &V.mu);
+			/* A PLAY from a place its pictures end before: the last one
+			 * stands there, once the sound goes on from that place. Past
+			 * the end of both, the player starts at zero again instead. */
+			const bool last = d && V.show && opening && d->way->buf[0];
+
+			if (last && V.playing && V.heard > V.at) {
+				pthread_mutex_unlock(&V.mu);
+				av_frame_move_ref(d->fr, d->way);
+				publish(d, d->pos);
+				av_frame_unref(d->fr);
+				pthread_mutex_lock(&V.mu);
+				preroll = opening = false;
+				shown_at = mono();
+			} else if (last && V.playing) {
+				wait_for(0.05);         /* the clock wakes nobody (vid_clock) */
+			} else {
+				pthread_cond_wait(&V.cv, &V.mu);
+			}
 			continue;
 		}
 		if (V.resync) {

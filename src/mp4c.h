@@ -215,6 +215,10 @@ bool mp4c_named(void);
 /* The current PLAY, even when the same track starts again. Zero while
  * waiting for the daemon to name the track, or after playback stops. */
 unsigned mp4c_play_id(void);
+/* The PLAY before this one when both are of the same video, one round after
+ * the other (Repeat One, or Repeat All with one video), 0 when not: its last
+ * picture stays on the screen until this round's first */
+unsigned mp4c_round_of(void);
 /* The connection to the player was lost with a track on, and the next one
  * has not said yet what it plays: the state is not known, where "stopped"
  * would be read as nothing playing */
@@ -238,6 +242,9 @@ void mp4c_drop_over(void);
 bool mp4c_take_failed(void);
 
 void mp4c_toggle(void);       /* pause or resume */
+/* Resumes what is held, and leaves what plays, or opens to play, as it is:
+ * for what says "play", where the toggle is for one key that does both */
+void mp4c_go_on(void);
 /* The next and previous track - or, in a book whose file has chapters, the
  * next chapter and the start of this one (or the one before, within three
  * seconds of its start), falling back to the files at either end. */

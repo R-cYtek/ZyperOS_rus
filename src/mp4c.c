@@ -89,6 +89,8 @@ static bool    g_told;              /* a META since the file was asked for */
 /* The files of the last PLAY and of the one before it */
 static char    g_played[LIB_PATH], g_before[LIB_PATH];
 static unsigned g_play_id;         /* the PLAY whose answers still apply */
+static bool     g_again;           /* the next PLAY is another round of the same video */
+static unsigned g_round;           /* see mp4c_round_of */
 /* The path the player was given for the track that plays, when the queue's
  * has changed since (the file was moved on the card, mp4c_tracks_moved): the
  * player names the track by this one. "" when they are the same. */
@@ -350,9 +352,13 @@ static void play_current(void)
 	int t = muq_current(&g_order), sound = -1, subs = -1;
 	char tracks[48] = "";
 	const char *q;
+	const unsigned last = g_play_id;
+	const bool again = g_again;
 
+	g_again = false;
 	if (t < 0 || t >= g_qn) return;
 	q = g_q[t];
+	g_round = 0;
 	g_stop_at_end = g_over = g_failed = false;
 	/* Until the daemon names this file, a second it reports is the one of
 	 * the file before, sent as this PLAY was on its way */
@@ -383,6 +389,7 @@ static void play_current(void)
 	g_play_id = run_new();
 	sendf("PLAY\tpath=%s/%s\tat=%.1f\tspeed=%.2f%s%s\tplay=%u", g_root, q, g_start_at, g_speed,
 	      g_start_held ? "\tpaused=1" : "", tracks, g_play_id);
+	if (again && !strcmp(q, g_played)) g_round = last;
 	snprintf(g_before, sizeof g_before, "%s", g_played);
 	snprintf(g_played, sizeof g_played, "%s", q);
 	g_sound_now = sound;
@@ -405,6 +412,7 @@ static void play_on(int was)
 	const int t = muq_current(&g_order);
 	const bool other = g_videos && t >= 0 && t < g_qn && t != was;
 
+	g_again = g_videos && t == was;
 	g_start_at = other && g_place_fn ? g_place_fn(g_q[t]) : 0;
 	/* A show has one speed; a film its own */
 	if (other && g_order.each && g_speed_fn) g_speed = g_speed_fn(g_q[t]);
@@ -1257,10 +1265,16 @@ void mp4c_snap(const char *path, int vol, bool hold, unsigned request)
 
 void mp4c_toggle(void)
 {
-	/* A video that is still opening reads as playing (mp4c_to_play): held
-	 * as it opens, where a second PLAY would open it from the start again */
-	if (g_now.state == MU_PLAYING || (g_videos && g_unnamed && g_asked && !g_held_sent)) sendf("PAUSE");
-	else if (g_now.state == MU_PAUSED) {
+	/* A video that is still opening is what it will be (mp4c_to_play), not
+	 * what the one before it was: held as it opens, and let go again, where
+	 * a second PLAY would open it from the start */
+	const bool opens = g_videos && g_unnamed && g_asked;
+
+	if (opens ? !g_held_sent : g_now.state == MU_PLAYING) {
+		g_held_sent = opens;
+		sendf("PAUSE");
+	} else if (opens || g_now.state == MU_PAUSED) {
+		g_held_sent = false;
 		g_asked = true;
 		if (g_before_heard) g_before_heard();   /* see play_current */
 		sendf("RESUME");
@@ -1268,9 +1282,16 @@ void mp4c_toggle(void)
 	else if (g_qn > 0) play_current();
 }
 
+void mp4c_go_on(void)
+{
+	if (g_unnamed ? !mp4c_to_play() : g_now.state != MU_PLAYING) mp4c_toggle();
+}
+
 void mp4c_on_before_heard(void (*fn)(void)) { g_before_heard = fn; }
 
 bool mp4c_named(void) { return !g_unnamed; }
+
+unsigned mp4c_round_of(void) { return g_round; }
 
 unsigned mp4c_play_id(void)
 {
@@ -1412,7 +1433,7 @@ void mp4c_stop(void)
 	 * SELECT opening Now Playing) lets go on the next frame, and a STOP with
 	 * no daemon to hear it still stops. Nothing waits to be played either. */
 	g_pending = 0;
-	g_asked = g_start_held = g_held_sent = false;
+	g_asked = g_start_held = g_held_sent = g_unnamed = false;
 	if (g_now.state == MU_PLAYING || g_now.state == MU_PAUSED) g_now.state = MU_STOPPED;
 }
 

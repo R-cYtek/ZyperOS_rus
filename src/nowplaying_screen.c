@@ -1235,10 +1235,13 @@ static SDL_Rect np_video_box(const SDL_Rect *boxed, float grow, SDL_Rect *pic)
 }
 
 /* The picture of the video the queue is on: none while it opens, when the
- * frames still have the one before it */
+ * frames still have the one before it. The same video again goes on over the
+ * last picture of its round before. */
 static SDL_Texture *np_video_texture(SDL_Rect *src)
 {
-	return mp4c_named() ? mp4v_texture_of(src, mp4c_play_id()) : NULL;
+	SDL_Texture *tex = mp4c_named() ? mp4v_texture_of(src, mp4c_play_id()) : NULL;
+
+	return tex || !mp4c_round_of() ? tex : mp4v_texture_of(src, mp4c_round_of());
 }
 
 /* Since when the screen has waited for that picture, 0 while it does not */

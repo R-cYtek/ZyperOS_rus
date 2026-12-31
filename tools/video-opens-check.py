@@ -12,9 +12,11 @@ the press on none is drawn, whatever comes meanwhile:
   - the title and the keys stand at once over an empty picture, and past
     hold-load the ring turns in it until the picture is here;
   - Up, Down, X, and back from the lock, all before the file is open;
-  - A before it is open holds it, and is no second PLAY;
+  - A before it is open holds it, and is no second PLAY; once more lets it go;
+  - B and then A on it before it is open: it goes on, also after a pause;
   - R1 to the next and the next by itself: an empty picture again, not the
     last one of the video before;
+  - Repeat One: a round goes on over the last picture of the one before;
   - a file that does not open;
   - one with sound alone has the song's page, once it is open.
 
@@ -27,11 +29,13 @@ import importlib.util
 import mmap
 import os
 import shutil
+import sqlite3
 import struct
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 import scratch
@@ -106,7 +110,7 @@ class Daemon(quit_check.Daemon):
     """The stand-in, whose file is open when opens() says so"""
 
     def __init__(self, path, playing, frames):
-        self.frames, self.asked, self.held = frames, {}, False
+        self.frames, self.asked, self.held, self.open = frames, {}, False, ''
         super().__init__(path, playing)
         self.state = 'stopped'
 
@@ -117,9 +121,9 @@ class Daemon(quit_check.Daemon):
                 self.asked = dict(kv.split('=', 1) for kv in line.split('\t')[1:] if '=' in kv)
                 self.held = False
                 self.got.append(line)
-        elif verb == 'PAUSE' and self.asked:
+        elif verb in ('PAUSE', 'RESUME') and self.asked:
             with self.lock:
-                self.held = True
+                self.held = verb == 'PAUSE'
                 self.got.append(line)
         else:
             super().command(line)
@@ -127,6 +131,8 @@ class Daemon(quit_check.Daemon):
     def opens(self, video=f'{W}x{H}', why=None):
         """The file the last PLAY named is open, or does not open"""
         with self.lock:
+            if not self.asked:                 # nothing waits: said by the check that waited for it
+                return
             f, self.asked = self.asked, {}
             self.file, self.at = f['path'], float(f.get('at', 0))
             tail = f'\tpath={self.file}\tplay={f["play"]}'
@@ -139,8 +145,10 @@ class Daemon(quit_check.Daemon):
             self.play = int(f['play'])
             self.send(f'META\ttitle=\tartist=\talbum=\tlen={self.len:.1f}\tchapters=0\tvideo={video}\tsound=1')
             self.send(f'STATE\tstate={self.state}{tail}')
-            if video != '0x0':
+            # The same file again keeps its decoder, and its pictures' number
+            if video != '0x0' and self.open != self.file:
                 self.frames.opened()
+            self.open = self.file
 
     def shows(self, yuv):
         self.frames.picture(self.play, yuv)
@@ -276,9 +284,17 @@ def steps(r):
     ok = ok and r.waited(r.ring, 'back from the lock: the ring again')
     check(ok, 'and the lock comes and goes over it')
 
+    def held():
+        return [l for l in list(d.got) if l in ('PAUSE', 'RESUME')]
+
     r.key('a')
     ok = r.waited(lambda: 'PAUSE' in d.got, 'A: held')
     check(ok and len(d.plays()) == 1, f'A holds what is opening: PAUSE, and no second PLAY ({len(d.plays())})')
+    r.key('a')
+    ok = r.waited(lambda: len(held()) == 2, 'A: let go')
+    r.key('a')
+    ok = ok and r.waited(lambda: len(held()) == 3, 'A: held again')
+    check(ok and held() == ['PAUSE', 'RESUME', 'PAUSE'], f'and lets it go, and holds it ({held()})')
     got = r.song()
     check(not got, f"no pass of all this drew a song's page ({sorted(got)})")
 
@@ -309,6 +325,47 @@ def steps(r):
         got = r.song()
         check(ok and not got, f"{how}: the video's page from one to the next ({sorted(got)})")
 
+    # B, and A on it again before it is open
+    v.afresh()
+    r.key('a')
+    ok = r.waited(lambda: d.state == 'paused' and 'Play' in v.drawn_afresh(), 'A: the third paused')
+    r.key('b')
+    ok = ok and r.waited(lambda: v.at('MP4 / Videos / Night Ferry'), "B: the show's page") and v.to('up', 'The Rope Locker')
+    for press, want in (('nothing', []), ('A, held', ['PAUSE', 'RESUME'])):
+        n, plays = len(held()), len(d.plays())
+        v.afresh()
+        r.key('a')
+        ok = ok and r.waited(lambda: len(d.plays()) > plays and d.plays()[-1].endswith(TWO), 'A: the second') and r.waited(r.ring, 'the ring')
+        if want:
+            r.key('a')
+            ok = ok and r.waited(lambda: len(held()) > n, 'A: held')
+        r.key('b')
+        ok = ok and r.waited(lambda: v.at('MP4 / Videos / Night Ferry', 'The Rope Locker'), "B: the show's page")
+        r.key('a')
+        ok = ok and r.waited(r.ring, 'A on it again: the ring')
+        got = held()[n:]
+        check(ok and got == want and len(d.plays()) == plays + 1, f'{press}, then B and A before it is open: {got or "nothing"} sent')
+        d.opens()
+        ok = ok and r.waited(lambda: d.state == 'playing', 'it plays')
+        d.shows(red)
+        check(ok and r.waited(r.colored(RED), 'its picture'), 'and it opens playing')
+        if not want:
+            # The first again as another plays, so that the second is asked for anew
+            r.key('b')
+            ok = ok and r.waited(lambda: v.at('MP4 / Videos / Night Ferry'), "B: the show's page") and v.to('up', 'Low Tide')
+            r.key('a')
+            ok = ok and r.waited(lambda: d.plays()[-1].endswith(ONE), 'A: the first')
+            d.opens()
+            d.shows(blue)
+            ok = ok and r.waited(r.colored(BLUE), 'its picture')
+            r.key('b')
+            ok = ok and r.waited(lambda: v.at('MP4 / Videos / Night Ferry'), "B: the show's page") and v.to('down', 'The Rope Locker')
+    r.key('r1')
+    ok = r.waited(lambda: d.plays()[-1].endswith(THREE), 'R1: the third')
+    d.opens()
+    d.shows(blue)
+    ok = ok and r.waited(r.colored(BLUE), 'its picture')
+
     # One that does not open
     v.afresh()
     r.key('r1')
@@ -327,6 +384,31 @@ def steps(r):
     d.opens(video='0x0')
     ok = ok and r.waited(lambda: r.song(), "a song's page")
     check(ok and not got, f"sound alone: a song's page, once it is open ({sorted(got)})")
+
+
+def rounds(r):
+    """Repeat One: the last picture of a round stands until the next one's
+    first, open or not, and the ring does not come over it"""
+    d = r.daemon
+    if not r.to_show():
+        return
+    r.key('a')
+    ok = r.waited(lambda: len(d.plays()) == 1, 'A: PLAY sent')
+    for n, yuv, rgb in ((2, plain(41, 240, 110), BLUE), (3, plain(81, 90, 240), RED)):
+        d.opens()
+        d.shows(yuv)
+        ok = ok and r.waited(r.colored(rgb), "the round's picture")
+        d.end()
+        ok = ok and r.waited(lambda: len(d.plays()) == n and d.plays()[-1].endswith(ONE), 'its end: the same once more')
+        stands = True
+        until = time.monotonic() + 1          # twice hold-load
+        while ok and stands and time.monotonic() < until:
+            stands = r.colored(rgb)()
+        check(ok and stands, f'round {n}: the last picture stands as it opens')
+    d.opens()
+    for _ in range(3):
+        walk.ask(r.dsock, 'state')
+    check(ok and r.colored(RED)(), 'and once it is open, until its own first')
 
 
 def pictures(r, into):
@@ -374,11 +456,19 @@ def main():
             (card / f).write_bytes(b'stand-in')
         subprocess.run([str(o.binary), '--set', 'tour.done=1'], env=desk.card_env(card, None), check=True,
                        stdout=subprocess.DEVNULL)
-        run = Run(desk, tmp, card, o.binary, o.device)
         if o.pictures:
+            run = Run(desk, tmp, card, o.binary, o.device)
             pictures(run, o.pictures)
         else:
+            again = tmp / 'again'
+            shutil.copytree(card, again / 'card')
+            with closing(sqlite3.connect(again / 'card/userdata/zyperos.db')) as db, db:
+                db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('video.mode','repeat one')")
+            run = Run(desk, tmp, card, o.binary, o.device)
             steps(run)
+            run.end()
+            run = Run(desk, again, again / 'card', o.binary, o.device)
+            rounds(run)
     except (OSError, subprocess.TimeoutExpired, ValueError) as e:
         check(False, f'the launcher answered its socket ({e})')
     finally:

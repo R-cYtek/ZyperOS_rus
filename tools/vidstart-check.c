@@ -8,7 +8,7 @@
  * is given to the output, a picture of that file is there. What has no
  * picture to wait for is not held up.
  *
- *     vidstart-check FILM SONG BROKEN SILENT OFFSET ZERO CAPTIONS EDIT UNKNOWN
+ *     vidstart-check FILM SONG BROKEN SILENT OFFSET ZERO CAPTIONS EDIT UNKNOWN SHORT
  *     (mk/checks/check-vidstart.mk makes them) */
 #include "../src/mp4frame.h"
 #undef MPF_PATH
@@ -79,6 +79,17 @@ static int slow_receive(AVCodecContext *c, AVFrame *f)
 	if (r == 0 && !atomic_load(&restart_probe)) usleep(26000);
 	return r;
 }
+/* The places of the pictures shown since a PLAY, in order (start_tracks) */
+static atomic_int shown_n, shown_ms[32];
+static void observe_publish(mpf_head *h, int slot, unsigned play)
+{
+	const int i = atomic_load(&shown_n);
+
+	if (i < 32) atomic_store(&shown_ms[i], (int)lround(h->slot[slot].pts * 1000.0));
+	mpf_publish_play(h, slot, play);
+	atomic_store(&shown_n, i + 1);
+}
+#define mpf_publish_play observe_publish
 #define vidtry_note observe_decision
 #define far_open picture_open
 #define av_seek_frame earlier_key
@@ -87,6 +98,7 @@ static int slow_receive(AVCodecContext *c, AVFrame *f)
 #define say vid_say                        /* each has one */
 #include "../src/mp4d/vid.c"
 #undef say
+#undef mpf_publish_play
 #undef far_open
 #undef vidtry_note
 #undef av_seek_frame
@@ -274,6 +286,7 @@ static void start_tracks(const char *path, double at, bool paused, int audio, in
 	atomic_store(&packet_seek_ms, -1);
 	atomic_store(&ready_ms, -1);
 	atomic_store(&g_given, 0);
+	atomic_store(&shown_n, 0);
 	g_was = __atomic_load_n(&g_shm->serial, __ATOMIC_ACQUIRE);
 	g_asked = mono();
 	snprintf(q.path, sizeof q.path, "%s", path);
@@ -322,7 +335,7 @@ int main(int argc, char **argv)
 	uint32_t n;
 
 	(void)mp4d_main;
-	if (argc != 10) return 2;
+	if (argc != 11) return 2;
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	av_log_set_level(AV_LOG_QUIET);
 	snprintf(g_path, sizeof g_path, "/tmp/zyperos-vidstart-%d", (int)getpid());
