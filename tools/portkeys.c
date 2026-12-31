@@ -3631,7 +3631,8 @@ static bool net_wanted(pid_t pg)
  * own. The grab of the joypad ends beside its start and not before it: that
  * waits out an RCU grace period, 43 ms on an R36S. Where the kernel has no
  * pidfds it stays until the menu has ended, as the launcher holds the other
- * buttons alone there (plat_input_alone) */
+ * buttons alone there (plat_input_alone): but not from a menu with none of
+ * the files, which opens its own and would find it held */
 static pid_t menu_spawn(pid_t pg, const char *arg)
 {
 	pid_t parent = getpid(), child;
@@ -3659,7 +3660,7 @@ static pid_t menu_spawn(pid_t pg, const char *arg)
 	}
 	if (child < 0) fprintf(stderr, "portkeys: cannot start the menu (%s)\n", strerror(errno));
 	unsetenv(PORTPAD_GIFT);
-	if (has_pidfds()) pads_free();
+	if (!give || has_pidfds()) pads_free();
 	return child;
 }
 
@@ -4261,7 +4262,6 @@ static int menu_over(const char *extra)
 	const bool lock = extra && !strcmp(extra, PORT_MENU_LOCK_ARG);
 	char lost[32] = "";
 
-	if (!menu_elf) return 0;
 	/* The bar down and let go of, and the display found afresh; the blanks
 	 * are the menu's while it is up, not the program's; and the joypad the
 	 * launcher's again, nothing held on PICO-8's pad (vpad_let_go) */
@@ -4408,8 +4408,10 @@ static int menu_over(const char *extra)
  * is a port with no buttons. vpad_poll and pc_poll take it again */
 static int menu_show_as(const char *extra)
 {
-	const int r = menu_over(extra);
+	int r;
 
+	if (!menu_elf) return 0;
+	r = menu_over(extra);
 	pads_free();
 	return r;
 }

@@ -138,7 +138,11 @@ static void pc_event(int type, int code, int value)
 static bool pads_name(char *v, size_t len);
 static void pads_give(void);
 static void pads_free(void);
+/* A kernel with no pidfds (the Brick's), while `old` */
+static bool old;
+#define syscall(nr, a, b) (old ? (errno = ENOSYS, -1L) : syscall(nr, a, b))
 #include "padgift.inc"
+#undef syscall
 
 /* A pass of its loop over the joypad: true for MENU let go in it */
 static bool pass(void)
@@ -284,6 +288,19 @@ int main(int argc, char **argv)
 	tap(BTN_EAST);
 	ck(others() == BTN_EAST, "the joypad is everybody's after it");
 	ck(pad_take(fds[0].fd), "and portkeys's again");
+	pass();
+
+	/* Where the devices went back to the wall clock no file is given */
+	old = true;
+	ev_clock = CLOCK_REALTIME;
+	ck(!has_pidfds(), "the same kernel, and the menu with none of the files");
+	menu_round("alone", 300);
+	said_read(said);
+	ck(S.downs == 1 && S.ups == 1 && !S.told, "it opens its own, and a MENU pressed over it is its own");
+	old = false;
+	ev_clock = CLOCK_MONOTONIC;
+	pads_free();
+	ck(pad_take(fds[0].fd), "and portkeys's again after it");
 	pass();
 
 	printf("a menu that crashed with the joypad held:\n");
