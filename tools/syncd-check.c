@@ -1472,7 +1472,9 @@ int main(int argc, char **argv)
 		put(q, "R36S save", 240);
 		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
 		put_state(p, "R36S race", 220, q);
-		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
+		/* Its picture a .png, this one's below a .bmp, from an older version
+		 * (src/picname.h): each version is shown its own all the same */
+		snprintf(p, sizeof p, "%s/%s.auto.png", td, base);
 		put(p, "R36S picture", 220);
 		/* This one's, moved aside by Syncthing, named after the other */
 		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261216-234012-3TAAKFN.srm", sd, stem);
@@ -1502,7 +1504,7 @@ int main(int argc, char **argv)
 		CHECK(!strcmp(two[0].by, "3TAAKFN") && !strcmp(two[0].where, "R36S 1A2B") && !two[0].mine &&
 		      !strcmp(two[0].state, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.state") &&
 		      !strcmp(two[0].save, "Mario Kart DS (USA) (En,Fr,De,Es,It).srm") && two[0].resumes &&
-		      !strcmp(two[0].bmp, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.bmp"),
+		      !strcmp(two[0].bmp, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.png"),
 		      "the other's race first, by its name (%s, %s), under the game's own names", two[0].by, two[0].where);
 		CHECK(!strcmp(two[1].by, "MFZWI3D") && two[1].mine && !strcmp(two[1].where, "Pixel 2 7F2A") &&
 		      strstr(two[1].state, "234017") && strstr(two[1].save, "234012") && strstr(two[1].bmp, "234014"),
@@ -1528,6 +1530,10 @@ int main(int argc, char **argv)
 		snprintf(p, sizeof p, "%s/.stversions", sd);
 		CHECK(dir_holds(p, "Pixel save") && dir_holds(p, "R36S old save"), "every other save in its folder's");
 
+		snprintf(p, sizeof p, "%s/%s.auto.png", td, base);
+		CHECK(holds(p, "R36S picture") && dir_holds(vd, "Pixel picture"),
+		      "its picture with it, and the other's, of the other kind, in the older copies");
+
 		/* As he picked: this one's, at the menu. The race is kept. */
 		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-030001-3TAAKFN.srm", sd, stem);
 		put(q, "Pixel save 2", 500);
@@ -1541,7 +1547,7 @@ int main(int argc, char **argv)
 		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
 		CHECK(begins(p, "Pixel menu 2") && holds(q, "Pixel save 2") && dir_holds(vd, "R36S race"),
 		      "this one's in place, its own save with it, and the race in the older copies");
-		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
+		snprintf(p, sizeof p, "%s/%s.auto.png", td, base);
 		CHECK(access(p, F_OK) != 0 && dir_holds(vd, "R36S picture"),
 		      "a version with no picture of its own: the other's picture goes too, never shown over it");
 

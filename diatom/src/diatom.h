@@ -517,7 +517,7 @@ typedef struct {
 	char resume[1024];     /* RUN: state to load at start, if it exists */
 	char exit_state[1024]; /* RUN: state written on every way out */
 	char preview[1024];    /* RUN: BMP of the frame, on pause and on exit */
-	char card[1024];       /* RUN: BMP of a frame for the game's card, once */
+	char card[1024];       /* RUN: picture of a frame for the game's card, once */
 	/* RUN: the folder this game's battery save (.srm, .rtc) is in, where it
 	 * is not the --save folder: its system's, Sync's (ZyperOS's
 	 * src/syncd.h). The core's own save folder stays --save's. */
@@ -912,8 +912,8 @@ bool diatom_state_load(diatom_core *c, const char *path);
 /* A state saved or loaded while the game runs (SAVE and LOAD outside the
  * menu: the hotkeys' quick slot): the core's half here, on the frame thread,
  * and the card's on a thread of its own, so the game does not stop for it.
- * One at a time. _save_bg takes `pic`, a malloc'd picture of `pic_n` bytes
- * written to `pic_path` after the state (or NULL). _bg_poll, once a turn,
+ * One at a time. _save_bg takes `pic`, its pixels the job's from
+ * then on, written to `pic_path` after the state (or NULL). _bg_poll, once a turn,
  * says a job is over: its kind, path and whether it worked, a load handed to
  * the core first when `apply`; with `wait` it waits for one in flight. The
  * two above wait for one too, so nothing reads a state half written. */
@@ -921,8 +921,13 @@ typedef enum { DIATOM_BG_NONE, DIATOM_BG_SAVE, DIATOM_BG_LOAD } diatom_bg_kind;
 /* A file written whole or not at all: write, fsync, rename (save.c). From
  * any thread. */
 bool diatom_write_atomic(const char *path, const void *data, size_t n);
-bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path,
-                          uint8_t *pic, size_t pic_n);
+/* A picture still to be written: `w` x `h` pixels of `bpp` bytes, rows
+ * packed, to be made a PNG; or, with `n`, a whole file's bytes as they are */
+typedef struct { uint8_t *px; int w, h, bpp; size_t n; } diatom_pic;
+/* Written whole at `path`, and `pic->px` freed: its length, 0 when it was
+ * not. A .png takes the place of a .bmp of its name (picname.h). Any thread. */
+size_t diatom_pic_write(const char *path, diatom_pic *pic);
+bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path, diatom_pic *pic);
 bool diatom_state_load_bg(diatom_core *c, const char *path);
 diatom_bg_kind diatom_state_bg_poll(diatom_core *c, bool wait, bool apply,
                                     char *path, size_t n, bool *ok);

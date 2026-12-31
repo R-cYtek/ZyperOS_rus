@@ -1078,10 +1078,10 @@ SAVEGAMES_TEST := $(BUILD)/savegames-test
 check: check-savegames
 check-savegames: $(SAVEGAMES_TEST)
 	@./$(SAVEGAMES_TEST)
-$(SAVEGAMES_TEST): test/savegames_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/onesector.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
+$(SAVEGAMES_TEST): test/savegames_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/onesector.h src/picname.h src/picpng.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g -Isrc -Iinclude -I$(LZ4_DIR) \
-	      -o $@ test/savegames_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread
+	      -o $@ test/savegames_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread -lz
 .PHONY: check-savegames
 
 # A battery save written back (src/save.c, by itself, on a card that can fill
@@ -1092,10 +1092,10 @@ SAVETAIL_TEST := $(BUILD)/savetail-test
 check: check-savetail
 check-savetail: $(SAVETAIL_TEST)
 	@./$(SAVETAIL_TEST)
-$(SAVETAIL_TEST): test/savetail_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/onesector.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
+$(SAVETAIL_TEST): test/savetail_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/onesector.h src/picname.h src/picpng.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g -Isrc -Iinclude -I$(LZ4_DIR) \
-	      -o $@ test/savetail_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread
+	      -o $@ test/savetail_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread -lz
 .PHONY: check-savetail
 
 # The frame for the launcher's card of a game with no art: written once, a

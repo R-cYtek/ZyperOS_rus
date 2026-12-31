@@ -1455,7 +1455,7 @@ static void game(const char *name)
 {
 	static const struct { const char *in, *end, *what; } F[] = {
 		{ GBS, ".srm", "save" }, { GBS, ".rtc", "clock" }, { GBT, ".gb.auto.state", "auto" },
-		{ GBT, ".gb.auto.bmp", "picture" }, { GBT, ".gb.1.state", "slot" },
+		{ GBT, ".gb.auto.png", "picture" }, { GBT, ".gb.1.state", "slot" },
 		{ GBT, ".gb.auto.rew", "rewind" }, { GBT, ".gb.1.rew", "slot rewind" },
 	};
 	char rel[400], text[200];
@@ -1479,7 +1479,7 @@ static bool whole(const char *at, const char *of)
 	snprintf(rel[0], sizeof rel[0], GBS "%s.srm", at);
 	snprintf(rel[1], sizeof rel[1], GBS "%s.rtc", at);
 	snprintf(rel[2], sizeof rel[2], GBT "%s.gb.auto.state", at);
-	snprintf(rel[3], sizeof rel[3], GBT "%s.gb.auto.bmp", at);
+	snprintf(rel[3], sizeof rel[3], GBT "%s.gb.auto.png", at);
 	snprintf(rel[4], sizeof rel[4], GBT "%s.gb.1.state", at);
 	snprintf(rel[5], sizeof rel[5], GBT "%s.gb.auto.rew", at);
 	snprintf(rel[6], sizeof rel[6], GBT "%s.gb.1.rew", at);
@@ -2040,7 +2040,7 @@ static void with_sync_on(void)
 	put_ago(GBS "Iris Two.srm", "Iris save", 7200);
 	put_ago(GBS "Iris Two.rtc", "Iris clock", 7200);
 	put_ago(GBT "Iris Two.gb.auto.state", "Iris auto", 7200);
-	put_ago(GBT "Iris Two.gb.auto.bmp", "Iris picture", 7200);
+	put_ago(GBT "Iris Two.gb.auto.png", "Iris picture", 7200);
 	put_ago(GBT "Iris Two.gb.1.state", "Iris slot", 7200);
 	put_ago(GBT "Iris Two.gb.auto.rew", "Iris rewind", 7200);
 	put_ago(GBT "Iris Two.gb.1.rew", "Iris slot rewind", 7200);
@@ -2052,7 +2052,7 @@ static void with_sync_on(void)
 	{
 		char a[1200], b[1200];
 
-		static const char *const T[] = { "auto.state", "auto.bmp", "1.state", "auto.rew", "1.rew" };
+		static const char *const T[] = { "auto.state", "auto.png", "1.state", "auto.rew", "1.rew" };
 		for (int i = 0; i < 5; i++) {
 			snprintf(a, sizeof a, "%s/" GBT "Yew.gb.%s", root, T[i]);
 			snprintf(b, sizeof b, "%s/" GBT "Yew Two.gb.%s", root, T[i]);
@@ -2344,6 +2344,7 @@ int main(int argc, char **argv)
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.bmp", "bmp");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.rew", "rew");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.3.state", "st");
+	put("shared/.zyperos/Game Boy/Tetris (World).gb.3.png", "png");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.undo.state", "st");   /* Undo Load's */
 	put("shared/.zyperos/Game Boy/Tetris (World) (Rev 1).gb.auto.state", "st");
 	snprintf(m.title, sizeof m.title, "Tetris");
@@ -2444,6 +2445,8 @@ int main(int argc, char **argv)
 	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.auto.rew") &&
 	      !there("shared/.zyperos/Game Boy/Tetris (World).gb.auto.rew") &&
 	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.3.state") &&
+	      there("shared/.zyperos/Game Boy/Tetris DX Test.gb.3.png") &&
+	      !there("shared/.zyperos/Game Boy/Tetris (World).gb.3.png") &&
 	      !there("shared/.zyperos/Game Boy/Tetris (World).gb.auto.state"));
 	CHECK(there("shared/.zyperos/Game Boy/Tetris DX Test.gb.undo.state") &&
 	      !there("shared/.zyperos/Game Boy/Tetris (World).gb.undo.state"));

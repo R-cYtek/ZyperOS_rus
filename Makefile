@@ -1728,13 +1728,13 @@ check-portstates: build-native/portstates-check
 check-portkeep: build-native/portkeep-check
 	@./build-native/portkeep-check
 
-build-native/portkeep-check: tools/portkeep-check.c src/portkeep.h src/leftover.h src/safemove.h FORCE
+build-native/portkeep-check: tools/portkeep-check.c src/portkeep.h src/picname.h src/leftover.h src/safemove.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portkeep-check.c
 
-build-native/portstates-check: tools/portstates-check.c src/portstates.h src/portkeep.h src/leftover.h src/safemove.h FORCE
+build-native/portstates-check: tools/portstates-check.c src/portstates.h src/portkeep.h src/picname.h src/picpng.h src/picwrite.h src/leftover.h src/safemove.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portstates-check.c
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portstates-check.c -lz
 
 # The display taken back after a game, a crashed one too (src/displayback.h):
 # master asked for until a dying Diatom lets go, and a CRTC left with nothing

@@ -53,6 +53,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "picwrite.h"
 #include "portkeep.h"
 
 #define PORT_STATES_FILE   "/tmp/zyperos-port-states"
@@ -311,63 +312,39 @@ static inline bool ps_listed(const char *list, const char *file)
 /* ---- the picture ----
  *
  * The frame portkeys kept as the port stopped (src/portmenu.h's
- * PORT_MENU_STILL: "ZPST", width, height, XRGB8888 rows), as the .bmp beside
- * a state, 24 bits, turned back to landscape where the panel is taller than
- * it is wide: a landscape pixel (x, y) is the panel's (y, W - 1 - x).
- * Written whole beside and renamed. */
-static inline bool ps_picture(const char *still, const char *bmp)
+ * PORT_MENU_STILL: "ZPST", width, height, XRGB8888 rows), as the PNG beside
+ * a state, turned back to landscape where the panel is taller than it is
+ * wide: a landscape pixel (x, y) is the panel's (y, W - 1 - x). */
+static inline bool ps_picture(const char *still, const char *png)
 {
-	unsigned char hdr[8], b[54] = { 'B', 'M' }, *row = NULL;
-	char  tmp[1200];
-	FILE *in = fopen(still, "rb"), *out = NULL;
-	uint32_t *px = NULL, size, v;
-	size_t n, pitch;
+	unsigned char hdr[8];
+	FILE *in = fopen(still, "rb");
+	uint32_t *px = NULL, *up = NULL;
+	uint8_t *file = NULL;
+	size_t n;
 	int   pw, ph, w, h, x, y;
-	bool  turned, ok = false;
+	bool  ok = false;
 
-	snprintf(tmp, sizeof tmp, "%s.tmp", bmp);
-	if (!keep_clear(tmp, bmp)) goto done;
 	if (!in || fread(hdr, 1, 8, in) != 8 || memcmp(hdr, "ZPST", 4)) goto done;
-	pw = hdr[4] | hdr[5] << 8;
-	ph = hdr[6] | hdr[7] << 8;
+	pw = w = hdr[4] | hdr[5] << 8;
+	ph = h = hdr[6] | hdr[7] << 8;
 	n = (size_t)pw * (size_t)ph;
 	if (!n || !(px = malloc(n * 4)) || fread(px, 4, n, in) != n) goto done;
-	turned = ph > pw;
-	w = turned ? ph : pw;
-	h = turned ? pw : ph;
-	pitch = ((size_t)w * 3 + 3) & ~(size_t)3;
-	if (!(row = calloc(1, pitch)) || !(out = fopen(tmp, "wb"))) goto done;
-	size = (uint32_t)(54 + pitch * (size_t)h);
-#define PUT32(at, val) (v = (uint32_t)(val), b[at] = (unsigned char)v, b[(at) + 1] = (unsigned char)(v >> 8), \
-                        b[(at) + 2] = (unsigned char)(v >> 16), b[(at) + 3] = (unsigned char)(v >> 24))
-	PUT32(2, size);
-	PUT32(10, 54);
-	PUT32(14, 40);
-	PUT32(18, w);
-	PUT32(22, h);
-	PUT32(34, size - 54);
-#undef PUT32
-	b[26] = 1;
-	b[28] = 24;
-	ok = fwrite(b, 1, 54, out) == 54;
-	for (y = h - 1; ok && y >= 0; y--) {       /* the last row first */
-		for (x = 0; x < w; x++) {
-			uint32_t p = turned ? px[(size_t)(w - 1 - x) * (size_t)pw + (size_t)y]
-			                    : px[(size_t)y * (size_t)pw + (size_t)x];
-
-			row[x * 3] = (unsigned char)p;
-			row[x * 3 + 1] = (unsigned char)(p >> 8);
-			row[x * 3 + 2] = (unsigned char)(p >> 16);
-		}
-		ok = fwrite(row, 1, pitch, out) == pitch;
+	if (ph > pw) {
+		w = ph;
+		h = pw;
+		if (!(up = malloc(n * 4))) goto done;
+		for (y = 0; y < h; y++)
+			for (x = 0; x < w; x++)
+				up[(size_t)y * (size_t)w + (size_t)x] = px[(size_t)(w - 1 - x) * (size_t)pw + (size_t)y];
 	}
-	if (fclose(out) != 0) ok = false;
-	ok = ok && keep_apart(bmp) >= 0 && safe_rename(tmp, bmp) != SAFEMOVE_NOT;
-	if (!ok) unlink(tmp);
+	file = pic_png(up ? up : px, w, h, (size_t)w * 4, 4, &n);
+	ok = file && pic_write(png, file, n);
 done:
 	if (in) fclose(in);
 	free(px);
-	free(row);
+	free(up);
+	free(file);
 	return ok;
 }
 

@@ -19,6 +19,7 @@
 #include "lastboot.h"
 #include "latework.h"
 #include "atomic.h"
+#include "picwrite.h"
 #include "autozone.h"
 #include "gamerate.h"
 #include "gridcovers.h"
@@ -1499,7 +1500,7 @@ void quick_slot_put(const char *tag, int slot)
 
 /* The game being played, for the hotkeys: they come while this process waits
  * on the game and has no shelf to look at, so the launch leaves what they
- * need here (quick_bind). A slot's files are <stem>.<n>.state and .bmp, as
+ * need here (quick_bind). A slot's files are <stem>.<n>.state and .png, as
  * the menu's Save writes them (slot_state_path). `asked` is the slot of a
  * SAVE or LOAD sent and not yet answered, 0 for none, and `path` its state. */
 static struct {
@@ -1678,7 +1679,7 @@ static bool recents_screen_paths(app *a, int o, const game_entry *g, char *frame
 
 	state_path(a, o, g, st, sizeof st);
 	preview_path(a, o, g, frame, fn);
-	if (stat(st, &sb) != 0 || stat(frame, &sb) != 0 || sb.st_size <= 0) return false;
+	if (stat(st, &sb) != 0 || !pic_there(frame, fn)) return false;
 	game_cover_path(a, o, g, cover, cn);
 	return true;
 }
@@ -2826,18 +2827,19 @@ static const char *persist_base(app *a, int s, const game_entry *g)
 }
 
 /* The frame a game's card shows once it has been played (src/cardart.h):
- * the one Diatom keeps for it, <rom>.card.bmp, written once a minute into
+ * the one Diatom keeps for it, <rom>.card.png, written once a minute into
  * its first play and never again (diatom/src/main.c, card_frame), beside
- * its other pictures */
+ * its other pictures. These paths are names alone, asked of no card: before
+ * one is read, pic_there finds a .bmp an older version left (src/picname.h) */
 void card_frame_path(app *a, int s, const game_entry *g, char *out, size_t n)
 {
-	snprintf(out, n, "%s/.zyperos/%s/%s.card.bmp",
+	snprintf(out, n, "%s/.zyperos/%s/%s.card.png",
 	         P_SHARED, game_folder(&a->sys.systems[s], g), persist_base(a, s, g));
 }
 
 void preview_path(app *a, int s, const game_entry *g, char *out, size_t n)
 {
-	snprintf(out, n, "%s/.zyperos/%s/%s.%s.bmp",
+	snprintf(out, n, "%s/.zyperos/%s/%s.%s.png",
 	         P_SHARED, game_folder(&a->sys.systems[s], g), persist_base(a, s, g),
 	         slot_name(SLOT_AUTO));
 }
@@ -2857,7 +2859,10 @@ void preview_path(app *a, int s, const game_entry *g, char *out, size_t n)
  * reads it after the launch that wrote it, and a per-game copy would leave
  * litter beside every save. In memory, not on the card, where it was until
  * 1.1.3: the menu waits for it, and a write to a card that is busy with
- * another one waits for that. */
+ * another one waits for that.
+ *
+ * A BMP, where the pictures kept are PNGs: one file saves no room by being
+ * packed. pause_picture_keep makes the PNG of it. */
 void pause_preview_path(char *out, size_t n)
 {
 	snprintf(out, n, "%s", plat_flag("/tmp/zyperos_pause.bmp"));
@@ -2883,7 +2888,7 @@ void slot_state_path(app *a, int s, const game_entry *g, int slot,
 void slot_preview_path(app *a, int s, const game_entry *g, int slot,
                        char *out, size_t n)
 {
-	snprintf(out, n, "%s/.zyperos/%s/%s.%s.bmp",
+	snprintf(out, n, "%s/.zyperos/%s/%s.%s.png",
 	         P_SHARED, game_folder(&a->sys.systems[s], g), persist_base(a, s, g),
 	         slot_name(slot));
 }
@@ -4794,7 +4799,7 @@ static void on_quick(int what, const char *path)
 			plat_resident_line("LOAD\tpath=%s", g_quick.path);
 		}
 		else
-			plat_resident_line("SAVE\tpath=%s\tpreview=%s.%d.bmp", g_quick.path,
+			plat_resident_line("SAVE\tpath=%s\tpreview=%s.%d.png", g_quick.path,
 			                   g_quick.stem, n);
 		return;
 	}
@@ -8202,6 +8207,37 @@ void copy_file(const char *from, const char *to)
 	fclose(b);
 }
 
+
+bool pic_there(char *path, size_t n)
+{
+	char at[PIC_PATH];
+	const bool has = pic_find(path, at, sizeof at);
+
+	snprintf(path, n, "%s", at);
+	return has;
+}
+
+/* The paused frame (or the last one, at a game's end), which Diatom left as
+ * the pause preview, as a state's picture at `png`. With none, the picture
+ * there stays, as with copy_file. */
+void pause_picture_keep(const char *png)
+{
+	const char *bmp = plat_resident_last_preview();
+	char real[PIC_PATH];
+	SDL_Surface *raw, *s;
+	uint8_t *file = NULL;
+	size_t n = 0;
+
+	if (!bmp || !*bmp || access(bmp, R_OK) != 0) return;
+	raw = IMG_Load(bmp);
+	s = raw ? SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_RGB888, 0) : NULL;
+	if (s) file = pic_png(s->pixels, s->w, s->h, (size_t)s->pitch, 4, &n);
+	atomic_card_path(png, real, sizeof real);   /* the name as the card spells it */
+	if (!file || !pic_write(real, file, n)) fprintf(stderr, "picture: %s was not written\n", png);
+	free(file);
+	SDL_FreeSurface(s);
+	SDL_FreeSurface(raw);
+}
 
 /* By the step, so a step moved in src/tour.h keeps its name */
 const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {

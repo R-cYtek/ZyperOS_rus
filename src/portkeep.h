@@ -63,6 +63,7 @@
 #include <unistd.h>
 
 #include "leftover.h"
+#include "picname.h"
 #include "safemove.h"
 
 #ifndef KEEP_STEP
@@ -229,13 +230,18 @@ static inline int keep_gone(const char *path)
 	return r || unlink(path) == 0 || errno == ENOENT ? r : -1;
 }
 
-/* A picture goes */
-static inline void keep_drop_picture(const char *bmp)
+/* A picture goes: `png`, and the .bmp of before (picname.h) */
+static inline void keep_drop_picture(const char *png)
 {
-	char tmp[KEEP_PATH + 8];
+	char is[KEEP_PATH], tmp[KEEP_PATH + 8];
+	int  i;
 
-	snprintf(tmp, sizeof tmp, "%s.tmp", bmp);
-	if (keep_clear(tmp, bmp)) keep_gone(bmp);
+	for (i = 0; i < 2; i++) {
+		if (!i) snprintf(is, sizeof is, "%s", png);
+		else if (!pic_end(png, ".bmp", is, sizeof is)) break;
+		snprintf(tmp, sizeof tmp, "%s.tmp", is);
+		if (keep_clear(tmp, is)) keep_gone(is);
+	}
 }
 
 /* Never over a state. An empty file is none */
@@ -593,6 +599,7 @@ static inline bool keep_twins(const char *stem)
 {
 	static const char *const FILES[] = { "auto", "undo", "now", "base", "kept", "kept2", "kept3", "1", "2", "3", "4",
 	                                     "5", "6" };
+	static const char *const ENDS[] = { "state", "png", "bmp" };
 	char   p[KEEP_PATH], q[KEEP_PATH], t[KEEP_PATH + 8];
 	const char *leaf;
 	struct stat st;
@@ -603,9 +610,9 @@ static inline bool keep_twins(const char *stem)
 	if (dir < 0) return errno == ENOENT;
 	/* Each beside the file it was written in; the last is the note. One that
 	 * a card check has emptied, its data under the other name, has it back */
-	for (i = 0; ok && i <= 2 * n; i++) {
-		if (i == 2 * n) snprintf(p, sizeof p, "%s.played.states", stem);
-		else snprintf(p, sizeof p, "%s.%s.%s", stem, FILES[i / 2], i % 2 ? "bmp" : "state");
+	for (i = 0; ok && i <= 3 * n; i++) {
+		if (i == 3 * n) snprintf(p, sizeof p, "%s.played.states", stem);
+		else snprintf(p, sizeof p, "%s.%s.%s", stem, FILES[i / 3], ENDS[i % 3]);
 		snprintf(t, sizeof t, "%s.tmp", p);
 		ok = keep_back(stem, dir, p) && keep_twin(t, p) >= 0;
 	}
@@ -648,7 +655,7 @@ static inline int keep_begin(const char *stem, const char *game)
 		 * played on after it nobody knows */
 		if (ready) keep_aside(stem, game, n);
 		else if (keep_aside(stem, game, a) && keep_move(n, a)) {
-			snprintf(pic, sizeof pic, "%s.auto.bmp", stem);
+			snprintf(pic, sizeof pic, "%s.auto.png", stem);
 			keep_drop_picture(pic);
 		}
 	}

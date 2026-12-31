@@ -173,11 +173,11 @@ static const char *const *lines_of(sync_group group, bool psp)
 	 * whatever its Roms folder is called, and one cut off as it was
 	 * written (.tmp) too. A port's, by its script's ending, are the
 	 * same kind (src/portstates.h), with the mark of a used one */
-	static const char *const STATES[] = { "/library.db", "/library.db-*", "*.undo.state", "*.undo.bmp",
-	                                      "(?i)*.jar.*.state*", "(?i)*.jar.*.bmp*",
-	                                      "(?i)*.kjx.*.state*", "(?i)*.kjx.*.bmp*",
-	                                      "(?i)*.sh.*.state*", "(?i)*.sh.*.bmp*",
-	                                      "*.state.tmp", "*.bmp.tmp", "*.rew.tmp",
+	static const char *const STATES[] = { "/library.db", "/library.db-*", "*.undo.state", "*.undo.png", "*.undo.bmp",
+	                                      "(?i)*.jar.*.state*", "(?i)*.jar.*.png*", "(?i)*.jar.*.bmp*",
+	                                      "(?i)*.kjx.*.state*", "(?i)*.kjx.*.png*", "(?i)*.kjx.*.bmp*",
+	                                      "(?i)*.sh.*.state*", "(?i)*.sh.*.png*", "(?i)*.sh.*.bmp*",
+	                                      "*.state.tmp", "*.png.tmp", "*.bmp.tmp", "*.rew.tmp",
 	                                      SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
 	                                      SYNCFOLDERS_IGNORE_CHK, NULL };
 	/* A file beside a save, moved aside by Diatom

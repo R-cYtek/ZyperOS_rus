@@ -1666,7 +1666,7 @@ box is:
   always; a shelf of games with no art is varied.
 - **Once played** the ground is the game's own frame of play, blurred,
   dimmed and turned a little toward the system's color: Diatom keeps one
-  frame a minute into a game's first play, <rom>.card.bmp, and never writes
+  frame a minute into a game's first play, <rom>.card.png, and never writes
   it again; until then, the Auto slot's picture.
 - **The name** is one treatment on every card, every system, played or not,
   so a shelf, the Grid and the list are read the same way: the title face
@@ -10031,7 +10031,7 @@ Right turn it over, and the shelf under the menu turns with it. Kept in the
 device's database, `recents.picture` ("screen"; absent is Cover).
 **Last Screen** is each card the screen the game was left on: the picture
 Diatom writes beside the resume point as the game ends (Quit, POWER, Auto
-Off: `<rom>.auto.bmp`, the core's own frame), scaled up whole by the
+Off: `<rom>.auto.png`, the core's own frame), scaled up whole by the
 nearest pixel toward 448 units high, its pixels kept sharp, with the
 game's cover in its lower left corner, 30% of the card's height, inset 4%,
 over a soft shadow (40% ink, down and right), its corners round by 5% of

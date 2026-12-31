@@ -57,7 +57,7 @@
  "Where they are": "它们在哪里",
  "<code class=\"nb\">.userdata/shared/.zyperos/</code>, then the system's folder, then the game's file name with its ending, a slot, and <code class=\"nb\">.state</code>:": "<code class=\"nb\">.userdata/shared/.zyperos/</code>，然后是系统文件夹，再是带扩展名的游戏文件名、存档位编号和 <code class=\"nb\">.state</code>：",
  "The states of one game": "一个游戏的即时存档",
- "A picture with the same name and <code class=\"nb\">.bmp</code> at its end is beside each one: the frame the state holds, which the menu shows.": "每个即时存档旁边都有一张同名、以 <code class=\"nb\">.bmp</code> 结尾的图片：即该状态保存的画面，菜单中显示的就是它。",
+ "A picture with the same name and <code class=\"nb\">.png</code> at its end is beside each one: the frame the state holds, which the menu shows. One that an older version wrote ends in <code class=\"nb\">.bmp</code>, and the menu shows it until that slot is saved again.": "每个即时存档旁边都有一张同名、以 <code class=\"nb\">.png</code> 结尾的图片：即该状态保存的画面，菜单中显示的就是它。旧版本写入的图片以 <code class=\"nb\">.bmp</code> 结尾，在该存档位再次保存之前，菜单会一直显示它。",
  "The slots": "存档位",
  "Slot": "存档位",
  "The resume point. Diatom writes it at the end of a game, after the battery save.": "续玩点。Diatom 在游戏结束时、写完电池存档之后写入它。",

@@ -57,7 +57,7 @@
  "Where they are": "Onde eles ficam",
  "<code class=\"nb\">.userdata/shared/.zyperos/</code>, then the system's folder, then the game's file name with its ending, a slot, and <code class=\"nb\">.state</code>:": "<code class=\"nb\">.userdata/shared/.zyperos/</code>, depois a pasta do sistema, depois o nome do arquivo do jogo com a extensão, um slot e <code class=\"nb\">.state</code>:",
  "The states of one game": "Os states de um jogo",
- "A picture with the same name and <code class=\"nb\">.bmp</code> at its end is beside each one: the frame the state holds, which the menu shows.": "Uma imagem com o mesmo nome e <code class=\"nb\">.bmp</code> no final fica ao lado de cada um: o quadro que o state guarda, que o menu mostra.",
+ "A picture with the same name and <code class=\"nb\">.png</code> at its end is beside each one: the frame the state holds, which the menu shows. One that an older version wrote ends in <code class=\"nb\">.bmp</code>, and the menu shows it until that slot is saved again.": "Uma imagem com o mesmo nome e <code class=\"nb\">.png</code> no final fica ao lado de cada um: o quadro que o state guarda, que o menu mostra. Uma que uma versão anterior escreveu termina em <code class=\"nb\">.bmp</code>, e o menu a mostra até esse slot ser salvo de novo.",
  "The slots": "Os slots",
  "Slot": "Slot",
  "The resume point. Diatom writes it at the end of a game, after the battery save.": "O ponto de retomada. O Diatom o grava no fim de um jogo, depois do save de bateria.",

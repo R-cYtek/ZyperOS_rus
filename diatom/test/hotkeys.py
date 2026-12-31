@@ -68,7 +68,9 @@ if not (os.path.exists(BIN) and os.path.exists(STUB)):
 
 TMP = scratch.folder("diatom-hotkeys-")
 SOCK, LOG = f"{TMP}/d.sock", f"{TMP}/input.log"
-STATE, PIC = f"{TMP}/Game.1.state", f"{TMP}/Game.1.bmp"
+STATE, PIC = f"{TMP}/Game.1.state", f"{TMP}/Game.1.png"
+OLD = f"{TMP}/Game.1.bmp"             # the slot's picture from an older version
+with open(OLD, "wb") as f: f.write(b"BM of before")
 UNDO = f"{TMP}/Game.undo.state"
 
 # The pad, a poll at a time (a poll is a frame at 1x). Each step holds its
@@ -163,7 +165,8 @@ check("SELECT+L1, pressed in one poll, says HOTKEY key=load once",
       got.count("HOTKEY\tkey=load") == 1, got)
 check("a SAVE while the game runs is answered SAVED", f"SAVED\tpath={STATE}" in got, got)
 check("and its picture is written beside the state",
-      os.path.exists(STATE) and os.path.exists(PIC) and open(PIC, "rb").read(2) == b"BM",
+      os.path.exists(STATE) and os.path.exists(PIC) and open(PIC, "rb").read(4) == b"\x89PNG"
+      and not os.path.exists(OLD),
       os.listdir(TMP))
 check("a LOAD of it while the game runs is answered LOADED", f"LOADED\tpath={STATE}" in got, got)
 check("Undo Load's SAVE sent just before it is written and answered first",

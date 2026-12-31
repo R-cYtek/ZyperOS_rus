@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "ui.h"
+#include "picname.h"
 #include "roundrect.h"
 #include <stddef.h>
 
@@ -4930,9 +4931,10 @@ static SDL_Surface *game_art_card(card_faces *k, const ui_card_order *o)
 
 	if (!s) return NULL;
 	for (int i = 0; i < UI_CARD_FRAMES && !played; i++) {
+		char at[UI_CARD_PATH];
 		SDL_Surface *f;
 
-		if (!o->frame[i][0] || !(f = IMG_Load(o->frame[i]))) continue;
+		if (!o->frame[i][0] || !pic_find(o->frame[i], at, sizeof at) || !(f = IMG_Load(at))) continue;
 		played = cardart_paint_frame(s, f, rgb, o->sharp);
 		SDL_FreeSurface(f);
 	}

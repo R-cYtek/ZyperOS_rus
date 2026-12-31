@@ -100,7 +100,7 @@ gr_why gr_shown_set(const char *folder, const char *file, const char *name, cons
  * gives back: the stored title, else lib_title of `name` */
 void gr_shown_plain(const char *folder, const char *file, const char *name, char *out, size_t n);
 
-#define GR_MAX 96
+#define GR_MAX 104
 #define GR_ES  24
 
 /* A step with Sync on, made before the game's own file moves */
