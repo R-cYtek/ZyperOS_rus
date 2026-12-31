@@ -552,6 +552,10 @@ void update_games(app *a)
 		for (int b = 0; b < IN_COUNT && !any; b++) any = a->in.pressed[b] || a->in.down[b];
 		if (any) snaprest_touch(&v->lm.details, plat_now_ms());
 	}
+	if (v->grid && a->in.pressed[IN_BACK] && grid_preview_back()) {
+		uisound_play(DS_SOUND_BACK);
+		return;
+	}
 	int dir = shelf_move(a, v);
 
 	/* HERE, AND NOT AT THE END OF THE PASS, because four of the handlers below

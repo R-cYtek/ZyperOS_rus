@@ -2184,12 +2184,16 @@ static menu_result snaps_key(app *a, void *ctx, in_button key, int sel)
 	n = snaps_rows_now(s, rows, ids, con);
 	if (!d || sel < 0 || sel >= n || !rows[sel].live) return MENU_STAY;
 	switch (ids[sel]) {
-	case SN_PLAY:  snaps_set_play(!snaps_play()); break;
+	case SN_PLAY:
+		snaps_set_play(!snaps_play());
+		snapshelf_media_changed();
+		break;
 	case SN_SOUND: snaps_set_sound((snaps_sound() + d + 3) % 3); break;
 	case SN_CONSOLE:
 		if (con[sel] >= 0) {
 			s->c[con[sel]].on = !s->c[con[sel]].on;
 			snaps_set_console(s->folder[con[sel]], s->c[con[sel]].on);
+			snapshelf_media_changed();
 		}
 		break;
 	case SN_DELETE: {
@@ -2202,6 +2206,7 @@ static menu_result snaps_key(app *a, void *ctx, in_button key, int sel)
 		cq_text(CQ_SNAPS_DELETE_ALL, msg, sizeof msg, sz);
 		if (!confirm_ask(a, CQ_SNAPS_DELETE_ALL, msg)) return MENU_STAY;
 		for (i = 0; i < s->nc; i++) gone += snaps_shelf_bytes(s->folder[i], true);
+		snapshelf_media_changed();
 		snaps_read(s);
 		sys_menu_bytes(gone, sz, sizeof sz);
 		snprintf(msg, sizeof msg, T(S_SNAPS_GIVEN_BACK), sz);

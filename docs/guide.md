@@ -530,7 +530,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **Left/Right** | move left or right along the shelf |
 | **Up/Down** | jump to the previous or next initial on the games shelf, and the letter you land on shows big for a moment. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
 | **L1/R1** | jump three systems on the systems row, seven games on a games shelf, coming round at the ends. In the grid and the list, a screenful or to the last game, then round to the first |
-| **L2/R2** | the previous / next song on the systems row and a games shelf: MP4's while it plays (a book's chapter, as L1/R1 in MP4), else the menu music's. Zyper pops up with its name |
+| **L2/R2** | In the games Grid, **L2** makes the covers smaller. **R2** makes them larger. The handheld keeps the size for all games grids. On Home and other shelf views, these buttons select the previous or next song. MP4 takes priority during playback. For a book, they change chapters. |
 | **A** | open a system, a folder of games, or start a game |
 | **B** | up one folder of games, or back to the systems row from a shelf's top |
 | **X** | the details of the game under the cursor, with **Favorite** and **Delete Game** among their rows. **Y** there makes the game a favorite, or no longer one, from any row. X is the same on every list: more about what is under the cursor |
@@ -562,7 +562,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 |---|---|
 | **MENU** (the FUNCTION key) | opens the menu when it is let go, and works as a modifier when held |
 | **MENU+VOL** | brighter / dimmer (VOL+ / VOL-), everywhere, including in game: the Pixel 2 has no brightness keys of its own |
-| **L2+R2** (outside a game) | flash the battery level on the side lights, below. L2 or R2 alone is the menu music's song, and acts as it is let go, so the pair never changes the song |
+| **L2+R2** (outside a game) | Flash the battery level on the side lights. A single button acts on release. The pair keeps the current song and cover size. |
 
 **On the TrimUI handhelds** (the Brick, the Brick Pro, the Smart Pro and the
 Smart Pro S), **L2+R2** (outside a game) flashes the battery level on their
@@ -3518,7 +3518,7 @@ its songs into `Menu Music`. **MENU > Menu Music**:
 | **Song Pop-up** | `On` or `Off`: whether Zyper says each new song's name on the shelf, and MP4's track when L2 or R2 moves it. `On` to start |
 | **Playing** | the song playing; A goes to the next |
 
-On the systems row and a games shelf, **R2** is the next song and **L2** the one
+On the systems row and games shelves outside Grid, **R2** is the next song and **L2** the one
 before, back through the last 32 heard; after going back, R2 goes forward through
 them again before anything new. With **Track** on one song, L2 and R2 move the
 setting to the song before or after it in the list, which then plays over and
@@ -4014,6 +4014,13 @@ The games page uses a horizontal cover row. The focused cover is larger than its
 neighbors. Its full scraped title, play time and achievement count appear below.
 A resumes an available saved game or starts it otherwise. Y starts it
 from the start; X opens its details, where Y makes it a favorite. A game without a cover keeps a readable text fallback.
+
+In the games **Grid**, press **L2** for smaller covers or **R2** for larger covers.
+The same game stays selected. Changing the size closes an open preview and cancels a pending preview.
+A border fills around the selected cover for two seconds once its video preview is ready.
+The preview then fills the screen and keeps its original shape. A game without a preview keeps its cover.
+Press **B** to return to the same game. The preview stays closed until you move.
+Press **A** to start or resume the game.
 
 **Change Cover**, for a game you took screenshots of, opens them beside the
 cover the shelf shows now. Left and right move along them, the newest first,

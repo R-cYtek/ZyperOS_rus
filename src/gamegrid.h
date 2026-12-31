@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_GAMEGRID_H
 #define ZYPEROS_GAMEGRID_H
 
-/* A shelf as a grid of covers (MENU > View > Grid, DESIGN.md 11.47): two
+/* A shelf as a grid of covers (MENU > View > Grid, DESIGN.md 11.47): usually two
  * rows of cells of one shape, the focused cover ringed and lifted, its name
  * and its facts in a band under the grid, the keys on the shelf's foot. The
  * cover row's and the list's facts, handed in as theirs are.
@@ -18,7 +18,8 @@
  *
  * Left and Right step, coming round past the ends as the row does; Up and
  * Down a row, stopping at the top and the foot; L1 and R1 a screenful, round
- * the ends. src/shelf_keys.c.
+ * the ends. src/shelf_keys.c. L2 shrinks game covers, R2 enlarges them,
+ * keeping the game in focus (src/shelf_draw.c).
  *
  * No I/O: the caller hands it its facts and its textures, as games_draw's
  * and gl_draw's are handed. */
@@ -31,6 +32,8 @@
 #include <stdint.h>
 
 #include "gridrule.h"
+
+#define GG_ZOOM_KEY "grid.zoom"
 
 /* The grid on the canvas (`sw` x `sh`) for a shelf of `shape` */
 gg_geom gg_geom_for(int sw, int sh, float shape);
@@ -79,6 +82,10 @@ SDL_Surface *gg_blur_small(const SDL_Surface *s);
 typedef struct {
 	bool     set;
 	int      cursor, count, cols;
+	int      zoom;              /* relative to Album's default, zero in MP4 */
+	bool     resizing;
+	uint32_t zoom_at;
+	SDL_FRect zoom_from, zoom_to; /* the focused cell, in canvas units */
 	float    top_from, top_to;     /* the first row in sight, in rows */
 	float    fx_from, fy_from;     /* the ring's cell when its glide began */
 	uint32_t moved, ring_moved;
@@ -121,6 +128,8 @@ typedef struct {
 	gg_art *(*art_of)(void *ctx, int i);
 	/* The shape kept for this shelf, 0 for none */
 	float kept;
+	bool zoomable;             /* game shelves only */
+	int zoom;                   /* signed steps from the default, as above */
 	/* The focused game's video snap (src/snapshelf.h), as the cover row has
 	 * it: its picture, its shape and the part of its texture the picture is
 	 * in, how far it has opened (0 to 1), the wait before it, and whether
@@ -129,7 +138,7 @@ typedef struct {
 	int snap_w, snap_h;
 	SDL_Rect snap_src;
 	float snap_k, snap_wait;
-	bool has_snap;
+	bool has_snap, expand;     /* the game Grid's full-screen preview */
 	/* The focused entry's facts, as the cover row has them; `needs` its
 	 * firmware the card lacks, in **warning** */
 	const char *played, *origin, *needs;
