@@ -1881,6 +1881,15 @@ static void launch_on(app *a)
 	launch_on_run(a);
 	late_work_game_close();
 }
+
+/* The covers of a shelf's Grid ahead of its rows in sight let go: the game
+ * gets their memory (DESIGN.md 11.47) */
+static void shelf_rest(app *a, sysview *v)
+{
+	if (v->grid && v->gm.set) evict_grid(v, gg_cols(&v->gm), true);
+	gridcovers_rest(a, v);
+}
+
 static void launch_on_run(app *a)
 {
 	/* The game has the screen, and the CPU: no snap under it */
@@ -1962,10 +1971,8 @@ static void launch_on_run(app *a)
 	if (!sync_before_game(a, a->sys_cursor, v->cursor)) return;
 	/* Either may have moved the shelves */
 	if (!launch_again(a, tag, picked, &v, &o, &s)) return;
-	/* The grid's rows ahead let go: the game gets their memory
-	 * (DESIGN.md 11.47) */
-	if (v->grid && v->gm.set) evict_grid(v, gg_cols(&v->gm), true);
-	gridcovers_rest(a, v);
+	/* A port and Splore start from here on */
+	shelf_rest(a, v);
 
 	snprintf(core, sizeof core, "%s/cores/%s_libretro.so", P_ROOT, s->core);
 	/* Captured once, beside the path it goes into: play time is keyed on the
@@ -2152,6 +2159,9 @@ static void launch_on_run(app *a)
 
 	/* The save picked on Two Saves is the game's still (src/sync_screen.h) */
 	if (!sync_starts(a, sv_game(v, v->cursor)->title)) return;
+	/* Whatever was asked or said since stood over the shelf, which read its
+	 * covers again behind it: nothing draws it from here to the game */
+	shelf_rest(a, v);
 
 	/* A's answer, once nothing is left that can refuse the launch: the
 	 * work below reads files and is not to be waited for. Only for A: a game

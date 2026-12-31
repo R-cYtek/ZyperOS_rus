@@ -58,7 +58,7 @@ static struct {
 	const void *shelf;
 	/* What the last tend looked at, and that it found nothing to ask for:
 	 * the next frame of the same looks at no game again */
-	struct { const void *items; uint32_t opened; unsigned gen; int n, top, dir, cw, ch, look, focus; bool near; } at;
+	struct { const void *items; uint32_t opened; unsigned gen, loads; int n, top, dir, cw, ch, look, focus; bool near; } at;
 	bool     all;
 	/* A shelf's grid as it would open (gridcovers_ahead) */
 	struct { const void *items; int n, cursor, zoom; gg_motion m; } open;
@@ -344,12 +344,14 @@ static void tend(app *a, sysview *v, const gg_motion *m, bool still, bool near)
 	G.top = top;
 	gg_cell(m, &cw, &ch);
 	if (G.all && G.at.items == v->list.items && G.at.opened == m->opened && G.at.gen == snapshelf_media_gen() &&
-	    G.at.n == n && G.at.top == top && G.at.dir == G.dir && G.at.cw == cw && G.at.ch == ch &&
-	    G.at.look == card_look() && G.at.focus == (still ? v->cursor : -1) && G.at.near == near)
+	    G.at.loads == texload_gen() && G.at.n == n && G.at.top == top && G.at.dir == G.dir && G.at.cw == cw &&
+	    G.at.ch == ch && G.at.look == card_look() && G.at.focus == (still ? v->cursor : -1) && G.at.near == near)
 		return;
 	G.at.items = v->list.items;
 	G.at.opened = m->opened;
 	G.at.gen = snapshelf_media_gen();
+	/* a shelf sorted in place is the same list, other games in its rows */
+	G.at.loads = texload_gen();
 	G.at.n = n;
 	G.at.top = top;
 	G.at.dir = G.dir;

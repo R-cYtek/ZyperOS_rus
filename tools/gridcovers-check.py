@@ -9,9 +9,13 @@ picture (ZYPEROS_DESK_DECODE_MS), four times what the GKD Pixel 2 takes: a
 cover asked for as its row comes is late by far, so only one that was in
 hand before the press is there. Opened from the home at rest, and once the
 shelf rests with Down held, a turn back, pages down and up and Up held again,
-it shows no empty cell, at the smallest size and at the one it opens at. Then
-a shelf of more covers than they may hold: what they hold stays under the
-bound.
+it shows no empty cell, at the smallest size and at the one it opens at, and
+a game's details opened and closed let none of them go. Then a shelf of more
+covers than they may hold: what they hold stays under the bound; Favorites
+First turned on, which sorts it in place, brings favorites from far down it
+up under the cursor, and once it rests none of them is empty; and a game that
+a question comes before (its last run stopped by itself with cheats on)
+starts with no more held than one that starts at once.
 
     tools/gridcovers-check.py [BINARY]
 
@@ -29,6 +33,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import fakediatom
 import scratch
 
 scratch.programs()             # those it starts end with it
@@ -66,9 +71,10 @@ def until(get, ok, secs=60.0):
 
 
 class shelf:
-    """The launcher on a shelf of `n` games, their covers read `ms` apart"""
+    """The launcher on a shelf of `n` games, their covers read `ms` apart,
+    `lib` in its library's settings"""
 
-    def __init__(self, tmp, n, zoom, ms):
+    def __init__(self, tmp, n, zoom, ms, lib=()):
         base = self.base = Path(tmp) / f'z{zoom}'
         for d in ('ZyperOS', 'Roms', 'userdata', 'shared', 'web', 'flags', 'ctl'):
             (base / d).mkdir(parents=True)
@@ -83,8 +89,12 @@ class shelf:
             ImageDraw.Draw(im).rectangle((40, 60, 317, 160 + 40 * k), fill=(230, 200 - 20 * k, 60))
             im.save(base / f'art{k}.png')
         for i in range(n):
-            (media.parent / f'Game {i:04d}.sfc').touch()
+            (media.parent / f'Game {i:04d}.sfc').write_bytes(b'\0' * 4096)
             os.link(base / f'art{i % 6}.png', media / f'Game {i:04d}.png')
+        fakediatom.install(base / 'ZyperOS')
+        (base / 'ZyperOS/cores').mkdir()
+        for core in row.split('|')[3].split(','):
+            (base / f'ZyperOS/cores/{core}_libretro.so').write_bytes(b'\177ELF' + bytes(4096))
         # the shelf it opens on, its first game
         (base / 'ZyperOS/.last').write_text('SFC\nGame 0000.sfc\n\n')
         # a socket's path is short (104 on a Mac)
@@ -94,6 +104,7 @@ class shelf:
                    ZYPEROS_SHARED=str(base / 'shared'), ZYPEROS_WEB=str(base / 'web'),
                    ZYPEROS_FONT=str(ROOT / 'design/fonts/menu.ttf'), ZYPEROS_MP4_SOCKET=str(base / 'player'),
                    ZYPEROS_FLAG_DIR=str(base / 'flags'), ZYPEROS_CTL_DIR=str(base / 'ctl'),
+                   ZYPEROS_DIATOM_SOCKET=f'{self.sock}.d', ZYPEROS_DIATOM_PIDFILE=f'{self.sock}.p',
                    ZYPEROS_DESK_FORCE='1', ZYPEROS_DESK_SOCK=str(self.sock), ZYPEROS_DESK_FRAME='0',
                    ZYPEROS_DESK_ZOOM='0.5', ZYPEROS_DESK_DECODE_MS=str(ms),
                    SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', SDL_RENDER_DRIVER='software')
@@ -101,6 +112,9 @@ class shelf:
         subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
         with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
             for k, v in (('view.SFC', 'grid'), ('saver', '0'), ('grid.zoom', str(zoom))):
+                db.execute('insert or replace into settings(key, value) values(?, ?)', (k, v))
+        with closing(sqlite3.connect(base / 'shared/.zyperos/library.db')) as db, db:
+            for k, v in lib:
                 db.execute('insert or replace into settings(key, value) values(?, ?)', (k, v))
         self.log = open(base / 'log', 'w')
         self.p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=self.log,
@@ -122,7 +136,8 @@ class shelf:
             self.p.kill()
             self.p.wait()
         self.log.close()
-        self.sock.unlink(missing_ok=True)
+        for end in ('', '.d', '.p'):
+            Path(f'{self.sock}{end}').unlink(missing_ok=True)
         if why[0]:
             print((self.base / 'log').read_text()[-3000:])
 
@@ -136,7 +151,9 @@ class shelf:
         return ask(self.sock, 'stats')['grid']
 
     def tap(self, key):
+        """Down, and let go: a key still down takes no second press"""
         ask(self.sock, f'tap {key} 40')
+        until(self.state, lambda s: not s.get('held'), 2)
 
     def rest(self):
         """At rest with no picture on its way, for three looks in a row"""
@@ -155,6 +172,13 @@ class shelf:
         check(cells > 0 and not empty and self.state()['cursor'] != at,
               f'{what}: {empty} of {cells} cells drawn were empty')
 
+    def to(self, key, ok, what):
+        """`key`, then the state `ok` says"""
+        self.tap(key)
+        got = until(self.state, ok, 20)
+        if not ok(got):
+            raise RuntimeError(f'{what}: {got.get("screen")}, {got.get("focus")}')
+
     def held(self, key, secs):
         ask(self.sock, f'press {key}')
         time.sleep(secs)
@@ -165,6 +189,71 @@ def pages(s, key, n):
     for _ in range(n):
         s.tap(key)
         time.sleep(0.2)
+
+
+def details(s):
+    """X and B: what was in hand is"""
+    s.rest()
+    was = s.grid()['bytes']
+    s.to('x', lambda t: t.get('screen') not in ('games', '', None), 'X, the details')
+    s.to('b', lambda t: t.get('screen') == 'games', 'B, the shelf')
+    now = s.grid()['bytes']
+    check(now >= was > 0, f'its details closed: {now / 2**20:.1f} MB of {was / 2**20:.1f} still in hand')
+
+
+def favorites_first(s):
+    """Turned on in the shelf's menu, the cursor's game the first favorite, so
+    its place, the window and the list are the same with others in them"""
+    s.rest()
+    s.to('menu', lambda t: t.get('screen') not in ('games', '', None), 'MENU')
+    for _ in range(30):
+        at = s.state()
+        if at.get('focus') == 'Favorites First':
+            break
+        s.to('down', lambda t: t.get('cursor') != at.get('cursor'), 'Down in the menu')
+    s.tap('a')
+    s.to('b', lambda t: t.get('screen') == 'games', 'B, the shelf')
+    s.rest()
+    # drawn again as it is: the menu opened over it, and closed
+    a = s.grid()
+    s.to('menu', lambda t: t.get('screen') not in ('games', '', None), 'MENU')
+    s.to('b', lambda t: t.get('screen') == 'games', 'B, the shelf')
+    time.sleep(0.5)
+    b = s.grid()
+    cells, empty = b['cells'] - a['cells'], b['empty'] - a['empty']
+    check(cells > 0 and not empty and s.state()['cursor'] == 0,
+          f'sorted in place, at rest: {empty} of {cells} cells drawn were empty')
+
+
+def played(s):
+    """A: a game runs, and what was held as it did. The launcher reads the
+    socket again only after it, so a line sent meanwhile is answered first
+    thing then, when a picture or two at most can have come again"""
+    plays = s.base / 'plays'
+    ask(s.sock, 'tap a 40')
+    if not until(plays.exists, bool, 20):
+        raise RuntimeError(f'A, no game: {s.state().get("screen")}, {s.state().get("focus")}')
+    held = s.grid()['bytes']
+    until(s.state, lambda t: t.get('screen') == 'games' and not t.get('held'))
+    return held
+
+
+def before_games(s, asked):
+    """What is held as a game runs: the shelf's first, then the one beside it,
+    `asked` about first"""
+    plays = s.base / 'plays'
+    (s.base / 'ZyperOS/diatom-plays').write_text(f': > "{plays}"\nsleep 1\nrm "{plays}"\n')
+    s.rest()
+    plain = played(s)
+    s.to('right', lambda t: t.get('focus') == asked, 'Right')
+    s.rest()
+    s.to('a', lambda t: t.get('screen') not in ('games', '', None), 'A, the question')
+    s.rest()
+    behind = s.grid()['bytes']
+    held = played(s)
+    check(plain < behind / 2 and held < behind / 2,
+          f'a game asked about first: {held / 2**20:.1f} MB held, {plain / 2**20:.1f} with nothing asked, '
+          f'{behind / 2**20:.1f} behind the question')
 
 
 def main():
@@ -178,13 +267,19 @@ def main():
                       f'opened from the home at rest: {g["empty"]} of {g["cells"]} cells drawn were empty')
                 s.rest()
                 s.shown('Down held', lambda: s.held('down', 1.6))
-                s.shown('a turn back', lambda: s.held('up', 0.9))
-                s.shown('five pages down', lambda: pages(s, 'r1', 5))
+                # to the top, where Up stops, and pages short of the foot, which R1 goes round from
+                s.shown('a turn back', lambda: s.held('up', 2.6))
+                s.shown('three pages down', lambda: pages(s, 'r1', 3))
                 s.shown('a page up', lambda: pages(s, 'l1', 1))
                 s.shown('Up held again', lambda: s.held('up', 1.2))
+                details(s)
         print('gridcovers: the largest size, 200 games')
-        with shelf(tmp, 200, 0, 0) as s:
-            s.rest()
+        far = [f'Game {i:04d}.sfc' for i in (0, *range(150, 162))]
+        lib = [(f'fav.SFC\t{g}', '1') for g in far]
+        lib += [(f'cheats.SFC.{far[1]}', '0'), (f'cheats-crash.SFC.{far[1]}', '1')]
+        with shelf(tmp, 200, 0, 60, lib) as s:
+            favorites_first(s)
+            before_games(s, far[1][:-4])
             s.held('down', 2.0)
             s.rest()
             most = s.grid().get('most', 0)

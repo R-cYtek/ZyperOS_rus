@@ -2279,7 +2279,7 @@ button once):
 | SELECT | **Quick Settings** (11.99), in a game's menu too. MP4 is its first tile, so A right after it |
 | MENU | the settings of the place, then Quick Settings from that first menu. MENU on the sheet closes both. In a submenu it closes the stack |
 | L1/R1 | the tab, the page or the track before and after |
-| L2/R2 | the song before and after |
+| L2/R2 | the song before and after; on a Grid and in Album, its size |
 
 A list opens Details with `more_list` (src/morelist.h), a panel with the item's
 name as its heading; a game's is its details page (11.31).
@@ -9405,7 +9405,8 @@ counted round the ends, so a page, the other end and a turn back find theirs
 as a step does. Each frame's order takes the place of the last one's, so a
 turn never waits behind the rows it left. They are kept by the game, not by
 its place on a shelf: a shelf sorted or opened again, and Favorites beside
-it, find what is in hand; one made for another size, look or picture stays on
+it, find what is in hand, and Details closed with no picture changed lets none
+go; one made for another size, look or picture stays on
 the screen until its new one comes. The home at rest on a system asks for the
 window its Grid opens with and a page either side, so A shows them whole. `check-gridcovers` holds Down, a turn
 back and the pages to no empty cell, each picture four times as slow as the
@@ -9414,7 +9415,8 @@ scrolled; the rows ahead were asked for once every cover in sight was in, so
 a held Down, up to 30 rows a second, outran them.)*
 With the grid at rest the focused game and three either side have the cover
 row's pictures too, for the launch and the other views. Before a game starts
-the grid lets go of all but the rows in sight, so the game has that memory.
+the grid lets go of all but the rows in sight, so the game has that memory:
+after the last thing asked, as a question's shelf behind it reads them again.
 Folders, apps, Recents' Last Screen and MP4's shelf keep a page either side
 of their window in the row's own pictures (`gg_row_kept`). The row keeps
 eight.

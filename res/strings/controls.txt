@@ -177,20 +177,20 @@ ko = 시스템 3개·한 화면 이동
 ru = 3 системы, экран
 
 [controls.songs]
-note = What L2/R2 do: the previous or next song of the music playing.
-en = Previous/next song
-zh-Hans = 上一首/下一首
-es = Cambiar canción
-pt-BR = Trocar música
-fr = Changer de morceau
-de = Titel wechseln
-ja = 前/次の曲
-it = Cambia brano
-vi = Bài trước/sau
-ko = 이전/다음 곡
+note = What L2/R2 do: the previous or next song of the music playing; where the home or a games shelf is a Grid, its size (Zoom, as Album says it).
+en = Song, or Grid zoom
+zh-Hans = 切歌或网格缩放
+es = Música o zoom Cuadrícula
+pt-BR = Música ou zoom da Grade
+fr = Morceau ou zoom Grille
+de = Titel oder Raster-Zoom
+ja = 曲/グリッドのズーム
+it = Brano o zoom Griglia
+vi = Bài hoặc thu phóng Lưới
+ko = 곡 또는 격자 확대/축소
+ru = Песня или масштаб Сетки
 
 # On the shelf
-ru = Сменить песню
 
 [controls.open_play]
 note = What A does on the home and a shelf: open a system, play a game.

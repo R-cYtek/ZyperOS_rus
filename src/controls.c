@@ -167,8 +167,8 @@ static int moving(menu_row *out)
 	 * 2026-11-06), in one row as the guide has it */
 	out[n++] = (menu_row){ "L1/R1", T(S_CONTROLS_JUMP_SYSTEMS), false };
 	/* The songs, on the home and the shelf alike: MP4's while it plays
-	 * behind them, else the menu music's. Here and not on the shelf's page,
-	 * which Favorite fills. */
+	 * behind them, else the menu music's; on either's Grid, its size. Here
+	 * and not on the shelf's page, which Favorite fills. */
 	out[n++] = (menu_row){ "L2/R2", T(S_CONTROLS_SONGS), false };
 	/* Here rather than on Anywhere, which is full: it works outside a game,
 	 * and in one L2 and R2 are the game's. On the shelf's page until
