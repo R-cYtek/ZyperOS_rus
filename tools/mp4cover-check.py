@@ -165,6 +165,52 @@ def run(desk, tmp, card):
                 walk.ask(dsock, 'release right')
                 check(ok and held == 0, f'Right held over the album browser: {held} looks on the card')
             check(ok, 'completed the album browser walk')
+            if ok:
+                # All Songs has three consecutive tracks on each album.
+                # Capture the selected record at both boundaries of a held
+                # scroll. Compare the sleeve itself, not a generic art flag.
+                songs = 'Demo Library / All Songs'
+                ok = (w.step('r1', 'MP4 / Music / Artists', 'Demo Library') and
+                      w.step('a', 'Artists / Demo Library', 'All Songs') and
+                      w.step('a', songs, 'First Light'))
+                check(ok, 'open the mixed song list')
+            if ok:
+                def sleeve():
+                    bpp, pixels = quit_check.png.load(str(shot('sleeve')), 211)
+                    rgb = pixels[210][136*bpp:136*bpp+3]
+                    return next((k for k, color in enumerate(COLORS)
+                                 if all(abs(rgb[j] - color[j]) <= 2 for j in range(3))), -1)
+
+                def cursor():
+                    return w.state().get('cursor', -1)
+
+                # Visit each first so disk or decoder speed cannot fail
+                # the cache test. Use the selected row's own title order.
+                for i in range(9):
+                    if i:
+                        w.press('down')
+                    if i % 3 == 0:
+                        ok = waited(lambda: cursor() == i and sleeve() == i // 3, f'sleeve at {i}')
+                        if not ok:
+                            break
+                if ok:
+                    for key, edges in [('up', (5, 2)), ('down', (3, 6))]:
+                        walk.ask(dsock, 'press ' + key)
+                        try:
+                            for edge in edges:
+                                passed = (lambda: cursor() <= edge) if key == 'up' else (lambda: cursor() >= edge)
+                                if not waited(passed, f'{key} to album at {edge}'):
+                                    break
+                                got = sleeve()
+                                check(got == edge // 3, f'held {key}, song {edge}: cover {got}, expected {edge // 3}')
+                        finally:
+                            walk.ask(dsock, 'release ' + key)
+                        if key == 'up':
+                            for _ in range(3):
+                                if cursor() == 0:
+                                    break
+                                w.press('up')
+                            check(cursor() == 0, 'start the downward scroll on the first song')
             walk.ask(dsock, 'quit')
             p.wait(timeout=CEILING)
         except (OSError, subprocess.TimeoutExpired, ValueError) as e:

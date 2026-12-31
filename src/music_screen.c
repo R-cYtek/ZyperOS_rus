@@ -715,9 +715,7 @@ typedef struct {
 	/* A playlist's page: its name (the favorites' PL_FAVORITES), read again
 	 * after a song may have left it; "" for any other list */
 	char  list[PL_NAME];
-	int   cover;            /* the album whose cover was requested last, plus one: 0 none */
-	int   at;               /* the row the cursor was on, and since when */
-	unsigned at_ms;
+	int   warmed;           /* last row whose neighbours were requested, plus one */
 } album_ctx;
 
 /* The songs of the playlist `name` that are on the card, into `out` */
@@ -820,44 +818,49 @@ static void album_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool foc
 	ui_text_tabular(r, f, label, box.x + box.w - DS_HINT_GAP, ui_cap_y(f, box.y + box.h / 2), 1, ink);
 }
 
-/* Whether the cursor goes by itself, a key held that steps it: the pace of
- * its steps, 0 once it rests (a tap rests at once). A key held on at the
- * list's end steps nothing, and rests there. */
-static unsigned album_going(const app *a, album_ctx *c, int cursor, unsigned now)
-{
-	static const in_button KEY[] = { IN_UP, IN_DOWN, IN_L1, IN_R1 };
-	unsigned every = 0;
-	size_t i;
-
-	if (cursor != c->at) { c->at = cursor; c->at_ms = now; }
-	for (i = 0; i < sizeof KEY / sizeof KEY[0]; i++)
-		if (a->in.down[KEY[i]] && a->in.repeat_every[KEY[i]] > every) every = a->in.repeat_every[KEY[i]];
-	return every && now - c->at_ms < every + DS_MS_QUICK ? every : 0;
-}
-
-/* The artwork follows the selected song. A held key can pass many albums
- * before the next frame, so ask the thumbnail worker only where it rests. */
+/* The artwork follows the selected song even on a held key. Use the
+ * four large slots for the current record and nearby records. */
 static void album_cover(app *a, album_ctx *c, int al, int cursor, SDL_Rect box, uint32_t *wait)
 {
 	const bool artist = c->albums && !cursor;
-	SDL_Texture *pic = NULL;
-
-	if (al >= 0) {
-		if (album_going(a, c, cursor, plat_now_ms()) && c->cover != al + 1) {
-			if (*wait > DS_MS_PRESS) *wait = DS_MS_PRESS;
-		} else {
-			c->cover = al + 1;
-			if (artist) pic = mp4thumb_feature(a, al, true, MPAGE_QUAD_PX, NULL, 0);
-			if (!pic) pic = mp4thumb_whole(a, al, MPAGE_COVER_PX);
-		}
-	}
+	SDL_Texture *pic = artist ? mp4thumb_feature(a, al, true, MPAGE_QUAD_PX, NULL, 0) : NULL;
+	if (!pic && al >= 0) pic = mp4thumb_selected(a, al, MPAGE_COVER_PX);
 	ui_lift(a->r, &box, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
 	ui_round_rect(a->r, &box, 12, ui_col(theme()->raised, 255));
 	if (pic) {
 		mb_image_in(a->r, pic, box, 12, true);
+	} else if (al >= 0 && !c->albums) {
+		/* A track without a readable sleeve still has its own title.
+		 * No borrowed cover or generic tape while the worker reads it. */
+		const char *name = album_name_of(c, cursor);
+		mb_text_line(a->r, page_font(PAGE_GAME_TITLE), name, box.x + DS_SECTION,
+		             box.y + box.h / 2, box.w - 2 * DS_SECTION, UI_TEXT,
+		             mq_phase(MQ_ROWS, cursor, al), wait);
 	} else {
 		const ds_pixel mark = artist ? DS_PIXEL_MP4_ARTIST : al < 0 ? DS_PIXEL_MP4_SONGS : DS_PIXEL_MP4_TAPE;
 		mb_glyph(a->r, mark, box.x + box.w / 2, box.y + box.h / 2, box.w / 3);
+	}
+
+	if (shot_path || c->albums || c->album >= 0 || al < 0 || c->warmed == cursor + 1) return;
+	int n;
+	const int *songs = album_songs(c, &n);
+	const ms_lib *m = music();
+	if (!songs || !m || n < 2) return;
+	const int dir = c->warmed && cursor + 1 < c->warmed ? -1 : 1;
+	c->warmed = cursor + 1;
+	/* Warm the next different record in either direction. Bound the
+	 * walk even when hundreds of adjacent tracks share a sleeve. */
+	int last = al;
+	for (int d = dir, k = 0; k < 2; k++, d = -d) {
+		for (int step = 1; step <= 6; step++) {
+			const int i = cursor + step * d;
+			if (i < 0 || i >= n) break;
+			const int other = m->songs[songs[i]].album;
+			if (other == al) continue;
+			if (other != last) mp4thumb_whole(a, other, MPAGE_COVER_PX);
+			last = other;
+			break;
+		}
 	}
 }
 
