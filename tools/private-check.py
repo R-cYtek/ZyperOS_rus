@@ -648,7 +648,7 @@ Clear the second stage without losing a life. | Reach the fortress above the clo
 Beat the Koma Faction's general in the arena on Hard, with no  | continues, no items and no help from a second player, and do it
 before the timer reaches thirty seconds.\\n\\nYour score must be  | higher than the arena's own for the stage, or it does not count.
 firmware.bin | Celeste | my-game.zip | Retro Racer X | Fixture (Japan) | Midgarsormr | Castlevania - Symphony of the Night | Tobu Tobu Girl | Tobu Tobu Girl.gb
-Rainy Night.mp3 | Stardew Valley | Super Metroid | Super Metroid (USA) | Hagane: The Final Conflict
+Rainy Night.mp3 | Stardew Valley | Super Metroid | Super Metroid (USA) | /SNES/Super Metroid (USA) 2026-11-20 21.39.02.mp4 | Hagane: The Final Conflict
 Contra (USA).zip | receiving Contra (USA).zip | PICO-8 | pico-8_0.2.7_windows.zip | pico-8_0.2.7_raspi.zip | DTOV
 Mega Man 3 | Mega Man 2 | Tetris | Metal Gear | Castlevania | Tekken | Crash | Tony Hawk | Spyro
 Neon Harbor | The Lowlights | Paper Satellites | Mira Vale | Slow Static | Coastline Radio | Juno Park | Afterglow Sessions
