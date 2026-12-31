@@ -15,7 +15,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("rs", ROOT / "tools" / "readme-shots.py")
 R = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(R)
-LANGS = ("zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko", "ru")
+# English has no file. Exercise the recorder bitmap separately.
+def translations():
+    text = (ROOT / "res/strings/tape.txt").read_text(encoding="utf-8")
+    lines = text.split("[tape.skips]", 1)[1].split("[", 1)[0].splitlines()
+    codes = [line.split("=", 1)[0].strip() for line in lines if "=" in line]
+    assert "en" in codes
+    return tuple(code for code in codes if code not in ("en", "note"))
+
+
+LANGS = translations()
 
 
 def main():
@@ -42,7 +51,7 @@ def main():
             print("check-tapewords: not written,", b)
         if bad:
             return 1
-        return subprocess.run([str(ROOT / "build-native/tapewords-test"), *(["--keep", keep] if keep else []), *files]).returncode
+        return subprocess.run([str(ROOT / "build-native/tapewords-test"), *(["--keep", keep] if keep else []), "--english", *files]).returncode
 
 
 if __name__ == "__main__":

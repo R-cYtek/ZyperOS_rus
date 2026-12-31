@@ -77,6 +77,78 @@ static void pictures(const char *file, const char *dir)
 	}
 }
 
+/* Use actual source-frame sizes. In particular 160 x 144 is doubled
+ * before drawing, whereas 160 x 224 stays 160 wide. The panel's size
+ * does not enter the tape renderer. */
+static void recap(const char *file, const char *dir)
+{
+	static const int size[][2] = {
+		{ 144, 224 }, { 160, 224 }, { 256, 224 }, { 320, 240 }, { 160, 144 },
+		{ 144, 448 }, { 160, 400 }, { 256, 448 }, { 320, 480 }, { 640, 480 }
+	};
+	const bool english = !tapewords_on();
+
+	for (unsigned i = 0; i < sizeof size / sizeof *size; i++)
+	for (int bpp = 2; bpp <= 4; bpp += 2) {
+		const int w = size[i][0], h = size[i][1];
+		void *px = calloc((size_t)w * h, (size_t)bpp);
+		if (!px) { ck(0, file, "frame allocation"); return; }
+		for (int end = 0; end < 2; end++)
+			for (int mode = 0; mode < 4; mode++) {
+				const bool plain = mode == 2;
+				if (plain && english) continue;   /* the platform HUD */
+				const int tall = h >= 200 ? h : h * 2;
+				/* Put the moving bar on the footer itself as well. */
+				const uint64_t ms = mode == 3 ? (uint64_t)(tall + 30 - (tall >= 400 ? 54 : 27)) * 1000 / 150 :
+				                    mode == 1 ? 733 : 4000;
+				tape_look l = { .recap = true, .forward = true, .plain = plain, .k = mode == 1 || mode == 3 ? .7 : 0,
+				                .top = end ? "PRESS ANY" : "LAST TIME", .under = end ? "BUTTON >" : "ON...",
+				                .foot = end ? "ABCDEFGHIJKLMNOPQRSTUVWX" : "ANY BUTTON SKIPS" };
+				int W, H;
+				const uint32_t *out = tape_draw(px, w, h, (size_t)w * bpp, bpp, &l, ms, &W, &H);
+				if (!out) { ck(0, file, "recap output"); continue; }
+				if (dir && bpp == 4 && (i == 0 || i == 5)) keep(dir, file, 100 + (int)i * 10 + end * 4 + mode, out, W, H);
+				uint32_t *copy = malloc((size_t)W * H * sizeof *copy);
+				if (!copy) { ck(0, file, "recap copy"); continue; }
+				memcpy(copy, out, (size_t)W * H * sizeof *copy);
+				/* A matched blank removes the noise, including the moving
+				 * bar. Compare the entire line in plain mode. */
+				l.top = l.under = l.foot = NULL;
+				out = tape_draw(px, w, h, (size_t)w * bpp, bpp, &l, ms, &W, &H);
+				int lo = W, hi = -1, ink = 0;
+				if (out) for (int y = plain ? 0 : H / 2; y < (plain ? H / 2 : H); y++)
+					for (int x = 0; x < W; x++) {
+						const int k = y * W + x;
+						if (copy[k] == out[k]) continue;
+						if (x < lo) lo = x;
+						if (x > hi) hi = x;
+						ink++;
+					}
+				char msg[144];
+				snprintf(msg, sizeof msg, "%dx%d %s mode %d, ink %d..%d", w, h, end ? "name" : "skip", mode, lo, hi);
+				ck(ink > 20 && lo >= (mode == 0 ? 16 : 2) && hi < W - (mode == 0 ? 8 : 2), file, msg);
+				if (english || (end && !plain)) {
+					/* Replace the last bitmap letter by a space of the same
+					 * width. Missing final glyphs cannot pass this test. */
+					l.foot = end ? "ABCDEFGHIJKLMNOPQRSTUVW " : "ANY BUTTON SKIP ";
+					out = tape_draw(px, w, h, (size_t)w * bpp, bpp, &l, ms, &W, &H);
+					int changed = 0;
+					if (out) for (int y = H / 2; y < H; y++)
+						for (int x = 0; x < W; x++) changed += copy[y * W + x] != out[y * W + x];
+					ck(changed > 0, file, "last bitmap glyph reaches the frame");
+				} else {
+					/* Hide just the footer. Plain output also has a header. */
+					l.top = end ? "PRESS ANY" : "LAST TIME";
+					l.under = end ? "BUTTON >" : "ON...";
+					out = tape_draw(px, w, h, (size_t)w * bpp, bpp, &l, ms, &W, &H);
+					ck(out && memcmp(copy, out, (size_t)W * H * 4), file, "translated footer contributes ink");
+				}
+				free(copy);
+			}
+		free(px);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	const char *dir = NULL;
@@ -89,6 +161,11 @@ int main(int argc, char **argv)
 		char tmp[512];
 
 		if (!strcmp(argv[a], "--keep") && a + 1 < argc) { dir = argv[++a]; continue; }
+		if (!strcmp(argv[a], "--english")) {
+			ck(tapewords_load("") && !tapewords_on(), "en", "native bitmap");
+			recap("en", dir);
+			continue;
+		}
 		ck(tapewords_load(argv[a]) && tapewords_on(), argv[a], "is read");
 		if (!tapewords_on()) continue;
 		for (i = 0; i < N - 2; i++) {
@@ -115,6 +192,7 @@ int main(int argc, char **argv)
 				if (w && w->w * 14 / w->cap_h > 228 * 3 / 2) { printf("  %s: %d wide\n", LINES[i][2], w->w * 14 / w->cap_h); ck(0, argv[a], "a foot too long"); }
 			}
 		}
+		recap(argv[a], dir);
 		pictures(argv[a], dir);
 		/* With VHS Effect off the longest line stays inside 256 dots: its
 		 * left edge as it was */

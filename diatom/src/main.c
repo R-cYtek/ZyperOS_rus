@@ -3911,7 +3911,7 @@ static void say_plain(const tape_look *l)
 static void plain_look(tape_look *l)
 {
 	if (tapewords_on()) {
-		*l = (tape_look){ .forward = true, .plain = true, .top = l->top, .under = l->under, .foot = l->foot,
+		*l = (tape_look){ .forward = true, .plain = true, .recap = l->recap, .top = l->top, .under = l->under, .foot = l->foot,
 		                  .gone = l->gone, .foot_gone = l->foot_gone };
 		return;
 	}
@@ -4492,7 +4492,7 @@ static bool last_time(const diatom_session *sn, double fps)
 				diatom_port_present(dark, g_frame_w, g_frame_h, (size_t)g_frame_w * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
 		} else if (frame_px()) {
 			const bool over = at >= end;
-			tape_look l = { .k = g_vhs ? .7 : 0.0, .forward = true, .top = over ? "PRESS ANY" : "LAST TIME",
+			tape_look l = { .k = g_vhs ? .7 : 0.0, .forward = true, .recap = true, .top = over ? "PRESS ANY" : "LAST TIME",
 			                .under = over ? "BUTTON >" : "ON...", .foot = over ? name : "ANY BUTTON SKIPS" };
 			const uint32_t *px;
 
