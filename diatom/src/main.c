@@ -5573,6 +5573,9 @@ static int run_session_inner(const diatom_session *sn)
 			diatom_env_frame_begin();
 			g_core->run();
 			if (diatom_env_core_quit() || g_terminate) break;
+			/* Ended among the lines taken before the first frame: that
+			 * STOP is off the socket, where the look below is for one */
+			if (stop) break;
 			/* A slow boot is left when the launcher asks, not at its end */
 			if (diatom_vk_booting() && diatom_proto_stop_waiting()) break;
 			/* None of them on the panel for a game that starts paused: its
