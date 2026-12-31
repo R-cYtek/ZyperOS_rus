@@ -11,7 +11,9 @@
 #      list's, and is built again with the new ones;
 #   4. the next start has them at once;
 #   5. Videos/ taken away: the shelf still comes up with the list's, which is
-#      what says that the folder was not read, and then they go;
+#      what says that the folder was not read, and then they go. MP4 stays on
+#      Home with nothing in it (docs/guide.md, MP4), so the read that finds
+#      none is followed by an empty shelf;
 #   6. Videos/ back, the list empty: read for the shelf, so that a card with
 #      videos never shows none.
 #
@@ -101,7 +103,7 @@ is "3 videos, 4 tracks;" "the next start has them at once"
 echo "Videos/ taken away"
 mv "$D/Videos" "$D/away" || exit 1
 start 5 "$STILL"
-is "3 videos, 4 tracks;none;" "the list's first, with no folder to read, and then none"
+is "3 videos, 4 tracks;none;0 videos, 0 tracks;" "the list's first, with no folder to read, and then an empty shelf"
 
 echo "Videos/ back, with the list empty"
 mv "$D/away" "$D/Videos" || exit 1
