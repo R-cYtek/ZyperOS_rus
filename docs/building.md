@@ -160,7 +160,7 @@ hand)". Green beside it says nothing of the rest of the suite on Linux. The merg
 train runs the suite in Ubuntu before it moves `main`, on arm64 when it runs
 on an Apple silicon Mac, where GitHub's runners are x86_64: what differs
 between the two outside the `x86_64` checks shows on `main`. For a change that goes in without a
-train, ask for the eighteen parts by hand, on the branch's newest commit:
+train, ask for the twenty parts by hand, on the branch's newest commit:
 
     gh workflow run check.yml --ref BRANCH
     gh run list --workflow check.yml --branch BRANCH --event workflow_dispatch
@@ -178,8 +178,8 @@ but not while it has a merge conflict: GitHub starts no workflow for it then,
 so what runs or waits goes on. On `main` a run goes to its end, and of the
 merges meanwhile the newest waits; a run by hand is in nobody's way.
 
-On CI the suite is eighteen jobs on Ubuntu 24.04, `check-linux (1)` to `(18)`, one
-runner each (`make check` with `CHECK_SHARD=I/18`), beside `check-macos`
+On CI the suite is twenty jobs on Ubuntu 24.04, `check-linux (1)` to `(20)`, one
+runner each (`make check` with `CHECK_SHARD=I/20`), beside `check-macos`
 (`check-macos.yml`, `make check-simulator check-qemu-image check-libco`: the simulator's Swift
 tests draw with CoreGraphics, `tools/qemu-run.sh start` is a Mac's, and
 `check-libco` runs aarch64 code on its Apple silicon), and `Linux suite`
@@ -204,9 +204,10 @@ that took 25 minutes (2026-12-03), 193,000 when all four ran past the 45
 minutes a job has (2026-12-22). In eight parts the same launches took 22
 minutes on GitHub's fast runners and 35 on its slow ones (2026-12-23); six of
 ten parts ran past their 38 minutes (2026-12-27); with sixteen and 379,000
-launches the parts took 21 to 37 (2026-12-29), and eighteen, for the 396,000
-of the next release, are worked out at 24 to 34. When a
-part nears its limit again, add one: the `matrix` and the `/18` in
+launches the parts took 21 to 37 (2026-12-29), and of eighteen the first ran
+past its 38 three times (2026-12-31). Twenty, with that day's times, are worked
+out at 27 to 30 minutes. When a
+part nears its limit again, add one: the `matrix` and the `/20` in
 `check.yml`. One macOS runner took 32 to 39 minutes, 26 of them
 `check-i18n-shots`.
 After a check is added or gets much slower, write the table again from a
