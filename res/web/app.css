@@ -917,8 +917,19 @@ a.btn { text-decoration: none; }
 .album .pic[aria-pressed="true"]::after { content: ""; position: absolute; right: 8px; bottom: 8px; width: 26px; height: 26px;
               border-radius: 50%; background: var(--accent) center / 16px no-repeat
               url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111310' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
-.album .len { position: absolute; right: 6px; top: 6px; padding: 1px 8px; border-radius: 10px; background: rgba(0, 0, 0, .66);
-              color: #fff; font-size: 13px; }
+.clip { position: relative; }
+.clip .pic { display: block; width: 100%; }
+.movie-play { position: relative; display: grid; place-items: center; overflow: hidden;
+              padding: 0; border: 0; background: rgba(0, 0, 0, .68); color: white;
+              width: 40px; height: 40px; font-size: 16px; border-radius: 6px; flex: none; cursor: pointer; }
+.movie-play:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.clip .movie-play { position: absolute; top: 4px; right: 4px; border-radius: 50%; }
+.clip canvas, .movie-play canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.clip .pic[aria-pressed="true"] canvas { transform: scale(.86); }
+.row .movie-play { isolation: isolate; text-shadow: 0 1px 3px #000; }
+.row .movie-play canvas { z-index: -1; opacity: .72; }
+.dialog .panel.preview { max-width: 760px; max-height: 94vh; max-height: 94dvh; overflow: auto; }
+.preview video { display: block; width: 100%; min-width: 0; max-height: 62vh; max-height: 62dvh; background: #000; }
 @media (max-width: 879px) { .album .day { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; } }
 /* Borders (app.js, "Borders"): a screen for each system, its picture on it
  * and the game's place dark; an empty one is dashed, as a drop is */

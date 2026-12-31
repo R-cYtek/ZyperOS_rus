@@ -128,6 +128,8 @@ static void handler(httpd_req *r, bool done, void *ctx)
 		httpd_reply(r, 200, "text/plain", n, strlen(n), NULL);
 	} else if (!strcmp(p, "/file")) {
 		httpd_reply_file(r, (const char *)ctx, "application/octet-stream", NULL);
+	} else if (!strcmp(p, "/video")) {
+		httpd_reply_video_fd(r, open((const char *)ctx, O_RDONLY), "video/mp4");
 	} else if (!strcmp(p, "/up")) {
 		httpd_reply_upgrade(r, "Upgrade: test\r\nConnection: Upgrade\r\n", on_taken, NULL);
 	} else {
@@ -498,7 +500,83 @@ int main(void)
 		CHECK(g_ends == 1 && g_end_whole == 1,
 		      "a finished download reported its end %d time(s), whole=%d",
 		      g_ends, g_end_whole);
+		/* A seek past one budget and a body across two more. */
+		fd = cl_connect();
+		{
+			char *buf = malloc(n + 4096);
+			const char *req = "GET /video HTTP/1.1\r\nRange: bytes=300123-899876\r\n\r\n";
+			size_t got = talk(fd, req, strlen(req), buf, n + 4096);
+			const char *b = body_of(buf);
+			size_t span = 899876 - 300123 + 1;
+
+			CHECK(status_of(buf) == 206 && strstr(buf, "Content-Range: bytes 300123-899876/900000\r\n"),
+			      "large preview range missing");
+			CHECK(got >= span && b == buf + got - span && !memcmp(b, big + 300123, span),
+			      "large preview skipped or repeated bytes");
+			free(buf);
+		}
+		close(fd);
+		settle();
+		/* A decoder can cancel its request as soon as it has one frame. */
+		fd = cl_connect();
+		{
+			const char *req = "GET /video HTTP/1.1\r\nRange: bytes=3-\r\n\r\n";
+			CHECK(cl_write(fd, req, strlen(req)) && recv(fd, resp, 1, 0) == 1, "no preview to cancel");
+		}
+		close(fd);
+		settle();
+		CHECK(httpd_conn_count() == 0, "a cancelled preview kept its socket");
 		free(big);
+	}
+
+	printf("  one byte range on an inline video:\n");
+	fresh(tmpf);
+	{
+		static const struct {
+			const char *headers;
+			int status;
+			const char *span, *body;
+		} cases[] = {
+			{ "", 200, NULL, "0123456789" },
+			{ "Range: bytes=0-1\r\n", 206, "0-1/10", "01" },
+			{ "rAnGe: BYTES=8-\r\n", 206, "8-9/10", "89" },
+			{ "Range: bytes=4-4\r\n", 206, "4-4/10", "4" },
+			{ "Range: bytes=9-90\r\n", 206, "9-9/10", "9" },
+			{ "Range: bytes=-3\r\n", 206, "7-9/10", "789" },
+			{ "Range: bytes=-11\r\n", 206, "0-9/10", "0123456789" },
+			{ "Range: bytes=10-\r\n", 416, "*/10", "" },
+			{ "Range: bytes=-0\r\n", 416, "*/10", "" },
+			{ "Range: bytes=8-1\r\n", 416, "*/10", "" },
+			{ "Range: bytes=0-1,3-4\r\n", 416, "*/10", "" },
+			{ "Range: bytes=1-\r\nRange: bytes=2-\r\n", 416, "*/10", "" },
+			{ "Range: bytes=0-9999999999999999999999\r\n", 416, "*/10", "" },
+			{ "Range: bytes=18446744073709551617-\r\n", 416, "*/10", "" },
+			{ "Range: bytes=1-2\r\nIf-Range: old\r\n", 200, NULL, "0123456789" },
+		};
+		size_t i;
+		int fd = cl_connect();
+		const char *empty = "GET /video HTTP/1.1\r\nRange: bytes=0-\r\n\r\n";
+
+		f = fopen(tmpf, "wb");
+		CHECK(f != NULL, "cannot open preview fixture");
+		if (f) { fputs("0123456789", f); fclose(f); }
+		for (i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+			char req[256], line[128];
+			snprintf(req, sizeof req, "GET /video HTTP/1.1\r\nHost: x\r\n%s\r\n", cases[i].headers);
+			talk(fd, req, strlen(req), resp, sizeof resp);
+			snprintf(line, sizeof line, "Content-Length: %zu\r\n", strlen(cases[i].body));
+			CHECK(status_of(resp) == cases[i].status && strstr(resp, line) &&
+			      strstr(resp, "Accept-Ranges: bytes\r\n") && !strcmp(body_of(resp), cases[i].body), "range case %zu failed", i);
+			if (cases[i].span) {
+				snprintf(line, sizeof line, "Content-Range: bytes %s\r\n", cases[i].span);
+				CHECK(strstr(resp, line), "range case %zu lacks %s", i, line);
+			} else CHECK(!strstr(resp, "Content-Range:"), "range on a full response");
+		}
+		CHECK(!truncate(tmpf, 0), "cannot empty preview fixture");
+		talk(fd, empty, strlen(empty), resp, sizeof resp);
+		CHECK(status_of(resp) == 416 && strstr(resp, "Content-Range: bytes */0\r\n"), "range on empty file");
+		close(fd);
+		settle();
 	}
 
 	printf("  headers larger than the buffer are refused, not overflowed:\n");

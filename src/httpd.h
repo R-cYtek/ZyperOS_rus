@@ -27,7 +27,7 @@
  * It is not a general web server and should not grow into one. No TLS: this is
  * a LAN service the user opens deliberately and closes when done, and a
  * certificate for 192.168.1.x is a thing nobody can make work. No CGI, no
- * directory indexes, no ranges, no chunked request bodies - the only client is
+ * directory indexes, no chunked request bodies - the only client is
  * the page in res/web, which this file's author also writes.
  */
 
@@ -177,6 +177,9 @@ bool httpd_reply_file(httpd_req *r, const char *path, const char *content_type,
  * file, false then as httpd_reply_file is. A negative `fd` is a file the
  * caller could not open and has answered for: false, and nothing more. */
 bool httpd_reply_fd(httpd_req *r, int fd, const char *content_type, const char *extra_headers);
+/* Like httpd_reply_fd, only for an inline GET of a video. One byte range
+ * at most, from this same open file. Downloads always use httpd_reply_fd. */
+bool httpd_reply_video_fd(httpd_req *r, int fd, const char *content_type);
 
 /* One of the page's own files: answered 304 with no body when the browser
  * already has it (its ETag, the file's size, time and path), and gzipped

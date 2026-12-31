@@ -69,6 +69,8 @@ window.ZYPEROS_STRINGS = {
   "size.gb": "%s GB",
   "act.open": "開く",
   "act.download": "ダウンロード",
+  "video.preview": "%s をプレビュー",
+  "video.unavailable": "このブラウザーでは動画を再生できません。元のファイルをダウンロードしてください。",
   "act.rename": "名前を変更",
   "act.delete": "削除",
   "rename.folder": "フォルダ名を変更",

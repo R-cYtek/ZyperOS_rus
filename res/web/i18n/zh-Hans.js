@@ -69,6 +69,8 @@ window.ZYPEROS_STRINGS = {
   "size.gb": "%s GB",
   "act.open": "打开",
   "act.download": "下载",
+  "video.preview": "预览 %s",
+  "video.unavailable": "无法播放此视频。请下载原文件。",
   "act.rename": "重命名",
   "act.delete": "删除",
   "rename.folder": "重命名文件夹",

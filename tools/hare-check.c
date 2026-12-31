@@ -1500,6 +1500,30 @@ int main(void)
 		          body, sizeof body) == 200, "download failed");
 		CHECK(!strcmp(body, "ROMDATA"), "downloaded \"%s\"", body);
 
+		/* The same file, rights and path rules. Only preview=1
+		 * consumes a range. A download still has its attachment. */
+		{
+			const char *url = "/api/file?p=roms/NES/Clip.WebM";
+			const char *modes[] = { "&preview=1", "", "&thumb=1" };
+			char p[256], ask[512], reply[2048];
+			int i;
+
+			snprintf(p, sizeof p, "%s/NES/Clip.WebM", g_roms);
+			mkfile(p, "0123456789");
+			CHECK(get("/api/file?p=roms/NES/Clip.WebM&preview=1", NULL) == 401, "preview needs a session");
+			CHECK(get("/api/file?p=roms/../../Clip.WebM&preview=1", g_cookie) == 403, "preview escaped its root");
+			for (i = 0; i < 3; i++) {
+				snprintf(ask, sizeof ask, "GET %s%s HTTP/1.1\r\nHost: x\r\nCookie: hare=%s\r\n"
+				         "Range: bytes=3-5\r\nConnection: close\r\n\r\n", url, modes[i], g_cookie);
+				CHECK(raw(ask, reply, sizeof reply) > 0, "empty answer %d", i);
+				CHECK(strstr(reply, i ? "HTTP/1.1 200 " : "HTTP/1.1 206 ") &&
+				      strstr(reply, i ? "\r\n\r\n0123456789" : "\r\n\r\n345"), "wrong body %d", i);
+				CHECK((strstr(reply, "Content-Disposition: attachment") != NULL) == (i == 1), "wrong attachment %d", i);
+				if (!i) CHECK(strstr(reply, "Content-Type: video/webm"), "wrong video type");
+			}
+			remove(p);
+		}
+
 		CHECK(req("PUT", "/api/file?p=roms/NES/New.nes", g_cookie,
 		          "NEWROM", 6, NULL, 0) == 200, "upload failed");
 		{
@@ -3474,7 +3498,7 @@ int main(void)
 			const char *keyed = "/api/file?p=card2/roms/psx/Kept.chd&size=600000&mod=1700000000000&from=0";
 			const char *K = "p=card2/roms/psx/Kept.chd&size=600000&mod=1700000000000";
 			char head[600], kpart[400], ppart[400];
-			int up, kup;
+			int up, kup, preview;
 			hare_stats hs;
 			unsigned until = now_ms32() + WAIT_MS;
 
@@ -3485,6 +3509,16 @@ int main(void)
 
 				if (f) { fwrite(big, 1, sizeof big, f); fclose(f); }
 			}
+			/* The browser is seeking on the same card. Its preview must
+			 * stop at Eject but never count as a second download. */
+			snprintf(p, sizeof p, "%s/roms/psx/Clip.MOV", c2);
+			mkfile(p, "movie");
+			CHECK(!truncate(p, sizeof big), "cannot size the card video");
+			preview = dial();
+			snprintf(head, sizeof head, "GET /api/file?p=card2/roms/psx/Clip.MOV&preview=1 HTTP/1.1\r\n"
+			         "Host: x\r\nCookie: hare=%s\r\nRange: bytes=1-\r\n\r\n", g_cookie);
+			CHECK(preview >= 0 && put_all(preview, head, strlen(head)) && head_on(preview, head, sizeof head) == 206 &&
+			      strstr(head, "Content-Type: video/quicktime"), "the card preview did not start");
 			up = put_cut("/api/file?p=card2/roms/psx/Plain.chd", big, 600000, 1000, true);
 			kup = put_cut(keyed, big, 600000, 2000, true);
 			/* A reader with a small window, so the 8 MB cannot all be on
@@ -3563,6 +3597,16 @@ int main(void)
 			if (fd >= 0) close(fd);
 			if (up >= 0) close(up);
 			if (kup >= 0) close(kup);
+			if (preview >= 0) {
+				ssize_t got;
+				size_t total = 0;
+				while ((got = recv(preview, big, sizeof big, 0)) > 0) total += (size_t)got;
+				CHECK((got == 0 || errno == ECONNRESET) && total < sizeof big - sizeof head - 1,
+				      "the preview did not stop on eject");
+				close(preview);
+			}
+			CHECK(get("/api/file?p=card2/roms/psx/Clip.MOV&preview=1", g_cookie) == 410,
+			      "a new preview opened after eject");
 			CHECK(req("PUT", "/api/file?p=card2/roms/psx/After.chd", g_cookie, "X", 1, NULL, 0) == 410,
 			      "an upload went to the card after it was let go of");
 			CHECK(get("/api/list?p=card2", g_cookie) == 410, "the card let go of was listed");

@@ -127,7 +127,7 @@ struct httpd_req {
 	char  *resp_body;
 	size_t resp_body_len, resp_body_sent;
 	FILE  *resp_f;              /* streaming a file out */
-	long   resp_f_left;
+	long long resp_f_left;
 	bool   replied;
 	httpd_taken taken;          /* a 101: who gets the socket once it is out */
 	void  *taken_ctx;
@@ -195,6 +195,7 @@ static const char *status_text(int s)
 	case 200: return "OK";
 	case 202: return "Accepted";
 	case 204: return "No Content";
+	case 206: return "Partial Content";
 	case 304: return "Not Modified";
 	case 400: return "Bad Request";
 	case 401: return "Unauthorized";
@@ -205,6 +206,7 @@ static const char *status_text(int s)
 	case 410: return "Gone";
 	case 412: return "Precondition Failed";
 	case 413: return "Payload Too Large";
+	case 416: return "Range Not Satisfiable";
 	case 429: return "Too Many Requests";
 	case 500: return "Internal Server Error";
 	case 503: return "Service Unavailable";
@@ -455,12 +457,12 @@ void httpd_set_idle(httpd_req *r, unsigned ms) { r->idle_ms = ms; }
 /* ---- writing a response --------------------------------------------- */
 
 static void build_head(httpd_req *r, int status, const char *type,
-                       long len, const char *extra)
+                       long long len, const char *extra)
 {
 	r->status = status;
 	r->resp_head_len = (size_t)snprintf(r->resp_head, sizeof r->resp_head,
 		"HTTP/1.1 %d %s\r\n"
-		"Content-Length: %ld\r\n"
+		"Content-Length: %lld\r\n"
 		"Content-Type: %s\r\n"
 		/* No caching unless a route says otherwise (the page's own files,
 		 * httpd_reply_static, and the folders' pictures). The listing
@@ -499,7 +501,7 @@ void httpd_reply(httpd_req *r, int status, const char *content_type,
 		r->resp_body_len = len;
 	}
 	build_head(r, status, content_type ? content_type : "application/octet-stream",
-	           (long)len, extra_headers);
+	           (long long)len, extra_headers);
 }
 
 void httpd_reply_status(httpd_req *r, int status, const char *text)
@@ -539,27 +541,113 @@ bool httpd_reply_file(httpd_req *r, const char *path, const char *content_type,
 	return httpd_reply_fd(r, fd, content_type, extra_headers);
 }
 
-bool httpd_reply_fd(httpd_req *r, int fd, const char *content_type, const char *extra_headers)
+/* Decimal positions in the request are untrusted. Reject a number that
+ * cannot fit, including one that would wrap back into the file. */
+static bool video_number(const char **at, long long *out)
+{
+	const char *p = *at;
+	long long v = 0;
+
+	if (*p < '0' || *p > '9') return false;
+	do {
+		int digit = *p++ - '0';
+		if (v > (LLONG_MAX - digit) / 10) return false;
+		v = v * 10 + digit;
+	} while (*p >= '0' && *p <= '9');
+	*at = p;
+	*out = v;
+	return true;
+}
+
+/* A closed, open or suffix range, inclusive at both ends. Never join two
+ * ranges or two fields. The caller gives us a nonnegative file size. */
+static bool video_span(const httpd_req *r, const char *value, long long size,
+                       long long *first, long long *count)
+{
+	const char *p;
+	long long start, last = size - 1;
+	int fields = 0;
+
+	for (p = r->head; *p; p += strlen(p) + 1)
+		if (!ci_cmp(p, "Range:", 6) && ++fields > 1) return false;
+	if (!size || ci_cmp(value, "bytes=", 6)) return false;
+	p = value + 6;
+	if (*p == '-') {
+		long long suffix;
+		p++;
+		if (!video_number(&p, &suffix) || !suffix) return false;
+		start = suffix < size ? size - suffix : 0;
+	} else {
+		if (!video_number(&p, &start) || start >= size || *p != '-') return false;
+		p++;
+		if (*p >= '0' && *p <= '9') {
+			if (!video_number(&p, &last) || last < start) return false;
+			if (last >= size) last = size - 1;
+		}
+	}
+	while (*p == ' ' || *p == '\t') p++;
+	if (*p) return false;
+	*first = start;
+	*count = last - start + 1;
+	return true;
+}
+
+static bool reply_fd(httpd_req *r, int fd, const char *content_type, const char *extra_headers, bool video)
 {
 	struct stat st;
+	long long size, first = 0, count;
+	int status = 200;
+	char extra[160];
 
 	/* A file its caller could not open: the caller has said why */
 	if (fd < 0) return false;
 	if (r->replied) { close(fd); return false; }
-	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size < 0) {
 		close(fd);
 		httpd_reply_status(r, 404, "no such file");
 		return false;
+	}
+	size = count = (long long)st.st_size;
+	if (video) {
+		const char *range = httpd_header(r, "Range");
+		extra_headers = "Accept-Ranges: bytes\r\n";
+		/* These replies have no validator for If-Range. */
+		if (range && !httpd_header(r, "If-Range")) {
+			if (!video_span(r, range, size, &first, &count)) {
+				close(fd);
+				snprintf(extra, sizeof extra, "Accept-Ranges: bytes\r\nContent-Range: bytes */%lld\r\n", size);
+				httpd_reply(r, 416, content_type, NULL, 0, extra);
+				return false;
+			}
+			if (lseek(fd, (off_t)first, SEEK_SET) != (off_t)first) {
+				close(fd);
+				httpd_reply_status(r, 500, "cannot seek in that file");
+				return false;
+			}
+			status = 206;
+			snprintf(extra, sizeof extra, "Accept-Ranges: bytes\r\nContent-Range: bytes %lld-%lld/%lld\r\n",
+			         first, first + count - 1, size);
+			extra_headers = extra;
+		}
 	}
 	if (!(r->resp_f = fdopen(fd, "rb"))) {
 		close(fd);
 		httpd_reply_status(r, 403, "cannot read that");
 		return false;
 	}
-	r->resp_f_left = (long)st.st_size;
-	build_head(r, 200, content_type ? content_type : "application/octet-stream",
-	           (long)st.st_size, extra_headers);
+	r->resp_f_left = count;
+	build_head(r, status, content_type ? content_type : "application/octet-stream", count, extra_headers);
 	return true;
+}
+
+bool httpd_reply_fd(httpd_req *r, int fd, const char *content_type, const char *extra_headers)
+{
+	return reply_fd(r, fd, content_type, extra_headers, false);
+}
+
+bool httpd_reply_video_fd(httpd_req *r, int fd, const char *content_type)
+{
+	return reply_fd(r, fd, content_type, NULL, true);
 }
 
 /* ---- a 101, and the socket handed over ---------------------------------- */
@@ -1265,14 +1353,14 @@ static bool pump_write(conn *c, httpd_end end, void *ctx, int *did)
 					/* Nothing went out: rewind both the counter and the file
 					 * so this chunk is read again next time. */
 					r->resp_f_left += (long)len;
-					fseek(r->resp_f, -(long)len, SEEK_CUR);
+					if (fseeko(r->resp_f, -(off_t)len, SEEK_CUR) != 0) return false;
 				}
 				return true;
 			}
 			if (errno == EINTR) {
 				if (src == filebuf) {
 					r->resp_f_left += (long)len;
-					fseek(r->resp_f, -(long)len, SEEK_CUR);
+					if (fseeko(r->resp_f, -(off_t)len, SEEK_CUR) != 0) return false;
 				}
 				continue;
 			}
@@ -1292,7 +1380,7 @@ static bool pump_write(conn *c, httpd_end end, void *ctx, int *did)
 			 * remainder is read again. */
 			size_t back = len - (size_t)put;
 			r->resp_f_left += (long)back;
-			fseek(r->resp_f, -(long)back, SEEK_CUR);
+			if (fseeko(r->resp_f, -(off_t)back, SEEK_CUR) != 0) return false;
 		}
 	}
 	return true;
