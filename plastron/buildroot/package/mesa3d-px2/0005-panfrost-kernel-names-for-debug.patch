@@ -1,0 +1,26 @@
+panfrost: BO names go to the kernel only for debugging
+
+The driver gives each BO a name for the kernel's list of BOs in debugfs, and
+gives it again at each change: "Unused (BO cache)" on the way into the cache,
+the new name on the way out. Two ioctls for each reuse, for a list that nobody
+reads on a handheld. The kernel is now told only with PAN_MESA_DEBUG set. The
+driver's own names stay, its traces and its BO list show them as before.
+
+diff --git a/src/gallium/drivers/panfrost/pan_bo.c b/src/gallium/drivers/panfrost/pan_bo.c
+index 0813d1d..e39e488 100644
+--- a/src/gallium/drivers/panfrost/pan_bo.c
++++ b/src/gallium/drivers/panfrost/pan_bo.c
+@@ -654,7 +654,12 @@ panfrost_bo_replace_label(struct panfrost_bo *bo, const char *label,
+ 
+    bo->label = label;
+ 
+-   if (set_kernel_label)
++   /* The kernel keeps a copy of the name for its list of BOs in debugfs. A
++    * streamed BO would be renamed twice a frame, once into the BO cache and
++    * once out of it, for a list that nobody reads while a game runs. So the
++    * kernel is told only when PAN_MESA_DEBUG is set.
++    */
++   if (set_kernel_label && bo->dev->debug)
+       pan_kmod_set_bo_label(bo->dev->kmod.dev, bo->kmod_bo, label);
+ 
+    return old_label;
