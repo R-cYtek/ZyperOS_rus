@@ -735,7 +735,7 @@ MOTION = [
     ("rewind",      700,  "turn",  "MP4's cassette winding back to the start for the next song"),
     ("wind",        180,  "follow", "MP4's cassette winding to a seek's place: follow's tau"),
     ("arm-glide",   180,  "follow", "MP4's tonearm gliding to the song's place on the record: follow's tau"),
-    ("hold-snap",   1000, "-",     "a game focused on the shelf before its cover turns into its video snap"),
+    ("hold-snap",   1000, "-",     "a game focused on the shelf before its cover turns into its video snap, or the Grid's preview opens"),
     ("hold-band",   2000, "-",     "the Video view's band of covers and keys, and the List view's details over the media, after the last press on a game whose snap plays, before they go down"),
     ("slide-hold",  1400, "-",     "a name or a line too long for its place, still before it slides (at 70 units a second, its ends faded over 36: src/ui.c's marquee)"),
     ("slide-end",   900,  "-",     "...and still at its far end before it slides back"),
