@@ -129,6 +129,7 @@ window.ZYPER_TOKENS = {
     "rec-pill-lock": 26,
     "rec-pill-gap": 11,
     "rec-pill-after": 14,
+    "rec-pill-share": 78,
     "rec-pill-beside": 16,
     "rec-pill-under": 8,
     "low-disc-in": 54,

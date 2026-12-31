@@ -17,7 +17,7 @@
 #define RIM    ((float)DS_RULE)
 #define FAR    0.55f
 #define CORNER ((float)DS_RADIUS_ROW)
-#define SHARE_W 78.0f
+#define SHARE_W ((float)DS_REC_PILL_SHARE)
 
 void recpill_at(uint32_t ms, recpill_look *l)
 {

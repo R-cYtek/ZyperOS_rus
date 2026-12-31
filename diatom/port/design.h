@@ -159,6 +159,7 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_REC_PILL_LOCK 26
 #define DS_REC_PILL_GAP 11
 #define DS_REC_PILL_AFTER 14
+#define DS_REC_PILL_SHARE 78
 #define DS_REC_PILL_BESIDE 16
 #define DS_REC_PILL_UNDER 8
 #define DS_LOW_DISC_IN 54

@@ -267,6 +267,7 @@ SPACE = [
     ("rec-pill-lock", 26, "...the padlock on the dot's middle, while a private screen is hidden"),
     ("rec-pill-gap", 11, "...the dot to the time"),
     ("rec-pill-after", 14, "...the time to the words"),
+    ("rec-pill-share", 78, "...its width while the screen is shared, one for each count of viewers"),
     ("rec-pill-beside", 16, "...to the first of the marks it stands left of"),
     ("rec-pill-under", 8, "...space below the corner box for the low battery disc and On-Screen Stats"),
     ("low-disc-in", 54,  "the low-battery disc over a game: its middle from the top and from the right"),
