@@ -4075,11 +4075,11 @@ mod tests {
     }
 
     /// The page says what the installer says of a Flash Drive (app.js's
-    /// FLASH_DRIVE)
+    /// FLASH_DRIVE, this English its key in every language)
     #[test]
     fn the_page_says_what_a_flash_drive_is() {
         let js = include_str!("../../ui/app.js");
-        assert!(js.contains(&format!("const FLASH_DRIVE = {};", serde_json::to_string(FLASH_DRIVE).unwrap())),
+        assert!(js.contains(&format!("const FLASH_DRIVE = tr({});", serde_json::to_string(FLASH_DRIVE).unwrap())),
                 "app.js's FLASH_DRIVE is not cards.rs's");
     }
 

@@ -72,7 +72,7 @@
 .wf-wait > .pb { align-self: stretch; margin-bottom: 10px; text-align: left; } .wf-wait .pb small { margin: 0; }
 .bk-at { align-self: stretch; display: flex; align-items: center; gap: 14px; margin: 8px 0 6px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: var(--radius-row); background: var(--ground); text-align: left; }
 .bk-at > svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--text-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .bk-at > div { flex: 1; min-width: 0; display: grid; gap: 2px; } .bk-at span { color: var(--text-dim); font-size: 13px; } .bk-at b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; } .bk-at.no .bk-f { color: var(--stop-ink); } .bk-at .src-btn { flex: none; white-space: nowrap; }
-.imp-rd-room.bad::before { content: "\26A0  "; } .imp-rd-room.bad::after { content: "Show how to fix it\2026"; margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; } .imp-rd-room.bad:hover::after { color: var(--text); }
+.imp-rd-room.bad::before { content: "\26A0  "; } .imp-rd-room.bad::after { content: var(--say-fix, "Show how to fix it\2026"); margin-left: 6px; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; } .imp-rd-room.bad:hover::after { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .lk-card.must { animation: none; box-shadow: 0 0 16px 2px rgb(from var(--stop) r g b / calc(.6 * var(--stop-glow))); } }
 
 /* A migration's Review: the games the card has already (migration.js, thereBox) */

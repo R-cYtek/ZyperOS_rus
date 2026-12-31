@@ -64,10 +64,10 @@
 		make.got = true;
 		const all = Object.keys(WIDE).map((n) => {
 			const img = h("img", { src: "zyper/wag-0.svg", alt: "", draggable: "false" }); img.style.width = WIDE[n] + "%";
-			const b = h("button", { type: "button", class: "tile wf-size" + (+n === on ? " on" : ""), role: "radio", "aria-checked": String(+n === on), "data-size": n, id: "wf-size-" + n }, h("span", { class: "zs-p", "aria-hidden": "true" }, img), h("b", { text: n + " GB" }));
+			const b = h("button", { type: "button", class: "tile wf-size" + (+n === on ? " on" : ""), role: "radio", "aria-checked": String(+n === on), "data-size": n, id: "wf-size-" + n }, h("span", { class: "zs-p", "aria-hidden": "true" }, img), h("b", { text: tr("{n} GB", { n }) }));
 			return { b, img, n };
 		});
-		const box = h("div", { class: "wf-sizes", role: "radiogroup", "aria-label": "Card size" }, ...all.map((x) => x.b)), last = all[all.length - 1], done = +LAST === on;
+		const box = h("div", { class: "wf-sizes", role: "radiogroup", "aria-label": tr("Card size") }, ...all.map((x) => x.b)), last = all[all.length - 1], done = +LAST === on;
 		all[all.length - 2].b.prepend(art(" next", ...CRACKS.flatMap((d) => [el("path", { class: "ck lit", d, transform: "translate(.9 .9)" }), el("path", { class: "ck", d })])));
 		const ps = (PIECES = PIECES || cutUp()).map((p) => ({ ...p, g: el("g", {}, el("path", { class: "th", d: p.d, transform: "translate(1 4)" }), el("path", { class: "fc", d: p.d }), el("path", { class: "rw", d: p.raw }), el("path", { class: "ow", d: p.own })) }));
 		const bits = Array.from({ length: 34 }, (_, j) => ({ e: el("path", { class: "bit" + (j % 3 ? "" : " li"), d: BITS[j % BITS.length], opacity: 0 }), t: 1 }));

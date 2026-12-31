@@ -202,9 +202,13 @@ pub fn backup(src: &Source, parent: &Path, name: &str, progress: &mut dyn FnMut(
         return Err(CARD_GONE.into());
     }
     if let Some(m) = missed.first() {
-        let more = if missed.len() > 1 { format!(", nor {} more", missed.len() - 1) } else { String::new() };
-        let what = if m.path == "/" { "The card".to_string() } else { format!("\u{201c}{}\u{201d} on the card", m.path) };
-        return Err(format!("{what} could not be read{more}, so no backup was made: {}.", m.why));
+        // (each a whole message, which a language says in its own order)
+        return Err(match (m.path.as_str(), missed.len() - 1) {
+            ("/", 0) => format!("The card could not be read, so no backup was made: {}.", m.why),
+            ("/", more) => format!("The card could not be read, nor {more} more, so no backup was made: {}.", m.why),
+            (path, 0) => format!("\u{201c}{path}\u{201d} on the card could not be read, so no backup was made: {}.", m.why),
+            (path, more) => format!("\u{201c}{path}\u{201d} on the card could not be read, nor {more} more, so no backup was made: {}.", m.why),
+        });
     }
     if let Some((name, _)) = files.iter().find(|(_, e)| e.bytes > FAT_MOST).filter(|_| fat(parent)) {
         return Err(format!("{name} is larger than 4 GB, and that drive cannot hold a file that large. Save the backup somewhere else."));

@@ -2,13 +2,13 @@
 // Review; and Compression Settings' parts above the games, which stay while the games scroll. Loaded after migration.js.
 (() => {
 	// Games: Now or Later: the tag is the time, a line of its own says what you end up with
-	for (const [v, tag, line, say] of [["now", "Takes longer", "Ready to play", "Choose games while ZyperOS installs."], ["later", "Quickest", "ZyperOS only", "Add games after the handheld's first start."]]) {
+	for (const [v, tag, line, say] of [["now", tr("Takes longer"), tr("Ready to play"), tr("Choose games while ZyperOS installs.")], ["later", tr("Quickest"), tr("ZyperOS only"), tr("Add games after the handheld's first start.")]]) {
 		const t = document.querySelector('[data-group="setup"] [data-value="' + v + '"]');
 		t.querySelector(".tag").textContent = tag;
 		t.lastElementChild.textContent = say;
 		t.querySelector("b").after(h("span", { class: "rd-line", text: line }));
 	}
-	const STAGES = ["Setup", "Files", "Finish"], LAST = STAGES.length - 1;
+	const STAGES = [tr("Setup"), tr("Files"), tr("Finish")], LAST = STAGES.length - 1;
 	const SETUP = ["action", "device", "card", "setup", "board", "source", "imp-src", "imp-backup"];
 	const REVIEWS = ["review", "summary", "imp-review"];
 	const migrating = () => flow(selected()).some((s) => s.startsWith("imp-"));
@@ -50,7 +50,7 @@
 	const src = document.querySelector('.step[data-step="source"]'), rev = document.querySelector('.step[data-step="review"]');
 	const parts = [rev.querySelector(".target"), ...["review-dl", "summary", "review-left", "review-box", "review-hint"].map($)];
 	const home = parts.map((p) => { const m = document.createComment(""); p.before(m); return m; });
-	const box = h("div", { class: "group st-install" }, h("h2", { text: "Install" }));
+	const box = h("div", { class: "group st-install" }, h("h2", { text: tr("Install") }));
 	src.append(box);
 	const review0 = renderReview;
 	renderReview = (card) => {
@@ -73,11 +73,11 @@
 		const n = $("next");
 		if (state.step === "source" && one() && state.screen === "main" && !state.install) {
 			const pf = state.prefetch, dl = state.source === "release" && !!state.prefetchFor && (!pf || (!pf.ready && !pf.error));
-			footLabel(n, dl ? "Downloading ZyperOS" : "Erase and Install", 1);
+			footLabel(n, dl ? tr("Downloading ZyperOS") : tr("Erase and Install"), 1);
 			n.classList.add("erase");
 			n.classList.toggle("dl", dl);
 			if (dl) { n.disabled = true; n.style.setProperty("--fill", (pf && pf.total ? 100 * pf.done / pf.total : 0).toFixed(1) + "%"); }
-			n.dataset.nextTip = n.dataset.tip = "Erases the card and installs ZyperOS. Next: Add Files, while it installs";
+			n.dataset.nextTip = n.dataset.tip = tr("Erases the card and installs ZyperOS. Next: Add Files, while it installs");
 		}
 		where();
 	};
@@ -99,12 +99,12 @@
 		$("sum-table").hidden = none;
 		extra.hidden = !none;
 		if (!none) return;
-		const all = [h("p", { class: "sa-note", text: state.install ? "No files were added. ZyperOS is installed without them." : "Nothing is selected, so nothing is copied." })];
+		const all = [h("p", { class: "sa-note", text: state.install ? tr("No files were added. ZyperOS is installed without them.") : tr("Nothing is selected, so nothing is copied.") })];
 		extra.replaceChildren(...all);
 	};
 
 	// ---- the bar ---------------------------------------------------------
-	writeName = () => "Finish";
+	writeName = () => tr("Finish");
 	// Which stage each page is in. Every card, the old one and the new one,
 	// is in Card, up to the page where the card or what to do is chosen last
 	const stageOf = (f, i) => {
@@ -120,7 +120,7 @@
 	const shut = () => { menu.hidden = true; for (const b of $("track-list").querySelectorAll("button")) b.setAttribute("aria-expanded", "false"); };
 	let model = [], canGo = false;
 	// (the page you're on, or one after it, is not a way back)
-	const first = (m) => { if (!m.now && m.name === "Setup") { const l = m.pages.filter((p) => p.open); return l[l.length - 1] || null; } const p = m.pages.find((p) => p.open || p.now); return p && !p.now ? p : null; };
+	const first = (m) => { if (!m.now && m.name === tr("Setup")) { const l = m.pages.filter((p) => p.open); return l[l.length - 1] || null; } const p = m.pages.find((p) => p.open || p.now); return p && !p.now ? p : null; };
 	// (Next knows whether this page is done, on every page, the migration's too)
 	const render0 = render;
 	render = () => {
@@ -169,12 +169,12 @@
 			li.classList.toggle("all", n === LAST && m.now && state.screen !== "working" && !(state.screen === "finished" && !state.finishedOk));
 			if (n === LAST) li.style.setProperty("--job", (m.fill * 100).toFixed(1) + "%");
 			b.style.backgroundSize = (m.fill * 100).toFixed(1) + "% 100%, 100% 100%";
-			b.disabled = !main || m.pages.length < 2; b.title = b.disabled ? "" : m.name + ": all pages"; b.setAttribute("aria-label", m.name + ": all pages");
+			b.disabled = !main || m.pages.length < 2; b.title = b.disabled ? "" : tr("{name}: all pages", { name: m.name }); b.setAttribute("aria-label", tr("{name}: all pages", { name: m.name }));
 			const to = first(m), num_ = li.querySelector(".st-num");
 			li.classList.toggle("can", !!to); li.classList.toggle("skip", !m.pages.length && n < LAST && f.includes("source"));
 			num_.tabIndex = to ? 0 : -1; num_.setAttribute("aria-disabled", String(!to));
 			const say = m.pages.map((p) => p.name).join(", ");
-			num_.setAttribute("aria-label", m.name + (say && say !== m.name ? ": " + say : ""));
+			num_.setAttribute("aria-label", (say && say !== m.name ? m.name + ": " + say : m.name));
 			const num = m.done && !m.bad || (m.now && state.screen !== "main" && state.screen !== "working" && state.finishedOk) ? "\u2713" : "", el = li.querySelector(".st-num");
 			if (el.textContent !== num) el.textContent = num;
 			li.querySelector(".st-name").title = m.pages.length && m.pages.every((p) => p.locked) && main ? m.name + ": " + lockWhy() : say && say !== m.name ? m.name + ": " + say : m.name;
@@ -186,7 +186,7 @@
 	const open = (b, x) => {
 		menu.replaceChildren(...model[+b.dataset.stage].pages.map((p) => h("button", { type: "button", role: "menuitem", "data-page": p.s, disabled: !p.open,
 			class: p.now ? "now" : p.done ? "done" : p.bad ? "bad" : "" }, h("span", { text: p.name }),
-			p.now ? h("em", { text: "This page" }) : p.locked ? h("em", { text: "Locked", title: lockWhy() }) : false)));
+			p.now ? h("em", { text: tr("This page") }) : p.locked ? h("em", { text: tr("Locked"), title: lockWhy() }) : false)));
 		menu.hidden = false;
 		menu.style.top = $("track-list").getBoundingClientRect().bottom + 6 + "px";
 		menu.style.left = Math.max(12, Math.min(x - menu.offsetWidth / 2, innerWidth - menu.offsetWidth - 12)) + "px";
@@ -214,8 +214,8 @@
 	let ran = "";
 	function where() { $("where-n").textContent = ""; $("where-n").hidden = true;
 		if (state.screen !== "main") {
-			ran ||= state.lastFlow.some((s) => s.startsWith("imp-")) ? "Migration Assistant" : WORKFLOW[state.job && state.job.action] || "";
-			return whereSay(ran, "Finish");
+			ran ||= state.lastFlow.some((s) => s.startsWith("imp-")) ? tr("Migration Assistant") : WORKFLOW[state.job && state.job.action] || "";
+			return whereSay(ran, tr("Finish"));
 		}
 		ran = "";
 		const f = flow(selected()), at = f.indexOf(state.step), ai = f.indexOf("action");

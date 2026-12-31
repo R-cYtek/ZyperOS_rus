@@ -233,7 +233,7 @@ pub struct CoverPick {
 pub async fn pick_cover_file(app: tauri::AppHandle) -> Result<Option<CoverPick>, String> {
     use tauri_plugin_dialog::DialogExt;
     blocking(move || {
-        let picked = crate::pickers::start(&app, crate::pickers::ART, app.dialog().file().set_title("Choose the cover").add_filter("Pictures", &["png", "jpg", "jpeg"])).blocking_pick_file();
+        let picked = crate::pickers::start(&app, crate::pickers::ART, app.dialog().file().set_title(crate::say::say("Choose the cover")).add_filter(crate::say::say("Pictures"), &["png", "jpg", "jpeg"])).blocking_pick_file();
         let Some(p) = picked.map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).transpose()? else { return Ok(None) };
         if let Some(d) = p.parent() {
             crate::pickers::keep(&app, crate::pickers::ART, d);

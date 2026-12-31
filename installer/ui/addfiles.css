@@ -215,11 +215,11 @@
 #sheet table.s-parts tr > :last-child { width: 90px; text-align: right; padding-right: 0; }
 #sheet .mk-pl-list { padding-left: 0; list-style: none; counter-reset: pl; }
 #sheet .mk-pl-list li { display: grid; grid-template-columns: 112px minmax(0, 1fr) 90px; align-items: center; height: 26px; padding: 0; counter-increment: pl; }
-#sheet .mk-pl-list li::before { content: "Disc " counter(pl); color: var(--text-dim); }
+#sheet .mk-pl-list li::before { content: var(--say-disc, "Disc ") counter(pl); color: var(--text-dim); }
 #sheet .mk-pl-list li .mk-pl-st { margin: 0; text-align: right; }
 #sheet .mk-pl-top { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; gap: 0; height: 26px; margin: 0; }
 #sheet .mk-pl-top .link { margin-left: 18px !important; }
-#sheet .mk-pl-top::before { content: "File"; color: var(--text-dim); }
+#sheet .mk-pl-top::before { content: var(--say-file, "File"); color: var(--text-dim); }
 #sheet .s-right { min-width: 0; }
 #sheet table.s-facts td.s-mono > button { padding: 0 !important; margin: 0 !important; }
 /* Audio and Video: chevrons and status share one column. A folder's or part's chevron is green (all plays) or the warning color; a file's status sits in the chevron's place */
@@ -622,6 +622,11 @@ section[data-step="compress"] .sec-head .sec-sw { margin-left: auto; }
 #mk-mstrip .media-row.mk-nohere { opacity: 1; }
 #mk-mstrip .media-cols :is(.mk-dlc, .mk-onc, .mk-cpc) { font: inherit; color: inherit; }
 #mk-mstrip .media-row .media-name { margin-left: 0 !important; flex: none; width: 100px; }
+/* longer words than English */
+html:not([lang=en]) #mk-mstrip .media-row .media-name { width: 120px; }
+html:not([lang=en]) #mk-mstrip .media-row .mk-cpc { width: 52px; }
+html:not([lang=en]) #mk-mstrip .media-row .mk-miss { width: 72px; }
+html:not([lang=en]) #mk-mstrip .media-row .mk-dlc { width: 144px; }
 #mk-mstrip .mk-mfoot { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 18px; }
 #mk-mstrip .mk-mfoot > #mk-dlsay { grid-column: 1; grid-row: 1; font-size: var(--meta); color: var(--text); }
 #mk-mstrip .mk-mfoot > .dl-keep { grid-column: 1; grid-row: 2; }

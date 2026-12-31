@@ -7,6 +7,7 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 
 const page = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
+const words = readFileSync(new URL("../ui/i18n.js", import.meta.url), "utf8");
 const names = ["selected", "inPlace", "another", "isStock", "stockAgreed", "eraseKey", "choosable", "left", "looked",
 	"cardChanged", "endReview", "refresh", "readStock", "answerStock", "problem", "stockText", "holdCard", "wroteCard", "zyper", "stockNames",
 	"stockBoards", "boardNeeded", "boardKept", "boardFor", "boardParts", "panelName", "setBoard", "installTarget",
@@ -38,7 +39,7 @@ const rest = `
 	let listed = [], stockRead = null;
 	const invoke = async (command) => (command === "list_cards" ? listed : stockRead);
 	const render = () => {}, show = (s) => { state.screen = s; };`;
-const { state, ...f } = new Function(`const state = {}; ${constants}; ${rest}; ${source};
+const { state, ...f } = new Function(`${words}; const state = {}; ${constants}; ${rest}; ${source};
 	return { state, ${names}, list: (c) => { listed = c; }, answer: (s) => { stockRead = s; } };`)();
 
 const card = (key, more = {}) => ({ id: "disk4", key, size_bytes: 64, ...more });
