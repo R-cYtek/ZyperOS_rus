@@ -375,12 +375,16 @@ static int linux_main(int argc, char **argv)
 	} else if (!strcmp(kind, "rights")) {
 		char its[64];
 		struct stat st;
+		int folder;
 
 		leave(right);
 		while (!in_file(made, "cmdline", sleeper[1])) usleep(100);
 		if (setgroups(0, NULL) || setresgid(PLAIN, PLAIN, PLAIN) || setresuid(PLAIN, PLAIN, PLAIN)) return 2;
-		snprintf(its, sizeof its, "/proc/%d/environ", (int)made);
-		held(open(its, O_RDONLY) < 0 && errno == EACCES && !stat(its, &st) && st.st_uid == PLAIN,
+		/* Its folder held open: both looks are at this one program */
+		snprintf(its, sizeof its, "/proc/%d", (int)made);
+		folder = open(its, O_RDONLY | O_DIRECTORY);
+		held(folder >= 0 && openat(folder, "environ", O_RDONLY) < 0 && errno == EACCES &&
+		     !fstatat(folder, "environ", &st, 0) && st.st_uid == PLAIN,
 		     "a program of the user's own with one right more: its environment is the user's, and not to be read", strerror(errno));
 		held(jail_sweep("ZT_SOCK=/none/other/sock", err, sizeof err), "it is not the last test's", err);
 		held(still_there() == 1, "and it is left alone", "it has ended");

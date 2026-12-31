@@ -86,13 +86,17 @@ def put(path, text):
 
 
 def cable(root, bound, state, carrier, answers):
-    put(root / 'peer', 'computer\n')
+    """The cable as the launcher reads it. Who is on it comes last, as on a
+    handheld, where the gadget is bound as the power comes in: a launcher that
+    is up looks five times a second, and between the two it let go of a link
+    not bound yet, which was then bound behind it"""
     put(root / 'gadget/UDC', 'fake.udc\n' if bound else '\n')
     put(root / 'udc/fake.udc/state', state + '\n')
     put(root / 'udc/fake.udc/soft_connect', '')
     put(root / 'net/usb0/carrier', '1\n' if carrier else '0\n')
     put(root / 'address', '1\n' if carrier else '0\n')
     put(root / 'answers', '1\n' if answers else '0\n')
+    put(root / 'peer', 'computer\n')
 
 
 def children(pid):
