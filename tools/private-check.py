@@ -29,7 +29,12 @@ This reads the launcher's source, builds nothing, and fails on:
 
 Then it proves itself: each mark is taken out in turn, in memory, and the same
 reading has to fail each time, and so with one name more in each counted one.
+What a file or a function says is kept by its text (functools.cache), so of
+those four hundred readings each reads anew only what was changed for it: they
+were 36 minutes of one processor on GitHub's runner, the whole of a part's time
+(2026-12-31).
 """
+import functools
 import pathlib
 import re
 import sys
@@ -482,7 +487,12 @@ def bare(text):
 
 def functions(text):
     """{name: (first line, body)} of a file in the launcher's style: a brace
-    at a line's start opens a function and another ends it"""
+    at a line's start opens a function and another ends it. The caller's own"""
+    return dict(functions_of(text))
+
+
+@functools.cache
+def functions_of(text):
     out, lines, i = {}, text.split("\n"), 0
     while i < len(lines):
         if lines[i].rstrip() == "{":
@@ -523,6 +533,7 @@ def counted(key):
     return all("_name(" in t for t, _ in marks(what))
 
 
+@functools.cache
 def fetches(f, body):
     """How many times a function of `f` fetches a secret or a name"""
     return sum(len(re.findall(r, body)) for r, home in [*SECRETS.items(), *NAMES.items(), *TYPED.items()] if f != home)
@@ -537,30 +548,42 @@ def read():
     return src
 
 
+WATCH = [*((r, home, "a secret") for r, home in SECRETS.items()),
+         *((r, home, "a name") for r, home in NAMES.items()),
+         *((r, home, "typed text") for r, home in TYPED.items()),
+         (WORDS, None, "the word over a secret"), (r"\bkb_state\s+\w+;", "keyboard.c", "a keyboard of its own")]
+
+
+@functools.cache
+def look_at(f, fn, line, body):
+    """What is wrong in one function, as lines"""
+    bad = []
+    key = f"{f}:{fn.rstrip(chr(39))}"
+    for rx, home, what in WATCH:
+        m = re.search(rx, body)
+        if m and f != home and key not in KNOWN:
+            at = line + body[:m.start()].count("\n")
+            bad.append(f"src/{f}:{at}: {fn} has {what} ({m.group(0)}) and no place in KNOWN")
+    if re.search(r"\bqr_encode\(", body) and f not in ("hotpanel.c", "qr.c"):
+        bad.append(f"src/{f}:{line}: {fn} makes a QR code past src/hotpanel.c")
+    if re.search(r"\bhotpanel_code_in_open\(", body) and key not in OPEN:
+        bad.append(f"src/{f}:{line}: {fn} draws a code as anybody's and is not in OPEN")
+    if re.search(r"\bcodepage\b", body) and re.search(r"\.open = ", body) and key not in OPEN:
+        bad.append(f"src/{f}:{line}: {fn} has a page whose code is anybody's and is not in OPEN")
+    if "SDL_RenderPresent(" in body and key not in PRESENTS:
+        bad.append(f"src/{f}:{line}: {fn} puts a frame on the panel past plat_present")
+    return tuple(bad)
+
+
+@functools.cache
+def maybe(text):
+    return bool(MAYBE.search(text))
+
+
 def look(src, cut=None):
     """What is wrong, as lines"""
-    bad = []
-    fns = {f: cut[f] if cut and f in cut else functions(t) for f, t in src.items()}
-    watch = [(r, home, "a secret") for r, home in SECRETS.items()]
-    watch += [(r, home, "a name") for r, home in NAMES.items()]
-    watch += [(r, home, "typed text") for r, home in TYPED.items()]
-    watch += [(WORDS, None, "the word over a secret"), (r"\bkb_state\s+\w+;", "keyboard.c", "a keyboard of its own")]
-    for f, table in fns.items():
-        for fn, (line, body) in table.items():
-            key = f"{f}:{fn.rstrip(chr(39))}"
-            for rx, home, what in watch:
-                m = re.search(rx, body)
-                if m and f != home and key not in KNOWN:
-                    at = line + body[:m.start()].count("\n")
-                    bad.append(f"src/{f}:{at}: {fn} has {what} ({m.group(0)}) and no place in KNOWN")
-            if re.search(r"\bqr_encode\(", body) and f not in ("hotpanel.c", "qr.c"):
-                bad.append(f"src/{f}:{line}: {fn} makes a QR code past src/hotpanel.c")
-            if re.search(r"\bhotpanel_code_in_open\(", body) and key not in OPEN:
-                bad.append(f"src/{f}:{line}: {fn} draws a code as anybody's and is not in OPEN")
-            if re.search(r"\bcodepage\b", body) and re.search(r"\.open = ", body) and key not in OPEN:
-                bad.append(f"src/{f}:{line}: {fn} has a page whose code is anybody's and is not in OPEN")
-            if "SDL_RenderPresent(" in body and key not in PRESENTS:
-                bad.append(f"src/{f}:{line}: {fn} puts a frame on the panel past plat_present")
+    fns = {f: cut[f] if cut and f in cut else functions_of(t) for f, t in src.items()}
+    bad = [b for f, table in fns.items() for fn, (line, body) in table.items() for b in look_at(f, fn, line, body)]
     for key, what in KNOWN.items():
         f, fn = key.split(":")
         if fn not in fns.get(f, {}):
@@ -576,7 +599,7 @@ def look(src, cut=None):
             if have < times:
                 bad.append(f"src/{f}: {fn} hides it {have} of {times} times: {text}")
     for f, text in src.items():
-        if MAYBE.search(text):
+        if maybe(text):
             bad.append(f"src/{f}: takes private.h only where it is there: under another name every mark is off, "
                        "with no error")
     for f in ("devtools_network.c", "devtools_logs.c"):
@@ -771,8 +794,8 @@ def main():
             if not look(src, {f: table}):
                 missed += 1
                 print(f"  {key}: without its mark ({text}) nothing fails")
-    maybe = '#if __has_include("../private.h")\n#include "../private.h"\n#endif\n'
-    if not look(dict(src, **{"zz.h": maybe})):
+    where = '#if __has_include("../private.h")\n#include "../private.h"\n#endif\n'
+    if not look(dict(src, **{"zz.h": where})):
         missed += 1
         print("  a header that takes private.h only where it is there: nothing fails")
     more = 0
