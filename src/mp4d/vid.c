@@ -149,6 +149,7 @@ typedef struct {
 	double           tb;          /* the stream's time base, in seconds */
 	double           fdur;        /* one frame, from the stream's rate */
 	uint32_t         turn;        /* mpf_head.turn */
+	bool             stream_turn; /* the stream supplied the turn, even zero */
 	double           skip_before; /* after a seek: frames before this are not shown */
 	double           pos;         /* the newest frame's time */
 	int64_t          read;        /* the newest picture packet's, since the last seek */
@@ -303,7 +304,7 @@ static vdec *vdec_open(const char *path, unsigned req, unsigned sub_req)
 	if (!d->pkt || !d->fr) goto fail;
 	d->tb = av_q2d(st->time_base);
 	d->fdur = st->avg_frame_rate.num > 0 ? 1.0 / av_q2d(st->avg_frame_rate) : 1.0 / 25;
-	d->turn = turn_of(st->codecpar);
+	d->stream_turn = turn_stream(st->codecpar, &d->turn);
 	d->skip_before = -1;
 	d->read = AV_NOPTS_VALUE;
 	fprintf(stderr, "mp4d: video: %s %dx%d %.2f fps, %d threads%s\n", codec->name,
@@ -383,6 +384,7 @@ static void vdec_seek(vdec *d, double at)
 	av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
 	if (words_before(d, at)) av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
 	avcodec_flush_buffers(d->cc);
+	if (!d->stream_turn && at == 0) d->turn = 0;
 	d->flushed = d->eof = false;
 	d->skip_before = at;
 	d->pos = at;
@@ -411,6 +413,8 @@ static int vdec_next(vdec *d, double *pts, double by)
 		if (r == 0) {
 			int64_t ts = d->fr->best_effort_timestamp;
 
+			/* A seek can skip the very frame that carries the turn. */
+			if (!d->stream_turn) turn_picture(d->fr, &d->turn);
 			d->decoded = true;
 			double t = ts == AV_NOPTS_VALUE ? d->pos + d->fdur : ts * d->tb;
 
@@ -540,6 +544,7 @@ static void publish(vdec *d, double pts)
 		g_shm->sar_num = (uint32_t)f->sample_aspect_ratio.num;
 		g_shm->sar_den = (uint32_t)f->sample_aspect_ratio.den;
 	}
+	g_shm->turn = d->turn;
 	mpf_publish(g_shm, s);
 }
 
