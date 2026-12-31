@@ -136,6 +136,8 @@ python3 mk/site_docs_i18n.py --source contributing/ask
 
 A text keeps what English has between `<` and `>`, and what is inside `<code>`: a link's address, a command, a file's name. `make check-docs` fails when one of them changed.
 
+No text of the website or of these pages has a long dash: write a comma, a colon or two sentences. Russian alone may have one, as its grammar asks for it. `make check-blog` looks for it.
+
 A text with no translation shows in English, and so does a text whose English changed after it was translated. So a change to an English page needs no change to these files. This lists what a language lacks:
 
 ```sh title="Terminal"
