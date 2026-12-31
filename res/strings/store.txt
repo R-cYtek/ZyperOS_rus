@@ -345,7 +345,7 @@ it.other = %d altre
 vi = %d máy khác
 ko = 다른 기기 %d종
 ru.one = %d другая
-ru.other = Ещё консолей: %d
+ru.other = Ещё: %d
 
 [store.not_yet]
 note = Under Tested on, on an app's page, for an app no handheld was tested with (one put on the card in Developer Mode). Begins with a capital, as a value.

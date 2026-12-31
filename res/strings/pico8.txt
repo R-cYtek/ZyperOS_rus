@@ -18,7 +18,7 @@ ja = 追加方法
 it = Vedi come
 vi = Cách thêm
 ko = 추가 방법
-ru = Как добавить
+ru = Добавить
 
 [pico8.page_title]
 note = The page's heading: the player's own copy of PICO-8, the program they bought from Lexaloffle

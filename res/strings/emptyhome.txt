@@ -111,7 +111,7 @@ ja = パソコンが未接続です。
 it = Prima collega un computer.
 vi = Hãy cắm vào máy tính trước.
 ko = 먼저 컴퓨터에 연결하세요.
-ru = Сначала подключите к компьютеру.
+ru = Подключите к компьютеру.
 
 [emptyhome.connect_wifi]
 note = Wi-Fi File Transfer's card, step 1, on a handheld with Wi-Fi built in. tight.
@@ -167,7 +167,7 @@ ja = 先に MENU で Wi-Fi に接続
 it = Connettiti al Wi-Fi in MENU.
 vi = Hãy kết nối Wi-Fi trong MENU.
 ko = MENU에서 Wi-Fi에 연결하세요.
-ru = Подключитесь к Wi-Fi в MENU.
+ru = Подключите Wi-Fi в MENU.
 
 [emptyhome.plug_adapter_first]
 note = Under Wi-Fi's steps on the Pixel 2 with no adapter in: say what is missing. tight: about 420 units.
@@ -181,7 +181,7 @@ ja = アダプター未接続です。
 it = Manca l'adattatore Wi-Fi.
 vi = Hãy cắm bộ thu Wi-Fi trước.
 ko = Wi-Fi 어댑터를 먼저 연결하세요.
-ru = Сначала вставьте Wi-Fi-адаптер.
+ru = Вставьте Wi-Fi-адаптер.
 
 [emptyhome.ssh_usb_first]
 note = Under Wi-Fi's steps on a handheld whose SSH over USB (devmode.usb) is on: it keeps the USB port for a computer, so an adapter has no power. The switch's name as devmode.usb has it. tight: about 420 units.
@@ -195,7 +195,7 @@ ja = 先に「USB で SSH」をオフに。
 it = Prima disattiva SSH via USB.
 vi = Hãy tắt SSH qua USB trước.
 ko = USB로 SSH 연결을 먼저 끄세요.
-ru = Сначала выключите SSH по USB.
+ru = Выключите SSH по USB.
 
 [emptyhome.bios]
 note = Under the two cards: where the files some emulators need go. Bios/ is the card's folder, kept as it is.
@@ -328,4 +328,4 @@ ja = 先に USB アクセサリーをオン。
 it = Attiva Accessori USB prima.
 vi = Hãy bật Phụ kiện USB trước.
 ko = 먼저 USB 주변기기를 켜세요.
-ru = Сначала включите USB-аксессуары.
+ru = Включите USB-аксессуары.

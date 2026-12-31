@@ -537,7 +537,7 @@ ja = プレイ済み
 it = Giocati
 vi = Đã chơi
 ko = 플레이한 게임
-ru = Запускавшиеся
+ru = Игранные
 
 [scraper.to_fetch]
 note = A size still to download, not on the card yet: %s is a size ("525 MB"). The Systems foot for the system in focus, the Videos for choices, and the plan's line over the keys. Lowercase, short

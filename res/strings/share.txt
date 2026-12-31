@@ -179,7 +179,7 @@ ja = 外す
 it = Togli
 vi = Bỏ chọn
 ko = 해제
-ru = Снять выбор
+ru = Снять
 
 [share.hint_send]
 note = A button hint on the shelf in pick mode: START sends the picked games. A verb, one word.
@@ -333,7 +333,7 @@ ja = ゲームのファイルを読み取れません。カードを確認して
 it = Impossibile leggere i file di questo gioco. Controlla la scheda e riprova.
 vi = Không đọc được tệp của trò chơi này. Hãy kiểm tra thẻ nhớ và thử lại.
 ko = 이 게임의 파일을 읽지 못했어요. 카드를 확인하고 다시 시도하세요.
-ru = Не удалось прочитать файлы игры. Проверьте карту памяти и попробуйте снова.
+ru = Не удалось прочитать файлы. Проверьте карту и попробуйте снова.
 
 [share.send_to]
 note = The heading of the page that lists the handhelds near, to send the picked games to. Title Case.
@@ -1229,7 +1229,7 @@ ja = 相手に届いた分は残ります。そこから再開します。
 it = La parte che ha resta. Riprenderà da lì.
 vi = Phần máy kia đã có vẫn còn. Sẽ gửi tiếp từ đó.
 ko = 상대가 받은 부분은 남아요. 거기서 이어서 해요.
-ru = Переданная часть сохранится. Передача продолжится с неё.
+ru = Переданное сохранится. Продолжим с него.
 
 [share.held_receiver]
 note = The line over the button hints on the receiver while the sender is out of reach. Two short sentences.
@@ -1285,7 +1285,7 @@ ja = 中止：%d / %d 本を送信
 it = Interrotto: %d di %d inviati
 vi = Đã dừng: đã gửi %d / %d
 ko = 중단: %d / %d개 보냄
-ru = Остановлено: отправлено %d из %d
+ru = Стоп: передано %d из %d
 
 [share.stopped_on]
 note = The heading of the sender's page when the other handheld stopped the send (its Stop After This Game or its Cancel Now): %s is that handheld's name.
@@ -1488,7 +1488,7 @@ ja = このゲームの\n後に停止
 it = Ferma dopo\nquesto gioco
 vi = Dừng sau\ntrò này
 ko = 이 게임 후\n중단
-ru = Остановить после\nэтой игры
+ru = Стоп после\nэтой игры
 
 [share.stop_after_says]
 note = What the Stop After This Game tile does, under the tiles. One sentence.
@@ -1586,7 +1586,7 @@ ja = このゲームの\n後にプレイ
 it = Gioca dopo\nquesto gioco
 vi = Chơi sau\ntrò này
 ko = 이 게임 후\n실행
-ru = Запустить после\nэтой игры
+ru = Играть после\nэтой игры
 
 [share.play_after_says]
 note = What that tile does, under the tiles. One sentence.
@@ -1873,7 +1873,7 @@ ja = これの\n後に停止
 it = Ferma dopo\nquesto
 vi = Dừng sau\nmục này
 ko = 이 항목 후\n중단
-ru = Остановить после\nэтого
+ru = Стоп после\nэтого
 
 [share.tile_play_after_item]
 note = The Play After This Game tile while plain files and folders move: the game starts once the one on its way is in. Title Case, two lines ("\n" between them).
@@ -1887,7 +1887,7 @@ ja = これの\n後にプレイ
 it = Gioca dopo\nquesto
 vi = Chơi sau\nmục này
 ko = 이 항목 후\n실행
-ru = Запустить после\nэтого
+ru = Играть после\nэтого
 
 [share.offer_files]
 note = The heading of the question on the receiving handheld's home when the offer is plain files and folders, not games: %s is the name of the handheld that sends.

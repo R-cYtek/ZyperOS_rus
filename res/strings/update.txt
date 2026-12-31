@@ -882,7 +882,7 @@ ja = %s に戻す
 it = Torna a %s
 vi = Quay về %s
 ko = %s로 복원
-ru = Откатиться на %s
+ru = Откат на %s
 
 [update.resumes]
 note = Under the versions on System Update, a download that was cut short (Wi-Fi gone, the handheld turned off) with no Wi-Fi now: it goes on by itself, from where it stopped, once Wi-Fi is back. Up to two balanced lines.
@@ -896,7 +896,7 @@ ja = Wi-Fi が戻ると、止まったところから続きます。
 it = Riprende da dove si è fermato quando torna il Wi-Fi.
 vi = Sẽ tải tiếp từ chỗ dừng khi có lại Wi-Fi.
 ko = Wi-Fi가 연결되면 중단한 곳부터 계속합니다.
-ru = Скачивание продолжится с прерванного места, когда появится Wi-Fi.
+ru = Скачивание продолжится с того же места, когда появится Wi-Fi.
 
 [update.news_available]
 note = Zyper's bubble on the shelf, or a notice over a game, the first time a look finds a new release: %s is its version. Sentence case, no full stop.

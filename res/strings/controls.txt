@@ -346,7 +346,7 @@ ja = 長押し：セーブ・電源オフ
 it = Tieni: salva e spegni
 vi = Giữ: lưu và tắt máy
 ko = 길게: 저장 후 전원 끄기
-ru = Удерж.: сохранить и выключить
+ru = Удерж.: сохранить и выкл.
 
 [controls.note_some]
 note = The footnote under the turbo row, the width of the panel: cut after about 30 characters.
@@ -1182,7 +1182,7 @@ ja = 長押し：強制終了
 it = Tieni: uscita forzata
 vi = Giữ: buộc thoát
 ko = 길게: 강제 종료
-ru = Удерж.: принудительный выход
+ru = Удерж.: завершить
 
 [controls.power]
 note = Pokémon mini: its power button.

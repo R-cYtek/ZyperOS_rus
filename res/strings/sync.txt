@@ -60,7 +60,7 @@ ja = 未同期
 it = Non ancora
 vi = Chưa đồng bộ
 ko = 아직 동기화 안 됨
-ru = Ещё не синхронизировано
+ru = Пока нет
 
 [sync.value_now]
 note = Sync's row value: the last sync finished under a minute ago. Short: it shares the row with the row's name.
@@ -291,7 +291,7 @@ ja = ゲーム終了時に送ります。
 it = Partono a fine partita.
 vi = Bản lưu gửi khi chơi xong.
 ko = 게임이 끝나면 세이브를 보내요.
-ru = Сохранения отправляются в конце игры.
+ru = Отправка сохранений после игры.
 
 [sync.note_start]
 note = The note under it: a newer save arrives before a game starts. A sentence, short: a note is one line of about 28 characters.
@@ -459,7 +459,7 @@ ja = 画面と操作は同期しません。
 it = Schermo e comandi: mai.
 vi = Hiển thị và nút: không đồng bộ.
 ko = 화면과 조작법은 동기화하지 않아요.
-ru = Экран и кнопки не синхронизируются.
+ru = Экран и кнопки не передаются.
 
 [sync.connected]
 note = The value of a device's row on the Devices page while this handheld reaches it now. Starts with a capital.
@@ -795,7 +795,7 @@ ja = 不明なデバイス
 it = Dispositivo sconosciuto
 vi = Thiết bị không rõ
 ko = 알 수 없는 기기
-ru = Неизвестное устройство
+ru = Неизвестное
 
 [sync.conflict_saved_now]
 note = A row's value on Two Saves: this version was left under a minute ago. Short: it shares the row with a handheld's name.
@@ -879,7 +879,7 @@ ja = ゲームのセーブから始めます。
 it = Parte dal salvataggio.
 vi = Bắt đầu từ bản lưu game.
 ko = 게임 저장 데이터로 시작해요.
-ru = Запускает из внутриигрового сохранения.
+ru = Запускает из сохранения игры.
 
 [sync.conflict_save_only]
 note = Written inside the picture's frame on Two Saves for a version that has only the game's in-game save and no picture of where it was left. Very short: two or three words.
@@ -1075,7 +1075,7 @@ ja = %s がこの本体との同期を求めています。
 it = %s chiede di sincronizzarsi con questa.
 vi = %s xin đồng bộ với máy này.
 ko = %s이(가) 이 기기와 동기화하려고 해요.
-ru = %s хочет синхронизироваться с этой консолью.
+ru = %s хочет синхронизироваться.
 
 [sync.hint_accept]
 note = A button hint's word beside A on that ask: sync with it. Short.
@@ -1117,7 +1117,7 @@ ja = 起動できません
 it = Non si avvia
 vi = Không khởi động được
 ko = 시작하지 못함
-ru = Не удалось запустить
+ru = Не запустилось
 
 [sync.did_not_answer]
 note = A one-line message when Syncthing did not take a change the player asked for (a device added or taken out).
@@ -1284,8 +1284,8 @@ it.one = %d file da ricevere
 it.other = %d file da ricevere
 vi = Còn %d tệp cần nhận
 ko = 받을 파일 %d개
-ru.one = %d файл к получению
-ru.other = Файлов к получению: %d
+ru.one = Получить файлов: %d
+ru.other = Получить файлов: %d
 
 [sync.server_add]
 note = The large line after the player picked a computer or a phone on Add a Phone or Computer: accept this handheld on that device's Syncthing page. %s is this handheld's name ("Pixel 2 A3F6"), which that page shows.
@@ -1480,4 +1480,4 @@ ja = ゲーム設定は同じ機種だけ。
 it = Opzioni di gioco per modello.
 vi = Tùy chọn: chỉ cùng dòng máy.
 ko = 게임 옵션: 같은 모델끼리만.
-ru = Параметры игр: только одинаковые модели.
+ru = Параметры игр: та же модель.

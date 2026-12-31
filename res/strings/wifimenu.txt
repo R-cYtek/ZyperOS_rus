@@ -168,7 +168,7 @@ ja = %s のみ
 it = Solo %s
 vi = Chỉ %s
 ko = %s 전용
-ru = Только %s
+ru = Лишь %s
 
 [wifimenu.not_seen]
 note = Shown when the selected network was only heard on other bands. %s is 2.4 GHz or 5 GHz.

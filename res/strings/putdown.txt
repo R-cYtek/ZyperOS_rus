@@ -167,7 +167,7 @@ ja = 残り %d%%
 it = Resta il %d%%
 vi = Còn %d%%
 ko = %d%% 남음
-ru = Осталось %d%%
+ru = До %d%%
 
 [putdown.dim_secs]
 note = Under a picture: the screen is dimmed for this many seconds before it goes off. The number is 20. tight
@@ -181,7 +181,7 @@ ja = 減光 %d 秒
 it = Tenue %d s
 vi = Mờ %d giây
 ko = 흐리게 %d초
-ru = Затемнение %d с
+ru = Тускло %d с
 
 [putdown.off]
 note = Under the last picture: the handheld is turned off. tight
@@ -279,7 +279,7 @@ ja = 満充電まで再生し、その後電源が切れます。
 it = Continua finché la batteria non è carica. Poi la console si spegne.
 vi = Phát đến khi pin đầy. Sau đó máy tắt.
 ko = 배터리가 다 찰 때까지 재생된 후 전원이 꺼져요.
-ru = Работает до полной зарядки батареи, затем консоль выключается.
+ru = Работает до полного заряда, затем консоль выключается.
 
 [putdown.game_note]
 note = Under the Game tab's row. The line is popup.alone, over the game. Ports are the programs of the Ports shelf (PortMaster's), which Auto Off leaves alone.

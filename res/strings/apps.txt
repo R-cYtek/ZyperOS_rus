@@ -64,7 +64,7 @@ ja = アプリを入手
 it = Scarica app
 vi = Tải ứng dụng
 ko = 앱 받기
-ru = Скачать приложения
+ru = Ещё приложения
 
 [apps.updates]
 note = The line under Get Apps: how many updates wait in the store.

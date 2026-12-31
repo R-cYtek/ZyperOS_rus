@@ -295,7 +295,7 @@ ja = ケーブルを挿し直すか、USB-A - USB-C ケーブルを使って�
 it = Ricollega il cavo, oppure usa un cavo da USB-A a USB-C: si collega sempre.
 vi = Hãy rút cáp ra rồi cắm lại, hoặc dùng cáp USB-A sang USB-C: lần nào cũng kết nối được.
 ko = 케이블을 뺐다 꽂거나 USB-A–USB-C 케이블을 사용하세요.
-ru = Отсоедините кабель и вставьте снова или используйте кабель USB-A — USB-C: он подключается всегда.
+ru = Переподключите кабель или используйте USB-A — USB-C: он подключается всегда.
 
 [xfer.phone_said]
 note = After the player answers Phone: the handheld now powers the phone and is its USB host (a phone takes the side of a USB-C to USB-C cable that waits for power, so the handheld gives it, 2026-11-13), and what the phone must do: turn on its USB tethering, which shares the phone's network over the cable. Then the handheld goes online through the phone (the top bar's link mark shows it); USB File Transfer no longer opens by itself (#481, 2026-11-30). Android's own names: Settings > Network & internet > Hotspot & tethering > USB tethering (Samsung: Connections > Mobile Hotspot and Tethering); use each language's Android word for tethering. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out or the phone's network has its address. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
@@ -750,7 +750,7 @@ ja = アドレスがありません。Windows ではデバイス マネージャ
 it = Il computer non ha un indirizzo. Su Windows: Gestione dispositivi, Schede di rete.
 vi = Máy tính không nhận địa chỉ. Trên Windows, hãy kiểm tra Network adapters trong Device Manager.
 ko = PC가 주소를 받지 못했습니다. Windows 장치 관리자의 네트워크 어댑터를 확인하세요.
-ru = Компьютер не получил адрес. В Windows проверьте «Сетевые адаптеры» в «Диспетчере устройств».
+ru = Компьютер без адреса. В Windows проверьте «Сетевые адаптеры» в «Диспетчере устройств».
 
 [xfer.row_on]
 note = MENU's File Transfer row's value while it runs behind the shelf with nothing moving. A value, begun with a capital.
@@ -918,7 +918,7 @@ ja = この転送の\n後に停止
 it = Ferma dopo\nquesto file
 vi = Dừng sau\ntệp này
 ko = 이 파일 후\n중단
-ru = Остановить после\nэтого файла
+ru = Стоп после\nэтого файла
 
 [xfer.stop_after_says]
 note = Under the tiles while Stop After This File is focused: then File Transfer closes.

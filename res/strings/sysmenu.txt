@@ -1141,7 +1141,7 @@ ja = 一部はリセット後に有効になります。
 it = Alcune valgono solo dopo Riavvia.
 vi = Một số chỉ có hiệu lực sau khi Chơi lại.
 ko = 일부는 다시 시작한 뒤에 적용됩니다.
-ru = Некоторые вступают в силу только после сброса.
+ru = Некоторые вступают в силу только после пункта «Сброс».
 
 [sysmenu.core_settings_reset_yes]
 note = The yes answer to Reset Core Settings' question, above Cancel: put the options back. Not gamemenu.reset, which starts the game over (a restart in Spanish, Portuguese, German and Italian).
@@ -1634,7 +1634,7 @@ ja = 曲に合わせてリールが回るカセット。曲が変わると巻き
 it = Una cassetta con le bobine che girano; si riavvolge a ogni brano.
 vi = Một cuộn băng, trục quay theo bài hát. Bài mới sẽ tua lại băng.
 ko = 곡에 맞춰 릴이 돌아갑니다. 다음 곡에서는 되감습니다.
-ru = Кассета: катушки крутятся под музыку. Новая песня перематывает плёнку.
+ru = Кассета: катушки крутятся под музыку. Новая песня мотает назад.
 
 [sysmenu.look_vinyl]
 note = A Player Look: a vinyl record turning on a turntable, the cover as its label, the tonearm on the song. Begun with a capital
@@ -2533,7 +2533,7 @@ ja = アクセサリーにはすぐ給電します。まだ接続していない
 it = Gli accessori ricevono subito corrente. Un computer non collegato riceve circa 2 secondi di corrente prima di essere rilevato.
 vi = Phụ kiện được cấp điện ngay. Máy tính chưa kết nối sẽ được cấp điện khoảng 2 giây cho đến khi được nhận ra.
 ko = 주변기기에 즉시 전원을 공급합니다. PC도 인식되기 전 약 2초간 전원을 받을 수 있습니다.
-ru = Аксессуары получают питание сразу. Ещё не подключённый компьютер получает питание около 2 секунд, пока его не распознают.
+ru = Аксессуары получают питание сразу. Неподключённый компьютер получает его около 2 секунд, пока не распознан.
 
 [sysmenu.usb_device]
 note = A MENU row at the top while something on the USB port waits for an answer: A asks "What did you plug in?" again for it, so an answer given wrong, or a plug made during a game, can be answered. Title Case in English.

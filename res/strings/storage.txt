@@ -209,7 +209,7 @@ ja = 古いステートセーブ
 it = Stati salvati vecchi
 vi = Điểm lưu cũ
 ko = 오래된 상태 저장
-ru = Старые сохранения состояния
+ru = Старые состояния
 
 [storage.unused_caption]
 note = The line under the list for Unused Art: what it is. A sentence, at most two lines.
@@ -1364,7 +1364,7 @@ ja = 電源が切れる前に取り出されていませんでした。大きな
 it = Non è stata espulsa prima dello spegnimento. Le schede grandi richiedono minuti.
 vi = Thẻ chưa được tháo trước khi mất điện. Thẻ lớn có thể mất vài phút.
 ko = 전원이 꺼지기 전에 카드를 안전하게 꺼내지 않았어요. 용량이 크면 몇 분 걸릴 수 있어요.
-ru = Карту не извлекли перед выключением питания. Проверка большой карты может занять несколько минут.
+ru = Карту не извлекли до выключения. Проверка большой карты займёт несколько минут.
 
 [storage.card2_unreadable]
 note = The second card's tab when the card in the slot has no filesystem ZyperOS reads, or it could not be mounted. Sentence case, no full stop.

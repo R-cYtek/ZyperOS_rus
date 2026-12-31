@@ -1213,7 +1213,7 @@ ja = 新しいカード：未バックアップ
 it = Nuova scheda, no backup
 vi = Thẻ mới, chưa sao lưu
 ko = 새 카드, 백업 안 됨
-ru = Новая карта, не скопировано
+ru = Новая карта, без копии
 
 [immich.st_not_taken]
 note = The backup's state when the server refused some files: how many. Short.

@@ -380,7 +380,7 @@ ja = %s アカウントに機器を追加できません。1 台削除して、�
 it = Il tuo account %s non accetta altri dispositivi. Rimuovine uno da lì, poi riprova.
 vi = Tài khoản %s của bạn không thêm được thiết bị nữa. Hãy gỡ một thiết bị ở đó, rồi thử lại.
 ko = %s 계정에 기기를 더 추가할 수 없습니다. 계정에서 기기 하나를 제거한 뒤 다시 시도하세요.
-ru = В вашем аккаунте %s нет места для ещё одного устройства. Удалите одно устройство там и попробуйте снова.
+ru = В вашем аккаунте %s нет места. Удалите там одно устройство и повторите.
 
 [mesh.tunnel]
 note = Why it could not join: the handheld's system could not open the private network. A restart helps where the one before did not end well, or the memory was full.
