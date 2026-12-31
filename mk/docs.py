@@ -1325,6 +1325,12 @@ def check_now(whole=None):
         if b['id'] in ('frame', 'home'):
             problems.append(f'docs/nav.txt: a book cannot be called {b["id"]}: that is a table of site/i18n/docs/')
     problems += i18n.faults(names) + i18n.misplaced(english_pages())
+    # A source line's number is no text to translate: one line added to the
+    # header would take the translations of every entry under it away
+    for name, (_, page) in english_pages().items():
+        numbered = [t for t in i18n.texts(page) if re.search(r'#L\d+"', t)]
+        if numbered:
+            problems.append(f'{name}: {len(numbered)} texts to translate name a line of a source file, the first {numbered[0]!r}')
     return problems
 
 
