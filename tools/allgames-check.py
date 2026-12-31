@@ -252,8 +252,9 @@ try:
         was = kept(base, 'sort.SFC')
         w.press('right')
         ck(dw.until(lambda: kept(base, 'sort.SFC') != was), f'Right: the next order ({kept(base, "sort.SFC")})')
-    w.press('menu')
-    ck(dw.until(lambda: w.at('games')), 'MENU closes the menu')
+    # MENU on the first menu is Quick Settings, and MENU there closes both
+    # (DESIGN.md 11.99): the shelf the menu was opened on
+    ck(w.step('menu', dw.SHEET) and w.step('menu', 'games'), 'MENU, Quick Settings, and MENU: the SNES\'s shelf again')
     ck(w.step('b', 'systems'), 'B to the home')
     ck(w.to('left', 'ALL', 'systems'), 'Left to All Games')
     ck(w.step('a', 'games'), 'A opens All Games again')
