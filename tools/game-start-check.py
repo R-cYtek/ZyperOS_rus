@@ -41,7 +41,8 @@ firmware is not in Bios, or that it is damaged; and what the games' own lines we
 - the DS game screens=2 and frameskip=late;
 - the Game Boy game no frameskip= at all;
 - and every one its shelf's kinds of file (kinds=), which say what a zip's
-  .bin is.
+  .bin is, and its display mode, shader and strength (mode=, filter=,
+  strength=), which its first frame has, the same as in the SETDISPLAY behind.
 
 A core that dies in its first Vulkan frame has the same press go on with OpenGL
 ES, and so does the game's next start."""
@@ -76,7 +77,8 @@ GAMES = {'PSP': ('PSP', 'Tekken 6 (USA).iso'),
 PACK = {'PCE': ('TurboGrafx-16', 'Gate of Thunder (USA).hive')}
 SHELVES = GAMES | PACK
 # The player's own, none of them what ZyperOS ships
-PLAYER = {'map.PSP': '1;a:b,b:a,x:y,y:x', 'map.N64': '1;a:b,b:y', 'map.NDS': '1;a:b,b:a', 'map.GB': '1;a:b,b:a,x:a~3'}
+PLAYER = {'map.PSP': '1;a:b,b:a,x:y,y:x', 'map.N64': '1;a:b,b:y', 'map.NDS': '1;a:b,b:a', 'map.GB': '1;a:b,b:a,x:a~3',
+          'display.GB': 'square', 'shader.GB': 'shimmerless'}
 ITSELF, BEFORE = 'The game stopped by itself.', 'The game closed before it could start.'
 AGAIN, CARD = "written again from the system's copy", "ZyperOS's files on the card are damaged"
 fails = []
@@ -298,6 +300,12 @@ def each_way(tag):
         return
     usual[tag], n, log = start(env, tag, up=True)
     check(f'{tag}: the game went to the resident, once', n == 1, log[-600:])
+    # On RUN, which its first frame has; and in the line behind it, for a
+    # Diatom that does not read them there
+    look = [ln for ln in usual[tag] if ln.startswith('SETDISPLAY\t')]
+    on_run = [f'{k}={run_keys(usual[tag]).get(k)}' for k in ('mode', 'filter', 'strength')]
+    check(f'{tag}: its display mode, shader and strength on RUN, and the same in SETDISPLAY',
+          look == ['\t'.join(['SETDISPLAY', *on_run])], (on_run, look))
     check(f"{tag}: with the player's buttons",
           any(ln.startswith('SETMAP\t') and 'a:b' in ln for ln in usual[tag]), usual[tag])
     got, n, log = start(env, tag)
@@ -423,6 +431,7 @@ try:
           nds.get('screens') == '2' and nds.get('frameskip') == 'late', nds)
     check('the Game Boy game: no frameskip=', gb and 'frameskip' not in gb, gb)
     check('and its shelf\'s kinds of file', gb.get('kinds') == 'gb,dmg,zip', gb)
+    check("and the player's display mode and shader", (gb.get('mode'), gb.get('filter')) == ('square', 'shimmerless'), gb)
 finally:
     for tag in SHELVES:
         ended(ALL / tag / 'root', Path(tmp) / f'{tag}.sock')

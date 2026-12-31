@@ -12,5 +12,6 @@ CHECKS += check-game-start
 #| at for a game whose own zip is damaged; a Neo Geo game its core refuses
 #| tried once more, then neogeo.zip named when Bios has none; a Beehive pack its core refuses says
 #| which firmware is not in Bios, once, or that the pack is damaged; a late frame left undrawn for the PSP and the DS
-#| (`frameskip=late`), the DS's two screens, neither for the Game Boy, and its shelf's kinds of file;
+#| (`frameskip=late`), the DS's two screens, neither for the Game Boy, its shelf's kinds of file, and each
+#| game's display mode, shader and strength, the same as in the line behind RUN;
 #| RUN's keys alone are `check-config`'s
