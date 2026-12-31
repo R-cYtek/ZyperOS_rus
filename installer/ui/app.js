@@ -52,6 +52,8 @@ function showLog(btn) {
 	invoke("show_log").catch((e) => { said.textContent = " " + sentence(String(e)); });
 }
 const invoke = (cmd, args) => invokeRaw(cmd, args).catch((e) => { logPage(cmd + " failed: " + e); throw e; });
+// what the app shows itself (the file choosers: say.rs) in the page's language
+if (I18N.words) invoke("say_in", { words: Object.fromEntries(I18N.said.map((k) => [k, tr(k)])) }).catch(() => {});
 // The page's own errors, and promises that failed with nothing to catch them
 window.addEventListener("error", (e) => logPage("error: " + e.message + " at " + (e.filename || "").split("/").pop() + ":" + e.lineno + ":" + e.colno + (e.error && e.error.stack ? " | " + e.error.stack : "")));
 window.addEventListener("unhandledrejection", (e) => logPage("unhandled: " + (e.reason && e.reason.stack ? e.reason.stack : String(e.reason))));
@@ -2813,7 +2815,7 @@ function darkOffered(card) {
 // Panel 4; one whose name doesn't say its panel has its own, or the
 // default's (a clone board without one in its name has its own tree)
 function boardParts(b) {
-	if (b.id === "not-sure" || b.group === "panel") return { name: b.group === "panel" && b.panel ? panelName(b.panel) : b.name, panel: "" };
+	if (b.id === "not-sure" || b.group === "panel") return { name: b.group === "panel" && b.panel ? panelName(b.panel) : trSaid(b.name), panel: "" };
 	const m = /^(.*?)\s*(?:·\s*|\()[Pp]anel ([^)]*)\)?$/.exec(b.name);
 	if (m) return { name: m[1], panel: tr("Panel {m}", { m: m[2] }) };
 	return { name: b.name, panel: b.clone ? "" : panelName(b.panel || DEFAULT_PANEL) };
@@ -2858,7 +2860,7 @@ function renderBoards() {
 			o.setAttribute("role", "radio");
 			const text = mk("span", "text");
 			text.append(mk("b", "", b.name));
-			if (b.what) text.append(mk("span", "", b.what));
+			if (b.what) text.append(mk("span", "", trSaid(b.what)));
 			o.append(text, mk("span", "value"));
 			list.append(o);
 		}
@@ -3739,7 +3741,7 @@ function renderBios() {
 		name.textContent = biosFile(b);
 		const what = document.createElement("span");
 		what.className = "bios-what";
-		what.textContent = b.optional ? tr("Optional, for {what}", { what: b.what }) : tr("For {what}", { what: b.what }) + (n ? " · " + trn(n, "{n} game selected", "{n} games selected", { n: n.toLocaleString() }) : "");
+		what.textContent = b.optional ? tr("Optional, for {what}", { what: trSaid(b.what) }) : tr("For {what}", { what: trSaid(b.what) }) + (n ? " · " + trn(n, "{n} game selected", "{n} games selected", { n: n.toLocaleString() }) : "");
 		const st = document.createElement("span");
 		st.className = "bios-state";
 		const card = biosOnCard(b.key), mine = biosMine(b.key);
@@ -4789,7 +4791,7 @@ function renderBasic(card) {
 	const left = cantAdd(), untagged = left.filter((x) => x.noShelf).length;
 	const missing = basicBiosMissing();
 	const tiles = [
-		{ k: "games", name: "Games", what: tr("Folders with your games. Each game goes to its system."), add: tr("Add game folders"),
+		{ k: "games", name: tr("Games"), what: tr("Folders with your games. Each game goes to its system."), add: tr("Add game folders"),
 			items: g.paths.map((p) => { const [n, b] = basicGamesIn(p); return [pathShown(p), looking ? tr("Looking…") : trn(n, "{n} game", "{n} games", { n: n.toLocaleString() }) + " · " + size(b)]; }),
 			left: looking || !left.length ? "" : (left.length === 1 ? (untagged === left.length ? trn(left.length, "{left} file left out: no system found for it", "{left} file left out: no system found for them", { left: left.length.toLocaleString() }) : tr("{left} file left out", { left: left.length.toLocaleString() })) : (untagged === left.length ? trn(left.length, "{left} files left out: no system found for it", "{left} files left out: no system found for them", { left: left.length.toLocaleString() }) : tr("{left} files left out", { left: left.length.toLocaleString() }))),
 			warn: false },
@@ -7231,7 +7233,7 @@ const FS_ICON = ['<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"', '<path d="M
 function fsButton(out, run) {
 	const b = h("button", { type: "button", class: "cu-fs", title: out ? tr("Exit full screen (Esc)") : tr("Full screen"), "aria-label": out ? tr("Exit full screen") : tr("Full screen"),
 		onclick: (e) => { e.stopPropagation(); run(); } });
-	b.innerHTML = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\">" + tr("{FS_ICON} fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", { FS_ICON: FS_ICON[out ? 1 : 0] }) + "</svg>";
+	b.innerHTML = "<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\">" + FS_ICON[out ? 1 : 0] + " fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>" + "</svg>";
 	return b;
 }
 // `o`: title, bytes, where (on the card), url, video, acts ([text, run(said),
@@ -7727,7 +7729,7 @@ function sheetInside(body, card, path, ext) {
 			s.querySelector("summary").firstChild.textContent = tr("Files inside ({parts})", { parts: parts.length });
 			at.replaceChildren(h("table", { class: "s-parts" },
 				h("tr", null, h("th"), h("th", { text: tr("Stored as") }), h("th", { class: "num", text: tr("Size") }), h("th", { class: "num", text: tr("Uncompressed") })),
-				parts.map((p) => h("tr", null, h("td", { text: p.label }), h("td", { class: "s-mono", text: p.entry }), h("td", { class: "num", text: size(p.bytes) }), h("td", { class: "num", text: p.original ? size(p.original) : "" })))));
+				parts.map((p) => h("tr", null, h("td", { text: trSaid(p.label) }), h("td", { class: "s-mono", text: p.entry }), h("td", { class: "num", text: size(p.bytes) }), h("td", { class: "num", text: p.original ? size(p.original) : "" })))));
 		}, (e) => { if (ask === sheet.ask) at.replaceChildren(h("p", { class: "s-note bad", text: sentence(String(e)) })); });
 	});
 	body.append(s);
@@ -9879,7 +9881,7 @@ async function begin(then) {
 	if (gamesFirst()) return installFirst(card, then);
 	const c = planFor(card);
 	// (a plan with no games has no list: a New Install with games later, an Update with nothing added)
-	logPage("start clicked: " + c.action + (c.gamesNow ? " " + tr("with games") : "") + ", " + (c.games ? c.games.length : 0) + " games");
+	logPage("start clicked: " + c.action + (c.gamesNow ? " with games" : "") + ", " + (c.games ? c.games.length : 0) + " games");
 	let picks = null;
 	if (c.action === "games" || c.gamesNow) {
 		// The rest of a send the card's removal stopped, as asked then
@@ -11643,7 +11645,7 @@ function finish(f) {
 		} else {
 			say.title = f.cancelled ? tr("Stopped") : tr("That did not work");
 			say.head = f.cancelled ? (parts.length ? tr("Stopped: {parts}.", { parts: parts.join(" · ") }) : job.updated ? tr("ZyperOS is updated. No files were copied.") : job.installed ? tr("ZyperOS is installed. No files were copied.") : tr("Nothing was written."))
-				: f.message || tr("Something went wrong.");
+				: trSaid(f.message) || tr("Something went wrong.");
 			// (after an install or an update that ended before its files: chainEnd)
 			say.what = !f.cancelled && !sent && !mig && (job.updated || job.installed)
 				? (job.updated ? tr("ZyperOS is updated. No files were copied.") : tr("ZyperOS is installed. No files were copied."))
@@ -11692,7 +11694,7 @@ function finish(f) {
 			: tr("Go back and update again. The games, music and saves are still there.");
 	} else {
 		say.title = tr("That did not work");
-		say.head = f.message || tr("Something went wrong.");
+		say.head = trSaid(f.message) || tr("Something went wrong.");
 		say.what = job.action === "drive" ? tr("Nothing of the update is left on the card.")
 			: job.wrote ? tr("Nothing on the card is to be trusted now. Install again.")
 			: onlyCopies ? tr("{copiedLine} The system on the card is unchanged.", { copiedLine })

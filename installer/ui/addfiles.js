@@ -947,7 +947,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		};
 		const done = (t) => {
 			const st = steps[i];
-			logPage("fixer: " + st.where + ": " + st.what + " (" + st.items.length + "): " + (t ? (one >= 0 ? tr("one fixed: {t}", { t }) : tr("fixed: {t}", { t })) : tr("left for later")));
+			logPage("fixer: " + st.where + ": " + st.what + " (" + st.items.length + "): " + (t ? (one >= 0 ? "one fixed: " + t : "fixed: " + t) : "left for later"));
 			// gone through: not counted again until it changes
 			// (`agreed`: the copy does it, so nothing on the page changes: not asked again)
 			if (one < 0 || one + 1 >= st.items.length) w.zProblemLater(st, !!t === !!st.agreed && !oneRes.some(Boolean) || !t && !oneRes.some(Boolean));
@@ -4103,9 +4103,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// ---- the Compress page in tabs, as Add Files: Games, Audio and Video, Artwork; each tab says what it saves, the
 		// line above them what it all comes to, and what's below the tabs (after they're on the card) stays on every tab
 		const CZ = [
-			{ k: "games", name: "Games", icon: "src-files", parts: ["#compress-games-head", "#compress-off", "#compress-opts"], total: "#compress-total", sw: "#compress-sw" },
+			{ k: "games", name: tr("Games"), icon: "src-files", parts: ["#compress-games-head", "#compress-off", "#compress-opts"], total: "#compress-total", sw: "#compress-sw" },
 			{ k: "av", name: tr("Audio and Video"), icon: "src-av", parts: ["#cz-av", "#cz-av-none"], total: "#cz-av-total", sw: "#cz-av .sec-sw .sw" },
-			{ k: "art", name: "Artwork", icon: "src-media", parts: ["#mk-cz-art"], total: "#mk-cza-total", sw: "#mk-cza-sw" },
+			{ k: "art", name: tr("Artwork"), icon: "src-media", parts: ["#mk-cz-art"], total: "#mk-cza-total", sw: "#mk-cza-sw" },
 		];
 		let czTab = "games";
 		const bytes = (t) => { const m = /([\d.]+)\s*(KB|MB|GB|TB)/i.exec(t || ""); return m ? parseFloat(m[1]) * { KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }[m[2].toUpperCase()] : 0; };

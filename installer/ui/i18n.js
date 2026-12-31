@@ -18,9 +18,11 @@ function trn(n, one, many, v) {
 // index.html's own words: the text and the spoken names of each element marked data-tr
 function trPage(root = document) {
 	if (!I18N.words) return;
+	// (the style sheets' few)
+	for (const [k, t] of [["disc", tr("Disc") + " "], ["file", tr("File")], ["fix", tr("Show how to fix it…")], ["no-hive", tr("For .hive games. None selected.")], ["options", tr("Click for options")]]) document.documentElement.style.setProperty("--say-" + k, JSON.stringify(t));
 	for (const e of root.querySelectorAll("[data-tr]")) {
 		for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) n.data = n.data.replace(/\S[\s\S]*\S|\S/, (t) => tr(t.replace(/\s+/g, " ")));
-		for (const a of ["title", "aria-label", "placeholder", "alt"]) if (e.getAttribute(a)) e.setAttribute(a, tr(e.getAttribute(a)));
+		for (const a of ["title", "aria-label", "placeholder", "alt", "data-l"]) if (e.getAttribute(a)) e.setAttribute(a, tr(e.getAttribute(a)));
 	}
 }
 // A sentence with elements in it (a button's name, a bold word), as a list for append(): trKids("Click {b} below.", { b: chip("Open") })

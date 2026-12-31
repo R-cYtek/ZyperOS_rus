@@ -96,7 +96,7 @@ body.mig-pick.mig-over #mk-viewnote { color: var(--warning) !important; }
 #compress-list .cmp-pct { width: auto !important; white-space: nowrap !important; }
 #compress-opts.cz-dim :is(#make-card > *, #quality-card > *, #compress-list > * > *, #compress-total) { opacity: .45; }
 #quality-card.no-hive #quality-descs > * { display: none; }
-#quality-card.no-hive #quality-descs::after { content: "For .hive games. None selected."; color: var(--text-dim); font-size: var(--meta); }
+#quality-card.no-hive #quality-descs::after { content: var(--say-no-hive, "For .hive games. None selected."); color: var(--text-dim); font-size: var(--meta); }
 @media (max-width: 760px) { #compress-list { grid-template-columns: auto minmax(0, 1fr) 100px 130px 54px 14px 66px 48px !important; } }
 #make-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 #make-card > h2, #make-card > .check { margin: 0; }

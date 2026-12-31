@@ -494,7 +494,7 @@
 		if (key === notSaid) return;
 		notSaid = key;
 		for (const { why, items } of notIs) {
-			const head = tr("not copied: {why} ({items}):", { why, items: items.length }) + " ";
+			const head = "not copied: " + why + " (" + items.length + "): ";
 			let line = head;
 			for (const x of items) {
 				const one = x.path + (x.note ? " [" + x.note + "]" : "") + (x.files ? " (" + x.files + ")" : "") + "; ";
@@ -511,12 +511,12 @@
 		const list = notList(), had = notMade[at];
 		if (had && had.list === list) return had.el;
 		const el = h("div", { class: "sum-table imp-not" }, ...list.flatMap(({ why, items, files }, i) => {
-			const id = tr("not-{at}-{i}", { at, i }), open = notOpen.has(why);
+			const id = "not-" + at + "-" + i, open = notOpen.has(why);
 			const box = h("div", { class: "imp-nx" + (open ? " open" : ""), id }, h("div", { class: "imp-nx-in" }));
 			if (open) notFill(box, items);
 			const names = items.slice(0, 3).map((x) => x.path).join(", ") + (items.length > 3 ? " " + tr("and {items} more", { items: (items.length - 3).toLocaleString() }) : "");
 			const line = h("button", { type: "button", class: "sum-row imp-not-row", "aria-expanded": String(open), "aria-controls": id },
-				h("span", { class: "sum-k" }, icon("skip"), h("span", {}, why, NOT_NOTE[why] ? h("small", { class: "imp-not-why", text: NOT_NOTE[why]() }) : null)), h("span", { class: "sum-v", text: names }),
+				h("span", { class: "sum-k" }, icon("skip"), h("span", {}, trSaid(why), NOT_NOTE[why] ? h("small", { class: "imp-not-why", text: NOT_NOTE[why]() }) : null)), h("span", { class: "sum-v", text: names }),
 				h("span", { class: "sum-s", text: files ? many(files, "file") : items.length > 1 ? many(items.length, "folder") : "" }), h("span", { class: "imp-chev" }, icon("chev")));
 			line.addEventListener("click", () => {
 				const on = line.getAttribute("aria-expanded") !== "true";
@@ -534,7 +534,7 @@
 	function notFill(box, items) {
 		const into = box.firstChild;
 		if (into.firstChild) return;
-		into.append(...items.map((x) => h("div", { class: "imp-nx-row" }, h("span", { text: x.path }), h("small", { text: [x.note, x.files > 1 ? many(x.files, "file") : ""].filter(Boolean).join(" · ") }))));
+		into.append(...items.map((x) => h("div", { class: "imp-nx-row" }, h("span", { text: x.path }), h("small", { text: [trSaid(x.note), x.files > 1 ? many(x.files, "file") : ""].filter(Boolean).join(" · ") }))));
 	}
 	// `kids` in `box`, those already there never taken out (a list keeps its place)
 	function putIn(box, kids) {
@@ -2393,7 +2393,7 @@
 	// so if a user is trying to free up space, they need both"). Above both, outside what scrolls, so it stays where it is
 	// from one to the other: the total, what takes the space, and the kinds, each with its size as it's copied
 	const duo = { tab: "games", el: null, sort: { key: "total", dir: -1 }, list: null };
-	const KINDS = [["games", tr("Games")], ["art", tr("Box Art and Videos")], ["av", tr("Audio and Video")], ["other", "BIOS and Saves"]];
+	const KINDS = [["games", tr("Games")], ["art", tr("Box Art and Videos")], ["av", tr("Audio and Video")], ["other", tr("BIOS and Saves")]];
 	// a game's box art and videos, [as they are, as they're copied]: its list's, and those named for it
 	const artOf = (x) => {
 		const g = state.games, m = x.media || { covers: 0, videos: 0 }, l = artLinks().byGame.get(x.id) || [], w = g.media;
