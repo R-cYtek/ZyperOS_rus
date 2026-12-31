@@ -2668,7 +2668,7 @@ static void port_quiet_follow(bool force)
 		return;
 	}
 	g_port_quiet_said = q;
-	if (getenv("ZYPEROS_MIX_PCM")) fprintf(stderr, "audio: MP4 %s over the port\n", q ? "playing" : "idle");
+	if (mix_pcm_enabled()) fprintf(stderr, "audio: MP4 %s over the port\n", q ? "playing" : "idle");
 	else fprintf(stderr, "quiet: PICO-8 %s\n", q ? "quiet, MP4 plays" : "heard");
 }
 
@@ -8345,7 +8345,7 @@ static int mp4_follow_main(void)
 		if (!db_init_follower(dev, lib))
 			fprintf(stderr, "mp4 follow: no settings database; no places kept\n");
 	}
-	mp4_setup(false, mix_enabled() && getenv("ZYPEROS_MIX_PCM"), NULL);
+	mp4_setup(false, mix_enabled() && mix_pcm_enabled(), NULL);
 	/* Headphones in or out while the port plays: the speaker's tuning
 	 * follows them from here, as the launcher is gone */
 	if (mix_enabled()) spktune_join();
@@ -8641,6 +8641,7 @@ static int port_menu_main(int argc, char **argv)
 	if (app) {
 		/* An app owns a private output. Its menu is silent. */
 		unsetenv("ZYPEROS_MIX_V1");
+		unsetenv("ZYPEROS_EARLY_MIX");
 		unsetenv("ZYPEROS_MIX_PCM");
 	}
 	/* Its buttons when ZyperOS knows them (OpenBOR's); over the standalone
@@ -8712,7 +8713,7 @@ static int port_menu_main(int argc, char **argv)
 	if (mix_enabled()) spktune_join();
 	/* The follower is stopped for the whole menu. Take the queue now so
 	 * a track ending before SELECT still advances, with its timer intact. */
-	if (g_port_mp4 && getenv("ZYPEROS_MIX_PCM")) port_mp4_ready(&a);
+	if (g_port_mp4 && mix_pcm_enabled()) port_mp4_ready(&a);
 	/* The sticks' gains from their calibration, before any game or port
 	 * reads them (src/stickcal.h): nothing where none was kept, or on a
 	 * handheld whose sticks take none */

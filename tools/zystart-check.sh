@@ -150,6 +150,9 @@ EOF
 	echo "zystart: the $id's launcher has launch.sh's $(wc -l < "$T/ours" | tr -d ' ') words"
 done
 
+# The launcher and the shell agree on the mixer before a game starts.
+python3 -I tools/start-mix-check.py
+
 # A USB Bluetooth adapter's words, which both set only with its service in the
 # image. The launcher that starts first has no other way to know of it
 sed -n '/^if \[ -x \/usr\/lib\/zyperos\/usb-bt \]/,/^fi/p' sd/zyperos/launch.sh | grep '^	export ' > "$T/bt.sh"

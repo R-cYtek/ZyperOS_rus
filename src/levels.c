@@ -6,6 +6,7 @@
 #include "db.h"
 #include "eq.h"
 #include "mp4c.h"
+#include "mixsession.h"
 #include "rumble.h"
 #include "uisound.h"
 
@@ -165,7 +166,7 @@ void levels_game_boost(int kind, int boost)
 	if (boost < 0) boost = 0;
 	if (boost > cells_of(0)) boost = cells_of(0);
 	mp4c_gain(boost * BOOST_DB_CELL);
-	if (getenv("ZYPEROS_MIX_PCM")) eq_share_gain(boost * BOOST_DB_CELL);
+	if (mix_pcm_enabled()) eq_share_gain(boost * BOOST_DB_CELL);
 }
 
 bool levels_keys(in_state *in, int where)
