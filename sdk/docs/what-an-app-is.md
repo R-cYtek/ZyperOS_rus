@@ -1,6 +1,6 @@
 # What an app is
 
-An app is a program or a game made for ZyperOS itself. A player finds it in the store on the handheld, installs it with the buttons, and starts it from the Apps shelf. This page says what an app is made of and what the system does for it. Apps come with ZyperOS 1.1.3.
+A ZyperOS app runs from the Apps shelf on a compatible handheld. You can develop and test apps on your computer.
 
 ## In short
 
@@ -27,11 +27,19 @@ An app does not start from an empty screen. The library draws and sounds as the 
 
 ## An app never asks which handheld it is on
 
-There is no name to test. An app asks for the shape of the screen and for what the handheld has (`zy_has`): a second stick, a motor. So the same pack runs on every handheld that starts apps, and on one that does not exist yet.
+Use `zy_screen_of` for the screen layout. Use `zy_has` for features such as a second stick or a motor.
 
-A handheld starts apps from the ZyperOS release that has been tested with a first app on it. The GKD Pixel 2, the R36S family (the R36S, the R36S Plus, the R36H, the RGB20S and the R46H) and the BatleXP G350 have all that an app needs, and that test is what is left for them. Until then their Apps page says "Apps are not ready on this handheld yet." The TrimUI handhelds and the Anbernic RG35XX SP do not have all of it yet.
+The system image also determines which packs the launcher can start. These limits apply to the **release candidates of ZyperOS 1.1.3**.
 
-`zyper run --as` shows your app as each handheld on your computer.
+| Image | Can I try my own app? |
+|---|---|
+| R36S and models that use the R36S image | The launcher permits other packs if the system and app checks pass. |
+| GKD Pixel 2, BatleXP G350, TrimUI Brick and Brick Pro, Smart Pro and Smart Pro S | The launcher accepts only specific builds of Books, Files and Limit Test. |
+| Anbernic RG35XX SP | This image does not support apps. |
+
+A different build of an app with the same name does not qualify. Developer Mode does not change these limits.
+
+`zyper run --as` uses the handheld's screen and input settings on your computer. It cannot confirm launch support on the handheld.
 
 ## What an app is not
 
@@ -41,13 +49,13 @@ A handheld starts apps from the ZyperOS release that has been tested with a firs
 
 ## API levels
 
-The SDK has a level, one whole number. A level only adds: a function keeps its meaning for ever. An app says the lowest level it needs, in its manifest (`api`) and when it opens (`zy_open`). A handheld runs every app at or under its own level, and the store hides the rest.
+Set `api` in the manifest to the lowest API level that has every function you use. Give `zy_open` the same number. The system must also support the features in `needs`.
 
-Level 1 is the first, in ZyperOS 1.1.3.
+`zyper version` prints the level of your SDK. `zy_sheet_draw` and `zy_sheet_row_box` need API level 2, in the SDK and in the handheld's system. Use `zy_details` for a Details menu that also works on level 1.
 
 ## The path of an app
 
 1. [Your first app](start.md): make one and run it on your computer.
 2. [On a handheld](handheld.md): put it on your own handheld over a cable.
 3. [The pack and the manifest](pack.md): what the file holds.
-4. [Send it to the store](store.md): one pull request to the catalog.
+4. [Prepare for the store](store.md): what the catalog needs, and how an app is reviewed.

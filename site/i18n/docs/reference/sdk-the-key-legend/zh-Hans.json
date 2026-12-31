@@ -1,3 +1,21 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "What the buttons do on this screen, at the screen's foot as the system writes it: each button's glyph and a word, spread across the foot.": "按键在本画面上的作用，位于画面底部，按系统的写法：每个按键的图标加一个词，分布在底部。",
+ "Header": "头文件",
+ "2 functions, 1 type": "2 个函数，1 个类型",
+ "zy_hint": "zy_hint",
+ "zy_legend": "zy_legend",
+ "zy_legend_measure": "zy_legend_measure",
+ "Function": "函数",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut": "按顺序绘制 <code>n</code> 条提示（最多 8 条），一行能放多少放多少，提示绝不被截断",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn": "对这些提示 <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> 将返回的顶部位置，不绘制任何内容",
+ "<a href=\"#zy_hint\">zy_hint</a>": "<a href=\"#zy_hint\">zy_hint</a>",
+ "Type": "字体",
+ "<a href=\"#zy_legend\">zy_legend</a>": "<a href=\"#zy_legend\">zy_legend</a>",
+ "Level 1": "级别 1",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut; a second row stands over the first. A hint for a button this handheld does not have is left out. Returns the top of what it drew, in units: keep the screen's content <code>ZY_FOOT_GAP</code> over it.": "按顺序绘制 <code>n</code> 条提示（最多 8 条），一行能放多少放多少，提示绝不被截断；第二行叠在第一行上方。本掌机没有的按键的提示会略去。返回所绘内容的顶部（以单位计）：请让画面内容保持在其上方 <code>ZY_FOOT_GAP</code> 处。",
+ "<span>In an example: hello-buttons/main.c, line 161</span>": "<span>示例：hello-buttons/main.c，第 161 行</span>",
+ "<a href=\"#zy_legend_measure\">zy_legend_measure</a>": "<a href=\"#zy_legend_measure\">zy_legend_measure</a>",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn: for a page that lays itself out before it draws. One row on most screens and two where the hints do not fit one (a square screen), so ask, and never count on one row. The legend is as wide as the screen less <code>ZY_MARGIN</code> at each side, and takes the screen from its top to the screen's foot.": "对这些提示 <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> 将返回的顶部位置，不绘制任何内容：供先布局再绘制的页面使用。多数画面是一行，提示放不下一行时（正方形屏幕）是两行，所以要询问，绝不要假定一行。按键提示的宽度是屏幕宽度减去两侧各 <code>ZY_MARGIN</code>，占据从其顶部到屏幕底部的区域。",
+ "<span>In an example: list-and-details/main.c, line 309</span>": "<span>示例：list-and-details/main.c，第 309 行</span>"
 }

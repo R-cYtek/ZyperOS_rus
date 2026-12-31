@@ -1,3 +1,22 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "In this part: zy_battery, zy_clock, zy_statusbar.": "この章の内容：zy_battery、zy_clock、zy_statusbar。",
+ "In this part: <code>zy_battery</code>, <code>zy_clock</code>, <code>zy_statusbar</code>.": "この章の内容：<code>zy_battery</code>、<code>zy_clock</code>、<code>zy_statusbar</code>。",
+ "Header": "ヘッダー",
+ "3 functions, 0 types": "3 個の関数、0 個の型",
+ "zy_battery": "zy_battery",
+ "zy_clock": "zy_clock",
+ "zy_statusbar": "zy_statusbar",
+ "Function": "関数",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging": "電池残量 0 から 100 を *percent に、充電器が接続されているかを *charging に入れます",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes": "プレイヤーがシステムで設定した書き方の時刻を、<code>out</code>（大きさ <code>n</code> バイト）に入れます",
+ "The system's status bar, drawn over the frame": "フレームの上に描く、システムのステータスバー",
+ "<a href=\"#zy_battery\">zy_battery</a>": "<a href=\"#zy_battery\">zy_battery</a>",
+ "Level 1": "レベル 1",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging; either may be NULL. False, with 0 and false, where there is no battery to read: a computer. Call it as often as you draw: it reads the battery once a second at the most.": "電池残量 0 から 100 を *percent に、充電器が接続されているかを *charging に入れます。どちらも NULL でかまいません。読める電池がない場合（パソコン）は、0 と false で false を返します。描画するたびに呼んでもかまいません。電池の読み取りは多くても一秒に一回です。",
+ "<a href=\"#zy_clock\">zy_clock</a>": "<a href=\"#zy_clock\">zy_clock</a>",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes: \"10:08\" with a 12-hour clock, which has no AM or PM, \"22:08\" and \"09:05\" with a 24-hour one. False with \"\" while the clock was never set (a year before 2026): write no time then.": "プレイヤーがシステムで設定した書き方の現在時刻を <code>out</code>（大きさ <code>n</code> バイト）に入れます。12 時間表示では「10:08」で AM や PM は付かず、24 時間表示では「22:08」や「09:05」です。時計が一度も設定されていない（2026 年より前の年）間は、\"\" で false です。その場合は時刻を書かないでください。",
+ "<a href=\"#zy_statusbar\">zy_statusbar</a>": "<a href=\"#zy_statusbar\">zy_statusbar</a>",
+ "The system's status bar, drawn over the frame: the clock at the top left and the battery, with its charge in it, at the top right, in the theme's colors, where the system's own screens have them. It takes the row from 49 to 79 units under the top, <code>ZY_MARGIN</code> in from each side: keep that row clear between them or put a title there, and draw it on the theme's ground. A part the handheld cannot give (no battery, a clock never set) is left out.": "フレームの上に描くシステムのステータスバーです。左上に時計、右上に残量入りの電池を、テーマの色で、システム自身の画面と同じ位置に描きます。上端から 49 から 79 単位の行を使い、左右から <code>ZY_MARGIN</code> ずつ内側です。その行の間は空けておくかタイトルを置き、テーマの地の上に描いてください。携帯ゲーム機で出せない部分（電池がない、時計が未設定）は省きます。",
+ "<span>In an example: hello-buttons/main.c, line 103</span>": "<span>サンプルでの例：hello-buttons/main.c、103 行目</span>"
 }

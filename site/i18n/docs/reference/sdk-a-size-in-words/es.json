@@ -1,3 +1,12 @@
 {
- "What it does": "Qué hace"
+ "What it does": "Qué hace",
+ "In this part: zy_size_text.": "En esta parte: zy_size_text.",
+ "In this part: <code>zy_size_text</code>.": "En esta parte: <code>zy_size_text</code>.",
+ "Header": "Encabezado",
+ "1 function, 0 types": "1 función, 0 tipos",
+ "Function": "Función",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any)": "<code>bytes</code> tal como el sistema escribe un tamaño, en el idioma del jugador, en <code>out</code> de <code>n</code> bytes (32 alcanzan para cualquiera)",
+ "<a href=\"#zy_size_text\">zy_size_text</a>": "<a href=\"#zy_size_text\">zy_size_text</a>",
+ "Level 1": "Nivel 1",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", and \"1,4 Go\" in French, which writes octets and a comma. Whole kilobytes under a megabyte, rounded up; whole megabytes under a gigabyte; from there gigabytes, and from 1000 GB terabytes, with one decimal; a unit is 1000 of the one under it, as a card's size is printed on it. The units and the decimal mark are the system's own words, so an app has none of its own. False with \"\" where <code>out</code> has no room.": "<code>bytes</code> tal como el sistema escribe un tamaño, en el idioma del jugador, en <code>out</code> de <code>n</code> bytes (32 alcanzan para cualquiera): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", y \"1,4 Go\" en francés, que escribe octetos y una coma. Kilobytes enteros por debajo de un megabyte, redondeados hacia arriba; megabytes enteros por debajo de un gigabyte; a partir de ahí gigabytes, y desde 1000 GB terabytes, con un decimal; una unidad es 1000 de la de abajo, como se imprime el tamaño en una tarjeta. Las unidades y el separador decimal son palabras del propio sistema, así que una aplicación no tiene las suyas. False con \"\" cuando <code>out</code> no tiene espacio."
 }

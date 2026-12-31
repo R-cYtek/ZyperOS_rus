@@ -18,7 +18,7 @@
  "The system's programs": "Die Programme des Systems",
  "These come from the list in <code class=\"nb\">/etc/inittab</code>. On the GKD Pixel 2, the R36S, the BatleXP G350 and the Anbernic RG35XX SP it is the file <code>plastron/buildroot/board/zyperos/rootfs-overlay/etc/inittab</code>. The TrimUI handhelds have a list of their own, with the same programs but the one for the headphone jack.": "Diese kommen aus der Liste in <code class=\"nb\">/etc/inittab</code>. Auf dem GKD Pixel 2, dem R36S, dem BatleXP G350 und dem Anbernic RG35XX SP ist das die Datei <code>plastron/buildroot/board/zyperos/rootfs-overlay/etc/inittab</code>. Die TrimUI-Handhelds haben eine eigene Liste, mit denselben Programmen außer dem für die Kopfhörerbuchse.",
  "Program": "Programm",
- "What it does": "Was es macht",
+ "What it does": "Was es tut",
  "It runs": "Es läuft",
  "Draws the first picture, until the launcher takes the screen. It is the first line of the list.": "Zeichnet das erste Bild, bis der Launcher den Bildschirm übernimmt. Es ist die erste Zeile der Liste.",
  "At the start": "Beim Start",

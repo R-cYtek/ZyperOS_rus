@@ -1,3 +1,25 @@
 {
- "What it does": "O que faz"
+ "What it does": "O que faz",
+ "The short sounds of the system's own screens, in the voice the player chose (MENU &gt; UI Sounds) and silent where the player turned them off: an app that...": "Os sons curtos das telas do sistema, na voz que o jogador escolheu (MENU &gt; Sons da interface) e mudos quando o jogador os desligou: um app que...",
+ "The short sounds of the system's own screens, in the voice the player chose (MENU &gt; UI Sounds) and silent where the player turned them off: an app that moves a cursor of its own sounds as the system does. They are mixed over whatever the app plays itself, on an output of their own, and a call never waits: the first one opens the output on another thread and is heard a moment later.": "Os sons curtos das telas do sistema, na voz que o jogador escolheu (MENU &gt; Sons da interface) e mudos quando o jogador os desligou: um app que move um cursor próprio soa como o sistema. Eles são misturados sobre o que o próprio app tocar, em uma saída própria, e uma chamada nunca espera: a primeira abre a saída em outra thread e é ouvida um instante depois.",
+ "Header": "Cabeçalho",
+ "1 function, 1 type": "1 função, 1 tipo",
+ "zy_sound_id": "zy_sound_id",
+ "zy_sound": "zy_sound",
+ "Function": "Função",
+ "Play one.": "Toca um.",
+ "<a href=\"#zy_sound_id\">zy_sound_id</a>": "<a href=\"#zy_sound_id\">zy_sound_id</a>",
+ "Type": "Tipografia",
+ "Name": "Nome",
+ "Meaning": "Significado",
+ "a step that moved: the cursor, a value": "um passo que andou: o cursor, um valor",
+ "A: a choice taken, a menu opening": "A: uma escolha feita, um menu se abrindo",
+ "B: out of a screen, a letter deleted": "B: sair de uma tela, uma letra apagada",
+ "a press that does nothing here": "um toque que não faz nada aqui",
+ "a step that cannot: the end of a list": "um passo que não dá: o fim de uma lista",
+ "something good: a thing finished, a favorite": "algo bom: uma coisa terminada, um favorito",
+ "<a href=\"#zy_sound\">zy_sound</a>": "<a href=\"#zy_sound\">zy_sound</a>",
+ "Level 1": "Nível 1",
+ "Play one. Nothing where the system gave no sounds (a computer, UI Sounds Off).": "Toca um. Nada quando o sistema não deu sons (um computador, Sons da interface desativados).",
+ "<span>In an example: list-and-details/main.c, line 265</span>": "<span>Em um exemplo: list-and-details/main.c, linha 265</span>"
 }

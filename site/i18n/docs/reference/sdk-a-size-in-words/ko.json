@@ -1,3 +1,12 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "In this part: zy_size_text.": "이 부분의 내용: zy_size_text.",
+ "In this part: <code>zy_size_text</code>.": "이 부분의 내용: <code>zy_size_text</code>.",
+ "Header": "헤더",
+ "1 function, 0 types": "함수 1개, 타입 0개",
+ "Function": "함수",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any)": "<code>bytes</code> 값을 시스템이 크기를 쓰는 방식대로 플레이어의 언어로 버퍼 <code>out</code>(<code>n</code>바이트)에 써요(32면 어떤 값도 담겨요)",
+ "<a href=\"#zy_size_text\">zy_size_text</a>": "<a href=\"#zy_size_text\">zy_size_text</a>",
+ "Level 1": "레벨 1",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", and \"1,4 Go\" in French, which writes octets and a comma. Whole kilobytes under a megabyte, rounded up; whole megabytes under a gigabyte; from there gigabytes, and from 1000 GB terabytes, with one decimal; a unit is 1000 of the one under it, as a card's size is printed on it. The units and the decimal mark are the system's own words, so an app has none of its own. False with \"\" where <code>out</code> has no room.": "<code>bytes</code> 값을 시스템이 크기를 쓰는 방식대로 플레이어의 언어로 버퍼 <code>out</code>(<code>n</code>바이트)에 써요(32면 어떤 값도 담겨요): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", 옥텟과 쉼표를 쓰는 프랑스어에서는 \"1,4 Go\"예요. 메가바이트 미만은 정수 킬로바이트로 올림하고, 기가바이트 미만은 정수 메가바이트예요. 그 이상은 기가바이트, 1000 GB부터는 테라바이트이며 소수점 한 자리예요. 각 단위는 아래 단위의 1000배로, 카드에 인쇄된 크기와 같아요. 단위와 소수점은 시스템 자체의 표기이므로 앱이 따로 가질 필요가 없어요. <code>out</code> 공간이 부족하면 \"\"과 함께 false예요."
 }

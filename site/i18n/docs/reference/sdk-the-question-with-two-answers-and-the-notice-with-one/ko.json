@@ -1,3 +1,22 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "Before something that stays or cannot be undone, ask as the system asks: a panel over the screen with the action as its heading, the question in whole...": "남는 일이나 되돌릴 수 없는 일 전에는 시스템처럼 물으세요. 화면 위의 패널이며 동작이 제목이고, 질문을 온전한...",
+ "Before something that stays or cannot be undone, ask as the system asks: a panel over the screen with the action as its heading, the question in whole sentences, and two answers side by side. To tell what the player must know before going on (\"The card is full.\"), the same panel with one answer.": "남는 일이나 되돌릴 수 없는 일 전에는 시스템처럼 물으세요. 화면 위의 패널이며 동작이 제목이고, 질문을 온전한 문장으로 쓰고, 답 둘을 나란히 놓아요. 계속하기 전에 플레이어가 알아야 할 것(“카드가 가득 찼습니다.”)은 답이 하나인 같은 패널로 알려요.",
+ "Header": "헤더",
+ "1 function, 1 type": "함수 1개, 타입 1개",
+ "zy_question": "zy_question",
+ "zy_ask": "zy_ask",
+ "Function": "함수",
+ "Ask, and return the answer.": "묻고 답을 반환해요.",
+ "<a href=\"#zy_question\">zy_question</a>": "<a href=\"#zy_question\">zy_question</a>",
+ "Type": "글꼴",
+ "<a href=\"#zy_ask\">zy_ask</a>": "<a href=\"#zy_ask\">zy_ask</a>",
+ "Level 1": "레벨 1",
+ "Ask, and return the answer. The cursor starts on the safe answer, at the left; Left and Right move it, A takes the answer under it and B the safe one, whose word carries B's glyph. A notice has its one answer under the cursor, with A's glyph; A and B both give it, as <code>ZY_ANSWER_SAFE</code>.": "묻고 답을 반환해요. 커서는 왼쪽의 안전한 답에서 시작하고, 왼쪽과 오른쪽으로 옮기며, A는 커서 아래의 답을, B는 안전한 답을 고르고 그 단어에는 B 아이콘이 붙어요. 알림은 답 하나가 커서 아래에 있고 A 아이콘이 붙으며, A와 B 모두 그것을 줘요. 값은 <code>ZY_ANSWER_SAFE</code>예요.",
+ "B never starts work. In most questions the safe answer changes nothing (\"Cancel\"), so B can give it. Where both answers do something, set <code>back</code>: B then gives neither, the panel leaves, and the answer is <a class=\"codelink\" href=\"/docs/reference/sdk-the-question-with-two-answers-and-the-notice-with-one/#zy_question\"><code>ZY_ANSWER_BACK</code></a>. The cursor still starts on the safe answer, and A takes the answer under it.": "B는 절대 작업을 시작하지 않아요. 대부분의 질문에서 안전한 답은 아무것도 바꾸지 않으므로(“취소”) B가 그것을 줄 수 있어요. 두 답이 모두 무언가를 하면 <code>back</code> 값을 설정하세요. 그러면 B는 어느 것도 주지 않고 패널이 사라지며 답은 <a class=\"codelink\" href=\"/docs/reference/sdk-the-question-with-two-answers-and-the-notice-with-one/#zy_question\"><code>ZY_ANSWER_BACK</code></a>이에요. 커서는 여전히 안전한 답에서 시작하고 A는 커서 아래의 답을 골라요.",
+ "The panel stands over the picture the renderer holds when this is called: draw the frame, then ask, in the place of that frame's <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>. It runs its own loop on <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> and <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> until the answer.": "패널은 호출할 때 렌더러가 가진 그림 위에 놓여요. 프레임을 그린 뒤 그 프레임의 <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> 자리에서 물으세요. 답이 올 때까지 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> 및 <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> 함수로 자체 루프를 돌아요.",
+ "What happens to the events that come while it is open:": "열려 있는 동안 오는 이벤트는 이렇게 돼요:",
+ "- The presses are its own, none is the app's: those still waiting when": "- 누름은 패널의 것이고 앱의 것은 없어요. 아직 대기 중인 것은",
+ "So after it the app acts on <code>ZY_ANSWER_SAFE</code> and <code>ZY_ANSWER_OTHER</code> in the same frame, with no frame's wait to see whether the system cut in. It says <code>ZY_ANSWER_CUT</code> too where it cannot ask: no question, no app, an app with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a>.": "그래서 그 뒤에 앱은 시스템이 끼어들었는지 보려고 프레임을 기다리지 않고 같은 프레임에서 <code>ZY_ANSWER_SAFE</code> 및 <code>ZY_ANSWER_OTHER</code> 값에 대응해요. 물을 수 없을 때도 <code>ZY_ANSWER_CUT</code> 값을 말해요. 질문 없음, 앱 없음, <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a> 상태의 앱이에요.",
+ "<span>In an example: hello-buttons/main.c, line 270</span>": "<span>예제: hello-buttons/main.c, 270번째 줄</span>"
 }

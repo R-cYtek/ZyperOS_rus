@@ -1,3 +1,13 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "In this part: zy_time.": "이 부분의 내용: zy_time.",
+ "In this part: <code>zy_time</code>.": "이 부분의 내용: <code>zy_time</code>.",
+ "Header": "헤더",
+ "1 function, 0 types": "함수 1개, 타입 0개",
+ "Function": "함수",
+ "Milliseconds since the app opened, by the clock the library itself moves by": "라이브러리 자체가 움직임에 쓰는 시계로 잰 앱을 연 뒤의 밀리초",
+ "<a href=\"#zy_time\">zy_time</a>": "<a href=\"#zy_time\">zy_time</a>",
+ "Level 1": "레벨 1",
+ "Milliseconds since the app opened, by the clock the library itself moves by: every motion it draws (a question opening, a line sliding, the pop-up line) and every repeat it counts (a held direction in <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) is timed with it. Time an app's own motion with it too, and not with SDL's clock: in a run driven by a script (below) it counts the frames shown, 60 to the second, so the app draws the same frames each time. It wraps after 49 days: take the difference of two readings, as unsigned.": "라이브러리 자체가 움직임에 쓰는 시계로 잰 앱을 연 뒤의 밀리초예요. 라이브러리가 그리는 모든 움직임(질문이 열림, 줄이 흐름, 팝업 알림)과 세는 모든 반복(<a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>에서 방향을 누르고 있음)은 이것으로 시간을 재요. 앱 자체의 움직임도 SDL의 시계가 아니라 이것으로 재세요. 스크립트로 구동하는 실행(아래)에서는 보여 준 프레임을 1초에 60으로 세므로 앱이 매번 같은 프레임을 그려요. 49일이 지나면 다시 돌아와요. 두 번 읽은 값의 차이는 부호 없는 수로 구하세요.",
+ "<span>In an example: network/main.c, line 241</span>": "<span>예제: network/main.c, 241번째 줄</span>"
 }

@@ -1,3 +1,23 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "What the thing on the screen is set to, with that thing still in sight: a panel risen from the screen's foot over the app's own page, as the system has...": "화면의 대상을 보면서 그것의 설정을 바꾸는 패널이에요. 화면 아래에서 앱 페이지 위로 올라오며, 시스템이 ...",
+ "What the thing on the screen is set to, with that thing still in sight: a panel risen from the screen's foot over the app's own page, as the system has over a song, a picture and a video. A title, up to three lines of facts, a rule and the rows, six in sight; where there are more, a small triangle says on which side and a bar at the panel's right side how far.": "화면의 대상을 보면서 그것의 설정을 바꾸는 패널이에요. 화면 아래에서 앱 페이지 위로 올라오며, 시스템이 노래, 사진, 동영상 위에 두는 것과 같아요. 제목, 최대 세 줄의 정보, 구분선, 행이 있고 여섯 행이 보여요. 행이 더 많으면 작은 삼각형이 어느 쪽인지, 패널 오른쪽의 막대가 얼마나 더 있는지 알려 줘요.",
+ "Header": "헤더",
+ "2 functions, 2 types": "함수 2개, 타입 2개",
+ "zy_sheet_row": "zy_sheet_row",
+ "zy_sheet": "zy_sheet",
+ "zy_sheet_draw": "zy_sheet_draw",
+ "zy_sheet_row_box": "zy_sheet_row_box",
+ "It is a drawing and no loop: the page under it is the app's, which draws it first and the sheet over it each frame, so a row that changes the page shows at once what it changed. The cursor and the buttons are the app's too, and they are the system's: Up and Down go from row to row, Left, Right and A turn the row's value, B closes the sheet. For what can be done with an item of a list the menu is <a class=\"codelink\" href=\"/docs/reference/sdk-the-details-menu/#zy_details\"><code>zy_details</code></a>.": "이것은 그림일 뿐 루프가 아니에요. 아래 페이지는 앱의 것이며, 매 프레임 앱이 페이지를 먼저 그리고 그 위에 시트를 그리므로, 페이지를 바꾸는 행은 바뀐 것을 바로 보여 줘요. 커서와 버튼도 앱이 처리하며 시스템과 같아요. 위와 아래로 행을 옮기고, 왼쪽, 오른쪽, A로 행의 값을 바꾸고, B로 시트를 닫아요. 목록의 항목에 할 수 있는 일의 메뉴는 <a class=\"codelink\" href=\"/docs/reference/sdk-the-details-menu/#zy_details\"><code>zy_details</code></a>이에요.",
+ "Function": "함수",
+ "The original level 1 library lacks this function.": "처음의 레벨 1 라이브러리에는 이 함수가 없어요.",
+ "<a href=\"#zy_sheet_row\">zy_sheet_row</a>": "<a href=\"#zy_sheet_row\">zy_sheet_row</a>",
+ "Type": "글꼴",
+ "<a href=\"#zy_sheet\">zy_sheet</a>": "<a href=\"#zy_sheet\">zy_sheet</a>",
+ "<a href=\"#zy_sheet_draw\">zy_sheet_draw</a>": "<a href=\"#zy_sheet_draw\">zy_sheet_draw</a>",
+ "Planned for level 2": "레벨 2에서 제공 예정",
+ "The original level 1 library lacks this function. Use it with API level 2.": "처음의 레벨 1 라이브러리에는 이 함수가 없어요. API 레벨 2에서 사용하세요.",
+ "Draw the scrim over the page and the sheet on it. Returns the first row in sight: <code>top</code>, or as little past it as brings the cursor's row in; the app keeps it for the next frame. While the sheet rises <a class=\"codelink\" href=\"/docs/reference/sdk-text/#zy_sliding\"><code>zy_sliding</code></a> is true, so an app that draws when something changes draws the next frame too. A line or a row's words too long for their place are cut with their sign, and slide on the row under the cursor. -1 with nothing drawn (<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>) for a sheet with no rows, a cursor on none of them, or an app with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a>.": "페이지 위에 어두운 막을 그리고 그 위에 시트를 그려요. 보이는 첫 행을 반환해요. <code>top</code> 값이거나, 커서의 행이 보이도록 필요한 만큼 그보다 뒤의 값이에요. 앱은 다음 프레임을 위해 보관해요. 시트가 올라오는 동안 <a class=\"codelink\" href=\"/docs/reference/sdk-text/#zy_sliding\"><code>zy_sliding</code></a> 함수가 true이므로, 무언가 바뀔 때만 그리는 앱도 다음 프레임을 그려요. 자리에 비해 긴 줄이나 행의 단어는 잘림 기호와 함께 잘리며, 커서가 있는 행에서는 흘러가요. 아무것도 그리지 않고 -1인 경우(<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>)는 행이 없는 시트, 어느 행에도 없는 커서, <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a> 상태의 앱이에요.",
+ "<a href=\"#zy_sheet_row_box\">zy_sheet_row_box</a>": "<a href=\"#zy_sheet_row_box\">zy_sheet_row_box</a>",
+ "Where row <code>row</code> of that sheet is drawn, in units, between the panel's paddings: for a value that is no word, which the app draws itself over the sheet (a scale of dots), its right end at x + w. Any of the four may be NULL. False for a row that is not in sight. While the sheet rises its place is the clock's: put <a class=\"codelink\" href=\"/docs/reference/sdk-time/#zy_time\"><code>zy_time</code></a> in the sheet's <code>now</code> once a frame, and the value stands on its row.": "그 시트의 <code>row</code> 행이 그려지는 위치(단위)이며 패널 안쪽 여백 사이예요. 단어가 아닌 값을 앱이 시트 위에 직접 그릴 때(점 눈금) 쓰며 오른쪽 끝은 x + w예요. 네 값 중 어느 것이든 NULL일 수 있어요. 보이지 않는 행은 false예요. 시트가 올라오는 동안 위치는 시계가 정하니, 프레임마다 한 번 <a class=\"codelink\" href=\"/docs/reference/sdk-time/#zy_time\"><code>zy_time</code></a> 값을 시트의 <code>now</code>에 넣으면 값이 제 행에 놓여요."
 }

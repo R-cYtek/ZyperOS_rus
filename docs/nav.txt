@@ -36,31 +36,32 @@
 home docs/index.md
 
 # The app store's docs. This one line puts them on the site
-switch apps hidden
+switch apps shown
 
 # The catalog's own tools (the repository ZyperOS-Apps), which the rules name
 outside tools/entry-check tools/build-app tools/lint-app tools/start-test tools/shots
-# It is not public yet
-closed https://github.com/tarikbc/ZyperOS-Apps
 
 book apps "Apps" "Make an app" if apps
 group "Start"
 page what-an-app-is guide sdk/docs/what-an-app-is.md
 page first-app tutorial sdk/docs/start.md
 fact You need = A Mac or a Linux computer
-fact A handheld = Only for step 8
+fact A handheld = Only for the optional step 8
 fact You write = C, about 20 lines
 page on-a-handheld guide sdk/docs/handheld.md
 page examples guide sdk/docs/examples.md
 group "Build"
 page buttons guide sdk/docs/buttons.md
+page design guide sdk/docs/design.md
 page saves guide sdk/docs/saves.md
 page art-and-sound guide sdk/docs/art-and-sound.md
+page sound guide sdk/docs/sound.md
 page internet guide sdk/docs/internet.md
 page video guide sdk/docs/video.md
 page libraries guide sdk/docs/libraries.md
 page slow-frames guide sdk/docs/slow-frames.md
 group "Test"
+page test-without-a-handheld guide sdk/docs/test.md
 page script guide sdk/docs/script.md
 group "Limits"
 page box guide sdk/docs/box.md

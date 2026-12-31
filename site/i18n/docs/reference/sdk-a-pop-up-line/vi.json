@@ -1,3 +1,13 @@
 {
- "What it does": "Tác dụng"
+ "What it does": "Tác dụng",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\".": "Vài chữ tự hiện rồi tự mất, đè lên bất cứ thứ gì ứng dụng vẽ: “Đã chép”, “Đã chuyển 3 tệp”.",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\". A pill at the top of the screen, under where the status bar is: its top 96 units under the screen's, in the screen's middle, 72 units high with one line and 112 with two, and never wider than the screen less <code>ZY_MARGIN</code> at each side.": "Vài chữ tự hiện rồi tự mất, đè lên bất cứ thứ gì ứng dụng vẽ: “Đã chép”, “Đã chuyển 3 tệp”. Một khung bo tròn ở đầu màn hình, bên dưới chỗ của thanh trạng thái: đỉnh cách đỉnh màn hình 96 đơn vị, nằm giữa màn hình, cao 72 đơn vị khi có một dòng và 112 khi có hai, và không bao giờ rộng hơn màn hình trừ đi <code>ZY_MARGIN</code> ở mỗi bên.",
+ "Header": "Header",
+ "1 function, 0 types": "1 hàm, 0 kiểu",
+ "Function": "Hàm",
+ "Show <code>utf8</code>, one line or two": "Hiện <code>utf8</code>, một hoặc hai dòng",
+ "<a href=\"#zy_popup\">zy_popup</a>": "<a href=\"#zy_popup\">zy_popup</a>",
+ "Level 1": "Cấp 1",
+ "Show <code>utf8</code>, one line or two: it stands for <code>ZY_MS_HOLD_SHORT</code> (two lines, <code>ZY_MS_HOLD_LONG</code>) and fades out. <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> draws it, so this is the only call. A new one takes the place of the one showing; NULL or \"\" takes it away.": "Hiện <code>utf8</code>, một hoặc hai dòng: nó đứng trong <code>ZY_MS_HOLD_SHORT</code> (hai dòng thì <code>ZY_MS_HOLD_LONG</code>) rồi mờ dần. <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> vẽ nó, nên đây là lệnh gọi duy nhất. Thông báo mới thay chỗ cái đang hiện; NULL hoặc “” thì gỡ nó đi.",
+ "<span>In an example: hello-buttons/main.c, line 255</span>": "<span>Trong một ví dụ: hello-buttons/main.c, dòng 255</span>"
 }

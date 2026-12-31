@@ -1,3 +1,13 @@
 {
- "What it does": "Cosa fa"
+ "What it does": "Cosa fa",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\".": "Poche parole che compaiono e se ne vanno da sole, sopra qualsiasi cosa disegni l’app: \"Copiato\", \"3 file spostati\".",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\". A pill at the top of the screen, under where the status bar is: its top 96 units under the screen's, in the screen's middle, 72 units high with one line and 112 with two, and never wider than the screen less <code>ZY_MARGIN</code> at each side.": "Poche parole che compaiono e se ne vanno da sole, sopra qualsiasi cosa disegni l’app: \"Copiato\", \"3 file spostati\". Una pillola in cima allo schermo, sotto il punto in cui sta la barra di stato: il suo bordo superiore 96 unità sotto quello dello schermo, al centro dello schermo, alta 72 unità con una riga e 112 con due, e mai più larga dello schermo meno <code>ZY_MARGIN</code> per lato.",
+ "Header": "Header",
+ "1 function, 0 types": "1 funzione, 0 tipi",
+ "Function": "Funzione",
+ "Show <code>utf8</code>, one line or two": "Mostra <code>utf8</code>, una o due righe",
+ "<a href=\"#zy_popup\">zy_popup</a>": "<a href=\"#zy_popup\">zy_popup</a>",
+ "Level 1": "Livello 1",
+ "Show <code>utf8</code>, one line or two: it stands for <code>ZY_MS_HOLD_SHORT</code> (two lines, <code>ZY_MS_HOLD_LONG</code>) and fades out. <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> draws it, so this is the only call. A new one takes the place of the one showing; NULL or \"\" takes it away.": "Mostra <code>utf8</code>, una o due righe: resta per <code>ZY_MS_HOLD_SHORT</code> (due righe, <code>ZY_MS_HOLD_LONG</code>) e svanisce in dissolvenza. La disegna <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>, quindi questa è l’unica chiamata. Una nuova prende il posto di quella mostrata; NULL o \"\" la toglie.",
+ "<span>In an example: hello-buttons/main.c, line 255</span>": "<span>In un esempio: hello-buttons/main.c, riga 255</span>"
 }

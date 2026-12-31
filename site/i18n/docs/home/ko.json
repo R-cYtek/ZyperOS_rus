@@ -31,5 +31,14 @@
  "Held by a check": "검사로 확인",
  "A page that names a file, a command or another page which does not exist fails <code class=\"nb\">make check-docs</code>. So does a reference table that is behind the code.": "페이지에 적힌 파일, 명령, 다른 페이지가 실제로 없으면 <code class=\"nb\">make check-docs</code>가 실패해요. 레퍼런스 표가 코드보다 뒤처져도 마찬가지예요.",
  "For people and for programs": "사람과 프로그램 모두를 위해",
- "Every page is also plain text, at the same address with <code>.md</code> at its end.": "모든 페이지는 주소 끝에 <code>.md</code>를 붙이면 일반 텍스트로도 볼 수 있어요."
+ "Every page is also plain text, at the same address with <code>.md</code> at its end.": "모든 페이지는 주소 끝에 <code>.md</code>를 붙이면 일반 텍스트로도 볼 수 있어요.",
+ "Build an app on your computer, change ZyperOS or add a handheld. Start with a small app and try it on three screen shapes.": "컴퓨터에서 앱을 만들고, ZyperOS를 바꾸거나 게임기를 추가해 보세요. 작은 앱부터 시작해서 세 가지 화면 모양에서 실행해 보세요.",
+ "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Make your first app</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/apps/first-app/\">첫 번째 앱 만들기</a> <a class=\"btn alt\" href=\"/docs/system/start/\">작동 방식 보기</a>",
+ "<b>Make an app or a game</b><span>Use the C SDK to draw a screen, read the buttons and save your progress.</span>": "<b>앱이나 게임 만들기</b><span>C SDK로 화면을 그리고, 버튼 입력을 읽고, 진행 상황을 저장해요.</span>",
+ "Starts with<em>Your first app</em>": "시작 페이지: <em>첫 번째 앱</em>",
+ "Find functions, types and examples from <code>zyper.h</code>.": "<code>zyper.h</code>에서 함수, 타입, 예제를 찾아보세요.",
+ "Made from the header": "헤더에서 생성",
+ "The zyper command": "zyper 명령",
+ "new, build, run, check, pack and push, each whole.": "new, build, run, check, pack, push 각각의 전체 설명.",
+ "The SDK's own file": "SDK 자체 파일"
 }

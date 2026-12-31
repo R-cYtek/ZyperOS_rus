@@ -116,7 +116,7 @@ A list moves as the system's lists move. `zy_scroll_press` and `zy_scroll_hold` 
 
 ![An item's page: its name as the title, its facts as lines, and a legend with B and X](shots/design-item-page.png "A opens the item's page, and B goes back")
 
-`sdk/examples/list-and-details` is this list, its page and its Details menu in one file to copy: [The four examples](examples.md).
+The [List and Details example](examples.md#list-and-details) shows the list, the item page and the menu in one file.
 
 ## The Details menu
 
@@ -131,6 +131,8 @@ Draw the frame, then call `zy_details` in the place of that frame's `zy_present`
 ## The bottom sheet
 
 What the thing on the screen is set to stands in a sheet at the screen's foot, so the player sees the thing change. `zy_sheet_draw` draws it as the system draws it over a song or a picture: a title, up to three lines, and rows with their values, six in sight. Where there are more rows, a small triangle and a bar at the panel's side say so.
+
+The sheet needs [API level 2](what-an-app-is.md#api-levels). On level 1, use Details.
 
 It is a drawing and no loop. Draw your page, then call `zy_sheet_draw`, in each frame. Up and Down move the cursor, Left, Right and A turn the row's value, and B closes the sheet: your app reads these buttons itself. Keep the number that the call returns and give it back as `top` in the next frame. If you draw a value yourself with `zy_sheet_row_box`, read `zy_time` once a frame and put it in the sheet as `now`, so the value stays on its row while the sheet rises.
 
@@ -196,7 +198,7 @@ ZyperOS is fast, and its motion is short: it says where something went, and then
 - **Counts as "3 / 12".**
 - **No exclamation marks.**
 - **An error says what happened and what to do**, with no apology: "The card is full. Make room on it, then try again."
-- **Your words go in `i18n/<language>.txt`**, one line for each: `key = text`. `zy_tr` reads the line in the player's language, then the line of `i18n/en.txt`, then the key itself. ZyperOS has ten languages: `en`, `es`, `pt-BR`, `fr`, `de`, `it`, `vi`, `zh-Hans`, `ja` and `ko`. A language with no file of its own reads its first part's: `pt-BR` reads `i18n/pt.txt`. The keyboard's words and the system's own words are translated already.
+- **Your words go in `i18n/<language>.txt`**, one line for each: `key = text`. `zy_tr` reads the line in the player's language, then the line of `i18n/en.txt`, then the key itself. ZyperOS has eleven languages: `en`, `es`, `pt-BR`, `fr`, `de`, `it`, `vi`, `zh-Hans`, `ja`, `ko` and `ru`. A language with no file of its own reads its first part's: `pt-BR` reads `i18n/pt.txt`. The keyboard's words and the system's own words are translated already.
 
 A whole file, from the example `hello-buttons`:
 

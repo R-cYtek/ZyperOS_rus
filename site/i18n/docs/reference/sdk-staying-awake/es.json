@@ -1,3 +1,12 @@
 {
- "What it does": "Qué hace"
+ "What it does": "Qué hace",
+ "In this part: zy_keep_awake.": "En esta parte: zy_keep_awake.",
+ "In this part: <code>zy_keep_awake</code>.": "En esta parte: <code>zy_keep_awake</code>.",
+ "Header": "Encabezado",
+ "1 function, 0 types": "1 función, 0 tipos",
+ "Function": "Función",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile": "Avisa de que la aplicación está haciendo algo que el jugador mira sin pulsar (un temporizador, un pase de diapositivas, una copia larga), para que la consola no se apague mientras tanto",
+ "<a href=\"#zy_keep_awake\">zy_keep_awake</a>": "<a href=\"#zy_keep_awake\">zy_keep_awake</a>",
+ "Level 1": "Nivel 1",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile; false ends it. Over an app, MENU &gt; Auto Off counts the time with no button pressed, as it does on the system's own screens, and then tells the app to leave (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>) and turns the handheld off. While this is on and the app goes on showing frames (<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>), that time does not count; it starts whole once the app says false, stops showing frames, or is paused. POWER and a battery run flat are never held. Say true only for as long as the thing lasts.": "Avisa de que la aplicación está haciendo algo que el jugador mira sin pulsar (un temporizador, un pase de diapositivas, una copia larga), para que la consola no se apague mientras tanto; false lo termina. Sobre una aplicación, MENU &gt; Apagado automático cuenta el tiempo sin ningún botón pulsado, como en las pantallas del sistema, y entonces le dice a la aplicación que salga (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>) y apaga la consola. Mientras esto esté activo y la aplicación siga mostrando fotogramas (<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>), ese tiempo no cuenta; empieza de cero en cuanto la aplicación dice false, deja de mostrar fotogramas o queda en pausa. POWER y una batería agotada nunca se retienen. Di true solo mientras dure la cosa."
 }

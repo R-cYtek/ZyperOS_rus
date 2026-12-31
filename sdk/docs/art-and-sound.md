@@ -86,7 +86,7 @@ A game's music and effects play through SDL's audio on its default device. They 
 
 Music and sounds in the pack are files as any other, with their license in `licenses/` where it is not yours.
 
-**Planned**, in a later piece of API level 1: a call of the library's own for an app's sound. Until then SDL's audio is the way, and an app written for it keeps working.
+Use SDL audio for your own music and effects.
 
 ## The motor
 

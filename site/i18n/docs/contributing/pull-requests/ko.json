@@ -6,7 +6,7 @@
  "Adding a device": "기기 추가하기",
  "Every fix goes at the root cause, done the way the platform does it.": "모든 수정은 근본 원인에서, 플랫폼이 하는 방식대로 해요.",
  "<strong>Prove the cause first.</strong> A log line, a measurement, a trace or the code path that shows what goes wrong. Say whether it is proven or only likely.": "<strong>먼저 원인을 증명하세요.</strong> 무엇이 잘못되는지 보여 주는 로그 한 줄, 측정값, 트레이스, 또는 코드 경로예요. 증명된 것인지, 가능성이 높을 뿐인지 밝히세요.",
- "<strong>Look at how others do it.</strong> Upstream Linux and its drivers, the handheld's stock firmware, and another firmware for it. Copy the proper mechanism, not a guess.": "<strong>다른 곳은 어떻게 하는지 보세요.</strong> upstream Linux와 그 드라이버, 기기의 순정 펌웨어, 그 기기용 다른 펌웨어예요. 추측하지 말고 올바른 메커니즘을 가져오세요.",
+ "<strong>Look at how others do it.</strong> Upstream Linux and its drivers, the handheld's stock firmware, and another firmware for it. Copy the proper mechanism, not a guess.": "<strong>다른 곳은 어떻게 하는지 보세요.</strong> upstream Linux와 그 드라이버, 게임기의 순정 펌웨어, 그 기기용 다른 펌웨어예요. 추측하지 말고 올바른 메커니즘을 가져오세요.",
  "<strong>Fix that cause.</strong> One owner for each job, the right order of events, the right version of a driver or firmware.": "<strong>그 원인을 고치세요.</strong> 작업마다 담당은 하나, 이벤트 순서는 올바르게, 드라이버나 펌웨어는 올바른 버전으로.",
  "These are workarounds. They are not accepted as fixes:": "다음은 임시방편이에요. 수정으로 받지 않아요.",
  "a sleep, a delay or a grace period that only makes a race rarer": "race를 덜 일어나게 할 뿐인 sleep, 지연, 유예 시간",

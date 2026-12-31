@@ -1,3 +1,24 @@
 {
- "What it does": "Tác dụng"
+ "What it does": "Tác dụng",
+ "For an app whose manifest asks for them (asks lights) and that the player allowed them (zy_allowed(app, \"lights\")), on a handheld that has LEDs...": "Dành cho ứng dụng mà tệp kê khai xin đèn (asks lights) và người chơi đã cho phép (zy_allowed(app, “lights”)), trên máy có đèn LED...",
+ "For an app whose manifest asks for them (<code>asks lights</code>) and that the player allowed them (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), on a handheld that has LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). An app drives no LED: it says what happened, and the system shows it as it shows its own signs, by what the player set in LED Lights. So the color, the brightness and the length are the system's and the same in every app; a sign the player turned off does not show; a battery warning always comes first; and the system shows one sign of an app a second at the most.": "Dành cho ứng dụng mà tệp kê khai xin đèn (<code>asks lights</code>) và người chơi đã cho phép (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, “lights”)), trên máy có đèn LED (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). Ứng dụng không điều khiển đèn LED nào: nó nói điều gì đã xảy ra, và hệ thống thể hiện như với tín hiệu của chính nó, theo những gì người chơi đặt trong Đèn LED. Vì vậy màu, độ sáng và thời lượng là của hệ thống và giống nhau trong mọi ứng dụng; tín hiệu người chơi đã tắt thì không hiện; cảnh báo pin luôn được ưu tiên; và hệ thống hiện nhiều nhất một tín hiệu của ứng dụng mỗi giây.",
+ "Header": "Header",
+ "2 functions, 1 type": "2 hàm, 1 kiểu",
+ "zy_light_sign": "zy_light_sign",
+ "zy_light_has": "zy_light_has",
+ "zy_light": "zy_light",
+ "Function": "Hàm",
+ "Whether this handheld's LEDs have the sign <code>what</code>": "Đèn LED của máy này có tín hiệu <code>what</code> không",
+ "Give the sign <code>what</code>.": "Phát tín hiệu <code>what</code>.",
+ "<a href=\"#zy_light_sign\">zy_light_sign</a>": "<a href=\"#zy_light_sign\">zy_light_sign</a>",
+ "Type": "Chữ",
+ "Name": "Tên",
+ "Meaning": "Ý nghĩa",
+ "a thing the player waited for is done: a download, a save, a level": "một việc người chơi đang chờ đã xong: tải về, lưu, một màn chơi",
+ "a thing to cheer: a record, a prize, a win": "một việc đáng ăn mừng: kỷ lục, phần thưởng, chiến thắng",
+ "<a href=\"#zy_light_has\">zy_light_has</a>": "<a href=\"#zy_light_has\">zy_light_has</a>",
+ "Level 1": "Cấp 1",
+ "Whether this handheld's LEDs have the sign <code>what</code>: not every handheld with LEDs has every one, and a later API level may add signs. Ask this and never go by the handheld's name.": "Đèn LED của máy này có tín hiệu <code>what</code> không: không phải máy nào có đèn LED cũng có đủ, và cấp API sau có thể thêm tín hiệu. Hãy hỏi điều này và đừng bao giờ dựa vào tên máy.",
+ "<a href=\"#zy_light\">zy_light</a>": "<a href=\"#zy_light\">zy_light</a>",
+ "Give the sign <code>what</code>. True where the wish went to the system; whether and when it shows is the system's. False, with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> saying why, where the handheld has no such sign, the app is not allowed the LEDs, or no LEDs are run here (a computer).": "Phát tín hiệu <code>what</code>. True khi yêu cầu đã đến hệ thống; có hiện hay không và khi nào là do hệ thống. False, và <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> cho biết vì sao, khi máy không có tín hiệu đó, ứng dụng không được phép dùng đèn LED, hoặc ở đây không có đèn LED nào chạy (máy tính)."
 }

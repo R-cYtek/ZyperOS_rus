@@ -1,3 +1,25 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "The short sounds of the system's own screens, in the voice the player chose (MENU &gt; UI Sounds) and silent where the player turned them off: an app that...": "システム自身の画面の短い音です。プレイヤーが選んだ音（MENU &gt; 操作音）で鳴り、オフにすると無音です。アプリが……",
+ "The short sounds of the system's own screens, in the voice the player chose (MENU &gt; UI Sounds) and silent where the player turned them off: an app that moves a cursor of its own sounds as the system does. They are mixed over whatever the app plays itself, on an output of their own, and a call never waits: the first one opens the output on another thread and is heard a moment later.": "システム自身の画面の短い音です。プレイヤーが選んだ音（MENU &gt; 操作音）で鳴り、オフにすると無音です。自分のカーソルを動かすアプリは、システムと同じように音を鳴らします。アプリ自身が鳴らすものの上に、専用の出力で混ぜます。呼び出しは待ちません。最初の呼び出しは別のスレッドで出力を開くため、少し遅れて聞こえます。",
+ "Header": "ヘッダー",
+ "1 function, 1 type": "1 個の関数、1 個の型",
+ "zy_sound_id": "zy_sound_id",
+ "zy_sound": "zy_sound",
+ "Function": "関数",
+ "Play one.": "一つ鳴らします。",
+ "<a href=\"#zy_sound_id\">zy_sound_id</a>": "<a href=\"#zy_sound_id\">zy_sound_id</a>",
+ "Type": "文字",
+ "Name": "名前",
+ "Meaning": "意味",
+ "a step that moved: the cursor, a value": "動いた一歩：カーソル、値",
+ "A: a choice taken, a menu opening": "A：項目を選んだ、メニューが開く",
+ "B: out of a screen, a letter deleted": "B：画面を抜ける、文字を削除する",
+ "a press that does nothing here": "ここでは何もしないボタン操作",
+ "a step that cannot: the end of a list": "進めない一歩：一覧の端",
+ "something good: a thing finished, a favorite": "よいこと：何かが終わった、お気に入り",
+ "<a href=\"#zy_sound\">zy_sound</a>": "<a href=\"#zy_sound\">zy_sound</a>",
+ "Level 1": "レベル 1",
+ "Play one. Nothing where the system gave no sounds (a computer, UI Sounds Off).": "一つ鳴らします。システムが音を渡さない場合（パソコン、操作音がオフ）は何もしません。",
+ "<span>In an example: list-and-details/main.c, line 265</span>": "<span>サンプルでの例：list-and-details/main.c、265 行目</span>"
 }

@@ -160,6 +160,17 @@ def ranges(page):
     return out
 
 
+def angles(kind, english):
+    """An attribute is read with its entities undone (a page's description):
+    its < and > are written as entities again, so that a translation of it can
+    have them and no table has a row that reads as a tag"""
+    return english.replace('<', '&lt;').replace('>', '&gt;') if kind == 'attr' else english
+
+
+def attribute(said):
+    return html.escape(said.replace('&lt;', '<').replace('&gt;', '>'), quote=True)
+
+
 # A page is read once: each language asks for its texts, and so does each pass
 # of mk/docs.py --check, for which most pages are the same
 @functools.lru_cache(maxsize=4096)
@@ -191,7 +202,7 @@ def segs(page):
                     continue
             if kind == 'attr' and re.search(r'(name="description"|property="og:description") content="$', page[max(0, start - 60):start]):
                 own = True
-            out.append((kind, start, end, english, own))
+            out.append((kind, start, end, angles(kind, english), own))
     return tuple(out)
 
 
@@ -217,7 +228,7 @@ def say(page, words, mark=True):
         k = key(english)
         if words.get(k):
             said = words[k]
-            page = page[:start] + (html.escape(said, quote=True) if kind == 'attr' else said) + page[end:]
+            page = page[:start] + (attribute(said) if kind == 'attr' else said) + page[end:]
             continue
         if not needs(k):
             continue
@@ -240,9 +251,9 @@ def say_fragment(htm, words):
     search rows: its texts as running text, nothing marked"""
     S = site()
     for kind, start, end, english in sorted(S.segments(htm, skip(), S.INLINE), key=lambda s: s[1], reverse=True):
-        said = words.get(key(english))
+        said = words.get(key(angles(kind, english)))
         if said:
-            htm = htm[:start] + (html.escape(said, quote=True) if kind == 'attr' else said) + htm[end:]
+            htm = htm[:start] + (attribute(said) if kind == 'attr' else said) + htm[end:]
     return htm
 
 

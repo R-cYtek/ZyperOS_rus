@@ -1,3 +1,13 @@
 {
- "What it does": "Was er tut"
+ "What it does": "Was es tut",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\".": "Ein paar Wörter, die kurz erscheinen und von selbst verschwinden, über allem, was die App zeichnet: „Kopiert“, „3 Dateien verschoben“.",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\". A pill at the top of the screen, under where the status bar is: its top 96 units under the screen's, in the screen's middle, 72 units high with one line and 112 with two, and never wider than the screen less <code>ZY_MARGIN</code> at each side.": "Ein paar Wörter, die kurz erscheinen und von selbst verschwinden, über allem, was die App zeichnet: „Kopiert“, „3 Dateien verschoben“. Eine Pille oben auf dem Bildschirm, unterhalb des Platzes der Statusleiste: ihr oberer Rand 96 Einheiten unter dem oberen Bildschirmrand, waagerecht zentriert, 72 Einheiten hoch mit einer Zeile und 112 mit zweien, und nie breiter als der Bildschirm abzüglich <code>ZY_MARGIN</code> an jeder Seite.",
+ "Header": "Header",
+ "1 function, 0 types": "1 Funktion, 0 Typen",
+ "Function": "Funktion",
+ "Show <code>utf8</code>, one line or two": "Zeigt <code>utf8</code>, eine Zeile oder zwei",
+ "<a href=\"#zy_popup\">zy_popup</a>": "<a href=\"#zy_popup\">zy_popup</a>",
+ "Level 1": "Level 1",
+ "Show <code>utf8</code>, one line or two: it stands for <code>ZY_MS_HOLD_SHORT</code> (two lines, <code>ZY_MS_HOLD_LONG</code>) and fades out. <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> draws it, so this is the only call. A new one takes the place of the one showing; NULL or \"\" takes it away.": "Zeigt <code>utf8</code>, eine Zeile oder zwei: Die Meldung bleibt <code>ZY_MS_HOLD_SHORT</code> lang stehen (zwei Zeilen, <code>ZY_MS_HOLD_LONG</code>) und blendet aus. <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> zeichnet sie, mehr als diesen Aufruf braucht es also nicht. Eine neue ersetzt die gerade gezeigte; NULL oder „“ nimmt sie weg.",
+ "<span>In an example: hello-buttons/main.c, line 255</span>": "<span>In einem Beispiel: hello-buttons/main.c, Zeile 255</span>"
 }

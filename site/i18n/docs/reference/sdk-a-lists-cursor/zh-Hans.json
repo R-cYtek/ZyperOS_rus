@@ -1,3 +1,22 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "The moves of a list as the system's lists make them, for rows the app draws itself: Up and Down a row at a time, L1 and R1 a window at a time.": "与系统列表一致的列表移动方式，用于应用自行绘制的行：上和下每次移动一行，L1 和 R1 每次移动一屏。",
+ "The moves of a list as the system's lists make them, for rows the app draws itself: Up and Down a row at a time, L1 and R1 a window at a time. A press on the last row goes round to the first, and on the first to the last. Held, a direction repeats, faster the longer it is held, and stops at the end; the next press goes round. The window follows the cursor.": "与系统列表一致的列表移动方式，用于应用自行绘制的行：上和下每次移动一行，L1 和 R1 每次移动一屏。在最后一行按键会绕回第一行，在第一行则绕到最后一行。按住方向键会连续移动，按得越久越快，并在末端停下；再按一次才绕回。可见窗口跟随光标。",
+ "Header": "头文件",
+ "2 functions, 1 type": "2 个函数，1 个类型",
+ "zy_scroll": "zy_scroll",
+ "zy_scroll_press": "zy_scroll_press",
+ "zy_scroll_hold": "zy_scroll_hold",
+ "Function": "函数",
+ "Give it every event <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> gives": "把 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> 给出的每个事件交给它",
+ "Once a frame, after the events": "每帧一次，在处理事件之后",
+ "<a href=\"#zy_scroll\">zy_scroll</a>": "<a href=\"#zy_scroll\">zy_scroll</a>",
+ "Type": "字体",
+ "<a href=\"#zy_scroll_press\">zy_scroll_press</a>": "<a href=\"#zy_scroll_press\">zy_scroll_press</a>",
+ "Level 1": "级别 1",
+ "Give it every event <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> gives: true when it moved the cursor.": "把 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> 给出的每个事件交给它：当它移动了光标时返回 true。",
+ "<span>In an example: list-and-details/main.c, line 319</span>": "<span>示例：list-and-details/main.c，第 319 行</span>",
+ "<a href=\"#zy_scroll_hold\">zy_scroll_hold</a>": "<a href=\"#zy_scroll_hold\">zy_scroll_hold</a>",
+ "Once a frame, after the events: true when a held direction moved the cursor this frame. It also brings a cursor or a window the app set, or a list that got shorter, back inside the list.": "每帧一次，在处理事件之后：当按住的方向键在本帧移动了光标时返回 true。它还会把应用设置的光标或窗口，或变短了的列表，带回列表范围内。",
+ "<span>In an example: list-and-details/main.c, line 286</span>": "<span>示例：list-and-details/main.c，第 286 行</span>"
 }

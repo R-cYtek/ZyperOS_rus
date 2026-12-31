@@ -31,5 +31,14 @@
  "Held by a check": "Có bài kiểm tra giữ",
  "A page that names a file, a command or another page which does not exist fails <code class=\"nb\">make check-docs</code>. So does a reference table that is behind the code.": "Trang nào nhắc đến một tệp, một lệnh hay một trang khác không tồn tại sẽ làm <code class=\"nb\">make check-docs</code> báo lỗi. Bảng tra cứu bị lạc hậu so với mã cũng vậy.",
  "For people and for programs": "Cho người và cho chương trình",
- "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Trang nào cũng có bản văn bản thuần, ở cùng địa chỉ, thêm <code>.md</code> ở cuối."
+ "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Trang nào cũng có bản văn bản thuần, ở cùng địa chỉ, thêm <code>.md</code> ở cuối.",
+ "Build an app on your computer, change ZyperOS or add a handheld. Start with a small app and try it on three screen shapes.": "Tạo một ứng dụng trên máy tính, thay đổi ZyperOS hoặc thêm một máy chơi game cầm tay. Hãy bắt đầu với một ứng dụng nhỏ và thử trên ba dạng màn hình.",
+ "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Make your first app</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Tạo ứng dụng đầu tiên của bạn</a> <a class=\"btn alt\" href=\"/docs/system/start/\">Xem cách hoạt động</a>",
+ "<b>Make an app or a game</b><span>Use the C SDK to draw a screen, read the buttons and save your progress.</span>": "<b>Tạo ứng dụng hoặc trò chơi</b><span>Dùng SDK C để vẽ màn hình, đọc các nút và lưu tiến trình của bạn.</span>",
+ "Starts with<em>Your first app</em>": "Bắt đầu với<em>Ứng dụng đầu tiên của bạn</em>",
+ "Find functions, types and examples from <code>zyper.h</code>.": "Tìm hàm, kiểu và ví dụ từ <code>zyper.h</code>.",
+ "Made from the header": "Tạo ra từ tệp header",
+ "The zyper command": "Lệnh zyper",
+ "new, build, run, check, pack and push, each whole.": "new, build, run, check, pack và push, mỗi mục đều đầy đủ.",
+ "The SDK's own file": "Tệp của chính SDK"
 }
