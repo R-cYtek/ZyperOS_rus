@@ -128,8 +128,8 @@ class Game:
             # A crash says where, then every library it had mapped
             at_crash = next((i for i, l in enumerate(last) if l.startswith("diatom: crash at")), len(last))
             last = "".join(last[max(0, at_crash - 15):at_crash + 60]) + whose(last[at_crash:])
-            raise SystemExit(f"  FAIL {self.tag}: Diatom {how}, at {self.period() / FPS:.0f} s of play, "
-                             f"before {line.split()[0]}. Its last words:\n{last}") from None
+            sys.exit(f"  FAIL {self.tag}: Diatom {how}, at {self.period() / FPS:.0f} s of play, "
+                     f"before {line.split()[0]}. Its last words:\n{last}")
     def hear(self):
         try:
             got = self.s.recv(65536)
