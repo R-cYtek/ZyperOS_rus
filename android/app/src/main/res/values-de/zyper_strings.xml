@@ -72,7 +72,7 @@
     <string name="zy_fix_dark">Dunklen Bildschirm beheben</string>
     <string name="zy_fix_dark_what">Für einen R36S, der seit dem Update nichts mehr anzeigt. Deine Spiele und Spielstände bleiben erhalten.</string>
     <string name="zy_install_zyperos">ZyperOS installieren</string>
-    <string name="zy_erase_install">Löschen und installieren</string>
+    <string name="zy_erase_install">Formatieren und installieren</string>
     <string name="zy_erase_what">Löscht alles auf der Karte und installiert dann ZyperOS darauf.</string>
     <string name="zy_action_add_note">PICO-8 oder PortMaster zu einer Karte mit ZyperOS hinzufügen und Aktualisieren über Flash Drive gibt es in ZyperOS Installer auf einem Computer. Sie schreiben die Spiele-Partition der Karte, was diese App nicht kann.</string>
     <string name="zy_need_action">Wähle, was du tun willst.</string>
@@ -99,7 +99,7 @@
     <string name="zy_board_group_panel">Nach Panel</string>
     <string name="zy_board_clone_hint">Eine Platine mit nur einem RAM-Chip oben links neben dem Rockchip-Chip ist ein Klon, auch wenn R36S-V12 aufgedruckt ist (eine echte V12 hat zwei). Die Namen stammen von dArkOS.</string>
     <string name="zy_board_group_motor">Vibrationsmotor</string>
-    <string name="zy_motor_title">Ein in diesen R36S eingebauter Vibrationsmotor</string>
+    <string name="zy_motor_title">Hat einen Vibrationsmotor</string>
     <string name="zy_motor_off">Nur wenn du oder ein Laden einen eingebaut habt. Ohne dies läuft er die ganze Zeit.</string>
     <string name="zy_motor_on">Er läuft, wenn ein Spiel vibriert, und steht sonst still.</string>
     <string name="zy_board_not_sure">Nicht sicher</string>
@@ -148,7 +148,7 @@
     <string name="zy_need_system">Schalte mindestens ein System ein.</string>
 
     <!-- Review -->
-    <string name="zy_review_title_erase">Diese Karte löschen?</string>
+    <string name="zy_review_title_erase">Diese Karte formatieren?</string>
     <string name="zy_review_title_update">Diese Karte aktualisieren?</string>
     <string name="zy_review_sub">Prüfe die Karte und deine Auswahl, dann starte.</string>
     <string name="zy_review_gone">Die Karte ist nicht mehr da</string>
@@ -165,9 +165,9 @@
     <string name="zy_review_panel">Display-Panel: %1$s.</string>
     <string name="zy_review_motor_added">Vibrationsmotor eingebaut</string>
     <string name="zy_review_motor">Dein eingebauter Vibrationsmotor läuft in Spielen, nicht die ganze Zeit.</string>
-    <string name="zy_review_erase_tick">%1$s, %2$s löschen</string>
+    <string name="zy_review_erase_tick">%1$s, %2$s formatieren</string>
     <string name="zy_review_hint">Halte das Handy und den Kartenleser ruhig, solange die Karte geschrieben wird: Ein Leser, der sich bewegt, kann die Verbindung verlieren.</string>
-    <string name="zy_need_tick">Setze das Häkchen, um diese Karte zu löschen.</string>
+    <string name="zy_need_tick">Setze das Häkchen, um diese Karte zu formatieren.</string>
 
     <!-- The write -->
     <string name="zy_working_install">ZyperOS wird installiert</string>

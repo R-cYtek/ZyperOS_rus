@@ -688,7 +688,7 @@ Yes where the profile's `stick_gains` is true.
 
 Yes where the profile's `rumble` is true, With a motor you add where the installer has a switch for one.
 
-- R36S, R36S Plus: the Board step's "A rumble motor added to this R36S"; its profile's `rumble` is off, and the installer's Board step has a switch for a motor its owner added (`motor` in the installers' data)
+- R36S, R36S Plus: the Board step's "Has a rumble motor"; its profile's `rumble` is off, and the installer's Board step has a switch for a motor its owner added (`motor` in the installers' data)
 - Anbernic RG35XX SP: the pad's driver (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names
 - R36H: None: ROCKNIX's R36S joypad sets no rumble and its tree has no pwm-vibrator (`src/device/r36s_profile.c`, `.rumble`)
 - R36H Pro Max: Its overlay names a motor's line, but the unit tried gave no vibration at any strength: on once one is felt (`src/device/r36hpromax_profile.c`, `.rumble`)

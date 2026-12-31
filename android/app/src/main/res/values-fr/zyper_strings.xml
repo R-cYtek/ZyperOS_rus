@@ -76,11 +76,11 @@
     <string name="zy_erase_what">Efface tout sur la carte, puis y met ZyperOS.</string>
     <string name="zy_action_add_note">Ajouter PICO-8 ou PortMaster à une carte qui a ZyperOS, et Mettre à jour par Flash Drive, se font dans ZyperOS Installer sur un ordinateur. Ils écrivent la partition des jeux de la carte, ce que cette appli ne peut pas faire.</string>
     <string name="zy_need_action">Choisissez ce que vous voulez faire.</string>
-    <string name="zy_need_board">Choisissez votre carte mère, ou Je ne sais pas.</string>
+    <string name="zy_need_board">Choisissez votre carte mère ou « Je ne sais pas ».</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">Quelle carte mère est dans votre %1$s ?</string>
-    <string name="zy_board_sub">Son nom est imprimé sur la carte mère, sous le capot arrière. Il dit à la carte quelle dalle piloter. Une seule puce de RAM en haut à gauche, à côté de la puce Rockchip, indique une carte mère clone, même si R36S-V12 est imprimé : elle est dans Cartes mères clones.</string>
+    <string name="zy_board_sub">Son nom est imprimé sur la carte mère, sous le capot arrière. Il dit à la carte quelle dalle piloter. Une seule puce de RAM en haut à gauche, à côté de la puce Rockchip, indique une carte mère clone, même si R36S-V12 est imprimé : elle est dans Cartes mères de clones.</string>
     <string name="zy_stock_head">Vous ne voyez pas son nom ?</string>
     <string name="zy_stock_read">Lire ma carte d\'origine</string>
     <string name="zy_stock_pick">Choisir un fichier .dtb</string>
@@ -95,11 +95,11 @@
     <string name="zy_stock_put_back">Remettez ensuite la carte pour ZyperOS dans le lecteur.</string>
     <string name="zy_board_group_common">Les plus courantes</string>
     <string name="zy_board_group_other">Autres cartes mères</string>
-    <string name="zy_board_group_clone">Cartes mères clones</string>
+    <string name="zy_board_group_clone">Cartes mères de clones</string>
     <string name="zy_board_group_panel">Par dalle</string>
     <string name="zy_board_clone_hint">Une carte mère avec une seule puce de RAM en haut à gauche, à côté de la puce Rockchip, est un clone, même si elle porte l\'inscription R36S-V12 (une V12 authentique en a deux). Les noms viennent de dArkOS.</string>
     <string name="zy_board_group_motor">Moteur de vibration</string>
-    <string name="zy_motor_title">Un moteur de vibration ajouté à cette R36S</string>
+    <string name="zy_motor_title">A un moteur de vibration</string>
     <string name="zy_motor_off">Seulement si vous ou une boutique en avez monté un à l\'intérieur. Sans cela, il tourne tout le temps.</string>
     <string name="zy_motor_on">Il tourne quand un jeu vibre, et reste immobile le reste du temps.</string>
     <string name="zy_board_not_sure">Je ne sais pas</string>

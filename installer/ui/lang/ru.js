@@ -483,7 +483,7 @@ trLoad("ru", {
 	"Found it.": "Найдена.",
 	"Panel {m}": "Экран {m}",
 	"Original Hardware": "Оригинальные консоли",
-	"Clone boards": "Платы клонов",
+	"Clone boards": "Платы-клоны",
 	"Ultra": "Ultra",
 	"Soy Sauce (Y3506)": "Soy Sauce (Y3506)",
 	"Powkiddy": "Powkiddy",
