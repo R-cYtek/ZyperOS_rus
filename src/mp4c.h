@@ -114,6 +114,8 @@ void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, co
 void mp4c_aside(const char *path);
 void mp4c_aside_end(void);
 bool mp4c_aside_on(void);
+/* Which PLAY owns Album's frames, or zero until the command goes out. */
+unsigned mp4c_aside_play(void);
 /* A PLAY or a RESUME on its way: asked for, and MP4 has not said yet what
  * came of it (it may still be starting) */
 bool mp4c_waiting(void);

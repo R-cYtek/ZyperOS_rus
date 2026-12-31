@@ -107,7 +107,7 @@ static void jump(double to, bool plays)
 	c_at = to;
 	c_was = mono();
 	c_plays = plays;
-	vid_sync(film, to);
+	vid_sync(film, to, 1);
 	vid_clock(to, plays, c_speed);
 	pthread_mutex_unlock(&c_mu);
 }

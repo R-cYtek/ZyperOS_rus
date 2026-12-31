@@ -41,6 +41,8 @@
 #include "../src/mp4video.c"
 
 static int failures;
+static uint8_t luma = 235;
+static unsigned play = 1;
 
 #define CHECK(c, ...) do { if (!(c)) { printf("  FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); putchar('\n'); failures++; } } while (0)
 
@@ -81,13 +83,13 @@ static void pad(uint8_t *p, uint32_t stride, uint32_t w, uint32_t h, uint8_t v)
 
 /* One picture of w x h, white (studio range), laid out as vid.c's publish()
  * lays it: Y rows mpf_stride(w) apart, U and V rows half that */
-static void publish(uint32_t w, uint32_t h, uint32_t sar_num, uint32_t sar_den)
+static int prepare(uint32_t w, uint32_t h, uint32_t sar_num, uint32_t sar_den)
 {
 	int s = mpf_begin(g_shm);
 	uint32_t st = mpf_stride(w), cst = mpf_chroma(st);
 	uint8_t *y = mpf_slot_data(g_shm, s), *u = y + (size_t)st * h;
 
-	pad(y, st, w, h, 235);
+	pad(y, st, w, h, luma);
 	pad(u, cst, mpf_chroma(w), mpf_chroma(h), 128);
 	pad(u + (size_t)cst * mpf_chroma(h), cst, mpf_chroma(w), mpf_chroma(h), 128);
 	g_shm->slot[s].w = w;
@@ -99,7 +101,14 @@ static void publish(uint32_t w, uint32_t h, uint32_t sar_num, uint32_t sar_den)
 	g_shm->slot[s].pts = g_serial / 30.0;
 	g_shm->sar_num = sar_num;
 	g_shm->sar_den = sar_den;
-	mpf_publish(g_shm, s);
+	return s;
+}
+
+static void publish(uint32_t w, uint32_t h, uint32_t sar_num, uint32_t sar_den)
+{
+	int s = prepare(w, h, sar_num, sar_den);
+
+	mpf_publish_play(g_shm, s, play);
 }
 
 /* The pixels of `r` on `surf` that are not white */
@@ -169,6 +178,117 @@ static void one_size(SDL_Renderer *r, SDL_Surface *surf, uint32_t w, uint32_t h,
 	      "%ux%u at %u:%u: fitted to %dx%d, not its shape", w, h, sar_num, sar_den, fit.w, fit.h);
 }
 
+/* The last frame stays in Album at the end. A replay gets a new
+ * file number before it publishes its first picture. PLAYING may
+ * arrive on either side of that change. A different viewer has no
+ * claim to the old picture. */
+static void album_replay(SDL_Renderer *r)
+{
+	unsigned shown = 0, other = 0;
+	SDL_Rect src, box = { 0, 0, 1024, 768 };
+	SDL_Texture *last;
+
+	g_shm->file++;
+	g_shm->turn = 1;
+	publish(720, 480, 8, 9);
+	CHECK(mp4v_update(r), "Album has a last picture");
+	CHECK(!mp4v_album_texture(r, &src, false, play, &shown), "first PLAY still waits");
+	last = mp4v_album_texture(r, &src, true, play, &shown);
+	CHECK(last && shown == g_serial, "Album took the final frame");
+	play++;
+	CHECK(mp4v_album_texture(r, &src, false, play, &shown) == last, "hold from replay request to PLAYING");
+	CHECK(mp4v_album_texture(r, &src, true, play, &shown) == last, "early PLAYING");
+	g_shm->file++;
+	g_shm->turn = 0;
+	g_shm->sar_num = g_shm->sar_den = 1;
+	CHECK(!mp4v_update(r) && !mp4v_texture(NULL), "ordinary player still excludes the old file");
+	CHECK(!mp4v_album_texture(r, &src, true, play, &other), "another viewer cannot hold this frame");
+	CHECK(mp4v_album_texture(r, &src, true, play, &shown) == last, "no preview between files after PLAYING");
+	CHECK(mp4v_album_texture(r, &src, false, play, &shown) == last, "no preview if PLAYING comes later");
+	SDL_Rect fit = mp4v_fit(box);
+	CHECK(fit.w == 576 && fit.h == 768, "held frame retains its own turn and pixel aspect: %dx%d", fit.w, fit.h);
+	publish(1280, 720, 1, 1);
+	CHECK(mp4v_update(r) && mp4v_album_texture(r, &src, true, play, &shown) && shown == g_serial,
+	      "the new picture takes over");
+	fit = mp4v_fit(box);
+	CHECK(fit.w == 1024 && fit.h == 576, "new frame uses its own format");
+	publish(1280, 720, 1, 1);
+	CHECK(mp4v_update(r) && mp4v_album_texture(r, &src, true, play, &shown) && shown == g_serial,
+	      "same-file seek or resume advances");
+	CHECK(mp4v_album_texture(r, &src, true, play, &shown) && !mp4v_update(r), "a pause keeps its picture");
+
+	/* Playback stopped part way. Another old slot arrived after the
+	 * viewer's last draw. The new header does not describe that slot. */
+	const unsigned partial = shown;
+	publish(1280, 720, 1, 1);
+	play++;
+	g_shm->file++;
+	g_shm->turn = 3;
+	CHECK(!mp4v_update(r) && mp4v_album_texture(r, &src, true, play, &shown) && shown == partial,
+	      "partial playback retains the last frame actually shown");
+	CHECK(!mp4v_album_texture(r, &src, true, play, &other), "no held picture for a different item");
+	publish(720, 480, 8, 9);
+	CHECK(mp4v_update(r) && mp4v_album_texture(r, &src, true, play, &shown) && shown == g_serial,
+	      "the first new publication replaces a partial hold");
+}
+
+/* PLAYING for B can arrive while the header, the texture and even
+ * a late publication still belong to A. A is white, B is black. */
+static void album_replacement(SDL_Renderer *r, SDL_Surface *surf)
+{
+	unsigned a = 0, b = 0;
+	SDL_Rect src;
+	SDL_Texture *frame;
+
+	g_shm->file++;
+	g_shm->turn = 0;
+	play = 10;
+	publish(640, 360, 1, 1);
+	CHECK(mp4v_update(r) && mp4v_album_texture(r, &src, true, 10, &a), "A has a verified picture");
+	CHECK(!mp4v_album_texture(r, &src, true, 11, &b) && !b, "fresh B inherits no A before open");
+	publish(640, 360, 1, 1);
+	CHECK(!mp4v_album_texture(r, &src, true, 11, &b) && !b, "fresh B rejects late A");
+	CHECK(g_seen == a, "a late A slot cannot overwrite a held texture during B");
+	CHECK(mp4v_album_texture(r, &src, false, 11, &a) == g_tex, "same-item replay retains A until B arrives");
+	g_shm->file++;
+	CHECK(!mp4v_album_texture(r, &src, true, 11, &b) && !b, "fresh B cannot carry A across open");
+	play = 11;
+	luma = 16;
+	publish(640, 360, 1, 1);
+	CHECK(!mp4v_album_texture(r, &src, true, 0, &b) && !b, "no claim before PLAY goes out");
+	frame = mp4v_album_texture(r, &src, true, 11, &b);
+	CHECK(frame && b == g_serial, "B owns its first frame");
+	if (frame) {
+		SDL_SetRenderDrawColor(r, 255, 255, 255, 255);
+		SDL_RenderClear(r);
+		SDL_RenderCopy(r, frame, &src, &src);
+		SDL_RenderFlush(r);
+		CHECK(not_white(surf, src) == (long)src.w * src.h, "no white A pixels in B");
+	}
+	luma = 235;
+}
+
+static void metadata_race(SDL_Renderer *r)
+{
+	const SDL_Rect box = { 0, 0, 1024, 768 };
+	SDL_Rect fit;
+
+	g_shm->file++;
+	g_shm->turn = 1;
+	publish(720, 480, 8, 9);
+	/* Freeze the writer after it changed the header but before it
+	 * released the next slot, still inside the same file. */
+	const int next = prepare(720, 480, 1, 1);
+	g_shm->turn = 0;
+	CHECK(mp4v_update(r) && g_seen == g_serial - 1, "reader has the earlier slot");
+	fit = mp4v_fit(box);
+	CHECK(fit.w == 576 && fit.h == 768 && lies(), "previous slot keeps turn and SAR: %dx%d", fit.w, fit.h);
+	mpf_publish(g_shm, next);
+	CHECK(mp4v_update(r) && g_seen == g_serial, "next slot published");
+	fit = mp4v_fit(box);
+	CHECK(fit.w == 1024 && fit.h == 683 && !lies(), "next slot has new turn and SAR: %dx%d", fit.w, fit.h);
+}
+
 int main(void)
 {
 	/* w, h, its pixels' shape, and whether it is a new file or the size
@@ -218,6 +338,9 @@ int main(void)
 	printf("MP4 pictures of every shape, read into their texture and drawn:\n");
 	for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++)
 		one_size(r, surf, SIZES[i].w, SIZES[i].h, SIZES[i].sn, SIZES[i].sd, SIZES[i].file);
+	album_replay(r);
+	album_replacement(r, surf);
+	metadata_race(r);
 	mp4v_release();
 	SDL_DestroyRenderer(r);
 	SDL_FreeSurface(surf);

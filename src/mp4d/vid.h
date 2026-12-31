@@ -30,7 +30,8 @@ void vid_quit(void);
 /* The file `path` with its picture at `at` seconds - opened if it is a new
  * file, moved there if it is the same one and more than a frame or two away,
  * and otherwise left alone, so a pause and resume does not seek. */
-void vid_sync(const char *path, double at);
+/* The PLAY number follows each picture. Seeks and resumes keep it. */
+void vid_sync(const char *path, double at, unsigned play);
 
 /* The text track to read with the picture: a stream of the file vid_sync
  * names next or has open, -1 for none. Changed with the file open, the

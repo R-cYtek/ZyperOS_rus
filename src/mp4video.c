@@ -18,9 +18,12 @@ static unsigned     g_tried_ms;      /* the last look for the file */
 static SDL_Texture *g_tex;
 static int          g_tw, g_th;      /* the picture's size, in g_tex's top-left corner */
 static int          g_xw, g_xh;      /* g_tex's own size: the frames' rows (mpf_stride) */
+static unsigned     g_play;          /* PLAY that published the verified texture */
 static uint32_t     g_seen;          /* the serial of the picture in g_tex */
 static uint32_t     g_file;          /* the file it came from */
 static uint32_t     g_color = MPF_BT601;
+static uint32_t     g_sar_num, g_sar_den;  /* the uploaded picture's, even while another file opens */
+static bool         g_verified;            /* the upload completed from a stable slot */
 static bool         g_test;          /* mp4v_test_picture's, not the daemon's */
 static int          g_test_trouble = -1;  /* mp4v_test_trouble's, -1 for none */
 static char         g_test_format[16];
@@ -44,15 +47,31 @@ static bool mapped(void)
 	return true;
 }
 
-bool mp4v_update(SDL_Renderer *r)
+static bool update_texture(SDL_Renderer *r, unsigned play)
 {
 	const mpf_slot *sl;
 	const uint8_t *y;
-	uint32_t seq, w, h, st, cst;
+	uint32_t seq, w, h, st, cst, file, serial, color, turn, num, den;
 	int s;
 
 	if (!mapped() || (s = mpf_peek(g_head, g_seen, &seq)) < 0) return false;
 	sl = &g_head->slot[s];
+	file = sl->file;
+	serial = sl->serial;
+	color = sl->color;
+	/* A writer can already be preparing the next frame, even within
+	 * this file. Read the turn and pixel shape from the selected slot.
+	 * An older daemon has only the shared values and no PLAY proof. */
+	const bool tagged = g_head->picture[s].serial == serial;
+	const unsigned owner = tagged ? g_head->picture[s].play : 0;
+
+	if (play && owner != play) return false;
+	turn = tagged ? g_head->picture[s].turn : g_head->turn;
+	num = tagged ? g_head->picture[s].sar_num : g_head->sar_num;
+	den = tagged ? g_head->picture[s].sar_den : g_head->sar_den;
+	/* A new file can be open with the last file's slot still latest.
+	 * Do not overwrite the held picture with mismatched metadata. */
+	if (file != g_head->file) return false;
 	w = sl->w;
 	h = sl->h;
 	st = sl->stride;
@@ -64,13 +83,14 @@ bool mp4v_update(SDL_Renderer *r)
 	 * not a multiple of 64), and as high as the picture, so each frame
 	 * overwrites all of it; drawn from the picture's own rectangle
 	 * (mp4v_texture) */
+	g_verified = false;
 	if (!g_tex || g_xw != (int)st || g_xh != (int)h) {
 		if (g_tex) SDL_DestroyTexture(g_tex);
 		g_tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_IYUV, SDL_TEXTUREACCESS_STREAMING,
 		                          (int)st, (int)h);
 		if (!g_tex) {
 			fprintf(stderr, "mp4: no %ux%u video texture: %s\n", st, h, SDL_GetError());
-			g_seen = sl->serial;          /* not tried again every pass */
+			g_seen = serial;              /* not tried again every pass */
 			g_tw = g_th = g_xw = g_xh = 0;
 			return false;
 		}
@@ -84,30 +104,57 @@ bool mp4v_update(SDL_Renderer *r)
 	y = mpf_slot_data(g_head, s);
 	/* Straight from the shared pages to the GPU, no copy of our own, the
 	 * whole texture each time. A picture overwritten while it went
-	 * (mpf_still_good) is taken again on the next pass; the texture shows
-	 * it for one frame at most. */
-	SDL_UpdateYUVTexture(g_tex, NULL, y, (int)st,
-	                     y + (size_t)st * h, (int)cst,
-	                     y + (size_t)st * h + (size_t)cst * mpf_chroma(h), (int)cst);
-	g_file = sl->file;
-	g_color = sl->color;
-	SDL_SetTextureUserData(g_tex, (void *)(uintptr_t)(g_head->turn & 3));
+	 * (mpf_still_good) is taken again on the next pass, never held as
+	 * a verified picture. */
+	if (SDL_UpdateYUVTexture(g_tex, NULL, y, (int)st,
+	                         y + (size_t)st * h, (int)cst,
+	                         y + (size_t)st * h + (size_t)cst * mpf_chroma(h), (int)cst) < 0) {
+		fprintf(stderr, "mp4: video upload: %s\n", SDL_GetError());
+		g_seen = serial;
+		return false;
+	}
+	g_file = file;
+	g_color = color;
+	g_sar_num = num;
+	g_sar_den = den;
+	SDL_SetTextureUserData(g_tex, (void *)(uintptr_t)(turn & 3));
 	if (!mpf_still_good(g_head, s, seq)) return true;
-	g_seen = sl->serial;
+	g_seen = serial;
+	g_play = owner;
+	g_verified = true;
 	return true;
 }
 
-SDL_Texture *mp4v_texture(SDL_Rect *src)
+bool mp4v_update(SDL_Renderer *r) { return update_texture(r, 0); }
+
+static SDL_Texture *texture(SDL_Rect *src, unsigned held)
 {
 	if (src) *src = (SDL_Rect){ 0, 0, g_tw, g_th };
 	if (g_test) return g_tex;
-	if (!g_tex || !g_head || g_file != g_head->file) return NULL;
+	if (!g_tex || !g_head || !g_verified) return NULL;
+	if (g_file != g_head->file && (!held || held != g_seen)) return NULL;
 	/* The matrix the GPU's YUV shader uses, which SDL reads as it draws:
 	 * set for this picture each time it is asked for. */
 	SDL_SetYUVConversionMode(g_color == MPF_FULL  ? SDL_YUV_CONVERSION_JPEG
 	                       : g_color == MPF_BT709 ? SDL_YUV_CONVERSION_BT709
 	                                              : SDL_YUV_CONVERSION_BT601);
 	return g_tex;
+}
+
+SDL_Texture *mp4v_texture(SDL_Rect *src) { return texture(src, 0); }
+
+SDL_Texture *mp4v_album_texture(SDL_Renderer *r, SDL_Rect *src, bool ready, unsigned play, unsigned *shown)
+{
+	/* On replay the player can say PLAYING before or after opening the
+	 * file. Only this viewer's own verified frame bridges that interval.
+	 * No extra texture, sleep or wait for a command acknowledgement. */
+	if (!ready && !*shown) return NULL;
+	if (play) update_texture(r, play);
+	if ((!play || g_play != play) && (!*shown || *shown != g_seen)) return NULL;
+	SDL_Texture *frame = texture(src, *shown);
+
+	if (frame) *shown = g_seen;
+	return frame;
 }
 
 /* On its side, as it is in the texture (plat_copy_turned) */
@@ -121,8 +168,7 @@ static double shape(void)
 {
 	double aspect = (double)g_tw / g_th;
 
-	if (g_head && g_head->sar_num > 0 && g_head->sar_den > 0)
-		aspect *= (double)g_head->sar_num / g_head->sar_den;
+	if (g_sar_num && g_sar_den) aspect *= (double)g_sar_num / g_sar_den;
 	return lies() ? 1 / aspect : aspect;
 }
 
@@ -209,7 +255,8 @@ static void mp4v_release(void)
 	if (g_tex) SDL_DestroyTexture(g_tex);
 	g_tex = NULL;
 	g_tw = g_th = g_xw = g_xh = 0;
-	g_seen = 0;
+	g_play = g_seen = g_sar_num = g_sar_den = 0;
+	g_verified = false;
 }
 
 void mp4v_test_picture(SDL_Renderer *r, int w, int h)

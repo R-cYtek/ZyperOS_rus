@@ -93,7 +93,7 @@ static int poster(AVFormatContext *fmt, const char *base, char *out, size_t n)
 	char dir[1024], part[1100], *slash;
 	double len = fmt->duration > 0 ? fmt->duration / (double)AV_TIME_BASE : 0, at;
 	double w, h, high, scale;
-	uint32_t turn;
+	uint32_t turn = 0;
 	int si = -1, rc = -1, got = 0, tries = 0, ow, oh;
 	unsigned i;
 	FILE *f;
@@ -132,7 +132,7 @@ static int poster(AVFormatContext *fmt, const char *base, char *out, size_t n)
 	}
 	if (!got) goto done;
 
-	turn = turn_of(fmt->streams[si]->codecpar);
+	if (!turn_stream(fmt->streams[si]->codecpar, &turn)) turn_picture(fr, &turn);
 	w = fr->width;
 	h = fr->height;
 	if (fr->sample_aspect_ratio.num > 0 && fr->sample_aspect_ratio.den > 0)

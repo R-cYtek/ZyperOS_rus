@@ -83,6 +83,7 @@ typedef struct {
 	 * it has been heard to play, it played to its end; and the last press,
 	 * which the card and the band stay a moment after */
 	bool video, begun, ended, cannot;
+	unsigned shown;               /* last picture drawn for this item */
 	/* One of the server's (src/immichvid.h): held for want of more of it, or
 	 * let go again and not heard yet; held by the player's own press until it
 	 * is heard to stand still, and whether it was told to; since when it is
@@ -201,6 +202,7 @@ static void video_stop(viewer *v)
 {
 	if (!v->video) return;
 	v->video = false;
+	v->shown = 0;
 	mp4c_video_show(false);
 	mp4c_aside_end();
 	/* After the player has its next word: its reads of this one end by that */
@@ -608,6 +610,7 @@ static void view_draw(viewer *v)
 	float st_ = part(v->slide_at, now, DS_MS_MOVE);
 	const album_tex *x;
 	SDL_FRect at;
+	unsigned shown = v->shown;
 	SDL_Texture *vt = NULL;
 	SDL_Rect vs;
 	/* A recording's card and band go a moment after the last press while it
@@ -618,8 +621,7 @@ static void view_draw(viewer *v)
 	want(v);
 	words(v);
 	if (v->video) {
-		mp4v_update(r);
-		if (v->begun || v->ended) vt = mp4v_texture(&vs);
+		vt = mp4v_album_texture(r, &vs, v->begun || v->ended, mp4c_aside_play(), &shown);
 	} else if (v->posed > 0) {
 		if (!mp4v_texture(NULL)) mp4v_test_picture(r, 256, 224);
 		vt = mp4v_texture(&vs);
@@ -635,18 +637,15 @@ static void view_draw(viewer *v)
 	}
 
 	x = picture(v, &at);
-	/* Its frames over where its still was; one with no still has the
-	 * screen to itself */
+	/* The still owns the tile transition. A decoded frame has its own
+	 * dimensions, sample aspect ratio and turn, even when a preview
+	 * with a different shape is cached. */
 	if (vt && t >= 1) {
-		SDL_FRect dst = x ? at : (SDL_FRect){ 0, 0, (float)W, (float)H };
+		const SDL_Rect fit = mp4v_fit((SDL_Rect){ 0, 0, W, H });
+		const SDL_FRect dst = { (float)fit.x, (float)fit.y, (float)fit.w, (float)fit.h };
 
-		if (!x) {
-			const SDL_Rect q = mp4v_fit((SDL_Rect){ 0, 0, W, H });
-
-			dst = (SDL_FRect){ (float)q.x, (float)q.y, (float)q.w, (float)q.h };
-		}
 		SDL_SetTextureScaleMode(vt, SDL_ScaleModeLinear);
-		plat_copy_turned(r, vt, &vs, dst, 0);
+		if (plat_copy_turned(r, vt, &vs, dst, 0) == 0) v->shown = shown;
 	} else if (x) {
 		SDL_Rect src = { 0, 0, x->w, x->h };
 		SDL_FRect dst = at;

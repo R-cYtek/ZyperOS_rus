@@ -391,7 +391,7 @@ static int reopen(double at)
 	/* The picture to the same place. vid_sync leaves a picture alone that is
 	 * already there, so a pause and resume, which reopens the sound, does
 	 * not make the video seek. */
-	if (dec_video(g_dec, &S.vw, &S.vh)) vid_sync(S.path, at);
+	if (dec_video(g_dec, &S.vw, &S.vh)) vid_sync(S.path, at, S.play);
 	else                                vid_close();
 	return 1;
 }

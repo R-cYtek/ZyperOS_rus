@@ -34,6 +34,11 @@ check-coverturn:
 				*) set -- "$$@" $$f.mp4 $$w $$h $$f.png;; esac; \
 		done; \
 	done; \
+	if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q ' libx264 '; then \
+		ffmpeg -v fatal -y -i $(CT)/wide.mp4 -c:v libx264 -threads 2 \
+		       -bsf:v h264_metadata=display_orientation=insert:rotate=90 $(CT)/frame.mp4 || exit 1; \
+		set -- "$$@" $(CT)/frame.mp4 270 480 $(CT)/wide-90.png; \
+	else echo "check-coverturn: no libx264 for the additional frame metadata case"; fi; \
 	./$(CT)/check "$$@" || exit 1; \
 	ffmpeg -v fatal -y -i $(CT)/wide-0.png -frames:v 1 $(CT)/art.jpg || exit 1; \
 	for art in $(CT)/wide-0.png $(CT)/art.jpg; do \

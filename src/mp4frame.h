@@ -79,6 +79,12 @@ typedef struct {
 	 * held upright films lying down, and says so beside the picture. The
 	 * slots, their sizes and `sar_num` are the picture's as it lies. */
 	uint32_t turn;
+	/* A parallel array keeps all existing offsets and the size of
+	 * each slot unchanged. Written under that slot's sequence. The
+	 * serial distinguishes a publication from an older writer. */
+	struct {
+		uint32_t serial, play, turn, sar_num, sar_den;
+	} picture[MPF_SLOTS];
 } mpf_head;
 
 /* mpf_head.trouble */
@@ -149,12 +155,19 @@ static inline int mpf_begin(mpf_head *h)
 }
 
 /* The slot written: its sequence even again, and it the newest. */
-static inline void mpf_publish(mpf_head *h, int s)
+static inline void mpf_publish_play(mpf_head *h, int s, uint32_t play)
 {
+	h->picture[s].serial = h->slot[s].serial;
+	h->picture[s].play = play;
+	h->picture[s].turn = h->turn;
+	h->picture[s].sar_num = h->sar_num;
+	h->picture[s].sar_den = h->sar_den;
 	__atomic_store_n(&h->slot[s].seq, (h->slot[s].seq | 1u) + 1u, __ATOMIC_RELEASE);
 	__atomic_store_n(&h->latest, (uint32_t)s, __ATOMIC_RELEASE);
 	__atomic_store_n(&h->serial, h->slot[s].serial, __ATOMIC_RELEASE);
 }
+
+static inline void mpf_publish(mpf_head *h, int s) { mpf_publish_play(h, s, 0); }
 
 /* ---- the reader --------------------------------------------------------- */
 
