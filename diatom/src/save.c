@@ -1998,7 +1998,8 @@ static struct {
 	sf_error      err;
 	state_cost    cost;
 	bool          ok;
-	bool          threaded;        /* run on a thread, which is joined */
+	bool          threaded;        /* run on a thread, which is joined. The frame thread's to know: it is
+	                                * set as the thread already runs, which is told by its argument */
 	diatom_core  *proc;            /* the core, when its game is a process, or NULL */
 	char          work[1100];      /* and that one's work folder */
 } g_bg;
@@ -2006,13 +2007,14 @@ static struct {
  * waiting. Atomic, because it is the one thing both threads read. */
 static int g_bg_done;
 
+/* `arg`: on a thread of its own, NULL on the frame thread */
 static void *bg_run(void *arg)
 {
 #ifdef __linux__
 	/* Below the game's threads, as the launcher's own background work is:
 	 * packing is CPU the emulator may want, and nothing waits on it but the
 	 * slot's answer. A core's real-time threads are above it anyway. */
-	if (g_bg.threaded) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
+	if (arg) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
 #endif
 	if (g_bg.kind == DIATOM_BG_SAVE) {
 		uint64_t t0;
@@ -2044,7 +2046,7 @@ static void bg_start(void)
 {
 	__atomic_store_n(&g_bg_done, 0, __ATOMIC_RELEASE);
 	g_bg.busy = true;
-	g_bg.threaded = pthread_create(&g_bg.th, NULL, bg_run, NULL) == 0;
+	g_bg.threaded = pthread_create(&g_bg.th, NULL, bg_run, &g_bg) == 0;
 	if (!g_bg.threaded) bg_run(NULL);
 }
 
