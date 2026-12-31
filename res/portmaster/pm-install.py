@@ -130,6 +130,10 @@ RELEASES = "https://github.com/PortsMaster/PortMaster-GUI/releases/download/"
 ZIP_NAME = "PortMaster.zip"
 CACERT = "/etc/ssl/certs/ca-certificates.crt"
 STAGE = ".zyperos-portmaster"       # under Roms/Ports: dot folders are no port
+# The PortMaster that was there, while a new one takes its place: beside it,
+# as no failed run deletes that folder, and 15 letters, as exFAT then changes
+# the name where it stands, in one entry of one folder
+OLD = ".PortMaster-old"
 # Room on the card beyond the zip and what it unpacks to: PortMaster unpacks
 # its own pylibs.zip (11 MB, about 30 once out) the first time it runs.
 MARGIN = 64 << 20
@@ -422,6 +426,7 @@ def settle(folder):
         if syncfs(fd):
             e = ctypes.get_errno()
             raise OSError(e, os.strerror(e), folder)
+        os.fsync(fd)                   # and out of the card's own write cache
     finally:
         os.close(fd)
 
@@ -473,55 +478,64 @@ def put_in_place(ports, stage):
     player's of a PortMaster/ that was there, and PortMaster.sh beside it.
 
     The new one is whole on the card before anything moves. The old folder is
-    then moved aside whole, and back again if the new one cannot take its
-    place: a reinstall that fails leaves the PortMaster that was there. What
-    it keeps goes across once the new one is in, and a folder something of
-    the player's could not leave is kept beside the Ports, never deleted.
+    then moved aside whole (OLD), and back again if the new one cannot take
+    its place or the card does not take it there: a reinstall that fails
+    leaves the PortMaster that was there. What it keeps goes across once the
+    new one is in and on the card.
 
     Each move is on the card before the next. A handheld that stops between
-    the two has no PortMaster/ and the old one in the staging folder: the
-    next start puts it back (pm_put_back in launch.sh), and so does the next
-    run of this program."""
+    the two has no PortMaster/ and the old one aside: the next start puts it
+    back (pm_put_back in launch.sh), and so does the next run of this
+    program, which also ends what stopped or failed after them."""
     new = os.path.join(stage, "unpack", "PortMaster")
-    live = os.path.join(ports, "PortMaster")
-    old = os.path.join(stage, "old")
+    live, old = os.path.join(ports, "PortMaster"), os.path.join(ports, OLD)
     had = os.path.isdir(live)
     try:
         settle(ports)
         launcher(ports, new)
         if had:
-            remove_tree(old)
+            if os.path.lexists(old):   # something in it did not move: kept
+                os.replace(old, "%s-%d" % (old, int(time.time())))
             os.replace(live, old)
         try:
             settle(ports)
             os.replace(new, live)
+            settle(ports)
         except OSError:
+            if os.path.lexists(live):
+                os.replace(live, new)
             if had:
                 os.replace(old, live)
                 launcher(ports, live)
             raise
-        settle(ports)
     except OSError as e:
         raise Failed("unpack", "putting PortMaster in place: %s" % e)
     if had:
-        clear_old(ports, old, live)
+        clear_old(ports, old)
 
 
-def clear_old(ports, old, live):
+def clear_old(ports, old):
     """The PortMaster/ that was there, deleted once what it keeps is in the
-    new one and on the card."""
-    kept = keep_old(old, live)
+    new one and on the card. Until then it stays, for the next run."""
+    kept = keep_old(old, os.path.join(ports, "PortMaster"))
     try:
         settle(ports)
     except OSError as e:
         log("the card did not take what is kept: %s" % e)
         kept = False
-    if not kept:
-        spare = os.path.join(ports, "%s-old-%d" % (STAGE, int(time.time())))
-        with contextlib.suppress(OSError):
-            os.replace(old, spare)
-            log("the old PortMaster folder is kept as " + spare)
-    remove_tree(old)
+    if kept:
+        remove_tree(old)
+
+
+def clear_stage(ports):
+    """The staging folder, all but "old": the PortMaster/ that 1.1.3-rc.2 and
+    older moved aside in there, still to go back or to give what it keeps."""
+    stage = os.path.join(ports, STAGE)
+    with contextlib.suppress(OSError):
+        for n in os.listdir(stage):
+            if n != "old":
+                remove_tree(os.path.join(stage, n))
+        os.rmdir(stage)
 
 
 def launcher(ports, folder):
@@ -798,17 +812,20 @@ def run(args):
     stage = os.path.join(ports, STAGE)
     # A run cut off between moving the PortMaster that was there aside and
     # putting the new one in its place: the old one back, runtimes and all.
-    # One cut off after that: what the old one keeps, into the new one
-    old, live = os.path.join(stage, "old"), os.path.join(ports, "PortMaster")
-    if os.path.isdir(old):
-        if not os.path.lexists(live):
+    # One cut off after that: what the old one keeps, into the new one.
+    # 1.1.3-rc.2 and older put it in the staging folder
+    live = os.path.join(ports, "PortMaster")
+    for old in (os.path.join(ports, OLD), os.path.join(stage, "old")):
+        if not os.path.isdir(old):
+            continue
+        if os.path.lexists(live):
+            clear_old(ports, old)
+        else:
             with contextlib.suppress(OSError):
                 os.replace(old, live)
                 log("put back the PortMaster a cut-off run had moved aside")
-        else:
-            clear_old(ports, old, live)
     # Whatever a cut-off run left: its download, its half-unpacked folder
-    remove_tree(stage)
+    clear_stage(ports)
     if args.reinstall:
         status["kind"] = "reinstall"
     elif installed(ports):
@@ -839,7 +856,7 @@ def run(args):
                 with contextlib.suppress(OSError):
                     os.unlink(p)
         put_in_place(ports, stage)
-        remove_tree(stage)
+        clear_stage(ports)
         log("PortMaster %s installed in %s from the file on the card, which stays" %
             (version or "(no version)", ports))
         state("done", **({"version": version} if version else {}))
@@ -855,7 +872,7 @@ def run(args):
     with contextlib.suppress(OSError):
         os.unlink(zpath)
     put_in_place(ports, stage)
-    remove_tree(stage)
+    clear_stage(ports)
     log("PortMaster %s installed in %s" % (info["version"], ports))
     state("done", version=info["version"])
 
@@ -903,12 +920,12 @@ def main():
             kv["need"] = e.need
         version = status.get("version")
         state("error", **({"version": version} if version else {}), **kv)
-        remove_tree(os.path.join(args.ports, STAGE))
+        clear_stage(args.ports)
         return 2
     except Exception as e:      # noqa: BLE001 - said in the status, not a trace on screen
         log("failed: %r" % e)
         state("error", error="internal")
-        remove_tree(os.path.join(args.ports, STAGE))
+        clear_stage(args.ports)
         return 2
 
 

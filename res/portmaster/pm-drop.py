@@ -105,6 +105,7 @@ def settle(folder):
         if syncfs(fd):
             e = ctypes.get_errno()
             raise OSError(e, os.strerror(e), folder)
+        os.fsync(fd)                   # and out of the card's own write cache
     finally:
         os.close(fd)
 

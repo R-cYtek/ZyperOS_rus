@@ -953,13 +953,18 @@ pm_fix() {
 # one into its place (pm-install.py). A handheld that stopped between the two
 # has none, and every port then asks for PortMaster, which cannot be installed
 # with no way out to the internet: the one set aside goes back at the start,
-# before anything looks for it. The installer runs only while the launcher or
-# a game does, so none is at work here.
+# before anything looks for it. 1.1.3-rc.2 and older put it in the staging
+# folder. The installer runs only while the launcher or a game does, so none
+# is at work here.
 pm_put_back() {
-	local old=$ROMS_PATH/Ports/.zyperos-portmaster/old
-	[ ! -e "$PORTMASTER" ] && [ -d "$old" ] || return 0
-	mv "$old" "$PORTMASTER" 2>> "$LOG" &&
-		echo "portmaster: the one a cut-off reinstall had moved aside is back" >> "$LOG"
+	local old
+	for old in .PortMaster-old .zyperos-portmaster/old; do
+		old=$ROMS_PATH/Ports/$old
+		[ ! -e "$PORTMASTER" ] && [ -d "$old" ] || continue
+		mv "$old" "$PORTMASTER" 2>> "$LOG" &&
+			echo "portmaster: the one a cut-off reinstall had moved aside is back" >> "$LOG"
+	done
+	return 0
 }
 # A port's zip the player put beside the ports goes to PortMaster's own
 # autoinstall/, which it installs from as it starts (pm-zips.py says which

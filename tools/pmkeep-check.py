@@ -5,11 +5,12 @@
 launch.sh (sd/zyperos/launch.sh with the R36S's device.sh, its paths moved to
 a scratch folder and the device's commands stood in for):
 
-  - a start with no PortMaster/ and the old one in the installer's staging
-    folder (pm-install.py cut off between its two moves): it is back in its
-    place, its runtime with it;
-  - a start with a PortMaster/ there: the staging folder is left for the
-    installer, and one with neither makes nothing;
+  - a start with no PortMaster/ and the old one moved aside (pm-install.py cut
+    off between its two moves), in .PortMaster-old or where 1.1.3-rc.2 and
+    older put it, the staging folder: it is back in its place, its runtime
+    with it;
+  - a start with a PortMaster/ there: the one aside is left for the installer,
+    and one with neither makes nothing;
   - a port's start: ZyperOS's three files in PortMaster's folder are not
     written when they are there as they are, and one that differs, or that a
     power cut left empty, is put back;
@@ -52,7 +53,7 @@ class Card:
         shutil.rmtree(d, ignore_errors=True)
         self.zy, self.ports, self.bin = d / 'card/ZyperOS', d / 'card/Roms/Ports', d / 'bin'
         self.pm = self.ports / 'PortMaster'
-        self.old = self.ports / '.zyperos-portmaster/old'
+        self.old = self.ports / '.PortMaster-old'
         for p in (self.zy, self.bin, d / 'tmp', d / 'card/.userdata/r36s', self.ports):
             p.mkdir(parents=True)
         for src in ('sd/zyperos/launch.sh', 'sd/r36s/device.sh'):
@@ -113,12 +114,14 @@ def main():
     tmp = Path(scratch.folder('zyperos-pmkeep-'))
     try:
         print('a start after a cut-off reinstall:')
-        c = Card(tmp / 'c')
-        c.portmaster(c.old)
-        c.start()
-        check((c.pm / 'pugwash').is_file() and (c.pm / 'libs/mono-6.12.squashfs').is_file() and not c.old.exists(),
-              'the PortMaster that was moved aside is back, its runtime with it')
-        check('PortMaster' in (tmp / 'c/launcher-saw').read_text().split('\n'), 'before the launcher looks')
+        for aside in ('.PortMaster-old', '.zyperos-portmaster/old'):
+            c = Card(tmp / 'c')
+            c.old = c.ports / aside
+            c.portmaster(c.old)
+            c.start()
+            check((c.pm / 'pugwash').is_file() and (c.pm / 'libs/mono-6.12.squashfs').is_file() and not c.old.exists(),
+                  f'the PortMaster that was moved to {aside} is back, its runtime with it')
+            check('PortMaster' in (tmp / 'c/launcher-saw').read_text().split('\n'), 'before the launcher looks')
         c = Card(tmp / 'c')
         c.portmaster(c.pm)
         put(c.pm / 'version', 'new\n')
