@@ -95,7 +95,7 @@ long pcm_in_write_ms(void) { return 0; }
 
 bool vid_init(void (*w)(void)) { (void)w; return true; }
 void vid_quit(void) {}
-void vid_sync(const char *path, double at) { (void)path; (void)at; }
+void vid_sync(const char *path, double at, unsigned play) { (void)path; (void)at; (void)play; }
 void vid_subs(int stream) { (void)stream; }
 bool vid_sub_take(vid_sub *out) { (void)out; return false; }
 void vid_close(void) {}

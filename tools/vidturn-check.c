@@ -58,7 +58,7 @@ static void one(SDL_Renderer *r, SDL_Surface *s, const char *film, int w, int h,
 	/* The film before it is on the screen until this one is open */
 	const uint32_t was = __atomic_load_n(&g_shm->file, __ATOMIC_ACQUIRE);
 
-	vid_sync(film, 0);
+	vid_sync(film, 0, 1);
 	vid_clock(0, false, 1);
 	while (!x && mono() - t < 60) {
 		mp4v_update(r);
@@ -106,7 +106,7 @@ static void one(SDL_Renderer *r, SDL_Surface *s, const char *film, int w, int h,
 		 * earlier keyframe and discard that frame before display. */
 		const uint32_t file = g_file, before = g_seen;
 		const double until = mono() + 5;
-		vid_sync(film, .5);
+		vid_sync(film, .5, 1);
 		vid_clock(.5, false, 1);
 		while (!vid_ready() && mono() < until) SDL_Delay(1);
 		mp4v_update(r);
@@ -117,6 +117,15 @@ static void one(SDL_Renderer *r, SDL_Surface *s, const char *film, int w, int h,
 		SDL_RenderFlush(r);
 		CHECK(x && g_seen != before && g_file == file && corners(s, fit, want, w, h) == 4 &&
 		      fabs((double)fit.w / fit.h - shape_) < 0.02, "%s: correct turn after a paused same-file seek", name);
+		CHECK(g_play == 1, "a seek keeps the PLAY number");
+		/* A different PLAY at the very same place needs a publication
+		 * of its own, without replacing the same file's decoder. */
+		const uint32_t held = g_seen;
+		const double by = mono() + 5;
+		vid_sync(film, .5, 2);
+		while (!vid_ready() && mono() < by) SDL_Delay(1);
+		mp4v_update(r);
+		CHECK(g_play == 2 && g_seen != held && g_file == file, "%s: new PLAY at the same place", name);
 	}
 	vid_close();
 	free(want);

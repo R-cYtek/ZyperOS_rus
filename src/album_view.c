@@ -610,6 +610,7 @@ static void view_draw(viewer *v)
 	float st_ = part(v->slide_at, now, DS_MS_MOVE);
 	const album_tex *x;
 	SDL_FRect at;
+	unsigned shown = v->shown;
 	SDL_Texture *vt = NULL;
 	SDL_Rect vs;
 	/* A recording's card and band go a moment after the last press while it
@@ -620,8 +621,7 @@ static void view_draw(viewer *v)
 	want(v);
 	words(v);
 	if (v->video) {
-		mp4v_update(r);
-		vt = mp4v_album_texture(&vs, v->begun || v->ended, &v->shown);
+		vt = mp4v_album_texture(r, &vs, v->begun || v->ended, mp4c_aside_play(), &shown);
 	} else if (v->posed > 0) {
 		if (!mp4v_texture(NULL)) mp4v_test_picture(r, 256, 224);
 		vt = mp4v_texture(&vs);
@@ -645,7 +645,7 @@ static void view_draw(viewer *v)
 		const SDL_FRect dst = { (float)fit.x, (float)fit.y, (float)fit.w, (float)fit.h };
 
 		SDL_SetTextureScaleMode(vt, SDL_ScaleModeLinear);
-		plat_copy_turned(r, vt, &vs, dst, 0);
+		if (plat_copy_turned(r, vt, &vs, dst, 0) == 0) v->shown = shown;
 	} else if (x) {
 		SDL_Rect src = { 0, 0, x->w, x->h };
 		SDL_FRect dst = at;

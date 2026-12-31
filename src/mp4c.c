@@ -1098,6 +1098,7 @@ static bool    g_aside, g_aside_had;
 static mp4hand g_aside_queue;
 
 bool mp4c_aside_on(void) { return g_aside; }
+unsigned mp4c_aside_play(void) { return g_aside && !g_pending ? g_play_id : 0; }
 bool mp4c_waiting(void) { return g_pending || g_asked; }
 
 void mp4c_aside(const char *path)

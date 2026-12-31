@@ -110,6 +110,7 @@ static void dbg_note(double off, bool shown)
 static struct {
 	pthread_mutex_t mu;
 	pthread_cond_t  cv;
+	unsigned        play;         /* the owner of the requested pictures */
 	unsigned        req;          /* bumped by every vid_sync and vid_close */
 	char            path[1024];
 	double          at;
@@ -158,7 +159,7 @@ typedef struct {
 	int              refused;     /* packets it refused before that */
 	/* Of a file that is far away (far.h): the requests it answers to, and a
 	 * read of it that a newer one ended */
-	unsigned         req, sub_req;
+	unsigned         req, sub_req, play;
 	bool             known, cut;
 } vdec;
 
@@ -545,7 +546,7 @@ static void publish(vdec *d, double pts)
 		g_shm->sar_den = (uint32_t)f->sample_aspect_ratio.den;
 	}
 	g_shm->turn = d->turn;
-	mpf_publish(g_shm, s);
+	mpf_publish_play(g_shm, s, d->play);
 }
 
 /* The sound's clock, now: where it last said, and on from there while it
@@ -618,6 +619,8 @@ static void *vthread(void *arg)
 			double at = V.at;
 			bool open = V.open;
 			const int sub = V.sub;
+			const unsigned play = V.play;
+			const bool new_play = d && d->play != play;
 
 			seen = V.req;
 			sub_seen = V.sub_req;
@@ -625,7 +628,7 @@ static void *vthread(void *arg)
 			V.resync = false;
 			asked_at = mono();
 			pthread_mutex_unlock(&V.mu);
-			if (d) { d->req = seen; d->sub_req = sub_seen; }
+			if (d) { d->req = seen; d->sub_req = sub_seen; d->play = play; }
 			if (d && (!open || strcmp(d->path, path))) {
 				if (dropped) fprintf(stderr, "mp4d: video: %ld shown, %ld dropped\n", shown, dropped);
 				vdec_close(d);
@@ -644,11 +647,11 @@ static void *vthread(void *arg)
 				g_shm->sar_num = g_shm->sar_den = 1;
 				g_shm->turn = d ? d->turn : 0;
 				__atomic_store_n(&g_shm->active, d ? 1u : 0u, __ATOMIC_RELEASE);
-				if (d) { vdec_subs(d, sub); vdec_seek(d, at); }
+				if (d) { d->play = play; vdec_subs(d, sub); vdec_seek(d, at); }
 				have = false;
 				preroll = true;
 				shown = dropped = 0;
-			} else if (fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub || d->cut || d->skip_before >= 0) {
+			} else if (new_play || fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub || d->cut || d->skip_before >= 0) {
 				if (d->sub_asked != sub) vdec_subs(d, sub);
 				vdec_seek(d, at);
 				have = false;
@@ -823,12 +826,13 @@ void vid_quit(void)
 	g_started = false;
 }
 
-void vid_sync(const char *path, double at)
+void vid_sync(const char *path, double at, unsigned play)
 {
 	if (!g_started) return;
 	pthread_mutex_lock(&V.mu);
 	snprintf(V.path, sizeof V.path, "%s", path);
 	V.at = at;
+	V.play = play;
 	V.open = true;
 	V.req++;
 	pthread_cond_signal(&V.cv);
