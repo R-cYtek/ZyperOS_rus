@@ -247,7 +247,7 @@ const zSrc = (() => {
 			get.disabled = !st.l.length || st.busy || !(art && (st.l[st.at].pics || []).length || on("ss-tv") || on("ss-td"));
 		};
 		const only = (m) => {
-			for (const [id, has, sub] of [["ss-ta", m.pics.length, m.pics.length ? tr("Pick one") : tr("None")], ["ss-tv", m.video != null, src !== "ss" ? tr("ScreenScraper only") : m.video == null ? tr("None") : m.video ? size(m.video) : "30 seconds"],
+			for (const [id, has, sub] of [["ss-ta", m.pics.length, m.pics.length ? tr("Pick one") : tr("None")], ["ss-tv", m.video != null, src !== "ss" ? tr("ScreenScraper only") : m.video == null ? tr("None") : m.video ? size(m.video) : tr("30 seconds")],
 				["ss-td", src === "ss", src !== "ss" ? tr("ScreenScraper only") : [m.details.year, m.details.genres, m.details.players && ((m.details.players === "1" ? tr("{players} player", { players: m.details.players }) : tr("{players} players", { players: m.details.players })))].filter(Boolean).join(" · ") || tr("Name only")]]) {
 				const b = q("#" + id, w.el);
 				if (b.disabled !== !has) { b.disabled = !has; b.checked = !!has; }

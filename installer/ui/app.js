@@ -83,7 +83,7 @@ const DEVICES = /* devices */[
 ]/* /devices */;
 const DEVICE = Object.fromEntries(DEVICES.map((d) => [d.id, d.name]));
 const PORTS = Object.fromEntries(DEVICES.map((d) => [d.id, d.ports]));
-const THE = Object.fromEntries(DEVICES.map((d) => [d.id, d.the]));
+const THE = Object.fromEntries(DEVICES.map((d) => [d.id, tr("the {device}", { device: d.name })]));
 const BOARDS = Object.fromEntries(DEVICES.map((d) => [d.id, d.boards]));
 // Each device whose screen panel is picked instead (panels.rs: the G350's, the
 // RG35XX SP's): its units come with one of a few panels the card can't tell
@@ -388,8 +388,9 @@ function ssPrefer() {
 
 // ---- words ---------------------------------------------------------------
 
+// (its keys are "{n} files", "{n} games" and so on, each said somewhere with its own trn too)
 function plural(n, one, many) {
-	return n.toLocaleString() + " " + (n === 1 ? one : many);
+	return trn(n, "{n} " + one, "{n} " + many, { n: n.toLocaleString() });
 }
 
 // Decimal, as a card's label is
@@ -432,7 +433,7 @@ const NOT_MOUNTED = tr("The card's ZYPEROS volume is not mounted.");
 // A handheld's Flash Drive (cards.rs's flash_drive): only the ZYPEROS part of
 // the card in it, never the card. Shown with this, never chosen (cards.rs's
 // FLASH_DRIVE, held to it by a test)
-const FLASH_DRIVE = "This is the handheld's Flash Drive, which shows only the card's ZYPEROS partition. To install or update, insert the card in a card reader.";
+const FLASH_DRIVE = tr("This is the handheld's Flash Drive, which shows only the card's ZYPEROS partition. To install or update, insert the card in a card reader.");
 const PM_FOLDER = "Roms/Ports/PortMaster-offline";
 // "1 game", "12 games"
 const gamesN = (n) => trn(n, "{n} game", "{n} games", { n: n.toLocaleString() });
@@ -490,7 +491,7 @@ function describe(c) {
 	const parts = [];
 	if (c.unread) return [tr("This card could not be read. Take it out, then insert it again."), true];
 	if (isStock(c) && !stockAgreed(c)) return [tr("The card your handheld came with. Only read, for its board"), true];
-	if (c.flash_drive && !c.handheld) return [tr(FLASH_DRIVE), true];
+	if (c.flash_drive && !c.handheld) return [FLASH_DRIVE, true];
 	if (c.flash_drive && c.handheld.off) return [c.handheld.off, true];
 	if (c.flash_drive)
 		return [tr("ZyperOS {version} for {DEVICE}", { version: c.handheld.version, DEVICE: DEVICE[c.handheld.device] }) + " · " + tr("its Flash Drive") + " · " + tr("{channel} channel", { channel: channel(c.handheld) }), false];
@@ -956,9 +957,9 @@ function wantBlocked(card) {
 	if (otherHandheld(card) && (state.want !== "fresh" || state.cardKept !== cardKeptKey())) return { text: tr("Choose the handheld, or another card.") };
 	if (state.want === "fresh") return card.flash_drive ? warn("To install ZyperOS, insert the card in a card reader.") : null;
 	if (state.want === "update") return warn(updatable(card) ? driveBlocked(card) : updateBlocked(card));
-	if (!gamesAble(card)) return warn(card.flash_drive ? tr(FLASH_DRIVE) : tr("This card has not been started in the handheld yet. Start the handheld with the card in it once, then add games."));
+	if (!gamesAble(card)) return warn(card.flash_drive ? FLASH_DRIVE : tr("This card has not been started in the handheld yet. Start the handheld with the card in it once, then add games."));
 	const why = gamesBlocked(card);
-	return why && why.startsWith("Opening") ? { text: why, wait: true } : warn(why);
+	return why && why === tr("Opening the card…") ? { text: why, wait: true } : warn(why);
 }
 
 // The player's PICO-8: a zip checked and good
@@ -1743,7 +1744,7 @@ function problem(step, card) {
 		if (!card && !state.cards.some(choosable) && state.cards.some((c) => c.flash_drive))
 			return { text: tr("Insert the card in a card reader.") };
 		if (!card) return { text: state.step === "card" ? "" : tr("Choose the card.") };
-		if (card.flash_drive && !card.handheld) return { text: tr(FLASH_DRIVE), warn: true };
+		if (card.flash_drive && !card.handheld) return { text: FLASH_DRIVE, warn: true };
 		if (card.fixed) return { text: tr("This is a hard drive, not a card. Choose another."), warn: true };
 		if (card.locked) return { text: tr("This card is locked: slide the switch on its side up."), warn: true };
 		if (card.blocked) return { text: tr("macOS is blocking the SD card."), warn: true };
@@ -1975,7 +1976,7 @@ function pickSaid(card, step = state.step, bare = false) {
 		if (window.zMigPick) return window.zMigFoot();
 		const n = picked().length, an = avPicks().length;
 		// (and, when none of it can be compressed, that the Compress page is skipped for it)
-		return n || an ? tr("{n} selected", { n: trAnd([n && (trn(n, "{n} game", "{n} games", { n: n.toLocaleString() })), an && (trn(an, "{an} audio or video file", "{an} audio and video files", { an: an.toLocaleString() }))].filter(Boolean)) }) + (applies("compress", card) ? "" : " · " + tr("nothing to compress")) + " · " + (state.action === "games" || state.install && state.install.how === "done" ? tr("copied after Review") : tr("copied once ZyperOS is installed")) : "";
+		return n || an ? trn(trAnd([n && (trn(n, "{n} game", "{n} games", { n: n.toLocaleString() })), an && (trn(an, "{an} audio or video file", "{an} audio and video files", { an: an.toLocaleString() }))].filter(Boolean)), "{n} selected", "{n} selected", { n: trAnd([n && (trn(n, "{n} game", "{n} games", { n: n.toLocaleString() })), an && (trn(an, "{an} audio or video file", "{an} audio and video files", { an: an.toLocaleString() }))].filter(Boolean)) }) + (applies("compress", card) ? "" : " · " + tr("nothing to compress")) + " · " + (state.action === "games" || state.install && state.install.how === "done" ? tr("copied after Review") : tr("copied once ZyperOS is installed")) : "";
 	}
 	// What goes to the card, and its room
 	case "compress": {
@@ -2532,7 +2533,7 @@ function renderTrack(card) {
 // Three facts under each handheld's name on the Handheld step, the installer's
 // own (the site's list had them until zyperos.com's home page was redone)
 const HERO_FACTS = {
-	"pixel2": [{"value": "2 seconds", "label": tr("From power on to play")}, {"value": "45", "label": tr("Game systems")}, {"value": "2", "label": tr("Players on one handheld")}],
+	"pixel2": [{"value": tr("2 seconds"), "label": tr("From power on to play")}, {"value": "45", "label": tr("Game systems")}, {"value": "2", "label": tr("Players on one handheld")}],
 	"brick": [{"value": "45", "label": tr("Game systems")}, {"value": "Wi-Fi", "label": tr("Built in")}, {"value": tr("Card only"), "label": tr("Internal storage is not modified")}],
 	"smartpro": [{"value": "45", "label": tr("Game systems")}, {"value": "16:9", "label": tr("Wide screen")}, {"value": "2", "label": tr("Analog sticks")}],
 	"smartpros": [{"value": "45", "label": tr("Game systems")}, {"value": "16:9", "label": tr("Wide screen")}, {"value": "2", "label": tr("Analog sticks")}],
@@ -3591,7 +3592,7 @@ function foldSummaries() {
 		else if (card && !card.good) wrong++;
 		else if (!card && !b.optional) missing++;
 	}
-	const parts = [missing && tr("{missing} missing", { missing }), wrong && tr("{wrong} wrong size", { wrong }), copy && tr("{copy} to copy", { copy })].filter(Boolean);
+	const parts = [missing && trn(missing, "{missing} missing", "{missing} missing", { missing }), wrong && tr("{wrong} wrong size", { wrong }), copy && tr("{copy} to copy", { copy })].filter(Boolean);
 	out.bios = [parts.join(" · ") || tr("All set"), missing + wrong > 0];
 	return out;
 }
@@ -4160,7 +4161,7 @@ function czMenu(b) {
 	const F = czNow(), av = czIsAv(), chips = czChips(), all = czAll(), pick = new Set(F.want), menu = document.createElement("div");
 	menu.className = "mv-menu mk-fmenu mk-fmenu-out";
 	const el = (tag, cls, text) => { const x = document.createElement(tag); x.className = cls; if (text !== undefined) x.textContent = text; return x; };
-	const clear = el("button", "mk-fall", tr("Clear")), go = el("button", "mk-fgo", tr("Apply Filters"));
+	const clear = el("button", "mk-fall", tr("Clear||filters")), go = el("button", "mk-fgo", tr("Apply Filters"));
 	clear.type = go.type = "button";
 	clear.disabled = !pick.size;
 	menu.append(el("div", "mk-fhead", tr("Show only")));
@@ -4440,7 +4441,7 @@ function renderCompress() {
 		tick.checked = on.length === s.rows.length;
 		tick.indeterminate = on.length > 0 && on.length < s.rows.length;
 		const say = (sel, t) => { const c = bar.querySelector(sel); if (c.textContent !== t) c.textContent = t; };
-		say(".gt-count", !g.compress || on.length === s.rows.length ? (trn(s.rows.length, "{rows} game", "{rows} games", { rows: s.rows.length.toLocaleString() })) : tr("{on} of {rows} compressed", { on: on.length, rows: s.rows.length }));
+		say(".gt-count", !g.compress || on.length === s.rows.length ? (trn(s.rows.length, "{rows} game", "{rows} games", { rows: s.rows.length.toLocaleString() })) : trn(on.length, "{on} of {rows} compressed", "{on} of {rows} compressed", { on: on.length, rows: s.rows.length }));
 		say(".cmp-now", size(now));
 		say(".cmp-after", after === now ? (g.compress ? "same" : "") : "~ " + size(after));
 		say(".cmp-pct", pct > 0 ? "↓ " + pct + "%" : pct < 0 ? "↑ " + -pct + "%" : "");
@@ -4857,7 +4858,7 @@ function renderSummary(card) {
 	const asked = !gamesFirst() ? thereCount(planFor(card)) : 0;
 	const picks = new Set(biosPicks().map((b) => b.path));
 	const bios = biosAllFound().filter((f) => picks.has(f.path));
-	if (bios.length) row("bios", tr("BIOS files"), bios.length > 2 ? (trn(bios.length, "{bios} file", "{bios} files", { bios: bios.length.toLocaleString() })) : bios.map((f) => lastPart(f.path)).join(", "),
+	if (bios.length) row("bios", tr("BIOS files||label"), bios.length > 2 ? (trn(bios.length, "{bios} file", "{bios} files", { bios: bios.length.toLocaleString() })) : bios.map((f) => lastPart(f.path)).join(", "),
 		[...new Set(bios.map((f) => lastPart(dirOf(f.path))))].join(", "), size(bios.reduce((n, f) => n + f.bytes, 0)), "tab:bios");
 	for (const k of AV_KINDS) {
 		const on = avPicks().filter((p) => p.kind === k);
@@ -4924,7 +4925,7 @@ function renderSummary(card) {
 		h("div", { class: "cant-head" }, h("b", { text: sys }), h("span", { text: (trn(files.length, "{files} file", "{files} files", { files: files.length.toLocaleString() })) }),
 			h("button", { type: "button", class: "cant-why", "data-sys": sys, "aria-expanded": String(open.has(sys)), text: open.has(sys) ? tr("Hide") : tr("Why?") })),
 		h("div", { class: "cant-files", hidden: !open.has(sys) }, files.map((f) => h("div", { class: "cant-file", "data-fold": sys + "\n" + (f.path || f.name) },
-			h("span", { class: "cant-n", text: f.name, title: f.path }), h("span", { class: "cant-w", text: sentence(f.why.charAt(0).toUpperCase() + f.why.slice(1)) }),
+			h("span", { class: "cant-n", text: f.name, title: f.path }), h("span", { class: "cant-w", text: sentence(cap1(trSaid(f.why))) }),
 			h("span", { class: "cant-fix", text: tr("Fix on your computer") })))))),
 		...more.map((x) => h("div", { class: "cant-row", "data-fold": x.name }, h("div", { class: "cant-head" }, h("b", { text: x.name }), h("span", { text: x.unit === "game" ? (trn(x.n, "{n} game", "{n} games", { n: x.n.toLocaleString() })) : (trn(x.n, "{n} file", "{n} files", { n: x.n.toLocaleString() })), title: x.dirs.join(", ") }),
 			h("span", { class: "cant-no", text: tr("ZyperOS does not have this system") })))));
@@ -5124,10 +5125,10 @@ function avCzGroups() {
 // bitrate there; the one chosen keeps its format, as a closed menu shows
 // only it
 function avOptions(os, cur) {
-	const opt = ([v, t]) => `<option value="${v}"${cur === v ? " selected" : ""}>${cur === v ? t : t.replace(/^(To )?(MP3|Ogg) · /, "")}</option>`;
+	const opt = ([v, t]) => `<option value="${v}"${cur === v ? " selected" : ""}>${cur === v ? t : t.replace(/^[^·]*(MP3|Ogg)[^·]* · /, "")}</option>`;
 	const out = [], by = {};
 	for (const o of os) {
-		const f = /^(?:To )?(MP3|Ogg) · /.exec(o[1]);
+		const f = /^[^·]*(MP3|Ogg)[^·]* · /.exec(o[1]);
 		if (!f) { out.push(opt(o)); continue; }
 		if (!by[f[1]]) { by[f[1]] = []; out.push(f[1]); }
 		by[f[1]].push(opt(o));
@@ -5362,7 +5363,7 @@ function avSaid(k, source) {
 function avMade(k, of = () => true) {
 	let n = 0;
 	for (const it of avItems(k)) if (of(it)) for (const t of it.tracks) if (avOn(k, it, t) && avConverts(t)) n++;
-	return n ? " · " + tr("{n} converted to MP3", { n: n.toLocaleString() }) : "";
+	return n ? " · " + trn(n, "{n} converted to MP3", "{n} converted to MP3", { n: n.toLocaleString() }) : "";
 }
 function avLeft(k) {
 	const w = avWont(k);
@@ -5451,7 +5452,7 @@ function renderAvList() {
 			if (!items.length) continue;
 			const shut = a.shut.has(k);
 			const c = items.filter((x) => a.cdel.has(k + "\n" + x.name)).length;
-			rows.push({ part: k, shut, n: items.length, on: c, said: plural(items.length, items.length === 1 && !items[0].dir ? "file" : "folder", "folders") });
+			rows.push({ part: k, shut, n: items.length, on: c, said: plural(items.length, items.length === 1 && !items[0].dir ? "file" : "folder", items.length === 1 && !items[0].dir ? "files" : "folders") });
 			if (!shut) for (const x of items) rows.push({ cardItem: x, k });
 		}
 	} else {
@@ -5501,12 +5502,12 @@ function renderAvList() {
 		all.checked = n > 0 && a.cdel.size === n;
 		all.indeterminate = a.cdel.size > 0 && a.cdel.size < n;
 		all.disabled = !n;
-		$("gt-count").textContent = trn(n, "{n} folder on the card", "{n} folders on the card", { n: n.toLocaleString() }) + " · " + tr("{cdel} selected", { cdel: a.cdel.size.toLocaleString() });
+		$("gt-count").textContent = trn(n, "{n} folder on the card", "{n} folders on the card", { n: n.toLocaleString() }) + " · " + trn(a.cdel.size, "{cdel} selected", "{cdel} selected", { cdel: a.cdel.size.toLocaleString() });
 	} else {
 		all.checked = can > 0 && sel === can;
 		all.indeterminate = sel > 0 && sel < can;
 		all.disabled = !can;
-		$("gt-count").textContent = trn(files, "{files} file", "{files} files", { files: files.toLocaleString() }) + " · " + tr("{sel} selected", { sel: sel.toLocaleString() });
+		$("gt-count").textContent = trn(files, "{files} file", "{files} files", { files: files.toLocaleString() }) + " · " + trn(sel, "{sel} selected", "{sel} selected", { sel: sel.toLocaleString() });
 	}
 	$("av-h-made").hidden = onCard;
 }
@@ -5758,7 +5759,7 @@ function typeOf(x) {
 	if (x.tag === "NES" && x.needs && x.needs.NES === "NES-fds")
 		return { kind: "FDS", ext: ext ? "." + ext : "",
 			title: (ext === "fds" ? tr("A Famicom Disk System game: it needs the Disk System BIOS (disksys.rom)") : tr("A Famicom Disk System game in a .{ext}: it needs the Disk System BIOS (disksys.rom)", { ext })) };
-	return { kind: x.discs > 1 ? kind + " · " + x.discs + " discs" : kind, ext: ext ? "." + ext : "" };
+	return { kind: x.discs > 1 ? kind + " · " + tr("{discs} discs", { discs: x.discs }) : kind, ext: ext ? "." + ext : "" };
 }
 
 // What compressing makes of it: what it is made into, at its quality (its
@@ -6077,7 +6078,7 @@ function gameRow(x, dups) {
 	name.append(cell("gt-title", x.name));
 	dupMark(name, x, dups);
 	name.append(infoButton(x));
-	name.title = "" + x.path + (x.why ? "\n" + tr("Found {why}", { why: x.why }) : "");
+	name.title = "" + x.path + (x.why ? "\n" + tr("Found {why}", { why: trSaid(x.why) }) : "");
 	const t = typeOf(x);
 	const type = cell("gt-type");
 	type.append(typeIcon(x), cell("gt-ext", t.ext));
@@ -6535,7 +6536,7 @@ function hlKeys() {
 function renderHl() {
 	const n = hlKeys().length;
 	$("hl-bar").hidden = n < 2 || $("gt-tools").hidden;
-	$("hl-n").textContent = tr("{n} highlighted", { n });
+	$("hl-n").textContent = trn(n, "{n} highlighted", "{n} highlighted", { n });
 }
 for (const [id, on] of [["hl-sel", true], ["hl-desel", false]]) $(id).addEventListener("click", () => {
 	if (state.games.view === "card") cardTick(hlKeys(), on); else tickAll(hlKeys(), on);
@@ -6588,7 +6589,7 @@ for (const card of [false, true]) {
 		const many = (card ? g.cardSel : g.sel).size > 1;
 		const keys = [...(card ? g.cardSel : g.sel)];
 		const on = card ? keys.every((y) => g.cardOn.has(y)) : keys.every((y) => g.on.has(y));
-		const word = (on ? (many ? tr("Deselect {keys} highlighted", { keys: keys.length }) : tr("Deselect")) : (many ? tr("Select {keys} highlighted", { keys: keys.length }) : tr("Select")));
+		const word = (on ? (many ? trn(keys.length, "Deselect {keys} highlighted", "Deselect {keys} highlighted", { keys: keys.length }) : tr("Deselect")) : (many ? trn(keys.length, "Select {keys} highlighted", "Select {keys} highlighted", { keys: keys.length }) : tr("Select")));
 		const items = [[word, () => { if (card) cardTick(keys, !on); else tickAll(keys, !on); render(); }],
 			[tr("Select all {SHELF_NAME}", { SHELF_NAME: SHELF_NAME[x.tag] || x.tag }), selAll(x.tag), "(" + of(x.tag).length + ")"]];
 		// what acts on one game only, for one highlighted
@@ -6598,6 +6599,7 @@ for (const card of [false, true]) {
 			if (card) items.push([tr("Rename…"), () => { openSheetFor(true, id); sheetPane(tr("Rename"), x, sheetRenameAsk(x)); }]);
 		}
 		rowMenu(e, items);
+		$("row-menu").firstElementChild.dataset.k = "select";
 	});
 }
 $("row-menu").addEventListener("keydown", (e) => {
@@ -6668,7 +6670,7 @@ const ART_TIP = { has: tr("Has box art"), missing: tr("No box art"), download: t
 	got: tr("Downloaded") + " · " + tr("copied at {SAVE}", { SAVE }), regot: tr("Downloaded") + " · " + tr("replaces the old box art at {SAVE}", { SAVE }), none: tr("None in the free box art library") };
 function artCell(x, card) {
 	const st = artState(x, card);
-	const c = cell((st === "none" ? "art missing" : tr("art {st}", { st })), ART_WORD[st]);
+	const c = cell((st === "none" ? "art missing" : "art " + st), ART_WORD[st]);
 	const d = state.games.art.dl.get(artKey(x, card));
 	c.title = ART_TIP[st] + (st === "has" ? ", " + size(card ? x.art : x.media.covers) : d && d.bytes ? ", " + size(d.bytes) : "") + ".";
 	return c;
@@ -7571,7 +7573,7 @@ function sheetBackup(x, info) {
 	}
 	const row = h("div", { class: "s-ask s-backup" },
 		kinds,
-		h("p", null, tr("To") + " ", where, " ", choose),
+		h("p", null, tr("To||place") + " ", where, " ", choose),
 		h("p", { class: "s-note", text: tr("In a folder named after the game, at their paths on the card.") }),
 		h("div", null, said, cancel, go));
 	count();
@@ -8380,7 +8382,7 @@ function sheetHand(x, info) {
 	const set = (change, value, done) => {
 		// made at Save to Card, as every change to the card; put back as the card has it, nothing waits
 		{
-			const key = tr("set") + "\n" + ckey(x) + "\n" + change, b = info.base || info, br = b.record, what = {
+			const key = "set\n" + ckey(x) + "\n" + change, b = info.base || info, br = b.record, what = {
 				favorite: value ? tr("Add “{name}” to Favorites", { name: x.name }) : tr("Take “{name}” off Favorites", { name: x.name }),
 				core: tr("Start “{name}” with {value}", { name: x.name, value: value || tr("its shelf's core") }),
 				rumble: tr("Rumble for “{name}”: {RUMBLE}", { name: x.name, RUMBLE: RUMBLE[value] || tr("same as {shelf}", { shelf }) }),
@@ -8783,7 +8785,7 @@ function renderSpace() {
 		// (Audio and Video's list: its folders selected)
 		const sel = state.av.kind === "audio" ? (state.av.card || []).filter((x) => state.av.cdel.has(x.kind + "\n" + x.name)) : cardPicked();
 		const frees = sel.reduce((t, x) => t + x.bytes + (x.art || 0) + (x.video || 0), 0);
-		text = sel.length ? tr("{size} free", { size: size(free) }) + " · " + tr("deleting {sel} frees {size}", { sel: sel.length.toLocaleString(), size: size(frees) }) : (cardFreed() ? tr("{size} free after deletions", { size: size(free) }) : tr("{size} free of {cardGB}", { size: size(free), cardGB: cardGB(total) }));
+		text = sel.length ? tr("{size} free", { size: size(free) }) + " · " + trn(sel.length, "deleting {sel} frees {size}", "deleting {sel} frees {size}", { sel: sel.length.toLocaleString(), size: size(frees) }) : (cardFreed() ? tr("{size} free after deletions", { size: size(free) }) : tr("{size} free of {cardGB}", { size: size(free), cardGB: cardGB(total) }));
 		tip = tr("Space on the card. Deleting the selected games frees their files, box art, videos and saves.");
 		ease(needI, pct(used), "0%");
 	} else {
@@ -9143,14 +9145,14 @@ function renderGames(card) {
 	status.hidden = !scan;
 	if (scan) {
 		const all = addable(), on = picked();
-		status.textContent = trn(all.length, "{all} game", "{all} games", { all: all.length.toLocaleString() }) + " · " + tr("{on} selected", { on: on.length.toLocaleString() }) + (scan.cut ? " · " + tr("The look stopped at 500,000 files: pick fewer folders.") : "");
+		status.textContent = trn(all.length, "{all} game", "{all} games", { all: all.length.toLocaleString() }) + " · " + trn(on.length, "{on} selected", "{on} selected", { on: on.length.toLocaleString() }) + (scan.cut ? " · " + tr("The look stopped at 500,000 files: pick fewer folders.") : "");
 	}
 	renderFolds();
 	renderWait();
 	renderTable();
 	// With the table, the count goes on its search line
 	const tools = !$("gt-tools").hidden;
-	$("gt-count").textContent = !tools ? "" : g.view === "card" ? (g.cardGames ? tr("{cardMatching} on the card", { cardMatching: cardMatching().length.toLocaleString() }) + " · " + tr("{cardMatching} selected", { cardMatching: cardMatching().filter((x) => g.cardOn.has(ckey(x))).length.toLocaleString() }) + (justN() ? " · " + tr("{justN} just added", { justN: justN() }) : "") : "") : status.textContent;
+	$("gt-count").textContent = !tools ? "" : g.view === "card" ? (g.cardGames ? tr("{cardMatching} on the card", { cardMatching: cardMatching().length.toLocaleString() }) + " · " + trn(cardMatching().filter((x) => g.cardOn.has(ckey(x))).length, "{cardMatching} selected", "{cardMatching} selected", { cardMatching: cardMatching().filter((x) => g.cardOn.has(ckey(x))).length.toLocaleString() }) + (justN() ? " · " + tr("{justN} just added", { justN: justN() }) : "") : "") : status.textContent;
 	renderAvList();
 	renderHl();
 	if (tools) status.hidden = true;
@@ -9173,7 +9175,7 @@ function renderGames(card) {
 	if (ul.dataset.key !== leftKey) {
 		ul.replaceChildren(...left.slice(0, 500).map((l) => {
 			const li = document.createElement("li");
-			li.textContent = l.name + " " + l.why;
+			li.textContent = l.name + " " + trSaid(l.why);
 			li.title = l.path;
 			return li;
 		}));
@@ -10937,7 +10939,7 @@ function laneStep(st) {
 		if (st.stage === "bios") {
 			L.copy.fM = 1;
 			$("copy-now").textContent = trn(st.total, "{total} BIOS file into Bios", "{total} BIOS files into Bios", { total: st.total.toLocaleString() });
-			laneBarText("copy-all", tr("BIOS files"), "", true);
+			laneBarText("copy-all", tr("BIOS files||label"), "", true);
 		} else if (st.stage === "media") {
 			const [k, n] = st.of || [0, 1];
 			const part = st.total ? st.index / st.total : 0;
@@ -11330,7 +11332,7 @@ function renderLaneRows(kind) {
 			saved.className = "q-saved";
 			saved.textContent = size(before) + " → " + size(after) + (pct > 0 ? " · " + tr("saves {pct}%", { pct }) : "");
 			subEl.replaceChildren(x.sub + " · ", saved);
-		} else subEl.textContent = st === "bad" ? x.why : x.sub;
+		} else subEl.textContent = st === "bad" ? trSaid(x.why) : x.sub;
 		const stEl = el.querySelector(".q-st");
 		if (kind === "make" && st === "run") {
 			stEl.replaceChildren(Math.round(x.share * 100) + "%");

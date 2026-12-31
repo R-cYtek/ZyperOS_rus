@@ -148,9 +148,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			unit(on.length, "game", "games") + " · " + size(on.reduce((m, x) => m + x.bytes, 0)), tr("Each system's folder in Roms"));
 		if (bios.length || miss.length) {
 			const which = miss.map(([b]) => SN(b.tag) + ": " + (b.names || []).join(", ")).join("<br>");
-			rows += row(px(miss.length ? "bios-missing" : "bios"), "BIOS files",
+			rows += row(px(miss.length ? "bios-missing" : "bios"), tr("BIOS files||label"),
 				(bios.length ? sys(bsys) : tr("None found")) + (miss.length ? `<br><span class="sx-miss">${tr("Missing for {names}: their games will not start.", { names: names(msys) })}</span> <button type="button" class="sx-link" data-which>${whichOpen ? tr("Hide") : tr("Which files?")}</button>${whichOpen ? "<br>" + which : ""}` : ""),
-				unit(bios.length, "file", "files") + (miss.length ? `<br><span class="sx-miss">${tr("{miss} missing", { miss: miss.length })}</span>` : ""),
+				unit(bios.length, "file", "files") + (miss.length ? `<br><span class="sx-miss">${trn(miss.length, "{miss} missing", "{miss} missing", { miss: miss.length })}</span>` : ""),
 				"Bios" + (miss.length ? `<br><button type="button" class="sx-btn sx-fix" data-sx-bios>${tr("Add BIOS files…")}</button>` : "")
 				// a look that left some missing: each one chosen by itself (the user, 2026-12-21)
 				+ (miss.length && g.biosLooked ? miss.map(([b]) => `<br><button type="button" class="sx-link" data-sx-pick="${b.key}" title="${tr("Chooses this file on your computer")}">${tr("Choose {names}…", { names: String((b.names || [])[0] || tr("{SN} BIOS", { SN: SN(b.tag) })).replace(/&/g, "&amp;").replace(/</g, "&lt;") })}</button>`).join("") : ""), miss.length ? "warn" : "");
@@ -175,7 +175,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			}
 		}
 		if (noneOf.length) rows += row(px("cant-copy"), tr("Not supported"), esc(names(noneOf.map((x) => x.name))), notSupportedN(noneOf), `<button type="button" class="sx-btn" data-none aria-expanded="${noneOpen}">${noneOpen ? tr("Hide") : tr("Show")}</button>`, "sx-none") + "<div class=\"pb-w sx-nl" + (noneOpen ? " on" : "") + "\"" + (noneOpen ? "" : " inert") + "><div>" + noneOf.map((x) => `<div class="sx-nr" title="${esc(x.dirs.join("\n"))}"><b>${esc(x.name)}</b><span>${unit(x.n, x.unit, x.unit + "s")}</span></div>`).join("") + "<p>" + notSupportedWhy(noneOf) + "</p></div></div>";
-		if (cant.length) rows += row(px("cant-copy"), tr("Cannot be copied"), whyOpen ? cant.map((x) => esc(x.name) + '<br><span class="sx-why">' + esc(sentence(x.why.charAt(0).toUpperCase() + x.why.slice(1))) + "</span>").join("<br>") : names(cant.map((x) => x.name), 2), unit(cant.length, "file", "files"), `<button type="button" class="sx-btn" data-why aria-expanded="${whyOpen}">${whyOpen ? tr("Hide") : tr("Why?")}</button>`, "bad");
+		if (cant.length) rows += row(px("cant-copy"), tr("Cannot be copied"), whyOpen ? cant.map((x) => esc(x.name) + '<br><span class="sx-why">' + esc(sentence(cap1(trSaid(x.why)))) + "</span>").join("<br>") : names(cant.map((x) => x.name), 2), unit(cant.length, "file", "files"), `<button type="button" class="sx-btn" data-why aria-expanded="${whyOpen}">${whyOpen ? tr("Hide") : tr("Why?")}</button>`, "bad");
 		// (drawn before: its table only. Compress files' row stays as it is, its slider maybe held)
 		const list = sx.querySelector(".sx-list");
 		if (list) { const n = d.createElement("div"); n.className = "sx-list"; n.innerHTML = rows; list.replaceWith(n); return; }
@@ -739,7 +739,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	};
 	w.__mkPXreal = PXreal;
 	const SYSTEMS = [tr("Game Boy"), tr("Game Boy Color"), tr("Game Boy Advance"), "NES", "SNES", tr("Sega Genesis"), tr("PlayStation")];
-	const pxCount = (st) => st.sum || st.items.length.toLocaleString() + " " + (st.items.length === 1 ? st.unit[0] : st.unit[1]);
+	const whereOf = (st) => st.where === "SD card" ? tr("SD card") : st.where;	// (its name in the code is English: compared)
+	const pxCount = (st) => st.sum || plural(st.items.length, ...st.unit);
 	// The marks on a problem's rows, drawn in pixels like everything of Zyper's (he is Dr. Zyper here: play.js)
 	const ZS = 1.5, zCheck = new w.Image(); zCheck.src = "zyper/scene-check.svg";
 	const px = (c, col, list) => { c.fillStyle = col; for (const [x, y, ww, hh] of list) c.fillRect(x, y, ww || 1, hh || 1); };
@@ -835,7 +836,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				// (nothing to fix, or both copies kept: neither is left for later)
 				const wait = steps.filter((st, k) => !res[k] && !st.none && !st.dup && !st.must).length, stop = steps.some((st, k) => st.must && !res[k]), hive = steps.some((st, k) => st.ways && res[k]) ? zApp.picked().filter((x) => x.make === "hive").length : 0;
 				body.innerHTML = `<p class="mk-px-what">${stop ? tr("Not fixed yet") : tr("Done")}</p><p class="mk-px-sum">${[stop && tr("1 must be fixed"), fixed && tr("{fixed} fixed", { fixed }), wait && tr("{wait} to fix later", { wait })].filter(Boolean).join(" · ")}</p>
-					<div class="mk-px-list">${steps.map((st, k) => `<div class="mk-px-f"><span class="mk-px-fn"><b>${st.ways && res[k] ? tr("Everything fits on the ZyperOS SD card") : esc(st.what)}</b>${st.ways && res[k] ? "" : `<small>${[st.must ? "" : st.where, pxCount(st)].filter(Boolean).join(" · ")}</small>`}</span><span class="mk-px-out${res[k] && res[k].fixed ? " ok" : res[k] && res[k].failed ? " bad" : ""}">${res[k] ? esc(res[k].text) : st.must ? tr("Must be fixed") : st.dup ? tr("Both kept") : st.none ? tr("Skipped") : tr("Fix later")}</span><span class="mk-px-mark ${res[k] && res[k].failed ? "bad" : res[k] && res[k].fixed ? "ok" : "skip"}" aria-hidden="true">${res[k] && res[k].failed ? "✕" : res[k] && res[k].fixed ? "✓" : "–"}</span></div>`).join("")}</div>
+					<div class="mk-px-list">${steps.map((st, k) => `<div class="mk-px-f"><span class="mk-px-fn"><b>${st.ways && res[k] ? tr("Everything fits on the ZyperOS SD card") : esc(st.what)}</b>${st.ways && res[k] ? "" : `<small>${[st.must ? "" : whereOf(st), pxCount(st)].filter(Boolean).join(" · ")}</small>`}</span><span class="mk-px-out${res[k] && res[k].fixed ? " ok" : res[k] && res[k].failed ? " bad" : ""}">${res[k] ? esc(res[k].text) : st.must ? tr("Must be fixed") : st.dup ? tr("Both kept") : st.none ? tr("Skipped") : tr("Fix later")}</span><span class="mk-px-mark ${res[k] && res[k].failed ? "bad" : res[k] && res[k].fixed ? "ok" : "skip"}" aria-hidden="true">${res[k] && res[k].failed ? "✕" : res[k] && res[k].fixed ? "✓" : "–"}</span></div>`).join("")}</div>
 					${hive ? `<div class="mk-px-hive">${w.zProblemTri}<span>${trn(hive, "1 game will be a .hive file. It plays only in the Beehive cores, which are only in some versions of ZyperOS. Keep your originals.", "{hive} games will be .hive files. They play only in the Beehive cores, which are only in some versions of ZyperOS. Keep your originals.", { hive: hive.toLocaleString() })}</span></div>` : ""}
 					${steps.some((st, k) => st.where === "SD card" && res[k]) ? `<p class="mk-px-note">${tr("Nothing on the SD card is changed until after Review.")}</p>` : ""}
 					<div class="mk-px-foot"><button type="button" class="mk-px-back">${tr("‹ Back")}</button><span></span><button type="button" class="go mk-px-done">${stop ? tr("Close") : tr("Done")}</button></div>`;
@@ -854,7 +855,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			else if (st.all) fix = `<button type="button" class="go mk-px-do" data-t="${esc(st.done)}">${esc(st.one)}</button>`;
 			else fix = st.fixes.map(([l, t, act], k) => `<button type="button" class="${k ? "mk-px-alt" : "go"} mk-px-do" data-t="${esc(t)}"${act ? ` data-act="${act}"` : ""}>${esc(l)}</button>`).join("");
 			card.classList.toggle("must", !!st.must);
-			body.innerHTML = `${st.must ? `<div class="mk-px-stop">${w.zProblemTri}<span><b>${st.where}</b>${st.stop}</span></div>` : `<span class="mk-px-where">${st.where}${st.later ? " · " + tr("Can be fixed later") : st.none ? " · " + tr("Can be skipped") : ""}</span>`}
+			body.innerHTML = `${st.must ? `<div class="mk-px-stop">${w.zProblemTri}<span><b>${st.where}</b>${st.stop}</span></div>` : `<span class="mk-px-where">${whereOf(st)}${st.later ? " · " + tr("Can be fixed later") : st.none ? " · " + tr("Can be skipped") : ""}</span>`}
 				<p class="mk-px-what">${esc(st.what)}</p>
 				<p class="mk-px-sum">${single ? tr("{unit} {one} of {items}", { unit: st.unit[0][0].toUpperCase() + st.unit[0].slice(1), one: one + 1, items: st.items.length }) : pxCount(st)}</p>
 				${st.note ? `<p class="mk-px-note">${esc(st.note)}</p>` : ""}
@@ -1547,7 +1548,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const have = C.map((c) => [c, count(c)]).filter(([, n]) => n);
 		const menu = d.createElement("div"); menu.className = "mv-menu mk-fmenu";
 		const hideIn = d.getElementById("gt-hide-there"), hideTx = (d.getElementById("gt-hide-label")?.textContent || (" " + tr("Hide games already on the card"))).trim();
-		menu.innerHTML = "<label class=\"mk-fopt mk-fhide\"><input type=\"checkbox\" data-hide " + (hideIn?.checked ? "checked" : "") + "><i>✓</i><span></span><b></b></label><div class=\"mk-fhead\">" + tr("Show only") + "</div>" + (have.length ? have.map(([c, n]) => `<label class="mk-fopt mk-chip-${c[0]}"><input type="checkbox" data-chip="${c[0]}" ${chip[view].has(c[0]) ? "checked" : ""}><i>${c[1]}</i><span>${c[2]}</span><b>${n}</b></label>`).join("") : `<div class="mk-fnone">${(view.endsWith("-av") ? tr("Nothing to filter: every file plays.") : tr("Nothing to filter: every game is fine."))}</div>`) + "<div class=\"mk-ffoot\"><button type=\"button\" class=\"mk-fall\">" + tr("Clear") + "</button><button type=\"button\" class=\"mk-fgo\">" + tr("Apply Filters") + "</button></div>";
+		menu.innerHTML = "<label class=\"mk-fopt mk-fhide\"><input type=\"checkbox\" data-hide " + (hideIn?.checked ? "checked" : "") + "><i>✓</i><span></span><b></b></label><div class=\"mk-fhead\">" + tr("Show only") + "</div>" + (have.length ? have.map(([c, n]) => `<label class="mk-fopt mk-chip-${c[0]}"><input type="checkbox" data-chip="${c[0]}" ${chip[view].has(c[0]) ? "checked" : ""}><i>${c[1]}</i><span>${c[2]}</span><b>${n}</b></label>`).join("") : `<div class="mk-fnone">${(view.endsWith("-av") ? tr("Nothing to filter: every file plays.") : tr("Nothing to filter: every game is fine."))}</div>`) + "<div class=\"mk-ffoot\"><button type=\"button\" class=\"mk-fall\">" + tr("Clear||filters") + "</button><button type=\"button\" class=\"mk-fgo\">" + tr("Apply Filters") + "</button></div>";
 		menu.querySelector(".mk-fhide span").textContent = hideTx;
 		menu.addEventListener("click", (e) => e.stopPropagation());
 		// choices take effect with Apply, which also closes the box; clicking elsewhere closes it unchanged
@@ -1726,7 +1727,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			for (const g of body.querySelectorAll(".gt-group")) {
 				const tag = g.dataset.group || g.dataset.cgroup, c = per.get(tag);
 				let m = g.querySelector(".mk-gst");
-				const text = c ? [c.p ? trn(c.p, "⚠ {p} problem", "⚠ {p} problems", { p: c.p }) : "", c.d ? tr("{d} duplicates?", { d: c.d }) : ""].filter(Boolean).join(" · ") : "";
+				const text = c ? [c.p ? trn(c.p, "⚠ {p} problem", "⚠ {p} problems", { p: c.p }) : "", c.d ? trn(c.d, "{d} duplicates?", "{d} duplicates?", { d: c.d }) : ""].filter(Boolean).join(" · ") : "";
 				if (!text) { if (m) m.remove(); continue; }
 				if (!m) { m = d.createElement("span"); m.className = "mk-gst"; m.title = tr("Games with issues. Sort by Status to show them first."); (g.querySelector(".mk-bios") || g.querySelector(".gt-title")).after(m); }
 				if (m.textContent !== text) m.textContent = text;
@@ -1846,7 +1847,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				const files = [...g.sh.querySelectorAll("details.s-sec")].find((x) => x.querySelector("summary").textContent.startsWith(tr("Files")));
 				const sec = d.createElement("details"); sec.className = "s-sec mk-pl"; sec.open = true; sec.dataset.for = g.key; sec.dataset.v = JSON.stringify(pl);
 				const bad = pl.lines.filter((l) => pl.missing.includes(l)).length;
-				sec.innerHTML = `<summary>${tr("Playlist ({lines})", { lines: pl.lines.length })}<span class="s-sa">${bad ? `<span class="mk-pl-bad">${tr("⚠ {bad} missing", { bad })}</span>` : `<span class="mk-pl-ok">${tr("✓ every disc found")}</span>`}</span></summary>
+				sec.innerHTML = `<summary>${tr("Playlist ({lines})", { lines: pl.lines.length })}<span class="s-sa">${bad ? `<span class="mk-pl-bad">${trn(bad, "⚠ {bad} missing", "⚠ {bad} missing", { bad })}</span>` : `<span class="mk-pl-ok">${tr("✓ every disc found")}</span>`}</span></summary>
 					<div class="mk-pl-top"><span class="s-mono">${esc(g.name)}.m3u</span><button type="button" class="link mk-pl-raw">${tr("View as text")}</button><button type="button" class="link mk-pl-edit">${tr("Edit…")}</button></div>
 					<ol class="mk-pl-list">${pl.lines.map((l) => `<li class="${pl.missing.includes(l) ? "bad" : ""}"><span class="s-mono">${esc(l)}</span><span class="mk-pl-st">${pl.missing.includes(l) ? tr("⚠ Missing") : "✓"}</span></li>`).join("")}</ol>
 					<pre class="mk-pl-text" hidden>${esc(pl.lines.join("\n"))}</pre>`;
@@ -2184,7 +2185,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const [artist, album] = what.k === "books" ? (what.name === "The Hobbit" ? ["J. R. R. Tolkien", "The Hobbit"] : ["Sergei Prokofiev", what.name]) : split(what.name);
 		const [year, genre] = ART[artist] || [1999, what.k === "books" ? "Audiobook" : "Pop"];
 		const n = t ? (numOf(t.name) || what.all.indexOf(t) + 1) : null;
-		return { title: t ? titleOf(t.name) : album, artist, album, year, genre, track: n ? n + " of " + what.all.length : null,
+		return { title: t ? titleOf(t.name) : album, artist, album, year, genre, track: n ? tr("{n} of {all}", { n, all: what.all.length }) : null,
 			narrator: what.k === "books" ? (album === "The Hobbit" ? "Andy Serkis" : "Sting") : null };
 	};
 	// album art: drawn from the album's name here; the real app reads the picture in the file's tags
@@ -2614,7 +2615,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="Click to edit all ${flat.length}"`}>${vals.length > 1 ? "<i class=\"mk-mixed\">" + tr("Mixed") + "</i>" : esc(vals[0] || "—")}${dot}</td></tr>`;
 		}).join("");
 		mp.stop();
-		sh.innerHTML = `<div class="s-head"><div><div class="s-eyebrow"><span class="s-vchip">${tr("{flat} files", { flat: flat.length })}</span>${view === "card" ? "<span class=\"s-vchip\">" + tr("On the card") + "</span>" : ""}</div><h2>${tr("{groups} highlighted", { groups: groups.length })}</h2>${kinds.length === 1 && k === "videos" && tmdbOn() ? "<div class=\"s-acts s-head-acts\"><div class=\"s-icons\"><button type=\"button\" class=\"s-ico s-ico-l\" data-lkall=\"1\">" + tr("Look up details…") + "</button></div></div>" : ""}</div>
+		sh.innerHTML = `<div class="s-head"><div><div class="s-eyebrow"><span class="s-vchip">${tr("{flat} files", { flat: flat.length })}</span>${view === "card" ? "<span class=\"s-vchip\">" + tr("On the card") + "</span>" : ""}</div><h2>${trn(groups.length, "{groups} highlighted", "{groups} highlighted", { groups: groups.length })}</h2>${kinds.length === 1 && k === "videos" && tmdbOn() ? "<div class=\"s-acts s-head-acts\"><div class=\"s-icons\"><button type=\"button\" class=\"s-ico s-ico-l\" data-lkall=\"1\">" + tr("Look up details…") + "</button></div></div>" : ""}</div>
 			<div class="s-navs"><button type="button" class="s-nav s-close" title="${tr("Close (Esc)")}">×</button></div></div>
 			<div class="s-scroll"><details class="s-sec" open><summary>${tr("What they share")}</summary><div><table class="s-facts mk-tags">${rows}</table>
 			<p class="s-note">${ro ? groups.map(tagRO).find(Boolean) : tr("Mixed means the files differ. Leave it to keep each file's value, or type to set all {flat}.", { flat: flat.length })}</p></div></details>
@@ -3070,7 +3071,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const key = view + n;
 		if (pill.dataset.key === key) return;
 		pill.dataset.key = key;
-		pill.innerHTML = "<b>" + tr("{n} highlighted", { n }) + "</b>" + (view === "add" ? `<button type="button" data-hp="sel">${tr("Select for copying")}</button><button type="button" data-hp="desel">${tr("Deselect")}</button>` : "") + "<button type=\"button\" data-hp=\"move\">" + tr("Move to ▾") + "</button>" + (view === "card" ? `<button type="button" data-hp="cmp">${tr("Compress")}</button><button type="button" data-hp="del" class="danger">${tr("Delete")}</button>` : "") + "<button type=\"button\" data-hp=\"clear\" aria-label=\"" + tr("Clear the highlights") + "\" title=\"" + tr("Clear the highlights") + "\">×</button>";
+		pill.innerHTML = "<b>" + trn(n, "{n} highlighted", "{n} highlighted", { n }) + "</b>" + (view === "add" ? `<button type="button" data-hp="sel">${tr("Select for copying")}</button><button type="button" data-hp="desel">${tr("Deselect")}</button>` : "") + "<button type=\"button\" data-hp=\"move\">" + tr("Move to ▾") + "</button>" + (view === "card" ? `<button type="button" data-hp="cmp">${tr("Compress")}</button><button type="button" data-hp="del" class="danger">${tr("Delete")}</button>` : "") + "<button type=\"button\" data-hp=\"clear\" aria-label=\"" + tr("Clear the highlights") + "\" title=\"" + tr("Clear the highlights") + "\">×</button>";
 		const body = $("av-body").getBoundingClientRect();
 		pill.style.left = (body.left + body.width / 2) + "px"; pill.style.top = (body.bottom - 54) + "px";
 	};
@@ -3109,7 +3110,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// with no boxes on the card, a system's "0 of 2" (how many ticked) is just how many
 	const cardCounts = () => {
 		if (zApp.state.games.view !== "card") return;
-		for (const c of d.querySelectorAll("#ct-body .gt-group .gt-count, #av-body .gt-group .gt-count")) { const t = c.textContent.replace(/^\s*[\d,]+ of ([\d,]+)/, (_, n) => n + (c.closest("#ct-body") ? (n === "1" ? " game" : " games") : "")); if (t !== c.textContent) c.textContent = t; }
+		for (const c of d.querySelectorAll("#ct-body .gt-group .gt-count, #av-body .gt-group .gt-count")) { const t = c.textContent.replace(new RegExp("^\\s*" + tr("{n} of {all}", { n: "[\\d.,\\s]+", all: "([\\d.,]+)" })), (_, n) => c.closest("#ct-body") ? trn(n === "1" ? 1 : 2, "{n} game", "{n} games", { n }) : n); if (t !== c.textContent) c.textContent = t; }
 	};
 	setInterval(onChange(cardCounts), 300);
 	for (const id of ["ct-body", "av-body"]) new w.MutationObserver(cardCounts).observe(d.getElementById(id), { childList: true, subtree: true, characterData: true });
@@ -3124,7 +3125,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (!gamesCardList() || !e.target.closest || !e.target.closest("#ct-body [data-cid]")) return;
 		setTimeout(() => {
 			const m = d.getElementById("row-menu"); if (!m || m.hidden) return;
-			for (const b of [...m.children]) if (b.tagName === "BUTTON" && /^(Select|Deselect)/.test(b.firstChild.textContent)) b.remove();
+			for (const b of [...m.children]) if (b.tagName === "BUTTON" && b.dataset.k === "select") b.remove();
 			while (m.firstElementChild && m.firstElementChild.classList.contains("sep")) m.firstElementChild.remove();
 			const n = zApp.state.games.cardSel.size;
 			const sep = d.createElement("div"); sep.className = "sep";
@@ -3171,7 +3172,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		items.push([tr("Edit tags…"), () => multiInfo(view), null, null, false, "⌘I"]);
 		if (view === "add") items.push(["sep"], [tr("Select to copy"), () => hlTick(true)], [tr("Deselect, do not copy"), () => hlTick(false)]);
 		else items.push(["sep"], [trn(n, "Compress {n} item", "Compress {n} items", { n }), () => cmpApply(hlSrcs("card").map(ckOf), true, tr("{n} items", { n }))], [tr("Do not compress"), () => cmpApply(hlSrcs("card").map(ckOf), false, tr("{n} items", { n }))], ["sep"], [trn(n, "Delete {n} item…", "Delete {n} items…", { n }), () => hlDelete(), null, null, true]);
-		cmShow(tr("{set} highlighted", { set: set.size }), items, e.clientX, e.clientY);
+		cmShow(trn(set.size, "{set} highlighted", "{set} highlighted", { set: set.size }), items, e.clientX, e.clientY);
 	}, true);
 	// Delete… on the card's list: the highlighted ones, when any are
 	d.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#ct-del") || !isAvList() || vkey() !== "card" || !hl.card.size) return; e.stopPropagation(); e.preventDefault(); if (hl.card.size === 1) { const x = hlSrcs("card")[0]; const row = [...$("av-body").children].find((r) => { const s2 = srcOf(r); return s2 && idOf(s2) === idOf(x); }); const what = row && whatOf(row); if (what) deleteOnCard(what); } else hlDelete(); }, true);
@@ -3943,7 +3944,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// Its slider, and Audio and Video's, run as Game Audio Quality's and Beehive's: smallest on the left, the original on
 	// the right (each level's index counts the other way, Original first, so the slider shows 4 - it)
 	const CZA_PIC = [["", tr("Original")], ["lossless", tr("Lossless")], ["sharp", tr("Sharp")], ["balanced", tr("Balanced")], ["smallest", tr("Smallest")]];
-	const CZA_VID = [["", tr("Original")], ["light", tr("Light")], ["balanced", tr("Balanced")], ["small", tr("Small")], ["smallest", tr("Smallest")]];
+	const CZA_VID = [["", tr("Original")], ["light", tr("Light||quality")], ["balanced", tr("Balanced")], ["small", tr("Small")], ["smallest", tr("Smallest")]];
 	const CZA_DESC = [tr("Copied as they are."), tr("Smaller, with no change to the picture."), tr("Smaller. Looks the same on the handheld's screen."), tr("Much smaller. Small changes up close."), tr("Smallest. Some blur up close.")];
 	const CZA_PART = [1, .85, .55, .4, .25];
 	// (the games' box art and videos by a sample of them: app.js, mediaShares)
@@ -4684,7 +4685,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const none = !games && !al && !vw;
 		mp.classList.toggle("mk-empty", none); mp.querySelector(".media-cols").hidden = none;
 		const n = artAll(), l = mp.querySelector("#mk-dlsay") || (() => { const e = d.createElement("p"); e.id = "mk-dlsay"; mp.querySelector(".mk-mfoot").prepend(e); return e; })();
-		const t = none ? tr("Add files to see the artwork they have") : !n ? (art.miss.size ? tr("Nothing more to download") : tr("Nothing is missing")) : (g.dlArt ? tr("{n} missing, downloaded while copying", { n: n.toLocaleString("en-US") }) : tr("{n} missing", { n: n.toLocaleString("en-US") }));
+		const t = none ? tr("Add files to see the artwork they have") : !n ? (art.miss.size ? tr("Nothing more to download") : tr("Nothing is missing")) : (g.dlArt ? trn(n, "{n} missing, downloaded while copying", "{n} missing, downloaded while copying", { n: n.toLocaleString("en-US") }) : trn(n, "{n} missing", "{n} missing", { n: n.toLocaleString("en-US") }));
 		if (l.textContent !== t) l.textContent = t;
 	};
 	const mediaTab = () => {
@@ -4730,7 +4731,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			mp.dataset.rd = "1";
 			const cols = mp.querySelector(".media-cols");
 			cols.querySelector(".media-what").textContent = tr("On your computer");
-			const dh = d.createElement("span"); dh.className = "mk-dlc"; dh.textContent = tr("Download missing");
+			const dh = d.createElement("span"); dh.className = "mk-dlc"; dh.textContent = tr("Download missing||column");
 			const oh = d.createElement("span"); oh.className = "mk-onc"; oh.textContent = tr("On the card");
 			const ch = d.createElement("span"); ch.className = "mk-cpc"; ch.textContent = tr("Copy");
 			cols.querySelector(".media-what").before(ch); cols.querySelector(".mk-miss").after(dh); dh.after(oh);
@@ -4835,7 +4836,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (!here) return;
 		r.querySelector(".sw").setAttribute("aria-checked", String(!!g.dlArt));
 		r.querySelector(".sw").dataset.tip = tr("{kinds}. Can be slow with large libraries", { kinds: cap1(artKinds()) });
-		const n = artAll(), t = g.scanning || g.mediaLooking ? "" : n ? tr("{n} missing", { n: n.toLocaleString("en-US") }) : tr("Nothing is missing"), e = r.querySelector("#mk-dln");
+		const n = artAll(), t = g.scanning || g.mediaLooking ? "" : n ? trn(n, "{n} missing", "{n} missing", { n: n.toLocaleString("en-US") }) : tr("Nothing is missing"), e = r.querySelector("#mk-dln");
 		if (e.textContent !== t) e.textContent = t;
 	};
 	setInterval(onChange(dlRow), 300);

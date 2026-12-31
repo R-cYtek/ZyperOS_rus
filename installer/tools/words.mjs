@@ -83,15 +83,15 @@ export function pageWords(files = readdirSync(new URL("ui/", ROOT)).filter((f) =
 	};
 	for (const f of files) walk(read("ui/" + f), f);
 	const html = read("ui/index.html"), un = (s) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&nbsp;/g, "\u00a0").replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(n));
-	for (const m of html.matchAll(/<([\w-]+) data-tr((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>/g)) {
-		for (const a of m[2].matchAll(/\s(title|aria-label|placeholder|alt|data-l)="([^"]+)"/g)) where(un(a[2]), "index.html");
+	for (const m of html.matchAll(/<([\w-]+) data-tr(?:="([^"]*)")?((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>/g)) {
+		for (const a of m[3].matchAll(/\s(title|aria-label|placeholder|alt|data-l)="([^"]+)"/g)) where(un(a[2]), "index.html");
 		if (/^(input|img)$/.test(m[1])) continue;
 		// its own text: what is not inside another element
 		let i = m.index + m[0].length, d = 0;
 		while (i < html.length) {
 			if (html.startsWith("<!--", i)) { i = html.indexOf("-->", i) + 3; continue; }
 			if (html[i] === "<") { const g = /^<(\/?)([\w-]+)[^>]*?(\/?)>/.exec(html.slice(i, i + 3000)); if (g[1] && !d) break; if (g[1]) d--; else if (!g[3] && !/^(img|br|input|meta|link|path|circle|rect|hr)$/.test(g[2])) d++; i += g[0].length; continue; }
-			let j = html.indexOf("<", i); const s = un(html.slice(i, j)).replace(/[ \t\r\n]+/g, " ").trim(); if (s && !d) where(s, "index.html"); i = j;
+			let j = html.indexOf("<", i); const s = un(html.slice(i, j)).replace(/[ \t\r\n]+/g, " ").trim(); if (s && !d) where(s + (m[2] ? "||" + m[2] : ""), "index.html"); i = j;
 		}
 	}
 	return { words, plural };
@@ -122,7 +122,9 @@ export function saidWords(files = readdirSync(new URL("src-tauri/src/", ROOT)).f
 			// a sentence: a capital, a space and three words; or the start of one that goes on
 			const key = v.replace(/\{\{/g, "\u0001").replace(/\}\}/g, "\u0002").replace(/\{(\w*)(:[^}]*)?\}/g, (m, n) => "{" + n + "}");
 			let n = 0; const key2 = key.replace(/\{\}/g, () => "{" + ++n + "}").replace(/\u0001/g, "{").replace(/\u0002/g, "}");
-			if (!/^(\{\w+\}|["“‘]|[A-Z])/.test(key2) || !/[a-z]{2,} [a-z{“"]|[A-Z][a-z]+ [a-z{“]/.test(key2) || /^[\w./-]+$/.test(key2) || /[<>=;|]|\\|\n|errAuthorization|^AuthorizationCopy|^(Resource busy|Operation not permitted)$/.test(key2) || key2.replace(/\{\w+\}/g, "").replace(/[^A-Za-z]/g, "").length < 6) return;
+			// (a reason it gives, and what a BIOS is for, begin small)
+			const small = /^(games|bios|art|artwork|closed|convert|device|esmedia|main|migsource)\.rs$/.test(f) && /^[a-z]+ .*[a-z{]/.test(key2) && (/[a-z]+ [a-z]+ [a-z{]/.test(key2) || /^(must|may)$/.test(stack.at(-1)));
+			if (!small && !/^(\{\w+\}|["“‘]|[A-Z])/.test(key2) || !/[a-z]{2,} [a-z{“"]|[A-Z][a-z]+ [a-z{“]/.test(key2) || /^[\w./-]+$/.test(key2) || /[<>=;|]|\\|\n|errAuthorization|^AuthorizationCopy|^(Resource busy|Operation not permitted)$/.test(key2) || key2.replace(/\{\w+\}/g, "").replace(/[^A-Za-z]/g, "").length < 6) return;
 			if (!said.has(key2)) said.set(key2, f);
 		});
 	}

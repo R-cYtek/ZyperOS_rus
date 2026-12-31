@@ -127,9 +127,9 @@
 	window.zProblemSub = (l) => {
 		// (each game with two copies is a problem of its own: its words once, with how many)
 		if (l.length > 1) return [...new Set(l.map((s) => s.what))].map((x) => { const n = l.filter((s) => s.what === x).length; return n > 1 ? x + " (" + n.toLocaleString() + ")" : x; }).join(" · ");
-		const s = l[0], n = s.items.length, on = s.where === "SD card" && !/on your SD card/.test(s.what);
+		const s = l[0], n = s.items.length, on = s.where === "SD card" && ![tr("Games on your SD card are missing files"), tr("A game on your SD card is missing files")].includes(s.what);
 		if (!n && s.sum) return s.sum;
-		return (on ? tr("On your SD card: {name}", { name: n === 1 ? s.items[0].name.replace(/\.(cue|gdi|ccd|mds|m3u)$/i, "") : s.sum || n.toLocaleString() + " " + s.unit[1] }) : n === 1 ? s.items[0].name.replace(/\.(cue|gdi|ccd|mds|m3u)$/i, "") : s.sum || n.toLocaleString() + " " + s.unit[1]);
+		return (on ? tr("On your SD card: {name}", { name: n === 1 ? s.items[0].name.replace(/\.(cue|gdi|ccd|mds|m3u)$/i, "") : s.sum || plural(n, ...s.unit) }) : n === 1 ? s.items[0].name.replace(/\.(cue|gdi|ccd|mds|m3u)$/i, "") : s.sum || plural(n, ...s.unit));
 	};
 
 	// ---- the box: say(state, what, more, problems), "stop", "soft", "ok" or "wait"; written in place

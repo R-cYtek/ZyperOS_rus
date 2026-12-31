@@ -51,7 +51,7 @@
 			// (which reader it's in only where there's another card to tell it from)
 			const said = [hh && hh + (c.version ? " · " + c.version : ""), [(os || c.flash_drive) && c.name !== hh && c.name, Z.printedSize(c.size_bytes)].filter(Boolean).join(" · "), many && c.reader !== c.name && c.reader].filter(Boolean);
 			name.after(...said.map((x) => h("span", { class: "card-id", text: x })));
-			if (os && !c.device && what.textContent.startsWith("No ZyperOS")) what.textContent = contents(c).join(" · ");
+			if (os && !c.device && what.textContent.startsWith(tr("No ZyperOS"))) what.textContent = contents(c).join(" · ");
 			if (!what.textContent) what.remove();
 			b.querySelector(".value").remove();
 		}
@@ -130,7 +130,7 @@
 		}
 		const left = $("review-left"), warn = left && !left.hidden ? left.textContent.trim() : "", on = state.eraseFor === eraseKey(c), key = JSON.stringify([c, fresh, warn, on, state.verifyData, state.dark, darkOffered(c), saveName(), upToDate(c)]);
 		er.t.textContent = trackName("review"); if (er.key === key) return; er.key = key;
-		const has = contents(c), and = (l) => l.length > 1 ? tr("{l} and {l2}", { l: l.slice(0, -1).join(", "), l2: l[l.length - 1] }) : l[0], f = document.activeElement && document.activeElement.id;
+		const has = contents(c), and = trAnd, f = document.activeElement && document.activeElement.id;
 		const os = c.device ? "ZyperOS" : Z.osOf(c), name = (os ? tr("the {os} card ({printedSize})", { os, printedSize: Z.printedSize(c.size_bytes) }) : (c.name || tr("the SD card")) + " (" + Z.printedSize(c.size_bytes) + ")");
 		// (an empty card has the few files a computer puts on any)
 		const used = c.free_bytes != null && c.size_bytes - c.free_bytes > 1e8 ? c.size_bytes - c.free_bytes : 0;
@@ -181,7 +181,7 @@
 			if (has) { const t = String(++n); if (x.n.textContent !== t) x.n.textContent = t; }
 			x.li.classList.toggle("wf-off", !has); x.li.inert = !has; x.li.classList.toggle("on", isOn); x.li.classList.toggle("done", done); x.li.classList.toggle("can", can);
 			x.head.disabled = !can; x.head.setAttribute("aria-expanded", String(isOn)); x.body.inert = !isOn; if (isOn) x.head.setAttribute("aria-current", "step"); else x.head.removeAttribute("aria-current");
-			const t = isOn && x.k === "device" ? $("step-sub").hidden || state.device && $("step-sub").textContent.startsWith("Last time") ? "" : $("step-sub").textContent : done ? said(x.k) : "", key = t + isOn + (done ? state.device + state.cardId : "");
+			const t = isOn && x.k === "device" ? $("step-sub").hidden || state.device && trHas($("step-sub").textContent, "Last time: {DEVICE}") ? "" : $("step-sub").textContent : done ? said(x.k) : "", key = t + isOn + (done ? state.device + state.cardId : "");
 			if (x.key !== key) { x.key = key; const m = done && !isOn ? mini(x.k) : null; x.a.classList.toggle("su-hint", isOn); x.a.replaceChildren(...(t ? [m, h("span", { text: t })].filter(Boolean) : [])); }
 		}
 		const erHas = !start && !M.picked && !own && state.action === "fresh" || last; er.li.classList.toggle("wf-off", !erHas); er.li.inert = !erHas; er.li.classList.toggle("on", last); er.body.inert = !last;

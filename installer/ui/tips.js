@@ -24,11 +24,11 @@
 		["#basic-art", () => tr("{artKinds}, downloaded for what has none. Where there are several matches, the first is used", { artKinds: cap1(artKinds()) })],
 		// Add Files, Advanced: the lists
 		['input[data-tk="group"], input[data-av-ptick]', tr("Selects or clears everything in this group")],
-		['input[data-av-itick], input[data-av-tick], .gt input[type=checkbox][aria-label^="Add "]', tr("Selected ones are copied to the card")],
+		['input[data-av-itick], input[data-av-tick], .gt input[data-tick]', tr("Selected ones are copied to the card")],
 		['[data-tk="discs"]', tr("Shows each disc of this game")],
 		["#games-none-title", tr("Games for systems ZyperOS does not have")],
 		["#games-left-title", tr("Files found that cannot be copied, and why")],
-		['input[aria-label^="Copy "]', tr("Selected ones are copied to the card's Bios folder")],
+		['input[data-bios-tick]', tr("Selected ones are copied to the card's Bios folder")],
 		['button', (e) => e.textContent.trim() === tr("Find…") ? tr("Looks for this BIOS file on this computer") : ""],
 		['input[aria-label^="Download "]', (e) => tr("Downloads the missing {name}", { name: name(e).toLowerCase() })],
 		["#mk-art-sw, #mk-pst-sw", tr("Copies these to the card")],

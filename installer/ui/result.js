@@ -17,8 +17,8 @@ function endOf(say, f, job, sent, mig) {
 	const systems = by.size > 2 || s.alreadyThere ? by.size > 1 ? (trn(by.size, "{by} system", "{by} systems", { by: by.size.toLocaleString() })) : SHELF_NAME[[...by.keys()][0]] || "" : [...by].map(([t, n]) => SHELF_NAME[t] + (by.size > 1 ? " " + n : "")).join(" · ");
 	const tiles = [], put = (n, what, small = "", cls = "") => tiles.push([typeof n === "number" ? n0(n) : n, what, small, cls]);
 	const osOn = job.installed || f.ok && ["fresh", "update", "drive"].includes(job.action), updated = job.updated || job.action === "update";
-	if (osOn) put(ver(job.release) || (updated ? tr("Updated") : tr("Installed")), "ZyperOS", job.action === "drive" ? tr("Copied to the card") : (updated ? tr("Updated") : tr("Installed")) + (updated || job.verify !== false ? " · Verified" : ""));
-	if (s.copied) put(s.copied, s.copied === 1 ? "game" : "games", systems);
+	if (osOn) put(ver(job.release) || (updated ? tr("Updated") : tr("Installed")), "ZyperOS", job.action === "drive" ? tr("Copied to the card") : (updated ? tr("Updated") : tr("Installed")) + (updated || job.verify !== false ? " · " + tr("Verified") : ""));
+	if (s.copied) put(s.copied, trn(s.copied, "game", "games"), systems);
 	if (s.audio) put(s.audio, trn(s.audio, "audio or video file", "audio and video files"), (s.audioFailed || []).length || s.audioThere ? "" : size(audio.reduce((n, a) => n + a.after, 0)));
 	if (mig && mig.saves) put(mig.saves, mig.saves === 1 ? "save" : "saves", mig.backups ? trn(mig.backups, "{backups} older save kept as .bak", "{backups} older saves kept as .bak", { backups: mig.backups.toLocaleString() }) : "");
 	// (the player's own and the ones migrated, together; what else a migration takes is behind Details)
@@ -29,11 +29,11 @@ function endOf(say, f, job, sent, mig) {
 	const art = (s.covers || 0) + (md.covers || 0);
 	if (art) put(art, trn(art, "box art picture", "box art pictures"), md.bytesBefore > md.bytesAfter ? tr("{size} smaller", { size: size(md.bytesBefore - md.bytesAfter) }) : "");
 	if (md.videos) put(md.videos, trn(md.videos, "game video", "game videos"));
-	if (f.ok && (job.pico8 || job.gamesPico8)) put("PICO-8", "copied", "");
-	if (f.ok && (job.portmaster || job.gamesPm)) put("PortMaster", "copied", "");
+	if (f.ok && (job.pico8 || job.gamesPico8)) put("PICO-8", tr("copied"), "");
+	if (f.ok && (job.portmaster || job.gamesPm)) put("PortMaster", tr("copied"), "");
 	if (s.alreadyThere || s.audioThere) put((s.alreadyThere || 0) + (s.audioThere || 0), tr("already on the card"), tr("Not copied again"));
 	if (updated && f.ok) put(tr("Kept"), tr("games, music and saves"), tr("Nothing was changed"));
-	if (f.ok && job.written && tiles.length < 6) put(size(job.written), job.action === "drive" ? "copied" : "written", "");
+	if (f.ok && job.written && tiles.length < 6) put(size(job.written), job.action === "drive" ? tr("copied") : tr("written"), "");
 	const known = tiles.length;
 	if (time && f.ok && known < 2) put(time, tr("start to finish"));	// (one that stopped has it under its title)
 	const end = { ok: !!f.ok, calm: !!f.cancelled, title: say.title, device: job.device, hh, flash, loud: false, time, points: 0, tiles: tiles.slice(0, bad.length ? 4 : 6), rows: [], again: false, details: say.lines, notes: say.notes, more: false, problem: null,
@@ -56,7 +56,7 @@ function endOf(say, f, job, sent, mig) {
 		const n = s.copied || 0;
 		end.sub = [bad.length ? (trn(bad.length, "{bad} file was not copied", "{bad} files were not copied", { bad: bad.length.toLocaleString() })) : mig && mig.copied ? tr("Copied from {zFrom} to your {hh} card", { zFrom: window.zFrom(), hh }) : n && !job.installed ? trn(n, "{n} game copied to your {hh} card", "{n} games copied to your {hh} card", { n: n.toLocaleString(), hh }) : tr("Your {hh} card is ready", { hh }), time].filter(Boolean).join(" · ");
 		// (not all of it went on: not titled as though it did)
-		if (bad.length && /^Files /.test(end.title)) end.title = tr("Some Files Were Not Copied");
+		if (bad.length && [tr("Files Added"), tr("Files Migrated")].includes(end.title)) end.title = tr("Some Files Were Not Copied");
 		end.rows = bad; end.again = at.length > 0 && !!say.scan;
 		if (mig && mig.copied) end.notes = [...(end.notes || []), tr("{zFrom} was not changed. Keep it until you have checked the games and saves on the handheld.", { zFrom: window.zFrom().replace(/^t/, "T") })];
 		end.more = !flash && !job.later;

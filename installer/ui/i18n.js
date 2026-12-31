@@ -1,12 +1,16 @@
 // The installer's words in ZyperOS's languages. Loaded first: every other script says its words with these.
 // A text's key is its English, as on the Board (portal/src/i18n.js): tr("Choose a card"). {name} is a value put in. A key with no translation
-// shows in English, so in English a text is its key and nothing is looked up.
+// shows in English, so in English a text is its key and nothing is looked up. Two uses of one English word that another language has two
+// words for say which after ||, never shown: tr("Light") a theme, tr("Light||quality") a video's.
 "use strict";
-const I18N = { lang: "en", words: null, rules: null, said: [] };
-const trFill = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s);
+const I18N = { lang: "en", words: null, rules: null, said: [], joins: [] };
+const trFill = (s, v) => (v ? trJoin(s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m))) : s);
+// (two words a language writes as one, where a value met the text: Spanish's "de" and "el R36S" are "del R36S")
+const trJoin = (s) => I18N.joins.reduce((t, [re, to]) => t.replace(re, to), s);
 function tr(key, v) {
-	const t = I18N.words && I18N.words[key];
-	return trFill(typeof t === "string" && t ? t : key, v);
+	let t = I18N.words && I18N.words[key];
+	if (t && typeof t === "object") t = t.other;	// (also a count's text: trn)
+	return trFill(typeof t === "string" && t ? t : key.replace(/\|\|.*$/, ""), v);
 }
 // A count: English's text for one and for any other number. Its key is the second; a language has a text for each of its own forms
 // ({ "one": ..., "few": ..., "other": ... }, Intl.PluralRules' names)
@@ -15,13 +19,35 @@ function trn(n, one, many, v) {
 	if (!t) return trFill(n === 1 ? one : many, v);
 	return trFill(typeof t === "string" ? t : t[I18N.rules.select(Number(n) || 0)] || t.other || many, v);
 }
-// index.html's own words: the text and the spoken names of each element marked data-tr
+// The languages there are (ui/lang/), as the handheld has them; the page's is the one chosen in Settings, or this computer's.
+// Its file, no other, is read here, before every other script: lang/es.js calls trLoad. English reads none
+const TR_NAMES = { en: "English", es: "Español" }, TR_LANGS = Object.keys(TR_NAMES);
+const trPick = (wanted) => {
+	for (const w of wanted) {
+		const l = String(w || "").toLowerCase(), all = TR_LANGS.map((x) => x.toLowerCase());
+		// (zh-CN is zh-Hans's; pt-PT is nearer to pt-BR than to English)
+		const at = all.indexOf(l) >= 0 ? all.indexOf(l) : all.findIndex((x) => x.split("-")[0] === l.split("-")[0]);
+		if (at >= 0) return TR_LANGS[at];
+	}
+	return "en";
+};
+// `words`: the pages' texts; `said`: what the app's own side says (trSaid)
+function trLoad(lang, words, said, joins = []) {
+	Object.assign(I18N, { lang, words: { ...said, ...words }, rules: new Intl.PluralRules(lang), said: Object.keys(said), joins });
+}
+{
+	let kept = null;
+	try { kept = localStorage.getItem("zyperos-installer.lang"); } catch { /* (no storage: this computer's) */ }
+	const lang = trPick(TR_LANGS.includes(kept) ? [kept] : typeof navigator === "object" ? navigator.languages || [navigator.language] : []);
+	if (lang !== "en") { document.documentElement.lang = lang; document.write('<script src="lang/' + lang + '.js"></scr' + "ipt>"); }
+}
+// index.html's own words: the text and the spoken names of each element marked data-tr (data-tr="column": its text's key is "Saves||column")
 function trPage(root = document) {
 	if (!I18N.words) return;
 	// (the style sheets' few)
 	for (const [k, t] of [["disc", tr("Disc") + " "], ["file", tr("File")], ["fix", tr("Show how to fix it…")], ["no-hive", tr("For .hive games. None selected.")], ["options", tr("Click for options")]]) document.documentElement.style.setProperty("--say-" + k, JSON.stringify(t));
 	for (const e of root.querySelectorAll("[data-tr]")) {
-		for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) n.data = n.data.replace(/\S[\s\S]*\S|\S/, (t) => tr(t.replace(/\s+/g, " ")));
+		for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim()) n.data = n.data.replace(/\S[\s\S]*\S|\S/, (t) => tr(t.replace(/\s+/g, " ") + (e.dataset.tr ? "||" + e.dataset.tr : "")));
 		for (const a of ["title", "aria-label", "placeholder", "alt", "data-l"]) if (e.getAttribute(a)) e.setAttribute(a, tr(e.getAttribute(a)));
 	}
 }
@@ -30,7 +56,14 @@ function trKids(key, kids) {
 	return tr(key).split(/(\{\w+\})/).filter(Boolean).map((p) => (/^\{\w+\}$/.test(p) && p.slice(1, -1) in kids ? kids[p.slice(1, -1)] : p));
 }
 // "PICO-8 and PortMaster", "a, b and c"
-const trAnd = (l) => (l.length < 2 ? l.join("") : tr("{list} and {last}", { list: l.slice(0, -1).join(", "), last: l[l.length - 1] }));
+function trAnd(l) {
+	if (l.length < 2) return l.join("");
+	const last = String(l[l.length - 1]), s = tr("{list} and {last}", { list: l.slice(0, -1).join(", "), last });
+	// (Spanish's "y" is "e" before the sound i: "videos e imágenes", but "y hielo")
+	return I18N.lang === "es" && /^h?[ií](?![aeo])/i.test(last) ? s.slice(0, -last.length - 2) + "e " + last : s;
+}
+// Whether a text on the page is, or holds, what the key says in this language, its values aside: for code that looks for a control by its words
+const trHas = (text, key) => { const part = tr(key).split(/\{\w+\}/).sort((a, b) => b.length - a.length)[0].trim(); return !!part && String(text).includes(part); };
 // What the app's own side (src-tauri) says: written in English there, and read back here by its key, as the Board does with the words it stores.
 // I18N.said lists those keys; each is a pattern, the one with the most fixed words tried first. Anything else stays as it came
 let trPatterns = null;
@@ -44,7 +77,7 @@ function trSaid(text) {
 	}).sort((a, b) => b.fixed - a.fixed);
 	for (const p of trPatterns) {
 		const m = text.match(p.re);
-		if (m) return tr(p.key, Object.fromEntries(p.names.map((n, i) => [n, trSaid(m[i + 1])])));
+		if (m) return tr(p.key, Object.fromEntries(p.names.map((n, i) => [n, n === "the" ? tr("the {device}", { device: m[i + 1].replace(/^the /, "") }) : trSaid(m[i + 1])])));
 	}
 	return text;
 }

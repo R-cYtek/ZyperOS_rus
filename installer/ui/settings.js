@@ -33,6 +33,18 @@
 	// ---- light or dark: the window's own theme, which its page is drawn in (appset.rs)
 	const theme = (t) => { kept.theme = t; return invoke("settings_theme", { theme: t }).catch(fail); };
 
+	// ---- the installer's language (i18n.js), read as the page opens: at once where nothing is chosen yet, else the next time
+	const langSel = () => {
+		let now = "auto";
+		try { now = localStorage.getItem("zyperos-installer.lang") || "auto"; } catch { /* (no storage: Automatic) */ }
+		return h("select", { class: "st-sel", id: "st-lang", "aria-label": tr("Installer language"), onchange: (e) => {
+			const v = e.target.value;
+			try { if (v === "auto") localStorage.removeItem("zyperos-installer.lang"); else localStorage.setItem("zyperos-installer.lang", v); } catch (x) { fail(x); return; }
+			if (state.screen === "main" && !state.device && !state.games.paths.length) location.reload();
+			else window.zToast(tr("The language changes the next time the installer opens."));
+		} }, ...[["auto", tr("Automatic")], ...TR_LANGS.map((l) => [l, TR_NAMES[l]])].map(([k, n]) => h("option", { value: k, text: n, selected: now === k })));
+	};
+
 	const region = (r) => invoke("art_region", { region: r }).catch((e) => logPage("settings: " + e));
 	// (the games added are looked at again, their systems by the new choice)
 	const color = (c) => { if (prefs.color === c) return; setPref("color", c); invoke("color_games", { sort: c === "sort" }).then(() => { if (state.games.paths.length && state.screen === "main") scanGames(); }, (e) => logPage("settings: " + e)); };
@@ -42,6 +54,7 @@
 	const General = () => {
 		const sfx = $("tg-sfx"), am = $("auto-music"), on = (b, a) => b.getAttribute(a) === "true";
 		return [h("h4", { text: tr("Appearance") }), row(tr("Theme"), tr("Automatic matches this computer's theme"), seg(tr("Theme"), [["auto", tr("Automatic")], ["light", tr("Light")], ["dark", tr("Dark")]], kept.theme, theme)),
+			row(tr("Installer language"), tr("Automatic matches this computer's language"), langSel()),
 			h("h4", { text: tr("Sound") }), row(tr("Sound"), tr("Plays music and sound effects"), tog(on($("tg-sfx"), "aria-pressed"), tr("Sound"), () => $("tg-sfx").click())), row(tr("Auto-play music"), tr("While copying, plays the music of games compressed to .hive"), tog(on(am, "aria-checked"), tr("Auto-play music"), () => am.click())),
 			h("h4", { text: tr("Notifications") }), row(tr("Completion notification"), tr("Shows a notification when copying or installing is complete"), tog(prefs.notify === "on", tr("Completion notification"), (y) => { setPref("notify", y ? "on" : "off"); if (y) invoke("notify_allow"); })),
 			foot((again) => [btn(tr("Reset Settings"), again)], tr("Reset all settings? Accounts and caches are not changed."), tr("Reset"), () => {
@@ -58,7 +71,7 @@
 	};
 
 	// (each in its own language, as the handheld's list has them)
-	const LANGS = [["auto", tr("Automatic")], ["en", tr("English")], ["zh", "简体中文"], ["es", tr("Español")], ["pt", tr("Português (Brasil)")], ["fr", tr("Français")], ["de", tr("Deutsch")], ["ja", "日本語"], ["it", tr("Italiano")], ["vi", tr("Tiếng Việt")], ["ko", "한국어"]];
+	const LANGS = [["auto", tr("Automatic")], ["en", "English"], ["zh", "简体中文"], ["es", "Español"], ["pt", "Português (Brasil)"], ["fr", "Français"], ["de", "Deutsch"], ["ja", "日本語"], ["it", "Italiano"], ["vi", "Tiếng Việt"], ["ko", "한국어"]];
 	const Files = () => {
 		const lang = h("select", { class: "st-sel", "aria-label": tr("Language"), onchange: () => setPref("language", lang.value) }, ...LANGS.map(([k, n]) => h("option", { value: k, text: n, selected: prefs.language === k })));
 		return [h("h4", { text: tr("Add Files") }), row(tr("Default view"), tr("Sets the view Add Files opens in"), seg(tr("Default view"), [["easy", tr("Easy")], ["advanced", tr("Advanced")]], prefs.view, view)),
@@ -173,7 +186,7 @@
 			h("h4", { text: tr("Credits") }), tmdbOn() && h("div", { class: "st-row st-tm" }, h("span", { class: "mk-tmdb", text: "TMDB" }), h("div", null, h("small", { text: tr("This product uses the TMDB API but is not endorsed or certified by TMDB.") }))),
 			h("dl", { class: "st-cred" }, ...[[tr("Game artwork and details"), (ssAcct.ready ? tr("ScreenScraper and the free box art library") : tr("The free box art library"))], [tr("Album art and book covers"), tr("MusicBrainz, Cover Art Archive and Open Library")], [tr("Compression"), tr("Beehive and FFmpeg")]].map(([a, b]) => h("div", null, h("dt", { text: a }), h("dd", { text: b }))))];
 	};
-	const PAGES = { General, Files, Accounts, Cache, About };
+	const PAGES = { General, Files, Accounts, Cache, About }, NAMES = { General: tr("General"), Files: tr("Files"), Accounts: tr("Accounts"), Cache: tr("Cache"), About: tr("About") };
 
 	const fill = () => {
 		if (!win) return;
@@ -186,7 +199,7 @@
 		await load();
 		if (win) return;
 		askKey = false;
-		const tabs = h("div", { class: "st-tabs", role: "tablist" }, ...Object.keys(PAGES).map((n) => h("button", { type: "button", role: "tab", "data-tab": n, text: tr(n), onclick: () => { if (tab === n) return; tab = n; fill(); q(".st-page", win.el).scrollTop = 0; fadeIn(q(".st-page", win.el)); } })));
+		const tabs = h("div", { class: "st-tabs", role: "tablist" }, ...Object.keys(PAGES).map((n) => h("button", { type: "button", role: "tab", "data-tab": n, text: NAMES[n], onclick: () => { if (tab === n) return; tab = n; fill(); q(".st-page", win.el).scrollTop = 0; fadeIn(q(".st-page", win.el)); } })));
 		tabs.addEventListener("keydown", (e) => {
 			const B = [...tabs.children], i = B.indexOf(d.activeElement), n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? B.length - 1 : 0;
 			if (n) { e.preventDefault(); const b = B[(i + n) % B.length]; b.click(); b.focus(); }
