@@ -142,6 +142,10 @@ static void writes(void)
 	put("b.3.png.tmp", "ha", 1000);
 	ck(pic_write(in("b.3.png"), "again", 5) && !there("b.3.png.tmp"), "over what a cut left of an earlier one");
 	put("b.4.bmp", "old", 1000);
+	put("b.5.png", "new", 1000);
+	ck(pic_drop_old(in("b.5.png")) && there("b.5.png"), "with none of before, there is nothing to take away");
+	mkdir(in("b.6.bmp"), 0755);
+	ck(!pic_drop_old(in("b.6.png")) && there("b.6.bmp"), "one that cannot be taken away is said to stay");
 	ck(pic_drop_old(in("b.4.bmp")) && there("b.4.bmp"), "only a .png takes a .bmp's place");
 	ck(!pic_end("x.jpg", ".bmp", at, sizeof at) && !pic_end("x.png", ".bmp", at, 5) && pic_end("x.png", ".bmp", at, 6),
 	   "a name that is no .png's, or too long, has none of before");
