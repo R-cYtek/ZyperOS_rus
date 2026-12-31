@@ -104,8 +104,6 @@ global:
 	zy_send_can;
 	zy_send_result_text;
 	zy_size_text;
-	zy_sheet_draw;
-	zy_sheet_row_box;
 	zy_sliding;
 	zy_sound;
 	zy_statusbar;
@@ -123,6 +121,13 @@ global:
 	zy_type;
 	zy_units;
 	zy_window;
+};
+ZYPER_2 {
+global:
+	zy_sheet_draw;
+	zy_sheet_row_box;
+/* Keep the catch-all last. Applied to the first node it would hide
+ * the two nondefault ZYPER_1 imports kept for rc.2. */
 local:
 	*;
-};
+} ZYPER_1;

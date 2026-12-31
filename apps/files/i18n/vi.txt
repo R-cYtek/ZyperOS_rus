@@ -18,6 +18,7 @@ say.card.in = Đã cắm thẻ thứ hai.
 # The keys at the foot
 key.back = Quay lại
 key.cards = Thẻ
+key.apps = Ứng dụng
 key.clear = Bỏ chọn
 key.select = Chọn
 key.options = Tùy chọn

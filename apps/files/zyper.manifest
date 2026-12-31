@@ -5,9 +5,9 @@ by ZyperOS
 kind tools
 what File manager
 line Copy, move, rename and delete what is on your cards.
-version 1.0.0
-build 1
-api 1
+version 1.0.1
+build 2
+api 2
 runtime native
 exec bin/aarch64/files
 license MIT

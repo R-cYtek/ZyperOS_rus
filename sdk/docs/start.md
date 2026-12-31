@@ -29,7 +29,7 @@ zyper version
 ```
 
 ```out
-zyper 0.1.0, API level 1, the SDK at /home/you/ZyperOS/sdk
+zyper 0.1.0, API level 2, the SDK at /home/you/ZyperOS/sdk
 ```
 
 > The `export` line lasts until you close the terminal. Put it in your shell's start file to keep it.

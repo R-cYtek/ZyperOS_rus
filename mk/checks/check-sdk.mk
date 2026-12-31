@@ -20,8 +20,9 @@ CHECKS += check-sdk
 #| (`sdk/src/third_party/`), byte for byte as published, with its license beside it and named in
 #| `THIRD-PARTY-LICENSES.md`, built into one file with its PNG, JPEG and BMP readers alone; `libzyper`, `hello-buttons` and the examples beside it build on this computer with `-Werror`, and
 #| `zyper.h` and `tokens.h` are read alone as C99 and as C++; `sdk/src/zyper.map` lists the names of
-#| `sdk/abi/zyper-1.txt` and the built library exports exactly those (on Linux each under `ZYPER_1`,
-#| its soname `libzyper.so.1`); the library itself with no window (`tools/sdk-check.c`): a level it
+#| `sdk/abi/zyper-1.txt` and `sdk/abi/zyper-2.txt`. Linux keeps `libzyper.so.1`, the original exports
+#| and the earlier sheet imports. New sheet calls link under `ZYPER_2`. `SDK_ABI_HISTORY` adds the
+#| historical Linux clients. The library itself with no window (`tools/sdk-check.c`): a level it
 #| does not have refused in words, the screen in pixels and in units, the buttons as printed and
 #| what the handheld has, key presses as button events in their order and the state, the pad's
 #| reports by each handheld's own codes with the system's dropped, a d-pad that is a hat, a stick's

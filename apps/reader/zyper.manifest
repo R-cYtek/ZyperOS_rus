@@ -7,7 +7,7 @@ what Book reader
 line Read the books on your card, your page kept in each.
 version 1.0.1
 build 2
-api 1
+api 2
 runtime native
 exec bin/aarch64/books
 license MIT

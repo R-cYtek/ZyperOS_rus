@@ -173,6 +173,12 @@ $(BUILD)/books: $(APP_SRC) $(wildcard src/*.h) $(SDK)/build/libzyper.a
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -O2 -g $(WARN) -I$(SDK)/include $(SDL_CFLAGS) -o $@ $(APP_SRC) $(SDK)/build/libzyper.a $(SDL_LIBS) -lm
 
+# A generated EPUB only. No downloads, starter books or handheld compiler.
+.PHONY: check-text
+check-text: $(BUILD)/books check/text-check.py check/notes-book.py tools/keys.awk
+	$(MAKE) --no-print-directory -C $(SDK) build/fonts/menu.ttf
+	$(PYTHON) -B check/text-check.py $(BUILD)/books $(SDK)
+
 # The reader itself driven through every screen with no window
 # (check/screens-check.sh). It needs the SDK's library and SDL2. It is the
 # plain build: on a Mac, SDL's library does not load beside the address

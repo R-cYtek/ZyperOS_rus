@@ -41,13 +41,13 @@ WARN := -Wall -Wextra -Werror
 # file is to make any of it undefined
 CFLAGS := -std=gnu11 -O2 -g $(WARN) -fwrapv -fPIC -fvisibility=hidden -Iinclude $(SDL_CFLAGS)
 
-SRC := $(sort $(wildcard src/*.c))
+SRC := $(filter-out src/sheet-compat.c,$(sort $(wildcard src/*.c)))
 OBJ := $(patsubst src/%.c,$(BUILD)/obj/%.o,$(SRC))
 HDR := include/zyper/zyper.h include/zyper/tokens.h src/internal.h src/looks.h src/words.h src/cardnames.h \
        src/third_party/stb_image.h
 
 # The shared library by its name on each system. On Linux it is the
-# handheld's: the soname libzyper.so.1 and its names under ZYPER_1
+# handheld's: the soname libzyper.so.1 and a version for each API level
 # (src/zyper.map). A Mac's linker has no such versions, and exports what the
 # header marks ZY_PUBLIC.
 ifeq ($(shell uname -s),Darwin)
@@ -55,6 +55,7 @@ SHARED := $(BUILD)/libzyper.1.dylib
 SHARED_FLAGS = -dynamiclib -install_name @rpath/libzyper.1.dylib
 else
 SHARED := $(BUILD)/libzyper.so.1
+SHEET_COMPAT := $(BUILD)/obj/sheet-compat.o
 SHARED_FLAGS = -shared -Wl,-soname,libzyper.so.1 -Wl,--version-script=src/zyper.map -Wl,-z,defs
 endif
 
@@ -90,8 +91,8 @@ $(BUILD)/libzyper.a: $(OBJ)
 	@rm -f $@
 	$(AR) rcs $@ $(OBJ)
 
-$(SHARED): $(OBJ) src/zyper.map
-	$(CC) $(SHARED_FLAGS) -o $@ $(OBJ) $(SDL_LIBS) -lm
+$(SHARED): $(OBJ) $(SHEET_COMPAT) src/zyper.map
+	$(CC) $(SHARED_FLAGS) -o $@ $(OBJ) $(SHEET_COMPAT) $(SDL_LIBS) -lm
 
 $(BUILD)/obj-video/%.o: video/%.c video/internal.h include/zyper/video.h include/zyper/zyper.h
 	@mkdir -p $(@D)

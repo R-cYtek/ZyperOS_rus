@@ -37,7 +37,7 @@
 
 /* The API level this system gives (docs/apps.md, "API levels"): a pack that
  * needs a later one is not started */
-#define ZYAPP_API 1
+#define ZYAPP_API 2
 
 /* The box, in the image where no card can change it. Another path only
  * for a check that builds its own zyapp beside its own zyrun. */

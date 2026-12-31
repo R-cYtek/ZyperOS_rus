@@ -18,6 +18,7 @@ say.card.in = 2枚目のカードが入りました。
 # The keys at the foot
 key.back = 戻る
 key.cards = カード
+key.apps = アプリ
 key.clear = 解除
 key.select = 選択
 key.options = オプション

@@ -3861,6 +3861,83 @@ static void card_out_under_the_editor(void)
 	   "the card taken out with no line changed: the first card's top, as from any page of it");
 }
 
+/* B at the top of the one card: a selection, a search, a folder and what is
+ * carried first, one a press, and then the app closes */
+static void b_at_the_top(void)
+{
+	struct seen *picked, *plain, *found, *list, *in, *up, *carried, *put;
+
+	begin();
+	pick();
+	picked = look();
+	tap(B);
+	plain = look();
+	go("Books");
+	in = look();
+	cursor_to("Frankenstein.epub");
+	more(0);
+	back();
+	carried = look();
+	tap(B);
+	put = look();
+	play();
+	CK(!left && picked->nsel == 1 && plain->nsel == 0 && !strcmp(plain->where, card),
+	   "B at the card's top with an item selected: it is no longer selected, and the app stays");
+	CK(!left && !strcmp(in->where, C("Books")) && !strcmp(carried->where, card) && !strcmp(put->where, card) &&
+	   !strcmp(put->said, "Nothing was changed"),
+	   "B in a folder goes up with what is carried, and at the top puts it back, and the app stays");
+
+	begin();
+	tap(START);
+	list = look();
+	tap(B);
+	after(20);
+	up = look();
+	tap(START);
+	tap(DOWN);
+	tap(A);
+	type("Frank");
+	typed(START);
+	found = look();
+	tap(B);
+	plain = look();
+	play();
+	CK(!left && list->view == V_LIST && up->view == V_LIST && found->view == V_SEARCH && plain->view == V_LIST && !strcmp(plain->where, card),
+	   "B on Options and on a search opened at the card's top: the list again, and the app stays");
+
+	begin();
+	plain = look();
+	after(10);
+	tap(B);
+	after(30);
+	tap(DOWN);
+	play();
+	CK(left && plain->done && !strcmp(plain->where, card), "B at the card's top with nothing open: the app closes");
+}
+
+/* Moving is a separate choice in Details. Back must leave the original
+ * in place even when the next press closes Files. */
+static void cancel_move_at_top(bool two)
+{
+	struct seen *cancelled;
+
+	begin();
+	if (two) card_open(0);
+	go("Books");
+	cursor_to("Frankenstein.epub");
+	more(1);
+	back();
+	if (two) tap(B);
+	tap(B);
+	cancelled = look();
+	play();
+	CK(!left && cancelled->view == (two ? V_PLACES : V_LIST) &&
+	   !strcmp(cancelled->said, "Nothing was changed") &&
+	   is(C("Books/Frankenstein.epub"), 3, 48 * KB) && parts_left() == 0,
+	   two ? "B cancels a move in Places and leaves the original intact" :
+	         "B cancels a move at the first folder and leaves the original intact");
+}
+
 static int two_cards(void)
 {
 	struct seen *page, *second, *out, *back_, *in;
@@ -3904,8 +3981,6 @@ static int two_cards(void)
 	card_open(1);
 	line("card2 out");
 	out = look();
-	tap(B);
-	back_ = look();
 	/* ...and put in again: said, and B at the top is the cards page again */
 	line("card2 in");
 	in = look();
@@ -3915,10 +3990,39 @@ static int two_cards(void)
 	play();
 	CK(!strcmp(out->where, card) && has(out, "Roms") && !strcmp(out->said, "The second card was taken out."),
 	   "the second card taken out while the app is on it: the first card's top, and the pop-up line says so");
-	CK(!strcmp(back_->where, card), "one card left: B at its top stays there");
 	CK(!strcmp(in->said, "A second card is in.") && !strcmp(second->where, card2),
 	   "the second card put in again: said, and B, Right, A opens it");
 	card_out_under_the_editor();
+
+	/* B with nothing above it. On the cards page what is carried is put
+	 * back first, and the next B closes the app */
+	begin();
+	card_open(0);
+	go("Books");
+	cursor_to("Frankenstein.epub");
+	more(0);
+	back();
+	tap(B);
+	page = look();
+	tap(B);
+	back_ = look();
+	play();
+	CK(!left && page->view == V_PLACES && back_->view == V_PLACES && !strcmp(back_->said, "Nothing was changed"),
+	   "B on the cards page with something carried: it is put back, and the app stays");
+	begin();
+	card_open(0);
+	tap(B);
+	page = look();
+	after(10);
+	tap(B);
+	after(30);
+	tap(DOWN);
+	play();
+	CK(left && page->done && page->view == V_PLACES, "B at a card's top is the cards page, and B on the cards page closes the app");
+	cancel_move_at_top(true);
+	cards_as = ONE_CARD;
+	b_at_the_top();
+	cancel_move_at_top(false);
 	end();
 	return fails;
 }
@@ -5476,6 +5580,34 @@ static void lines_kept(void)
 	   "no room for a copy: said once in a notice, and the lines stay open");
 }
 
+/* The row `row` of the text in the picture `plate`: the color of the
+ * theme's plate at its left, its middle and its right, from near its top
+ * edge to near its bottom, where no letter is */
+static bool plate_whole(int row)
+{
+	const zy_screen *s = zy_screen_of(app->app);
+	const zy_theme *t = zy_theme_of(app->app);
+	const int x[3] = { ZY_MARGIN - 4, s->units_w * 3 / 4, s->units_w - ZY_MARGIN + 6 };
+	char path[PATH_MAX];
+	SDL_Surface *bmp, *flat;
+	bool whole = true;
+
+	snprintf(path, sizeof path, "%s/plate.bmp", root);
+	if (!(bmp = SDL_LoadBMP(path)) || !(flat = SDL_ConvertSurfaceFormat(bmp, SDL_PIXELFORMAT_ARGB8888, 0))) die("the picture", path);
+	for (int i = 0; i < 3; i++) {
+		for (int y = 192 + 48 * row + 6; y < 192 + 48 * (row + 1) - 6; y += 4) {
+			const Uint32 *at = (const Uint32 *)(void *)((const char *)flat->pixels + (y * flat->h / s->units_h) * flat->pitch);
+			const Uint32 is = at[x[i] * flat->w / s->units_w] & 0xffffff;
+
+			if (is != ((Uint32)t->surface.r << 16 | (Uint32)t->surface.g << 8 | t->surface.b)) whole = false;
+		}
+	}
+	SDL_FreeSurface(flat);
+	SDL_FreeSurface(bmp);
+	unlink(path);
+	return whole;
+}
+
 static int the_editor(void)
 {
 	struct seen *read, *in, *out, *typed_, *turned, *undone, *saved, *left_, *kept, *found, *next, *round, *cleared;
@@ -5502,6 +5634,19 @@ static int the_editor(void)
 	CK(!read->edit && in->edit == 1 && in->lines == 4, "A on the text page gives the lines a cursor, on the first of the file's four");
 	CK(!out->edit && has_text(C("From My Computer/settings.cfg"), CFG) && !there(C("From My Computer/settings.cfg.old")),
 	   "B with nothing changed goes back to reading: no question, and nothing on the card is touched");
+
+	begin();
+	go("From My Computer");
+	cursor_to("settings.cfg");
+	edit_it();
+	tap(DOWN);
+	after(40);
+	shots_dir = root;
+	line("shot plate");
+	play();
+	shots_dir = NULL;
+	unsetenv("ZY_SHOTS");
+	CK(plate_whole(1), "the line under the cursor is a plate of one color over its shadow, as the list's row is");
 
 	/* A line changed with the keyboard, then Save in Options: the file's
 	 * Windows line ends stay, and the file as it was is beside it */

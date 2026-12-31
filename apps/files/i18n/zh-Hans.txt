@@ -18,6 +18,7 @@ say.card.in = 已插入第二存储卡。
 # The keys at the foot
 key.back = 返回
 key.cards = 存储卡
+key.apps = 应用
 key.clear = 取消选择
 key.select = 选择
 key.options = 选项

@@ -55,7 +55,8 @@ CHECKS += check-files-app
 #| through the app said in a notice; a
 #| pause and a quit from the system while a copy runs
 #| stopping and waiting for the job in that frame; with two cards the cards page, a copy to
-#| the other card, and the second card taken out while the app is on it and put in again, by
+#| the other card, and B on it, and at the top of the one card, putting back what is selected, searched or carried and then closing
+#| the app, the second card taken out while the app is on it and put in again, by
 #| the script's own `card2 out` and `card2 in` (the system's event, `ZY_EV_CARD`), also under
 #| the text editor with a line changed, whose lines stay open under a notice that says so and are
 #| saved once it is back; a card's
