@@ -546,11 +546,33 @@ static void release_frames(void)
 	pthread_mutex_unlock(&g_mx);
 }
 
+/* The frame still waiting for the one before it to reach the panel, dropped:
+ * the launcher shows the game's last frame itself (the preview), and waiting
+ * for this one to be drawn and flipped first held it back a whole refresh.
+ * Only over a frame of the game's: neither its first one nor one over a
+ * loading picture. */
+static void drop_waiting(void)
+{
+	int over;
+
+	pthread_mutex_lock(&g_mx);
+	over = mailbox_under(g_front, g_inflight, __atomic_load_n(&g_on_glass, __ATOMIC_RELAXED));
+	if (g_pending >= 0 && over >= 0 && !g_frames[over].plain) {
+		/* Said drawn, for the core's next one (gpu_take_slot) */
+		if (g_frames[g_pending].gpu) g_gpu_blitted = g_frames[g_pending].seq;
+		drop_fence(g_pending);
+		g_pending = -1;
+		pthread_cond_broadcast(&g_idle);
+	}
+	pthread_mutex_unlock(&g_mx);
+}
+
 void PORT_FN(present_stop)(diatom_park park)
 {
 	bool was_presenting;
 
 	if (!g_thread_running) return;
+	if (park == DIATOM_PARK_KEEP) drop_waiting();
 	/* A Vulkan core's frame that comes from its own thread after this is
 	 * held: shown, it would take the display back from the launcher */
 	pthread_mutex_lock(&g_mx);

@@ -129,6 +129,7 @@ static int              g_page_front;
 static int              g_page_inflight = -1;
 static int              g_page_pending  = -1;
 static page_ages        g_page_ages;
+static bool             g_page_plain[3];        /* a loading picture's (diatom_port_loading) */
 static bool             g_flip_stop;
 static bool             g_flip_running;
 
@@ -1282,6 +1283,21 @@ static void cpu_present_stop(diatom_park park_mode)
 
 	rec_beside_off();
 	if (!g_fb) return;
+	/* A page that still waits for the pan before it is dropped, as the GPU
+	 * path's is (drop_waiting): the launcher has the frame in its preview,
+	 * and a refresh sooner. Not the game's first one, nor one over a
+	 * loading picture. */
+	if (park_mode == DIATOM_PARK_KEEP) {
+		int over;
+
+		pthread_mutex_lock(&g_flip_mx);
+		over = mailbox_under(g_page_front, g_page_inflight, __atomic_load_n(&g_on_glass, __ATOMIC_RELAXED));
+		if (over >= 0 && !g_page_plain[over]) {
+			g_page_pending = -1;
+			pthread_cond_broadcast(&g_flip_idle);
+		}
+		pthread_mutex_unlock(&g_flip_mx);
+	}
 	front = flip_drain();
 
 	was_presenting = g_presented;
@@ -2890,6 +2906,7 @@ publish:
 	pthread_mutex_lock(&g_flip_mx);
 	g_presented = true;
 	g_page_pending = page;
+	g_page_plain[page] = g_plain;
 	pthread_cond_signal(&g_flip_cv);
 	pthread_mutex_unlock(&g_flip_mx);
 
