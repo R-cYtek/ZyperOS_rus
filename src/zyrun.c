@@ -365,10 +365,18 @@ static const uint16_t aarch64_never[] = {
 #undef X
 };
 
+static const uint16_t aarch64_absent[] = {
+#define X(name, nr) nr,
+	ZYRUN_ABSENT(X)
+#undef X
+};
+
 const struct zyrun_calls zyrun_aarch64 = {
 	.arch = ZYRUN_ARCH_AARCH64,
 	.never = aarch64_never,
 	.nnever = (int)(sizeof aarch64_never / sizeof aarch64_never[0]),
+	.absent = aarch64_absent,
+	.nabsent = (int)(sizeof aarch64_absent / sizeof aarch64_absent[0]),
 	.self = { ZYRUN_NR_KILL, ZYRUN_NR_TGKILL, ZYRUN_NR_RT_SIGQUEUEINFO, ZYRUN_NR_RT_TGSIGQUEUEINFO },
 	.prctl = ZYRUN_NR_PRCTL,
 	.timer_create = ZYRUN_NR_TIMER_CREATE,
@@ -516,6 +524,10 @@ int zyrun_filter(const struct zyrun_calls *calls, uint32_t pid, bool net, uint32
 	put(&p, ZYRUN_BPF_JEQ, 0, 1, ZYRUN_NR_CLONE3);
 	put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_ENOSYS);
 
+	for (i = 0; i < calls->nabsent; i++) {
+		put(&p, ZYRUN_BPF_JEQ, 0, 1, calls->absent[i]);
+		put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_ENOSYS);
+	}
 	for (i = 0; i < calls->nnever; i++) {
 		put(&p, ZYRUN_BPF_JEQ, 0, 1, calls->never[i]);
 		put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_EPERM);

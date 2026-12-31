@@ -22,7 +22,9 @@
  * nothing typed into a terminal; no capability in any set, no_new_privs,
  * the filter on; the highest out-of-memory score, which it cannot lower;
  * the C library's locks and waits working, a mutex with priority inheritance
- * said not to be there, and no look into a socket that leaves its bytes.
+ * said not to be there, and no look into a socket that leaves its bytes;
+ * sendfile, splice, tee and vmsplice not there and nothing moved by them,
+ * and a file copied by read and write and by the C library's streams.
  * Of the pad, always: each ioctl that changes it refused (a grab, an effect
  * for its motor and one taken away, another key, an axis's range, the
  * repeat), the three of its own open file and the ones that read the pad
@@ -549,6 +551,73 @@ static void no_peek(void)
 	}
 	check(peeks, "MSG_PEEK is refused (EPERM) in recv, recvfrom, recvmsg and recvmmsg, alone and beside other flags");
 	check(takes, "and without it each of them receives what was sent, in order");
+}
+
+static int absent(long r)
+{
+	return r == -1 && errno == ENOSYS;
+}
+
+/* Whether the file at path is the n bytes of want, no more and no less */
+static int file_is(const char *path, const char *want, size_t n)
+{
+	static char got[4096];
+	size_t at = 0;
+	ssize_t r = -1;
+	const int fd = open(path, O_RDONLY);
+
+	if (fd < 0) return 0;
+	while ((r = read(fd, got, sizeof got)) > 0 && at + (size_t)r <= n && memcmp(got, want + at, (size_t)r) == 0) at += (size_t)r;
+	close(fd);
+	return r == 0 && at == n;
+}
+
+/* Bytes from one file to another: the four calls that move them with no
+ * copy in the program are not there, and move nothing; a file is copied as
+ * any program copies it, by read and write and by the C library's streams */
+static void moves(void)
+{
+	static const char FROM[] = "/tmp/copy-from", TO[] = "/tmp/copy-to";
+	static char bytes[100003], part[8192];
+	struct iovec iov = { bytes, 64 };
+	int from, to, a[2] = { -1, -1 }, b[2] = { -1, -1 }, ok;
+	ssize_t r = -1;
+	size_t i, n;
+	FILE *in, *out;
+
+	for (i = 0; i < sizeof bytes; i++) bytes[i] = (char)(i * 31 + i / 251);
+	from = open(FROM, O_RDWR | O_CREAT | O_TRUNC, 0600);
+	to = open(TO, O_RDWR | O_CREAT | O_TRUNC, 0600);
+	ok = from >= 0 && to >= 0 && write(from, bytes, sizeof bytes) == (ssize_t)sizeof bytes && lseek(from, 0, SEEK_SET) == 0 &&
+	     pipe2(a, O_NONBLOCK) == 0 && pipe2(b, O_NONBLOCK) == 0;
+	check(ok, "a file to copy and two pipes are there");
+	if (ok) {
+		check(absent(syscall(SYS_sendfile, to, from, NULL, (size_t)64)) &&
+		      absent(syscall(SYS_splice, from, NULL, a[1], NULL, (size_t)64, 0)) &&
+		      absent(syscall(SYS_vmsplice, a[1], &iov, 1UL, 0)) && write(a[1], "1", 1) == 1 &&
+		      absent(syscall(SYS_tee, a[0], b[1], (size_t)1, 0)),
+		      "sendfile, splice, vmsplice and tee say there is no such call (ENOSYS)");
+		check(lseek(from, 0, SEEK_CUR) == 0 && lseek(to, 0, SEEK_END) == 0 && read(a[0], part, 64) == 1 && part[0] == '1' &&
+		      read(b[0], part, 1) == -1 && errno == EAGAIN,
+		      "and nothing was moved: the file is where it was, the other is empty, the pipes have what was written");
+		while ((r = read(from, part, sizeof part)) > 0 && write(to, part, (size_t)r) == r) { }
+		check(r == 0 && file_is(TO, bytes, sizeof bytes), "a file is copied by read and write, every byte");
+	}
+	if (from >= 0) close(from);
+	if (to >= 0) close(to);
+	for (i = 0; i < 2; i++) {
+		if (a[i] >= 0) close(a[i]);
+		if (b[i] >= 0) close(b[i]);
+	}
+	in = fopen(FROM, "r");
+	out = fopen(TO, "w");
+	ok = in && out;
+	while (ok && (n = fread(part, 1, sizeof part, in)) > 0) ok = fwrite(part, 1, n, out) == n;
+	if (in) ok = !ferror(in) && fclose(in) == 0 && ok;
+	if (out) ok = fclose(out) == 0 && ok;
+	check(ok && file_is(TO, bytes, sizeof bytes), "and by the C library's streams");
+	unlink(FROM);
+	unlink(TO);
 }
 
 /* The whole /proc, on a kernel that has no /proc of a box's own processes
@@ -2120,6 +2189,7 @@ int main(int argc, char **argv)
 	pairs(net);
 	locks();
 	no_peek();
+	moves();
 	own_alone();
 	owners();
 

@@ -956,6 +956,15 @@ struct zyrun_insn {
 #define ZYRUN_NR_RECVMMSG 243  /* the fourth */
 #define ZYRUN_MSG_PEEK    0x00000002u
 
+/* Bytes moved from one open file to another with no copy in the program:
+ * sendfile, splice, tee and vmsplice, each answered ENOSYS, "this kernel has
+ * no such call". No library in the API level's promise makes one, nor any
+ * that those need. A library that knows them (C++'s copy_file, GLib's) goes
+ * on to read and write at ENOSYS, as on a kernel without them, and would
+ * give up at EPERM. */
+#define ZYRUN_ABSENT(X) \
+	X(sendfile, 71) X(vmsplice, 75) X(splice, 76) X(tee, 77)
+
 /* The newest call this list was written against: rseq_slice_yield, 471, of
  * Linux 7.1 (one number on every architecture since 5.1). A number above it
  * is a call no rule here was thought through for, so it is answered ENOSYS,
@@ -978,8 +987,8 @@ struct zyrun_insn {
  * own a process has every capability again, over what that namespace owns.
  *
  * clone3 takes its flags in a structure, which a filter cannot read. It is
- * the one call answered ENOSYS, "this kernel has no such call", and not
- * EPERM: the C library asks clone3 first for a thread and goes on to clone
+ * answered ENOSYS, "this kernel has no such call", and not EPERM: the C
+ * library asks clone3 first for a thread and goes on to clone
  * only at ENOSYS; at EPERM it gives up, and no app could start a thread. */
 #define ZYRUN_NR_CLONE  220
 #define ZYRUN_NR_CLONE3 435  /* one number on every architecture */
@@ -1259,6 +1268,8 @@ struct zyrun_calls {
 	uint32_t arch;           /* its AUDIT_ARCH_ */
 	const uint16_t *never;   /* each answered EPERM */
 	int nnever;
+	const uint16_t *absent;  /* each answered ENOSYS */
+	int nabsent;
 	uint16_t self[4];        /* kill, tgkill, rt_sigqueueinfo, rt_tgsigqueueinfo */
 	uint16_t prctl;
 	uint16_t timer_create;
@@ -1308,6 +1319,7 @@ extern const struct zyrun_calls zyrun_aarch64;
  *   frame buffer's but its one, and go on for every other;
  *   clone is answered EPERM with a namespace flag, or with a signal for
  *   its parent that is neither none nor SIGCHLD, and clone3 ENOSYS;
+ *   each of calls->absent is answered ENOSYS;
  *   each of calls->never is answered EPERM;
  *   each of calls->self is answered EPERM unless its first argument, the
  *   process it signals, is pid, and with pid too where the signal is one

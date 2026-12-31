@@ -10,7 +10,8 @@
  * signal let through to the app's own process id alone, and tkill never;
  * limits and the scheduler for its own process alone, by its id or by 0;
  * clone refused with any namespace flag and let through with a thread's or
- * a fork's, clone3 answered ENOSYS; the fcntl and ioctl commands that give a
+ * a fork's, clone3 answered ENOSYS; sendfile, splice, tee and vmsplice
+ * answered ENOSYS; the fcntl and ioctl commands that give a
  * file an owner to signal or type into a terminal refused, and the sound
  * card's mixer's (a control set, locked, made or taken away), every other
  * let through; every ioctl of the pad's that has the write direction
@@ -973,6 +974,18 @@ static const struct {
 	{ "nr 0xc0 of 'E', read", 0x801845c0 }, { "nr 0x45 of 'd', write", 0x40046445 },
 };
 
+/* Bytes moved between two files with no copy in the program, and the calls
+ * that copy a file */
+static const struct {
+	const char *name;
+	uint32_t nr;
+} MOVES[] = {
+	{ "sendfile", 71 }, { "vmsplice", 75 }, { "splice", 76 }, { "tee", 77 },
+}, COPIES[] = {
+	{ "read", 63 }, { "write", 64 }, { "readv", 65 }, { "writev", 66 }, { "pread64", 67 }, { "pwrite64", 68 },
+	{ "preadv", 69 }, { "pwritev", 70 }, { "lseek", 62 }, { "ftruncate", 46 }, { "fsync", 82 }, { "pipe2", 59 },
+};
+
 /* Calls every program makes */
 static const struct {
 	const char *name;
@@ -1474,6 +1487,24 @@ static void filter(void)
 	}
 	check(ok, "recvfrom (which recv is), recvmsg and recvmmsg go on with every flag but MSG_PEEK, which is answered "
 	          "EPERM, alone and beside each other flag, with and without the internet permission");
+
+	printf("bytes from one file to another\n");
+	ok = 1;
+	for (i = 0; i < (int)(sizeof MOVES / sizeof MOVES[0]); i++) {
+		if (answer(plain, nplain, MOVES[i].nr, 0) == ENOSYS_ && answer(net, nnet, MOVES[i].nr, 3) == ENOSYS_ &&
+		    answer(older, nolder, MOVES[i].nr, 0) == ENOSYS_)
+			continue;
+		printf("       %s (%u) is not answered ENOSYS\n", MOVES[i].name, (unsigned)MOVES[i].nr);
+		ok = 0;
+	}
+	check(ok, "sendfile, vmsplice, splice and tee: ENOSYS, so a library that knows them goes on to read and write");
+	ok = 1;
+	for (i = 0; i < (int)(sizeof COPIES / sizeof COPIES[0]); i++) {
+		if (answer(plain, nplain, COPIES[i].nr, 0) == ALLOW && answer(net, nnet, COPIES[i].nr, 3) == ALLOW) continue;
+		printf("       %s (%u) does not go on\n", COPIES[i].name, (unsigned)COPIES[i].nr);
+		ok = 0;
+	}
+	check(ok, "what copies a file goes on: read, write and their like at a place and in parts");
 
 	printf("shared memory and semaphores, which the sound's mix is made of\n");
 	ok = 1;
