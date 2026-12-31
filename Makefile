@@ -1627,6 +1627,7 @@ build-native/panelgamma-sunxi-check: tools/panelgamma-sunxi-check.c src/panelgam
 # off the page (tools/quick-check.c); pure numbers
 check-quick: build-native/quick-check
 	@./build-native/quick-check
+	@CC='$(CC)' python3 tools/radio-owners-check.py
 
 build-native/quick-check: tools/quick-check.c src/quick_layout.c src/quick_layout.h FORCE
 	@mkdir -p build-native

@@ -269,6 +269,27 @@ static shape scaled(shape s, float k, float dx, float dy)
 	return s;
 }
 
+/* The hotspot. Keep the fan's 45 units and its middle. */
+static void hotspot_mark(canvas *cv, const ds_theme *th)
+{
+	const shape dot = box(18.5f, 11, 26.5f, 19, 4);
+
+	paint(cv, &dot, th->text_soft);
+	for (int side = -1; side <= 1; side += 2)
+		for (int wave = 0; wave < 2; wave++) {
+			const float radius = wave ? 19.5f : 11.5f;
+			shape arc = { .kind = SH_LINES, .n = 9, .w = 2 };
+
+			for (int i = 0; i < arc.n; i++) {
+				const float angle = (float)(i - 4) * 0.175f;
+
+				arc.p[2 * i] = 22.5f + side * radius * cosf(angle);
+				arc.p[2 * i + 1] = 15 + radius * sinf(angle);
+			}
+			paint(cv, &arc, th->text_soft);
+		}
+}
+
 /* The fan: a wedge and two arcs about (22.5, 30), the bottom middle of its 45. */
 static void wifi_mark(canvas *cv, int steps, const ds_theme *th)
 {
@@ -665,6 +686,7 @@ static void usb_mark(canvas *cv, const ds_theme *th)
 
 static int wifi_of(const status_marks *m)
 {
+	if (m->wifi == STATUS_WIFI_HOTSPOT) return STATUS_WIFI_HOTSPOT;
 	if (m->wifi < STATUS_WIFI_IDLE) return STATUS_WIFI_NONE;
 	return m->wifi > STATUS_WIFI_FULL ? STATUS_WIFI_FULL : m->wifi;
 }
@@ -748,7 +770,8 @@ void status_marks_render(uint32_t *px, int w, int h, int stride, float scale,
 	}
 	if (wifi != STATUS_WIFI_NONE) {
 		cv.mw = W_WIFI;
-		wifi_mark(&cv, wifi, th);
+		if (wifi == STATUS_WIFI_HOTSPOT) hotspot_mark(&cv, th);
+		else wifi_mark(&cv, wifi, th);
 		cv.ox += W_WIFI + STATUS_GAP;
 	}
 	if (m->tether) {

@@ -33,6 +33,10 @@ static int fails;
 static bool plat_has_wifi(void) { return radio; }
 static wifi_state menu_wifi(char *ssid, int cap) { (void)ssid; (void)cap; return supplicant; }
 static int status_signal(void) { return 2; }
+#ifndef STATUS_WIFI_HOTSPOT
+#define STATUS_WIFI_HOTSPOT (-2)
+#endif
+hotspot_state hotspot_now(void) { return ap; }
 hotspot_state hotspot_poll(void) { return ap; }
 void hotspot_dns(bool own) { (void)own; }
 bool hotspot_start_dns(bool own) { (void)own; ap = HOTSPOT_STARTING; supplicant = WIFI_OFF; return true; }
@@ -60,11 +64,11 @@ int main(void)
 		is("joined, before the hotspot", false, 2);
 		if (!hotspot_acquire(users[i])) return 2;
 		snprintf(what, sizeof what, "%s's hotspot starts", names[i]);
-		is(what, false, STATUS_WIFI_FULL);
+		is(what, false, STATUS_WIFI_NONE);
 		ap = HOTSPOT_UP;
 		snprintf(what, sizeof what, "%s's hotspot is up", names[i]);
-		is(what, false, STATUS_WIFI_FULL);
-		is(what, true, STATUS_WIFI_FULL);
+		is(what, false, STATUS_WIFI_HOTSPOT);
+		is(what, true, STATUS_WIFI_HOTSPOT);
 		radio = false;
 		is("the adapter is out", false, STATUS_WIFI_NONE);
 		radio = true;
@@ -75,6 +79,10 @@ int main(void)
 		supplicant = WIFI_CONNECTED;
 		is("Wi-Fi is back", false, 2);
 	}
+	ap = HOTSPOT_UP;
+	is("a named network without browser owners", false, STATUS_WIFI_HOTSPOT);
+	ap = HOTSPOT_OFF;
+	is("the named network ended during motion", true, 2);
 	supplicant = WIFI_OFF;
 	is("Wi-Fi is off", false, STATUS_WIFI_NONE);
 	if (!fails) puts("check-status: the Wi-Fi mark stays while a hotspot runs, and is Wi-Fi's own again after it");

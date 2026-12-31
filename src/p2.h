@@ -374,4 +374,6 @@ const char *p2_join_url(void);
  * is in no request; "" elsewhere (the hotspot's code is its Wi-Fi's) */
 const char *p2_join_code(void);
 
+/* Changes when the radio owner is replaced during a confirmation. */
+unsigned p2_radio_session(void);
 #endif

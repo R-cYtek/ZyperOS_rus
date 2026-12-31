@@ -670,6 +670,7 @@ bool shot_status_parse(const char *spec)
 		else if (!strcmp(w, "24h")) shot_st.h24 = 1;
 		else if (!strcmp(w, "12h")) shot_st.h24 = 0;
 		else if (!strcmp(w, "wifi=off")) shot_st.m.wifi = STATUS_WIFI_NONE;
+		else if (!strcmp(w, "wifi=hotspot")) shot_st.m.wifi = STATUS_WIFI_HOTSPOT;
 		else if (!strcmp(w, "wifi=idle")) shot_st.m.wifi = STATUS_WIFI_IDLE;
 		else if (!strncmp(w, "wifi=", 5) && w[5] >= '1' && w[5] <= '3' && !w[6])
 			shot_st.m.wifi = w[5] - '0';
@@ -1478,7 +1479,7 @@ static void quick_shot_song(void)
  * words; with none of those, as the computer itself answers */
 static void quick_shot_draw(app *a)
 {
-	const bool said = shot_st.set && (shot_st.m.wifi >= 0 || shot_st.m.bt);
+	const bool said = shot_st.set && (shot_st.m.wifi != STATUS_WIFI_NONE || shot_st.m.bt);
 	const quick_made made = {
 		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .no_wifi = shot_quick_no_wifi, .bt = shot_st.set && shot_st.m.bt,
 		.net = pose_name(shot_quick_net), .headset = pose_name(shot_quick_headset), .under = shot_quick_game ? quick_shot_under : NULL,
@@ -1507,6 +1508,13 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	sys_menu_bytes(525000000ull, mb525, sizeof mb525);
 	sys_menu_bytes(38000000ull, mb38, sizeof mb38);
 	switch (q) {
+	case CQ_WIFI_STOP_USERS: {
+		char names[384];
+
+		snprintf(names, sizeof names, "%s, %s, %s", T(S_PLAYER2_ROW), T(S_QUICKRADIO_SSH), T(S_SCREENSHARE_ROW));
+		cq_text(q, out, n, names);
+		break;
+	}
 	case CQ_WIFI_FORGET: case CQ_WIFI_FORGET_JOINED: cq_text(q, out, n, private_name(item ? item : pose_name("Casa 5G"))); break;
 	case CQ_P8_RESTART_DISPLAY: cq_text(q, out, n, dmode_label(0)); break;
 	case CQ_HOTKEYS_SWAP: case CQ_ALBUM_SWAP:

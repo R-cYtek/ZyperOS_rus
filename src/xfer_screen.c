@@ -1747,6 +1747,9 @@ static char *xfer_update(int op, const char *name, char *path, size_t pn,
 }
 
 /* Files on their way: uploads and downloads the server is in the middle of */
+static unsigned g_xs_session;
+unsigned xs_radio_session(void) { return g_xs_session; }
+
 bool xs_moving(void)
 {
 	return g_xs.on && hare_inflight() > 0;
@@ -2174,6 +2177,7 @@ static bool xs_open(app *a, int way)
 	snprintf(g_xs.pin, sizeof g_xs.pin, "%s", hare_pin());
 	/* SSH over the same cable, behind the same PIN (sshlink.h), and its
 	 * name: once the page is up and usb0 has its address (xs_tick) */
+	g_xs_session++;
 	g_xs.on = true;
 	/* Where the opening's time went: the link is asked for, never waited
 	 * on (gadget.h), so it is a few ms; the rest is the card's */

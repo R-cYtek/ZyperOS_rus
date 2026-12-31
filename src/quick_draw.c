@@ -277,6 +277,7 @@ static int tile_art(const quick_tile *t, const quick_state *st)
 	char name[48];
 	int step = st->mark_step, i;
 
+	if (t->id == QUICK_WIFI && step == STATUS_WIFI_HOTSPOT) return quickart_at("hotspot");
 	if (st->phase == QUICK_BUSY) step = (int)(D.now / BUSY_STEP_MS % 4);
 	/* off, the whole drawing in gray: no strength to say */
 	if (st->phase == QUICK_OFF) step = 3;

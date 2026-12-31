@@ -21,6 +21,7 @@
 #include "platform.h"
 #include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
 #include "quick_draw.h"
+#include "status.h"
 #include "sheetdoor.h"
 #include "shelf_draw.h"   /* shot_phase */
 #include "ui.h"
@@ -91,6 +92,10 @@ static void made_state(const quick_tile *t, quick_state *st)
 	if (g_made->turning && (t->id == QUICK_WIFI || t->id == QUICK_BLUETOOTH)) {
 		st->phase = QUICK_BUSY;
 		st->line = T(g_made->turning > 0 ? S_QUICKRADIO_TURNING_ON : S_QUICKRADIO_TURNING_OFF);
+	} else if (t->id == QUICK_WIFI && g_made->wifi == STATUS_WIFI_HOTSPOT) {
+		st->phase = QUICK_ON;
+		st->mark_step = STATUS_WIFI_HOTSPOT;
+		st->line = T(S_SYSMENU_HOTSPOT);
 	} else if (t->id == QUICK_WIFI && g_made->wifi >= 0) {
 		st->phase = QUICK_ON;
 		st->mark_step = g_made->wifi > 0 ? g_made->wifi : 0;
@@ -403,20 +408,24 @@ static quick_go answered(app *a, const quick_tile *t, quick_result res, unsigned
 		V.dip_at = now ? now : 1;
 		uisound_play(DS_SOUND_ACCEPT);
 		return GO_ON;
-	case QUICK_ASK: {
-		quick_question q = { 0 };
-		bool yes;
-
+	case QUICK_ASK:
 		if (!t->ask || !t->confirmed) break;
-		t->ask(a, V.where, &q);
-		/* nothing to ask any more (what used it ended meanwhile): do it */
-		if (!q.text[0]) return answered(a, t, t->confirmed(a, V.where), now, after);
-		yes = confirm_ask_over(a, q.id, q.text, quick_over(), NULL);
-		memset(&a->in, 0, sizeof a->in);
-		if (!a->running) return GO_GONE;
-		if (!yes) return GO_ON;
-		return answered(a, t, t->confirmed(a, V.where), anim_now(), after);
-	}
+		do {
+			quick_question q = { 0 };
+
+			t->ask(a, V.where, &q);
+			if (!q.text[0]) return answered(a, t, QUICK_DENIED, now, after);
+			{
+				const bool yes = confirm_ask_over(a, q.id, q.text, quick_over(), NULL);
+
+				memset(&a->in, 0, sizeof a->in);
+				if (!a->running || sheet_ends(a)) return GO_GONE;
+				if (!yes) return GO_ON;
+			}
+			/* The services can change while a question is up. */
+			res = t->confirmed(a, V.where);
+		} while (res == QUICK_ASK);
+		return answered(a, t, res, anim_now(), after);
 	case QUICK_PAGE:
 		return GO_GONE;
 	case QUICK_PANEL:
