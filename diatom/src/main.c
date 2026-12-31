@@ -3429,6 +3429,8 @@ static int step_proto_msg(bool *stop)
 	if (!diatom_proto_active()) return 0;
 	switch (diatom_proto_poll(&m, 0, true)) {
 	case DIATOM_MSG_NONE:
+	/* HANGUP is deliberately not a stop. Diatom is a separate process
+	 * so a launcher that died cannot take a running game with it. */
 	case DIATOM_MSG_HANGUP:
 		return 0;
 	case DIATOM_MSG_STOP:
