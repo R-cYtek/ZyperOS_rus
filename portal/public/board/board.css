@@ -2157,6 +2157,11 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .bhroad .rdhome .rdn { margin: 0; }
   .bhroad .rdhome .rdgo { margin: 0; }
 }
+/* The five names are longest in Spanish and Portuguese */
+@media (min-width: 761px) { .rdcard .rdway b:is(:lang(es), :lang(pt)) { font-size: 14.5px; } }
+@media (min-width: 1041px) { .bhroad .rdhome .rdway b:is(:lang(es), :lang(pt)) { font-size: 11.5px; } }
+@media (max-width: 760px) { .rdcard .rdway b:is(:lang(es), :lang(pt)) { font-size: 11.5px; } }
+@media (max-width: 379px) { .rdcard .rdway li:not([aria-current]) b:is(:lang(es), :lang(pt)) { display: none; } }
 /* In the one line all five names stand where they fit, and below that the present step's alone */
 @media (min-width: 760px) and (max-width: 1040px) { .bhroad .rdhome .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; } }
 @media (max-width: 759px) {
@@ -2178,7 +2183,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .row .do .n { font-size: 16px; }
   .row .do.vote { max-width: none; }
   .row .do.out { min-width: 0; padding: 0; }
-  .pmeta .tail { flex-wrap: wrap; row-gap: 2px; } .pmeta .tail > * { white-space: nowrap; }
+  .pmeta .tail { flex-wrap: wrap; row-gap: 2px; } .pmeta .tail > :not(.hh) { white-space: nowrap; }
   .pmeta .tags { flex-wrap: wrap; gap: 4px 6px; } .pmeta .tags .chip { border-radius: 11px; white-space: normal; }
   /* Zyper beside the words, and the buttons under both: get it, then the two answers */
   .readybox .zy { grid-row: 1 / span 2; }
