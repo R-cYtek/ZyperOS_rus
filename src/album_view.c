@@ -635,16 +635,13 @@ static void view_draw(viewer *v)
 	}
 
 	x = picture(v, &at);
-	/* Its frames over where its still was; one with no still has the
-	 * screen to itself */
+	/* The still owns the tile transition. A decoded frame has its own
+	 * dimensions, sample aspect ratio and turn, even when a preview
+	 * with a different shape is cached. */
 	if (vt && t >= 1) {
-		SDL_FRect dst = x ? at : (SDL_FRect){ 0, 0, (float)W, (float)H };
+		const SDL_Rect fit = mp4v_fit((SDL_Rect){ 0, 0, W, H });
+		const SDL_FRect dst = { (float)fit.x, (float)fit.y, (float)fit.w, (float)fit.h };
 
-		if (!x) {
-			const SDL_Rect q = mp4v_fit((SDL_Rect){ 0, 0, W, H });
-
-			dst = (SDL_FRect){ (float)q.x, (float)q.y, (float)q.w, (float)q.h };
-		}
 		SDL_SetTextureScaleMode(vt, SDL_ScaleModeLinear);
 		plat_copy_turned(r, vt, &vs, dst, 0);
 	} else if (x) {
