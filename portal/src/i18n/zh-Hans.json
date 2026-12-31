@@ -1953,5 +1953,10 @@
  "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "ZyperBot 无法判定的测试报告会留在这里：由协调者检查。",
  "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "对于日志无法证实的测试报告，它还会读取其中的回答和备注，以及掌机、测试用时、你的其他报告中有多少被计入或被拒绝；绝不读取你的日志或名字。",
  "There is no check to take back on this report.": "这份报告没有可收回的检查结果。",
- "This report waits for no check: somebody checked it, or its logs prove it.": "这份报告无需等待检查：已有人检查过，或它的日志已能证实。"
+ "This report waits for no check: somebody checked it, or its logs prove it.": "这份报告无需等待检查：已有人检查过，或它的日志已能证实。",
+ "Reply to {name}": "给 {name} 的回复",
+ "{what}: {answer}": "{what}：{answer}",
+ "Not taken back. {why}": "未能撤回。{why}",
+ "No connection to the Board. Try again when it is back.": "无法连接到 Board。连接恢复后请再试一次。",
+ "You are signed out. Sign in, then send it again.": "你已退出登录。请登录后再发送一次。"
 }

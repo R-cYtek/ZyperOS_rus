@@ -22,6 +22,10 @@
 //    returned. Taking checks that it is the session's own decision, answered,
 //    for the version it has now, and less than a day old. It gives the answer
 //    to one caller: a second one hears that it is taken.
+// 5. For its first ten seconds (UNDO_MS) an answer is the person's alone: the
+//    page offers Undo for as long. It is stored at once, so a page that closes
+//    loses nothing, but a tool reads the decision as open, a machine's report
+//    does not have it, and taking it is refused.
 //
 // A tool's own decisions are those asked through the same sign-in (tool.id,
 // the OAuth client), not those of a tool with the same name: a tool names
@@ -52,6 +56,8 @@ export const LIMITS = { who: 80, question: 200, fact: 600, more: 6, label: 40, a
 // An answer counts for a day. Its row says that it expired for one more, then
 // it leaves the page
 export const EXPIRES_MS = DAY;
+// How long an answer can be taken back before any session hears of it
+export const UNDO_MS = 10000;
 const SHOWN_MS = DAY, LEFT_MS = 7 * DAY, KEEP_MS = 90 * DAY;
 // A reply's answers when its session names none
 export const SENDS = [{ key: "send", label: tk("Send it") }, { key: "ignore", label: tk("Do not send") }];
@@ -151,6 +157,11 @@ const read = r => (r ? { ...r, facts: JSON.parse(r.facts), answers: JSON.parse(r
 // The state now: an answer that no session took within a day has expired, and
 // one that is only the person's thoughts is "noted"
 export const stateOf = (d, t) => (d.state !== "answered" ? d.state : t - d.answered_at > EXPIRES_MS ? "expired" : d.answer ? "answered" : "noted");
+// The seconds for which an answer is still the person's alone, and the decision
+// as a tool reads it until then: open, with nothing of the answer
+const alone = (d, t) => (d.state === "answered" ? Math.max(0, Math.ceil((d.answered_at + UNDO_MS - t) / 1000)) : 0);
+const heard = (d, t) => (alone(d, t) ? { ...d, state: "open", answer: null, answer_note: null } : d);
+const first = person => String(person.name || "").trim().split(/\s+/)[0] || "The maintainer";
 // Level 2 as it is shown: as level 3 until the maintainer turned it on
 export const shownLevel = (env, d) => (d.level === 2 && env.DECISIONS_LEVEL_2 !== "1" ? 3 : d.level);
 
@@ -191,33 +202,33 @@ const NEXT = {
   noted: "Not approved: the maintainer sent only their thoughts. Read maintainer_note, then call revise to ask again, or withdraw.",
   expired: "The answer does not count any more: it is more than a day old. Call revise to ask again, or withdraw.",
 };
-const seen = (env, d, t) => { const s = stateOf(d, t); return { id: d.id, state: STATE_WORDS[s] || s, kind: d.kind, level: d.level, question: d.question, version: d.version, ...answerOf(d, t),
-  ...(d.state === "open" && d.answer && d.answer_version < d.version ? { voided: "It was answered before it changed. That answer does not count." } : {}), ...(d.note ? { note: d.note } : {}), ...(NEXT[s] ? { next: NEXT[s] } : {}),
+const seen = (env, person, was, t) => { const d = heard(was, t), s = stateOf(d, t), n = alone(was, t); return { id: d.id, state: STATE_WORDS[s] || s, kind: d.kind, level: d.level, question: d.question, version: d.version, ...answerOf(d, t),
+  ...(d.state === "open" && d.answer && d.answer_version < d.version ? { voided: "It was answered before it changed. That answer does not count." } : {}), ...(d.note ? { note: d.note } : {}), ...(n ? { next: `An answer is here. ${first(person)} can still undo it for ${n} s, so read it again then.` } : NEXT[s] ? { next: NEXT[s] } : {}),
   ...(s === "open" && shownLevel(env, d) === 3 ? { answered_in: "session" } : {}), url: `${env.ORIGIN}/board/control-room?row=decision-${d.id}` }; };
 
 export const ask = (env, person, tool, args, t = now()) => caught(async () => {
   const db = env.DB, d = checked(args, t), open = await live(db, person.id);
   // The same question again, such as after an answer that did not arrive, is the one that is there
-  const same = open.find(x => owns(x, tool, d.session) && x.state === "open" && (x.session || null) === d.session && asked(x) === asked(d));
-  if (same) return { ...seen(env, same, t), already: true, ...(d.session ? {} : { next: NO_NAME }) };
+  const same = open.find(x => owns(x, tool, d.session) && heard(x, t).state === "open" && (x.session || null) === d.session && asked(x) === asked(d));
+  if (same) return { ...seen(env, person, same, t), already: true, ...(d.session ? {} : { next: NO_NAME }) };
   if (open.length >= LIMITS.open) no(`${LIMITS.open} decisions are open. Withdraw some first.`);
   const [r] = await db.batch([
     db.prepare(`INSERT INTO decisions (person_id, client, client_id, session, kind, level, rank, who, since, question, facts, answers, why, reply, url, created_at, changed_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`).bind(person.id, tool.name, tool.id, d.session, d.kind, d.level, d.rank, d.who, d.since, d.question, JSON.stringify(d.facts), JSON.stringify(d.answers), d.why, d.reply && JSON.stringify(d.reply), d.url, t, t),
     db.prepare("INSERT INTO decision_steps (decision_id, person_id, step, via, version, created_at) VALUES (last_insert_rowid(), ?, 'ask', ?, 1, ?)").bind(person.id, by(tool), t),
   ]);
-  return { ...seen(env, read(r.results[0]), t), ...(d.session ? {} : { next: NO_NAME }) };
+  return { ...seen(env, person, read(r.results[0]), t), ...(d.session ? {} : { next: NO_NAME }) };
 });
 
-export const decision = (env, person, tool, args, t = now()) => caught(async () => seen(env, await mine(env.DB, person, tool, args.id, args.session), t));
+export const decision = (env, person, tool, args, t = now()) => caught(async () => seen(env, person, await mine(env.DB, person, tool, args.id, args.session), t));
 // other_sign_in: what the same tool asked through another sign-in, so a session
 // that signed in again finds its own. Never the answer nor the session it was
 // asked with: the session that asked knows its own
 export async function myDecisions(env, person, tool, session, t = now()) {
   const list = await live(env.DB, person.id);
   const others = session ? [] : list.filter(d => d.client === tool.name && !owns(d, tool));
-  return { decisions: list.filter(d => owns(d, tool, session) && (!session || d.session === session)).map(d => ({ ...seen(env, d, t), ...(d.session ? { session: d.session } : {}) })),
-    ...(others.length ? { other_sign_in: others.map(d => { const s = stateOf(d, t); return { id: d.id, state: STATE_WORDS[s] || s, question: d.question, next: again(d) }; }) } : {}) };
+  return { decisions: list.filter(d => owns(d, tool, session) && (!session || d.session === session)).map(d => ({ ...seen(env, person, d, t), ...(d.session ? { session: d.session } : {}) })),
+    ...(others.length ? { other_sign_in: others.map(d => { const s = stateOf(heard(d, t), t); return { id: d.id, state: STATE_WORDS[s] || s, question: d.question, next: again(d) }; }) } : {}) };
 }
 
 // Changes what is asked. An answer that waited for its session counts no more.
@@ -235,34 +246,35 @@ export const revise = (env, person, tool, args, t = now()) => caught(async () =>
   const got = await change(db, db.prepare(`UPDATE decisions SET session = ?, kind = ?, level = ?, rank = ?, who = ?, since = ?, question = ?, facts = ?, answers = ?, why = ?, reply = ?, url = ?${fresh ? ", version = version + 1, state = 'open', changed_at = ?, closed_at = NULL" : ""}
     WHERE id = ? AND version = ? AND state IN ('open', 'answered') RETURNING *`).bind(n.session, n.kind, n.level, n.rank, n.who, n.since, n.question, JSON.stringify(n.facts), JSON.stringify(n.answers), n.why, n.reply && JSON.stringify(n.reply), n.url, ...(fresh ? [t] : []), d.id, d.version), d.id, "revise", by(tool), t);
   if (!got) no("It changed meanwhile. Read it again.");
-  return seen(env, got, t);
+  return seen(env, person, got, t);
 });
 
 // The session takes the answer, then says that it is done. Both are one
 // statement each, so an answer is taken once, and one taken back is never
-// taken. Thoughts with no answer approve nothing, so there is nothing to take
-const TAKES = "state = 'answered' AND answer IS NOT NULL AND answer_version = version AND answered_at >= ?";
+// taken. Thoughts with no answer approve nothing, so there is nothing to take,
+// and neither is there while the person can still undo it
+const TAKES = "state = 'answered' AND answer IS NOT NULL AND answer_version = version AND answered_at BETWEEN ? AND ?";
 export const progress = (env, person, tool, args, t = now()) => caught(async () => {
   const db = env.DB, note = text(args.note, "note", LIMITS.note) || null;
   if (!["in work", "done"].includes(args.state)) no('state is "in work" or "done".');
   const d = await mine(db, person, tool, args.id, args.session);
-  const work = args.state === "in work";
-  const r = await change(db, work ? db.prepare(`UPDATE decisions SET state = 'work', note = ? WHERE id = ? AND ${TAKES} RETURNING *`).bind(note, d.id, t - EXPIRES_MS)
+  const work = args.state === "in work", counts = [t - EXPIRES_MS, t - UNDO_MS];
+  const r = await change(db, work ? db.prepare(`UPDATE decisions SET state = 'work', note = ? WHERE id = ? AND ${TAKES} RETURNING *`).bind(note, d.id, ...counts)
     // An answer with nothing to do after it ("not now") is taken and done at once
-    : db.prepare(`UPDATE decisions SET state = 'done', note = ?, closed_at = ? WHERE id = ? AND ((${TAKES}) OR state = 'work') RETURNING *`).bind(note, t, d.id, t - EXPIRES_MS), d.id, work ? "work" : "done", by(tool), t, { note });
-  if (r) return { ...seen(env, r, t), ...(work ? { next: "The answer is yours. Act on exactly this one, once, then say done." } : {}) };
+    : db.prepare(`UPDATE decisions SET state = 'done', note = ?, closed_at = ? WHERE id = ? AND ((${TAKES}) OR state = 'work') RETURNING *`).bind(note, t, d.id, ...counts), d.id, work ? "work" : "done", by(tool), t, { note });
+  if (r) return { ...seen(env, person, r, t), ...(work ? { next: "The answer is yours. Act on exactly this one, once, then say done." } : {}) };
   // Taken before: the note is kept, and the answer is given to nobody again
   const noted = work && await change(db, db.prepare("UPDATE decisions SET note = COALESCE(?, note) WHERE id = ? AND state = 'work' RETURNING *").bind(note, d.id), d.id, "work", by(tool), t, { note });
-  if (noted) { const { answer, maintainer_note, ...rest } = seen(env, noted, t); return { ...rest, already: true, next: NEXT.work }; }
-  const s = stateOf(await mine(db, person, tool, args.id, args.session), t);
-  return no(s === "open" ? "It has no answer that counts. Do not act." : ["expired", "noted"].includes(s) ? NEXT[s] : `It is ${s} already.`);
+  if (noted) { const { answer, maintainer_note, ...rest } = seen(env, person, noted, t); return { ...rest, already: true, next: NEXT.work }; }
+  const is = await mine(db, person, tool, args.id, args.session), s = stateOf(is, t), n = alone(is, t);
+  return no(n ? `${first(person)} can still undo this for ${n} s. Take it then.` : s === "open" ? "It has no answer that counts. Do not act." : ["expired", "noted"].includes(s) ? NEXT[s] : `It is ${s} already.`);
 });
 
 export const withdraw = (env, person, tool, args, t = now()) => caught(async () => {
   const db = env.DB, why = text(args.why, "why", LIMITS.note, { need: true }), d = read(await db.prepare("SELECT * FROM decisions WHERE id = ? AND person_id = ? AND client = ?").bind(Number.isInteger(args.id) ? args.id : 0, person.id, tool.name).first());
   if (!d) no(NONE);
   const r = await change(db, db.prepare("UPDATE decisions SET state = 'withdrawn', note = ?, closed_at = ? WHERE id = ? AND state IN ('open', 'answered') RETURNING *").bind(why, t, d.id), d.id, "withdraw", by(tool), t, { note: why });
-  return r ? seen(env, r, t) : no(d.state === "work" ? "Its answer is in work. Say done when it is." : "It is closed already.");
+  return r ? seen(env, person, r, t) : no(d.state === "work" ? "Its answer is in work. Say done when it is." : "It is closed already.");
 });
 
 // ---- what the person's own page may do. Never a tool: a grant has no page
@@ -323,9 +335,9 @@ export async function decisionsOf(env, person, t = now()) {
 }
 // The answers that wait for their session, for the answer to a machine's
 // report: a watcher on the machine then tells the session. Not the words, which
-// only the session's own tool reads
+// only the session's own tool reads, and not one that can still be undone
 export async function answersWaiting(env, personId, t = now()) {
-  return (await env.DB.prepare("SELECT id, session, client, answered_at FROM decisions WHERE person_id = ? AND closed_at IS NULL AND state = 'answered' AND answered_at >= ? ORDER BY answered_at").bind(personId, t - EXPIRES_MS).all()).results
+  return (await env.DB.prepare("SELECT id, session, client, answered_at FROM decisions WHERE person_id = ? AND closed_at IS NULL AND state = 'answered' AND answered_at BETWEEN ? AND ? ORDER BY answered_at").bind(personId, t - EXPIRES_MS, t - UNDO_MS).all()).results
     .map(d => ({ id: d.id, session: d.session || "", client: d.client, answered: iso(d.answered_at) }));
 }
 // Once a day: an answer that nobody took is closed, and so is one in work for a

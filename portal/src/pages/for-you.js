@@ -2,7 +2,8 @@
 // rows and their order): a row says who waits and since when, the question,
 // where it is from and who asks; a press opens it to its facts and buttons.
 // A row is a <details>, so it opens with no script, and one is open at a
-// time (they share a name). ?row=<id> opens one from a link. The rows that
+// time (they share a name). ?row=<id> opens one from a link. With the page's
+// script an answered row leaves at once and a notification has its Undo. The rows that
 // wait with the maintainer's coordinator first are the same ones in a fold
 // under these, out of the count. What was answered is in a fold too, before
 // that one: it waits for nobody, and Undo is there while it can be undone.
@@ -17,7 +18,7 @@ import { RANKS, UP_MS, waitsForYou } from "../for-you.js";
 import { HOLD_MS } from "../pull-holds.js";
 import { draftBox, draftAct, draftWords, toolName } from "../mcp/drafts.js";
 import { closeWords } from "../takedown.js";
-import { FACTS, SENDS, LIMITS, visible } from "../decisions.js";
+import { FACTS, SENDS, LIMITS, UNDO_MS, visible } from "../decisions.js";
 import { reviewCard, unlinkedForms } from "../maint.js";
 import { NAME as BOT, botSays } from "../zyperbot.js";
 import { REPORTER_DAYS, reportSays } from "../zyperbot-queue.js";
@@ -60,6 +61,8 @@ export const drawnPosts = (room, asked) => newPosts(room).filter((r, i) => i < P
 const drawn = room => r => r.kind !== "post" || room.posts.has(r.post.id);
 const draftFacts = b => b.drafts.flatMap(x => [[draftAct(x), draftWords(x)], ...(x.why ? [[tr("Why"), x.why]] : []), ...(x.result ? [[tr("Last try"), x.result]] : [])]);
 
+// What an answer to a row is, for the page's notification (public/board/board.js)
+const saysOf = (r, w) => (r.kind === "pull" ? tr("Pull request #{n}", { n: r.pr }) : r.decision && r.decision.reply ? tr("Reply to {name}", { name: w.who }) : w.who);
 // A row in words: who, question and its second line, who asks, facts as
 // [label, value], a line above the buttons, and its links as [words, address]
 function say(r, t, room) {
@@ -139,7 +142,7 @@ function decide(d, w) {
   // Taken back: the words are there as they were sent
   const taken = before === d.version, words = d.reply && !d.reply.messages && (taken && d.answer_text ? d.answer_text : d.reply.text), field = `say-${d.id}-${d.version}`;
   return html`${old ? html`<div class="chg"><p>${tr("It changed since your answer, so that answer does not count. Read it again.")}</p><p class="small">${tr("Your answer was: {answer}", { answer: saidOf(d) })}</p>${thoughts(d.answer_note)}${d.answer_text ? html`<details class="fold" id="${`was-${d.id}`}"><summary>${tr("The text of that answer")}</summary>${sentWords(d)}</details>` : ""}</div>` : ""}
-<form method="post" action="${`/board/control-room/decisions/${d.id}`}" class="dec"><input type="hidden" name="version" value="${d.version}">${held ? html`<button disabled hidden></button><input type="hidden" name="held" value="">` : ""}
+<form method="post" action="${`/board/control-room/decisions/${d.id}`}" class="dec" data-undo="${`/board/control-room/decisions/${d.id}/undo`}"><input type="hidden" name="version" value="${d.version}">${held ? html`<button disabled hidden></button><input type="hidden" name="held" value="">` : ""}
 <fieldset class="opts"><legend class="sr">${tr("Your answer")}</legend>${d.answers.map((a, i) => html`<label class="${i ? "opt" : "opt sug"}"><input type="radio" id="${`opt-${d.id}-${d.version}-${a.key}`}" name="answer" value="${a.key}"${i ? "" : raw(" checked")}><span><b>${labelOf(d, a.key)}</b>${i ? "" : html` <span class="tg">${tr("Suggested")}</span>${d.why ? html`<small>${tr("Why: {why}", { why: d.why })}</small>` : ""}`}</span></label>`)}</fieldset>
 ${d.reply && d.reply.messages ? messageBoxes(taken && d.answer_messages && d.answer_messages.length ? d.answer_messages : d.reply.messages, field) : d.reply ? html`<label for="${field}">${tr("Your reply, as it will be sent")}</label><textarea id="${field}" name="text" rows="${rowsFor(words)}" maxlength="${LIMITS.text}">
 ${words}</textarea>` : ""}<label for="${`own-${field}`}">${tr("Add your thoughts")}</label><textarea id="${`own-${field}`}" name="thoughts" rows="2" maxlength="${LIMITS.thoughts}">
@@ -150,7 +153,7 @@ ${held ? html`<div class="gate">${factList(FOUR(d))}<p>${tr("Hold the button for
 // A contributor's pull request: GitHub is where it is answered, and "Not yet"
 // takes it out of this maintainer's lists (src/pull-holds.js). seen: how far
 // this page has read
-const pullForm = (r, w, room) => html`<form method="post" action="${`/board/control-room/pulls/${r.pr}/hold`}" class="dec"><input type="hidden" name="seen" value="${room.sources.github.at}">
+const pullForm = (r, w, room) => html`<form method="post" action="${`/board/control-room/pulls/${r.pr}/hold`}" class="dec" data-undo="${`/board/control-room/pulls/${r.pr}/hold/undo`}"><input type="hidden" name="seen" value="${room.sources.github.at}">
 <label for="${`own-pr-${r.pr}`}">${tr("Add your thoughts")}</label><textarea id="${`own-pr-${r.pr}`}" name="thoughts" rows="2" maxlength="${LIMITS.thoughts}">
 ${r.back === "undone" && r.hold.note ? r.hold.note : ""}</textarea>
 <div class="fya">${w.links.map(([l, href]) => go(href, l, "btn pri"))}<button class="btn">${tr("Not yet")}</button></div></form>`;
@@ -178,7 +181,7 @@ function row(r, t, asked, room) {
   // A draft's own form shows its words, once, in their edit box, a post's card
   // all of its own, and a held decision its four facts, above the button
   const facts = r.kind === "draft" || r.kind === "post" ? [] : d && d.shown === 2 ? w.facts.slice(FOUR(d).length) : w.facts;
-  return html`<details class="${`fy k-${r.kind}`}" name="for-you" id="${`fy-${r.id}`}"${asked === r.id ? raw(" open") : ""}><summary><span class="who">${w.who}<small>${tr("waits {age}", { age: span(t - r.since) })}</small></span><span class="q">${w.q}${w.sub ? html`<small>${w.sub}</small>` : ""}${r.up ? html`<small>${tr("It waited more than a day with the coordinator.")}</small>` : ""}${BACK[r.back] ? html`<small>${BACK[r.back](span(t - r.hold.at))}</small>` : ""}</span>
+  return html`<details class="${`fy k-${r.kind}`}" name="for-you" id="${`fy-${r.id}`}" data-says="${saysOf(r, w)}"${asked === r.id ? raw(" open") : ""}><summary><span class="who">${w.who}<small>${tr("waits {age}", { age: span(t - r.since) })}</small></span><span class="q">${w.q}${w.sub ? html`<small>${w.sub}</small>` : ""}${r.up ? html`<small>${tr("It waited more than a day with the coordinator.")}</small>` : ""}${BACK[r.back] ? html`<small>${BACK[r.back](span(t - r.hold.at))}</small>` : ""}</span>
 <span class="fyt">${TAG[rank] ? html`<span class="${`tg ${rank}`}">${tr(TAG[rank])}</span>` : ""}${changed ? html`<span class="tg line">${tr("Changed since your answer")}</span>` : ""}<span class="tg">${d ? (ASKED[d.kind] ? tr(ASKED[d.kind]) : "Board") : from(r.kind)}</span>${w.by ? html`<span class="by">${tr("from {name}", { name: w.by })}</span>` : ""}</span></summary>
 <div class="fyb">${factList(facts)}${w.note ? html`<p class="${k.answer === "session" ? "lv" : "fyn"}">${w.note}</p>` : ""}${d && d.reply ? exchange(d, t) : ""}${BACK[r.back] ? thoughts(r.hold.note) : ""}${answers(r, w, room)}</div></details>`;
 }
@@ -196,7 +199,7 @@ export function lane(room, me, asked, also = false) {
   // A list of rows, and under it how many new posts it has when not all are drawn
   const list = rs => { const posts = rs.filter(r => r.kind === "post"), shown = posts.filter(drawn(room)).length;
     return html`${rs.filter(drawn(room)).map(r => row(r, t, asked, room))}${shown < posts.length ? html`<p class="count">${tr("The oldest {max} of {total}. The rest show as these are sorted.", { max: shown, total: posts.length })}</p>` : ""}`; };
-  return html`<section class="foryou" id="for-you"><div class="fyh"><h2>${tr("For you")} <span class="${n ? "cnt some" : "cnt"}">${n}</span></h2><p>${n ? tr("Each one waits for your answer. Contributors come first.") : missing.length || also ? "" : tr("Nothing waits for you.")}${missing.map(x => html` <span class="gap">${x}</span>`)}</p>${pick(room)}</div>
+  return html`<section class="foryou" id="for-you" data-undo="${UNDO_MS}"><div class="fyh"><h2>${tr("For you")} <span class="${n ? "cnt some" : "cnt"}">${n}</span></h2><p>${n ? tr("Each one waits for your answer. Contributors come first.") : missing.length || also ? "" : tr("Nothing waits for you.")}${missing.map(x => html` <span class="gap">${x}</span>`)}</p>${pick(room)}</div>
 ${list(rows)}${told.length ? html`<details class="fold aside" id="fy-answered"${told.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Answered, {n}", { n: told.length })}</summary>${told.map(r => row(r, t, asked, room))}</details>` : ""}${aside.length ? html`<details class="fold aside" id="fy-aside"${aside.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("With the coordinator, {n}", { n: aside.length })}</summary><p>${aside.some(r => r.kind !== "report") ? tr("Your coordinator takes these first. One that waits more than a day moves up to you.") : ""} ${aside.some(r => r.kind === "report") ? tr("A test report that ZyperBot could not decide stays here: the coordinator checks it.") : ""}</p>${list(aside)}</details>` : ""}${past.length ? html`<details class="fold past" id="fy-past"${past.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Closed in the last day, {n}", { n: past.length })}</summary><ol class="log">${past.map(({ decision: d }) => html`<li><time datetime="${new Date(d.closed_at).toISOString()}">${span(t - d.closed_at)}</time><span>${d.who}: ${d.question} <b>${d.now === "withdrawn" ? tr(STATE.withdrawn) : saidOf(d)}</b>${d.note ? html` · ${d.note}` : ""}</span></li>`)}</ol></details>` : ""}</section>`;
 }
 

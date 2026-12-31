@@ -1953,5 +1953,10 @@
  "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "ZyperBot이 결정하지 못한 테스트 보고서는 여기에 남아요. 코디네이터가 확인해요.",
  "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "로그로 증명되지 않는 테스트 보고서는 답변과 메모도 읽어요. 이때 기기, 테스트에 걸린 시간, 내 다른 보고서 중 집계된 것과 거절된 것의 수도 함께 읽어요. 로그나 이름은 절대 읽지 않아요.",
  "There is no check to take back on this report.": "이 보고서에는 회수할 확인이 없어요.",
- "This report waits for no check: somebody checked it, or its logs prove it.": "이 보고서는 확인을 기다리지 않아요. 누군가 이미 확인했거나 로그로 증명돼요."
+ "This report waits for no check: somebody checked it, or its logs prove it.": "이 보고서는 확인을 기다리지 않아요. 누군가 이미 확인했거나 로그로 증명돼요.",
+ "Reply to {name}": "{name}님에게 보낸 답장",
+ "{what}: {answer}": "{what}: {answer}",
+ "Not taken back. {why}": "취소하지 못했어요. {why}",
+ "No connection to the Board. Try again when it is back.": "Board에 연결할 수 없어요. 연결이 돌아오면 다시 시도해 주세요.",
+ "You are signed out. Sign in, then send it again.": "로그아웃되었어요. 로그인한 다음 다시 보내 주세요."
 }

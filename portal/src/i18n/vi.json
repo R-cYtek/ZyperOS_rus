@@ -1953,5 +1953,10 @@
  "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "Báo cáo thử mà ZyperBot không quyết định được sẽ nằm lại đây: điều phối viên sẽ kiểm tra.",
  "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "Nó cũng đọc câu trả lời và ghi chú của báo cáo thử mà nhật ký kèm theo không chứng minh được, cùng với máy, thời gian làm các bài thử, và số báo cáo khác của bạn đã được tính hoặc bị từ chối; không bao giờ đọc nhật ký hay tên của bạn.",
  "There is no check to take back on this report.": "Báo cáo này không có lần kiểm tra nào để thu hồi.",
- "This report waits for no check: somebody checked it, or its logs prove it.": "Báo cáo này không chờ kiểm tra: đã có người kiểm tra, hoặc nhật ký của nó đã chứng minh."
+ "This report waits for no check: somebody checked it, or its logs prove it.": "Báo cáo này không chờ kiểm tra: đã có người kiểm tra, hoặc nhật ký của nó đã chứng minh.",
+ "Reply to {name}": "Trả lời cho {name}",
+ "{what}: {answer}": "{what}: {answer}",
+ "Not taken back. {why}": "Chưa rút lại được. {why}",
+ "No connection to the Board. Try again when it is back.": "Không kết nối được với Board. Hãy thử lại khi có kết nối.",
+ "You are signed out. Sign in, then send it again.": "Bạn đã đăng xuất. Hãy đăng nhập rồi gửi lại."
 }

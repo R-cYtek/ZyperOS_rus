@@ -1953,5 +1953,10 @@
  "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "ZyperBot が判断できなかったテストレポートはここに残ります。コーディネーターが確認します。",
  "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "ログで裏づけられないテストレポートについては、回答とメモも読みます。あわせて、本体、テストにかかった時間、あなたのほかのレポートがカウントされた数と却下された数も読みます。ログや名前を読むことはありません。",
  "There is no check to take back on this report.": "このレポートには、取り消せる確認はありません。",
- "This report waits for no check: somebody checked it, or its logs prove it.": "このレポートは確認待ちではありません。誰かが確認したか、ログで裏づけられています。"
+ "This report waits for no check: somebody checked it, or its logs prove it.": "このレポートは確認待ちではありません。誰かが確認したか、ログで裏づけられています。",
+ "Reply to {name}": "{name} への返信",
+ "{what}: {answer}": "{what}：{answer}",
+ "Not taken back. {why}": "取り消せませんでした。{why}",
+ "No connection to the Board. Try again when it is back.": "Board に接続できません。接続が戻ったらもう一度お試しください。",
+ "You are signed out. Sign in, then send it again.": "サインアウトされています。サインインしてから、もう一度送信してください。"
 }

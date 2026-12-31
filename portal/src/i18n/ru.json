@@ -2133,5 +2133,10 @@
  "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "Отчёт о проверке, по которому ZyperBot не смог принять решение, остаётся здесь: его проверяет координатор.",
  "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "Он также читает ответы и заметки из отчёта о проверке, который не подтверждается его логами, а вместе с ними: какая это консоль, сколько времени заняли тесты и сколько других ваших отчётов засчитали или отклонили; ваши логи и имя он не читает никогда.",
  "There is no check to take back on this report.": "В этом отчёте нет проверки, которую можно отозвать.",
- "This report waits for no check: somebody checked it, or its logs prove it.": "Этот отчёт не ждёт проверки: его уже проверили, или его подтверждают логи."
+ "This report waits for no check: somebody checked it, or its logs prove it.": "Этот отчёт не ждёт проверки: его уже проверили, или его подтверждают логи.",
+ "Reply to {name}": "Ответ для {name}",
+ "{what}: {answer}": "{what}: {answer}",
+ "Not taken back. {why}": "Не отозвано. {why}",
+ "No connection to the Board. Try again when it is back.": "Нет подключения к Board. Попробуйте ещё раз, когда оно появится.",
+ "You are signed out. Sign in, then send it again.": "Вы вышли из аккаунта. Войдите и отправьте ещё раз."
 }

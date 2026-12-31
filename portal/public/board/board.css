@@ -613,13 +613,19 @@ main a:not([class]):hover { color: var(--accent-ink); text-decoration-color: cur
 .simlist li { transition: border-color var(--t-quick) var(--ease-out); }
 .simlist li:hover { border-color: var(--accent-ink); }
 
-/* ---- The one-line message (DESIGN.md 11.8) ---- */
-.toast { position: fixed; z-index: 30; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); translate: -50% 12px; opacity: 0; display: flex; align-items: center; gap: 10px; max-width: min(92vw, 460px); padding: 12px 16px; border-radius: 14px; background: var(--text); color: var(--ground); font-size: 15px; font-weight: 600; box-shadow: 0 12px 30px rgba(var(--ink-rgb), .3); pointer-events: none; }
-.toast .px { width: 14px; height: 14px; color: var(--accent); }
-.toast.in { animation: toastin var(--t-move) var(--ease-out) forwards; }
-.toast.in.out { animation: toastout var(--t-fade-out) linear forwards; }
-@keyframes toastin { to { opacity: 1; translate: -50% 0; } }
-@keyframes toastout { from { opacity: 1; translate: -50% 0; } to { opacity: 0; translate: -50% 0; } }
+/* ---- The one-line messages (DESIGN.md 11.8), the newest at the bottom ---- */
+.toasts { position: fixed; z-index: 30; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); translate: -50% 0; display: grid; gap: 8px; justify-items: center; width: min(92vw, 460px); pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 12px 16px; border-radius: 14px; background: var(--text); color: var(--ground); font-size: 15px; font-weight: 600; line-height: 1.35; box-shadow: 0 12px 30px rgba(var(--ink-rgb), .3); animation: toastin var(--t-move) var(--ease-out); }
+.toast .px { flex: none; width: 14px; height: 14px; color: var(--accent); }
+.toast > span { min-width: 0; overflow-wrap: anywhere; }
+/* One with a button (Undo) or a link: it takes the pointer */
+.toast:has(button, a), .toast.warn { pointer-events: auto; }
+.toast :is(button, a) { flex: none; display: flex; align-items: center; min-height: 40px; margin: -8px -10px -8px 4px; padding: 0 12px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--ground) 16%, transparent); font: inherit; color: inherit; text-decoration: none; cursor: pointer; transition: background var(--t-quick) var(--ease-out); }
+.toast :is(button, a):hover { background: color-mix(in srgb, var(--ground) 28%, transparent); }
+.toast :is(button, a):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.toast.out { opacity: 0; pointer-events: none; animation: toastout var(--t-fade-out) linear; }
+@keyframes toastin { from { opacity: 0; translate: 0 12px; } }
+@keyframes toastout { from { opacity: 1; } }
 
 /* ---- Inputs ---- */
 input, textarea, select { transition: border-color var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }

@@ -1455,6 +1455,23 @@ What an answer may do, each rule in the statement that writes it:
    that signs in again is a new one, so a session that gives the `session` it asked with,
    through a tool of the same name, has its decisions back. One asked with no session
    cannot be given back: the session asks again and withdraws the old one.
+5. For its first ten seconds (`UNDO_MS`) an answer is the person's alone. It is stored
+   at once, so a page that closes loses nothing, but until then its session reads the
+   decision as `open`, `next` says for how long, `decision_progress` refuses, and a
+   machine's report does not have it.
+
+**An answer needs no reload** (`public/board/board.js`). As it is pressed, the row leaves
+the list, the count goes down and the step goes to the Board in the background (it goes
+to its end though the tab closes). A notification says what was answered, with Undo for
+those ten seconds; its time stands still while the pointer or the focus is on it. Three
+show at most, and one that had to go loses nothing: its row, in the fold Answered, has
+Undo until its session takes the answer. Undo, and an answer that did not go through (it
+changed meanwhile, no sign-in, no connection), put the row back open, as it was left, and
+the second one says why. The lane is then read again, unless something is being
+written in it; a page of it from before the last step is never shown (`ZB.sends`). A
+new post, a draft, a claim and a close ask go the same way with no Undo, since the
+Board tells people about them at once. "Not yet" on a pull request has Undo. Without
+the script each form works with a reload.
 
 An answered row is quiet in the fold Answered, with how far it is; an hour after it is
 done it is a line under the rows, for a day. Each step is kept in `decision_steps`, with the tool and its sign-in,

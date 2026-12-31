@@ -2013,5 +2013,10 @@
  "A test report that ZyperBot could not decide stays here: the coordinator checks it.": "Un resoconto dei test su cui ZyperBot non è riuscito a decidere resta qui: lo controlla il coordinatore.",
  "It also reads the answers and notes of a test report that its logs do not prove, with the handheld, how long the tests took, and how many of your other reports counted or were turned down; never your logs or your name.": "Legge anche le risposte e le note di un resoconto dei test che i suoi log non dimostrano, con la console, quanto sono durati i test e quanti dei tuoi altri resoconti hanno contato o sono stati respinti; mai i tuoi log né il tuo nome.",
  "There is no check to take back on this report.": "Su questo resoconto non c'è nessun controllo da revocare.",
- "This report waits for no check: somebody checked it, or its logs prove it.": "Questo resoconto non aspetta nessun controllo: qualcuno l'ha controllato, o i suoi log lo dimostrano."
+ "This report waits for no check: somebody checked it, or its logs prove it.": "Questo resoconto non aspetta nessun controllo: qualcuno l'ha controllato, o i suoi log lo dimostrano.",
+ "Reply to {name}": "Risposta a {name}",
+ "{what}: {answer}": "{what}: {answer}",
+ "Not taken back. {why}": "Non ritirata. {why}",
+ "No connection to the Board. Try again when it is back.": "Nessuna connessione al Board. Riprova quando torna.",
+ "You are signed out. Sign in, then send it again.": "Non hai più effettuato l'accesso. Accedi, poi invia di nuovo."
 }
