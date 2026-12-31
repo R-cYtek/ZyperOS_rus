@@ -3618,8 +3618,9 @@ static void home_pill(bool home)
 }
 
 /* L2 and R2 without SELECT (RUN alone=): rewind and fast forward for as long
- * as they are held, each only where the system's games have no use for it (the
- * launcher's to know) and the player's map leaves it as it is. A press under
+ * as they are held, each where the launcher gives it to them: it knows the
+ * system's games, the player's choice and the map, and says it again with
+ * every map it sends. A press under
  * SELECT or MENU is theirs, and so is one SELECT comes to right after: that is
  * the chord's from then (chord.h, CHORD_LEAD_MS). */
 static uint32_t g_alone, g_bare, g_bare_went;
@@ -3632,8 +3633,8 @@ static uint32_t bare_poll(uint32_t pad, uint32_t was, uint32_t hid, uint32_t too
 	if (down && !g_dual && !(pad & (DIATOM_BIT(DIATOM_BTN_SELECT) | DIATOM_BIT(DIATOM_BTN_MENU)))) {
 		uint32_t b = 0;
 
-		if ((down & DIATOM_BIT(DIATOM_BTN_L2)) && diatom_input_plain(DIATOM_BTN_L2)) b |= DIATOM_BIT(DIATOM_BTN_L2);
-		if ((down & DIATOM_BIT(DIATOM_BTN_R2)) && diatom_input_plain(DIATOM_BTN_R2)) b |= DIATOM_BIT(DIATOM_BTN_R2);
+		if ((down & DIATOM_BIT(DIATOM_BTN_L2)) && !diatom_input_stick_key(DIATOM_BTN_L2)) b |= DIATOM_BIT(DIATOM_BTN_L2);
+		if ((down & DIATOM_BIT(DIATOM_BTN_R2)) && !diatom_input_stick_key(DIATOM_BTN_R2)) b |= DIATOM_BIT(DIATOM_BTN_R2);
 		g_bare |= b;
 		g_bare_went |= b;
 	}
