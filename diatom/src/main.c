@@ -232,6 +232,7 @@ static void hotkeys_set(const char *spec, bool say);
 static void menu_button_live(const char *word, const char *mark);
 static void bg_report(bool wait, bool apply);
 static void levels_forget(void);
+static bool          g_display_set;
 static void apply_display(int mode, diatom_filter filter);
 static void load_refused(void);
 
@@ -3199,7 +3200,7 @@ static bool state_plane_msg(const diatom_msg *m)
 		 * rather than growing a second path that could disagree with it. */
 		apply_display(g_mode, g_filter);
 		return true;
-	case DIATOM_MSG_SETDISPLAY: display_set(m); return true;
+	case DIATOM_MSG_SETDISPLAY: display_set(m); g_display_set = true; return true;
 	case DIATOM_MSG_SETHUD:     hud_set(m); return true;
 	case DIATOM_MSG_SETRUMBLE:  diatom_env_rumble_level(m->rumble); return true;
 	case DIATOM_MSG_SETEQ:
@@ -3415,6 +3416,62 @@ static bool game_msg(const diatom_msg *m)
 		return true;
 	default:
 		return state_plane_msg(m);
+	}
+}
+
+/* Poll once for a launcher message: 0 for empty or disconnect, -1 when stop or
+ * pause stops draining further messages this turn, 1 otherwise. */
+static int step_proto_msg(bool *stop, int timeout_ms)
+{
+	diatom_msg m;
+
+	if (!diatom_proto_active()) return 0;
+	switch (diatom_proto_poll(&m, timeout_ms, true)) {
+	case DIATOM_MSG_NONE:
+	case DIATOM_MSG_HANGUP:
+		return 0;
+	case DIATOM_MSG_STOP:
+		*stop = true;
+		return -1;
+	case DIATOM_MSG_QUIT:
+		*stop = true;
+		g_quit_requested = true;
+		return -1;
+	/* Consumed at the top of the next frame beside the MENU press it stands in
+	 * for, not mid-frame after a frame was already presented. */
+	case DIATOM_MSG_PAUSE:
+		g_pause_requested = true;
+		return -1;
+	/* The lid's sleep: battery save flushed first so the launcher can sleep. */
+	case DIATOM_MSG_FLUSH:
+		diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
+		return 1;
+	default:
+		game_msg(&m);
+		return 1;
+	}
+}
+
+/* Wait briefly when a launcher is connected so SETDISPLAY and its companion
+ * messages queued right after RUN apply before the first warmup frame. */
+static void wait_initial_display(bool *stop)
+{
+	uint64_t deadline = diatom_port_now_us() + 15000;
+	int n, spins = 0;
+
+	for (n = 0; n < 64 && !*stop; n++) {
+		if (step_proto_msg(stop, 0) <= 0) break;
+	}
+	while (!*stop && !g_display_set && diatom_proto_connected() && spins++ < 16) {
+		uint64_t now = diatom_port_now_us();
+		int left_ms;
+
+		if (now >= deadline) break;
+		left_ms = (int)((deadline - now + 999) / 1000);
+		if (step_proto_msg(stop, left_ms) <= 0) return;
+		for (n = 0; n < 64 && !*stop; n++) {
+			if (step_proto_msg(stop, 0) <= 0) break;
+		}
 	}
 }
 
@@ -5400,6 +5457,7 @@ static int run_session_inner(const diatom_session *sn)
 		printf("diatom: screens=2, but %dx%d does not cut in two; one picture\n",
 		       g_base_w, g_base_h);
 	}
+	g_display_set = false;
 	set_strength(sn->strength);
 	apply_display(sn->mode, sn->filter);
 	border_from_arg();
@@ -5429,6 +5487,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * by a reviewer before that. Off until SETIDLE turns it back on. */
 	g_idle_after_ms = g_idle_warn_ms = 0;
 	idle_restart();
+	if (!sn->paused) wait_initial_display(&stop);
 
 	/* The display handover, and the reason the protocol separates ERROR from
 	 * EXIT: from here the launcher must stop drawing. Announced before the
@@ -6010,26 +6069,7 @@ static int run_session_inner(const diatom_session *sn)
 		 * thread: said, and a load handed to the core, between two frames */
 		bg_report(false, true);
 
-		if (diatom_proto_active()) {
-			diatom_msg m;
-			switch (diatom_proto_poll(&m, 0, true)) {
-			case DIATOM_MSG_STOP: stop = true; break;
-			case DIATOM_MSG_QUIT: stop = true; g_quit_requested = true; break;
-			/* Consumed at the top of the next frame, beside the MENU press it
-			 * stands in for - not here, because the menu takes the display and
-			 * this is the middle of a frame that has already been presented. */
-			case DIATOM_MSG_PAUSE: g_pause_requested = true; break;
-			/* The lid's sleep: the battery save on the card now, and the
-			 * answer only once it is there. The launcher waits for it
-			 * before it writes /sys/power/state. */
-			case DIATOM_MSG_FLUSH:
-				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
-				break;
-			/* HANGUP is deliberately not a stop. Diatom is a separate process
-			 * so a launcher that died cannot take a running game with it. */
-			default: game_msg(&m); break;
-			}
-		}
+		step_proto_msg(&stop, 0);
 
 		/* The level keys, stepped here from what the port reports, before the
 		 * tick that reports a move and the MENU chord check that reads one. */
