@@ -233,6 +233,8 @@ def transfer(tmp, mode):
         d.frames(3)
         check(not (base / 'Books').exists(), 'and has no folder of an app then')
         answer(base, d.p.pid, mode)
+        check(until(lambda: not (base / 'flags/zyperos-apps').exists(), bool, 6), 'the page takes the answer')
+        d.frames(3)
         there = until(lambda: (base / 'Books').is_dir(), bool, 6 if mode == 'open' else 1)
         check(there == (mode == 'open'), mode + ': Books is ' + ('a place' if there else 'no place') +
               ' of the page that is open')
