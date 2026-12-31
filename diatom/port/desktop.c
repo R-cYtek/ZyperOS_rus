@@ -979,6 +979,9 @@ static uint32_t script_held(uint32_t *tap)
 	return held;
 }
 
+/* The launcher's desk mode's buttons (DIATOM_DESKFB), as the last poll read them */
+static uint32_t g_fb_read;
+
 void diatom_port_input_poll(void)
 {
 	const Uint8 *keys;
@@ -1000,8 +1003,8 @@ void diatom_port_input_poll(void)
 	for (i = 0; i < sizeof keymap / sizeof keymap[0]; i++)
 		if (keys[keymap[i].key]) s |= DIATOM_BIT(keymap[i].btn);
 
-	g_buttons = s | script_held(&tap) |
-	            (g_fb ? __atomic_load_n(&g_fb->buttons, __ATOMIC_ACQUIRE) : 0);
+	if (g_fb) g_fb_read = __atomic_load_n(&g_fb->buttons, __ATOMIC_ACQUIRE);
+	g_buttons = s | script_held(&tap) | g_fb_read;
 	g_pressed = (g_buttons & ~before) | down | tap;
 	if (g_script_slow) diatom_test_clock_spend((uint64_t)g_script_slow * 1000);
 }
@@ -1128,6 +1131,27 @@ uint64_t diatom_port_now_us(void)
 	if (tclock_on()) return __atomic_load_n(&g_tclock_us, __ATOMIC_RELAXED);
 	return diatom_ticks_to_us(SDL_GetPerformanceCounter(),
 	                          SDL_GetPerformanceFrequency());
+}
+
+bool diatom_port_input_wait(double us)
+{
+	const uint64_t until = diatom_port_now_us() + (us > 0 ? (uint64_t)us : 0);
+
+	/* On the test clock nothing presses a key but the script, at a poll */
+	if (tclock_on()) {
+		if (us > 0) diatom_port_sleep_us(us);
+		return false;
+	}
+	for (;;) {
+		const uint64_t now = diatom_port_now_us();
+
+		SDL_PumpEvents();
+		if (SDL_HasEvent(SDL_KEYDOWN) || SDL_HasEvent(SDL_KEYUP) ||
+		    (g_fb && __atomic_load_n(&g_fb->buttons, __ATOMIC_ACQUIRE) != g_fb_read))
+			return true;
+		if (now >= until) return false;
+		diatom_nanosleep_us(until - now < 1000 ? (double)(until - now) : 1000);
+	}
 }
 
 void diatom_port_sleep_us(double us)

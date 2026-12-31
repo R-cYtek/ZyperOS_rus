@@ -2126,6 +2126,22 @@ static bool take_pause_request(void)
 	return v;
 }
 
+/* The sleep to the next turn, at `until`, while MENU is down: it ends as MENU
+ * is let go, and true then. The core's own poll said it before, after the
+ * rest of the sleep and one whole frame more of the game: 16 ms and more
+ * between the finger and the menu, in a heavy game two frames' time. Asked
+ * once too in a turn with no time left to sleep. */
+static bool menu_sleep(double until)
+{
+	for (;;) {
+		const double left = until - (double)diatom_port_now_us();
+
+		if (!diatom_port_input_wait(left > 0 ? left : 0)) return false;
+		if (diatom_env_menu_let_go()) return true;
+		if (left <= 0) return false;
+	}
+}
+
 /* `in_frame` for the Link Cable's holds (link_hold): the game is held
  * inside its frame, not between frames; with a `link_fd` (>= 0) until that
  * socket has something to read, said to the launcher as LINKBACK, which
@@ -5011,7 +5027,7 @@ static int run_session_inner(const diatom_session *sn)
 	uint32_t sel_took = 0;      /* shoulders SELECT's chords took this turn */
 	uint32_t stick_hold = 0;    /* Stick While Held buttons held as one (not a chord's) */
 	uint32_t sty_wait = 0;      /* d-pad and A held as the stylus came on */
-	bool     menu_armed = false, menu_chorded = false;
+	bool     menu_armed = false, menu_chorded = false, menu_up = false;
 	bool     state_late;        /* the state goes in after the warmup */
 	bool     resumed = false;   /* and it went in */
 	bool     saved = true;      /* the state on exit, when one was asked for */
@@ -5483,7 +5499,7 @@ static int run_session_inner(const diatom_session *sn)
 	held_at_entry = prev_buttons;
 	/* And a press the last game's polls gathered after its last turn is
 	 * not this one's */
-	(void)diatom_env_pressed();
+	diatom_env_pad_forget();
 	/* Nor is a volume key pressed on the shelf, already acted on there */
 	(void)diatom_port_level_keys();
 	sty_wait = 0;
@@ -5589,7 +5605,7 @@ static int run_session_inner(const diatom_session *sn)
 			diatom_audio_prime();
 			diatom_env_input_poll();
 			prev_buttons = diatom_env_input_state();
-			(void)diatom_env_pressed();
+			diatom_env_pad_forget();
 			held_at_entry = prev_buttons;
 			sel_reset(prev_buttons);
 			diatom_env_suppress(held_at_entry | (g_dual ? scr_own_keys(sty_on()) : 0));
@@ -5688,6 +5704,12 @@ static int run_session_inner(const diatom_session *sn)
 		int ran = 0;
 		double turn_busy = 0.0, turn_made = 0.0;   /* autorate_turn's */
 
+		/* MENU let go as the last turn slept (menu_sleep): its menu is
+		 * before the game's next frame, not after it */
+		if (menu_up) {
+			menu_up = false;
+			goto keys;
+		}
 		if (rw_wanted() != g_rw_has) rewind_open(av.timing.fps);
 		g_frame_fresh = false;
 		if (fast && diatom_audio_tape_plays()) {
@@ -6029,6 +6051,7 @@ static int run_session_inner(const diatom_session *sn)
 			}
 		}
 
+keys:
 		/* The level keys, stepped here from what the port reports, before the
 		 * tick that reports a move and the MENU chord check that reads one. */
 		diatom_levels_frame();
@@ -6470,7 +6493,7 @@ static int run_session_inner(const diatom_session *sn)
 					 * the menu again when let go. */
 					diatom_env_input_poll();
 					prev_buttons = diatom_env_input_state();
-					(void)diatom_env_pressed();
+					diatom_env_pad_forget();
 					menu_armed = false;
 
 					/* Resuming fast is the one moment the speed could surprise,
@@ -6510,6 +6533,8 @@ static int run_session_inner(const diatom_session *sn)
 			}
 		}
 		prev_buttons = buttons;
+		/* A turn for MENU alone, with no frame in it, has no time to keep */
+		if (ran == 0) continue;
 
 		{
 			size_t q = diatom_port_audio_queued();
@@ -6599,11 +6624,14 @@ static int run_session_inner(const diatom_session *sn)
 		}
 		g_turn_sound = 0;
 		now = diatom_port_now_us();
+		/* MENU held for its menu: let go, it is this turn's */
+		const bool menu_down = menu_armed && !menu_chorded && (prev_buttons & DIATOM_BIT(DIATOM_BTN_MENU));
 
 		if (next_us > (double)now) {
 			double d = next_us - (double)now;
 
-			diatom_port_sleep_us(d);
+			if (menu_down) menu_up = menu_sleep(next_us);
+			else           diatom_port_sleep_us(d);
 			step_sleep.us += d;
 			if (turn_short) step_sleep.short_us += d;
 		} else if (fast) {
@@ -6650,6 +6678,7 @@ static int run_session_inner(const diatom_session *sn)
 				break;
 			}
 		}
+		if (next_us <= (double)now && menu_down) menu_up = menu_sleep(0);
 		{
 			const double turn_us = (double)(diatom_port_now_us() - batch_t0);
 

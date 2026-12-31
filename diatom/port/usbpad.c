@@ -81,6 +81,9 @@ void usbpad_reset(void)
 
 uint32_t usbpad_held(void) { return g_usb.held; }
 
+_Static_assert(USBPAD_FDS >= OUTDEV_FDS, "usbpad.h's room for the reader's files");
+int usbpad_fds(struct pollfd *p) { return outdev_started ? (int)outdev_fds(p) : 0; }
+
 uint32_t usbpad_level_keys(void)
 {
 	const uint32_t out = g_level_held | g_level_pressed;

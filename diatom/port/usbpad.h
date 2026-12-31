@@ -4,6 +4,7 @@
 
 /* What a handheld's port calls beside its own keys for the pads and
  * keyboards plugged in (port/usbpad.c); the host asks diatom_port_usb. */
+#include <poll.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -20,5 +21,8 @@ uint32_t usbpad_held(void);
 /* Their volume and brightness keys (DIATOM_LEVEL_KEY_*), held or pressed
  * since last asked: OR'd into diatom_port_level_keys */
 uint32_t usbpad_level_keys(void);
+/* The files a wait for them reads, into `p`: how many, USBPAD_FDS at most */
+#define USBPAD_FDS 9
+int usbpad_fds(struct pollfd *p);
 
 #endif

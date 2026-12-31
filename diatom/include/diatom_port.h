@@ -914,6 +914,14 @@ uint64_t diatom_port_now_us(void);
  * pacing runs exactly the same whatever else the computer is doing. */
 void diatom_port_sleep_us(double us);
 
+/* The same wait, ended early by the pad: true as soon as it has something the
+ * next diatom_port_input_poll will read, at once where it is there already
+ * (0 only asks), and false once the time is over. The frame loop sleeps so
+ * while MENU is down, to see it let go as it happens and not a frame of the
+ * game later. The desktop's keys end it; its script's buttons do not, which
+ * change at a poll and never between two. */
+bool diatom_port_input_wait(double us);
+
 /* The last refresh a frame was flipped at, in diatom_port_now_us's time, and
  * the refresh period measured from the flips, for the display lock to keep
  * its frames half a refresh from the boundary. False where the port has no

@@ -276,6 +276,9 @@ void diatom_env_link_hold(diatom_link_hold_fn fn);
  * again too, gathered over all of a turn's frames (a fast turn runs several):
  * the frame loop's own keys, read once a turn. Each call starts it again. */
 uint32_t diatom_env_pressed(void);
+/* What the pad did until now is nobody's: at a game's start, and as a pause
+ * ends */
+void     diatom_env_pad_forget(void);
 
 /* The libretro pointer the core reads this frame: the stylus's, from
  * screens.h, in the whole frame's -0x7fff..0x7fff. See env.c. */
@@ -790,6 +793,11 @@ bool diatom_env_sticks_pushed(void);
  * itself and for the core, in place of the port's own two */
 void     diatom_env_input_poll(void);
 uint32_t diatom_env_input_state(void);
+/* The pad looked at between two frames for MENU alone: true once it is up,
+ * with nothing else pressed since the core's last poll. What is pressed
+ * otherwise is kept, and the core's next poll has it as if it had come then:
+ * the game and the hotkeys see nothing of this look. */
+bool     diatom_env_menu_let_go(void);
 /* Before each retro_run: the pad is read once a frame, at the core's poll or
  * its first question, whichever comes first (env.c, cb_input_poll) */
 void diatom_env_frame_begin(void);

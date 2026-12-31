@@ -144,6 +144,7 @@
 #include "toastplace.h"
 #include "panelgamma.h"
 #include "port_clock.h"
+#include "padwait.h"
 #include "port_cpufreq.h"
 #include "port_power.h"
 #include "rumble_evdev.h"
@@ -2448,6 +2449,16 @@ uint64_t diatom_port_now_us(void)
 }
 
 void diatom_port_sleep_us(double us) { diatom_nanosleep_us(us); }
+
+bool diatom_port_input_wait(double us)
+{
+	struct pollfd p[2 + USBPAD_FDS];
+	int n = 0;
+
+	if (g_pad_fd >= 0)  p[n++] = (struct pollfd){ .fd = g_pad_fd,  .events = POLLIN };
+	if (g_keys_fd >= 0) p[n++] = (struct pollfd){ .fd = g_keys_fd, .events = POLLIN };
+	return diatom_wait_fds(p, n + usbpad_fds(p + n), us);
+}
 
 void diatom_port_log(diatom_log_level lvl, const char *msg)
 {

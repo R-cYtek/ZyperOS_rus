@@ -1010,16 +1010,40 @@ bool diatom_env_sticks_pushed(void)
 	       g_usb.axes[0] || g_usb.axes[1] || g_usb.axes[2] || g_usb.axes[3];
 }
 
+/* What went down as MENU was looked at between two frames, for the core's
+ * poll after it: the chords are judged there */
+static uint32_t g_early;
+
+bool diatom_env_menu_let_go(void)
+{
+#ifdef DIATOM_REPLAY
+	/* A test start's rows are a poll a frame */
+	return false;
+#else
+	diatom_env_input_poll();
+	g_early |= env_input_pressed();
+	if (diatom_env_input_state() & DIATOM_BIT(DIATOM_BTN_MENU)) return false;
+	/* Another button went down first: a chord, perhaps, and the poll's to say */
+	if (g_early & ~DIATOM_BIT(DIATOM_BTN_MENU)) return false;
+	g_early = 0;
+	return true;
+#endif
+}
+
 static void cb_input_poll(void)
 {
+	uint32_t pressed;
+
 	/* A frame run again has its own answers: the pad, and the hotkeys on
 	 * it, are the next one's */
 	if (g_polled || rw_replaying()) return;
 	g_polled = true;
 	diatom_env_input_poll();
-	g_pressed |= env_input_pressed();
+	pressed = env_input_pressed() | g_early;
+	g_early = 0;
+	g_pressed |= pressed;
 	if (g_poll_hook)
-		g_hook_hide = g_poll_hook(diatom_env_input_state(), env_input_pressed(),
+		g_hook_hide = g_poll_hook(diatom_env_input_state(), pressed,
 		                          &g_hook_give);
 	turbo_tick();
 	if (p2_on()) p2_pads((unsigned)(diatom_port_now_us() / 1000), g_p2_pad);
@@ -1031,6 +1055,11 @@ uint32_t diatom_env_pressed(void)
 
 	g_pressed = 0;
 	return p;
+}
+
+void diatom_env_pad_forget(void)
+{
+	g_pressed = g_early = 0;
 }
 
 uint32_t diatom_env_p2_pad(void)
