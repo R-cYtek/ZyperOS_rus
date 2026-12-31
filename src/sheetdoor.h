@@ -47,7 +47,7 @@ bool select_now(app *a, bool shelf, const menu_style *page);
 bool sheet_menu_press(const app *a, const menu_style *page);
 /* The opening press was read, and its frame is on its way */
 bool select_waits(void);
-/* The sheet alone, where sheet_opens(sheet_place()) */
+/* Direct opening over a backdrop, without a parent menu. */
 select_end sheet_open(app *a, const menu_style *over, void *ctx);
 
 /* ---- for MP4's own screens (mp4_quick, src/nowplaying_screen.h) ---- */
@@ -72,6 +72,8 @@ void sheet_under(app *a);
 /* POWER pressed, Auto Off, or Power Off's tile answered: the way off of what
  * it is over. The sheet closes */
 void sheet_power(app *a);
+/* The footer and the exit action must agree, including over a paused game. */
+bool sheet_over_menu(void);
 /* MENU on the sheet itself also closes the menu below it. False on a
  * direct opening, including Diatom's MENU+SELECT. */
 bool sheet_close_menu(void);

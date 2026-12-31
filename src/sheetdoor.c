@@ -18,6 +18,7 @@ static bool g_games;
 /* The sheet that is up */
 static struct {
 	bool up, gone, close_menu;
+	bool over_menu;              /* distinct from the backdrop and POWER owner */
 	bool mp4;                    /* its Song tile was pressed */
 	bool shelf;                  /* the shelf is wanted: sheet_shelf */
 	const menu_style *over;
@@ -84,9 +85,14 @@ void sheet_auto_off(const app *a)
 	if (sheet_place() == SHEET_GAME) game_idle_say(a);
 }
 
+bool sheet_over_menu(void)
+{
+	return g_sheet.up && g_sheet.over_menu;
+}
+
 bool sheet_close_menu(void)
 {
-	if (!g_sheet.up || !g_sheet.over) return false;
+	if (!sheet_over_menu()) return false;
 	g_sheet.close_menu = true;
 	return true;
 }
@@ -160,7 +166,7 @@ bool sheet_ends(app *a)
 	       (sheet_place() != SHEET_HOME && plat_run_power_pressed());
 }
 
-select_end sheet_open(app *a, const menu_style *over, void *ctx)
+static select_end sheet_run(app *a, const menu_style *over, void *ctx, bool over_menu)
 {
 	const sheet_where w = sheet_place();
 	message_under was;
@@ -169,6 +175,7 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx)
 	/* From a page that the sheet opened: it is up already */
 	if (g_sheet.up || !sheet_opens(w)) return SELECT_BACK;
 	g_sheet.up = true;
+	g_sheet.over_menu = over_menu;
 	g_sheet.gone = g_sheet.mp4 = g_sheet.shelf = g_sheet.close_menu = false;
 	g_sheet.over = over;
 	g_sheet.ctx = ctx;
@@ -224,8 +231,15 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx)
 	return now || shelf || rec || close_menu ? SELECT_RESUME : SELECT_BACK;
 }
 
+/* The game shortcut needs the paused frame and its power rule, but
+ * game_sheet has no open menu. Only page_select can bring a menu here. */
+select_end sheet_open(app *a, const menu_style *over, void *ctx)
+{
+	return sheet_run(a, over, ctx, false);
+}
+
 select_end select_open(app *a, const menu_style *over, void *ctx)
 {
-	if (sheet_opens(sheet_place())) return sheet_open(a, over, ctx);
+	if (sheet_opens(sheet_place())) return sheet_run(a, over, ctx, over != NULL);
 	return mp4_open(a, over, ctx) ? SELECT_GONE : SELECT_BACK;
 }
