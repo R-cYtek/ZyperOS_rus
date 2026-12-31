@@ -411,12 +411,26 @@ static inline bool hotfit_named(char *out, size_t size, const char *say, const c
                                 lb_width_fn width, void *ctx)
 {
 	char lines[LB_MAX_LINES][LB_LINE], cut[LB_LINE];
-	size_t n;
+	const char *slot;
+	size_t n, before, after;
 
+	/* One literal name slot in a translated sentence. Neither the text
+	 * supplied by the panel nor the name is a printf format. */
+	if (!out || !size) return false;
+	out[0] = 0;
+	if (!say || !name || !(slot = strchr(say, '%')) || slot[1] != 's' || strchr(slot + 2, '%')) return false;
+	before = (size_t)(slot - say);
+	after = strlen(slot + 2);
+	if (before >= size || after >= size - before || strlen(name) >= sizeof cut) return false;
 	snprintf(cut, sizeof cut, "%s", name);
 	n = strlen(cut);
 	for (;;) {
-		snprintf(out, size, say, cut);
+		const size_t count = strlen(cut);
+
+		if (count >= size - before - after) return false;
+		memcpy(out, say, before);
+		memcpy(out + before, cut, count);
+		memcpy(out + before + count, slot + 2, after + 1);
 		if (hotfit_all(out, lines, lb_fill(out, room, most, width, ctx, lines))) return true;
 		/* A character less, and no space or mark before the dots, as lb_fit has them */
 		if (n) n--;

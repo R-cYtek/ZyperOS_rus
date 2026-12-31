@@ -286,7 +286,7 @@ class Look:
         for p in ("src/sharesign.h", "diatom/port/sharesign.h"):
             t = bare(self.read(p))
             uses = [x.strip() for x in t.split("\n") if re.search(r"\bSHARESIGN_TV\b", x) and not x.startswith("#")]
-            self.ok(uses == ['return SHARESIGN_TV_HERE ? sharesign_file(SHARESIGN_TV, "zycast") : (sharesign_said){ 0, 0, false };'],
+            self.ok(uses == ['return SHARESIGN_TV_HERE ? sharesign_file(SHARESIGN_TV, "zycast") : (sharesign_said){ 0 };'],
                     "%s: the TV's file is opened past SHARESIGN_TV_HERE" % p)
         t = bare(self.read("src/shareidle.h"))
         for x in t.split("\n"):
@@ -345,9 +345,9 @@ PLANTS = [
     ("src/shareview_screen.c", "	if (screenshare_tv_here()) sharetv_settle();", "	sharetv_settle();", "the same, waited for"),
     ("src/shareview_screen.c", "		if (screenshare_tv_here()) tv_notice(", "		tv_notice(", "a TV's pop-up past the answer"),
     ("src/shareview_screen.c", "screenshare_on() || !screenshare_tv_here() ? S_", "screenshare_on() ? S_", "\"Sharing to the TV stopped\" past the answer"),
-    ("src/shareview_screen.c", "	if (way == WATCH_WIFI && screenshare_tv_here()) return where_page(a, &o);", "	return where_page(a, &o);", "the list of places with no TV"),
-    ("src/shareview_screen.c", "	if (way == WATCH_WIFI && screenshare_tv_here()) return where_page(a, &o);", "	if (!screenshare_tv_here()) return where_page(a, &o);", "the answer the wrong way round"),
-    ("src/shareview_screen.c", "return screenshare_tv_here() ? where_page(a, &o) : screenshare_screen(a, &o, WATCH_WIFI)", "return screenshare_tv_here() ? screenshare_screen(a, &o, WATCH_WIFI) : where_page(a, &o)", "and so in a choice of two"),
+    ("src/shareview_screen.c", "	if (way == WATCH_WIFI && screenshare_tv_here()) return where_page(a, &o, show);", "	return where_page(a, &o, show);", "the list of places with no TV"),
+    ("src/shareview_screen.c", "	if (way == WATCH_WIFI && screenshare_tv_here()) return where_page(a, &o, show);", "	if (!screenshare_tv_here()) return where_page(a, &o, show);", "the answer the wrong way round"),
+    ("src/shareview_screen.c", "return screenshare_tv_here() ? where_page(a, &o, show) : screenshare_screen(a, &o, WATCH_WIFI, false)", "return screenshare_tv_here() ? screenshare_screen(a, &o, WATCH_WIFI, false) : where_page(a, &o, show)", "and so in a choice of two"),
     ("src/shareview_screen.c", "	if (tv_now() != TV_OFF) return tv_page(a, &o);", "	if (sharetv_state() != TV_OFF) return tv_page(a, &o);", "a TV's page past the answer"),
     ("src/shareview_screen.c", "	const tv_state tv = tv_now();\n\n	/* The TV that shows it", "	const tv_state tv = sharetv_state();\n\n	/* The TV that shows it", "the row's value past the answer"),
     ("src/shareview_screen.c", "	return tv_now() == TV_ASKING || tv_now() == TV_ON ? sharetv_name() : NULL;", "	return sharetv_state() == TV_ON ? sharetv_name() : NULL;", "the TV's name for Quick Settings past the answer"),
@@ -366,7 +366,7 @@ PLANTS = [
     ("diatom/src/main.c", "#define SHARESIGN_TV_HERE sharesign_tv_beside()", "#define SHARESIGN_TV_HERE true", "Diatom's pill looking for a TV"),
     ("tools/portkeys.c", "screenshare_runs_now(sharesign_tv_beside())", "screenshare_runs_now(true)", "portkeys looking for a TV"),
     ("tools/portkeys.c", "sharesign_tv_beside() && spkquiet_kept(&all)", "spkquiet_kept(&all)", "portkeys looking for the quiet"),
-    ("src/sharesign.h", "return SHARESIGN_TV_HERE ? sharesign_file(SHARESIGN_TV, \"zycast\") : (sharesign_said){ 0, 0, false };", "return sharesign_file(SHARESIGN_TV, \"zycast\");", "the TV's file opened by whoever asks"),
+    ("src/sharesign.h", "return SHARESIGN_TV_HERE ? sharesign_file(SHARESIGN_TV, \"zycast\") : (sharesign_said){ 0 };", "return sharesign_file(SHARESIGN_TV, \"zycast\");", "the TV's file opened by whoever asks"),
     ("src/speakerquiet.h", "	if (!q->asked) return false;\n", "", "a share looked at with no quiet asked for"),
     ("src/device/build.h", "#define DEV_SHARE_TV DEV_HELPER_ZYCAST", "#define DEV_SHARE_TV 0", "the switch off, and the written lists not made again"),
     ("src/device/build.h", "#define DEV_SHARE_TV DEV_HELPER_ZYCAST", "#define DEV_SHARE_TV (1u << 11)", "a switch that is neither on nor off"),

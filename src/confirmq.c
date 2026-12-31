@@ -273,6 +273,8 @@ static const cq_def CQ[CQ_COUNT] = {
 	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
 	[CQ_WIFI_OFF_SSH] = { "wifi-off-ssh", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SSH,
 	                      CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_SHARE_SHOW_ALL] = { "share-show-all", S_SCREENSHARE_SHOW_YES, S_SCREENSHARE_SHOW_ASK, S_SCREENSHARE_SHOW_RECORD,
+	                        CANCEL, S_SCREENSHARE_SHOW_YES, CQ_LOSES },
 	[CQ_WIFI_OFF_SHARE] = { "wifi-off-share", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SHARE,
 	                        CANCEL, S_KEYHINT_TURN_OFF, 0 },
 };
@@ -399,6 +401,8 @@ cq_step cq_press(const cq_def *d, cq_state s, cq_key k, bool fresh)
 		r.edge = fresh;
 		return r;
 	}
+	/* A direction that opened the privacy warning can still repeat. */
+	if (d == cq_of(CQ_SHARE_SHOW_ALL) && !fresh && (along || across)) return r;
 	if (along) {
 		int dir = (k == CQK_LEFT || k == CQK_UP) ? -1 : +1, to = s.sel + dir;
 

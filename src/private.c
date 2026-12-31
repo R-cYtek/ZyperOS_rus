@@ -23,11 +23,11 @@
 #define LAND_MS 50              /* three refreshes at 60 Hz: past it, not counted */
 
 /* What a frame has, and what the capture was told: more is hidden with each */
-typedef enum { NOTHING, LIVE, SECRET } level;
+typedef enum { NOTHING, LIVE, SECRET, BLOCK } level;
 
 static level    g_mark;         /* the frame being drawn */
 static level    g_last;         /* the frame presented last */
-static level    g_told = SECRET;/* the capture was told; NOTHING: it may look */
+static level    g_told = BLOCK;/* the capture was told; NOTHING: it may look */
 static level    g_most;         /* the most in the frames g_without counts */
 static bool     g_waits;        /* told to hide, and has not answered */
 static bool     g_shut;         /* one is there and did not take this program in */
@@ -38,7 +38,8 @@ static bool     g_left;         /* one with a mark may still be on the panel */
 static bool     g_late;         /* the last frame was not seen to land */
 static int      g_without;      /* frames with less than g_told since the last with that */
 
-void private_mark(void) { g_mark = SECRET; }
+void private_block(void) { g_mark = BLOCK; }
+void private_mark(void) { if (g_mark < SECRET) g_mark = SECRET; }
 void private_mark_live(void) { if (g_mark < LIVE) g_mark = LIVE; }
 bool private_marked(void) { return g_mark != NOTHING; }
 
@@ -94,7 +95,7 @@ static long now_ms(void)
 static void fresh(void)
 {
 	g_waits = g_late = g_shut = false;
-	g_told = SECRET;
+	g_told = BLOCK;
 	g_most = NOTHING;
 	g_since = 0;
 	g_left = g_last != NOTHING;
@@ -191,11 +192,13 @@ bool private_may_show(void)
 		if (!g_since) g_since = now_ms();
 		return false;
 	}
-	if (g_told >= g_last && !g_waits) return true;          /* hidden already */
+	/* A fresh connection starts blocked too. Let three classified frames
+	 * land before a live reader can see past a previous app. */
+	if (g_told >= g_last && !g_waits) return true;
 	want = g_told > g_last ? g_told : g_last;               /* never less while an answer is owed */
 	/* Waited for once; while it still owes the answer, only looked at, so
 	 * the screen's keys go on */
-	switch ((want == SECRET ? capsay_hide : capsay_live)(g_waits ? 0 : CAPSAY_WAIT_MS)) {
+	switch ((want == BLOCK ? capsay_hide : want == SECRET ? capsay_sensitive : capsay_live)(g_waits ? 0 : CAPSAY_WAIT_MS)) {
 	case CAPSAY_WAITS:
 		if (!g_waits) fprintf(stderr, "private: the capture did not say it is hidden; the screen waits\n");
 		g_told = want;
@@ -221,7 +224,7 @@ void private_shown(bool (*landed)(int ms))
 	if (g_last > g_most) g_most = g_last;
 	if (g_late || ++g_without < FRAMES) return;
 	if (g_most == NOTHING) g_left = false;
-	if (g_most == NOTHING ? capsay_clear() : capsay_live_only()) {
+	if (g_most == NOTHING ? capsay_clear() : g_most == SECRET ? capsay_sensitive_only() : capsay_live_only()) {
 		g_told = g_most;
 		/* The page still waits for an answer that is owed */
 		if (!g_told) g_waits = false;

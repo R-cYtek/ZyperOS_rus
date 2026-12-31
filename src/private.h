@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_PRIVATE_H
 #define ZYPEROS_PRIVATE_H
 
-/* What must never be in a recording or a stream of the whole system:
+/* What a recording always hides and Share Screen hides by default:
  * passwords, PINs, codes that let somebody in, all typed text, and names that
  * tell who and where the player is.
  *
@@ -34,12 +34,11 @@
 
 #include <stdbool.h>
 
-/* This frame has a secret in it */
+/* Sensitive: hide from recordings and from a share without confirmation. */
 void private_mark(void);
-/* This one has what only a picture that is kept must not have: Share Screen's
- * own page, with the code that whoever watches has used already. They see it as
- * it is, and a recording has the card (CAP_LIVE, src/capshare.h). A secret in
- * the same frame hides it from both. */
+/* An app that forbids capture stays hidden even after Show All Screens. */
+void private_block(void);
+/* Visible to a live reader only. A private mark in the same frame wins. */
 void private_mark_live(void);
 /* `name` with the tag, to be drawn; good for as long as a screen keeps it.
  * NULL and "" as they are. */

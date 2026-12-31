@@ -49,14 +49,9 @@ void recsign_share_shot(int share) { G.share = (uint8_t)share; }
 
 void recsign_place(float scale, int w, int h, int sw, int left, int *x, int *y)
 {
-	const float in = (float)(canvas_w - TOPBAR_RIGHT) * scale, end = (float)sw - in;
-	const float beside = (float)sw - (float)(canvas_w - left + DS_REC_PILL_BESIDE) * scale;
-	/* Its words do not always fit left of the marks: then it is moved over
-	 * them as far as it needs, and goes back as the words close */
-	const float right = left > 0 ? fminf(fmaxf(beside, in + (float)w), end) : end;
-
-	*x = (int)lroundf(right) - w;
-	*y = (int)lroundf((float)TOPBAR_MID * scale - (float)h / 2);
+	(void)h;
+	(void)left;
+	recpill_place(scale, w, sw, 0, false, x, y);
 }
 
 static void look_at(Uint32 ms, recpill_look *l)
@@ -93,7 +88,7 @@ static bool put(const recpill_look *l, int sw, float scale)
 	G.w = w;
 	G.h = h;
 	G.x = x;
-	return plat_sign_show(G.px, w, h, x, y, l->share != 0);
+	return plat_sign_show(G.px, w, h, x, y, recpill_live(l->share));
 }
 
 void recsign_frame(void)
@@ -105,7 +100,7 @@ void recsign_frame(void)
 	recsign_place(scale, G.w, G.h, sw, corner_left(), &x, &y);
 	if (x == G.x) return;
 	G.x = x;
-	G.up = plat_sign_show(G.px, G.w, G.h, x, y, G.share != 0);
+	G.up = plat_sign_show(G.px, G.w, G.h, x, y, recpill_live(G.share));
 }
 
 bool recsign_refused(void)
@@ -128,7 +123,8 @@ static bool tick_share(Uint32 now)
 	const int n = sharesign_look(&s, now, &tv);
 
 	memset(&l, 0, sizeof l);
-	l.share = G.share = (uint8_t)(n ? n : tv ? RECPILL_TV : 0);
+	l.motion = (int16_t)sharesign_motion(&s, now, DS_MS_TURN);
+	l.share = G.share = (uint8_t)(n ? n : tv ? RECPILL_TV : l.motion < 0 ? RECPILL_EXIT : 0);
 	if (!G.share) {
 		sharesign_refused(&G.no, false, now);
 		return false;
@@ -144,7 +140,7 @@ static bool tick_share(Uint32 now)
 	G.colors = *theme();
 	G.up = put(&l, sw, scale);
 	/* Tried again at each look; there is room for it, so this is the display's no */
-	if (sharesign_refused(&G.no, !G.up, now)) G.refused = true;
+	if (sharesign_refused(&G.no, recpill_live(l.share) && !G.up, now)) G.refused = true;
 	return true;
 }
 

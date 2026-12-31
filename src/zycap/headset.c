@@ -38,18 +38,32 @@ static bool there(headset *h, const char *path, int64_t now)
 
 	if (now < h->look_ns) return h->map != NULL;
 	h->look_ns = now + SECOND;
-	if (stat(path, &is) != 0 || is.st_size < (off_t)HEADSET_BYTES) return h->map != NULL;
-	if (h->map && is.st_ino == h->ino) return true;
-	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return h->map != NULL;
-	m = fstat(fd, &is) == 0 && is.st_size >= (off_t)HEADSET_BYTES
-	  ? mmap(NULL, HEADSET_BYTES, PROT_READ, MAP_SHARED, fd, 0) : MAP_FAILED;
+	/* Inspect the same open file that supplies the samples. A missing
+	 * or incomplete replacement cannot authorize another old sample. */
+	fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+	if (fd < 0) goto unavailable;
+	if (fstat(fd, &is) != 0 || !S_ISREG(is.st_mode) || is.st_size < (off_t)HEADSET_BYTES) {
+		close(fd);
+		goto unavailable;
+	}
+	if (h->map && is.st_dev == h->dev && is.st_ino == h->ino) {
+		close(fd);
+		return true;
+	}
+	m = mmap(NULL, HEADSET_BYTES, PROT_READ, MAP_SHARED, fd, 0);
 	close(fd);
-	if (m == MAP_FAILED) return h->map != NULL;
+	if (m == MAP_FAILED) goto unavailable;
 	headset_close(h);
 	h->map = m;
+	h->dev = is.st_dev;
 	h->ino = is.st_ino;
 	h->look_ns = now + SECOND;
 	return true;
+
+unavailable:
+	headset_close(h);
+	h->look_ns = now + SECOND;
+	return false;
 }
 
 static bool said(const headset *h, head *is)

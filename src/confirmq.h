@@ -120,6 +120,7 @@ typedef enum {
 	CQ_WIFI_OFF_XFER,        /* Quick Settings' Wi-Fi off while File Transfer runs over it */
 	CQ_WIFI_OFF_SSH,         /* ...an SSH session */
 	CQ_WIFI_OFF_SHARE,       /* ...Share Screen, while somebody watches */
+	CQ_SHARE_SHOW_ALL,       /* Show private screens during this share only */
 	CQ_COUNT
 } cq_id;
 

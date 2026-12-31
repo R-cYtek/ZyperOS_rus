@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "screenshare.h"
+#include "shareevents.h"
 #include "sharetie.h"
 
 #define LOOK_MS     250     /* how often the state's file is read */
@@ -21,8 +22,9 @@ static screenshare_places g_at;
 static struct {
 	bool     on;
 	long     pid;
-	int      port, viewers;
-	bool     half, asked_half, pin_off;
+	int      port, viewers, change;
+	share_events events;
+	bool     half, asked_half, pin_off, show_sensitive;
 	char     addr[48], key[SCREENSHARE_KEY_LEN + 1], pin[SCREENSHARE_PIN_LEN + 1];
 	char     code[96], typed[64];
 	unsigned looked, net_looked;
@@ -121,6 +123,11 @@ static void forget(void)
 }
 
 /* zystream's state as its file has it now; false for no file, or one that is not a state */
+static int g_state_change;
+static char g_events[17];
+static bool g_state_show;
+static char g_state_addr[48];
+
 static bool g_state_pin_off;        /* the last state read said "pin off" */
 static bool g_state_no_picture;     /* and "end no-picture": zystream ends, or has */
 
@@ -132,6 +139,11 @@ static bool state_read(long *pid, int *port, int *viewers, bool *pin_closed, boo
 	if (!line_of(text, "pid", v, sizeof v) || (*pid = atol(v)) <= 1) return false;
 	if (!line_of(text, "port", v, sizeof v) || (*port = atoi(v)) < 1) return false;
 	*viewers = line_of(text, "viewers", v, sizeof v) ? atoi(v) : 0;
+	g_state_change = line_of(text, "change", v, sizeof v) ? atoi(v) : 0;
+	if (!line_of(text, "events", g_events, sizeof g_events)) g_events[0] = 0;
+	if (*viewers < 0 || *viewers > 4) return false;
+	g_state_show = line_of(text, "show", v, sizeof v) && !strcmp(v, "1");
+	if (!line_of(text, "addr", g_state_addr, sizeof g_state_addr)) g_state_addr[0] = 0;
 	*pin_closed = line_of(text, "pin", v, sizeof v) && !strcmp(v, "closed");
 	g_state_pin_off = line_of(text, "pin", v, sizeof v) && !strcmp(v, "off");
 	*half = line_of(text, "size", v, sizeof v) && !strcmp(v, "half");
@@ -201,18 +213,21 @@ static void dying_finish(void)
  * its address too. False for one that is not whole. */
 static bool known(long pid, int port, int viewers, bool half)
 {
-	char text[256], key[sizeof G.key], pin[sizeof G.pin], addr[sizeof G.addr];
+	char text[256], key[sizeof G.key], pin[sizeof G.pin];
 
 	if (!g_ops->read(SCREENSHARE_DOOR, text, sizeof text)) return false;
 	if (!line_of(text, "key", key, sizeof key) || strlen(key) != SCREENSHARE_KEY_LEN ||
 	    !line_of(text, "pin", pin, sizeof pin) || strlen(pin) != SCREENSHARE_PIN_LEN) return false;
-	if (!g_ops->read(SCREENSHARE_STATE, text, sizeof text) || !line_of(text, "addr", addr, sizeof addr) || !addr[0]) return false;
+	/* Keep the address, count and display choice from the same PID snapshot. */
+	if (!g_state_addr[0]) return false;
 	memcpy(G.key, key, sizeof key);
 	memcpy(G.pin, pin, sizeof pin);
-	memcpy(G.addr, addr, sizeof addr);
+	snprintf(G.addr, sizeof G.addr, "%s", g_state_addr);
 	G.pid = pid;
 	G.port = port;
 	G.viewers = viewers;
+	G.change = g_state_change;
+	G.show_sensitive = g_state_show;
 	G.half = G.asked_half = half;
 	G.pin_off = g_state_pin_off;
 	G.on = true;
@@ -232,11 +247,19 @@ bool screenshare_hand(void)
 
 void screenshare_beside(void) { G.beside = true; }
 
-/* The look of the menu over a port: what the files say, and nothing done but
- * the capture started for somebody who comes, as the holder waits for the menu */
+static void viewer_news(int had, int old)
+{
+	share_events_add(&G.events, had, G.viewers, old, G.change, g_events);
+	const int cue = share_events_take(&G.events);
+
+	if (cue) g_ops->notice(cue > 0 ? SCREENSHARE_JOINED : SCREENSHARE_LEFT, abs(cue) - 1);
+}
+
+/* The first look adopts the port's count. Subsequent events are ours. */
 static void beside_look(void)
 {
-	const int had = G.viewers;
+	const int had = G.viewers, old = G.change;
+	const long last = G.on ? G.pid : 0;
 	long pid;
 	int port, viewers;
 	bool closed, half;
@@ -247,6 +270,8 @@ static void beside_look(void)
 	}
 	if (known(pid, port, viewers, half)) {
 		if (viewers && !had) g_ops->capture();
+		if (last == pid) viewer_news(had, old);
+		else G.events.n = 0;
 	} else G.on = false;
 }
 
@@ -273,6 +298,11 @@ static bool take_back(unsigned now_ms, long pid, int port, int viewers, bool hal
 }
 
 screenshare_fail screenshare_start(bool heavy)
+{
+	return screenshare_start_choice(heavy, false);
+}
+
+screenshare_fail screenshare_start_choice(bool heavy, bool show_sensitive)
 {
 	static const int ports[] = SCREENSHARE_PORTS;
 	char addr[48], port[8], fd[12];
@@ -315,6 +345,7 @@ screenshare_fail screenshare_start(bool heavy)
 		argv[n++] = "--cap";   argv[n++] = (char *)g_at.capture;
 		argv[n++] = "--fps";   argv[n++] = heavy ? "20" : "30";
 		if (heavy) argv[n++] = "--half";
+		if (show_sensitive) argv[n++] = "--show-sensitive";
 		argv[n++] = "--tie";   argv[n++] = SHARETIE_PATH;
 		if (g_at.name && g_at.name[0]) { argv[n++] = "--name"; argv[n++] = (char *)g_at.name; }
 		if (g_at.lang && g_at.lang[0]) { argv[n++] = "--lang"; argv[n++] = (char *)g_at.lang; }
@@ -333,6 +364,7 @@ screenshare_fail screenshare_start(bool heavy)
 				G.pid = pid;
 				G.port = at;
 				G.half = G.asked_half = heavy;
+				G.show_sensitive = show_sensitive;
 				addresses();
 				g_ops->close(tie[0]);
 				return SCREENSHARE_OK;
@@ -446,16 +478,13 @@ void screenshare_tick(unsigned now_ms)
 			return;
 		}
 	}
-	if (viewers != G.viewers) {
-		const bool more = viewers > G.viewers;
+	{
+		const int had = G.viewers, old = G.change;
 
-		/* zystream reads the capture only while somebody watches, and the
-		 * one that started with the share has ended by itself since. It asks
-		 * for some seconds (src/zystream/source.c); where none can be
-		 * started it ends the share itself, as one with no picture. */
-		if (!G.viewers) g_ops->capture();
+		if (!had && viewers) g_ops->capture();
 		G.viewers = viewers;
-		g_ops->notice(more ? SCREENSHARE_JOINED : SCREENSHARE_LEFT, viewers);
+		G.change = g_state_change;
+		viewer_news(had, old);
 	}
 	if (half && !G.half && !G.asked_half) g_ops->notice(SCREENSHARE_SMALLER, 0);
 	G.half = half;
@@ -478,6 +507,7 @@ void screenshare_tick(unsigned now_ms)
 
 bool screenshare_on(void) { return G.on; }
 bool screenshare_smaller(void) { return G.on && G.half; }
+bool screenshare_show_sensitive(void) { return G.on && G.show_sensitive; }
 int screenshare_viewers(void) { return G.on ? G.viewers : 0; }
 const char *screenshare_code(void) { return G.on ? G.code : ""; }
 const char *screenshare_address(void) { return G.on ? G.typed : ""; }

@@ -19,7 +19,7 @@ static const quickart ARTS[] = {
 	/* for the tiles that come with their own features */
 	ART("record", RECORD),       ART("network", NETWORK),       ART("share-screen", SHARE_SCREEN),
 	ART("share-games", SHARE_GAMES), ART("colors", COLORS),     ART("saver", SAVER),
-	ART("pad", PAD),
+	ART("pad", PAD), ART("hotspot", HOTSPOT),
 	ART("switch-on", SWITCH_ON), ART("switch-on-cursor", SWITCH_ON_CURSOR),
 	ART("switch-off", SWITCH_OFF), ART("switch-off-dark", SWITCH_OFF_DARK),
 	ART("sun-0", SUN_0),         ART("sun-1", SUN_1),           ART("sun-2", SUN_2),

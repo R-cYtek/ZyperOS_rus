@@ -58,6 +58,7 @@ static void check(int ok, const char *what, const char *more)
 }
 
 static const char *const LOSES[] = {
+	"share-show-all",
 #ifdef CONFIRM_PLANT_LOSES
 	CONFIRM_PLANT_LOSES,       /* tools/confirm-lists-check.py: a name put here to see this fail */
 #endif
@@ -146,6 +147,17 @@ static void keys(void)
 	int k;
 
 	check(s.sel == 0 && t.sel == 0, "the cursor starts on the left answer", NULL);
+	for (int side = 0; side < 2; side++) {
+		const cq_def *show = cq_of(CQ_SHARE_SHOW_ALL);
+		cq_state choice = cq_start(show, side != 0);
+		const cq_key next = side ? CQK_RIGHT : CQK_DOWN;
+
+		check(choice.sel == 0 && cq_press(show, choice, CQK_A, true).answer == CQ_LEFT, "Cancel first", NULL);
+		check(cq_press(show, choice, next, false).sel == 0, "a held direction cannot select Show All Screens", NULL);
+		choice.sel = cq_press(show, choice, next, true).sel;
+		check(choice.sel == 1 && cq_press(show, choice, CQK_B, true).answer == CQ_LEFT, "B still cancels", NULL);
+		check(cq_press(show, choice, CQK_A, true).answer == CQ_RIGHT, "a fresh move and A confirm", NULL);
+	}
 	r = cq_press(yes, s, CQK_RIGHT, true);
 	check(r.sel == 1 && r.moved && !r.done, "Right moves to the right answer", NULL);
 	s.sel = 1;

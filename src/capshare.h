@@ -105,11 +105,14 @@ typedef struct {
 
 /* The first message, a reader's or a screen's */
 enum { CAP_READER = 1, CAP_SCREEN = 2 };
+/* Only a browser sender for which the player chose Show All Screens.
+ * A new sender starts protected. A recorder is always zero. */
+enum { CAP_SHARE = 1, CAP_SHARE_ALL = 2 };
 typedef struct {
 	uint32_t magic, version, role;
 	uint32_t fps;                     /* a reader: the most pictures a second it can use */
 	uint32_t size;                    /* a reader: CAP_WHOLE or CAP_HALF */
-	uint32_t share;                   /* a reader: 1 for one that sends the screen to somebody else, else 0 */
+	uint32_t share;                   /* a reader: CAP_SHARE, CAP_SHARE_ALL, or zero */
 	char     name[16];                /* for the log */
 } cap_hello;
 /* The panel's size, or half of each side. One size at a time for all: the welcome and the answer to a
@@ -132,10 +135,13 @@ typedef struct { uint32_t what, fps, size; } cap_note;   /* the last two with CA
  * after a CAP_HIDE's, nothing drawn from now on is read. CAP_CLEAR is sent once the last frame with the
  * secret has left the panel.
  *
- * CAP_LIVE is between the two: who watches the screen now may see it, and nobody may keep it (Share
- * Screen's own page, whose code whoever watches has already). It is hidden, as CAP_HIDE has it, for as
+ * CAP_LIVE is between the two: only live readers may see it. A login or joining code uses
+ * CAP_SENSITIVE instead. CAP_LIVE stays hidden, as CAP_HIDE has it, for as
  * long as a reader is there that is no share. Its answer means that. */
-enum { CAP_CLEAR = 1, CAP_HIDE = 2, CAP_LIVE = 3 };
+/* CAP_SENSITIVE: the launcher drew private content. Hide it unless the
+ * only reader is the browser share for which the player agreed. CAP_HIDE
+ * still hides an unavailable screen, regardless of that choice. */
+enum { CAP_CLEAR = 1, CAP_HIDE = 2, CAP_LIVE = 3, CAP_SENSITIVE = 4 };
 typedef struct { uint32_t say; } cap_say;
 
 /* The place in the sound that is heard at `ns` of CLOCK_MONOTONIC */

@@ -1217,8 +1217,8 @@ static void rec_beside(void)
 	if (!moved && g_beside_up) return;
 	recpill_place(unit_scale(), d.w, g_surface_w, g_hud_on ? g_rec_under : 0,
 	              __atomic_load_n(&g_lowbat, __ATOMIC_RELAXED), &x, &y);
-	g_beside_up = recplane_show(&p, d.px, d.w, d.h, x, y, d.look.share != 0);
-	__atomic_store_n(&g_rec_refused, d.look.share && !g_beside_up, __ATOMIC_RELAXED);
+	g_beside_up = recplane_show(&p, d.px, d.w, d.h, x, y, recpill_live(d.look.share));
+	__atomic_store_n(&g_rec_refused, recpill_live(d.look.share) && !g_beside_up, __ATOMIC_RELAXED);
 }
 
 /* Put what was just swapped on glass, and wait until it is. */
@@ -1373,7 +1373,9 @@ static void gl_stop(void)
 #define PRESENT_SWAP()   eglSwapBuffers(g_egl_display, g_egl_surface)
 #define PORT_FN(n)       diatom_port_##n
 
+#define PRESENT_SIGN() rec_beside()
 #include "gles_present.h"
+#undef PRESENT_SIGN
 
 /* ---------- underruns, one line a burst -------------------------------------- */
 

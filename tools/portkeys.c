@@ -229,6 +229,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "recplane.h"
 #define SHARESIGN_TV_HERE sharesign_tv_beside()
 #include "sharesign.h"
+#include "shareevents.h"
 #include "sharetie.h"
 #include "sysrec.h"
 #include "zychord.h"
@@ -1749,6 +1750,7 @@ static int over_tick(long now, int lw, int lh)
 static struct {
 	bool on;                     /* one runs (rec_tick) */
 	bool hidden;                 /* and its pictures are the card */
+	int16_t motion;
 	uint8_t share;               /* none runs, and this many watch the screen live */
 	long began, ms;              /* since when, and the length that was taken from */
 	recpill_look look;
@@ -1826,12 +1828,37 @@ static void pill_set(bool on, bool hidden, long ms, long now)
 
 /* With no recording: the pill of a screen that is shared, while somebody
  * watches it (src/sharesign.h) */
+static void viewer_sound(bool join);
+
+static sharesign port_sign;
+static share_events port_events;
+
+/* The launcher polled the sender while we waited. Adopt its current count
+ * on the next frame, without another sound or a stale border highlight. */
+static void pill_adopt(void)
+{
+	port_sign = (sharesign){ 0 };
+	port_events.n = 0;
+	P.motion = 0;
+}
+
 static void pill_share(long now)
 {
-	static sharesign s;
+	const sharesign prior = port_sign;
 	bool tv;
-	const int n = sharesign_look(&s, now, &tv), share = n ? n : tv ? RECPILL_TV : 0;
+	const int n = sharesign_look(&port_sign, now, &tv);
+	const int motion = sharesign_motion(&port_sign, now, DS_MS_TURN);
+	const int share = n ? n : tv ? RECPILL_TV : motion < 0 ? RECPILL_EXIT : 0;
 
+	if (!prior.looked || prior.pid != port_sign.pid || !port_sign.pid || now < prior.at) {
+		port_events.n = 0;
+	} else if (prior.at != port_sign.at) {
+		share_events_add(&port_events, prior.n, n, prior.change, port_sign.change, port_sign.events);
+		const int cue = share_events_take(&port_events);
+
+		if (cue) viewer_sound(cue > 0);
+	}
+	P.motion = (int16_t)motion;
 	if (share == P.share) return;
 	pill_set(share != 0, false, 0, now);
 	P.share = (uint8_t)share;
@@ -1855,12 +1882,13 @@ static int pill_paint(long now, int lw)
 	memset(&l, 0, sizeof l);
 	if (P.share) {
 		l.share = P.share;
+		l.motion = P.motion;
 	} else {
 		recpill_at(ms, &l);
 		recpill_again(ms, P.again, &l);
 		l.hidden = P.hidden;
 	}
-	if (P.share) wait = SHARESIGN_LOOK_MS;
+	if (P.share) wait = P.motion ? 16 : SHARESIGN_LOOK_MS;
 	else if (!words) wait = 16;
 	else if (words > 0 && words < wait) wait = words;
 	if (l.open > 0 && !P.asked) {
@@ -1935,7 +1963,7 @@ static bool pill_touch(void)
 	for (i = 0; i < n; i++)
 		if (P.next[i] != P.in[i]) P.map[i] = P.in[i] = P.next[i];
 	/* The capture gives a share no picture without it (src/recplane.h) */
-	recplane_mark_put(P.map, P.size, n * 4, P.share != 0, P.at.bw, P.at.bh);
+	recplane_mark_put(P.map, P.size, n * 4, recpill_live(P.share), P.at.bw, P.at.bh);
 	sy.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_RW;
 	ioctl(P.buf, DMA_BUF_IOCTL_SYNC, &sy);
 	return true;
@@ -2137,8 +2165,12 @@ static void scene_fill(pk_scene *sc, int lw, int lh, const osdbar_look *look, fl
 	memset(sc, 0, sizeof *sc);
 	sc->lw = lw;
 	sc->lh = lh;
-	if (O.allowed && O.hud_on && O.hw)
-		sc->layer[PK_LAYER_HUD] = (pk_layer){ hud_px, O.hx, O.hy, O.hw, O.hh };
+	if (O.allowed && O.hud_on && O.hw) {
+		const int floor_y = recpill_floor(pk_s);
+		const bool below = O.st.corner == HUD_TOP_RIGHT && pill_wanted() && P.w;
+
+		sc->layer[PK_LAYER_HUD] = (pk_layer){ hud_px, O.hx, below && O.hy < floor_y ? floor_y : O.hy, O.hw, O.hh };
+	}
 	if (pill_wanted() && P.w) sc->layer[PK_LAYER_REC] = (pk_layer){ P.px, P.x, P.y, P.w, P.h };
 	if (N.live) {
 		const uint32_t *px = N.own ? N.own : N.px[N.theme];
@@ -2185,7 +2217,7 @@ static bool layer_put(const osdbar_look *look, float a, float rise, bool disc)
 	}
 	scene_fill(&sc, lw, lh, look, a, rise, disc);
 	/* The capture gives a share no picture without it (src/sunxi_layer.h) */
-	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w, sc.layer[PK_LAYER_REC].px && P.share);
+	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w, sc.layer[PK_LAYER_REC].px && recpill_live(P.share));
 }
 
 /* Everything up into one frame on the cursor window (tools/pkover.h), or on
@@ -2221,7 +2253,7 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
 		return false;
 	}
 	pkover_render(&sc, u, w, turned, G.map[next], scratch);
-	recplane_mark_put(G.map[next], G.size, (size_t)w.bw * 4 * w.bh, sc.layer[PK_LAYER_REC].px && P.share, w.bw, w.bh);
+	recplane_mark_put(G.map[next], G.size, (size_t)w.bw * 4 * w.bh, sc.layer[PK_LAYER_REC].px && recpill_live(P.share), w.bw, w.bh);
 	if (cursor_put(&w, G.handle[next]) < 0) {
 		/* Not master now (EACCES): the copy goes. No cursor window
 		 * (ENXIO), or one that will not take this buffer (EINVAL): the
@@ -2786,6 +2818,8 @@ static void boost_buzz(int did)
  * (pops_load) so a step reads no card; and each step's, in the port's own
  * sound (pkkeys.h's pk_pop): the voice read at the step, as the in-game menu
  * can change it, at the level it reached with the boost's gain */
+static int16_t *viewer_pcm[DS_VOICES][2];
+static int viewer_frames[DS_VOICES][2];
 static int16_t *pop_pcm[DS_VOICES];
 static int pop_frames[DS_VOICES], pop_peak[DS_VOICES];
 
@@ -2802,6 +2836,14 @@ static void pops_load(void)
 		size_t sz;
 		char *buf;
 
+		for (int j = 0; j < 2; j++) {
+			const ds_sound cue = j ? DS_SOUND_SHARE_JOIN : DS_SOUND_SHARE_LEAVE;
+
+			snprintf(path, sizeof path, "%s/res/sounds/%s/%s.wav", dir, DS_VOICE_ID[v], DS_SOUND_ID[cue]);
+			if (!(buf = file_read(path, 1L << 20, &sz))) continue;
+			viewer_pcm[v][j] = uisound_wav((const uint8_t *)buf, sz, &viewer_frames[v][j]);
+			free(buf);
+		}
 		snprintf(path, sizeof path, "%s/res/sounds/%s/%s.wav", dir, DS_VOICE_ID[v], DS_SOUND_ID[DS_SOUND_MOVE]);
 		if (!(buf = file_read(path, 1L << 20, &sz))) continue;
 		pop_pcm[v] = uisound_wav((const uint8_t *)buf, sz, &pop_frames[v]);
@@ -3588,6 +3630,7 @@ static bool menu_was, menu_rec;
 /* How the menu ended, less what it asked of a recording (PORT_MENU_RECORD) */
 static int menu_ended(int how)
 {
+	pill_adopt();
 	menu_was = true;
 	if (how != PORT_MENU_RECORD) return how;
 	menu_rec = true;
@@ -4491,7 +4534,7 @@ static void capture_beside(void)
 /* Each pass; how long until the next is due, -1 for no share */
 static int screenshare_hold_tick(long now)
 {
-	const bool wanted = P.on && P.share, up = wanted && pill_wanted() && S.on && S.rec;
+	const bool wanted = P.on && recpill_live(P.share), up = wanted && pill_wanted() && S.on && S.rec;
 
 	if (!SH.began) SH.began = now ? now : 1;
 	if (SH.fd >= 0 && !sharetie_held(SH.fd)) {
@@ -4649,6 +4692,19 @@ static void shot_popup(void)
 	memcpy(SN.show, SN.px[t], (size_t)w * h * 4);
 	pkshot_lay(SN.show, w, h, sl, g_shot);
 	notice_show(SN.show, w, h, 1500);
+}
+
+/* Both notes go through the slice player. A volume pop holds only
+ * 100 ms, and on a shared output the ring can be smaller still. */
+static void viewer_sound(bool join)
+{
+	pk_feel f;
+
+	if (app_mode) return;
+	pk_shot_feel(db, access("/proc/asound/card1/usbid", F_OK) == 0, jack_in() == 1, app_mode, &f);
+	if (f.voice < 0 || f.voice >= DS_VOICES) return;
+	if (!pkshutter_cue(viewer_pcm[f.voice][join], viewer_frames[f.voice][join], f.device, f.left, f.right))
+		fprintf(stderr, "portkeys: viewer sound dropped\n");
 }
 
 /* Felt and heard as the frame is taken, never after the file (tools/pkfeel.h,

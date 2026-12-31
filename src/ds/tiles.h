@@ -14,6 +14,14 @@
 #include "menumotion.h"  /* mm_pose */
 #include "ds/panel.h"     /* ds_pass: the caller's panel pass */
 
+/* These bits travel with the mark in a list panel's closing snapshot. */
+enum {
+	DS_LIST_DISABLED = 1 << 14, DS_LIST_OFF = 1 << 15, DS_LIST_ON = 1 << 16,
+	DS_LIST_SWITCH = DS_LIST_ON | DS_LIST_OFF,
+	DS_LIST_FLAGS = DS_LIST_SWITCH | DS_LIST_DISABLED,
+	DS_LIST_SWITCH_ROOM = 96
+};
+
 typedef enum {
 	DS_TILES_ROW,    /* tiles side by side: a mark and a name on two lines */
 	DS_TILES_GRID,   /* two to a row, a name on one line (Computer Connected) */
