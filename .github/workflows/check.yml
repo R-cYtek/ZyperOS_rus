@@ -91,6 +91,13 @@ jobs:
       - name: Pillow for the image checks
         run: python -m pip install --require-hashes -r .github/ci-requirements.txt
 
+      # check-docs-tutorial runs the SDK of the release that the tutorial
+      # names, out of its tag, and the checkout above has no tags
+      - name: The release the tutorial names
+        run: |
+          tag=$(sed -n 's/^git clone .*--branch \([^ ]*\) .*/\1/p' sdk/docs/start.md)
+          [ -z "$tag" ] || git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+
       # A limit of its own, under the job's: a step that runs out of time
       # fails, and the logs below are kept, where a job that does is
       # cancelled, and they were not

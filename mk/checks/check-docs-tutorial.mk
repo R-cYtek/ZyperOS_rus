@@ -5,7 +5,9 @@ CHECKS += check-docs-tutorial
 #| writes its picture and saves when told to leave; the loop the page shows is the template's; the
 #| page's `draw` in the template's place, with the `case` for A's sound, builds with no warning;
 #| the app runs as each handheld the page names and in the dark theme; `zyper check` prints the
-#| page's block line for line. `make docs-shots` writes the page's pictures from the same run
+#| page's block line for line. All of it on the SDK of the release that the page's clone line
+#| names, taken out of that tag with git (a clone without the tag fails). `make docs-shots`
+#| writes the page's pictures from the same run
 
 check-docs-tutorial:
 	@python3 tools/docs-tutorial-check.py
