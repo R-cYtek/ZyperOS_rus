@@ -1805,7 +1805,7 @@ function problem(step, card) {
 	case "source":
 		if (state.source === "release") {
 			if (!state.release)
-				return state.releaseError ? { text: state.releaseError, warn: true } : { text: tr("Looking for ZyperOS on GitHub."), wait: true };
+				return state.releaseError ? { text: trSaid(state.releaseError), warn: true } : { text: tr("Looking for ZyperOS on GitHub."), wait: true };
 			// Offered for its image file, chosen while the release row is
 			if (state.devices && !state.devices.includes(state.device))
 				return { text: tr("{zyperos} has no card image for {THE}. Choose an image file for it.", { zyperos: zyperos(), THE: THE[state.device] }), warn: true };
@@ -3146,7 +3146,7 @@ function renderSource() {
 	const rel = document.querySelector('[data-group=source] [data-value="release"]');
 	rel.disabled = !state.release && !!state.releaseError;
 	const noImage = state.release && state.devices && state.device && !state.devices.includes(state.device);
-	$("release-what").textContent = !state.release ? state.releaseError || tr("Looking on GitHub")
+	$("release-what").textContent = !state.release ? trSaid(state.releaseError) || tr("Looking on GitHub")
 		: noImage ? tr("Has no card image for {THE}", { THE: THE[state.device] })
 		: tr("Downloaded from GitHub and checked.");
 	$("release-what").classList.toggle("warn", !!noImage && state.source === "release");
@@ -3165,7 +3165,7 @@ function renderSource() {
 		$("file-value").textContent = tr("Choose");
 	}
 	if (state.imageError) {
-		line.textContent = state.imageError;
+		line.textContent = trSaid(state.imageError);
 		warn = true;
 	}
 	if (state.imageReading) {
@@ -3593,7 +3593,7 @@ function foldSummaries() {
 		else if (!card && !b.optional) missing++;
 	}
 	const parts = [missing && trn(missing, "{missing} missing", "{missing} missing", { missing }), wrong && tr("{wrong} wrong size", { wrong }), copy && tr("{copy} to copy", { copy })].filter(Boolean);
-	out.bios = [parts.join(" · ") || tr("All set"), missing + wrong > 0];
+	out.bios = [parts.join(" · ") || tr("All set"), missing + wrong > 0, missing];
 	return out;
 }
 function renderFolds() {
@@ -3603,6 +3603,7 @@ function renderFolds() {
 		const sum = $(k + "-sum");
 		sum.textContent = sums[k][0];
 		sum.classList.toggle("warn", !!sums[k][1]);
+		if (k === "bios") sum.dataset.missing = sums[k][2];
 	}
 	$("sources-none").hidden = state.games.paths.length > 0;
 	$("src-files").title = !state.games.paths.length ? tr("Add the folders or files your games are in.") : tr("{pathsSaid} added", { pathsSaid: pathsSaid() }) + " · " + tr("See, add or remove");

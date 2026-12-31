@@ -35,9 +35,9 @@
 
 	// ---- the installer's language (i18n.js), read as the page opens: at once on the first page, else the next time. A handheld
 	// alone keeps nothing back: the last one is chosen as the installer opens, and again by the page opened anew. Files
-	// added, a job or a card's backup under way do: they would be lost
+	// added, changes to the card not saved yet, a job or a card's backup under way do: they would be lost
 	const nothingYet = () => state.screen === "main" && state.step === "action" && !state.job && !state.install
-		&& !state.games.paths.length && !AV_KINDS.some((k) => state.av.paths[k].length) && !(window.zMig && window.zMig.M.backup === "running");
+		&& !state.games.paths.length && !(window.__mkPending ? window.__mkPending() : cardStage.length) && !AV_KINDS.some((k) => state.av.paths[k].length) && !(window.zMig && window.zMig.M.backup === "running");
 	// (the downloads begun for the choices so far stop: what came is kept)
 	const openAnew = () => Promise.all([invoke("prefetch_stop"), invoke("pm_prefetch_stop")]).then(() => location.reload(), fail);
 	const langSel = () => {

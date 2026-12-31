@@ -1035,7 +1035,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			if (wont) L.push(["warn", (trn(wont, "{wont} unsupported file", "{wont} unsupported files", { wont })), () => listShow(true, "bad")]);
 			if (TEST_ISSUES.av.length && samplesIn()) L.push(["warn", (trn(TEST_ISSUES.av.length, "{av} corrupted file", "{av} corrupted files", { av: TEST_ISSUES.av.length })), () => fixer(TEST_ISSUES.av)]);
 		} else if (tab === "bios") {
-			const txt = (d.getElementById("bios-sum") || {}).textContent || "", n = +((txt.match(/\d+/) || [])[0] || 0);
+			const n = +((d.getElementById("bios-sum") || { dataset: {} }).dataset.missing || 0);
 			const open = () => setTimeout(() => selectTab("bios"), 0);
 			if (n) L.push(["warn", (trn(n, "{n} missing BIOS file", "{n} missing BIOS files", { n })), open]);
 			if (TEST_ISSUES.bios.length && samplesIn()) L.push(["warn", (trn(TEST_ISSUES.bios.length, "{bios} unrecognized BIOS file", "{bios} unrecognized BIOS files", { bios: TEST_ISSUES.bios.length })), open]);
@@ -1655,7 +1655,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// the footer's note: just what's selected (when it's copied is said above the list)
 	{
 		const note = d.getElementById("note");
-		const trim = () => { const t = note.textContent, s = t.replace(/ · copied (after Review|once ZyperOS is installed)$/, ""); if (s !== t) note.textContent = s; tipCut(); };
+		const when = [" · " + tr("copied after Review"), " · " + tr("copied once ZyperOS is installed")];
+		const trim = () => { const t = note.textContent, w = when.find((x) => t.endsWith(x)), s = w ? t.slice(0, -w.length) : t; if (s !== t) note.textContent = s; tipCut(); };
 		// cut short in a narrow window: its full words on hover
 		const tipCut = () => { const tip = note.scrollWidth > note.clientWidth ? note.textContent : ""; if ((note.dataset.tip || "") !== tip) { if (tip) note.dataset.tip = tip; else delete note.dataset.tip; } };
 		if (note) { trim(); new w.MutationObserver(trim).observe(note, { childList: true, characterData: true, subtree: true }); w.addEventListener("resize", tipCut); }
@@ -4109,6 +4110,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			{ k: "art", name: tr("Artwork"), icon: "src-media", parts: ["#mk-cz-art"], total: "#mk-cza-total", sw: "#mk-cza-sw" },
 		];
 		let czTab = "games";
+		// ("12.3 GB free", as this language says it)
+		const roomSaid = new RegExp(tr("{size} free").replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace("{size}", "([\\d.]+\\s*[KMGT]B)"));
 		const bytes = (t) => { const m = /([\d.]+)\s*(KB|MB|GB|TB)/i.exec(t || ""); return m ? parseFloat(m[1]) * { KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }[m[2].toUpperCase()] : 0; };
 		const sz = (b) => b >= 1e9 ? tr("{b} GB", { b: (b / 1e9).toFixed(1) }) : b >= 1e6 ? tr("{round} MB", { round: Math.round(b / 1e6) }) : tr("{round} KB", { round: Math.round(b / 1e3) });
 		const czSizes = (c) => { const sec = d.querySelector('section[data-step="compress"]'); const t = sec?.querySelector(c.total)?.textContent || ""; const [a, b] = t.split("→"); const before = bytes(a), after = b ? bytes(b) : before; const sw = sec?.querySelector(c.sw); const on = !sw || sw.getAttribute("aria-checked") !== "false"; return { before, after: on ? after : before, on }; };
@@ -4141,7 +4144,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				const sc = b.querySelector(".scope"); if (sc.textContent !== t) widthEase(b, () => { sc.textContent = t; });
 			}
 			{ const n = w.zPlain ? w.zPlain() : 0; all0 += n; all1 += n; const a = czSizes(CZ[2]); w.zPictures = a.after; }
-			const free = w.zFree() ?? bytes(/([\d.]+\s*[KMGT]B) free/.exec(d.body.textContent)?.[1]);
+			const free = w.zFree() ?? bytes(roomSaid.exec(d.body.textContent)?.[1]);
 			const fits = w.zMigTotals && w.zMigTotals() ? w.zMigTotals()[1] <= free : !free || w.zNeed() <= free;
 			const tot = w.zMigTotals && w.zMigTotals(); if (tot) { all0 = tot[0]; all1 = tot[1]; }
 			const st = tr("Everything: {sz}", { sz: sz(all0) }) + " → " + (free ? (fits ? tr("~ {sz}. Fits on your SD card.", { sz: sz(all1) }) : tr("~ {sz}. {sz2} more than your SD card has free.", { sz: sz(all1), sz2: sz((tot ? all1 : w.zNeed()) - free) })) : "~ " + sz(all1) + ".");
