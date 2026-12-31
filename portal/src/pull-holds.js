@@ -31,12 +31,12 @@ export const HOLD_MS = 14 * DAY;
 const KEEP_MS = 90 * DAY;
 
 // Everyone's: a few rows, one for each open pull request that somebody said it
-// to, and those of the decisions, the newest first
+// to, and those of the decisions, the newest first. Every page of the Control
+// Room and the alarms read this, so a row that is not whole is passed by
 export async function allHolds(db, env = {}, t = now()) {
   const [said, put] = await db.batch([db.prepare("SELECT person_id, pr, note, seen, at, undone FROM pull_holds"),
-    db.prepare("SELECT id, person_id, url, later, state, answer, answer_note, answered_at, seen FROM decisions WHERE held = 1")]);
-  const STATE = { expired: "unsent", open: "undone", withdrawn: "undone" };
-  return [...said.results, ...put.results.map(d => ({ person_id: d.person_id, pr: prOf(d.url, env), note: d.answer_note, seen: d.seen, at: d.answered_at, undone: 0, decision: d.id, until: JSON.parse(d.later).after, over: STATE[stateOf(d, t)] || "" }))].sort((a, b) => b.at - a.at);
+    db.prepare("SELECT id, person_id, url, later, state, answer, answer_note, answered_at, seen FROM decisions WHERE held = 1 AND answer = 'later' AND later IS NOT NULL AND state NOT IN ('open', 'withdrawn')")]);
+  return [...said.results, ...put.results.map(d => ({ person_id: d.person_id, pr: prOf(d.url, env), note: d.answer_note, seen: d.seen, at: d.answered_at, undone: 0, decision: d.id, until: JSON.parse(d.later).after, over: stateOf(d, t) === "expired" ? "unsent" : "" }))].sort((a, b) => b.at - a.at);
 }
 // Why a hold counts no more: "undone", "unsent" (no session took the answer
 // that it is part of), "new", "out" (the version it waited for), "old", or ""
@@ -66,7 +66,7 @@ export async function unholdPage(req, env, n) {
   const db = env.DB, t = now(), r = await db.prepare(`UPDATE pull_holds SET id = ${NEXT}, undone = 1 WHERE person_id = ? AND pr = ? AND undone = 0 RETURNING pr`).bind(p.id, n).first();
   // One that an answer made: the reply went out, and the pull request comes back
   const put = (await db.prepare("SELECT id, url FROM decisions WHERE person_id = ? AND held = 1").bind(p.id).all()).results.filter(d => prOf(d.url, env) === n);
-  for (const d of put) await db.batch([db.prepare("UPDATE decisions SET held = 0 WHERE id = ? AND held = 1").bind(d.id),
+  for (const d of put) await db.batch([db.prepare("UPDATE decisions SET held = 0, seen = NULL WHERE id = ? AND held = 1").bind(d.id),
     db.prepare("INSERT INTO decision_steps (decision_id, person_id, step, via, version, created_at) SELECT id, person_id, 'undo', 'browser', version, ? FROM decisions WHERE id = ? AND changes() = 1").bind(t, d.id)]);
   return back(n, r || put.length ? "undone" : "not-same");
 }

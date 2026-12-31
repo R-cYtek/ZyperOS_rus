@@ -6,7 +6,7 @@ import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request } from "./helpers.js";
 import { toolToken, session, tool } from "./oauth-helpers.js";
 import { newMachine } from "../src/machines.js";
-import { line, snapshot } from "../src/control-room.js";
+import { line, snapshot, recordAlarms } from "../src/control-room.js";
 import { UNDO_MS, dropOldDecisions } from "../src/decisions.js";
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -238,6 +238,29 @@ describe("it comes back by itself, and says why", () => {
     expect([await rows(), await alarm()]).toEqual([[[`decision-${id}`], []], true]);
     await answer(id, "later", { version: "2" }); await data("withdraw", { id, why: "Not needed" });
     expect([(await rows())[0], await alarm()]).toEqual([["pr-955"], true]);
+  });
+  it("the hold ends with its answer, and a row with nothing to wait for stops neither the page nor the alarms", async () => {
+    const held = async id => one("SELECT held, seen FROM decisions WHERE id = ?", id), none = { held: 0, seen: null };
+    // The new version of it names no version to wait for
+    const a = await data("ask", REPLY);
+    await answer(a.id); expect(await held(a.id)).toEqual({ held: 1, seen: expect.any(Number) });
+    await data("revise", { id: a.id, later: null });
+    expect([await rows(), await alarm()]).toEqual([[[`decision-${a.id}`], []], true]);
+    await recordAlarms(env);
+    expect(await held(a.id)).toEqual(none);
+    await data("withdraw", { id: a.id, why: "x" });
+    // Undo, and a withdraw, end it too
+    const b = await data("ask", REPLY);
+    await answer(b.id); await post(`decisions/${b.id}/undo`, {}); expect(await held(b.id)).toEqual(none);
+    await answer(b.id); await data("withdraw", { id: b.id, why: "x" }); expect(await held(b.id)).toEqual(none);
+    // Whatever left a row like that, it is passed by
+    const WHOLE = '{"after":"1.1.3","plan":null,"items":[]}', then = Date.now() - DAY;
+    for (const [state, key, later] of [["done", "later", null], ["done", "send", WHOLE], ["open", "later", WHOLE]]) {
+      await run("UPDATE decisions SET held = 1, seen = ?, state = ?, answer = ?, later = ?, answered_at = ?, closed_at = ? WHERE id = ?", Date.now(), state, key, later, then, state === "open" ? null : then, b.id);
+      expect([(await rows())[0], await alarm()]).toEqual([[state === "open" ? `decision-${b.id}` : "pr-955"], true]);
+    }
+    await recordAlarms(env);
+    expect(await alarm()).toBe(true);
   });
   it("when the maintainer takes it back after the reply went out", async () => {
     await sent();

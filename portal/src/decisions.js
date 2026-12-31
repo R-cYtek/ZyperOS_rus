@@ -37,8 +37,8 @@
 // A reply about a contributor's pull request can say which version that pull
 // request waits for (later). It has a third answer then, "Send it, later": the
 // reply goes out as with "Send it", the pull request is out of the person's
-// lists until that version is out (src/pull-holds.js reads it from here, so it
-// counts only while the answer does), and when the session takes the answer its
+// lists until that version is out (held, which src/pull-holds.js reads: each step
+// that ends the answer ends it too), and when the session takes the answer its
 // Board items are planned for the version named (src/plans.js).
 //
 // The first answer is the one the session suggests, and why says why, in one
@@ -282,7 +282,7 @@ export const revise = (env, person, tool, args, t = now()) => caught(async () =>
   // Without later its answer goes too, when the answers are the ones from before
   if (d.later && given.later === null && !given.answers) before.answers = before.answers.filter(x => x.key !== LATER.key);
   const n = await laterFor(env, checked({ ...before, ...given }, t)), fresh = asked(n) !== asked(d) || ["expired", "noted"].includes(stateOf(d, t));
-  const got = await change(db, db.prepare(`UPDATE decisions SET session = ?, kind = ?, level = ?, rank = ?, who = ?, since = ?, question = ?, facts = ?, answers = ?, why = ?, reply = ?, url = ?, later = ?${fresh ? ", version = version + 1, state = 'open', changed_at = ?, closed_at = NULL" : ""}
+  const got = await change(db, db.prepare(`UPDATE decisions SET session = ?, kind = ?, level = ?, rank = ?, who = ?, since = ?, question = ?, facts = ?, answers = ?, why = ?, reply = ?, url = ?, later = ?${fresh ? ", version = version + 1, state = 'open', changed_at = ?, closed_at = NULL, held = 0, seen = NULL" : ""}
     WHERE id = ? AND version = ? AND state IN ('open', 'answered') RETURNING *`).bind(n.session, n.kind, n.level, n.rank, n.who, n.since, n.question, JSON.stringify(n.facts), JSON.stringify(n.answers), n.why, n.reply && JSON.stringify(n.reply), n.url, n.later && JSON.stringify(n.later), ...(fresh ? [t] : []), d.id, d.version), d.id, "revise", by(tool), t);
   if (!got) no("It changed meanwhile. Read it again.");
   return seen(env, person, got, t);
@@ -316,7 +316,7 @@ export const progress = (env, person, tool, args, t = now()) => caught(async () 
 export const withdraw = (env, person, tool, args, t = now()) => caught(async () => {
   const db = env.DB, why = text(args.why, "why", LIMITS.note, { need: true }), d = read(await db.prepare("SELECT * FROM decisions WHERE id = ? AND person_id = ? AND client = ?").bind(Number.isInteger(args.id) ? args.id : 0, person.id, tool.name).first());
   if (!d) no(NONE);
-  const r = await change(db, db.prepare("UPDATE decisions SET state = 'withdrawn', note = ?, closed_at = ? WHERE id = ? AND state IN ('open', 'answered') RETURNING *").bind(why, t, d.id), d.id, "withdraw", by(tool), t, { note: why });
+  const r = await change(db, db.prepare("UPDATE decisions SET state = 'withdrawn', note = ?, closed_at = ?, held = 0, seen = NULL WHERE id = ? AND state IN ('open', 'answered') RETURNING *").bind(why, t, d.id), d.id, "withdraw", by(tool), t, { note: why });
   return r ? seen(env, person, r, t) : no(d.state === "work" ? "Its answer is in work. Say done when it is." : "It is closed already.");
 });
 
@@ -374,7 +374,7 @@ export async function undoPage(req, env, id) {
   if (!p) return (await currentPerson(req, env)) ? notFound() : redirect("/board/signin?return=" + encodeURIComponent(BACK));
   const db = env.DB;
   if (!(await db.prepare("SELECT 1 FROM decisions WHERE id = ? AND person_id = ?").bind(id, p.id).first())) return notFound();
-  const r = await change(db, db.prepare("UPDATE decisions SET state = 'open' WHERE id = ? AND person_id = ? AND state = 'answered' RETURNING *").bind(id, p.id), id, "undo", "browser", now());
+  const r = await change(db, db.prepare("UPDATE decisions SET state = 'open', held = 0, seen = NULL WHERE id = ? AND person_id = ? AND state = 'answered' RETURNING *").bind(id, p.id), id, "undo", "browser", now());
   return back(id, r ? "undone" : "not-undone");
 }
 
