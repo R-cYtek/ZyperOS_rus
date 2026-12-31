@@ -5297,10 +5297,10 @@ launcher's page: Zyper, glad (nothing is lost), beside the heading in
 **title**, both 40 over a page's places; two **raised** tiles from y 224 to
 664, the steps at the left and the QR code at the right (352 wide, 440 on
 16:9); POWER as its key at the foot. The two steps have their number in a
-**badge** disc of the accent, and what Update card keeps has a check, for it
+**badge** disc of the accent, and what Update ZyperOS keeps has a check, for it
 is a promise and not a thing to do. The steps are in **menu** where the
 language has them in two lines each, else all in **meta**, the names to look
-for (ZyperOS Installer, Update card) in SemiBold. The code is as large as its
+for (ZyperOS Installer, Update ZyperOS) in SemiBold. The code is as large as its
 tile holds, dark on a **surface** board in both themes, over its address. It
 says nothing of which files the card lacks: that does not help with the next
 step, and the help page and the card's zyperos-no-start.txt have it. The
