@@ -69,10 +69,10 @@
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
 #include "evown.h"
 #include "padq.h"        /* the queues, read and thrown away */
-#include "padgift.h"     /* and their files over a port */
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #endif
+#include "padgift.h"     /* and their files over a port; a host has its time alone */
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -913,9 +913,6 @@ static void poll_fd(int fd, in_state *st)
  * (docs/building.md lists them) */
 #ifndef BRICK_HW
 static in_button map_key(SDL_Scancode sc) { return keymap_button(sc); }
-
-/* No portkeys on a host, so none of its files (padgift.h) */
-uint64_t plat_input_given(void) { return 0; }
 
 /* A keyboard's text while the on-screen keyboard is open (plat_text), from
  * SDL's text events, kept here until src/keyboard.c takes it. On the handheld

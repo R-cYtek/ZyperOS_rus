@@ -34,6 +34,7 @@ host's own profile and the Pixel 2's (--device after the game):
     it is locked, POWER (12), on which portkeys ends the program and turns
     the handheld off. The clock landscape covers the port's green frame
     when the lock opens and when it wakes. It also works without a frame.
+  - MENU again while the menu is still on its way: Quick Settings;
   - over a port with save states (the hand-over src/portstates.h describes, a
     stand-in for the helper on the socket): Save, Load and, with one there,
     Undo Load; each reason the helper gives said once and the menu kept; a
@@ -58,6 +59,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 import scratch
@@ -278,6 +280,39 @@ def words_walk(dw, start, card, flags):
             p.unlink()
         with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
             db.execute("DELETE FROM settings WHERE key IN ('menukeys', 'menubutton', 'menubutton.nokey')")
+
+
+def twice_walk(dw, start, env, card, sock):
+    """MENU again while the menu over a port is still on its way: portkeys read
+    the first one's let-go and says when it was (src/portpad.h), and what came
+    after it is the menu's. The second is a key of the computer's own, in the
+    queue as soon as there is one, and gone with a flush (tools/desk's `key`)"""
+    print('MENU twice over a port, the second while the menu starts:')
+    lost, early = [], 0
+    for n in range(6):
+        env['ZYPEROS_MENU_PADS'] = f'up={int(time.clock_gettime(time.CLOCK_MONOTONIC) * 1e6)} motor=-1'
+        try:
+            w = start(f'twice{n}', ['PRT', f'{card}/Roms/Ports/Star Farm.sh', '--device', 'pixel2'])
+        finally:
+            del env['ZYPEROS_MENU_PADS']
+        end = time.monotonic() + 30
+        while not sock.exists() and w.proc.poll() is None and time.monotonic() < end:
+            time.sleep(0.001)
+        try:
+            dw.ask(sock, 'key down menu')
+            dw.ask(sock, 'key up menu')
+        except (OSError, ValueError):
+            pass
+        early += 'ready in' not in w.text()
+        if not dw.until(lambda: w.at(dw.SHEET), 5):
+            lost.append(f'{n + 1}: "{w.state().get("screen")}"')
+        elif n == 0:
+            check(w.ends('menu') == CONTINUE, 'once more: the port goes on')
+        if w.proc.poll() is None:
+            w.proc.kill()
+            w.proc.wait()
+    check(early > 0, f'{early} of 6 came before the menu was there')
+    check(not lost, 'each is Quick Settings' + (f' (not {"; ".join(lost)})' if lost else ''))
 
 
 def net_walk(dw, start, env, card, device):
@@ -716,6 +751,7 @@ def main():
         if not states_only:
             lock_walk(dw, start, card, tmp, flags)
             sheet_walk(dw, start, card, flags)
+            twice_walk(dw, start, env, card, sock)
             words_walk(dw, start, card, flags)
         states_walk(dw, start, card, tmp, flags, env)
     finally:
