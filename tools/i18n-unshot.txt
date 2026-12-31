@@ -774,7 +774,6 @@ tape.one_at  # drawn by Diatom over a game, from the file the launcher draws (sr
 tape.no_more_clips  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.set_start  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.set_end  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
-tape.a_sets  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.too_short  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.saving_video  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.b_cancels  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)

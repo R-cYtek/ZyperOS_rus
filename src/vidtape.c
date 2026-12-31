@@ -216,63 +216,6 @@ static void box(int x0, int x1, int y0, int y1, int r, int g, int b, double a)
 		}
 }
 
-/* The time bar: straight whatever the tape does, and lit as the words are
- * (words, tapelook.c): smeared sideways, red and blue to each side, a ghost,
- * grain, and their flicker at the same moment */
-#define BAR_H 24
-static void lit_bar(const vt_view *v, double on, uint64_t ms)
-{
-	static float m[BAR_H][HW];
-	const int tick = (int)(ms / 50), f = T.noise[(int)(ms / 70) & (NOISE - 1)], x0 = 28, x1 = HW - 28, len = x1 - x0, Y = 450;
-	const float a = (f < 31 ? .6f : .82f + .18f * (float)f / 255.f) * (float)on;
-	const double L = v->len > 0 ? v->len : 1;
-	const int at = x0 + (int)(clamp(v->at / L, 0, 1) * len);
-	const int from = x0 + (int)(clamp(v->from / L, 0, 1) * len), to = x0 + (int)(clamp(v->to / L, 0, 1) * len);
-	int x, y, c;
-
-	if (on < .01 || v->len <= 0) return;
-	for (y = 0; y < BAR_H; y++)
-		for (x = 0; x < HW; x++) {
-			const bool part = v->to > 0 && x >= from && x <= to;
-			float one = 0;
-
-			if (y >= 9 && y < 15 && x >= x0 && x < x1) one = x < at ? .9f : part ? .58f : .27f;
-			if (v->to > 0 && ((x >= from && x < from + 2) || (x >= to && x < to + 2)) && y >= 5 && y < 19) one = .95f;
-			if (x >= at - 3 && x <= at + 3 && y >= 3 && y < 21) one = 1.15f;
-			m[y][x] = one;
-		}
-#define B(Q, P) ((P) < 0 || (P) >= HW || (Q) < 0 || (Q) >= BAR_H ? 0.f : m[Q][P])
-#define SOFTLY(P) (B(y, (P) - 4) * .1f + B(y, (P) - 2) * .18f + B(y, P) * .26f + B(y, (P) + 2) * .18f + B(y, (P) + 4) * .1f + (B(y - 2, P) + B(y + 2, P)) * .12f)
-	/* A soft dark bed, so what is not played yet shows on a bright picture */
-	for (y = 0; y < BAR_H; y++)
-		for (x = x0 - 16; x < x1 + 16; x++) {
-			const float in = fminf(1, fminf((float)(y + 1), (float)(BAR_H - y)) / 7.f) * fminf(1, fminf((float)(x - x0 + 17), (float)(x1 + 16 - x)) / 14.f);
-			const float d = 1 - .78f * in * (float)on;
-			uint32_t *q = &g_out[(Y + y) * HW + x], p = *q;
-
-			*q = (uint32_t)((float)(p >> 16 & 255) * d) << 16 | (uint32_t)((float)(p >> 8 & 255) * d) << 8 | (uint32_t)((float)(p & 255) * d);
-		}
-	for (y = 0; y < BAR_H; y++)
-		for (x = 8; x < HW - 4; x++) {
-			const float e = fminf(1, SOFTLY(x - 6) + SOFTLY(x) + SOFTLY(x + 6) + B(y - 4, x) * .3f + B(y + 4, x) * .3f);
-			uint32_t p, o = 0;
-			float dark, grain;
-
-			if (e < .01f && B(y, x - 12) <= 0) continue;
-			p = g_out[(Y + y) * HW + x];
-			dark = 1 - fminf(.8f, e * .85f) * a;
-			grain = (.74f + .26f * (float)T.noise[((x >> 2) + (y >> 1) * 131 + tick * 613) & (NOISE - 1)] / 255.f) * a * ((y >> 1) & 1 ? .84f : 1.f);
-			for (c = 0; c < 3; c++) {
-				const float k = fminf(.96f, (SOFTLY(x + (c - 1) * 4) * .75f + SOFTLY(x) * .4f + SOFTLY(x - 12) * .18f) * grain);
-
-				o |= (uint32_t)((float)(p >> (c * 8) & 255) * dark * (1 - k) + (c ? 238.f : 250.f) * k) << (c * 8);
-			}
-			g_out[(Y + y) * HW + x] = o;
-		}
-#undef SOFTLY
-#undef B
-}
-
 static bool ready(SDL_Renderer *r)
 {
 	if (!g_px) g_px = calloc(HW * HH, sizeof *g_px);
@@ -432,7 +375,7 @@ bool vidtape_draw(SDL_Renderer *r, const vt_view *v)
 				for (x = 0; x < LW; x++) to[2 * x] = o[y * LW + x] | 0xff000000u;
 			}
 		}
-	lit_bar(v, fmax(0, 1 - V.rise * 3) * (winds || stands ? 1 : V.show), ms);
+	lit_bar(g_out, HW, 450, 28, HW - 28, v->len > 0 ? v->at / v->len : 0, v->len > 0 ? v->from / v->len : 0, v->len > 0 ? v->to / v->len : 0, v->len > 0 ? fmax(0, 1 - V.rise * 3) * (winds || stands ? 1 : V.show) : 0, ms);
 	for (i = 0; i < HW * HH; i++) g_out[i] |= 0xff000000u;
 	SDL_UpdateTexture(g_tex, NULL, g_out, HW * 4);
 	plat_video_under(g_tex, NULL, &(SDL_Rect){ 0, 0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H }, (SDL_Color){ 0, 0, 0, 255 });

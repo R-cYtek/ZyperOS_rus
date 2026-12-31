@@ -454,9 +454,107 @@ static void slowed(int w, int h, const tape_look *l, uint64_t ms)
 	}
 }
 
+/* The buttons: three rows of three, or two of more where the picture is wide,
+ * small, on a dark bed over the time bar */
+#define KEY_COL (14 * LETTER)
+#define KEY_ROW 24
+static void buttons(const tape_look *l, int s, int w, int h, uint64_t ms)
+{
+	static const char SPACE[] = "                                                        ";
+	const int across = (w - 28) / KEY_COL < 3 ? 3 : (w - 28) / KEY_COL, rows = (l->nkeys + across - 1) / across;
+	const int foot = h - (l->lit ? 34 : 16 * s), y0 = foot - rows * KEY_ROW - 4;
+	int i, y, x;
+
+	if (l->keys_on < .01 || y0 < 8) return;
+	for (y = y0 - 8; y < h; y++) {
+		const int in = y - (y0 - 8);
+		const uint32_t left = 256u - (uint32_t)(.72 * 256 * clamp(l->keys_on, 0, 1) * fmin(1.0, in / 10.0));
+
+		for (x = 0; x < w; x++) {
+			const uint32_t c = T.raw[y * w + x];
+
+			T.raw[y * w + x] = ((c & 0xff00ffu) * left >> 8 & 0xff00ffu) | ((c & 0xff00u) * left >> 8 & 0xff00u);
+		}
+	}
+	for (i = 0; i < l->nkeys; i += across) {
+		run r[4 * TAPE_KEYS];
+		int n = 0, at = 0, k;
+
+		for (k = i; k < i + across && k < l->nkeys; k++) {
+			const int to = (k - i) * KEY_COL, pad = to > at ? (to - at) / LETTER : at ? 1 : 0;
+
+			if (!l->keys[k][0] || !l->keys[k][1]) continue;
+			if (pad) r[n++] = (run){ SPACE, pad, NULL };
+			r[n++] = (run){ l->keys[k][0], (int)strlen(l->keys[k][0]), NULL };
+			r[n++] = (run){ SPACE, 1, NULL };
+			n += runs_of(l->keys[k][1], NULL, 0, false, r + n);
+			at = runs_w(r, n, 1, 14.0);
+		}
+		/* Small letters lose most of their light in the smear: put twice */
+		if (n) for (k = 0; k < 2; k++) words(r, n, false, y0 + i / across * KEY_ROW, 1, w, h, ms, 1.0 - l->keys_on);
+	}
+}
+
+/* The time bar: straight whatever the tape does, and lit as the words are
+ * (words): smeared sideways, red and blue to each side, a ghost,
+ * grain, and their flicker at the same moment */
+#define BAR_H 24
+static void lit_bar(uint32_t *px, int w, int Y, int x0, int x1, double a0, double a1, double a2, double on, uint64_t ms)
+{
+	/* The words' own page, which nothing else is on by now */
+	float *m = T.text;
+	const int tick = (int)(ms / 50), f = T.noise[(int)(ms / 70) & (NOISE - 1)], len = x1 - x0;
+	const float a = (f < 31 ? .6f : .82f + .18f * (float)f / 255.f) * (float)on;
+	const int at = x0 + (int)(clamp(a0, 0, 1) * len);
+	const int from = x0 + (int)(clamp(a1, 0, 1) * len), to = x0 + (int)(clamp(a2, 0, 1) * len);
+	int x, y, c;
+
+	if (on < .01) return;
+	for (y = 0; y < BAR_H; y++)
+		for (x = 0; x < w; x++) {
+			const bool part = a2 > 0 && x >= from && x <= to;
+			float one = 0;
+
+			if (y >= 9 && y < 15 && x >= x0 && x < x1) one = x < at ? .9f : part ? .58f : .27f;
+			if (a2 > 0 && ((x >= from && x < from + 2) || (x >= to && x < to + 2)) && y >= 5 && y < 19) one = .95f;
+			if (x >= at - 3 && x <= at + 3 && y >= 3 && y < 21) one = 1.15f;
+			m[y * w + x] = one;
+		}
+#define B(Q, P) ((P) < 0 || (P) >= w || (Q) < 0 || (Q) >= BAR_H ? 0.f : m[(Q) * w + (P)])
+#define SOFTLY(P) (B(y, (P) - 4) * .1f + B(y, (P) - 2) * .18f + B(y, P) * .26f + B(y, (P) + 2) * .18f + B(y, (P) + 4) * .1f + (B(y - 2, P) + B(y + 2, P)) * .12f)
+	/* A soft dark bed, so what is not played yet shows on a bright picture */
+	for (y = 0; y < BAR_H; y++)
+		for (x = x0 - 16; x < x1 + 16; x++) {
+			const float in = fminf(1, fminf((float)(y + 1), (float)(BAR_H - y)) / 7.f) * fminf(1, fminf((float)(x - x0 + 17), (float)(x1 + 16 - x)) / 14.f);
+			const float d = 1 - .78f * in * (float)on;
+			uint32_t *q = &px[(Y + y) * w + x], p = *q;
+
+			*q = (uint32_t)((float)(p >> 16 & 255) * d) << 16 | (uint32_t)((float)(p >> 8 & 255) * d) << 8 | (uint32_t)((float)(p & 255) * d);
+		}
+	for (y = 0; y < BAR_H; y++)
+		for (x = 8; x < w - 4; x++) {
+			const float e = fminf(1, SOFTLY(x - 6) + SOFTLY(x) + SOFTLY(x + 6) + B(y - 4, x) * .3f + B(y + 4, x) * .3f);
+			uint32_t p, o = 0;
+			float dark, grain;
+
+			if (e < .01f && B(y, x - 12) <= 0) continue;
+			p = px[(Y + y) * w + x];
+			dark = 1 - fminf(.8f, e * .85f) * a;
+			grain = (.74f + .26f * (float)T.noise[((x >> 2) + (y >> 1) * 131 + tick * 613) & (NOISE - 1)] / 255.f) * a * ((y >> 1) & 1 ? .84f : 1.f);
+			for (c = 0; c < 3; c++) {
+				const float k = fminf(.96f, (SOFTLY(x + (c - 1) * 4) * .75f + SOFTLY(x) * .4f + SOFTLY(x - 12) * .18f) * grain);
+
+				o |= (uint32_t)((float)(p >> (c * 8) & 255) * dark * (1 - k) + (c ? 238.f : 250.f) * k) << (c * 8);
+			}
+			px[(Y + y) * w + x] = o;
+		}
+#undef SOFTLY
+#undef B
+}
+
 /* A clip's time bar: dark, the part set and what is played lighter, and a
  * mark where it is */
-static void timebar(uint32_t *px, int w, int h, int s, const tape_look *l)
+static void timebar(uint32_t *px, int w, int h, int s, const tape_look *l, uint64_t ms)
 {
 	const int x0 = 14 * s, x1 = w - 14 * s, tall = 3 * s, y0 = h - 10 * s, len = x1 - x0;
 	const double on = clamp(l->bar, 0.0, 1.0);
@@ -465,6 +563,10 @@ static void timebar(uint32_t *px, int w, int h, int s, const tape_look *l)
 	int x, y;
 
 	if (on <= 0.0 || len < 20 || y0 < tall + 3 * s) return;
+	if (l->lit && w > 80 && h > 60) {
+		lit_bar(px, w, h - 30, 28, w - 28, l->at, l->from, l->to, on, ms);
+		return;
+	}
 	for (y = y0 - 3 * s; y < y0 + tall + 3 * s; y++)
 		for (x = x0 - 2 * s; x < x1 + 2 * s; x++) {
 			const bool mark = x >= at - s && x <= at + s, track = y >= y0 && y < y0 + tall && x >= x0 && x < x1;
@@ -490,7 +592,8 @@ static void timebar(uint32_t *px, int w, int h, int s, const tape_look *l)
 const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, const tape_look *l,
                           uint64_t ms, int *ow, int *oh)
 {
-	const int up = h >= 200 ? 1 : (200 + h - 1) / h, W = w * up, H = h * up;
+	const int least = 500, wide = l->nkeys > 0 ? (least + w - 1) / w : 1, tall = h >= 200 ? 1 : (200 + h - 1) / h;
+	const int up = wide > tall ? wide : tall, W = w * up, H = h * up;
 	const size_t need = (size_t)W * (size_t)H;
 	const int s = H >= 400 ? 2 : 1;
 	int x, y, i;
@@ -540,20 +643,21 @@ const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, c
 		if (l->under && *l->under) words(r, runs_of(l->under, l->top, 1, false, r), true, 36 * s, s, W, H, ms, l->gone);
 		if (l->foot && *l->foot) words(r, runs_of(l->foot, NULL, 0, false, r), false, H - 34 * s, s, W, H, ms, l->foot_gone);
 	}
+	if (l->nkeys > 0) buttons(l, s, W, H, ms);
 	*ow = W;
 	*oh = H;
 	if (l->k < .01) {
-		timebar(T.raw, W, H, s, l);
+		timebar(T.raw, W, H, s, l, ms);
 		return T.raw;
 	}
 	if (l->slow) {
 		slowed(W, H, l, ms);
-		timebar(T.out, W, H, s, l);
+		timebar(T.out, W, H, s, l, ms);
 		return T.out;
 	}
 	/* Within the hour, so the waves' sines keep their precision */
 	lines(W, H, l, (double)(ms % 3600000u) / 1000.0);
-	timebar(T.out, W, H, s, l);
+	timebar(T.out, W, H, s, l, ms);
 	return T.out;
 }
 

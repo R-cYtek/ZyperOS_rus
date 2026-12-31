@@ -20,7 +20,7 @@ static const char *const LINES[][3] = {
 	{ "START", "-0:30", "WARIO LAND 4" }, { "LET GO", "TO UNDO", "" }, { "REWIND", "UNDONE", "" }, { "LOAD", "UNDONE", "" },
 	{ "RESET", "UNDONE", "" }, { "TRY 3", "", "LAST TRY 0:12.3" },
 	{ "SAVING", "0:30", "" }, { "CLIP", "SAVED", "" }, { "CLIP", "FAILED", "" }, { "NO CLIP", "HERE", "" }, { "NO CLIP", "WITH CHEATS", "" },
-	{ "ONE AT", "A TIME", "" }, { "NO MORE", "CLIPS", "" }, { "SET START", "0:12", "A SETS, B CANCELS" }, { "SET END", "0:15", "A SETS, B CANCELS" },
+	{ "ONE AT", "A TIME", "" }, { "NO MORE", "CLIPS", "" }, { "SET START", "0:12", "" }, { "SET END", "0:15", "" },
 	{ "TOO SHORT", "", "" }, { "SAVING", "VIDEO", "B CANCELS" }, { "VIDEO", "SAVED", "" }, { "VIDEO", "FAILED", "" }, { "NO VIDEO", "", "" },
 	{ "PRACTICE", "", "MENU TO SAVE" },
 	{ "REW <<", "-0:12", "WARIO LAND 4" }, { "FF >>", "2X", "" }

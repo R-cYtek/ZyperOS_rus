@@ -5162,6 +5162,7 @@ static void clip_present(const rw_pic *p, tape_look *l, uint64_t ms)
 	l->at = at;
 	l->from = from;
 	l->to = to;
+	l->lit = g_vhs;
 	px = tape_draw(p->px, p->w, p->h, (size_t)p->w * (size_t)p->bpp, p->bpp, l, ms, &cw, &ch);
 	if (px) diatom_port_present(px, cw, ch, (size_t)cw * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
 }
@@ -5552,8 +5553,7 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 			if (part != WHOLE) {
 				l.top = part == SET_A ? "SET START" : "SET END";
 				l.under = when;
-				l.foot = "A SETS, B CANCELS";
-				l.gone = l.foot_gone = 0.0;
+				l.gone = 0.0;
 				l.from = part == SET_A ? pos : (double)part_a;
 				l.to = pos;
 			} else if (g_clip.loop == CLIP_LOOP_PART) {
@@ -5566,7 +5566,20 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 			}
 			l.at = (pos - (double)first) / all;
 			l.bar = stands || winds || part != WHOLE ? 1.0 : 1.0 - faded(ms - bar_ms, CLIP_BAR_MS, LOOK_FADE_MS);
-			clip_present(&pic, &l, ms);
+			{
+				/* Each at the place the films' player has it */
+				const char *const key[TAPE_KEYS][2] = {
+					{ "B", "BACK" }, { "A", part == SET_A ? "SET START" : part == SET_B ? "SET END" : g_clip.play ? "PAUSE" : "PLAY" },
+					{ part == WHOLE ? "Y" : NULL, g_clip.speed < .99 ? "NORMAL" : "SLOW" },
+					{ part == WHOLE ? "X" : NULL, "DETAILS" }, { "< / >", "SEEK" }, { part == WHOLE ? "L1/R1" : NULL, "CLIP" },
+					{ "L2/R2", "REWIND" }, { part == WHOLE ? "MENU" : NULL, "HELP" },
+				};
+
+				l.keys = key;
+				l.nkeys = 8;
+				l.keys_on = winds ? 0.0 : part != WHOLE ? 1.0 : 1.0 - faded(ms - bar_ms, CLIP_BAR_MS, LOOK_FADE_MS);
+				clip_present(&pic, &l, ms);
+			}
 			shown_at = diatom_port_now_us();
 		}
 

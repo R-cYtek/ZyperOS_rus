@@ -455,7 +455,7 @@ ko = 클립이\n더 없음
 ru = БОЛЬШЕ\nНЕТ КЛИПОВ
 
 [tape.set_start]
-note = The player goes to where a part of the clip begins and presses A (tape.a_sets).
+note = The player goes to where a part of the clip begins and presses A.
 en = SET START
 zh-Hans = 设定开头
 es = MARCA EL INICIO
@@ -481,20 +481,6 @@ it = IMPOSTA FINE
 vi = ĐẶT ĐIỂM CUỐI
 ko = 끝 지정
 ru = ЗАДАЙТЕ КОНЕЦ
-
-[tape.a_sets]
-note = Under tape.set_start and tape.set_end. A and B are buttons.
-en = A SETS, B CANCELS
-zh-Hans = A 设定，B 取消
-es = A MARCA, B CANCELA
-pt-BR = A MARCA, B CANCELA
-fr = A : CHOISIR, B : ANNULER
-de = A SETZT, B BRICHT AB
-ja = A で決定、B で中止
-it = A IMPOSTA, B ANNULLA
-vi = A ĐẶT, B HỦY
-ko = A 지정, B 취소
-ru = A - ЗАДАТЬ, B - ОТМЕНА
 
 [tape.too_short]
 note = The part of the clip the player set is less than a second.

@@ -44,7 +44,16 @@ typedef struct {
 	 * of it is on (0 none), the place on it, and the part set, from `from` to
 	 * `to`, all 0 to 1 (`to` 0: no part) */
 	double   bar, at, from, to;
+	bool     lit;         /* lit as the words are: VHS Effect is on */
+	/* A clip's buttons over that bar, `nkeys` of them, each a key and its word,
+	 * at a place of its own; `keys_on` as `bar`. They need a picture with room
+	 * for them: with any it is made that wide, for as long as the caller says
+	 * so, seen or not, so it does not change its size as they fade. */
+	const char *const (*keys)[2];
+	int      nkeys;
+	double   keys_on;
 } tape_look;
+#define TAPE_KEYS 9
 
 /* A rewind begins: the hold it had on its picture is forgotten */
 void tape_begin(void);
