@@ -355,7 +355,7 @@ def fresh(page, url):
 def signed_in(page, server, path='roms'):
     fresh(page, f'{server.origin}/#{path}')
     page.until("document.readyState === 'complete' && typeof sendPin === 'function'")
-    page.js(f"sendPin({json.dumps(server.pin)})")
+    page.js(f"if (!document.getElementById('gate').hidden) sendPin({json.dumps(server.pin)})")
     return page.until("!document.getElementById('app').hidden && "
                       "(document.querySelectorAll('#list li').length > 0 || !document.getElementById('settings').hidden)")
 
@@ -716,6 +716,139 @@ DOWNLOAD_THEM = """(async () => {
 })()"""
 
 
+def report_hold_cookie(page, server, valid=True):
+    """Hold the real cookie reply while the player types through the visible gate."""
+    page.dt.call('Page.enable')
+    hook = page.dt.call('Page.addScriptToEvaluateOnNewDocument', source="""(() => {
+        const request = window.fetch;
+        let first = true;
+        window.fetch = function (path) {
+            if (!first || path !== '/api/list') return request.apply(this, arguments);
+            first = false;
+            return request.apply(this, arguments).then((reply) => new Promise((resume, reject) => {
+                window.cookieStatus = reply.status;
+                window.releaseCookie = (drop) => drop ? reject(new TypeError('Failed to fetch')) : resume(reply);
+            }));
+        };
+    })()""")['identifier']
+    try:
+        fresh(page, f'{server.origin}/#roms')
+        if not page.until("document.readyState === 'complete' && typeof releaseCookie === 'function'"):
+            raise RuntimeError('the initial cookie reply never came')
+    finally:
+        page.dt.call('Page.removeScriptToEvaluateOnNewDocument', identifier=hook)
+        page.dt.call('Page.disable')
+    if not page.js(f"cookieStatus === {200 if valid else 401} && !document.getElementById('gate').hidden"):
+        raise RuntimeError('the cookie trial needs the expected session and a visible PIN gate')
+    page.js("""(() => {
+        const open = window.start, draw = window.drawReport;
+        window.starts = window.reportReads = 0;
+        window.start = function (...args) {
+            starts++;
+            return window.startDone = open.apply(this, args);
+        };
+        window.drawReport = function (...args) {
+            reportReads++;
+            return window.reportDone = draw.apply(this, args);
+        };
+        document.querySelector('#boxes input').focus();
+    })()""")
+
+
+def report_pin_race(page, server, valid=True):
+    report_hold_cookie(page, server, valid)
+    for d in server.pin:
+        page.dt.call('Input.dispatchKeyEvent', type='keyDown', key=d, code='Digit' + d, text=d,
+                     windowsVirtualKeyCode=48 + int(d))
+        page.dt.call('Input.dispatchKeyEvent', type='keyUp', key=d, code='Digit' + d,
+                     windowsVirtualKeyCode=48 + int(d))
+    return page.until("starts === 1 && reportReads === 1 && document.getElementById('gate').hidden && "
+                      "!document.getElementById('app').hidden && !document.getElementById('report').hidden")
+
+
+def report_release_cookie(page, drop=False):
+    # A separate browser task lets the startup continuation run. Await its actual requests.
+    page.js(f"releaseCookie({json.dumps(drop)})")
+    page.js("Promise.resolve(window.startDone).then(() => window.reportDone).then(() => true)")
+
+
+def report_gate_expired(page):
+    page.dt.call('Network.clearBrowserCookies')
+    if not page.js("""api('GET', '/api/list').then(() => false, err => err.message === 'unauthorized' &&
+                      !$('gate').hidden && $('app').hidden && document.activeElement === boxes[0])"""):
+        raise RuntimeError('a current refusal did not open the PIN gate')
+
+
+def report_gate_lifetime(page, server, delay):
+    """Deliver the PIN result or its animation after a newer gate has two digits."""
+    report_hold_cookie(page, server)
+    page.js("""(() => {
+        const request = window.fetch, schedule = window.setTimeout;
+        window.fetch = function (path, ...args) {
+            if (path !== '/api/auth') return request(path, ...args);
+            window.fetch = request;
+            return request(path, ...args).then(r => new Promise((resume, reject) => {
+                window.pinReply = (fail) => fail ? reject(new TypeError('Failed to fetch')) : resume(r);
+            }));
+        };
+        window.setTimeout = function (fn, ms, ...args) {
+            if (zy.classList.contains('hop') || zy.classList.contains('tilt')) {
+                window.pinTimer = () => fn(...args);
+                return 0;
+            }
+            return schedule(fn, ms, ...args);
+        };
+        window.restoreTimer = () => { window.setTimeout = schedule; };
+    })()""")
+    page.js(f"void (window.pinDone = sendPin({json.dumps(server.pin)}))")
+    if not page.until("typeof pinReply === 'function'"):
+        raise RuntimeError('missing PIN response')
+    if delay in ('hop', 'tilt'):
+        page.js(f"pinReply({json.dumps(delay == 'tilt')})")
+        if not page.until("typeof pinTimer === 'function'"):
+            raise RuntimeError('missing PIN animation')
+    page.js("releaseCookie(false)")
+    if not page.until("starts === 1 && reportReads === 1 && $('gate').hidden"):
+        raise RuntimeError('the cookie did not open the page')
+    page.js("startDone.then(() => reportDone).then(() => true)")
+    report_gate_expired(page)
+    page.js("fill(0, '12')")
+    if delay in ('reply', 'error'):
+        page.js(f"pinReply({json.dumps(delay == 'error')})")
+    page.js("pinDone.then(() => window.pinTimer && pinTimer()).then(restoreTimer)")
+    check(page.js("""starts === 1 && reportReads === 1 && !$('gate').hidden && $('app').hidden &&
+                     pinDigits() === '12' && document.activeElement === boxes[2] && !checking &&
+                     !$('boxes').classList.contains('bad')"""),
+          f'an old PIN {delay} leaves the new gate and digits alone')
+    page.js(f"sendPin({json.dumps(server.pin)})")
+    if not page.until("$('gate').hidden && !$('app').hidden && !$('report').hidden"):
+        raise RuntimeError('the new PIN did not reopen the page')
+
+
+def report_ticket_reentry(page, server):
+    """Hold the first roots request of a new session before its report can load."""
+    report_gate_expired(page)
+    page.js("""(() => {
+        const request = window.fetch;
+        window.fetch = function (path, ...args) {
+            if (path !== '/api/list') return request(path, ...args);
+            window.fetch = request;
+            return request(path, ...args).then(r => new Promise(resume => {
+                window.releaseRoots = () => resume(r);
+            }));
+        };
+    })()""")
+    page.js(f"sendPin({json.dumps(server.pin)})")
+    if not page.until("typeof releaseRoots === 'function' && starts === 2 && reportReads === 1"):
+        raise RuntimeError('missing new roots request')
+    check(page.js("""$('gate').hidden && !$('app').hidden && $('report').hidden && $('reportopen').hidden &&
+                     !$('reportlink').hasAttribute('href') && !$('reportmsg').textContent && report === null"""),
+          'the next entry shows no old report or ticket while waiting for roots')
+    page.js("releaseRoots()")
+    check(page.until("reportReads === 2 && !$('report').hidden && $('reportopen').hidden && !$('reportacts').hidden"),
+          'the next entry loads its own report once')
+
+
 def report_logs(page, card, web):
     """Report a Bug's logs, saved on the card with no way out
     (src/reportsend.h): over the folders, sent to the Board through this
@@ -792,23 +925,57 @@ def report_logs(page, card, web):
         whole = bytes([0x1f, 0x8b]) + bytes(range(256)) * 40
         pack.write_bytes(whole)
         board.got = None
-        check(signed_in(page, server) and page.until("!document.getElementById('report').hidden"), 'a damaged one shows')
+        check(report_pin_race(page, server), 'a damaged one shows after PIN entry with a pending cookie reply')
         status, name, files = download()
         check(status == 200 and files and files.get('zyperos.log') == crash and
               re.fullmatch(dated + r'-without-saved\.tar\.gz', name) and
               'not in this pack, still on the card in ZyperOS/logs' in files.get('about.txt', ''),
               f'the logs of now, and the name says it is not in them: {name}')
         page.js("document.getElementById('reportgo').click()")
-        check(page.until("!document.getElementById('reportopen').hidden", 15) and
-              (pack_files(board.got) or {}).get('zyperos.log') == crash, 'the Board took the logs of now')
-        check(signed_in(page, server) and page.until("!document.getElementById('report').hidden") and
-              pack.read_bytes() == whole, 'and the card keeps the one it did not get')
+        sent = page.until("!document.getElementById('reportopen').hidden && report === null", 15)
+        check((pack_files(board.got) or {}).get('zyperos.log') == crash, 'the Board took the logs of now')
+        report_release_cookie(page)
+        check(sent and page.js("""!document.getElementById('reportopen').hidden &&
+              document.getElementById('reportmsg').textContent === t('report.sent') &&
+              document.getElementById('reportacts').hidden &&
+              new URL(document.getElementById('reportlink').href).searchParams.get('t') === 'abcdefghjk'"""),
+              'a late cookie reply keeps the sent result and ticket visible')
+        check(page.js("starts === 1 && reportReads === 1"), 'one startup and one report read after a send')
+        report_ticket_reentry(page, server)
+        for delay in ('reply', 'error', 'hop', 'tilt'):
+            report_gate_lifetime(page, server, delay)
+        # Both a rejected fetch and a real refusal can arrive after the PIN won.
+        for dropped, outcome in ((True, 'network error'), (False, '401')):
+            if not dropped:
+                page.dt.call('Network.clearBrowserCookies')
+            if not report_pin_race(page, server, valid=dropped):
+                raise RuntimeError('PIN did not open the report')
+            page.js("document.getElementById('reportgo').click()")
+            sent = page.until("!document.getElementById('reportopen').hidden && report === null", 15)
+            report_release_cookie(page, drop=dropped)
+            check(sent and page.js("""document.getElementById('gate').hidden && !document.getElementById('app').hidden &&
+                  !document.getElementById('report').hidden && !document.getElementById('reportopen').hidden &&
+                  document.getElementById('reportmsg').textContent === t('report.sent') &&
+                  document.getElementById('reportacts').hidden && starts === 1 && reportReads === 1"""),
+                  f'a late cookie {outcome} keeps the sent result and ticket visible')
+
+        check(report_pin_race(page, server) and pack.read_bytes() == whole,
+              'and the card keeps the one it did not get')
 
         # None can be made: the handheld's words, not that the Board is away
         log.unlink()
         page.js("document.getElementById('reportgo').click()")
-        check(page.until("document.getElementById('reportmsg').textContent === 'the logs could not be packed'") or
-              print('   ', page.js("document.getElementById('reportmsg').textContent")), 'no pack made: said as it is')
+        error = "document.getElementById('reportmsg').textContent === 'the logs could not be packed'"
+        failed = page.until(error)
+        report_release_cookie(page)
+        check(failed and page.js(error + " && !document.getElementById('reportacts').hidden && "
+                                 "document.getElementById('reportopen').hidden"),
+              'no pack made: said as it is')
+        check(page.js("starts === 1 && reportReads === 1"), 'one startup and one report read after an error')
+        page.dt.call('Network.clearBrowserCookies')
+        check(page.js("""api('GET', '/api/list').then(() => false, err => err.message === 'unauthorized' &&
+              !document.getElementById('gate').hidden && document.getElementById('app').hidden)"""),
+              'a current 401 still opens the PIN gate')
         server.stop()
     finally:
         board.close()

@@ -208,6 +208,9 @@ const boxes = [...$('boxes').querySelectorAll('input')];
 boxes.forEach((b, i) => b.setAttribute('aria-label', i ? t('gate.digit', i + 1) : t('gate.digit_first', 1)));
 const zy = $('gatezy');
 let checking = false;
+/* Every return to sign-in ends the previous PIN and report callbacks.
+ * The initial cookie refusal keeps the same gate and any typed digits. */
+let gateVisit = 0;
 let blinkTimer = 0;
 
 function pinDigits() { return boxes.map((b) => b.value).join(''); }
@@ -229,6 +232,8 @@ function showGate(msg, keep) {
 	$('app').hidden = true;
 	$('gate').hidden = false;
 	if (!keep) {
+		gateVisit++;
+		clearReport();
 		askLink();
 		gateSay(msg || '', false);
 		boxes.forEach((b) => { b.value = ''; });
@@ -334,21 +339,35 @@ boxes.forEach((b, i) => {
 });
 $('pinform').addEventListener('submit', (e) => { e.preventDefault(); afterType(); });
 
+/* Cookie restoration and the PIN can both succeed on the first page.
+ * Only the first to leave the gate starts the page and reads its report.
+ * An expired session opens the gate again (showGate). */
+async function enterApp() {
+	if ($('gate').hidden) return;
+	$('gate').hidden = true;
+	$('app').hidden = false;
+	await start();
+}
+
 async function sendPin(pin) {
-	if (checking) return;
+	if (checking || $('gate').hidden) return;
+	const visit = gateVisit;
 	checking = true;
 	$('boxes').classList.add('busy');
 	let r;
 	try {
 		r = await fetch('/api/auth', { method: 'POST', body: pin });
 	} catch (err) {
-		return wrongPin(t('gate.unreachable'));
+		if (visit === gateVisit) wrongPin(t('gate.unreachable'));
+		return;
 	}
+	if (visit !== gateVisit) return;
 	if (r.status === 429) return wrongPin(t('gate.locked'));
 	if (!r.ok) {
 		/* "wrong PIN, 4 tries left" from the device: the count, if it says
 		 * one; at the fifth it says to wait instead. */
 		const said = await r.text().catch(() => '');
+		if (visit !== gateVisit) return;
 		if (/wait/.test(said)) return wrongPin(t('gate.locked'));
 		const left = /(\d+) tr(y|ies) left/.exec(said);
 		return wrongPin(left ? tn('gate.wrong_left', +left[1]) : t('gate.wrong'));
@@ -357,12 +376,11 @@ async function sendPin(pin) {
 	zy.classList.add('hop');
 	clearTimeout(blinkTimer);
 	setTimeout(async () => {
+		if (visit !== gateVisit) return;
 		zy.classList.remove('hop');
 		checking = false;
-		$('gate').hidden = true;
-		$('app').hidden = false;
-		try { await start(); } catch (err) { /* the gate is back up */ }
-		if ($('gate').hidden) resumeWaiting();
+		try { await enterApp(); } catch (err) { /* the gate is back up */ }
+		if (visit === gateVisit && $('gate').hidden) resumeWaiting();
 	}, still.matches ? 0 : ms('zyper-hop'));
 }
 
@@ -370,12 +388,14 @@ async function sendPin(pin) {
  * digits stay up in the warning color for as long, so the mistake can be
  * seen, and then clear for the next try. */
 function wrongPin(msg) {
+	const visit = gateVisit;
 	gateSay(msg, false);
 	$('boxes').classList.remove('busy');
 	$('boxes').classList.add('bad');
 	zy.classList.remove('shut');
 	zy.classList.add('tilt');
 	setTimeout(() => {
+		if (visit !== gateVisit) return;
 		zy.classList.remove('tilt');
 		boxes.forEach((b) => { b.value = ''; });
 		$('boxes').classList.remove('bad');
@@ -965,8 +985,10 @@ addEventListener('popstate', (e) => {
  * fragment naming a folder that has since gone falls back to ROMs; an expired
  * cookie is rethrown, or the gate would be raised twice. */
 async function start() {
+	const visit = gateVisit;
 	const r = await api('GET', '/api/list');
 	const data = await r.json();
+	if (visit !== gateVisit) return;
 	roots = data.entries;
 	hasAlbum = !!data.album;
 	hasBorders = !!data.borders;
@@ -978,8 +1000,10 @@ async function start() {
 		await go(want, 'replace');
 	} catch (err) {
 		if (err.message === 'unauthorized') throw err;
+		if (visit !== gateVisit) return;
 		await go('', 'replace');
 	}
+	if (visit !== gateVisit) return;
 	drawArt();
 	drawSgdb();
 	drawRoom();
@@ -1164,13 +1188,24 @@ async function borderOff(e) {
  * send, as a browser opens a tab only for a press. */
 let report = null;        /* /api/report: { on, link, board, bytes, when } */
 
+function clearReport() {
+	report = null;
+	$('report').hidden = true;
+	$('reportopen').hidden = true;
+	$('reportlink').removeAttribute('href');
+	$('reportmsg').textContent = '';
+}
+
 async function drawReport() {
+	const visit = gateVisit;
+	let next = null;
 	try {
-		report = await (await api('GET', '/api/report')).json();
+		next = await (await api('GET', '/api/report')).json();
 	} catch (err) {
-		if (err.message === 'unauthorized') throw err;
-		report = null;
+		if (err.message === 'unauthorized') return;
 	}
+	if (visit !== gateVisit) return;
+	report = next;
 	const on = !!(report && report.on);
 	$('report').hidden = !on;
 	if (!on) return;
@@ -1183,6 +1218,7 @@ async function drawReport() {
 
 $('reportgo').addEventListener('click', async () => {
 	if (!report || !report.on) return;
+	const sendingReport = report;
 	const tab = window.open('about:blank', '_blank');
 	if (tab) tab.opener = null;
 	const say = (words) => { $('reportmsg').textContent = words; };
@@ -1193,10 +1229,12 @@ $('reportgo').addEventListener('click', async () => {
 	let ticket = '';
 	try {
 		const pack = await (await api('GET', '/api/report/pack')).blob();
+		if (report !== sendingReport) { if (tab) tab.close(); return; }
 		$('reportfill').style.width = '45%';
 		const r = await fetch(report.board.replace(/\/$/, '') + '/tickets', {
 			method: 'POST', body: pack, headers: { 'Content-Type': 'application/gzip' }, mode: 'cors' });
 		const body = (await r.text()).trim();
+		if (report !== sendingReport) { if (tab) tab.close(); return; }
 		if (r.status === 201 && /^[a-z2-9]{10}$/.test(body)) ticket = body;
 		else {
 			if (tab) tab.close();
@@ -1206,8 +1244,8 @@ $('reportgo').addEventListener('click', async () => {
 			return;
 		}
 	} catch (err) {
-		if (err.message === 'unauthorized') { if (tab) tab.close(); throw err; }
 		if (tab) tab.close();
+		if (err.message === 'unauthorized' || report !== sendingReport) return;
 		/* The handheld could not make the pack: its words, not the Board's */
 		say(err.status ? err.message : t('report.offline'));
 		$('reportbar').hidden = true;
@@ -1221,8 +1259,8 @@ $('reportgo').addEventListener('click', async () => {
 	$('reportopen').hidden = false;
 	$('reportbar').hidden = true;
 	say(t('report.sent'));
-	try { await api('POST', '/api/report/sent'); } catch (err) { if (err.message === 'unauthorized') throw err; }
-	report = null;
+	try { await api('POST', '/api/report/sent'); } catch (_) { /* api handles expiry */ }
+	if (report === sendingReport) report = null;
 });
 
 const thumb = (path) => '/api/file?thumb=1&p=' + enc(path);
@@ -4035,20 +4073,16 @@ function toast(msg, bad, action) {
 /* A reload should not always mean re-entering the PIN: the cookie may still be
  * good. Ask for the roots, and only show the gate if that is refused. */
 (async () => {
-	let refused = false;
+	const visit = gateVisit;
+	const r = await fetch('/api/list', { credentials: 'same-origin' }).catch(() => null);
+	/* Only the first gate owns this reply. The PIN may have opened the
+	 * page already, even if a later expiry has put up a new gate. */
+	if (visit !== gateVisit || $('gate').hidden) return;
+	if (!r || !r.ok) return showGate('', true);   /* keep any digits already typed */
 	try {
-		const r = await fetch('/api/list', { credentials: 'same-origin' });
-		if (!r.ok) { refused = true; throw new Error(); }
-		$('gate').hidden = true;
-		$('app').hidden = false;
-		await start();
+		await enterApp();
 	} catch (e) {
 		/* An expired session has put the gate up already, with its words */
-		if (e.message === 'unauthorized') return;
-		/* The gate has been up since the page came, and the PIN may be half
-		 * typed already: it stays. A PIN typed and let in before the handheld
-		 * answered has taken the page past the gate, and is not asked again. */
-		if (refused) { if (!$('gate').hidden) showGate('', true); }
-		else showGate('');
+		if (visit === gateVisit && e.message !== 'unauthorized') showGate('');
 	}
 })();
