@@ -460,6 +460,14 @@ leave a successful status on GitHub. For the same open head, the Board can
 withdraw a stale success or an unanswered status with a pending status.
 It never repeats the approval or merge.
 
+The Board keeps the build of every merge, with or without an owner decision.
+The catalog publishes what is on its main, so Stop has to know that build.
+When the record holds no report of the merged commit, the Board takes a newer
+build from the public `built.txt` after the next publish run. This gives no
+approval, no maker and no notice. After a merge request with a lost answer,
+the Board asks GitHub how the pull request ended. A merge at the reviewed
+commit keeps the approval.
+
 A successful publish run starts a check of the catalog release's public
 `built.txt`. The app ID, build, source commit, pack digest and API level
 must match the owner decision. A missing entry leaves the version waiting.

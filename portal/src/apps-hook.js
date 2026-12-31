@@ -24,7 +24,7 @@ async function onPull(env, ctx, p) {
   const author = { id: String(pr.user.id), login: String(pr.user.login || "").slice(0, 60) };
   if (!Number.isInteger(number) || number < 1 || !SHA.test(head) || !/^\d{1,20}$/.test(author.id)) return;
   if (["opened", "reopened", "synchronize"].includes(p.action)) return pullSeen(env, ctx, { number, head, author });
-  if (p.action === "closed") return pullClosed(env, ctx, { number, merged: pr.merged === true, mergeSha: SHA.test(pr.merge_commit_sha || "") ? pr.merge_commit_sha : null, mergedAt: Date.parse(pr.merged_at || "") || null });
+  if (p.action === "closed") return pullClosed(env, ctx, { number, head, merged: pr.merged === true, mergeSha: SHA.test(pr.merge_commit_sha || "") ? pr.merge_commit_sha : null, mergedAt: Date.parse(pr.merged_at || "") || null });
 }
 
 export async function appsHook(req, env, ctx) {
