@@ -76,6 +76,12 @@
  * panel shows this buffer and not at all while it shows anything else, and
  * drawn once the screen has been up 5 s in a row, so a quick start shows
  * nothing new (portout.h, out_tick below; ZyperOS's DESIGN.md 11.11).
+ *
+ * With SPLASH_DREW=FILE3 it makes FILE3, empty, once something else has been
+ * on the panel for a minute in all, the in-game menu not counted: a port that
+ * was there to be played, whatever it draws with. A picture that a port shows
+ * for a few seconds before the game is not one (drew_tick; launch.sh's
+ * PORT_VK_DREW).
  */
 #define _GNU_SOURCE             /* nftw */
 #include <dirent.h>
@@ -1024,6 +1030,34 @@ static int out_tick(int fd, uint32_t crtc, const struct buffer *b, uint32_t pitc
 	return ours;
 }
 
+/* SPLASH_DREW: whether the panel showed something else than this picture, a
+ * look a second, until that adds up to DREW_S */
+#define DREW_S 60.0
+static struct {
+	const char *file, *pause;
+	double last, all;
+} drew;
+
+static void drew_tick(int fd, uint32_t crtc, uint32_t fb)
+{
+	double now = since_boot(), step = now - drew.last;
+	drmModeCrtc *c;
+	int other;
+
+	if (step < 1) return;
+	drew.last = now;
+	c = drmModeGetCrtc(fd, crtc);
+	/* No buffer at all is nobody's picture */
+	other = c && c->buffer_id && c->buffer_id != fb;
+	drmModeFreeCrtc(c);
+	/* A second at most: not the time the handheld slept */
+	if (!other || (drew.pause && access(drew.pause, F_OK) == 0)) return;
+	if ((drew.all += step < 2 ? step : 1) < DREW_S) return;
+	fd = open(drew.file, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+	if (fd >= 0) close(fd);
+	drew.file = NULL;
+}
+
 /* splash --still FILE: one picture, held until something else draws (see the
  * top of the file). Exits at once, drawing nothing, when the file is not the
  * panel's size: a wrong picture is worse than the black it replaces. */
@@ -1096,12 +1130,16 @@ static int still(const char *path)
 	double due = since_boot() + wait;
 	int ours = 1;
 
-	while (pic || out.on) {
+	if ((drew.file = getenv("SPLASH_DREW")) && !*drew.file) drew.file = NULL;
+	if ((drew.pause = getenv("SPLASH_OUT_PAUSE")) && !*drew.pause) drew.pause = NULL;
+	drew.last = since_boot();
+	while (pic || out.on || drew.file) {
 		/* Until the picture after a minute is due, a look at the output a
-		 * few times a second; with no output, the whole wait at once */
-		if (out.on) {
+		 * few times a second, and at whose picture is up; with neither,
+		 * the whole wait at once */
+		if (out.on || drew.file) {
 			double left = pic ? due - since_boot() : 1e9;
-			double tick = (ours ? OUT_TICK_MS : OUT_AWAY_MS) / 1e3;
+			double tick = (out.on && ours ? OUT_TICK_MS : OUT_AWAY_MS) / 1e3;
 
 			if (left > tick) left = tick;
 			if (left > 0) {
@@ -1111,7 +1149,7 @@ static int still(const char *path)
 		} else {
 			while (wait) wait = sleep(wait);
 		}
-		if (pic && (!out.on || since_boot() >= due)) {
+		if (pic && ((!out.on && !drew.file) || since_boot() >= due)) {
 			drmModeCrtc *c;
 
 			/* The line as it is now goes in with it, so the swap shows no
@@ -1147,6 +1185,7 @@ static int still(const char *path)
 			pic = NULL;
 		}
 		if (out.on) ours = out_tick(fd, crtc, &b, pitch);
+		if (drew.file) drew_tick(fd, crtc, b.fb);
 	}
 	/* The picture lasts as long as the buffer: stay until launch.sh says */
 	for (;;)
