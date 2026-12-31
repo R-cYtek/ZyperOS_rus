@@ -304,12 +304,17 @@ def immich(tmp):
     more = [{'name': n, 'addr': f'100.88.14.{i}', 'os': o, 'online': on, 'seen': 0}
             for i, (n, o, on) in enumerate((('attic', 'linux', False), ('phone', 'android', True), ('nas', 'linux', True), ('My Box', 'linux', True)), 4)]
     w, p, card = launch(tmp, ('userdata/mesh/meshnet/state.json', 'a' * 64), ZYPEROS_DESK_NET=str(tmp / 'net'), ZYPEROS_DESK_IMMICH_NET=str(tmp / 'net'),
-                        ZYPEROS_DESK_IMMICH_PORT=str(port), MESH_FAKE_DEVICES=json.dumps(more))
+                        ZYPEROS_DESK_IMMICH_PORT=str(port), MESH_FAKE_DEVICES=json.dumps(more), ZYPEROS_LATE_WORK_MS='0')
     try:
         check(w.up(), 'Immich: the launcher is up')
         w.step('menu', 'Games')
         for tab in ('Display', 'Sound', 'Connections'):
             w.step('r1', tab)
+        # The page takes the devices as its search ends. On a handheld the search
+        # waits for a network on its way up. Here it asks this computer's loopback
+        # alone (finder in src/immichd.c), and is over before a busy computer has
+        # started the network's stand-in: so the network is up first
+        check(w.to('down', 'Private Network', 'Connections') and dw.until(lambda: 'Connected' in w.drawn()), 'the private network is up')
         check(w.to('down', 'Immich', 'Connections') and w.step('a', 'Immich'), 'its page')
         w.press('a')
         check(dw.until(lambda: w.at('Immich Find', 'den-pc'), 20), f'none found: the devices, on the first: {w.state()}')
