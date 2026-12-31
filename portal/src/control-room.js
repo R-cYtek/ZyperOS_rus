@@ -19,7 +19,8 @@ import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
 import { githubState, githubMark, CHANGED, begunRows, unfinished, missingOf } from "./github.js";
 import { machinesNow, SILENT_MS } from "./machines.js";
 import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
-import { forYou, forYouSources, dutyOf, waitsForYou } from "./for-you.js";
+import { forYou, forYouSources, dutyOf, waitsForYou, ONLY_MINE } from "./for-you.js";
+import { roleSince } from "./auth/oauth.js";
 import { zone, dayStart, byDay } from "./zone.js";
 import { maintainersOf } from "./claims.js";
 import { newestOf, lapsed, allHolds } from "./pull-holds.js";
@@ -396,7 +397,7 @@ export function line(snap, zone = "UTC") {
   // ---- the log: the Board's last steps and the last merges, newest first
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
-  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane, duty, triage,
+  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane.filter(r => !r.apart), lane, onlyMine: !!(snap.forYou && snap.forYou.onlyMine), forAll: lane.filter(r => r.apart).length, duty, triage,
     autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, names, classes, holds, light: lightOf(live), unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, reads, release: out, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
@@ -531,15 +532,15 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
 // A short string that changes when what the page shows can have changed. An
 // open page asks for it each 15 seconds, so it is a few rows: the count of
 // changes in the Board's own tables (the drafts are in it), the newest
-// alarm and note, how many alarms are on, the last step of this viewer's decisions, what anyone said Not yet to, each machine's last report and which are silent now
+// alarm and note, how many alarms are on, the last step of this viewer's decisions, what anyone said Not yet to, whether the viewer has Only mine and it counts, each machine's last report and which are silent now
 export async function stamp(env, person, t = now()) {
   const [r, machines] = await Promise.all([
     env.DB.prepare(`SELECT (SELECT SUM(n) FROM changes) AS c, (SELECT MAX(id) FROM alarms) AS a,
       (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n,
       (SELECT MAX(id) FROM decision_steps WHERE person_id = ?1) AS s,
-      (SELECT MAX(id) FROM pull_holds) AS h`).bind(person.id).first(),
+      (SELECT MAX(id) FROM pull_holds) AS h, ${ONLY_MINE} AS m`).bind(person.id, roleSince(t)).first(),
     env.DB.prepare("SELECT id, seen_at FROM machines ORDER BY id").all()]);
-  return [r.c, r.a, r.o, r.n, r.s, r.h, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
+  return [r.c, r.a, r.o, r.n, r.s, r.h, r.m, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
 }
 // The whole one: the Board's part and GitHub's. The page takes the first
 // before it reads and the second after, since its own read can be the new one
