@@ -58,6 +58,18 @@ def gpu_root():
     return r
 gpu_root()
 
+def whose(crash):
+    """The function a crash stopped in, where the computer can say it"""
+    pc = next((int(l.split()[2], 16) for l in crash if l.startswith("diatom: pc 0x")), 0)
+    for l in crash:
+        m = re.match(r"([0-9a-f]+)-([0-9a-f]+) \S+ ([0-9a-f]+) \S+ \d+ +(/.*)", l)
+        if not m or not int(m[1], 16) <= pc < int(m[2], 16): continue
+        at = pc - int(m[1], 16) + int(m[3], 16)
+        try: name = subprocess.run(["addr2line", "-f", "-i", "-e", m[4], hex(at)], capture_output=True, text=True).stdout
+        except OSError: name = ""
+        return f"stopped in {m[4]} at {at:#x}: {' '.join(name.split()) or 'no name'}\n"
+    return ""
+
 class Game:
     """One game on the test clock: `plan` is (second it starts, picture)...,
     until the game ran `secs`. `acts`: (second, lines to send)..., sent as the
@@ -115,7 +127,7 @@ class Game:
             with open(self.words, errors="replace") as f: last = f.readlines()
             # A crash says where, then every library it had mapped
             at_crash = next((i for i, l in enumerate(last) if l.startswith("diatom: crash at")), len(last))
-            last = "".join(last[max(0, at_crash - 15):at_crash + 60])
+            last = "".join(last[max(0, at_crash - 15):at_crash + 60]) + whose(last[at_crash:])
             raise SystemExit(f"  FAIL {self.tag}: Diatom {how}, at {self.period() / FPS:.0f} s of play, "
                              f"before {line.split()[0]}. Its last words:\n{last}") from None
     def hear(self):
