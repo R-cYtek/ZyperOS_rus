@@ -1765,6 +1765,14 @@
 			pmu_suspend_chgcur = <1950>;
 			pmu_shutdown_chgcur = <1950>;
 			pmu_init_chgvol = <4200>;
+			/*
+			 * ZyperOS's own: what the gauge reads at the end of that
+			 * charge. Its model above, TrimUI's, counts to 4.30 V at
+			 * rest, a cell charged to 4.35 V, so a battery full at
+			 * 4.2 V stayed at 88% (kernel patch 0012). Worked out from
+			 * this tree by make check-axp2202-full-soc
+			 */
+			pmu_bat_full_soc = <88>;
 			pmu_battery_warning_level1 = <5>;
 			pmu_battery_warning_level2 = <0>;
 			pmu_chgled_func = <0>;
