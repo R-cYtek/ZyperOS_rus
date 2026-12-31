@@ -286,10 +286,11 @@ fn plan_of(card: &Card, g: &Game, others: &[Other], only_game: bool) -> Result<P
     } else if shares_stem(stem) {
         b.kept += 1;
     } else {
-        for e in ["srm", "sav", "dsv"] {
+        // and the disc it was left on, beside its save (diatom/src/lastdisc.h)
+        for e in ["srm", "sav", "dsv", "disc"] {
             b.add(Kind::File, card.saves.join(format!("{stem}.{e}")));
         }
-        for e in ["srm", "rtc"] {
+        for e in ["srm", "rtc", "disc"] {
             b.add(Kind::File, card.saves.join(g.folder).join(format!("{stem}.{e}")));
         }
         if g.core == "fbneo" {
@@ -750,7 +751,7 @@ mod tests {
         for f in ["A (Track 1).bin", "shared.bin", ".media/A.png", ".media/A.mp4", ".cheevos/A.set", "A.sbi"] {
             touch(&ps.join(f));
         }
-        for f in ["Saves/A.srm", "Saves/PS/A.rtc", ".userdata/shared/.zyperos/PS/A.cue.1.state",
+        for f in ["Saves/A.srm", "Saves/PS/A.rtc", "Saves/A.disc", "Saves/PS/A.disc", ".userdata/shared/.zyperos/PS/A.cue.1.state",
                   ".userdata/shared/.zyperos/PS/A.cue.auto.state"] {
             touch(&v.join(f));
         }
@@ -762,6 +763,7 @@ mod tests {
         assert_eq!(rel[0], "Roms/PS/A.cue");
         assert!(rel.contains(&"Roms/PS/A (Track 1).bin".into()) && !rel.contains(&"Roms/PS/shared.bin".into()), "{rel:?}");
         assert!(rel.contains(&"Roms/PS/A.sbi".into()) && rel.contains(&"Saves/A.srm".into()) && rel.contains(&"Saves/PS/A.rtc".into()));
+        assert!(rel.contains(&"Saves/A.disc".into()) && rel.contains(&"Saves/PS/A.disc".into()));
         assert!(rel.contains(&".userdata/shared/.zyperos/PS/A.cue.1.state".into()) && rel.contains(&"Roms/PS/.cheevos/A.set".into()));
         // a path whose folder isn't there is no part of the plan (no
         // Cheats/ here); one whose folder is stays, gone or not

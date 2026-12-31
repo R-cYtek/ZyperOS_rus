@@ -183,9 +183,12 @@ static const char *const *lines_of(sync_group group, bool psp)
 	/* A file beside a save, moved aside by Diatom
 	 * (diatom/src/save.c, set_aside) is this card's own, and so is one it is
 	 * still writing, or that has no name yet, a Java game's record too. The PSP's list is the same one
-	 * from a line earlier */
+	 * from a line earlier. And the disc a game was left on
+	 * (diatom/src/lastdisc.h): two handhelds would only make conflict copies
+	 * of it, which nobody is asked about, and the auto state that goes with
+	 * the save has its own disc in it */
 	static const char *const PSP[] = { SYNCFOLDERS_IGNORE_PSP,
-	                                   SYNCFOLDERS_IGNORE_TMP, "*.srm.unread*", "*.srm.tmp", "*.rtc.tmp", SYNCFOLDERS_IGNORE_RECORD, SYNCFOLDERS_IGNORE_PORT,
+	                                   SYNCFOLDERS_IGNORE_TMP, "*.srm.unread*", "*.srm.tmp", "*.rtc.tmp", "*.disc", "*.disc.tmp", SYNCFOLDERS_IGNORE_RECORD, SYNCFOLDERS_IGNORE_PORT,
 	                                   SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART, SYNCFOLDERS_IGNORE_CHK, NULL };
 	static const char *const REST[] = { SYNCFOLDERS_IGNORE_TMP, SYNCFOLDERS_IGNORE_KEPT, SYNCFOLDERS_IGNORE_PART,
 	                                      SYNCFOLDERS_IGNORE_CHK, NULL };

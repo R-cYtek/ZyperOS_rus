@@ -2486,6 +2486,9 @@ int main(int argc, char **argv)
 	put("Saves/Game Boy/Pokemon Gold.srm.bak", "older");
 	put("Saves/Game Boy/Pokemon Gold.srm.bak3", "oldest");                    /* .bak2 restored */
 	put("Saves/Pokemon Gold.rtc", "flat clock");
+	put("Saves/Game Boy/Pokemon Gold.disc", "its disc");
+	put("Saves/Pokemon Gold.disc", "its flat disc");
+	put("Saves/Pokemon Gold Test.disc", "a deleted game's");
 	put("Saves/Pokemon Gold.srm.bak", "flat older");
 	put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state.bak", "state older");
 	put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp.bak", "picture older");
@@ -2501,6 +2504,10 @@ int main(int argc, char **argv)
 	CHECK(there("Saves/Game Boy/Pokemon Gold Test.srm.bak") && there("Saves/Game Boy/Pokemon Gold Test.srm.bak3"));
 	CHECK(!there("Saves/Game Boy/Pokemon Gold.srm.bak") && !there("Saves/Game Boy/Pokemon Gold.srm.bak3"));
 	CHECK(there("Saves/Pokemon Gold Test.rtc") && !there("Saves/Pokemon Gold.rtc"));
+	/* The disc it was left on: with it, but not over one that is there, which
+	 * does not stop the rename either */
+	CHECK(there("Saves/Game Boy/Pokemon Gold Test.disc") && !there("Saves/Game Boy/Pokemon Gold.disc"));
+	CHECK(reads("Saves/Pokemon Gold Test.disc", "a deleted game's") && there("Saves/Pokemon Gold.disc"));
 	CHECK(there("Saves/Pokemon Gold Test.srm.bak") && !there("Saves/Pokemon Gold.srm.bak"));
 	CHECK(there("shared/.zyperos/Game Boy/Pokemon Gold Test.gb.1.state.bak") &&
 	      there("shared/.zyperos/Game Boy/Pokemon Gold Test.gb.1.bmp.bak"));

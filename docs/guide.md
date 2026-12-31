@@ -2803,6 +2803,13 @@ close, as it would on a console, so when it asks for disc 2, change the disc,
 choose **Continue** and the game goes on. A game on one disc has no Disc row,
 and neither has a system whose emulator has no disc tray.
 
+ZyperOS keeps the disc that was in when you left the game (from 1.1.3). The
+next start has that disc in, also when the game starts from its own save and
+not from where you left it. To go back to disc 1, change the disc in the menu.
+**Y** on the shelf starts a game over when it has a place to go on from, and
+puts disc 1 in. An `.m3u` that has other discs now, or the same ones in another
+order, starts with disc 1 too.
+
 ## Player 2
 
 Who plays the game's second player: nobody, your own buttons (**Same
@@ -4363,7 +4370,7 @@ Check the folder name against the [table of systems](#supported-systems), spelle
 
 ### Where are my saves
 
-Battery saves are `.srm` files in `Saves/`, named after the game. A Game Boy cartridge with a clock (Pokémon Gold, Silver and Crystal) keeps it beside the save, in a `.rtc` file; a `.sav` from VBA-M, BGB, mGBA or SameBoy, renamed `.srm`, brings the clock it has at its end. Save states, the autosave included, are in `.userdata/shared/.zyperos/`, one folder per console. Neo Geo Pocket Color games write no `.srm`, so their progress lives in the autosave.
+Battery saves are `.srm` files in `Saves/`, named after the game. A Game Boy cartridge with a clock (Pokémon Gold, Silver and Crystal) keeps it beside the save, in a `.rtc` file; a `.sav` from VBA-M, BGB, mGBA or SameBoy, renamed `.srm`, brings the clock it has at its end. A game on several discs keeps the disc you left it on there too, in a `.disc` file, which [Sync](#sync) leaves on the handheld you played on. Save states, the autosave included, are in `.userdata/shared/.zyperos/`, one folder per console. Neo Geo Pocket Color games write no `.srm`, so their progress lives in the autosave.
 
 A game whose battery save you put in or changed after you left it starts from that save, not from where you left it, and says so: going on from there would bring the old save back.
 

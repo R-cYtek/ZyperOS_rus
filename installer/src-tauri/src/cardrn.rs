@@ -357,6 +357,15 @@ pub fn plan(card: &Card, g: &Game, others: &[Other], typed: &str) -> Result<Plan
         for e in ["srm", "sav", "dsv", "rtc"] {
             b.save(card.saves.join(format!("{stem}.{e}")), card.saves.join(format!("{to}.{e}")), shared);
         }
+        // and the disc it was left on (diatom/src/lastdisc.h), in both places.
+        // It is no save: one the new name has already stays, and does not stop
+        // the rename
+        for (d, copy) in [(card.saves.join(g.folder), shared_in), (card.saves.clone(), shared)] {
+            let (from, into) = (d.join(format!("{stem}.disc")), d.join(format!("{to}.disc")));
+            if !exists(&into) || same_file(&from, &into) {
+                b.pair(from, into, copy, false);
+            }
+        }
         if ext_is(g.file, "pak") && g.core.contains("OpenBOR") {
             let ob = card.saves.join("openbor/Saves");
             for e in ["sav", "hi", "scr", "cfg", "inp", "controls"] {
@@ -1046,7 +1055,7 @@ mod tests {
         for f in ["A.cue", "A.sbi", ".media/A.png", ".cheevos/A.set", "images/A-image.png", "images/other.png"] {
             touch(&ps.join(f));
         }
-        for f in ["Saves/A.srm", "Saves/A.rtc", "Saves/PS/A.srm", "Saves/PS/A.srm.bak", "Saves/PS/A.rtc", "Saves/GBA/A.srm", "Saves/A.srm.bak2", ".userdata/shared/.zyperos/PS/A.cue.1.state", ".userdata/shared/.zyperos/PS/A.cue.1.state.bak"] {
+        for f in ["Saves/A.srm", "Saves/A.rtc", "Saves/PS/A.srm", "Saves/PS/A.srm.bak", "Saves/PS/A.rtc", "Saves/A.disc", "Saves/PS/A.disc", "Saves/PS/Alpha.disc", "Saves/GBA/A.srm", "Saves/A.srm.bak2", ".userdata/shared/.zyperos/PS/A.cue.1.state", ".userdata/shared/.zyperos/PS/A.cue.1.state.bak"] {
             touch(&v.join(f));
         }
         std::fs::write(ps.join("gamelist.xml"), "<gameList>\n<game><path>./A.cue</path><image>./images/A-image.png</image><thumbnail>./images/other.png</thumbnail></game>\n<game><path>./B.cue</path></game>\n</gameList>\n").unwrap();
@@ -1070,6 +1079,8 @@ mod tests {
             assert!(v.join("Saves").join(f.replace('A', "Alpha")).exists() && !v.join("Saves").join(f).exists(), "{f}");
         }
         assert!(v.join("Saves/GBA/A.srm").exists());
+        // the disc it was left on, but not over one that is there
+        assert!(v.join("Saves/Alpha.disc").exists() && !v.join("Saves/A.disc").exists() && v.join("Saves/PS/A.disc").exists());
         // the older ones kept beside them, with them
         assert!(v.join("Saves/Alpha.srm.bak2").exists() && !v.join("Saves/A.srm.bak2").exists());
         assert!(v.join(".userdata/shared/.zyperos/PS/Alpha.cue.1.state.bak").exists());
@@ -1077,6 +1088,14 @@ mod tests {
             std::fs::read_to_string(ps.join("gamelist.xml")).unwrap(),
             "<gameList>\n<game><path>./Alpha.cue</path><image>./images/Alpha-image.png</image><thumbnail>./images/other.png</thumbnail></game>\n<game><path>./B.cue</path></game>\n</gameList>\n"
         );
+        // and the one in the system's folder, where the new name has none
+        for f in ["Roms/PS/C.cue", "Saves/PS/C.disc"] {
+            touch(&v.join(f));
+        }
+        let g = Game { folder: "PS", tag: "PS", core: "pcsx_rearmed", file: "C.cue", name: "C", dir: 0, hooked: false };
+        let d = run(&plan(&card, &g, &others, "Gamma").unwrap());
+        assert!(d.game_moved && d.failed == 0, "{d:?}");
+        assert!(v.join("Saves/PS/Gamma.disc").exists() && !v.join("Saves/PS/C.disc").exists());
         let _ = std::fs::remove_dir_all(&v);
     }
 

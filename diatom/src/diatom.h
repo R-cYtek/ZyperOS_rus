@@ -63,6 +63,7 @@ typedef struct {
 	 * order, and leaves the last three NULL. */
 	struct retro_disk_control_ext_callback disc;
 	bool          disc_set;
+	bool          disc_named;   /* told a first disc other than the first (lastdisc.h) */
 	/* How many controller ports it said it has (SET_CONTROLLER_INFO), 0
 	 * while it has not said: kept per core for the disc tray's reason */
 	int           ports;
@@ -627,6 +628,10 @@ typedef struct {
 	/* RUN novulkan=1: this game's Vulkan start crashed Diatom before
 	 * (crashline.h, draw=vulkan), so it draws with OpenGL ES */
 	int  novulkan;
+	/* RUN firstdisc=1: the player starts the game over, or the Diatom before
+	 * this one died as it loaded it. A game on several discs starts on its
+	 * first one and not on the one it was left on (lastdisc.h) */
+	int  firstdisc;
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */

@@ -26,6 +26,7 @@
 #include "procclock.h"
 #include "procstate.h"
 #include "gbclock.h"
+#include "lastdisc.h"
 #include "loading.h"
 #include "mic.h"
 #include "sgb.h"
@@ -799,6 +800,8 @@ static bool core_start_once(diatom_core *c, const char *rom_path)
 		diatom_loading_stage(diatom_zip_is(rom_path) && takes_archives(&si)
 		                     ? LOADPIC_UNPACK : LOADPIC_LOAD);
 
+		/* The disc it was left on, which a core takes before the load alone */
+		diatom_lastdisc_name(c);
 		ok = c->load_game(&gi);
 		fprintf(stderr, "diatom: retro_load_game %-21s %6.1f ms\n",
 		        dbg_base(c->path), dbg_now_ms() - t0);
@@ -973,6 +976,12 @@ static void close_library(diatom_core *c)
 bool diatom_core_start(diatom_core *c, const char *rom_path)
 {
 	if (core_start_once(c, rom_path)) return true;
+	/* Refused on the disc the game was left on: its first one, in another
+	 * load, as the next game's is after any that a core refused */
+	if (!diatom_hw_vulkan_failed() && diatom_lastdisc_refused(one_game_per_load(c)) && !one_game_per_load(c)) {
+		fprintf(stderr, "diatom: the game loads again, on its first disc\n");
+		if (core_start_once(c, rom_path)) return true;
+	}
 	if (one_game_per_load(c)) {
 		close_library(c);
 		return false;

@@ -806,6 +806,14 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 		}
 		/* and the installer's backups of each (gd_backups) */
 		backups_pair(p, card->backups, card->saves, ofp, nfp, sh, false, (int)(sizeof FLAT / sizeof FLAT[0]));
+		/* and the disc it was left on (diatom/src/lastdisc.h), in both
+		 * places. It is no save: one the new name has already stays, and
+		 * does not stop the rename */
+		for (i = 0; i < 2; i++) {
+			if (!fmt(a, sizeof a, "%s/%s.disc", i ? card->saves : dir, stem) ||
+			    !fmt(b, sizeof b, "%s/%s.disc", i ? card->saves : dir, to)) { too_long(p); return false; }
+			if (!exists(b) || same_file(a, b)) pair(p, a, b, i ? shared : shared_in, false);
+		}
 		if (ext_is(g->file, "pak") && strstr(core, "OpenBOR")) {
 			static const char *const OB[] = { "sav", "hi", "scr", "cfg", "inp", "controls" };
 			save_set v = { .n = 0 };

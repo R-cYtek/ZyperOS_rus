@@ -424,6 +424,7 @@ static void parse_line(char *line, diatom_msg *out)
 		/* RUN's: the game starts paused (diatom.h) */
 		else if (!strcmp(field, "paused")) out->paused = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "novulkan")) out->novulkan = (strcmp(v, "1") == 0);
+		else if (!strcmp(field, "firstdisc")) out->firstdisc = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "layout"))
 			snprintf(out->layout, sizeof out->layout, "%s", v);
 		else if (!strcmp(field, "swap")) snprintf(out->swap, sizeof out->swap, "%s", v);

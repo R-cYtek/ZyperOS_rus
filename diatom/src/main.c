@@ -38,6 +38,7 @@
 #include "crashline.h"
 #include "diatom.h"
 #include "emumeter.h"
+#include "lastdisc.h"
 #include "levels.h"
 #include "now.h"
 #include "pace.h"
@@ -226,6 +227,7 @@ typedef struct diatom_session {
 	/* RUN paused=1: the game starts paused on its first frame (start_paused) */
 	bool          paused;
 	bool          no_vulkan;    /* RUN novulkan=1, --no-vulkan: OpenGL ES (diatom_vk_allow) */
+	bool          first_disc;   /* RUN firstdisc=1: started over by the player (lastdisc.h) */
 } diatom_session;
 
 static bool game_msg(const diatom_msg *m);
@@ -2671,6 +2673,7 @@ static void disc_set(const diatom_msg *m)
 		char msg[64];
 		snprintf(msg, sizeof msg, "disc: changed to %d", m->index);
 		diatom_port_log(DIATOM_LOG_INFO, msg);
+		diatom_lastdisc_seen(g_core);
 	}
 	disc_emit();
 }
@@ -3395,6 +3398,7 @@ static bool game_msg(const diatom_msg *m)
 			autorate_moved();
 			tape_cut(RW_LOAD);
 			diatom_cheats_apply(g_core);
+			diatom_lastdisc_seen(g_core);    /* the state's own disc */
 			diatom_proto_send("LOADED\tpath=%s", m->path);
 		} else {
 			diatom_proto_send("ERROR\tcode=state_rejected\tmsg=%s", m->path);
@@ -5251,6 +5255,7 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_cheevos_set_console((unsigned)sn->console);
 
 	diatom_save_find(sn->saves ? sn->saves : g_policy.save_dir, sn->rom);
+	diatom_lastdisc_find(sn->saves ? sn->saves : g_policy.save_dir, sn->rom, sn->first_disc);
 	if (!diatom_core_start(g_core, sn->rom)) {
 		load_refused();
 		/* A damaged zip or pack, in the word the launcher puts on the screen */
@@ -5590,6 +5595,9 @@ static int run_session_inner(const diatom_session *sn)
 		diatom_cheats_apply(g_core);
 	else if (sn->state_load && state_late)
 		state_refused(sn->state_load);
+	/* The disc it starts on: the one it was left on, the state's own, or the
+	 * first where the list has another file there now */
+	diatom_lastdisc_seen(g_core);
 	/* A core that keeps no state (ScummVM, and FreeJ2ME-Plus on a kernel
 	 * that cannot save its process, procstate.h) has no quick save
 	 * or load, so under SELECT its R1 and L1 are its own. Asked after the
@@ -6752,6 +6760,7 @@ keys:
 	 * or from none. */
 	diatom_save_shutdown();
 	save_report(true);
+	diatom_lastdisc_seen(g_core);    /* one a quick load or a rewind brought */
 	if (sn->state_exit && !left_in_boot && !g_exit_kept) {
 		rewsave_take(sn->state_exit);
 		saved = diatom_state_save(g_core, sn->state_exit);
@@ -7309,6 +7318,7 @@ int main(int argc, char **argv)
 			diatom_port_panel(m.panel_h_um);
 			sn.paused = m.paused != 0;
 			sn.no_vulkan = m.novulkan != 0;
+			sn.first_disc = m.firstdisc != 0;
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;

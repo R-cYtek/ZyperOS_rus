@@ -3,7 +3,7 @@ CHECKS += check-game-start
 #| with a PSP, a DS, an N64 and a Game Boy game, buttons of the player's own and a stand-in Diatom
 #| (`tools/fakediatom.py`), each game started by ZYPEROS_AUTOLAUNCH to a resident Diatom that is up,
 #| with none up, and to one that dies as it loads the game; RUN's keys and every line sent with it
-#| are the same each way; a game that dies at every start is tried twice and no more, and with no
+#| are the same each way, but that a second try after one that died asks for the first disc; a game that dies at every start is tried twice and no more, and with no
 #| Diatom to start the shelf comes back, both said there; one that dies as it is played ends at the
 #| shelf, which says it stopped by itself, its state untouched and given to the next start, and one
 #| asked to stop that dies on its way out is not spoken of; a damaged Diatom, and a damaged core under

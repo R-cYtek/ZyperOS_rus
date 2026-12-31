@@ -332,6 +332,73 @@ void retro_set_input_state(retro_input_state_t cb)     { input_cb = cb; }
  * handling of the interface, not anything a disc holds. */
 static bool     tray_open;
 static unsigned tray_disc;
+/* An .m3u's first two names, each with the list's folder before it, and an
+ * .pbp's own for both discs in it, as pcsx_rearmed has them; empty for any
+ * other game */
+static char     tray_name[2][1024];
+/* set_initial_image's disc, which the next load puts in when the name is
+ * still that place's. Kept from game to game, as pcsx_rearmed keeps it until
+ * its next retro_init. */
+static unsigned first_disc;
+static char     first_name[1024];
+
+/* STUBCORE_TRAY_STATE: a state keeps the disc's place too, in its frame's top
+ * bits, and one with another disc than the one in puts it in, which the game
+ * sees as the lid opened and shut (pcsx_rearmed's retro_unserialize): a line
+ * "lid" in STUBCORE_TRAY_LOG. A reset is a line there too, with the disc it
+ * finds in and whether the lid is shut. */
+static bool tray_in_state(void) { return getenv("STUBCORE_TRAY_STATE") != NULL; }
+
+static void tray_log(const char *what)
+{
+	const char *log = getenv("STUBCORE_TRAY_LOG");
+	FILE *f;
+
+	if (!log || !(f = fopen(log, "a"))) return;
+	fprintf(f, "%s\n", what);
+	fclose(f);
+}
+
+static void tray_from_state(unsigned disc)
+{
+	if (disc == tray_disc || disc >= 2) return;
+	tray_disc = disc;
+	tray_log("lid");
+}
+
+static void tray_read(const char *path)
+{
+	const char *slash = path ? strrchr(path, '/') : NULL;
+	size_t n = path ? strlen(path) : 0;
+	char line[512];
+	FILE *f;
+	int i = 0;
+
+	tray_name[0][0] = tray_name[1][0] = '\0';
+	if (n >= 4 && !strcmp(path + n - 4, ".pbp"))
+		for (i = 0; i < 2; i++) snprintf(tray_name[i], sizeof tray_name[0], "%s", path);
+	if (n < 4 || strcmp(path + n - 4, ".m3u") || !(f = fopen(path, "r"))) return;
+	while (i < 2 && fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\r\n")] = '\0';
+		if (!line[0] || line[0] == '#') continue;
+		snprintf(tray_name[i++], sizeof tray_name[0], "%.*s%s",
+		         slash ? (int)(slash - path + 1) : 0, path, line);
+	}
+	fclose(f);
+}
+
+/* A disc whose file begins with BAD cannot be read: the load is refused */
+static bool tray_bad(unsigned i)
+{
+	char head[3] = "";
+	FILE *f = tray_name[i][0] ? fopen(tray_name[i], "rb") : NULL;
+	bool bad;
+
+	if (!f) return false;
+	bad = fread(head, 1, sizeof head, f) == sizeof head && !memcmp(head, "BAD", 3);
+	fclose(f);
+	return bad;
+}
 
 static bool tray_set_eject(bool open)   { tray_open = open; return true; }
 static bool tray_get_eject(void)        { return tray_open; }
@@ -347,9 +414,18 @@ static bool tray_replace(unsigned i, const struct retro_game_info *g)
 { (void)i; (void)g; return false; }
 static bool tray_add(void)              { return false; }
 static bool tray_initial(unsigned i, const char *path)
-{ (void)i; (void)path; return false; }
+{
+	if (!path || !*path) return false;
+	first_disc = i;
+	snprintf(first_name, sizeof first_name, "%s", path);
+	return true;
+}
 static bool tray_path(unsigned i, char *out, size_t n)
-{ (void)i; (void)out; (void)n; return false; }
+{
+	if (i >= 2 || !n || !tray_name[i][0]) return false;
+	snprintf(out, n, "%s", tray_name[i]);
+	return true;
+}
 static bool tray_label(unsigned i, char *out, size_t n)
 {
 	if (i >= 2 || !n) return false;
@@ -361,6 +437,24 @@ static struct retro_disk_control_ext_callback tray = {
 	tray_set_eject, tray_get_eject, tray_get_index, tray_set_index,
 	tray_count, tray_replace, tray_add, tray_initial, tray_path, tray_label,
 };
+
+/* STUBCORE_TRAY=plain hands over the older interface, which cannot be told a
+ * first disc (Genesis Plus GX); =late the whole one, and only as a game loads
+ * (blueMSX). Without it the whole one, from retro_init. */
+static void tray_hand_over(bool loading)
+{
+	static struct retro_disk_control_callback plain = {
+		tray_set_eject, tray_get_eject, tray_get_index, tray_set_index,
+		tray_count, tray_replace, tray_add,
+	};
+	const char *how = getenv("STUBCORE_TRAY");
+	unsigned v = 0;
+
+	if (!env || loading != (how && !strcmp(how, "late"))) return;
+	if (how && !strcmp(how, "plain")) env(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE, &plain);
+	else if (env(RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION, &v) && v >= 1)
+		env(RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE, &tray);
+}
 
 /* How many games this library has loaded since it was opened, written to
  * STUBCORE_INIT_LOG at each load: 1 every time for a core Diatom opens afresh
@@ -386,13 +480,10 @@ static void core_renames_thread(void)
 void retro_init(void)
 {
 	core_renames_thread();
-	unsigned v = 0;
-
 	frame = 0;
 	/* From retro_init and from nowhere else, as pcsx_rearmed does it: a
 	 * resident core never says this again, which is the case worth testing. */
-	if (env && env(RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION, &v) && v >= 1)
-		env(RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE, &tray);
+	tray_hand_over(false);
 }
 void retro_deinit(void) { }
 unsigned retro_api_version(void) { return RETRO_API_VERSION; }
@@ -863,9 +954,14 @@ bool retro_load_game(const struct retro_game_info *game)
 		save_at = w && strchr(w, ':') ? strtol(w, NULL, 10) : -1;
 		save_val = w && strchr(w, ':') ? (uint8_t)strtol(strchr(w, ':') + 1, NULL, 10) : 0;
 	}
-	/* Every game starts on its first disc with the lid shut. */
-	tray_disc = 0;
+	/* Every game starts on its first disc with the lid shut, unless the
+	 * frontend named another of its discs before the load. */
+	tray_hand_over(true);
+	tray_read(game ? game->path : NULL);
+	tray_disc = first_disc > 0 && first_disc < 2 && tray_name[first_disc][0] &&
+	            !strcmp(first_name, tray_name[first_disc]) ? first_disc : 0;
 	tray_open = false;
+	if (tray_bad(tray_disc)) return false;
 	/* A new game starts at frame zero. The core is resident across games,
 	 * so without this the counter carries over and every fixture built on
 	 * it - the geometry toggle, the crash frame, sysram - means something
@@ -1038,6 +1134,11 @@ bool retro_serialize(void *d, size_t n)
 
 	if (n < sizeof frame + pad + save_n) return false;
 	memcpy(d, &frame, sizeof frame);
+	if (tray_in_state()) {
+		uint32_t f = (frame & 0x3fffffff) | (uint32_t)tray_disc << 30;
+
+		memcpy(d, &f, sizeof f);
+	}
 	for (i = 0; i < pad; i++) p[sizeof frame + i] = pad_byte(i);
 	if (save_apart) memset(p + sizeof frame + pad, 0, save_n);
 	else memcpy(p + sizeof frame + pad, save_ram, save_n);
@@ -1083,6 +1184,10 @@ bool retro_unserialize(const void *d, size_t n)
 		if (p[sizeof frame + i] != pad_byte(i)) return false;
 	if (state_refused(d)) return false;
 	memcpy(&frame, d, sizeof frame);
+	if (tray_in_state()) {
+		tray_from_state(frame >> 30);
+		frame &= 0x3fffffff;
+	}
 	/* The battery RAM as the state had it, over what was read in */
 	if (!save_apart) memcpy(save_ram, p + sizeof frame + pad, save_n);
 	return true;
@@ -1345,6 +1450,7 @@ void retro_reset(void)
 
 		while (access(e, F_OK) != 0) nanosleep(&turn, NULL);
 	}
+	tray_log(tray_open ? "reset, lid open" : tray_disc ? "reset, disc 2" : "reset, disc 1");
 	frame = 0;
 }
 /* Cheats, written down: STUBCORE_CHEAT_LOG=<file> gets "reset" for each

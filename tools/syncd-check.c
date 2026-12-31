@@ -710,6 +710,13 @@ int main(int argc, char **argv)
 		if ((o = fopen(p, "w"))) fclose(o);
 		snprintf(p, sizeof p, "%s/Saves/Moss Knight DX.srm", card);
 		if ((o = fopen(p, "w"))) { fputs("the hack's", o); fclose(o); }
+		/* the disc a game was left on, beside its save and with none */
+		snprintf(p, sizeof p, "%s/Saves/Moss Knight.disc", card);
+		if ((o = fopen(p, "w"))) { fputs("disc=2\n", o); fclose(o); }
+		snprintf(p, sizeof p, "%s/Roms/Game Boy Advance/Disc Knight.gba", card);
+		if ((o = fopen(p, "w"))) fclose(o);
+		snprintf(p, sizeof p, "%s/Saves/Disc Knight.disc", card);
+		if ((o = fopen(p, "w"))) { fputs("disc=3\n", o); fclose(o); }
 	}
 #ifndef SYNCD_CHECK_OLD
 	/* This card's Bios/: bios9.bin as the other's, its own firmware.bin, a
@@ -762,6 +769,12 @@ int main(int argc, char **argv)
 #ifndef SYNCD_CHECK_OLD
 		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/Moss Knight DX.srm", card);
 		CHECK(!stat(p, &st) && st.st_size == 10, "a game in a folder of its Roms folder: its save copied too");
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/Moss Knight.disc", card);
+		for (i = 0; i < 100 && stat(p, &st); i++) pass(&f, 50);
+		CHECK(holds(p, "disc=2\n"), "the disc a game was left on, with its save");
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Advance/Disc Knight.disc", card);
+		for (i = 0; i < 100 && stat(p, &st); i++) pass(&f, 50);
+		CHECK(holds(p, "disc=3\n"), "and that of one with no save");
 #endif
 	}
 	for (i = 0; i < 200 && !syncd_ready(); i++) pass(&f, 50);
@@ -777,6 +790,8 @@ int main(int argc, char **argv)
 		put(p, "the save put in", 60);
 		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.rtc", card);
 		put(p, "its clock", 60);
+		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.disc", card);
+		put(p, "its disc", 60);
 		syncd_save_dir("Game Boy Color", "Pokemon Gold", sd, sizeof sd);
 		snprintf(want, sizeof want, "%s/Saves/Game Boy Color", card);
 		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Pokemon Gold.srm", card);
@@ -784,6 +799,8 @@ int main(int argc, char **argv)
 		      "Sync on, a clock alone in the system's folder: the save put in Saves/ copied in and read");
 		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Pokemon Gold.rtc", card);
 		CHECK(holds(p, "its clock"), "its clock with it, over the one alone");
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Pokemon Gold.disc", card);
+		CHECK(holds(p, "its disc"), "and the disc it was left on");
 		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.srm", card);
 		CHECK(holds(p, "the save put in"), "and the one in Saves/ left as it was");
 		/* the save whose name is still to come: nothing over its name */

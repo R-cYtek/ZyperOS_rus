@@ -3688,11 +3688,12 @@ static void pass(void)
 /* The saves of the games in one Roms folder, and in its folders (a set
  * kept in folders, a game's discs), into its system's folder of Saves/:
  * each <game>.srm the card has flat in Saves/ that is not there yet, and
- * its .rtc with it (over a clock alone there, which goes with no save); a
- * .rtc with no save copied, only where there is none. How many it copied. */
+ * its .rtc with it (over a clock alone there, which goes with no save) and
+ * the disc it was left on (.disc, diatom/src/lastdisc.h); one of those with no
+ * save copied, only where there is none. How many it copied. */
 static int copy_dir_saves(const char *roms, const char *dir, int depth)
 {
-	static const char *const EXT[] = { ".srm", ".rtc" };
+	static const char *const EXT[] = { ".srm", ".rtc", ".disc" };
 	char from[1400], to[1400], sub[1400];
 	DIR *d;
 	struct dirent *e;
@@ -3713,7 +3714,7 @@ static int copy_dir_saves(const char *roms, const char *dir, int depth)
 		}
 		snprintf(stem, sizeof stem, "%.*s", (int)(dot && dot != e->d_name ? dot - e->d_name
 		                                                                 : (long)strlen(e->d_name)), e->d_name);
-		for (k = 0, srm_in = false; k < 2; k++) {
+		for (k = 0, srm_in = false; k < (int)(sizeof EXT / sizeof *EXT); k++) {
 			if (snprintf(from, sizeof from, "%s/Saves/%s%s", P_CARD, stem, EXT[k]) >= (int)sizeof from ||
 			    snprintf(to, sizeof to, "%s/%s%s", dir, stem, EXT[k]) >= (int)sizeof to)
 				continue;
@@ -4441,7 +4442,7 @@ static bool there(const char *path)
 
 void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
 {
-	char sys[700], sys_srm[1400], sys_rtc[1400], flat_srm[1400], flat_rtc[1400];
+	char sys[700], sys_srm[1400], sys_rtc[1400], flat_srm[1400], flat_rtc[1400], sys_disc[1400], flat_disc[1400];
 	bool in_sys, in_flat;
 
 	snprintf(sys, sizeof sys, "%s/Saves/%s", P_CARD, folder ? folder : "");
@@ -4490,6 +4491,11 @@ void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
 	}
 	if (there(flat_rtc) && (in_flat || !there(sys_rtc)) && !syncfile_copy(flat_rtc, sys_rtc))
 		fprintf(stderr, "sync: could not copy %s into %s\n", flat_rtc, sys);
+	/* and the disc it was left on (diatom/src/lastdisc.h), as its clock */
+	snprintf(sys_disc, sizeof sys_disc, "%s/%s.disc", sys, stem);
+	snprintf(flat_disc, sizeof flat_disc, "%s/Saves/%s.disc", P_CARD, stem);
+	if (there(flat_disc) && (in_flat || !there(sys_disc)) && !syncfile_copy(flat_disc, sys_disc))
+		fprintf(stderr, "sync: could not copy %s into %s\n", flat_disc, sys);
 	LOCK();
 	g.folders_dirty = true;
 	UNLOCK();

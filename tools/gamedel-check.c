@@ -929,6 +929,8 @@ int main(void)
 			"Saves/Game Boy/Pokemon Gold.srm",
 			"Saves/Game Boy/Pokemon Gold.rtc",
 			"Saves/Pokemon Gold.rtc",
+			"Saves/Game Boy/Pokemon Gold.disc",
+			"Saves/Pokemon Gold.disc",
 			"shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state",
 			"shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp",
 			NULL
@@ -952,12 +954,14 @@ int main(void)
 		put("Saves/Game Boy/Pokemon Gold.srm", "restored save");
 		put("Saves/Game Boy/Pokemon Gold.rtc", "clock");
 		put("Saves/Pokemon Gold.rtc", "flat clock");
+		put("Saves/Game Boy/Pokemon Gold.disc", "its disc");
+		put("Saves/Pokemon Gold.disc", "its flat disc");
 		put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state", "restored state");
 		put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp", "restored picture");
 		for (size_t i = 0; i < sizeof kept / sizeof kept[0]; i++) put(kept[i].path, kept[i].text);
 		rows_for(GB, "Pokemon Gold.gb", "Pokemon Gold");
 		deleted("Sync off: its saves, clocks, state and picture go, every backup stays:",
-		        GB, "Pokemon Gold.gb", "Pokemon Gold", gone, 6);
+		        GB, "Pokemon Gold.gb", "Pokemon Gold", gone, 8);
 		for (size_t i = 0; i < sizeof kept / sizeof kept[0]; i++)
 			CHECK(still_holds(kept[i].path, kept[i].text));
 	}

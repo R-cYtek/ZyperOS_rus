@@ -23,6 +23,7 @@ Diatom reads the battery save when a game loads, before anything else, and write
 - **It is compared every eighth frame,** and written only when it changed, at most one time a second. The write is on a thread of its own, so the game does not wait for the card.
 - **At the end of a game the write is done in line,** before the program goes on, so that nothing is left in a queue.
 - **A clock is a file beside it.** A cartridge with a clock keeps it in a `.rtc` file with the same name.
+- **The disc a game was left on is a file beside it.** A game on several discs has a `.disc` file with the same name once a disc other than the first was in. `diatom/src/lastdisc.h` says how it works. It is not a save, so Sync leaves it on the handheld.
 
 ### Safe against a power cut
 

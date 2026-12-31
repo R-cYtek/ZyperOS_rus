@@ -1714,10 +1714,11 @@ static files_state own_files(const system_cfg *s)
  * game's own. The only place that says so: each start calls it, a second one
  * after an emulator that died too, since plat_resident_send uses them up.
  * `g`: the game as its shelf has it, `romfile` its file; `paused`: held at its first frame;
- * `gba_use`: the BIOS a Game Boy Advance resume needs, "" for the player's. */
+ * `gba_use`: the BIOS a Game Boy Advance resume needs, "" for the player's;
+ * `first_disc`: on the first of its discs, not on the one it was left on. */
 static void game_hand_over(app *a, const system_cfg *s, const char *romfile, const game_entry *g,
                            const char *save, const char *saves_dir, const char *gba_use,
-                           bool paused, bool cheats_without)
+                           bool paused, bool cheats_without, bool first_disc)
 {
 	/* The RUN keys this game needs beyond the usual: a DS game's two
 	 * screens, the system's clock ceiling, controller type and d-pad
@@ -1851,6 +1852,10 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	if (vkstart_failed(s->tag, romfile, ZYPEROS_VERSION) && strlen(keys) + 12 <= sizeof keys)
 		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%snovulkan=1",
 		         keys[0] ? "\t" : "");
+	/* A game on several discs starts on its first one (diatom/src/lastdisc.h) */
+	if (first_disc && strlen(keys) + 13 <= sizeof keys)
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sfirstdisc=1",
+		         keys[0] ? "\t" : "");
 	if (keys[0]) plat_resident_run_keys(keys);
 	rm_format(&sent, map, sizeof map);
 	plat_resident_map(strcmp(map, "identity") ? map : "");
@@ -1937,7 +1942,7 @@ static void launch_on_run(app *a)
 	bool start_failed = false;
 	/* Diatom died with the game, however far it had come: a new one is
 	 * started at the shelf */
-	bool died = false;
+	bool died = false, vk_died = false;    /* the last try's Diatom; on Vulkan */
 	/* It died as it was played, with nobody asking it to stop; and there was
 	 * no Diatom to give it to */
 	bool by_itself = false, no_diatom = false;
@@ -2422,9 +2427,15 @@ static void launch_on_run(app *a)
 			snprintf(core_msg, sizeof core_msg, "%s", T(S_LAUNCH_COULDNT_START));
 			break;
 		}
-		/* Beside the RUN they go with, so what is on now is what is sent */
+		/* Beside the RUN they go with, so what is on now is what is sent.
+		 * On its first disc when the player starts it over, not when it only
+		 * has no auto state to go on from; and at a second try after an
+		 * emulator that died as it loaded, in case it was the disc the game
+		 * was left on that did it. Not one that died on Vulkan, or with a
+		 * file that has been written again since. */
 		game_hand_over(a, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,
-		               want_menu || link_open, cheats_without);
+		               want_menu || link_open, cheats_without,
+		               g_ctl_fresh || (tries && died && !vk_died && files != FILES_REPAIRED));
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
 		        .option_key = N64_FRAMERATE,
@@ -2619,6 +2630,7 @@ static void launch_on_run(app *a)
 			               !plat_resident_stop_asked() && !plat_run_power_pressed() && !plat_terminating();
 			by_itself = died && !start_failed && plat_resident_started() && !plat_resident_stop_asked();
 			if (vk_crashed) resident = false;
+			vk_died = vk_crashed;
 			/* The game's own Exit (a Java game's): where it was left before is
 			 * no place to go on from. One that ended as it began says so, as
 			 * it can be an error that looks like an Exit */

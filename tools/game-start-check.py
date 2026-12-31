@@ -304,8 +304,11 @@ def each_way(tag):
     check(f'{tag}: with no resident, the same lines', got and got == usual[tag],
           differs(usual[tag], got) if got else log[-600:])
     got, n, log = start(env, tag, up=True, dies=1)
-    check(f'{tag}: after one that died as it loaded the game, the same lines',
-          n == 2 and got == usual[tag], (n, differs(usual[tag], got)) if got else log[-600:])
+    # It may have been the disc the game was left on (diatom/src/lastdisc.h)
+    first = [ln.replace('\tfirstdisc=1', '') if ln.startswith('RUN\t') else ln for ln in got]
+    check(f'{tag}: after one that died as it loaded the game, the same lines, and its first disc',
+          n == 2 and run_keys(got).get('firstdisc') == '1' and first == usual[tag] and 'firstdisc' not in run_keys(usual[tag]),
+          (n, run_keys(got).get('firstdisc'), differs(usual[tag], first)) if got else log[-600:])
     if tag == 'GB':
         damage(env, tag, usual[tag])
     if tag != 'PSP':
@@ -351,8 +354,8 @@ def each_way(tag):
     # The core dies in its first Vulkan frame, after RUNNING: the same press
     # goes on with OpenGL ES, and so does the next one
     got, n, log = start(env, tag, up=True, ends='vulkan')
-    check('a core that dies as it starts on Vulkan: at once again, on OpenGL ES, and nothing said',
-          n == 2 and run_keys(got).get('novulkan') == '1' and 'launch: said' not in log,
+    check('a core that dies as it starts on Vulkan: at once again, on OpenGL ES and the disc it was left on, and nothing said',
+          n == 2 and run_keys(got).get('novulkan') == '1' and 'firstdisc' not in run_keys(got) and 'launch: said' not in log,
           (n, run_keys(got).get('novulkan'), log[-600:]))
     got, n, log = start(env, tag, up=True, ends='vulkan')
     check('  and the next start is on OpenGL ES', n == 1 and run_keys(got).get('novulkan') == '1',
