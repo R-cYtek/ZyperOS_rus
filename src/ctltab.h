@@ -87,6 +87,9 @@ typedef struct {
 	/* What L2 and R2 do with no SELECT held (hotkeys_alone), NULL for
 	 * what the table says */
 	const char *alone[2];
+	/* ...and whether that takes the button from the game: L2 and R2 Alone on
+	 * On, where Auto leaves it the game's */
+	bool        taken[2];
 	/* The Rumble row's value, the scope's level by name (rumble_scope);
 	 * NULL for no row. And whether the scope has a level of its own. */
 	const char *rumble;

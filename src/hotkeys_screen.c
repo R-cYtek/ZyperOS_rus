@@ -144,15 +144,23 @@ static void free_triggers(const system_cfg *s, const char *file, int alone, bool
 	if (ct_held_of(s->tag)) *l2 = *r2 = false;
 }
 
-void hotkeys_alone(const system_cfg *s, const char *file, const char **l2, const char **r2)
+void hotkeys_alone(const system_cfg *s, const char *file, const char **l2, const char **r2, bool *taken)
 {
 	hk_table t;
 	bool f2, b2;
 
 	*l2 = *r2 = NULL;
+	if (taken) taken[0] = taken[1] = false;
 	if (!s) return;
 	hks_get(HKS_GAME, s->tag, file, &t);
 	free_triggers(s, file, t.alone, &b2, &f2);
+	if (taken) {
+		bool l, r;
+
+		free_triggers(s, file, HK_RW_AUTO, &l, &r);
+		taken[0] = b2 && !l;
+		taken[1] = f2 && !r;
+	}
 	/* With no tape L2 is slow motion while it is held */
 	if (b2) *l2 = T(hk_rewinds(&t, s->rewind_on) && !s->needs_gpu_frames ? S_HOTKEYS_REWIND : S_SPEED_G_SLOW);
 	if (f2) *r2 = T(S_HOTKEYS_FFWD);
@@ -251,9 +259,10 @@ static str_id speed_foot_id(const hk_page *p, int id)
 	case HKR_FF_SOUND: return S_SPEED_SOUND_NOTE;
 	case HKR_VHS:      return S_SPEED_VHS_NOTE;
 	case HKR_ALONE:
-		if (!p->s) return t.alone == HK_RW_AUTO ? S_SPEED_ALONE_AUTO_NOTE : S_SPEED_ALONE_NOTE;
+		if (!p->s) return t.alone == HK_RW_AUTO ? S_SPEED_ALONE_AUTO_NOTE
+		                : t.alone == HK_RW_ON ? S_SPEED_ALONE_ON_NOTE : S_SPEED_ALONE_NOTE;
 		free_triggers(p->s, p->file, HK_RW_AUTO, &l2, &r2);
-		return l2 && r2 ? S_SPEED_ALONE_NOTE : S_SPEED_ALONE_USED_NOTE;
+		return (l2 && r2) || ctl_spare_triggers(p->s->tag) ? S_SPEED_ALONE_NOTE : S_SPEED_ALONE_USED_NOTE;
 	case HKR_LAST:
 		return S_SPEED_LAST_NOTE;
 	case HKR_GUIDE:    return S_SPEED_GUIDE_NOTE;

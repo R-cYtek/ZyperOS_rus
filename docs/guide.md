@@ -1844,12 +1844,13 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   or slow, a tap of SELECT+L2 is always back to normal speed.
 - **L2 and R2 alone:** hold L2 or R2 without SELECT for the same rewind and
   fast forward. This is on from the start where games can spare them, and off
-  where they need them, such as PlayStation and WonderSwan; **L2 and R2 Alone**
-  turns it on or off for a game, a system or every game. On these systems it
-  takes the place of something, and Off gives that back: Turbo L and R on Game
-  Boy Advance, the six-button switch on TurboGrafx-16, the difficulty switches'
-  B on Atari 2600, and keypad 3 and 1 on Atari 5200 (L1 still shows the whole
-  keypad).
+  where they need them, such as PlayStation, WonderSwan and Atari 2600; **L2 and
+  R2 Alone** turns it on or off for a game, a system or every game. Turned on
+  where games need them, it takes the two from the game, and the Controls tab
+  says which button the game has lost. On these systems it takes the place of
+  something from the start, and Off gives that back: Turbo L and R on Game Boy
+  Advance, the six-button switch on TurboGrafx-16, and keypad 3 and 1 on Atari
+  5200 (L1 still shows the whole keypad).
 - **While you hold Rewind:** Left and Right step one picture at a time, Up and
   Down jump to a save or a mark, A sets a mark, B goes back to it and times
   each try, and X saves the tape so far as a video. A mark lasts as long as the

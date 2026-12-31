@@ -257,6 +257,20 @@ vi = Tự động: khi game không cần.
 ko = 자동: 게임이 안 쓰면 켜짐
 ru = Авто: если они не нужны игре.
 
+[speed.alone_on_note]
+note = The line under the list on speed.alone for every game where it is On: L2 and R2 then rewind and fast forward in every game, so the games that play with the two buttons go without them. "them" is L2 and R2. PS1 and N64 are the systems' names on the shelf, the same in every language. Not that the function does not work there.
+en = PS1 and N64 games lose them.
+zh-Hans = PS1、N64 游戏会失去这两键。
+es = Juegos de PS1 y N64 los pierden.
+pt-BR = Jogos de PS1 e N64 os perdem.
+fr = Les jeux PS1 et N64 les perdent.
+de = PS1- und N64-Spielen fehlen sie.
+ja = PS1・N64はこの2つを失います。
+it = I giochi PS1 e N64 li perdono.
+vi = Trò chơi PS1, N64 mất hai nút.
+ko = PS1·N64는 두 버튼을 잃습니다.
+ru = В играх PS1 и N64 их не будет.
+
 [speed.alone_used_note]
 note = The line under the list on speed.alone for a system whose games play with L2 or R2 (PlayStation, Doom): with it on, those buttons do not reach the game.
 en = Games here use these buttons.

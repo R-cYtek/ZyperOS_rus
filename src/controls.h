@@ -203,6 +203,9 @@ bool ctl_game_known(const char *tag);
  * cores looked at are here; any other keeps its buttons until the player
  * turns it on. */
 bool ctl_free_triggers(const char *tag, const char *ext, const char *core);
+/* Whether the system's games have nothing on L2 and R2 as ZyperOS sends them,
+ * so L2 and R2 Alone on On takes nothing from them */
+bool ctl_spare_triggers(const char *tag);
 
 /* Whether a system's core keeps save states, so its in-game menu has a quick
  * slot and SELECT+R1 and SELECT+L1 save and load it: every system Diatom

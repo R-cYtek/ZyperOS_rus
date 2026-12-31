@@ -782,13 +782,15 @@ bool ctl_free_triggers(const char *tag, const char *ext, const char *core)
 		"pokemini", "vecx", "fake08", "tic80",
 		/* Something the console's own pad does with no button of these
 		 * names: mGBA's a turbo of L and R, Beetle PCE's the switch of a
-		 * six-button pad, Stella's and a5200's a switch of the console's
-		 * and keys of a keypad L1 shows whole. L2 and R2 Alone takes them,
-		 * and Off gives them back (2026-12-29). Opera reads them for a
-		 * light gun alone. Beetle WonderSwan is not here: they are down and
-		 * up of the console's second d-pad in every game until SELECT turns
-		 * the picture (2026-12-31). */
-		"stella2014", "a5200", "opera",
+		 * six-button pad, a5200's two keys of a keypad L1 shows whole. L2
+		 * and R2 Alone takes them, and Off gives them back (2026-12-29).
+		 * Opera reads R2 for a flight stick and for an arcade machine's
+		 * service button, and neither from the pad ZyperOS gives it. Not
+		 * here (2026-12-31): Beetle WonderSwan, where they are down and up
+		 * of the console's second d-pad in every game until SELECT turns
+		 * the picture; and Stella 2014, where they are the * and # of a
+		 * keypad game, and all that puts a difficulty switch back to B. */
+		"a5200", "opera",
 		"mgba", "mednafen_pce_fast", "mednafen_pce_fast_beehive", "mednafen_supergrafx",
 		"mednafen_supergrafx_beehive"
 	};
@@ -799,6 +801,14 @@ bool ctl_free_triggers(const char *tag, const char *ext, const char *core)
 	for (i = 0; i < (int)(sizeof FREE / sizeof FREE[0]); i++)
 		if (!strcmp(core, FREE[i])) return true;
 	return false;
+}
+
+bool ctl_spare_triggers(const char *tag)
+{
+	/* map|DC puts the Dreamcast's triggers on L1 and R1, and flycast2021
+	 * reads nothing of its pad on RetroPad's L and R, which L2 and R2 send
+	 * then; the PSP has one pair of shoulders, and PPSSPP reads no L2 */
+	return tag && (!strcmp(tag, "DC") || !strcmp(tag, "PSP"));
 }
 
 void ctl_set_alone(const char *l2, const char *r2)

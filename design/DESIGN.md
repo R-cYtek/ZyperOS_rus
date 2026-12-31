@@ -11470,11 +11470,16 @@ keys; one that changed any keeps the player's, and Rewind is None.
 **L2 and R2 alone**, held with no SELECT, rewind and fast forward too. **Auto**
 gives them those where the game can spare them: on a core found to read
 neither, or to read them for something it can do without (`ctl_free_triggers`:
-mGBA's Turbo L and R, Beetle PCE's six-button switch, the Atari 2600's
-difficulty switches, and two keys of the Atari 5200's keypad), and on any
-system a button the player gave nothing. **On** gives them those on every other
-system too (PlayStation, Virtual Boy, and WonderSwan, where they are down and
-up of the second d-pad), whose games then go without the two *(2026-12-30: the row was Not Available there)*. A button the player gave a job keeps it.
+mGBA's Turbo L and R, Beetle PCE's six-button switch, and two keys of the
+Atari 5200's keypad), and on any system a button the player gave nothing.
+**On** gives them those on every other system too (PlayStation, Virtual Boy,
+WonderSwan, where they are down and up of the second d-pad, and the Atari 2600,
+whose keypad games have their * and # on them), whose games then go without the
+two *(2026-12-30: the row was Not Available there)*. The line under the list
+says so: for every game that PS1 and N64 games lose them, for a system or a game
+that games here use these buttons, but not on Dreamcast and PSP, where neither
+does anything. The Controls tab says what the game has lost under each button On
+took, as for a button on Nothing: "Z has no button now". A button the player gave a job keeps it.
 Diatom is told which of the two are free (`alone=l2r2`), and the game does not
 see those. The Controls tab and the read-only pages then say Rewind and Fast
 Forward on them. Held only: a tap is nothing. Where a system does not rewind,
