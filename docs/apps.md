@@ -1540,9 +1540,11 @@ anybody's to change. Where a stop line names the app and its pack does not
 say which build it is (no manifest in it that reads, another app's pack), it
 does not start either. An app with no stop line starts with no look at its
 pack. `launch.sh` starts an app only when the gate itself said yes: any
-other end of it, a crash among them, starts nothing. A card whose kept
-list is gone or no longer verifies starts its apps, as a handheld that was
-never on a network does: the stop is heard again at the next refresh.
+other end of it, a crash among them, starts nothing. An image can bring the
+signed list of its API level (`res/apps/lists`): it answers where the card
+keeps no list, one that no longer verifies, or an older one, so a system with
+a new level knows the stops before it is on a network. With neither list the
+apps start, and the stop is heard again at the next refresh.
 
 Packs from the card are for Developer Mode only: `zyper push` puts one in
 `Apps/<id>/`, marked as from the card. It runs in the same box, the shelf

@@ -200,9 +200,19 @@ endef
 # store's (catalog-keys, above): an image built from a ZyperOS with no key
 # has the program and no store, and its launcher offers none. has-store.sh
 # looks at what is in the image, so it runs last, after the system file and
-# the keys are there
+# the keys are there.
+#
+# With it goes the store's signed list where this ZyperOS has one
+# (res/apps/lists), for a start with no network before the card keeps a list
+# of this API level (store/store.h, STORE_IMAGE_LISTS)
 define ZYPEROS_INSTALL_ZYSTORE
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/zystore $(TARGET_DIR)/usr/lib/zyperos/zystore
+	rm -rf $(TARGET_DIR)/usr/share/zyperos/catalog
+	mkdir -p $(TARGET_DIR)/usr/share/zyperos/catalog
+	for l in $(@D)/res/apps/lists/apps-*.txt; do \
+		[ -f "$$l" ] || continue; \
+		$(INSTALL) -m 0644 "$$l" $(TARGET_DIR)/usr/share/zyperos/catalog/ || exit 1; \
+	done
 	sh $(ZYPEROS_PKGDIR)/has-store.sh $(TARGET_DIR)
 endef
 
