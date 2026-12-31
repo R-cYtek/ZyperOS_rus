@@ -40,15 +40,15 @@ it that says how it is compiled, and its license in `licenses/`.
 
 ## Large files
 
-A pack is 100 MB at most, and everything in it comes from the app's
-repository: the catalog's build has no network and takes no submodule. So
-today a large file, a set of typefaces or a bank of sounds, has one way
-in: committed to the repository, where it stays in the history for good.
+A pack is 100 MB at most. The catalog's build has no network and takes no
+submodule. So a large file, a set of typefaces or a bank of sounds, is
+committed to the app's repository, where it stays in the history for good.
 
-**Planned:** a list at the top of the app's folder, `sources.txt`, that
-names each large file with its size, its SHA-256 sum and its address. The
-catalog fetches the files by their sums before the build, and `zyper pack`
-checks the sums. Until it is built, the rule above is the whole rule.
+A file that is too large for a repository can come from its own project's
+release. The catalog fetches it before the build only when the catalog's own
+list names that file. The catalog's
+[CONTRIBUTING](https://github.com/tarikbc/ZyperOS-Apps/blob/main/CONTRIBUTING.md)
+says how to ask for a line.
 
 ## zyper.manifest
 
