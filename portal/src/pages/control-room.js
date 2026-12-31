@@ -574,16 +574,17 @@ const workerWords = (w, m, room) => { const iso = at => (at ? new Date(at).toISO
 export const controlRoomWords = async (env, person) => {
   const room = await controlRoomData(env, person, now());
   await withPosts(env, room, newPosts(room));
-  return { days: "UTC", ...words(room), ...lightWords(room), for_you: laneWords(room), not_yet: notYet(room), contributors_waiting: room.contributors.map(w => ({ pr: w.pr, author: w.author, waits_for: tr(WAITS[w.waits_for]), since: new Date(w.since).toISOString(), ...(w.held ? { not_yet: true } : {}) })), machines: room.machines.map(m => ({ name: m.name, owner: m.owner, last_report: m.seen_at ? new Date(m.seen_at).toISOString() : null, silent: m.silent, ...(m.state ? { ...m.state, lanes: m.state.lanes.map(l => titled(owned(l), room.names)), usage: (m.state.usage || []).map(u => (u.name ? u : { ...u, title: nameOf(room.names, u) || null })), sessions: (m.state.sessions || []).map(s => ({ ...s, jobs: jobsOf(m, s) })), ...(m.state.workers ? { workers: m.state.workers.map(w => workerWords(w, m, room)) } : {}) } : {}) })),
+  return { days: "UTC", ...words(room), ...lightWords(room), for_you: laneWords(room), ...(room.onlyMine ? { only_mine: { left_out: room.forAll } } : {}), not_yet: notYet(room), contributors_waiting: room.contributors.map(w => ({ pr: w.pr, author: w.author, waits_for: tr(WAITS[w.waits_for]), since: new Date(w.since).toISOString(), ...(w.held ? { not_yet: true } : {}) })), machines: room.machines.map(m => ({ name: m.name, owner: m.owner, last_report: m.seen_at ? new Date(m.seen_at).toISOString() : null, silent: m.silent, ...(m.state ? { ...m.state, lanes: m.state.lanes.map(l => titled(owned(l), room.names)), usage: (m.state.usage || []).map(u => (u.name ? u : { ...u, title: nameOf(room.names, u) || null })), sessions: (m.state.sessions || []).map(s => ({ ...s, jobs: jobsOf(m, s) })), ...(m.state.workers ? { workers: m.state.workers.map(w => workerWords(w, m, room)) } : {}) } : {}) })),
     release_out: room.release ? { version: room.release.v, test_version: room.release.pre, step: room.release.step, items_done: room.release.done, items: room.release.total, need_a_person: room.release.stuck, messages_left: room.release.people, last_step_forward: new Date(room.release.went).toISOString(), says: outSays(room.by.release.f, room).join(" ") } : null,
     posts_not_sure: room.by.release.f.cut || 0, release_stopped_since: room.by.release.f.stopped == null ? null : utc(room.by.release.f.stopped || null),
     reads_today: { day: "UTC", rows: room.reads.rows, of: READS.plan, reads_less_from: READS.careful, stops_at: READS.stop, writes: room.reads.writes, says: readsSay(room, t => utc(t)).join(" ") },
     sources: { board: new Date(room.now).toISOString(), github: room.sources.github ? { read: new Date(room.sources.github.at).toISOString(), answered: !room.sources.github.failed } : null } };
 };
-// The lane's rows that wait with this maintainer's coordinator, and the pull
-// requests that the maintainer said Not yet to
+// The rows that wait with this maintainer's coordinator, and the pull requests
+// that the maintainer said Not yet to. Only mine is about what the page shows
+// the maintainer, so the coordinator has the rows that it leaves out too
 export const coordinatorWords = async (env, person) => {
-  const room = await controlRoomData(env, person, now());
+  const all = await controlRoomData(env, person, now()), room = { ...all, forYou: all.lane };
   await withPosts(env, room, newPosts(room));
   return { on_duty: !!room.duty, on_duty_until: room.duty ? new Date(room.duty.until).toISOString() : null, rows: laneWords(room).filter(r => r.with === "coordinator"), not_yet: notYet(room) };
 };

@@ -9,8 +9,7 @@
 //
 // An app's life, as its record's state:
 //   review     its pull request is open; the checks, then ZyperBot
-//   waiting    ZyperBot found nothing: WAIT_MS in the open, then the status
-//              goes green by itself
+//   waiting    no flags, in the same queue for an owner decision
 //   flagged    one row in the maintainers' queue, with the reasons
 //   approved   the status is green and the Board merged it: the catalog
 //              builds it again and signs
@@ -18,12 +17,8 @@
 //   stopped    a line in stops.txt; left: a line in left.txt
 //   refused, withdrawn   never in the store: told no, or taken back
 //
-// Who decides: the checks' report (facts, read by its grammar), then
-// ZyperBot (src/apps-bot.js), whose whole answer is clear or flag with
-// reasons from REASONS. What is in ALWAYS, and every reason the Board finds
-// by itself in the report, makes it a maintainer's whatever ZyperBot said:
-// words in a submission can talk ZyperBot into a clear, and a clear alone
-// never approves those.
+// The checks, the Board's own reasons and ZyperBot's review inform the
+// decision. Every new app and every update needs the owner's approval.
 //
 // Nothing here trusts a pull request's own text, and nothing is a yes by
 // default. Which files it changes (one apps/<id>/app.txt and nothing else,
@@ -33,6 +28,9 @@
 // bring a job for. The report is read only from the run that status points
 // to, and must name the commit of the source the entry names. A yes is one
 // commit's: before the status goes green all of it is asked again.
+import { context } from "./ctx.js";
+import { cookies, sameOrigin } from "./http.js";
+import { sha256 } from "./auth/session.js";
 import { now, addEvent, createRequest, setStatus as setItemStatus } from "./db.js";
 import { en, tk } from "./i18n.js";
 import { notify } from "./notify.js";
@@ -41,8 +39,23 @@ import * as catalog from "./apps-github.js";
 import { CatalogError, repoOf } from "./apps-github.js";
 
 export const appsOn = env => !!env && env.APPS === "on";
-// The time an app is in the open before it goes out
-export const WAIT_MS = 48 * 3600000;
+// A GitHub login can change hands. A role can belong to several people.
+// Use the account number verified by OAuth, never a name or a form field.
+export function appOwner(env, person) {
+  const owner = env.APPS_OWNER_GITHUB_ID;
+  return catalog.publishOn(env) && typeof owner === "string" && /^[1-9]\d{0,19}$/.test(owner)
+    && person?.github_id === owner && !person.blocked && person.roles?.has("maint") === true;
+}
+
+// currentPerson also accepts delegated calls. Approval accepts only the
+// Board's own form submitted through the original signed-in page request.
+export function ownerPost(env, req, person, item) {
+  const c = context();
+  return appOwner(env, person) && c.person === person && !c.actAs && !c.via && !!req && c.req === req
+    && req.method === "POST" && sameOrigin(req, env) && new URL(req.url).pathname === `/board/${item}/app/approve`
+    && req.headers.get("Sec-Fetch-Mode") === "navigate" && req.headers.get("Sec-Fetch-User") === "?1"
+    && !!cookies(req).zb_s;
+}
 export const APP_ID = /^[a-z][a-z0-9-]{2,31}$/;
 const HEX = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 const BUILD_MAX = 999999999;
@@ -223,7 +236,7 @@ export async function boardReasons(env, app, report, pull) {
   // same account sends later
   if (pull && !ownsSource(report.source.repository, pull.author_login)) {
     const looked = (await env.DB.prepare(`SELECT p.merged_source FROM app_decisions d JOIN app_pulls p ON p.number = d.pr
-      WHERE d.app_id = ? AND d.by = 'maintainer' AND d.what = 'approve' AND d.undone_at IS NULL AND d.sender = ? AND p.app_id = d.app_id AND p.state = 'merged' AND p.merged_source IS NOT NULL`).bind(app.id, pull.author_github).all()).results;
+      WHERE d.app_id = ? AND d.by = 'maintainer' AND d.what = 'approve' AND d.undone_at IS NULL AND d.closed_at IS NULL AND d.sha = p.head_sha AND d.sender = ? AND p.app_id = d.app_id AND p.state = 'merged' AND p.merged_source IS NOT NULL`).bind(app.id, pull.author_github).all()).results;
     if (!looked.some(x => sameSource(x.merged_source, report.source.repository))) out.push("not_owner");
   }
   return out;
@@ -234,9 +247,7 @@ export function ownsSource(source, login) {
   return !!m && !!login && m[1].toLowerCase() === String(login).toLowerCase();
 }
 
-// The decision, from the Board's reasons and ZyperBot's answer (null when it
-// gave none): one reason from either makes it a maintainer's. A clear with
-// no reason of the Board's starts the wait.
+// Keep a clear separate from a flag. Both wait for the owner in the same queue.
 export function decide(board, verdict) {
   const reasons = [...new Set([...board, ...(verdict ? (verdict.verdict === "clear" ? [] : verdict.reasons.length ? verdict.reasons : ["not_sure"]) : ["not_sure"])])];
   return reasons.length ? { state: "flagged", reasons } : { state: "waiting", reasons: [] };
@@ -250,6 +261,21 @@ export const pullOf = (db, n) => n ? db.prepare("SELECT * FROM app_pulls WHERE n
 export const reportOf = app => { try { return app && app.report ? JSON.parse(app.report) : null; } catch { return null; } };
 // The version being decided has a report that passed, for its last commit
 export const decidable = (app, pull) => !!(app && pull && pull.state === "open" && pull.kind === "app" && app.pr === pull.number && app.head_sha === pull.head_sha && app.report_sha === app.head_sha);
+
+// The review on the page is one version of one pull request. Include the
+// report itself: another run attempt can keep the same run number and head.
+export function approvalReady(app, pull) {
+  const r = reportOf(app);
+  return decidable(app, pull) && ["flagged", "waiting", "stopped"].includes(app.state)
+    && !list(app.flags).includes("report_unreadable") && app.reviewed_sha === app.head_sha
+    && SHA40.test(app.head_sha) && pull.app_id === app.id && pull.run_sha === app.head_sha
+    && pull.run_ok === 1 && pull.run_taken === 1 && pull.run_id === app.report_run && whole(app.report_run, Number.MAX_SAFE_INTEGER)
+    && r?.passed === true && r.id === app.id && HEX.test(r.source?.commit || "");
+}
+export const approvalRevision = (app, pull, upto) => sha256(JSON.stringify([
+  app.id, app.request_id, app.pr, pull.author_github, app.head_sha, app.reviewed_sha, app.report_sha,
+  app.report_run, app.report_at, app.report, app.state, app.flags, app.published_build, app.stop_build, String(upto),
+]));
 
 const COLS = ["state", "back_state", "request_id", "maker_github", "maker_login", "maker_id", "name", "source", "pr", "head_sha", "report", "report_sha", "report_run", "report_at", "reviewed_sha", "bot_tries",
   "flags", "clock_until", "clock_sha", "status", "status_sha", "published_build", "published_version", "published_commit", "published_at", "stop_build", "stop_reason"];
@@ -327,9 +353,9 @@ async function showMarks(db, id) {
 
 const itemLink = (env, app) => app.request_id ? `${env.ORIGIN}/board/${app.request_id}` : `${env.ORIGIN}/board/apps`;
 // board/decision on the version's last commit, and what the Board set last
-async function status(env, app, state, words) {
-  await catalog.setStatus(env, app.head_sha, state, words, itemLink(env, app));
-  await setApp(env.DB, app.id, { status: state, status_sha: app.head_sha }, "head_sha = ?", [app.head_sha]);
+async function status(env, app, state, words, guard) {
+  await catalog.setStatus(env, app.head_sha, state, words, itemLink(env, app), guard);
+  await setApp(env.DB, app.id, { status: state, status_sha: app.head_sha }, "pr = ? AND head_sha = ? AND report_run IS ?", [app.pr, app.head_sha, app.report_run]);
 }
 const quiet = (app, p) => p.catch(e => console.error("apps: the status of", app.id, e && e.message));
 // A line in the item's history, and its maker (and, when said, everyone who follows it) hears
@@ -430,7 +456,7 @@ export const twinPulls = async db => (await db.prepare(`SELECT p.number, p.autho
 // (marksOf): with one open it is a maintainer's, not ZyperBot's
 const fresh = (app, marks) => {
   const keep = ["stopped", "left"].includes(app.state);
-  return { clock_until: null, clock_sha: null, flags: flagsOf(marks), status: null, status_sha: null, bot_tries: 0, ...(keep ? {} : marks.length ? { state: "flagged", back_state: null } : { state: "review", back_state: null }) };
+  return { report_sha: null, report_run: null, report_at: null, reviewed_sha: null, clock_until: null, clock_sha: null, flags: flagsOf(marks), status: null, status_sha: null, bot_tries: 0, ...(keep ? {} : marks.length ? { state: "flagged", back_state: null } : { state: "review", back_state: null }) };
 };
 // The status is a commit's, so the new commit has none; the clock and the
 // review go with the old one
@@ -472,9 +498,10 @@ async function asked(call) {
 // nothing else; and that commit's `checks` is a commit status, green, set
 // by main's own workflow, for the run whose report was read. Why not, or
 // null. Anything GitHub's answer does not say is a no
-async function notGreen(env, { number, head, id, kind, run = null }) {
+async function notGreen(env, { number, head, id, kind, run = null, sender }) {
   const facts = await asked(() => catalog.pullFacts(env, number));
   if (!facts) return "GitHub's answer about the pull request could not be read.";
+  if (facts.number !== number || facts.author.id !== sender) return "The pull request or its sender changed.";
   if (facts.open !== true || facts.head !== head || facts.base !== true) return "The pull request is closed, moved to another branch, or has a newer commit than the one reviewed.";
   if (facts.kind !== kind || facts.id !== id) return "The pull request no longer changes this one entry and nothing else.";
   const checks = await asked(() => catalog.checksStatus(env, head));
@@ -494,8 +521,16 @@ async function takeRun(env, ctx, pull) {
   // tells); or not one entry and nothing else, which the Board never decides
   if (!facts || facts.open !== true || facts.head !== head || facts.base !== true || facts.author.id !== pull.author_github || !["app", "leave"].includes(facts.kind)) return taken();
   const checks = await asked(() => catalog.checksStatus(env, head));
-  // No commit status of that name (a job named `checks` is a check run, and
-  // is never asked for), one another account set, or one still pending
+  // A pending status is not a result. Keep it in readWaiting's bounded
+  // queue if the final delivery is lost. Move it behind the other runs
+  // without reopening a result that arrived while GitHub was answering.
+  if (checks?.mainOwn === true && checks.state === "pending") {
+    await db.prepare(`UPDATE app_pulls SET run_at = ? WHERE number = ? AND state = 'open'
+      AND head_sha = ? AND run_sha = head_sha AND run_at = ? AND run_taken = 0`)
+      .bind(now(), pull.number, head, pull.run_at).run();
+    return;
+  }
+  // Ignore a missing status, an unknown state or another account's status.
   if (!checks || checks.mainOwn !== true || !["success", "failure", "error"].includes(checks.state)) return taken();
   const ok = checks.state === "success";
   // The entry it changes is another app's now: the first one's version is gone
@@ -553,10 +588,8 @@ async function held(env, app, reason, why, where = "head_sha = ?", binds = [app.
 // says of the pull request and of the entry at that commit. A report that
 // cannot be trusted is a maintainer's, and can never be approved: Approve
 // needs a report that passed for the commit.
-export async function takeReport(env, ctx, pull) {
-  const db = env.DB, id = pull.app_id;
-  let app = await appById(db, id);
-  if (!app || app.pr !== pull.number || app.head_sha !== pull.head_sha || app.report_sha === pull.head_sha || pull.run_sha !== pull.head_sha || !pull.run_ok) return;
+async function checkedReport(env, pull) {
+  const id = pull.app_id;
   const file = await catalog.readFile(env, `apps/${id}/app.txt`, pull.head_sha);
   const entry = file && entryOf(file.text);
   // Only the run the status points to, and only when GitHub says that run
@@ -572,20 +605,45 @@ export async function takeReport(env, ctx, pull) {
   const report = parsed && parsed.report;
   why = why || (parsed && parsed.error) || (!report ? "The run left no report that reads." : null)
     || (!entry ? "The entry at this commit is not one the catalog reads." : null)
-    || (entry.id !== id || !sameSource(entry.source, report.source.repository) || entry.commit !== report.source.commit || entry.tag !== report.source.tag ? "It is not the report of the source and the commit the entry names." : null)
+    || (entry.id !== id || !sameSource(entry.source, report.source.repository) || entry.commit !== report.source.commit || entry.tag !== report.source.tag || (entry.subdir || ".") !== report.source.subdir ? "It is not the report of the source and the commit the entry names." : null)
     || (!report.passed ? "The run of the checks ended well, and its report says they did not pass." : null)
     || (report.flags.includes("built-for-trying") ? "The pack was not built the catalog's way: it is for trying, and is not published." : null);
+  if (!why) report.allow = entry.allow.filter(w => w === "process-start");
+  return { why, report };
+}
+
+export async function takeReport(env, ctx, pull) {
+  const db = env.DB, id = pull.app_id;
+  let app = await appById(db, id);
+  if (!app || app.pr !== pull.number || app.head_sha !== pull.head_sha || pull.run_sha !== pull.head_sha || !pull.run_ok) return;
+  const { why, report } = await checkedReport(env, pull);
+  // A delivery about a newer run, even at the same commit, wins.
+  const match = `pr = ? AND head_sha = ? AND report_at IS ? AND report_run IS ? AND state = ? AND flags IS ?
+    AND published_build IS ? AND EXISTS (SELECT 1 FROM app_pulls p WHERE p.number = apps.pr AND p.app_id = apps.id
+      AND p.state = 'open' AND p.head_sha = apps.head_sha AND p.run_id IS ? AND p.run_ok = 1 AND p.run_at IS ?)`;
+  const values = [pull.number, pull.head_sha, app.report_at, app.report_run, app.state, app.flags, app.published_build, pull.run_id, pull.run_at];
   if (why) {
-    if (await held(env, app, "report_unreadable", why)) await status(env, app, "pending", "A maintainer looks at it: the report of its checks could not be trusted.");
+    if (await held(env, app, "report_unreadable", why, match, values)) await status(env, app, "pending", "A maintainer looks at it: the report of its checks could not be trusted.");
     return;
   }
-  const first = !app.report_sha, sameBuild = !first && (reportOf(app) || {}).build === report.build;
-  report.allow = entry.allow.filter(w => w === "process-start");
-  // An app that was never in the store has the source of the version being decided; one in the store keeps its own
-  // (written only onto the record that was read: this pull request's, at this commit, in the store or not as it was)
-  if (!(await setApp(db, id, { name: report.name, ...(app.published_build ? {} : { source: report.source.repository }), report: JSON.stringify(report), report_sha: pull.head_sha, report_run: pull.run_id, report_at: now() },
-    "pr = ? AND head_sha = ? AND COALESCE(report_sha, '') != ? AND (published_build IS NULL) = ?", [pull.number, pull.head_sha, pull.head_sha, app.published_build ? 0 : 1]))) return;
+  const data = JSON.stringify(report);
+  if (app.report_sha === pull.head_sha && app.report_run === pull.run_id && app.report === data && !list(app.flags).includes("report_unreadable")) return;
+  const sameBuild = reportOf(app)?.build === report.build;
+  // Preserve reports, holds, refusals and stops. Reconsider the facts of
+  // this run even if the source and the displayed version stayed the same.
+  const reset = fresh(app, await marksOf(db, id));
+  if (!(await setApp(db, id, { ...reset, name: report.name, ...(app.published_build ? {} : { source: report.source.repository }),
+    report: data, report_sha: pull.head_sha, report_run: pull.run_id, report_at: now() }, match, values))) return;
   app = await appById(db, id);
+  if (app.pr !== pull.number || app.head_sha !== pull.head_sha || app.report_run !== pull.run_id || app.report !== data) return;
+  // A hold keeps the version out of the automatic reviewer. Still show all
+  // Board reasons for this report before the owner can answer the hold.
+  if (["flagged", "stopped"].includes(app.state)) {
+    const flags = flagsOf(list(app.flags), await boardReasons(env, app, report, pull));
+    await setApp(db, id, { flags, reviewed_sha: app.head_sha },
+      "pr = ? AND head_sha = ? AND report_run = ? AND report_at = ? AND state = ? AND flags IS ?",
+      [app.pr, app.head_sha, app.report_run, app.report_at, app.state, app.flags]);
+  }
   await decided(db, app, "robot", "checks", { why: `Every check passed: build ${report.build}, ${size(report.pack.size)}.` });
   // The item is its sender's. One made for someone else who had the id before, and gave it up, is closed
   const item = app.request_id ? await db.prepare("SELECT origin_id FROM requests WHERE id = ?").bind(app.request_id).first() : null;
@@ -616,25 +674,54 @@ export async function readWaiting(env, ctx) {
   }
 }
 
+// A GitHub success can outlive a failed merge if the connection drops
+// before the pending status reaches GitHub. Never retry the approval.
+// Claim only an open, still unapproved version on the same head.
+async function withdrawStale(env, open) {
+  const db = env.DB;
+  const where = `status IN ('success','withdraw') AND status_sha = head_sha AND state IN ('waiting','flagged','review','stopped')
+    AND EXISTS (SELECT 1 FROM app_pulls p WHERE p.number = apps.pr AND p.head_sha = apps.head_sha
+      AND p.app_id = apps.id AND p.kind = 'app' AND p.state = 'open')`;
+  const rows = (await db.prepare(`SELECT * FROM apps WHERE ${where} ORDER BY updated_at LIMIT 50`).all()).results;
+  let writes = 0;
+  for (const a of rows) {
+    if (writes >= 5) break;
+    if (!open.list.some(p => p.number === a.pr && p.head === a.head_sha)) continue;
+    const lease = await claim(db, a.id, where + " AND pr = ? AND head_sha = ?", [a.pr, a.head_sha]);
+    if (!lease) continue;
+    writes++;
+    try {
+      await catalog.setStatus(env, a.head_sha, "pending", "The store owner must approve this version.", itemLink(env, a));
+      await setApp(db, a.id, { status: "pending" }, where + " AND pr = ? AND head_sha = ? AND busy_until = ?", [a.pr, a.head_sha, lease]);
+    } catch (e) { console.error("apps: pending status", a.id, e.message); }
+    finally { await release(db, a.id, lease); }
+  }
+}
+
 // A webhook delivery that never came: on the timer, the catalog's open pull
 // requests are read (the 50 last changed), and one whose commit or whose
 // `checks` the Board has not seen goes the way its delivery would have, with
 // the same questions to GitHub. So does a close, and the publish run's end.
 // Each look is bounded; none decides anything by itself
 export async function sweep(env, ctx) {
+  if (!appsOn(env)) return;
   const db = env.DB, began = now();
   const open = await asked(() => catalog.openPulls(env));
   if (!open) return;
+  await withdrawStale(env, open);
   let looked = 0;
   for (const p of open.list) {
     let row = await pullOf(db, p.number);
     // A row a delivery wrote after GitHub was asked is newer than the list: the list is not written over it
     if (row && row.updated_at >= began) continue;
     if (!row || row.state !== "open" || row.head_sha !== p.head) { await pullSeen(env, ctx, p); row = await pullOf(db, p.number); }
-    if (row.run_sha === row.head_sha || looked >= 10) continue;
+    // An older reader marked a pending check taken without a result.
+    // Recover only via a fresh, authoritative terminal status.
+    const incomplete = row.run_taken === 1 && row.run_id == null && row.run_ok == null && row.kind !== "leave";
+    if ((row.run_sha === row.head_sha && !incomplete) || looked >= 10) continue;
     looked++;
     const checks = await asked(() => catalog.checksStatus(env, row.head_sha));
-    if (checks && checks.mainOwn === true && checks.state !== "pending") await checksSeen(env, ctx, { head: row.head_sha });
+    if (checks && checks.mainOwn === true && ["success", "failure", "error"].includes(checks.state)) await checksSeen(env, ctx, { head: row.head_sha });
   }
   // Two of them that end at the same commit
   for (const head of new Set(open.list.filter(p => open.list.some(q => q.number !== p.number && q.head === p.head)).map(p => p.head))) await twinsSeen(env, ctx, head);
@@ -647,7 +734,7 @@ export async function sweep(env, ctx) {
     }
   }
   // A publish run's end the Board did not hear of, while a merged version waits for one
-  if (await db.prepare("SELECT 1 FROM app_pulls WHERE state = 'merged' AND kind = 'app' AND published_at IS NULL").first()) {
+  if (catalog.publishOn(env) && await db.prepare("SELECT 1 FROM app_pulls WHERE state = 'merged' AND kind = 'app' AND published_at IS NULL").first()) {
     const run = await asked(() => catalog.lastPublish(env));
     if (run) await publishEnded(env, ctx, run);
   }
@@ -694,14 +781,17 @@ async function versionNote(env, ctx, app, report) {
 // that moved. What a person left on the app since the yes (a report, a
 // hold) stops it too. The merge commit's words are the Board's, never the
 // pull request's. Whatever stops it is one row for a maintainer: it is
-// tried once, and again only when a maintainer approves again
+// tried once, and again only when the owner approves again
 const SHA40 = /^[0-9a-f]{40}$/;
-async function mergeReviewed(env, ctx, app, { number, sha, title, leave = false }) {
+async function mergeReviewed(env, ctx, app, { number, sha, title, guard, leave = false }) {
   const db = env.DB;
+  if (!guard || !catalog.publishOn(env)) return false;
   const pull = await pullOf(db, number);
   // Two passes at once: the first one merged it
   if (pull && pull.state === "merged" && pull.head_sha === sha) return true;
-  let why = !pull || pull.state !== "open" || pull.head_sha !== sha ? `Pull request #${number} is closed, or ends at another commit than the one reviewed: nothing was merged.` : null, reason = "checks_changed", tried = false, merged = null, marks = [];
+  let why = !pull || pull.state !== "open" || pull.head_sha !== sha ? `Pull request #${number} is closed, or ends at another commit than the one reviewed: nothing was merged.` : null, reason = "checks_changed", merged = null, marks = [];
+  if (!why && (pull.kind !== (leave ? "leave" : "app") || pull.app_id !== app.id)) why = "The pull request changed.";
+  if (!why && !leave && !(await sameChecks(env, app, pull))) why = "The checks changed after review.";
   if (!why) {
     // The record is taken for the merge in one statement that says what the
     // yes was for: approved, this pull request at this commit, nothing a
@@ -714,12 +804,11 @@ async function mergeReviewed(env, ctx, app, { number, sha, title, leave = false 
       why = marks.length ? "A report, a hold or a refusal came on the app after the yes: nothing was merged." : "The app's record changed after the yes, or another step on it was under way: nothing was merged.";
       if (marks.length) reason = null;
     } else {
-      tried = true;
       // The claim is kept until the pull request's own row says merged, with
       // what was merged: no other step finds an app that is merged on GitHub
       // and still open here
       try {
-        try { merged = await catalog.mergePull(env, number, sha, title); }
+        try { merged = await catalog.mergePull(env, number, sha, title, () => guard(lease)); }
         catch (e) { why = `GitHub did not merge pull request #${number}: ${clip(e && e.message, 120)}`; reason = "merge_failed"; }
         if (!why) {
           // What was merged, as the record held it at the yes
@@ -735,10 +824,15 @@ async function mergeReviewed(env, ctx, app, { number, sha, title, leave = false 
     return true;
   }
   const cur = await appById(db, app.id), own = cur.pr === number;
-  if (await setApp(db, app.id, { state: ["stopped", "left"].includes(cur.state) ? cur.state : "flagged", flags: flagsOf(list(cur.flags), marks, [reason]), ...(own ? {} : { back_state: cur.state === "flagged" ? cur.back_state : cur.state }) }, AS_WAS, asWas(cur)))
-    await decided(db, { ...app, pr: number, head_sha: sha }, "robot", "hold", { why, reasons: [...marks, ...(reason ? [reason] : [])], was: cur.state });
-  // Not merged, and GitHub was not asked to: the green status on that commit is taken back
-  if (!tried) await quiet(app, own && cur.head_sha === sha ? status(env, cur, "pending", "A maintainer decides.") : catalog.setStatus(env, sha, "pending", "A maintainer decides.", itemLink(env, app)));
+  // A report, a stop or a new version can overtake the status request.
+  // Only mark a failed merge on the record that this request still owns.
+  if (leave || (own && cur.head_sha === sha && cur.report_run === app.report_run && cur.report_at === app.report_at && ["approved", "flagged"].includes(cur.state))) {
+    if (await setApp(db, app.id, { state: ["stopped", "left"].includes(cur.state) ? cur.state : "flagged",
+      flags: flagsOf(list(cur.flags), marks, [reason]), ...(own ? {} : { back_state: cur.state === "flagged" ? cur.back_state : cur.state }) },
+      AS_WAS + " AND pr IS ? AND report_run IS ? AND report_at IS ?", [...asWas(cur), cur.pr, cur.report_run, cur.report_at]))
+      await decided(db, { ...app, pr: number, head_sha: sha }, "robot", "hold", { why, reasons: [...marks, ...(reason ? [reason] : [])], was: cur.state });
+  }
+  if (leave) await quiet(app, catalog.setStatus(env, sha, "pending", "A maintainer decides.", itemLink(env, app)));
   return false;
 }
 
@@ -749,12 +843,19 @@ async function mergeReviewed(env, ctx, app, { number, sha, title, leave = false 
 async function leavePull(env, ctx, app, pull, ok) {
   const db = env.DB, head = pull.head_sha;
   if (!(await db.prepare("UPDATE app_pulls SET app_id = ?, kind = 'leave', updated_at = ? WHERE number = ? AND head_sha = ? AND state = 'open' RETURNING number").bind(app.id, now(), pull.number, head).first())) return;
+  if (!catalog.publishOn(env)) return;
   if (!ok || await db.prepare("SELECT 1 FROM app_decisions WHERE app_id = ? AND pr = ? AND sha = ? AND what IN ('approve', 'hold')").bind(app.id, pull.number, head).first()) return;
   const own = !!app.published_build && !!app.maker_github && pull.author_github === app.maker_github;
-  const why = own ? await notGreen(env, { number: pull.number, head, id: app.id, kind: "leave" }) : "A pull request takes it out, and its maker did not send it.";
-  await catalog.setStatus(env, head, why ? "pending" : "success", why ? "Only its maker or a maintainer takes an app out." : "Its maker takes it out of the store.", itemLink(env, app));
+  const why = own ? await notGreen(env, { number: pull.number, head, id: app.id, kind: "leave", sender: app.maker_github })
+    : "A pull request takes it out, and its maker did not send it.";
+  // A deletion can never reuse the path for a new app or an update.
+  const guard = async () => !!(own && await db.prepare(`SELECT 1 FROM app_pulls p JOIN apps a ON p.app_id = a.id
+    WHERE p.number = ? AND p.state = 'open' AND p.kind = 'leave' AND p.head_sha = ? AND a.id = ?
+      AND p.author_github = a.maker_github AND a.maker_github = ? AND a.state = ? AND a.published_build = ?`)
+    .bind(pull.number, head, app.id, app.maker_github, app.state, app.published_build).first());
+  await catalog.setStatus(env, head, why ? "pending" : "success", why ? "Only its maker or a maintainer takes an app out." : "Its maker takes it out of the store.", itemLink(env, app), guard);
   await decided(db, { ...app, pr: pull.number, head_sha: head }, "robot", why ? "hold" : "approve", { why: why || "Its maker takes it out of the store.", reasons: own ? null : ["other_author"] });
-  if (!why) await mergeReviewed(env, ctx, app, { number: pull.number, sha: head, title: `${app.id}: leaves the store (#${pull.number})`, leave: true });
+  if (!why) await mergeReviewed(env, ctx, app, { number: pull.number, sha: head, title: `${app.id}: leaves the store (#${pull.number})`, leave: true, guard });
 }
 
 // A pull request closed. Merged: an app's version is on its way out to the
@@ -776,6 +877,22 @@ export async function pullClosed(env, ctx, { number, merged, mergeSha = null, me
   if (!moved) await markClosed(db, number, { merged, mergeSha, mergedAt });
   if (!known) await afterClosed(env, ctx, pull, { merged, moved });
 }
+// A close event reports a merge. It cannot grant an approval. Only
+// recognize the version whose owner decision the Board recorded.
+async function ownerDecision(env, pull, { source, repository, build, version }, builds = null) {
+  if (!catalog.publishOn(env) || !source || !repository || !version || !whole(build, BUILD_MAX) || !env.APPS_OWNER_GITHUB_ID) return false;
+  const d = await env.DB.prepare(`SELECT detail FROM app_decisions WHERE app_id = ? AND pr = ? AND sha = ?
+    AND sender = ? AND by = 'maintainer' AND what = 'approve' AND person_id IS NOT NULL
+    AND closed_at IS NULL AND undone_at IS NULL ORDER BY id DESC LIMIT 1`)
+    .bind(pull.app_id, pull.number, pull.head_sha, pull.author_github).first();
+  try {
+    const proof = JSON.parse(d?.detail);
+    if (builds && !builds.has([pull.app_id, build, source, proof.digest, proof.api].join(" "))) return false;
+    return proof.github === env.APPS_OWNER_GITHUB_ID && proof.run === pull.run_id && !!proof.revision &&
+      proof.source === source && proof.repository === repository && proof.build === build && proof.version === version;
+  } catch { return false; }
+}
+
 // What a close means for the app, once the pull request's row says it: pull is the row as it was before
 async function afterClosed(env, ctx, pull, { merged, moved = false }) {
   const db = env.DB, number = pull.number;
@@ -791,6 +908,10 @@ async function afterClosed(env, ctx, pull, { merged, moved = false }) {
   // The record is written only while it is still this pull request's
   if (merged) {
     const r = app.head_sha === pull.head_sha && app.report_sha === pull.head_sha ? reportOf(app) : null;
+    if (!r || !(await ownerDecision(env, pull, { source: r.source.commit, repository: r.source.repository, build: r.build, version: r.version }))) {
+      await held(env, app, "checks_changed", "The Board has no matching owner approval for this merge.", AS_WAS, asWas(app));
+      return;
+    }
     if (r) await db.prepare("UPDATE app_pulls SET merged_build = ?, merged_version = ?, merged_commit = ?, merged_source = ? WHERE number = ? AND merged_build IS NULL").bind(r.build, r.version, r.source.commit, r.source.repository, number).run();
     if (!(await setApp(db, app.id, { clock_until: null, clock_sha: null, ...(["stopped", "left", "flagged"].includes(app.state) ? {} : { state: "approved" }) }, "pr = ?", [number]))) return;
     await decided(db, app, "robot", "publish", { why: `Pull request #${number} merged: the catalog builds it again, signs and publishes.` });
@@ -824,16 +945,19 @@ async function boardLine(env, app) {
   }
 }
 
-// The catalog's publish run ended. Well: every merged version it held is in
-// the store, as its pull request's row kept it at the merge (never as the
-// app's record reads now), and an app's first one makes the id its sender's.
-// Not well: those are a maintainer's to look at
+// A successful run prompts a comparison with the published inventory.
+// Only the exact merged build can establish ownership or notify followers.
 export async function publishEnded(env, ctx, { ok, at }) {
+  if (!catalog.publishOn(env)) return;
   const db = env.DB;
   const pulls = (await db.prepare("SELECT * FROM app_pulls WHERE state = 'merged' AND kind = 'app' AND published_at IS NULL AND merged_at <= ? ORDER BY merged_at").bind(at).all()).results;
+  // A later workflow can succeed without publishing the approved pack.
+  // Use one snapshot for this pass. Absence leaves the version waiting.
+  const builds = ok && pulls.length ? await catalog.publishedBuilds(env) : null;
   for (const pull of pulls) {
     const app = await appById(db, pull.app_id);
     if (!app) continue;
+    if (!(await ownerDecision(env, pull, { source: pull.merged_commit, repository: pull.merged_source, build: pull.merged_build, version: pull.merged_version }, builds))) continue;
     if (!ok) {
       if (app.state === "approved" && await setApp(db, app.id, { state: "flagged", flags: flagsOf(list(app.flags), ["publish_failed"]), back_state: "approved" }, "state = 'approved'"))
         await decided(db, app, "robot", "hold", { why: "The catalog's publish run did not end well: the version is merged and not in the store.", reasons: ["publish_failed"] });
@@ -862,73 +986,27 @@ export async function publishEnded(env, ctx, { ok, at }) {
 
 // ---- the decision ----------------------------------------------------------------
 
-// After ZyperBot read it (src/apps-bot.js), or with no answer from it
-// (verdict null): flagged, or the wait starts. The wait is that commit's
+// A clear and a flag both wait for the owner. Neither starts a timer.
 export async function settle(env, ctx, app, verdict, board, { model = null, cost = null } = {}) {
   const db = env.DB, own = flagsOf(board, await marksOf(db, app.id));
   const d = decide(list(own), verdict);
-  const fields = d.state === "flagged" ? { state: "flagged", flags: d.reasons.join(","), clock_until: null, clock_sha: null } : { state: "waiting", flags: null, clock_until: now() + WAIT_MS, clock_sha: app.head_sha };
-  if (!(await setApp(db, app.id, { ...fields, reviewed_sha: app.head_sha }, "state = 'review' AND head_sha = ?", [app.head_sha]))) return null;
+  const fields = { state: d.state, flags: flagsOf(d.reasons), clock_until: null, clock_sha: null, reviewed_sha: app.head_sha };
+  if (!(await setApp(db, app.id, fields,
+    "state = 'review' AND pr = ? AND head_sha = ? AND report_sha = head_sha AND report_run = ? AND report_at = ? AND report = ?",
+    [app.pr, app.head_sha, app.report_run, app.report_at, app.report]))) return null;
   if (verdict) await decided(db, app, "zyperbot", verdict.verdict === "clear" ? "clear" : "flag", { why: verdict.why, reasons: verdict.reasons, model, cost });
   if (!verdict || own) await decided(db, app, "robot", "flag", { why: verdict ? "The Board's own rules: a maintainer decides these, whatever ZyperBot answers." : "ZyperBot gave no answer.", reasons: verdict ? list(own) : d.reasons });
   await showMarks(db, app.id);
-  await tell(env, ctx, app, d.state === "flagged" ? en("A maintainer decides if it goes into the store") : en("ZyperBot found nothing to flag: it goes into the store in 48 hours, unless someone reports it"));
-  // The status stays pending either way: its line says which wait it is
-  await status(env, app, "pending", d.state === "flagged" ? "A maintainer decides." : "In the store in 48 hours, unless someone flags or reports it.");
+  await tell(env, ctx, app, en("The store owner must approve each app and each update."));
+  await status(env, app, "pending", "The store owner must approve this version.");
   return d;
 }
 
-// The yes itself, for the clock and for a maintainer alike. The record was
-// taken first (state approved, by the caller, in one statement). GitHub is
-// asked again (notGreen) and the status is set. "no": GitHub's facts say no
-// (why). "again": GitHub did not answer. Either way the caller puts the
-// record back, only if it is still as this left it
-async function sayYes(env, app, words) {
-  let why;
-  try {
-    why = await notGreen(env, { number: app.pr, head: app.head_sha, id: app.id, kind: "app", run: app.report_run });
-    if (!why) await status(env, app, "success", words);
-  } catch (e) {
-    console.error("apps: the status of", app.id, e && e.message);
-    return { again: true };
-  }
-  return why ? { no: why } : {};
-}
-const TAKEN = "state = 'approved' AND head_sha = ?";
-const NO_MARK = `NOT EXISTS (SELECT 1 FROM app_decisions d WHERE d.app_id = apps.id AND ${OPEN_MARK})`;
-
-// The timer's pass over the clock: 48 hours with no flag and no report, and
-// the status goes green. The clock is one commit's (clock_sha): a new commit
-// took it away, and only a version ZyperBot read at that commit, with
-// nothing a person left unanswered on the app, is looked at. Taken in one
-// statement first, which says all of that again (a report that came since
-// the list was read is not passed by), so two passes, a new commit or a
-// report in the same moment cannot both win. After GitHub answered, the
-// record is read again; and the merge is for the commit this pass began with
-export async function runClock(env, ctx) {
-  const db = env.DB;
-  const due = (await db.prepare(`SELECT * FROM apps WHERE state = 'waiting' AND clock_until IS NOT NULL AND clock_until <= ? AND clock_sha = head_sha AND reviewed_sha = head_sha AND report_sha = head_sha
-    AND ${NO_MARK} ORDER BY clock_until LIMIT 20`).bind(now()).all()).results;
-  for (const app of due) {
-    if (!(await setApp(db, app.id, { state: "approved", clock_until: null }, `state = 'waiting' AND head_sha = ? AND clock_sha = ? AND reviewed_sha = ? AND clock_until = ? AND ${NO_MARK}`, [app.head_sha, app.head_sha, app.head_sha, app.clock_until]))) continue;
-    const yes = await sayYes(env, app, "Approved: 48 hours in the open with no flag and no report.");
-    // GitHub did not answer: the wait stands, and the next pass asks again
-    if (yes.again) { await setApp(db, app.id, { state: "waiting", clock_until: app.clock_until }, TAKEN, [app.head_sha]); continue; }
-    if (yes.no) {
-      // What was reviewed is not what is there now: no yes, a maintainer looks
-      if (await held(env, { ...app, state: "approved" }, "checks_changed", yes.no, TAKEN, [app.head_sha])) await quiet(app, status(env, app, "pending", "A maintainer decides."));
-      continue;
-    }
-    const after = await appById(db, app.id);
-    // Flagged, reported or pushed to while GitHub was asked: its own step set the status after this one
-    if (after.state !== "approved" || after.head_sha !== app.head_sha) {
-      if (after.head_sha === app.head_sha) await quiet(app, status(env, after, "pending", "A maintainer decides."));
-      continue;
-    }
-    await decided(db, app, "robot", "approve", { why: "48 hours in the open with no flag and no report." });
-    await tell(env, ctx, app, en("Approved: 48 hours with no flag and no report. The catalog publishes it"));
-    await mergeReviewed(env, ctx, app, { number: app.pr, sha: app.head_sha, title: mergeTitle(app) });
-  }
+// Clear deadlines left by older deployments. The waiting rows already
+// appear in the owner's queue, even before the first scheduled pass.
+export async function runClock(env) {
+  if (!appsOn(env)) return;
+  await env.DB.prepare("UPDATE apps SET clock_until = NULL, clock_sha = NULL WHERE state = 'waiting' AND (clock_until IS NOT NULL OR clock_sha IS NOT NULL)").run();
 }
 // The merge commit's title: the app, its version, the pull request
 const mergeTitle = app => { const r = reportOf(app); return `${app.id}: ${r ? `${clip(r.version, 40)}, build ${r.build}` : "a new version"} (#${app.pr})`; };
@@ -941,46 +1019,118 @@ const fail = e => { console.error("apps: the catalog", e && e.message); return n
 // (or their assistant's draft) showed, or none when it showed none
 const sameAsSeen = (app, seen) => String(seen ?? "") === (app.head_sha || "");
 
-// A maintainer's yes, to the commit they saw (seen) and to what people had
-// left on the app when they looked (upto: the newest decision their page
-// showed). For a version being decided: the same questions to GitHub as the
-// clock's, the status green now with no wait, and the merge of that commit.
-// It answers the reports, holds and refusals the maintainer saw, and no
-// other: one that came since stops the merge. For a flag on an app with
-// nothing to decide (a report on one in the store): the flag is set aside
-export async function approveApp(env, ctx, app, person, seen, upto) {
+const NO_MARK = `NOT EXISTS (SELECT 1 FROM app_decisions d WHERE d.app_id = apps.id AND ${OPEN_MARK})`;
+
+// Check the PR, author, run, entry and normalized report again. A rerun
+// can change the report without changing the commit or even the run ID.
+async function sameChecks(env, app, pull) {
+  const why = await notGreen(env, { number: app.pr, head: app.head_sha, id: app.id, kind: "app",
+    run: app.report_run, sender: pull.author_github });
+  if (why || pull.run_id !== app.report_run || pull.run_ok !== 1 || pull.run_sha !== app.head_sha) return false;
+  const open = await catalog.openPulls(env);
+  const peers = open.list.filter(p => p.head === app.head_sha);
+  if (!open.whole || peers.length !== 1 || peers[0].number !== app.pr) return false;
+  const current = await checkedReport(env, pull);
+  return !current.why && JSON.stringify(current.report) === app.report;
+}
+
+// Re-read the actual web session, role and linked identity together with
+// the review. The last read runs after obtaining the GitHub installation
+// grant and immediately before each external write.
+const CURRENT = `request_id = ? AND pr = ? AND head_sha = ? AND report_sha = head_sha AND reviewed_sha = head_sha
+  AND report_run = ? AND report_at = ? AND report = ? AND published_build IS ? AND stop_build IS ?
+  AND EXISTS (SELECT 1 FROM app_pulls p WHERE p.number = apps.pr AND p.app_id = apps.id AND p.kind = 'app'
+    AND p.state = 'open' AND p.head_sha = apps.head_sha AND p.author_github = ?
+    AND p.run_id = apps.report_run AND p.run_sha = apps.head_sha AND p.run_ok = 1 AND p.run_taken = 1)
+  AND NOT EXISTS (SELECT 1 FROM app_pulls p WHERE p.state = 'open' AND p.head_sha = apps.head_sha AND p.number != apps.pr)
+  AND EXISTS (SELECT 1 FROM sessions s JOIN people pe ON pe.id = s.person_id JOIN identities i ON i.person_id = pe.id
+    JOIN role_cache rc ON rc.github_id = i.provider_id AND rc.role = 'maint'
+    WHERE s.token_hash = ? AND s.person_id = ? AND s.expires_at > ? AND pe.deleted_at IS NULL AND pe.blocked = 0
+    AND i.provider = 'github' AND i.provider_id = ?)
+  AND (SELECT MAX(d.id) FROM app_decisions d WHERE d.app_id = apps.id) = ?`;
+
+export async function approveApp(env, ctx, app, req, form) {
+  const person = context().person;
+  if (!ownerPost(env, req, person, app.request_id)) return no("not-app");
   const db = env.DB, pull = await pullOf(db, app.pr);
-  if (!sameAsSeen(app, seen)) return no("not-app-same");
+  const upto = Number(form.get("upto"));
+  if (!sameAsSeen(app, form.get("sha")) || !whole(upto, Number.MAX_SAFE_INTEGER)) return no("not-app-same");
+  if (!approvalReady(app, pull)) return no("not-app");
+  const revision = await approvalRevision(app, pull, upto);
+  if (form.get("revision") !== revision) return no("not-app-same");
   const marks = await marksSeen(db, app.id, upto);
   if (marks.later) return no("not-app-same");
-  if (decidable(app, pull) && ["flagged", "waiting", "review", "stopped"].includes(app.state)) {
-    if (list(app.flags).includes("report_unreadable")) return no("not-app");
-    if (!(await setApp(db, app.id, { state: "approved", flags: null, clock_until: null, clock_sha: null, back_state: null }, AS_WAS, asWas(app)))) return no("not-app");
-    const back = () => setApp(db, app.id, { state: app.state, flags: app.flags, clock_until: app.clock_until, clock_sha: app.clock_sha, back_state: app.back_state }, TAKEN, [app.head_sha]);
-    const yes = await sayYes(env, app, "Approved by a maintainer.");
-    if (yes.again || yes.no) { await back(); return no(yes.no ? "not-checks" : "not-catalog"); }
-    // The record, read again once GitHub answered: a commit or a report that came in that time is not what was approved
-    const after = await appById(db, app.id);
-    if (after.state !== "approved" || after.head_sha !== app.head_sha) {
-      if (after.head_sha === app.head_sha) await quiet(app, status(env, after, "pending", "A maintainer decides."));
-      return no("not-app-same");
-    }
-    const id = await decided(db, app, "maintainer", "approve", { person: person.id, reasons: list(app.flags) });
+
+  const tokenHash = await sha256(cookies(req).zb_s);
+  const args = last => [app.request_id, app.pr, app.head_sha, app.report_run, app.report_at, app.report,
+    app.published_build, app.stop_build, pull.author_github, tokenHash, person.id, now(), person.github_id, last];
+  try {
+    if (!(await sameChecks(env, app, pull))) return no("not-checks");
+  } catch (e) { return fail(e); }
+
+  // Take the exact record once. Do not carry a previous decision into
+  // another request, even after a network failure.
+  if (!(await setApp(db, app.id, { state: "approved", flags: null, clock_until: null, clock_sha: null, back_state: null },
+    `state = ? AND flags IS ? AND (busy_until IS NULL OR busy_until < ?) AND ${CURRENT}`,
+    [app.state, app.flags, now(), ...args(upto)]))) return no("not-app-same");
+
+  let id, merged = false, sent = false;
+  try {
+    const r = reportOf(app);
+    const detail = { github: person.github_id, run: app.report_run, source: r.source.commit, repository: r.source.repository, build: r.build, version: r.version,
+      digest: r.pack.sha256, api: r.api, revision, upto };
+    id = await decided(db, app, "maintainer", "approve", { person: person.id, reasons: list(app.flags), detail });
+    const guard = async lease => {
+      if (!ownerPost(env, req, person, app.request_id)) return false;
+      // No intervening decision before the owner's row, and none after.
+      // A hold the owner saw is answered after the status, never a new one.
+      const when = lease ? `busy_until = ? AND busy_until > ? AND status = 'success' AND status_sha = head_sha AND ${NO_MARK}`
+        : "(busy_until IS NULL OR busy_until < ?)";
+      return !!await db.prepare(`SELECT 1 FROM apps WHERE id = ? AND state = 'approved' AND ${CURRENT}
+        AND EXISTS (SELECT 1 FROM app_decisions d WHERE d.id = ? AND d.app_id = apps.id AND d.by = 'maintainer'
+          AND d.what = 'approve' AND d.pr = apps.pr AND d.sha = apps.head_sha AND d.person_id = ? AND d.sender = ?
+          AND d.detail = ? AND d.undone_at IS NULL AND d.closed_at IS NULL)
+        AND (SELECT MAX(d.id) FROM app_decisions d WHERE d.app_id = apps.id AND d.id < ?) = ? AND ${when}`)
+        .bind(app.id, ...args(id), id, person.id, pull.author_github, JSON.stringify(detail), id, upto, ...(lease ? [lease, now()] : [now()])).first();
+    };
+    await status(env, app, "success", "The store owner approved this version.", async () => {
+      sent = await guard();
+      return sent;
+    });
     await closeMarks(db, marks.seen, person.id);
-    await tell(env, ctx, app, en("Approved by a maintainer. The catalog publishes it"), { by: person.id });
-    // Approved either way; a merge that did not happen is in the Control Room
-    return await mergeReviewed(env, ctx, app, { number: app.pr, sha: app.head_sha, title: mergeTitle(app) }) ? done({ decision: id }) : no("not-merged");
+    merged = await mergeReviewed(env, ctx, app, { number: app.pr, sha: app.head_sha, title: mergeTitle(app), guard });
+    if (!merged) return no("not-merged");
+    await tell(env, ctx, app, en("Approved by a maintainer. The catalog publishes it"), { by: person.id })
+      .catch(e => console.error("apps: approval notice", app.id, e.message));
+    return done({ decision: id });
+  } catch (e) { return fail(e); }
+  finally {
+    if (!merged) {
+      // Even an unanswered write may have reached GitHub. Remove the
+      // success on the original commit, never on its replacement.
+      if (sent) {
+        try { await status(env, app, "pending", "The store owner must approve this version."); }
+        catch (e) {
+          console.error("apps: status withdrawal", app.id, e.message);
+          // A lost response can leave the Board without a recorded success.
+          await setApp(db, app.id, { status: "withdraw", status_sha: app.head_sha },
+            "pr = ? AND head_sha = ? AND report_run IS ? AND status IS NOT 'failure'", [app.pr, app.head_sha, app.report_run]);
+        }
+      }
+      if (id) await db.prepare("UPDATE app_decisions SET closed_at = ? WHERE id = ? AND closed_at IS NULL").bind(now(), id).run();
+      await setApp(db, app.id, { state: app.state, flags: app.flags, back_state: app.back_state },
+        "state = 'approved' AND pr = ? AND head_sha = ? AND report_run = ? AND report_at = ? AND EXISTS (SELECT 1 FROM app_pulls p WHERE p.number = apps.pr AND p.state = 'open')",
+        [app.pr, app.head_sha, app.report_run, app.report_at]);
+      await showMarks(db, app.id);
+    }
   }
-  // Nothing to publish (a report on an app in the store): the flag is set aside
-  if (pull && pull.state === "open") return no("not-app");
-  return asideApp(env, ctx, app, person, seen, upto);
 }
 
 // What people left on an app, set aside by a maintainer, with nothing
 // approved: for the commit they saw, and only the rows they saw. On an app
 // with no version being decided it goes back where it was. On a version
 // being decided, when that is all that holds it, the version goes back to
-// the start: ZyperBot reads it again, and its 48 hours begin again. A reason
+// the start for review. A reason
 // of the version itself is answered with Approve or Refuse, never set aside
 export async function asideApp(env, ctx, app, person, seen, upto) {
   const db = env.DB, pull = await pullOf(db, app.pr), open = !!pull && pull.state === "open";
@@ -989,7 +1139,7 @@ export async function asideApp(env, ctx, app, person, seen, upto) {
   if (marks.later) return no("not-app-same");
   if (app.state !== "flagged" || (open && !list(app.flags).every(k => OWNED.includes(k)))) return no("not-app");
   const back = open ? "review" : app.back_state || (app.published_build ? "published" : "withdrawn");
-  if (!(await setApp(db, app.id, { state: back, flags: null, back_state: null }, AS_WAS, asWas(app)))) return no("not-app");
+  if (!(await setApp(db, app.id, { state: back, flags: null, ...(open ? { reviewed_sha: null } : {}), back_state: null }, AS_WAS, asWas(app)))) return no("not-app");
   await closeMarks(db, marks.seen, person.id);
   return done({ decision: await decided(db, app, "maintainer", "aside", { person: person.id, why: "Set aside: nothing approved.", reasons: list(app.flags) }) });
 }
@@ -1127,8 +1277,7 @@ export async function leaveApp(env, ctx, app, person, { by = "maintainer", why =
 
 // "Report this app": the Board's own report (a new bug, src/pages/new.js),
 // named for the app. Its row stays open until a maintainer answers it, and
-// while it is, no version of the app goes out by itself: the clock's own
-// statement and the merge both look for it. The record is flagged from what
+// both the owner decision and the merge check for it. The record is flagged from what
 // it holds now, and read again when another step wrote in between
 export async function reportApp(env, ctx, app, requestId, person) {
   const db = env.DB;
@@ -1153,7 +1302,7 @@ export function undoable(app, pull, d) {
   if (!d || d.undone_at) return false;
   const open = !!pull && pull.state === "open" && app.pr === d.pr && app.head_sha === d.sha;
   if (d.what === "clear") return app.state === "waiting" && open;
-  if (d.what === "approve") return open && !!d.sha && app.status === "success" && (app.state === "approved" || (app.state === "flagged" && list(app.flags).includes("merge_failed")));
+  if (d.what === "approve") return open && !!d.sha && ((app.status === "success" && app.state === "approved") || (app.state === "flagged" && list(app.flags).includes("merge_failed")));
   if (d.what === "refuse") return open && app.status === "failure";
   if (d.what === "stop") return app.state === "stopped";
   if (d.what === "leave") return app.state === "left";
@@ -1178,6 +1327,7 @@ export async function undoDecision(env, ctx, shown, decisionId, person) {
     // Only the newest step that can be undone: an older one is under it
     const newest = await db.prepare("SELECT id FROM app_decisions WHERE app_id = ? AND undone_at IS NULL AND what IN ('clear', 'approve', 'refuse', 'stop', 'leave') ORDER BY id DESC LIMIT 1").bind(app.id).first();
     if (!undoable(app, pull, d) || !newest || newest.id !== d.id) return no("not-app");
+    if (!catalog.publishOn(env) && ["stop", "leave"].includes(d.what)) return no("not-app");
     return await undoStep(env, ctx, app, pull, d, person);
   } finally { await release(db, shown.id, lease); }
 }
@@ -1234,6 +1384,6 @@ export async function listApps(db, { all = false } = {}) {
     FROM apps a LEFT JOIN requests r ON r.id = a.request_id WHERE ${all ? "1" : "a.request_id IS NOT NULL AND r.status NOT IN ('hidden', 'draft', 'closed') AND a.state NOT IN ('withdrawn', 'refused') AND NOT (a.state = 'flagged' AND a.back_state = 'withdrawn')"}
     ORDER BY CASE a.state WHEN 'flagged' THEN 0 WHEN 'review' THEN 1 WHEN 'waiting' THEN 2 WHEN 'approved' THEN 3 WHEN 'stopped' THEN 4 WHEN 'published' THEN 5 ELSE 6 END, a.updated_at DESC LIMIT 300`).all()).results;
 }
-// The maintainers' queue: what is flagged, oldest first
-export const flaggedApps = async db => (await db.prepare("SELECT * FROM apps WHERE state = 'flagged' ORDER BY updated_at LIMIT 100").all()).results;
-export const flaggedCount = async db => (await db.prepare("SELECT COUNT(*) AS n FROM apps WHERE state = 'flagged'").first()).n;
+// Both outcomes of a review need an owner decision.
+export const flaggedApps = async db => (await db.prepare("SELECT * FROM apps WHERE state IN ('flagged','waiting') ORDER BY updated_at LIMIT 100").all()).results;
+export const flaggedCount = async db => (await db.prepare("SELECT COUNT(*) AS n FROM apps WHERE state IN ('flagged','waiting')").first()).n;

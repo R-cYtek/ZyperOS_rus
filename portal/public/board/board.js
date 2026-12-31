@@ -21,6 +21,12 @@
   const KEY = "zb-draft";
 
   const ZB = {
+    // Approval requires the navigation triggered by a click. Keep it out
+    // of the Control Room's asynchronous form handler.
+    inboxCard(form) {
+      if (/^\/board\/\d+\/app\/approve$/.test(form.getAttribute("action"))) return null;
+      return form.closest(".ibx, .zbrow, .fy");
+    },
     saveDraft(store, kind, fields) {
       try { store.setItem(KEY, JSON.stringify({ kind, fields, at: Date.now() })); return true; } catch { return false; }
     },
@@ -345,13 +351,12 @@
   // row (or card, or draft, or step of ZyperBot's) shows its own
   // result, and several can run at once. The forms still work on their own;
   // index.js answers these as JSON
-  const IBX = ".ibx, .zbrow, .fy";
   document.addEventListener("submit", async e => {
     const f = e.target, sub = e.submitter;
     const drafts = f.matches(".drafts");
     const row = f.closest(".fy");
     const cards = drafts ? String(sub && sub.value || "").replace(/^\w+:/, "").split(",").map(id => document.getElementById("draft" + id)).filter(Boolean)
-      : [f.closest(IBX)].filter(Boolean);
+      : [ZB.inboxCard(f)].filter(Boolean);
     if (!cards.length) return;
     e.preventDefault();
     if (cards.some(c => c.classList.contains("busy"))) return;
@@ -696,10 +701,10 @@
     "not-catalog": T("Not done: GitHub did not answer, or did not take the change. Try again."), "not-checks": T("Not approved: its checks are not green for this commit now, or its pull request changed."),
     "not-busy": T("Another step on this app is running, or it is being merged. Try again."),
     "not-older": T("That build is older than the one in the store, which would keep running. Tick the box to stop only older builds."), "not-lower": T("It is stopped at a higher build already. Only Undo lowers a stop."),
-    "app-stopped-older": T("Stopped up to that build. The build in the store keeps running."), "not-merged": T("Approved. GitHub did not merge its pull request: it waits in the Control Room."),
+    "app-stopped-older": T("Stopped up to that build. The build in the store keeps running."), "not-merged": T("GitHub did not merge its pull request"),
     "urgent-why": T("Say why, in 1 to 300 characters."), "messages-on": T("Messages on."), "messages-off": T("Messages off."),
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
-    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."), "by-hand": T("Taken out of the alarm."),
+    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), "not-only-mine": T("No other maintainer who was here in the last day is on Everything, so you cannot switch."), copied: T("Copied."), "by-hand": T("Taken out of the alarm."),
   };
   // The bar's places on a phone: the one you are in is in view, and the line
   // fades on each side that has more

@@ -5,7 +5,7 @@
 // on the website.
 import { findSimilar } from "../meaning.js";
 import { now, createRequest, addEvent } from "../db.js";
-import { handhelds, cutTitle, addVote, TITLE_MAX, BODY_MAX } from "../requests.js";
+import { handhelds, cutTitle, addVote, canSee, TITLE_MAX, BODY_MAX } from "../requests.js";
 import { act } from "./act.js";
 import * as claims from "../claims.js";
 import * as maint from "../maint.js";
@@ -19,9 +19,11 @@ import { unlimited } from "../limits.js";
 import { STATUS } from "../pages/parts.js";
 import { saveDraft } from "../imports.js";
 import { appsOn, STOP_CHARS } from "../apps.js";
+import { publishOn } from "../apps-github.js";
 import * as appPages from "../pages/apps.js";
 import { markUrgent, WHY_MAX } from "../urgent.js";
 import { recount } from "../kept.js";
+import { checkReport, undoCheck, bonesOf } from "../runs.js";
 import { sha256 } from "../auth/session.js";
 
 const MAX_WAITING = 200;
@@ -102,13 +104,10 @@ export const DEFS = {
     title: "Ask the reporter", description: "Ask the reporter for logs, the board, the version or more.",
     web: a => [(r, e, c) => asks.ask(r, e, c, a.id), `/board/${a.id}/ask`, { need: (Array.isArray(a.needs) ? a.needs : []).filter(k => NEEDS[k]).join(","), ...(a.note ? { note: s(a.note, 300) } : {}) }], text: ["note"] },
   // Apps (src/apps.js), by the number of the app's item. A maintainer's own: each waits as a draft for their OK
-  app_approve: { public: true, maint: true, on: appsOn, input: obj({ ...ID, commit: { type: "string", description: "The commit app_decisions showed for it; empty when it showed none" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" } }, ["id", "commit", "decision"]), title: "Approve an app",
-    description: "Approve the version of an app that waits for a maintainer (the id is its item's number and commit its commit, both from app_decisions): the catalog's status goes green, the Board merges the pull request, and the catalog publishes it. It is for that commit and for what app_decisions showed only: when the app has another commit by then, or a report came since, it answers that it changed. On an app with nothing to publish, it sets the flag aside. The Board asks GitHub again first: the same commit, one entry changed, its checks green.",
-    web: a => [(r, e, c) => appPages.approveRoute(r, e, c, a.id), `/board/${a.id}/app/approve`, { sha: s(a.commit, 40), upto: String(n(a.decision)) }] },
   app_refuse: { public: true, maint: true, on: appsOn, input: obj({ ...ID, commit: { type: "string", description: "The commit app_decisions showed for it" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" }, reason: { type: "string", maxLength: STOP_CHARS } }, ["id", "commit", "decision", "reason"]), title: "Refuse an app",
     description: "Refuse the version of an app that is being decided (its commit, from app_decisions), with a reason in one line: the catalog's status goes red with it, and its maker reads it on the item. It is for that commit only.",
     web: a => [(r, e, c) => appPages.refuseRoute(r, e, c, a.id), `/board/${a.id}/app/refuse`, { reason: s(a.reason, STOP_CHARS), sha: s(a.commit, 40), upto: String(n(a.decision)) }] },
-  app_stop: { public: true, maint: true, on: appsOn, input: obj({ ...ID, reason: { type: "string", maxLength: STOP_CHARS }, build: { type: "integer", minimum: 1, description: "The build to stop: the one app_decisions showed in the store, or an older or newer one" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" },
+  app_stop: { public: true, maint: true, on: publishOn, input: obj({ ...ID, reason: { type: "string", maxLength: STOP_CHARS }, build: { type: "integer", minimum: 1, description: "The build to stop: the one app_decisions showed in the store, or an older or newer one" }, decision: { type: "integer", minimum: 0, description: "The newest decision app_decisions showed for it" },
       older: { type: "boolean", description: "True only to stop a build below the one in the store: the store's build then keeps running" } }, ["id", "reason", "build"]), title: "Stop an app",
     description: "Stop an app that is in the store, with a reason in one line that the handheld shows: a line in the catalog's stops.txt, published at once. That build and every older one do not start. Name the build: the Board picks none. A build below the one in the store, or below one that is merged and on its way there (in_store.build, on_its_way.build), leaves that build running, and is refused unless older is true. A stop never lowers a stop that is there: only Undo does.",
     web: a => [(r, e, c) => appPages.stopRoute(r, e, c, a.id), `/board/${a.id}/app/stop`, { reason: s(a.reason, STOP_CHARS), build: String(n(a.build) || ""), upto: String(n(a.decision)), ...(a.older ? { older: "1" } : {}) }] },
@@ -149,7 +148,7 @@ async function draftEdit(env, person, client, raw) {
 function summary(name, a) {
   const t = { set_area: `Set the area of #${a.id} to ${a.area}`, needs_design: a.on ? `Needs design: turn it on for #${a.id}` : `The design of #${a.id} is agreed`, comment: `Comment on #${a.id}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
     close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, link_pr: `Link pull request #${n(a.number)} to #${a.id} (${a.rel === "part" ? "Part of" : "Fixes"})`, unlink_pr: `Remove the link of pull request #${n(a.number)} to #${a.id}`, edit_post: `Edit #${a.id}, in place of what it has now: ${[a.title && `title "${a.title}"`, a.body && `text "${s(a.body, 200)}"`].filter(Boolean).join(", ")}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}`,
-    app_approve: `Approve the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}`, app_refuse: `Refuse the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}: ${s(a.reason, 120)}`, app_stop: `Stop the app of #${a.id}${a.build ? `, build ${n(a.build)} and older` : ""}${a.older ? " (older builds only: the store's build keeps running)" : ""}: ${s(a.reason, 120)}` };
+    app_refuse: `Refuse the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}: ${s(a.reason, 120)}`, app_stop: `Stop the app of #${a.id}${a.build ? `, build ${n(a.build)} and older` : ""}${a.older ? " (older builds only: the store's build keeps running)" : ""}: ${s(a.reason, 120)}` };
   return t[name] || `${name} #${a.id}`;
 }
 
@@ -168,7 +167,8 @@ export async function runCall(env, ctx, person, client, name, a) {
   // The item must still be where the change makes sense (a draft may be old)
   if (STEP[name]) {
     const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(n(a.id)).first();
-    if (!r || !STEP[name].includes(r.status)) return { error: r ? `#${n(a.id)} is ${STATUS[r.status] || r.status} now, so this no longer applies.` : "Not found." };
+    if (!canSee(r, person)) return { error: "Not found." };
+    if (!STEP[name].includes(r.status)) return { error: `#${n(a.id)} is ${STATUS[r.status] || r.status} now, so this no longer applies.` };
     // Accepting a Draft (moved here from Discord or GitHub) is the Drafts page's Publish
     if (name === "accept" && r.status === "draft") {
       const pub = await act(env, ctx, person, client, (rq, e) => saveDraft(rq, e, n(a.id)), `/board/inbox/${n(a.id)}/draft`, { action: "publish" });
@@ -263,6 +263,16 @@ export async function draftIt(env, person, client, name, raw, why = null) {
   if (name === "unlink_pr" && !a.number) return { error: "Give the pull request's number." };
   if (name === "link_pr" && !(a.number && ["fixes", "part"].includes(raw.rel))) return { error: "Give the pull request's number, and rel: fixes or part." };
   if (name === "set_area" && !a.area) return { error: `area is one of: ${AREAS.join(", ")}.` };
+  // Where it goes: one that is New or a Draft can be accepted while this waits
+  let first = null;
+  if (name === "merge") {
+    if (!a.into) return { error: "Give the number of the item that it goes into (into)." };
+    if (a.into === a.id) return { error: "An item cannot merge into itself." };
+    const t = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(a.into).first();
+    if (!t) return { error: `There is no #${a.into}.` };
+    if (["new", "draft"].includes(t.status)) first = `#${a.into} is ${STATUS[t.status]}, and nothing can merge into it yet. Accept #${a.into} before this draft is approved.`;
+    else if (!STEP.link_pr.includes(t.status)) return { error: `#${a.into} is not on the board now (${STATUS[t.status] || t.status}), so nothing can merge into it.` };
+  }
   // Which way it turns now, so the draft says it
   if (name === "needs_design") {
     const r = await env.DB.prepare("SELECT needs_design FROM requests WHERE id = ?").bind(a.id).first();
@@ -273,7 +283,7 @@ export async function draftIt(env, person, client, name, raw, why = null) {
   if (!unlimited(person) && waiting >= MAX_WAITING) return { error: `${MAX_WAITING} drafts already wait for your OK. Approve or drop some on the Board first.` };
   const r = await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, why, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
     .bind(person.id, client, name, JSON.stringify(a), summary(name, a), n(a.id) || null, why ? oneLine(why) : null, now()).first();
-  return { draft: r.id, waiting: `Waiting for your OK: ${env.ORIGIN}/board/inbox/sessions`, summary: summary(name, a) };
+  return { draft: r.id, waiting: `Waiting for your OK: ${env.ORIGIN}/board/inbox/sessions`, summary: summary(name, a), ...(first ? { first } : {}) };
 }
 
 const tool = (name, d) => ({ name, title: d.title, description: d.description + (d.public === true ? " A maintainer's change waits for their OK as a draft." : ""), input: d.input,
@@ -287,6 +297,26 @@ const tool = (name, d) => ({ name, title: d.title, description: d.description + 
     if (pub && person.roles.has("maint")) return draftIt(env, person, client, name, args);
     return runCall(env, ctx, person, client, name, args);
   } });
+
+// A test report's check, through the website's own buttons. Its row in the Control Room is
+// the coordinator's, and an Undo takes every bone back, so it waits for no OK
+const CHECKS = { count: "count", not_a_test: "reject", undo: "undo" };
+async function checkOf(env, ctx, person, client, id, answer) {
+  const read = () => env.DB.prepare(`SELECT r.id, r.version, r.sent_at, r.logs_ok, r.checked, r.person_id, pe.name, c.name AS checker FROM reports r
+    JOIN people pe ON pe.id = r.person_id LEFT JOIN people c ON c.id = r.checked_by WHERE r.id = ?`).bind(id).first();
+  const r = await read();
+  if (!r) return { error: `There is no test report ${id}.` };
+  if (r.person_id === person.id) return { error: `Report ${id} is this maintainer's own: another one checks it.` };
+  if (!r.sent_at) return { error: `Report ${id} is not sent yet.` };
+  if (answer === "undo" ? !r.checked : r.checked) return { error: answer === "undo" ? `Nothing changed: nobody checked report ${id}, or somebody took that back already.`
+    : `Nothing changed: ${r.checker || "a maintainer"} ${r.checked === 1 ? "counted" : "turned down"} report ${id} already. Take that back first, with answer undo.` };
+  if (r.logs_ok && r.checked !== 2) return { error: `Report ${id} needs no check: its logs name the build, so its bones count.` };
+  const path = `/board/t/${r.version}/report/${id}`;
+  const out = await act(env, ctx, person, client, (rq, e, c) => answer === "undo" ? undoCheck(rq, e, c, r.version, id) : checkReport(rq, e, c, r.version, id, answer === "count"), `${path}/${CHECKS[answer]}`);
+  if (!out.ok) return { error: out.error };
+  const is = await read();
+  return { done: true, report: id, tester: is.name, bones: bonesOf(is), ...(answer === "undo" ? {} : { undo: "check_report with answer undo" }), url: env.ORIGIN + path };
+}
 
 export const WRITES = [
   ...Object.entries(DEFS).map(([k, d]) => tool(k, d)),
@@ -307,6 +337,14 @@ export const WRITES = [
     async run({ env, args }) {
       if (args.id !== undefined && !n(args.id)) return { error: "Give the item's number (id), or none for every item." };
       return recount(env.DB, n(args.id) || null);
+    } },
+  { name: "check_report", title: "Check a test report", scope: "write", maint: true,
+    description: "Maintainers: answer a tester's report that waits for a check, by its id (test_reports, inbox's reports_to_check and coordinator_rows give it). count: they ran these tests, so its bones count now. not_a_test: it is not a real test, and its bones are taken back; the tester sees that on their page. undo: take the last answer back, a person's or ZyperBot's, and the report waits again. Read its answers, its notes and its logs with test_reports first. It runs at once, with no draft, and sends the tester no message; bones that count can raise their rank, which Discord shows. A report whose logs name the build needs no check, and nobody checks their own.",
+    input: obj({ ...ID, answer: { type: "string", enum: Object.keys(CHECKS) } }, ["id", "answer"]),
+    async run({ env, ctx, person, client, args }) {
+      if (!n(args.id)) return { error: "Give the report's number (id)." };
+      if (!Object.hasOwn(CHECKS, args.answer)) return { error: `answer is one of: ${Object.keys(CHECKS).join(", ")}.` };
+      return checkOf(env, ctx, person, client, n(args.id), args.answer);
     } },
   { name: "drop_draft", title: "Drop a draft", scope: "write", maint: true,
     description: "Maintainers: drop one of your tools' drafts that still waits for your OK (the id from drafts), so it never runs.",

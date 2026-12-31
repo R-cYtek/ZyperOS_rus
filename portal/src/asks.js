@@ -8,6 +8,7 @@ import { currentPerson } from "./auth/session.js";
 import { notify } from "./notify.js";
 import { readsLogs } from "./media.js";
 import { unlimited } from "./limits.js";
+import { canSee } from "./requests.js";
 import { notFound } from "./pages/layout.js";
 import { tr, en, tk } from "./i18n.js";
 import { BOARD_GROUPS } from "./gen/boards.js";
@@ -115,7 +116,7 @@ export async function answered(env, ctx, r, p) {
 export async function markAnswered(req, env, id) {
   const p = await currentPerson(req, env);
   const r = p && (p.roles.has("mod") || await readsLogs(env, id, p)) && await requestById(env.DB, id);
-  if (!r) return notFound();
+  if (!r || !canSee(r, p)) return notFound();
   if (r.asked) {
     await env.DB.prepare("UPDATE requests SET asked = NULL, asked_note = NULL WHERE id = ?").bind(id).run();
     await addEvent(env.DB, id, en("{name} marked the question answered", { name: p.name }), p.id);

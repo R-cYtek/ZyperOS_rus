@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request } from "./helpers.js";
 import { refreshMod } from "../src/discord.js";
+import { toolToken, session, tool } from "./oauth-helpers.js";
 
 beforeEach(wipe);
 afterEach(() => vi.restoreAllMocks());
@@ -89,13 +90,57 @@ describe("moderator limits", () => {
   });
 });
 
+// What a moderator may not know of answers as a number that nothing has, on the page and by
+// a tool. A maintainer keeps their answers
+describe("a hidden item, a draft and a report that was not sent", () => {
+  const NONE = 99999, V = "1.1.3-rc.1";
+  const both = async () => { const [c] = await mod(), [m, mid] = await signedIn("tarik", { github: "tarikbc", maint: true }); return { c, m, mid, items: [await request({ status: "accepted" }), await request({ status: "accepted" })] }; };
+  const away = async items => { for (const [i, st] of ["hidden", "draft"].entries()) await env.DB.prepare("UPDATE requests SET status = ? WHERE id = ?").bind(st, items[i]).run(); };
+  it("the mark that a question was answered", async () => {
+    const { c, m, items } = await both(); await away(items);
+    await env.DB.prepare("UPDATE requests SET asked = 'logs', asked_at = 1").run();
+    for (const id of [...items, NONE]) expect((await call(`/board/${id}/answered`, { method: "POST", cookie: c })).status, id).toBe(404);
+    expect((await one("SELECT COUNT(*) AS n FROM requests WHERE asked = 'logs'")).n).toBe(2);
+    expect((await call(`/board/${items[0]}/answered`, { method: "POST", cookie: m })).status).toBe(303);
+  });
+  it("a comment on it", async () => {
+    const { c, m, mid, items } = await both(); await away(items);
+    const say = async id => (await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, created_at) VALUES (?, ?, 'Hi', 1) RETURNING id").bind(id, mid).first()).id;
+    const said = [await say(items[0]), await say(items[1])], open = await say(await request({ status: "accepted" }));
+    for (const id of [...said, NONE]) expect((await call(`/board/comment/${id}/hide`, { method: "POST", cookie: c })).status, id).toBe(404);
+    expect((await one("SELECT COUNT(*) AS n FROM comments WHERE hidden = 1")).n).toBe(0);
+    for (const [id, who] of [[open, c], [said[0], m]]) expect((await call(`/board/comment/${id}/hide`, { method: "POST", cookie: who })).status).toBe(303);
+  });
+  it("a tool's step on it", async () => {
+    const { m, items } = await both(), [c] = await signedIn("joshua"); await away(items);
+    const says = async (cookie, step) => { const t = await toolToken(cookie), s = await session(t), out = []; for (const id of [...items, NONE]) out.push((await tool(t, s.id, step, { id })).content[0].text); return out; };
+    expect(await says(c, "works")).toEqual(["Not found.", "Not found.", "Not found."]);
+    // (their works is a draft first, and is looked at when it runs; a claim runs at once)
+    expect(await says(m, "claim")).toEqual([`#${items[0]} is Hidden now, so this no longer applies.`, `#${items[1]} is Draft now, so this no longer applies.`, "Not found."]);
+  });
+  it("a test report before it is sent: its tester's, and a maintainer's", async () => {
+    const { c, m } = await both(), [t, tid] = await signedIn("tester");
+    await env.DB.prepare("INSERT INTO runs (version, created_at) VALUES (?, 1)").bind(V).run();
+    const id = (await env.DB.prepare("INSERT INTO reports (version, person_id, handheld, created_at) VALUES (?, ?, 'R36S', 1) RETURNING id").bind(V, tid).first()).id, at = `/board/t/${V}/report/${id}`;
+    const seen = async () => { const out = {}; for (const [n, cookie] of Object.entries({ mod: c, tester: t, maint: m })) out[n] = (await call(at, { cookie })).status; return out; };
+    expect(await seen()).toEqual({ mod: 404, tester: 200, maint: 200 });
+    for (const what of ["count", "reject", "undo"]) expect((await call(`${at}/${what}`, { method: "POST", cookie: c })).status, what).toBe(404);
+    await env.DB.prepare("UPDATE reports SET sent_at = 2 WHERE id = ?").bind(id).run();
+    expect(await seen()).toEqual({ mod: 200, tester: 200, maint: 200 });
+  });
+});
+
 describe("a report is checked once", () => {
-  it("a report marked not real cannot be counted later", async () => {
+  it("a report marked not real cannot be counted later, unless that is taken back first", async () => {
     const [c] = await mod();
     const [, rep] = await signedIn("tester");
     await env.DB.prepare("INSERT INTO runs (version, created_at) VALUES ('1.1.3-rc.1', 1)").run();
     const r = (await env.DB.prepare("INSERT INTO reports (version, person_id, handheld, created_at, sent_at, checked) VALUES ('1.1.3-rc.1', ?, 'R36S', 1, 1, 2) RETURNING id").bind(rep).first()).id;
-    expect((await call(`/board/t/1.1.3-rc.1/report/${r}/count`, { method: "POST", cookie: c })).status).toBe(404);
+    expect((await call(`/board/t/1.1.3-rc.1/report/${r}/count`, { method: "POST", cookie: c })).status).toBe(409);
     expect((await one("SELECT checked FROM reports WHERE id = ?", r)).checked).toBe(2);
+    for (const [what, checked] of [["undo", 0], ["count", 1]]) {
+      expect((await call(`/board/t/1.1.3-rc.1/report/${r}/${what}`, { method: "POST", cookie: c })).status).toBe(303);
+      expect((await one("SELECT checked FROM reports WHERE id = ?", r)).checked).toBe(checked);
+    }
   });
 });

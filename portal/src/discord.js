@@ -99,11 +99,12 @@ export async function giveTreat(env, personId) {
   return e && e.code === 10007 ? "absent" : "later";
 }
 
-// A shout-out waits in shouts until it goes; one for each (kind, ref)
-export async function queueShout(env, ctx, personId, kind, ref, text) {
-  await env.DB.prepare("INSERT OR IGNORE INTO shouts (person_id, kind, ref, text, created_at) VALUES (?, ?, ?, ?, ?)")
-    .bind(personId, kind, personId ? `${personId}:${ref}` : ref, text, now()).run();
-  if (ctx && ctx.waitUntil && env.DISCORD_GENERAL_ID) ctx.waitUntil(deliverShouts(env).catch(() => {}));
+// A shout-out waits in shouts until it goes; one for each (kind, ref). hold: not for that
+// many ms (not_before), for what may still be taken back
+export async function queueShout(env, ctx, personId, kind, ref, text, hold = 0) {
+  await env.DB.prepare("INSERT OR IGNORE INTO shouts (person_id, kind, ref, text, created_at, not_before) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(personId, kind, personId ? `${personId}:${ref}` : ref, text, now(), hold ? now() + hold : null).run();
+  if (!hold && ctx && ctx.waitUntil && env.DISCORD_GENERAL_ID) ctx.waitUntil(deliverShouts(env).catch(() => {}));
 }
 
 // Send what waits: one a day for one person; never for someone who said no
@@ -135,7 +136,7 @@ export async function shoutRoute(req, env) {
 export async function deliverShouts(env, limit = 20) {
   if (!ready(env) || !env.DISCORD_GENERAL_ID) return;
   const db = env.DB;
-  const rows = (await db.prepare("SELECT id, person_id, text FROM shouts WHERE sent_at IS NULL ORDER BY person_id IS NOT NULL, id LIMIT ?").bind(limit).all()).results;
+  const rows = (await db.prepare("SELECT id, person_id, text FROM shouts WHERE sent_at IS NULL AND (not_before IS NULL OR not_before <= ?) ORDER BY person_id IS NOT NULL, id LIMIT ?").bind(now(), limit).all()).results;
   const busy = new Set();
   const back = id => db.prepare("UPDATE shouts SET sent_at = NULL WHERE id = ?").bind(id).run();
   for (const s of rows) {
