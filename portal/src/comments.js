@@ -89,6 +89,21 @@ async function keepComment(env, ctx, p, r, f, said) {
   return done(`/board/${id}#c-last`, !logsKept ? "commented-no-logs" : ready && ready.hidden ? "commented-hidden" : follows && !r.followed ? "commented-follows" : "commented");
 }
 
+// A maintainer's comment in ZyperBot's name (as: "zyperbot" in mcp/writes.js), kept as
+// ZyperBot's own are: no developer's tag, and it answers no ask. Who hears a
+// maintainer's comment hears it, but for the one who wrote it, whose claim it
+// keeps. Gives its number, or { error }
+export async function botComment(env, ctx, by, bot, r, text) {
+  const body = String(text || "").trim().slice(0, COMMENT_MAX);
+  if (!body) return { error: "A comment needs text." };
+  if (CLOSED.includes(r.status)) return { error: `#${r.id} takes no more comments.` };
+  const { id } = await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, 0, ?) RETURNING id").bind(r.id, bot.id, body, now()).first();
+  ctx.waitUntil(translateComment(env, id).catch(() => {}));
+  await touch(env.DB, r.id, by.id);
+  await tell(env, ctx, r, bot, { isDev: 1, asker: by.id, logs: 0 });
+  return { id };
+}
+
 // Who hears of a comment: the one who posted the item and the developers on it,
 // and everyone who follows it when a developer wrote it. One person's comments
 // in an hour are one line. Left out: the asker, told it is answered, and the

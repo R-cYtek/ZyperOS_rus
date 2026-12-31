@@ -38,6 +38,10 @@ function edits(a, b) {
   return row[b.length];
 }
 export const reservedName = name => { const { latin, other } = plain(name); return ["zyperbot"].some(r => edits(latin, r) - other <= 2); };
+// ZyperBot's own account (botPerson in src/zyperbot.js), in SQL: NULL before it
+// has one, so it is compared with IS and IS NOT where the other side can be NULL too
+export const BOT_ID = "(SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'zyperbot_person')";
+export const isBot = async (db, personId) => !!personId && !!(await db.prepare(`SELECT 1 WHERE ? = ${BOT_ID}`).bind(personId).first());
 // own: the Board's own account, the one place a reserved name is given
 export async function createPerson(db, { name, email = null, discordCreatedAt = null, own = false }) {
   if (!own && reservedName(name)) name = "New member";

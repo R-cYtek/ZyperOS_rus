@@ -182,6 +182,21 @@ it merges the post when it is sure (Undo puts it back on the board), and says so
 on that maintainer's bell when it is not. A post for a new handheld game console
 is accepted, one item a model, so people can vote.
 
+A maintainer's tool can write in ZyperBot's name: `post` and `comment` take
+`as: "zyperbot"` (`src/mcp/writes.js`), for words that are the Board's and not
+one person's. Nobody else can, and `for` and `as` do not go together. It waits
+as a draft for that maintainer's OK, whose line says **Goes out as: ZyperBot**.
+
+- A post goes on the board as Accepted, with no vote and no follower, and ZyperBot
+  reads it as a maintainer's own, above. When it may be on the Board already, the
+  bell of the maintainer who wrote it says so.
+- A comment is heard by the people who hear a maintainer's, and it answers no ask.
+- In public the author is ZyperBot. A maintainer reads in the item's history who
+  wrote it, and with which tool. The approved draft says so, and the timer keeps
+  it when other finished drafts go after 90 days (`AS_BOT` in `src/history.js`).
+- ZyperBot gets no bones, no rank, no toy and no notice (`BOT_ID` in `src/db.js`),
+  and there is no reporter to ask: `ask_reporter` says so and changes nothing.
+
 From a new post to its row in the Control Room (For you, below):
 
 1. The post is translated (as before) and waits for ZyperBot. It has no

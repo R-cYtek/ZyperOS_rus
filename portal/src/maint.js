@@ -12,7 +12,7 @@ import { urgentField } from "./urgent.js";
 import { award, giveToy, revokeAll } from "./bones.js";
 import { problemAccepted } from "./runs.js";
 import { html, redirect, done } from "./http.js";
-import { now, requestById, setStatus, addEvent, createRequest, dbRefused } from "./db.js";
+import { now, requestById, setStatus, addEvent, createRequest, dbRefused, isBot, BOT_ID } from "./db.js";
 import { linkPr, unlinkPr, askPull, settle } from "./github.js";
 import { currentPerson } from "./auth/session.js";
 import { versions, handhelds, cutTitle, canSee, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
@@ -280,7 +280,7 @@ export async function mergeItem(env, ctx, by, id, t, { signed = false, held = fa
     db.prepare(`INSERT INTO votes (request_id, person_id, imported) SELECT ?, person_id, imported FROM votes WHERE request_id = ?
       ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported)`).bind(t.id, id),
     db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM follows WHERE request_id = ?").bind(t.id, id),
-    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL").bind(t.id, id),
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL AND person_id IS NOT " + BOT_ID).bind(t.id, id),
     db.prepare("DELETE FROM votes WHERE request_id = ?").bind(id),
   ]);
   await mergeInterest(db, id, t.id);
@@ -396,7 +396,8 @@ export async function merge(req, env, ctx, id, target) {
 
 export async function block(req, env, ctx, id) {
   const [p, r] = await inboxItem(req, env, id);
-  if (!p || !r.person_id) return notFound();
+  // Never the Board's own account, which a post can be from (mcp/writes.js)
+  if (!p || !r.person_id || await isBot(env.DB, r.person_id)) return notFound();
   await env.DB.batch([
     env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(r.person_id),
     env.DB.prepare("UPDATE requests SET status = 'hidden', updated_at = ? WHERE person_id = ?").bind(now(), r.person_id),
