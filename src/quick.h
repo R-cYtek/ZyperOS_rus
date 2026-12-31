@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_QUICK_H
 #define ZYPEROS_QUICK_H
 
-/* Quick Settings: SELECT pulls a sheet down from the top of the screen, with
+/* Quick Settings: SELECT or MENU in the first menu pulls a sheet down, with
  * the song, the two levels and one tile for everything one press switches
  * (DESIGN.md 11.99). A tile is a second door, never a second setting: it
  * reads and writes the same value as its row in MENU, and X (Details) opens
@@ -204,13 +204,15 @@ extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transf
        quick_tile_network, quick_tile_share_games, quick_tile_share_screen;
 
 /* THE DOOR. Open the sheet over what is on the screen and run it until it
- * closes (B, SELECT, a tile that leaves). The caller has the screen under
- * it drawn; the sheet takes a still of it, dims it, and gives the screen
+ * closes (B, SELECT, MENU, a tile that leaves). The caller draws the
+ * screen under it; the sheet takes a still of it, dims it, and gives the screen
  * back as it was. Over a game and a port the caller has paused it first, as
  * for its own menu. Returns false if it did not open (no tile at all). */
 bool quick_open(app *a, quick_where where);
 /* Whether the sheet is on the screen: a hotkey's and the screenshot's ask */
 bool quick_is_open(void);
+/* The opening key above the first menu and B at its foot. */
+void quick_menu_hint(app *a, float alpha);
 /* The sheet as what stands behind a question a tile asks over it
  * (power_ask's `over`): the sheet at rest under the question's scrim. NULL
  * while the sheet is not open. */

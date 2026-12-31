@@ -3119,6 +3119,7 @@ void game_menu(app *a)
 		int n, k;
 
 		c.st.tabs = &c.tabs;
+		c.st.quick_menu = true;
 		c.st.take = gm_player2_take;
 		c.st.sel_out = &c.seen;
 		/* The handheld beside the Controls tab's rows, and as it leaves */
@@ -3131,7 +3132,7 @@ void game_menu(app *a)
 		g_menu_epoch++;
 	}
 
-	/* B and MENU are the runner's, and both mean Continue here. The runner has
+	/* B and the sheet's close-both action mean Continue. The runner has
 	 * to be the one to say so: it flushes the input on its way out, so asking
 	 * a->in afterwards would always say no button was pressed. MENU from a
 	 * screen this menu opened - the save slots, Achievements - comes back as
@@ -3628,6 +3629,7 @@ int port_menu(app *a)
 		if (g_gm_mem.tab >= c.tabs.count) g_gm_mem.tab = GT_GAME;
 		c.tabs.at = c.tabs.from = g_gm_mem.tab;
 		c.st.tabs = &c.tabs;
+		c.st.quick_menu = true;
 		c.st.sel_out = &c.seen;
 		if (gm_ctltab(&u)) {
 			c.st.side = ctlscr_side;

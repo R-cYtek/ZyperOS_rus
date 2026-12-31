@@ -98,10 +98,8 @@ in_button mb_button(mb_choice c);
  * src/inengine.h's ie_menu_as and Diatom's RUN menu= are told */
 in_button mb_stand_in(mb_choice c);
 
-/* The choice the launcher shows MENU as, on its glyphs, its drawing and in
- * its words: `p`'s own key wherever it has one, as that key opens MENU
- * whatever the choice (and MENU's own row and words stay MENU's); `c` on a
- * handheld with none, or a unit without it (mb_no_key) */
+/* Teach a chosen stick, including on a handheld with its own key. Prefer a
+ * working physical key to asking for a second one-second SELECT hold. */
 mb_choice mb_shown(const device_profile *p, mb_choice c);
 /* The word that names the button that opens MENU, as printed: `p`'s own
  * key's (dev_menu_word: MENU, FN), "R3", "L3", or "SELECT" for the hold, which

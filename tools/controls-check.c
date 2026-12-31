@@ -142,7 +142,7 @@ static int pages_naming(const char *button)
 static void quick_settings(void)
 {
 	static const struct { ctl_page page; const char *key; } AT[] = {
-		{ CTL_ANYWHERE, "SELECT" }, { CTL_GAME, "MENU, SELECT" },
+		{ CTL_ANYWHERE, "SELECT" }, { CTL_GAME, "MENU, MENU" },
 	};
 	size_t k;
 	int i;

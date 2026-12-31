@@ -113,7 +113,7 @@ The Pixel 2 has no radio of its own. A USB Wi-Fi adapter in its USB-C port gives
 
 ### The first start
 
-The first time ZyperOS starts on a handheld, Zyper says hello in each of its eleven languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Y in those details (a favorite), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, recording where your handheld can (MENU+L1 held to start, and pressed to stop), locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels. The first time, the screen starts at full brightness, and so does the volume where the handheld can tell that no headphones are in (the R36S and the RG35XX SP cannot, and keep their usual volume). Both stay as you leave them.
+The first time ZyperOS starts on a handheld, Zyper says hello in each of its eleven languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Y in those details (a favorite), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, recording where your handheld can (MENU+L1 held to start, and pressed to stop), locking the screen (MENU+L2) and unlocking it (SELECT and START held), Quick Settings (SELECT, then practice in a game), the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels. The first time, the screen starts at full brightness, and so does the volume where the handheld can tell that no headphones are in (the R36S and the RG35XX SP cannot, and keep their usual volume). Both stay as you leave them.
 
 Then he asks five things, each shown as you look at it: the theme, the home screen, the screensaver (Clock, Game Videos or Album; stay on one for two seconds and it plays, nearly as large as the screen), the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold; the foot of the screen names both, **A** Choose and **START** Skip. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Help > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
 
@@ -548,7 +548,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, each tap goes to the next speed, and after Max it ends. **R2** held alone is fast forward too, in a game that does not use it |
 | **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
 | **SELECT + a button you choose** (in game) | your own hotkeys: Faster, Slower, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
-| **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
+| **MENU** (in the first menu) | opens Quick Settings. MENU there closes both screens. In a submenu MENU still closes the whole menu. B goes back one screen |
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
 | **MENU+L2** | locks the handheld. A game or port pauses. The clock shows Zyper and the unlock keys. A playing video stays visible and dim. Press a button to see the unlock keys again. Hold **SELECT+START** to unlock. The ring around the padlock shows your progress on the clock. A video uses the hold bar. Change the lock shortcut or the hold time in **MENU > System > Hotkeys**. |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
@@ -635,9 +635,10 @@ such lights, and no LED Lights row.
 
 MENU means three different menus depending on where you are, and each one is
 about the thing you are looking at: the firmware on the systems row, one
-console inside it, the running game in a game. Inside any of them MENU closes
-the whole menu at once - from Play Time or Wi-Fi straight back to where you
-were, or back into the game - and B goes back one screen at a time.
+console inside it, the running game in a game. Press **MENU** again in the
+first menu for **Quick Settings**. There is no time limit between presses.
+**B** goes back one screen. **MENU** in Quick Settings closes both screens.
+In a submenu such as Play Time or Wi-Fi, **MENU** still closes the whole menu.
 
 **MENU is in six tabs:** Games, Display, Sound, Connections, System and Help,
 with **L1** and **R1** going round them. MENU opens on the tab you left it on,
@@ -827,8 +828,12 @@ the handheld buzzes once (where it has a motor): let go and MENU opens. Your
 handheld's own MENU key opens MENU whatever you pick.
 
 If your handheld has no MENU key, or its key does nothing, hold **START** and
-**SELECT** together for ten seconds, on any screen or in a game: **Hold
-SELECT** opens MENU from then on, and ZyperOS says so on the screen.
+**SELECT** together for ten seconds. **Hold SELECT** opens MENU from then on.
+If the physical MENU key works, press it at Home to restore its choice.
+Then select that key under **MENU > System > Hotkeys > MENU Button**.
+On a Pixel 2, it is the button with three dots. The first press alone
+leaves Hold SELECT on. With no MENU key, hold SELECT to open the menu,
+then tap SELECT for Quick Settings. Hold SELECT again to close both.
 
 The Hotkeys list's last row in a game, **All Controls**, opens what you could
 always read here: what a system adds (the Nintendo 64's C buttons, hold
@@ -987,7 +992,14 @@ put back. To write a test, see [Writing a test](board-tests.md).
 
 ### Quick Settings
 
-**SELECT** pulls Quick Settings down over the screen you are on: the home, a shelf, almost any menu or page. In a game SELECT is the game's, so press **MENU**, then **SELECT**, or hold MENU and press SELECT. Over a port and your PICO-8 it is **MENU**, then **SELECT**.
+Press **MENU** to open the menu. Release it, then press it again for Quick Settings.
+The hint at the top shows your key, including **FN**, **L3** or **R3**.
+The physical MENU key still works when you choose a stick.
+
+**SELECT** also opens Quick Settings directly at Home, on a shelf or on most pages.
+In a running game, SELECT belongs to the game. You can hold MENU and press
+SELECT together to go directly to Quick Settings. Closing it resumes play.
+Over a port or PICO-8, open the menu first. SELECT in the menu still works.
 
 At the top are the time, the date and the battery. Under them are the song, the brightness, the volume, and a tile for each thing you may want to change at once:
 
@@ -1003,7 +1015,7 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **Share Games:** **A** opens [its page](#share-games), to send games to another handheld or to receive them. Its line says Sending, Receiving or Waiting while games move. With no Wi-Fi it is there on a handheld that can send over a USB-C cable.
 - **Share Screen:** its line says Off, On, or how many watch. **A** opens [its page](#share-screen), to start a share or to stop one, and **B** there is Quick Settings again. Over a port it is there while a share runs.
 
-**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth, File Transfer, Private Network and Share Games are not there. Every setting here is the same one as in MENU.
+**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B** or **SELECT** returns to the same screen and row. **MENU** also closes the menu under Quick Settings. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth, File Transfer, Private Network and Share Games are not there. Every setting here is the same one as in MENU.
 
 ### A game that takes a moment to start
 
@@ -3914,7 +3926,7 @@ paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
 
 **Game Volume** sets the game level while MP4 plays music.
-Press **MENU** in a game. Press **SELECT** to open Quick Settings.
+Press **MENU** in a game. Press **MENU** again to open Quick Settings.
 The Volume row shows **Game Volume** beside the master volume.
 Use **Left** and **Right** to adjust the game level.
 The initial setting is **Off**. ZyperOS saves the setting for all games.

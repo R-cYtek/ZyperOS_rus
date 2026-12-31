@@ -123,7 +123,7 @@ static menu_result rule(app *a, void *ctx)
 }
 
 /* ---- a sheet ---- */
-static enum { S_CLOSE, S_POWER, S_UNDER, S_REC, S_AGAIN, S_MENU, S_QUIT, S_STOPPED, S_MP4, S_PAGE } does;
+static enum { S_CLOSE, S_POWER, S_UNDER, S_REC, S_AGAIN, S_MENU, S_BOTH, S_QUIT, S_STOPPED, S_MP4, S_PAGE } does;
 static int opens;
 static sheet_where at;
 static bool stale, said, ended, inside_stay, page_asks;
@@ -147,6 +147,7 @@ static void sheet(app *a, sheet_where w)
 		page_asks = select_now(a, false, NULL) || select_waits() || frame_asked;
 		break;
 	case S_MENU: g_menu_closing = true; break;
+	case S_BOTH: sheet_close_menu(); break;
 	case S_QUIT: a->in.quit_requested = true; break;
 	case S_STOPPED: g_ctl_close_menu = true; break;
 	case S_MP4: sheet_mp4(); break;
@@ -450,6 +451,24 @@ int main(void)
 	pressed = true;
 	ck(select_open(&a, NULL, NULL) == SELECT_BACK, "on the home, a POWER that ended the last game ends nothing");
 	pressed = false;
+
+	/* A real release on the first menu, never a held key, a chord, or
+	 * MENU on a child. A direct opening has no parent menu to dismiss. */
+	{
+		const menu_style root = { .quick_menu = true };
+
+		press(IN_COUNT);
+		a.in.held[IN_MENU] = true;
+		ck(!sheet_menu_press(&a, &root), "holding MENU cannot open a second layer");
+		press(IN_MENU);
+		ck(sheet_menu_press(&a, &root) && !sheet_menu_press(&a, &over) && !sheet_menu_press(&a, NULL),
+		   "only a first menu accepts MENU as a sheet request");
+		a.in.pressed[IN_BACK] = true;
+		ck(!sheet_menu_press(&a, &root), "Back wins over a simultaneous MENU");
+		ck(go(S_BOTH, &root, &mine) == SELECT_RESUME, "MENU closes both");
+		ck(go(S_CLOSE, &root, &mine) == SELECT_BACK, "the next sheet has a fresh exit");
+		ck(go(S_BOTH, NULL, NULL) == SELECT_BACK, "MENU on a direct sheet returns to its page");
+	}
 
 	/* The menu under it */
 	ck(go(S_MENU, NULL, NULL) == SELECT_BACK && !g_menu_closing, "MENU on a page of it leaves the menu under it open");

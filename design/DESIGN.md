@@ -2262,7 +2262,7 @@ button once):
 | Y | the screen's one second action, named at the foot: Search, Rescan, Systems, From the Start, a list's order. Favorite on a game's details and an app's alone (below), and it deletes nothing |
 | START | the View on a shelf; Options, a list's order or Done on a page |
 | SELECT | **Quick Settings** (11.99), in a game's menu too. MP4 is its first tile, so A right after it |
-| MENU | the settings of the place, and closes every screen |
+| MENU | the settings of the place, then Quick Settings from that first menu. MENU on the sheet closes both. In a submenu it closes the stack |
 | L1/R1 | the tab, the page or the track before and after |
 | L2/R2 | the song before and after |
 
@@ -3035,12 +3035,13 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | See the Details | X | the card turns into the details, the info screen in small: the game's name over a rule, Synopsis in focus, Year, and Favorite Off | X |
 | Keep a Favorite | Y | in those details Favorite turns from Off to On, the cursor on it; "In the details, press Y to add a favorite." | Y |
 | Settings | MENU | a menu panel opens over the shelf | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, or a wrong press, R3 or SELECT held, which a note then offers (below) |
-| Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
+| Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; B closes it. MENU again opens the practice sheet. B returns to the menu and MENU closes both. The 3 s wait for X runs only on the menu; X first is "That's X. Press MENU first." |
 | Take a Screenshot | MENU, a plus and L1 (the screenshot's button as Hotkeys has it), both lit on the handheld | the stand-in game plays, and at the chord the pop-up of a saved picture comes up small at the stage's foot, the picture beside its two lines, and goes; "On every screen, in a game too." under the line | the chord, which takes the screenshot as on any screen: it is saved and its real pop-up comes up. MENU alone is "Hold MENU, then press L1.", L1 alone "That's L1. Hold MENU too." |
 | Record a Game (only where the handheld records, 11.61) | the same two, both lit on the handheld | the stand-in game plays; the two held for **hold-record** bring the recording's own pill to the stage's top right, its dot, time and words; pressed again it goes, and the pop-up of the saved recording comes up in small. "On every screen, in a game too." where the whole screen is recorded, else "In a game, on some systems.": it promises no game, as which systems record is the handheld's list | the two held, which starts it (accept), then pressed, which ends it (the reward), as the real one. Nothing is recorded and no screenshot is taken in this step. Let go sooner is "Hold MENU+L1 longer.", MENU alone "That's MENU. Try MENU+L1.", L1 alone "That's L1. Hold MENU too." |
 | Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock and its lines), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
 | Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill a stand-in of the unlock's pill at the stage's top (11.6, at 0.8, as Volume's stand-in bar), its padlock opening as it is full, and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the pill filling as they are held and gone when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
-| Quick Settings | SELECT, and L2/R2 lit on the handheld | the sheet itself comes down over the stage, as it is on this handheld (`quick_scene`); "L2/R2 play the previous or next song." under the line, and once pressed "In a game, press MENU, then SELECT." | SELECT, which opens nothing here |
+| Quick Settings | SELECT, and L2/R2 lit on the handheld | the sheet comes down over the stage (`quick_scene`). The note explains the song keys | SELECT alone |
+| Quick Settings in a game | MENU, then MENU, then B | the game waits under the menu and the sheet. On Hold SELECT with no MENU key, hold SELECT and then tap it | B back to the menu and B back to play, or MENU to close both. No timer |
 | Volume | the VOL rocker | a stand-in bar slides onto the stage and steps up | VOL+ or VOL-, which change the real volume and show the real bar |
 | Brightness | MENU+VOL: the MENU pill, a plus and the rocker (F1 and F2 on the Brick) | the stand-in bar's sun steps up | the chord, which changes the real brightness |
 | Power | POWER | the shelf fades to the ground and the power-off's own frames play small, "Saved. See you soon." | POWER, which in this step only does not turn the handheld off; the line under it says so, and after the press it says to hold POWER for 10 s only if the screen stops answering |
@@ -3185,7 +3186,7 @@ of the player's own goes on from wherever the loop was.
   40 bits of confetti falling and turning, in **accent** and **accent-ink**
   only: lime is success (3.3). Its A is heard from 600 ms, so the A that ends
   the last reward does not skip it.
-- **Progress**: a segment for each lesson and each choice (19, or 18 without menu music, and one more with each of Record a Game and the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
+- **Progress**: a segment for each lesson and each choice (20, or 19 without menu music, and one more with each of Record a Game and the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
   **accent-ink**, current **text**, to come **track**. In the volume and
   brightness steps the real bar covers it while it shows.
 - **Stage**: 560 x 340 at (232, 84), **ground** mixed a third toward
@@ -12218,9 +12219,10 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   SELECT comes makes SELECT the game's at once (the soft reset), the d-pad
   aside, which a hand holds to play. The capture screen of the hotkeys reads
   SELECT as their holder, however long.
-- **MENU is drawn as the handheld's own key** wherever the launcher names
-  MENU, as that key opens it whatever the choice; on a handheld with none, or a
-  unit without it, as the MENU Button: hints, the tutorial's lessons and its drawing (the key
+- **MENU shows the selected stick** when the player chooses L3 or R3.
+  The physical key still works and keeps its own picture in the list.
+  Hold SELECT shows the physical MENU key where one works and SELECT otherwise.
+  The same rule applies to hints, the tutorial's lessons and its drawing (the key
   lit), the chords' rows ("R3+L1"), the words ("Press R3 for settings",
   "Hold SELECT for settings, anywhere."). The row's value is always the
   button chosen.
@@ -17613,11 +17615,17 @@ POWER on one would not save it first, and B would go back to the game and not
 to the sheet. A tile's page opens there once it says that it does
 (`page_over_game`, src/quick.h). *(My picks, 2026-12-24.)*
 
-**Where it opens.** SELECT, on every screen of the launcher: the home, a
+**Where it opens.** A second MENU release on the first menu opens the
+sheet. There is no double-tap timer. A chord consumes its own release.
+The top hint names the selected key beside a down arrow. With a full
+status row the compact hint sits above the clock. B leaves one screen.
+MENU on a child page retains the stack's exit.
+
+SELECT still opens the sheet on the home, a
 shelf, every page and menu, and the in-game menu; and MENU held with SELECT
 in a game, which pauses it for the sheet and goes on as the sheet closes
 (11.61). SELECT alone stays the game's. A page's work goes on under it, and
-B, SELECT or MENU take it up again, back to what was there. MP4 opened from
+B or SELECT returns to what was there. MENU closes the sheet and the menu below it. MP4 opened from
 it is over the same screen: B out of MP4 is that screen, not the sheet. In MP4
 it opens over MP4's own screens, its menu too; its song there is Now Playing,
 never a second MP4, POWER is MP4's, and a recording of the game under them,
@@ -17630,7 +17638,9 @@ above the screen's foot, where the screen under it shows through the scrim
 (the menu's, no blur); its foot's corners in **radius.panel** with the 3-unit
 **edge**, and a handle (**quick-handle-w** x **quick-handle-h**) in the
 middle of the foot. It comes down in **curtain** (200 ms, out) and goes up in
-**exit**; both can be cut short by the next press. No foot of keys.
+**exit**. Over a menu, B Back and MENU Close both share the line with
+the page dots. The sheet reveals the original backdrop on a joint exit.
+Direct openings keep the plain foot.
 
 **The top line** (**quick-top-h**). The clock as the top bar has it, then the
 date in full ("Thursday, December 24"; `quick.date`, the days and months in

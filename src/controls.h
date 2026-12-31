@@ -15,8 +15,8 @@
  * so. Eric's, 2026-09-18.
  *
  * The controls that need it most are the ones no screen announces. SELECT
- * opens MP4 from anywhere, the volume keys and F1/F2 work everywhere, and Y
- * sets the play mode on one MP4 screen of four. Each of those is learned, or
+ * opens Quick Settings outside play, the volume keys and F1/F2 work
+ * everywhere, and Y sets the play mode on one MP4 screen of four. Each of those is learned, or
  * read in a README that is not on the Brick. This page is where a player who
  * has only the handheld can look them up.
  *

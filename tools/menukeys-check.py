@@ -278,7 +278,10 @@ def tour(tmp, env):
             time.sleep(1.3)
             check(step() == 'select', f'{key.upper()} in Quick Settings is no right answer: it still waits for SELECT')
         ask(sock, 'tap select 40')
-        check(to('vol') == 'vol', f'SELECT lands it ({step()})')
+        check(to('quick') == 'quick', f'SELECT leads to the game exercise ({step()})')
+        for key in ('menu', 'menu', 'b', 'b'):
+            tap(key)
+        check(to('vol') == 'vol', f'MENU twice and B twice lead to Volume ({step()})')
     finally:
         try:
             ask(sock, 'quit')
@@ -857,7 +860,9 @@ def main():
               f'let go: MENU opens, the pill gone ({opened}, {osd})')
         check('menu: SELECT held as MENU, its pill up' in logfile.read_text(), 'the launcher says the pill came up')
         ask(sock, 'tap menu 40')
-        on(sock, ('systems', 'games'))
+        check(on(sock, ('Quick Settings',)) == 'Quick Settings', 'the physical key opens the sheet after Hold SELECT')
+        ask(sock, 'tap menu 40')
+        check(on(sock, ('systems', 'games')) in ('systems', 'games'), 'the physical key closes both')
         n0 = logfile.read_text().count('lock: unlocked')
         chord(sock, 'l2')
         until(lambda: logfile.read_text().count('lock: locked'), lambda x: x >= 4, CEILING)

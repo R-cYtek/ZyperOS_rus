@@ -24,8 +24,8 @@ void ctl_set_chords(const dev_chords *c)
  * once so the two cannot come to disagree. A button is named as it is
  * printed, in every language; what it does is in the language that is on. */
 static menu_row row_menu(void)   { return (menu_row){ "MENU", T(S_CONTROLS_INGAME_MENU), false }; }
-/* SELECT in the in-game menu; MENU+SELECT in the game opens it at once, but not where SELECT held is MENU */
-static menu_row row_quick(void)  { return (menu_row){ "MENU, SELECT", T(S_QUICK_NAME), false }; }
+/* Two separate presses. SELECT alone stays the game's. */
+static menu_row row_quick(void)  { return (menu_row){ "MENU, MENU", T(S_QUICK_NAME), false }; }
 /* POWER's rows say a hold when MENU > Power Button is Hold (src/powerhold.h) */
 static menu_row row_save_off(void)
 {

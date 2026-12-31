@@ -5761,6 +5761,8 @@ void menu_draw(app *a, const char *heading, const menu_row *rows, int n,
 void menu_draw_styled(app *a, const menu_style *st, const char *heading,
                       const menu_row *rows, int n, int sel)
 {
+	const float alpha = g_pframe.panel.alpha;
+
 	g_menu_tabs = st->tabs;
 	g_row_mark = st->row_mark;
 	g_menu_header = st->header;
@@ -5774,6 +5776,7 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	if (st->row_icon) g_row_icon = st->row_icon;
 	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
 	             st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0);
+	if (st->quick_menu) quick_menu_hint(a, alpha);
 	if (st->row_icon) g_row_icon = NULL;
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
@@ -8038,6 +8041,7 @@ menu_style zyperos_menu_style(app *a, int screen)
 		 * shelf's color - which tick_tint is still moving while it is open. */
 		.follow_tint = screen != SCREEN_SYSTEMS,
 		.zyper       = screen == SCREEN_SYSTEMS,
+		.quick_menu  = true,
 		/* The ZyperOS menu's tabs; a system's menu is one list */
 		.tabs        = screen != SCREEN_GAMES ? &g_tabs : NULL,
 		/* and the themes' chips on Display's Theme row */
@@ -8072,11 +8076,7 @@ void zyperos_menu_draw(app *a, int sel)
 		g_menu_zyper = &zy;
 		g_menu_zyper_at = zms;
 	}
-	g_menu_tabs = st.tabs;
-	g_row_mark = st.row_mark;
-	menu_draw(a, heading, rows, n, sel, st.fixed_w, st.follow_tint ? a->tint : st.accent);
-	g_row_mark = NULL;
-	g_menu_tabs = NULL;
+	menu_draw_styled(a, &st, heading, rows, n, sel);
 	g_menu_zyper = NULL;
 }
 
@@ -8178,7 +8178,7 @@ const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 	[TOUR_LANG] = "lang", [TOUR_WELCOME] = "welcome", [TOUR_MOVE] = "move", [TOUR_A] = "a",
 	[TOUR_B] = "b", [TOUR_X] = "x", [TOUR_FAV] = "fav", [TOUR_MENU] = "menu",
 	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_RECORD] = "record", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
-	[TOUR_SELECT] = "select", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
+	[TOUR_SELECT] = "select", [TOUR_QUICK] = "quick", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
 	[TOUR_POWER] = "power", [TOUR_STICKS] = "sticks", [TOUR_THEME] = "theme", [TOUR_HOME] = "home",
 	[TOUR_SAVER] = "saver", [TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
 

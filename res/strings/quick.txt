@@ -408,3 +408,31 @@ it = Impostazioni rapide
 vi = Cài đặt nhanh
 ko = 빠른 설정
 ru = Быстрые настройки
+
+[quick.again]
+note = After the MENU key glyph at the top of its menu. A second press, with no time limit. Short.
+en = again for Quick Settings
+zh-Hans = 再按打开快捷设置
+es = de nuevo para ajustes rápidos
+pt-BR = de novo para ajustes rápidos
+fr = encore pour les réglages rapides
+de = erneut für Schnelleinstellungen
+ja = もう一度でクイック設定
+it = di nuovo per le impostazioni rapide
+vi = lần nữa để cài đặt nhanh
+ko = 다시 눌러 빠른 설정
+ru = ещё раз для быстрых настроек
+
+[quick.close_both]
+note = MENU on Quick Settings, beside the key. Closes both the sheet and its underlying menu. Short.
+en = Close both
+zh-Hans = 全部关闭
+es = Cerrar ambos
+pt-BR = Fechar ambos
+fr = Tout fermer
+de = Beide schließen
+ja = 両方閉じる
+it = Chiudi entrambi
+vi = Đóng cả hai
+ko = 둘 다 닫기
+ru = Закрыть оба

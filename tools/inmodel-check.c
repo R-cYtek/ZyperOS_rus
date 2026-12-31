@@ -770,7 +770,7 @@ static outcome expect(const device_profile *p, tour_step s, in_button b)
 	/* ...and its L1/R1, which its note names, jump the shelf as on the
 	 * home, no wrong press and no move */
 	if (s == TOUR_MOVE && (b == IN_L1 || b == IN_R1)) return X_JUMP;
-	if (s == TOUR_QUIT && b == IN_MENU) return X_ACCEPT;
+	if ((s == TOUR_QUIT || s == TOUR_QUICK) && b == IN_MENU) return X_ACCEPT;
 	if ((s == TOUR_A && b == IN_ACCEPT) || (s == TOUR_B && b == IN_BACK) || (s == TOUR_X && b == IN_X) ||
 	    (s == TOUR_FAV && b == IN_Y) || (s == TOUR_MENU && b == IN_MENU) ||
 	    (s == TOUR_SELECT && b == IN_SELECT))
@@ -803,7 +803,7 @@ static outcome seen(const rig *r, int moves0)
 	if (r->t.over && r->t.skipped) return X_SKIP;
 	if (r->t.done) return X_DONE;
 	if (r->t.wrong) return X_WRONG;
-	if (r->t.step == TOUR_QUIT && r->t.moves == 1 && moves0 == 0) return X_ACCEPT;
+	if (r->t.game == TG_MENU && moves0 == 0) return X_ACCEPT;
 	if (r->t.step == TOUR_MOVE && r->t.moves > moves0) return X_MOVE;
 	if (r->t.step == TOUR_MOVE && r->t.pos != 0) return X_JUMP;
 	return X_QUIET;
