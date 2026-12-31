@@ -949,6 +949,18 @@ pm_fix() {
 		       "$PORTMASTER/pylibs/harbourmaster/info.py" && return 0
 	python3 -I "$ZYPEROS_DIR/portmaster/pm-fix.py" "$PORTMASTER" >> "$LOG" 2>&1
 }
+# A reinstall of PortMaster moves the one that was there aside, then the new
+# one into its place (pm-install.py). A handheld that stopped between the two
+# has none, and every port then asks for PortMaster, which cannot be installed
+# with no way out to the internet: the one set aside goes back at the start,
+# before anything looks for it. The installer runs only while the launcher or
+# a game does, so none is at work here.
+pm_put_back() {
+	local old=$ROMS_PATH/Ports/.zyperos-portmaster/old
+	[ ! -e "$PORTMASTER" ] && [ -d "$old" ] || return 0
+	mv "$old" "$PORTMASTER" 2>> "$LOG" &&
+		echo "portmaster: the one a cut-off reinstall had moved aside is back" >> "$LOG"
+}
 # A port's zip the player put beside the ports goes to PortMaster's own
 # autoinstall/, which it installs from as it starts (pm-zips.py says which
 # zips). $1 is the folder of its ports on the second card, or "". No Python
@@ -1123,11 +1135,14 @@ run_port() {
 	# PortMaster's install and its updates write a control.txt for whichever
 	# system they take this for; ours goes back before every port, with the
 	# gl4es settings PortMaster reads for CFW_NAME=ZyperOS (libgl_ZyperOS.txt)
-	# and the per-system lines port scripts source (mod_ZyperOS.txt)
+	# and the per-system lines port scripts source (mod_ZyperOS.txt). Only
+	# one that differs is written: a port that stops the handheld as it
+	# starts then finds nothing of PortMaster's folder half written
 	if [ "$HAS_PORTMASTER" = 1 ] && [ -d "$PORTMASTER" ]; then
-		cp -f "$ZYPEROS_DIR/portmaster/control.txt" "$PORTMASTER/control.txt"
-		cp -f "$ZYPEROS_DIR/portmaster/libgl_ZyperOS.txt" "$PORTMASTER/libgl_ZyperOS.txt"
-		cp -f "$ZYPEROS_DIR/portmaster/mod_ZyperOS.txt" "$PORTMASTER/mod_ZyperOS.txt"
+		for i in control.txt libgl_ZyperOS.txt mod_ZyperOS.txt; do
+			cmp -s "$ZYPEROS_DIR/portmaster/$i" "$PORTMASTER/$i" 2> /dev/null ||
+				cp -f "$ZYPEROS_DIR/portmaster/$i" "$PORTMASTER/$i"
+		done
 	fi
 	# PortMaster itself: the script the shelf runs is a copy of the one in
 	# its folder (pm-install.py puts it there), and PortMaster's own update
@@ -1481,6 +1496,11 @@ run_port() {
 	# PortMaster's run, for the launcher that starts next: when it began and
 	# ended, and how it ended
 	[ -n "$pm_start" ] && echo "$pm_start $(date +%s) $rc" > /tmp/zyperos_pm_ran
+	# And what PortMaster wrote, an update of itself or a port: it leaves its
+	# files to the kernel, which writes them up to half a minute later, and a
+	# handheld that stops before that (a port just installed that hangs it)
+	# has files with nothing in them. Written now, beside the way back
+	if [ -n "$pm_start" ]; then sync & fi
 	PORT_PID=
 	PORT_STATES=
 	# Waited for: while the bar is up it holds a copy of the port's display,
@@ -2310,6 +2330,7 @@ early_wait() {
 	exec 9<&-
 }
 
+[ "$HAS_PORTMASTER" = 1 ] && pm_put_back
 early_home
 # On USB Bluetooth images the controller and its playback PCM come and go.
 # ALSA must open this file once before any resident opens the speaker.

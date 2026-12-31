@@ -29,7 +29,13 @@ download added:
    thrown away, never unpacked.
 4. Unpacks it there, beside the Ports, and only then moves PortMaster/ into
    place: a cut-off install never leaves half a PortMaster where the shelf
-   would run it. A PortMaster/ already there (a copied folder of runtimes, or
+   would run it. The card is exFAT, which keeps no journal, and Linux writes
+   what a program wrote up to half a minute later, the folders' tables and the
+   files' bytes in no order of its own: so every step the next one builds on
+   is on the card before that one begins (settle). A handheld that stops at
+   any moment then has the PortMaster it had or the new one, whole, and one
+   that was said to be done stays.
+   A PortMaster/ already there (a copied folder of runtimes, or
    the one a reinstall replaces) keeps what is the player's rather than
    PortMaster's: its runtimes, libs/*.squashfs, as PortMaster's own installer
    keeps them, the themes it downloaded, and the zips waiting in its
@@ -38,7 +44,9 @@ download added:
    themselves, their scripts and folders beside PortMaster/ with their saves
    in them, are never touched.
 5. Puts PortMaster.sh at the top of Roms/Ports, where the Ports shelf lists
-   it, as the generic installer does (it copies; PortMaster/ keeps its own).
+   it, as the generic installer does (it copies; PortMaster/ keeps its own):
+   before the folder moves in, so that the folder's name is the last thing
+   an install needs.
 
 PortMaster's control.txt and its per-system files for ZyperOS are not
 written here: launch.sh copies them in before every port, PortMaster's own
@@ -94,6 +102,7 @@ why), 3 another copy is running.
 """
 import argparse
 import contextlib
+import ctypes
 import fcntl
 import gzip
 import hashlib
@@ -399,6 +408,24 @@ def unpack(zpath, into, version, runtimes=None):
     log("unpacked %d files, %d bytes%s" % (files, total, ", runtimes in libs/" if rz else ""))
 
 
+def settle(folder):
+    """What was written so far, on the card `folder` is on: the files' bytes
+    and the folders that name them (settle in pm-drop.py). Only Linux can ask
+    for one card. A Mac, where the checks run this, has none, and its sync()
+    waits for every disk it has: 4 to 38 s each beside a few builds."""
+    try:
+        syncfs = ctypes.CDLL(None, use_errno=True).syncfs
+    except AttributeError:
+        return                                         # not Linux
+    fd = os.open(folder, os.O_RDONLY)
+    try:
+        if syncfs(fd):
+            e = ctypes.get_errno()
+            raise OSError(e, os.strerror(e), folder)
+    finally:
+        os.close(fd)
+
+
 def remove_tree(path):
     if os.path.isdir(path) and not os.path.islink(path):
         shutil.rmtree(path, ignore_errors=True)
@@ -445,51 +472,77 @@ def put_in_place(ports, stage):
     """The unpacked PortMaster/ where the shelf finds it, keeping what is the
     player's of a PortMaster/ that was there, and PortMaster.sh beside it.
 
-    The old folder is moved aside whole first, and back again if the new one
-    cannot take its place: a reinstall that fails leaves the PortMaster that
-    was there. What it keeps goes across once the new one is in, and a
-    folder something of the player's could not leave is kept beside the
-    Ports, never deleted."""
+    The new one is whole on the card before anything moves. The old folder is
+    then moved aside whole, and back again if the new one cannot take its
+    place: a reinstall that fails leaves the PortMaster that was there. What
+    it keeps goes across once the new one is in, and a folder something of
+    the player's could not leave is kept beside the Ports, never deleted.
+
+    Each move is on the card before the next. A handheld that stops between
+    the two has no PortMaster/ and the old one in the staging folder: the
+    next start puts it back (pm_put_back in launch.sh), and so does the next
+    run of this program."""
     new = os.path.join(stage, "unpack", "PortMaster")
     live = os.path.join(ports, "PortMaster")
     old = os.path.join(stage, "old")
     had = os.path.isdir(live)
     try:
+        settle(ports)
+        launcher(ports, new)
         if had:
             remove_tree(old)
             os.replace(live, old)
         try:
+            settle(ports)
             os.replace(new, live)
         except OSError:
             if had:
                 os.replace(old, live)
+                launcher(ports, live)
             raise
+        settle(ports)
     except OSError as e:
         raise Failed("unpack", "putting PortMaster in place: %s" % e)
-    if had and not keep_old(old, live):
+    if had:
+        clear_old(ports, old, live)
+
+
+def clear_old(ports, old, live):
+    """The PortMaster/ that was there, deleted once what it keeps is in the
+    new one and on the card."""
+    kept = keep_old(old, live)
+    try:
+        settle(ports)
+    except OSError as e:
+        log("the card did not take what is kept: %s" % e)
+        kept = False
+    if not kept:
         spare = os.path.join(ports, "%s-old-%d" % (STAGE, int(time.time())))
         with contextlib.suppress(OSError):
             os.replace(old, spare)
             log("the old PortMaster folder is kept as " + spare)
-    try:
-        launcher(ports)
-    except OSError as e:
-        raise Failed("unpack", "PortMaster.sh: %s" % e)
     remove_tree(old)
 
 
-def launcher(ports):
-    """PortMaster.sh at the top of Roms/Ports, written whole then renamed."""
-    src = os.path.join(ports, "PortMaster", "PortMaster.sh")
+def launcher(ports, folder):
+    """`folder`'s PortMaster.sh at the top of Roms/Ports, written whole, on
+    the card, then renamed."""
     dst = os.path.join(ports, "PortMaster.sh")
-    shutil.copyfile(src, dst + ".tmp")
+    shutil.copyfile(os.path.join(folder, "PortMaster.sh"), dst + ".tmp")
+    settle(ports)
     os.replace(dst + ".tmp", dst)
     with contextlib.suppress(OSError):
         os.chmod(dst, 0o755)
 
 
 def installed(ports):
-    return os.path.isfile(os.path.join(ports, "PortMaster", "pugwash"))
+    """PortMaster's program there with something in it: a card the handheld
+    stopped on can hold the name of a file whose bytes never came
+    (pm_on_card, src/shelfbuild.c, asks the same)"""
+    try:
+        return os.path.getsize(os.path.join(ports, "PortMaster", "pugwash")) > 0
+    except OSError:
+        return False
 
 
 def version_of(ports):
@@ -744,12 +797,16 @@ def run(args):
         raise Failed("unpack", "no Ports folder at " + ports)
     stage = os.path.join(ports, STAGE)
     # A run cut off between moving the PortMaster that was there aside and
-    # putting the new one in its place: the old one back, runtimes and all
+    # putting the new one in its place: the old one back, runtimes and all.
+    # One cut off after that: what the old one keeps, into the new one
     old, live = os.path.join(stage, "old"), os.path.join(ports, "PortMaster")
-    if os.path.isdir(old) and not os.path.lexists(live):
-        with contextlib.suppress(OSError):
-            os.replace(old, live)
-            log("put back the PortMaster a cut-off run had moved aside")
+    if os.path.isdir(old):
+        if not os.path.lexists(live):
+            with contextlib.suppress(OSError):
+                os.replace(old, live)
+                log("put back the PortMaster a cut-off run had moved aside")
+        else:
+            clear_old(ports, old, live)
     # Whatever a cut-off run left: its download, its half-unpacked folder
     remove_tree(stage)
     if args.reinstall:
@@ -759,7 +816,8 @@ def run(args):
         # script, or a second press): only the script is put back
         if not os.path.isfile(os.path.join(ports, "PortMaster.sh")):
             try:
-                launcher(ports)
+                launcher(ports, live)
+                settle(ports)
             except OSError as e:
                 raise Failed("unpack", "PortMaster.sh: %s" % e)
             log("PortMaster was on the card; PortMaster.sh put back")
