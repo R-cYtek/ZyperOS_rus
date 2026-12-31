@@ -32,9 +32,9 @@ OUT = ROOT / "design" / "illustrations" / "tour"
 WORK = ROOT / "build-native" / "tour-previews"
 STAND_INS = ("Game Boy", "NES", "SNES", "Game Boy Color", "Neo Geo Pocket Color")
 # Grid's preview shows a library of a grid's worth, so it reads as a grid:
-# twelve systems, two rows (DESIGN.md 11.1)
+# eleven systems and MP4, which is on every home, in two rows (DESIGN.md 11.1)
 STAND_INS_GRID = STAND_INS + ("Genesis", "PlayStation", "Game Boy Advance", "Nintendo 64",
-                              "Master System", "Game Gear", "Atari 2600")
+                              "Master System", "Game Gear")
 FOCUS = "SNES"
 STATUS = "10:08 24h wifi=3 batt=82"
 SIZE = (380, 285)
