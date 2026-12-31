@@ -52,6 +52,15 @@ for f in "$B"/*/bootloader/*.bin; do
 			bad "$b's boot loader does not start on $(kind "$m"):"; sed 's/^/     /' "$T/out"
 		fi
 	done
+	# And not where one lane reads and writes wrong at every delay: the two
+	# errors once cancelled, and such a memory looked good
+	if "$T/run" --dead-lane 0 "$f" > "$T/out" 2>&1; then
+		bad "$b's boot loader starts on a DRAM with a lane where no delay works"
+	elif [ "$(grep -c '^  FAIL the .* start' "$T/out")" = 2 ]; then
+		ok "$b's does not start on a DRAM with a lane where no delay works"
+	else
+		bad "$b's boot loader did not run on a DRAM with a dead lane:"; sed 's/^/     /' "$T/out"
+	fi
 done
 [ "$ran" -ge 3 ] || bad "only $ran boot loaders ran: the Brick's, the Smart Pro's and the RG35XX SP's are to"
 
