@@ -28,6 +28,7 @@
 #include "home.h"
 #include "immich_screen.h"
 #include "immichd.h"
+#include "immichpics.h"
 #include "meshd.h"
 #include "i18n.h"
 #include "keyhints_draw.h"
@@ -1381,7 +1382,12 @@ static void album_draw(album_state *st)
 		bool del = st->open >= 0 && st->al[st->open].kind == ALB_A_DELETED;
 
 		if (st->rd) draw_reading(st);
-		else if (st->tab == ALBUM_TAB_IMMICH) ui_text(r, f, album_imm_nothing(st), W / 2, ui_cap_y(f, DS_ALBUM_TOP + st->lay.view_h / 2), 0, UI_TEXT_DIM);
+		else if (st->tab == ALBUM_TAB_IMMICH) {
+			const int cy = DS_ALBUM_TOP + st->lay.view_h / 2;
+			const bool offline = !album_imm_waits(st) && imp_offline();
+			if (offline) ui_text(r, f, album_imm_reason(), W / 2, ui_cap_y(f, cy - DS_GRID * 4), 0, UI_TEXT);
+			ui_text(r, f, album_imm_nothing(st), W / 2, ui_cap_y(f, cy + (offline ? DS_GRID * 4 : 0)), 0, UI_TEXT_DIM);
+		}
 		else ui_text(r, f, T(del ? S_ALBUM_DELETED_EMPTY : S_ALBUM_EMPTY), W / 2, ui_cap_y(f, DS_ALBUM_TOP + st->lay.view_h / 2), 0, UI_TEXT_DIM);
 		hints[nf++] = (key_hint){ "B", T(st->open >= 0 ? S_GAMES_BACK : S_GAMES_SYSTEMS) };
 		keyhints_draw(r, hints, nf, DS_ALBUM_SIDE, W - DS_ALBUM_SIDE, foot, KEYHINTS_SPREAD, true, 255);
@@ -1418,9 +1424,9 @@ static void album_draw(album_state *st)
 		}
 	}
 	/* With no way to the server: only what was seen before shows */
-	if (album_imm_pill(st)) {
+	const char *s = album_imm_pill(st);
+	if (s) {
 		TTF_Font *f = ui_face_at(26, false);
-		const char *s = album_imm_pill(st);
 		int w = ui_text_width(f, s) + 32;
 
 		ui_round_rect(r, &(SDL_Rect){ W - DS_ALBUM_SIDE + 8 - w, DS_ALBUM_TOP + 4, w, 42 }, 21, ui_col(theme()->ground, 230));

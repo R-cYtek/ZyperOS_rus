@@ -498,6 +498,14 @@ const char *album_imm_nothing(const album_state *st)
 	return T(st->open >= 0 ? S_ALBUM_EMPTY : S_IMMICH_PICK_NONE);
 }
 
+const char *album_imm_reason(void)
+{
+	if (immichd_network()) return T(S_IMMICH_NO_REPLY);
+	if (immichd_other_net()) return T(S_IMMICH_ST_NET);
+	if (immichd_away()) return T(immichd_by_mesh() ? S_IMMICH_MESH_ONLY : S_IMMICH_HOME_ONLY);
+	return T(S_MENU_NEEDS_WIFI);
+}
+
 const char *album_imm_pill(const album_state *st)
 {
 	if (st->tab != ALBUM_TAB_IMMICH) return NULL;
