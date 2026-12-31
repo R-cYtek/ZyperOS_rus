@@ -68,6 +68,25 @@ bool gg_row_kept(int row, int top, int win, int nrows);
  * the row under the window asked last of its distance. How many. Pure. */
 int gg_rows_ahead(int top, int win, int nrows, int *rows, int max);
 
+/* The rows by how soon a press can bring them in: the window's own, from
+ * the edge it goes toward, then the others round the ends, each once. At
+ * rest (`dir` 0) one from each side in turn; on the way down (1) or up (-1)
+ * two ahead for each one behind, so a turn back finds covers too. In
+ * gg_walk_next, -1 once every row has been said. Pure. */
+typedef struct { int top, win, nrows, dir, said, ahead, behind; } gg_walk;
+gg_walk gg_walk_from(int top, int win, int nrows, int dir);
+int gg_walk_next(gg_walk *w);
+
+/* The longer side a picture of `w` x `h` is made at for a cell of `cw` x
+ * `ch`: as cover() draws it, filling the cell when it is near its shape and
+ * whole in it when not; never more than it has. Pure. */
+int gg_cell_side(int w, int h, int cw, int ch);
+/* `src` (ARGB8888) made `side` on its longer side, each new pixel the mean
+ * of what it covers, parts of a pixel too, by how opaque each is, so a
+ * cut-out keeps its edge. `src` itself when it is no larger; else a new
+ * surface and `src` freed, or NULL without the memory. */
+SDL_Surface *gg_cell_shrink(SDL_Surface *src, int side);
+
 /* The key gg_note and gg_art_of take: a file name's hash */
 unsigned gg_key(const char *file);
 

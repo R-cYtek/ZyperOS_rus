@@ -145,6 +145,12 @@ void desk_note_focus(const char *screen, int cursor, const char *name);
  * (tools/allgames-check.py) */
 void desk_media_read(void);
 
+/* A frame of a shelf's Grid: its cells in sight, and how many of them had no
+ * cover yet (src/gamegrid.h), and what the covers kept for it hold now and at
+ * most, in bytes (src/gridcovers.h), for `stats`' "grid"
+ * (tools/gridcovers-check.py) */
+void desk_note_grid(int cells, int empty, size_t bytes, size_t most);
+
 /* A keyboard's text in desk mode (platform.h's plat_text): the computer's
  * keyboard is the handheld's buttons here, so text comes from tools/desk's
  * `type TEXT` alone, taken while the on-screen keyboard is open and refused

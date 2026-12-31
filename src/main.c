@@ -21,6 +21,7 @@
 #include "atomic.h"
 #include "autozone.h"
 #include "gamerate.h"
+#include "gridcovers.h"
 #include "coreopts.h"   /* coreopts_migrate: 1.0.6's defaults at run time */
 #include "mp4keys.h"    /* mp4keys_migrate: MP4's settings under its name, once, from 1.1.0 */
 #include "about.h"
@@ -1986,13 +1987,13 @@ void sort_all(app *a)
  * Scanned bottom-up and stopping at the first row with anything in it, so the
  * cost is the padding rather than the image. Alpha over 8 rather than over 0:
  * a PNG's fully transparent region is not always exactly zero. */
-static float content_bottom(SDL_Surface *s)
+float content_bottom(const SDL_Surface *s)
 {
 	int y, x;
 
 	if (!s || s->h <= 0 || s->format->BytesPerPixel != 4) return 1.0f;
 	for (y = s->h - 1; y >= 0; y--) {
-		const Uint32 *row = (const Uint32 *)((Uint8 *)s->pixels + y * s->pitch);
+		const Uint32 *row = (const Uint32 *)((const Uint8 *)s->pixels + y * s->pitch);
 
 		for (x = 0; x < s->w; x++)
 			if ((row[x] >> 24) > 8)
@@ -3119,7 +3120,7 @@ static bool es_cover_late(const char *key, char *path, size_t n)
  * generated card made for the theme that was, which stays on the shelf until
  * its replacement comes (theme_changed). Box art is no theme's and never is
  * stale. */
-static bool game_card_wanted(const sysview *v, int i)
+bool game_card_wanted(const sysview *v, int i)
 {
 	return !v->tex[i] || tex_stale(v->tex[i]);
 }
@@ -3199,6 +3200,20 @@ bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const 
 	return false;
 }
 
+void game_cover_order(app *a, int o, const game_entry *g, char *art, size_t an, char *es, size_t en,
+                      ui_card_order *card)
+{
+	const system_cfg *sc = &a->sys.systems[o];
+	/* On the game's own card (src/card2_shelf.h) */
+	const char *roms = game_roms_root(sc, g), *folder = game_folder(sc, g);
+
+	box_art_path(roms, folder, g->name, art, an);
+	/* and EmulationStation's, for a game with none of its own */
+	es_cover_key(roms, folder, g, es, en);
+	ui_card_order_set(card, g->title, sc->accent, false);
+	game_card_order(a, o, g, card);
+}
+
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 {
 	app *a = ctx;
@@ -3272,26 +3287,15 @@ SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 			}
 		}
 	} else if (!is_mp4(&a->sys.systems[s]) && game_card_wanted(v, i)) {
-		char art[LIB_PATH * 3];
+		char art[LIB_PATH * 3], es[LIB_PATH * 3];
 		ui_card_order card;
 
-		char es[LIB_PATH * 3];
-
-		/* On the game's own card (src/card2_shelf.h) */
-		box_art_path(game_roms_root(&a->sys.systems[o], sv_game(v, i)),
-		             game_folder(&a->sys.systems[o], sv_game(v, i)), sv_game(v, i)->name,
-		             art, sizeof art);
-		/* and EmulationStation's, for a game with none of its own */
-		es_cover_key(game_roms_root(&a->sys.systems[o], sv_game(v, i)),
-		             game_folder(&a->sys.systems[o], sv_game(v, i)), sv_game(v, i), es, sizeof es);
 		/* Hand it to the worker and draw what the slot holds this frame:
 		 * nothing, or the card of the theme that was until its replacement
 		 * lands (theme_changed). Asking is cheap and ignores a card already
 		 * in hand, so callers ask every frame. With the card to draw if
 		 * there is no box art, so that is the worker's to draw as well. */
-		ui_card_order_set(&card, sv_game(v, i)->title,
-		                  a->sys.systems[o].accent, false);
-		game_card_order(a, o, sv_game(v, i), &card);
+		game_cover_order(a, o, sv_game(v, i), art, sizeof art, es, sizeof es, &card);
 		bool asked = texload_want_or_draw(s, i, art, es, &card);
 
 		if (!asked && !g_loads_held) {
@@ -3334,6 +3338,8 @@ void shelf_put(void *ctx, texload_got *g)
 
 	/* Album's own (src/album_screen.h), under a menu over its page */
 	if (album_put(g)) return;
+	/* The Grid's, made for its cells (src/gridcovers.h) */
+	if (gridcovers_put(a, g)) return;
 	/* A row's cover on the Search page (src/search_page.h) */
 	if (s == SEARCH_LOADER_SYS) {
 		search_page_put(i, surf);
@@ -3498,6 +3504,13 @@ static void prime_around(app *a, int s, int center, int half)
 	int k, j, save = a->sys_cursor;
 
 	if (n <= 0) return;
+	/* The Grid's own, made for its cells (src/gridcovers.h) */
+	if (v->grid && gridcovers_on(a, s)) {
+		a->sys_cursor = s;
+		gridcovers_ahead(a);
+		a->sys_cursor = save;
+		return;
+	}
 	if (half > PRIME_HALF_MAX) half = PRIME_HALF_MAX;
 	for (k = 0; k <= half; k++) {
 		int side;
@@ -3629,6 +3642,7 @@ void free_shelf_textures(app *a)
 {
 	/* Anything in flight was asked for against the shelf as it was. */
 	texload_bump();
+	gridcovers_free();
 	if (g_panel_tex) { SDL_DestroyTexture(g_panel_tex); g_panel_tex = NULL; }
 	zyper_textures_free();
 	ds_pixels_free();

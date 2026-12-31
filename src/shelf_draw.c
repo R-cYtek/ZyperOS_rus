@@ -43,6 +43,7 @@
 #include "albumgrid.h"
 #include "texload.h"
 #include "look.h"
+#include "gridcovers.h"
 #include "mp4video.h"
 #include "mp4c.h"
 #include "notice.h"
@@ -1038,8 +1039,16 @@ static void game_page_facts(app *a, bool settled)
  * again, or a file looked for */
 #ifdef ZYPEROS_DESK
 #define MEDIA_READ() desk_media_read()
+static void grid_noted(const gg_motion *m)
+{
+	size_t most, bytes = gridcovers_bytes(&most);
+
+	desk_note_grid(m->cells, m->holes, bytes, most);
+}
+#define GRID_NOTED(m) grid_noted(m)
 #else
 #define MEDIA_READ() ((void)0)
+#define GRID_NOTED(m) ((void)0)
 #endif
 
 /* ---- the focused game's video snap (src/snapshelf.h) --------------------
@@ -1989,6 +1998,7 @@ static void draw_games(app *a)
 			 * this shelf read as it opens, what its covers measured kept
 			 * once it settles, for its next opening */
 			gg_info gi;
+			const bool made = gridcovers_on(a, a->sys_cursor);
 
 			if (!v->gm.set) { v->grid_kept = grid_shape_load(a, a->sys_cursor); v->grid_saved = false; }
 			gi = (gg_info){
@@ -1997,7 +2007,8 @@ static void draw_games(app *a)
 				.title_of = list_title, .folder_of = list_folder,
 				.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
 				.label_of = v->ref ? allgames_pick_label : NULL,
-				.peek = grid_peek, .art_of = grid_art, .kept = v->grid_kept,
+				.peek = made ? gridcovers_peek : grid_peek, .art_of = made ? gridcovers_art : grid_art,
+				.kept = v->grid_kept,
 				.zoomable = !is_apps(s) && !shots_shelf(a, a->sys_cursor),
 				.zoom = a->grid_zoom - ALB_ZOOM_SHIPS,
 				.played = g_game_page.valid ? g_game_page.played : "",
@@ -2020,7 +2031,8 @@ static void draw_games(app *a)
 				.badge_of = picking ? share_pick_badge : NULL,
 				.every = in_held_every(&a->in),
 			};
-			wait = gg_draw(&v->gm, a->r, &gi, game_get_tex, a, now, title_phase(a));
+			wait = gg_draw(&v->gm, a->r, &gi, made ? gridcovers_tex : game_get_tex, a, now, title_phase(a));
+			GRID_NOTED(&v->gm);
 			g_grid_over = gi.expand && gi.snap && gi.snap_k > 0;
 			if (!g_grid_over) jump_pop(a, ZYPEROS_SCREEN_W / 2, 340);
 			if (v->gm.settled && !v->grid_saved) {
@@ -2034,7 +2046,8 @@ static void draw_games(app *a)
 			/* The full preview covers a stationary grid. Do not walk the
 			 * entire library for each frame of the same clip. */
 			if (!g_grid_over || gi.snap_k < 1) {
-				grid_ask_ahead(a, v);
+				if (made) gridcovers_tend(a, v, !gg_moving(&v->gm, now) && !dir_held(a), false);
+				else grid_ask_ahead(a, v);
 				evict_grid(v, gg_cols(&v->gm), false);
 			}
 			g_title_caps = (SDL_Rect){ 0, 0, 0, 0 };

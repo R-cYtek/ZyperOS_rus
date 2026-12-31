@@ -9370,18 +9370,35 @@ cover where less is left, and from the last a press round to the first and
 a held one stopping there, so a grid that fits on one screen gets its two
 ends (`gg_page`, a list's page, 11.3). The four directions are
 the grid's, so it has no letter jump. A, B, X, Y, START as on the cover row.
-The covers a press can slide into sight are decoded before it comes: the two
-rows in sight and two rows either side of them stay, counted round the ends
-(Left from the first cover, Right from the last and L1/R1 at the ends come
-round), and one more round an end the window is at, which the glide into the
-other end's page shows a sliver of (`gg_row_kept`). The rows ahead are asked
-for once every cover in sight is in, the nearest first, so a row, a page or
-the other end slides in whole, never cover by cover *(2026-11-15: the covers
-flickered while a page down scrolled)*. A row
-a glide still shows stays until it ends. Held, the steps can outrun the
-decoding; then the covers in sight come first. Before a game starts the grid
-lets go of all but the rows in sight, so the game has that memory; the rows
-ahead are asked for again when the grid is back. The row keeps eight.
+
+**No cover is late** *(2026-12-31)*. A games shelf's Grid draws its covers from
+pictures made for its cells (`src/gridcovers.h`): each decoded on the art
+workers and made there at the size it is drawn at, every pixel the mean of
+what it covers, so the frame uploads a cell's pixels and not the file's. The
+cover row keeps the file's own, 512 on the longer side and 730 KB of texture
+each; a cell's is 150 KB at the size the Grid opens at and 40 KB at the
+smallest, so what held a page either side holds the whole shelf, or some 230
+to 800 covers of a long one: 32 MB at the most, the longest unused let go
+first. They are asked for by how soon a press can bring them in
+(`gg_walk`): the rows in sight from the edge the grid goes toward, then the
+rows either side in turn, two ahead for each one behind while it scrolls,
+counted round the ends, so a page, the other end and a turn back find theirs
+as a step does. Each frame's order takes the place of the last one's, so a
+turn never waits behind the rows it left. They are kept by the game, not by
+its place on a shelf: a shelf sorted or opened again, and Favorites beside
+it, find what is in hand; one made for another size, look or picture stays on
+the screen until its new one comes. The home at rest on a system asks for the
+window its Grid opens with and a page either side, so A shows them whole. `check-gridcovers` holds Down, a turn
+back and the pages to no empty cell, each picture four times as slow as the
+Pixel 2 decodes it. *(2026-11-15: the covers flickered while a page down
+scrolled; the rows ahead were asked for once every cover in sight was in, so
+a held Down, up to 30 rows a second, outran them.)*
+With the grid at rest the focused game and three either side have the cover
+row's pictures too, for the launch and the other views. Before a game starts
+the grid lets go of all but the rows in sight, so the game has that memory.
+Folders, apps, Recents' Last Screen and MP4's shelf keep a page either side
+of their window in the row's own pictures (`gg_row_kept`). The row keeps
+eight.
 
 ### 11.98 Private Network
 
@@ -9792,7 +9809,7 @@ the tiles' style is read off a name.
 | Tiles and the list | `src/ds/tiles.c`, `tiles.h` | `ds_tiles_draw`: `DS_TILES_ROW`, `DS_TILES_GRID`, `DS_TILES_LIST`. In `src/main.c`, `tiles_show` takes the style as the panel's kind (`PANEL_TILES`, `PANEL_TILES_GRID`, `PANEL_LIST`) and each tile's mark. |
 | Pixel art as a mark | `src/ds/pixelmark.c`, `pixelmark.h`; the sprites `design/pixel` → `src/pixelart.h` (`design/tools/pixelart.py`) | `ds_pixelmark_draw`: a sprite in whole cells, the largest whole number of the panel's pixels a cell, on whole pixels, one cell of outline round it, the palette's own colors in both themes; `DS_PIXELMARK_SEND`, `DS_PIXELMARK_RECEIVE`. A tile takes one where it takes a stroke mark, over a name on one line (**tile-pixel**, **tile-pixel-mid**, **tile-pixel-name**). |
 | A system's art in a row | `src/ds/sysart.c`, `sysart.h` | `ds_sysart_draw`: the home's still of a system by its key (`home_art_key`), unsmoothed, its square on whole pixels |
-| The grid | `src/gamegrid.c`, `gamegrid.h`; the rule `src/gridrule.c`, `gridrule.h` | 11.47: the shape from the art, the cells, the covers in them, the band; `check-gridrule` |
+| The grid | `src/gamegrid.c`, `gamegrid.h`; the rule `src/gridrule.c`, `gridrule.h`; its covers `src/gridcovers.c`, `gridcovers.h` | 11.47: the shape from the art, the cells, the covers in them, the band; `check-gridrule`, `check-gridcovers` |
 | The focus | `src/ds/focus.c`, `focus.h`; its pixels `src/focusgeo.c`, `focusgeo.h` | 3.5's Highlight on the home and the shelves: `ds_focus_marks_of` (what a choice draws for a cover or a still), `ds_focus_tile` (the focused item grown on whole pixels, or on its way), `ds_focus_ring`, `ds_focus_ring_in`, `ds_focus_bar`, `ds_focus_hairline`, `ds_focus_dim`, `ds_focus_sheen`, `ds_round_ring`, the glide's weights (`ds_focus_weights`); `ui_lift_focus` in `src/ui.c`. `check-focusgeo` holds the pixels to the Pixel 2's filter. |
 | The bottom menu | `src/ds/bottom_menu.c`, `bottom_menu.h` | 11.3: `ds_bottom_menu_layout`, `ds_bottom_menu_draw` (the scrim, the panel risen from the foot, the title, its lines, the rule, the rows and the fill). The cursor and what a row does are the page's. `check-bottom-menu` |
 | Panel | `src/ds/panel.c`, `panel.h` | `ds_panel_open` / `ds_panel_close` (the slab and its lift, at rest or posed through the caller's `ds_pass`), `ds_panel_slab`, `ds_panel_rule`, `ds_panel_legend`: the menus, the tiles, the list, Player 2's panel, the hotspot |

@@ -284,6 +284,10 @@ check-shelfkeys: native
 check-videoview: native
 	@'$(PYIMG)' tools/videoview-check.py
 
+# The Grid's covers in desk mode: none empty once the shelf is in hand
+check-gridcovers: native
+	@'$(PYIMG)' tools/gridcovers-check.py
+
 # MENU's chords in desk mode: a screenshot of the screen, the lock
 check-menukeys: native
 	@'$(PYIMG)' tools/menukeys-check.py

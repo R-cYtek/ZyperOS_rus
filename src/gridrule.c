@@ -4,6 +4,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int group_of(float a)
 {
@@ -131,6 +132,133 @@ int gg_rows_ahead(int top, int win, int nrows, int *rows, int max)
 	if (n > max) n = max;
 	for (int j = 0; j < n; j++) rows[j] = near[n - 1 - j];
 	return n;
+}
+
+gg_walk gg_walk_from(int top, int win, int nrows, int dir)
+{
+	win = window_rows(win);
+	if (win > nrows) win = nrows < 0 ? 0 : nrows;
+	if (top > nrows - win) top = nrows - win;
+	if (top < 0) top = 0;
+	return (gg_walk){ top, win, nrows, dir, 0, 0, 0 };
+}
+
+int gg_walk_next(gg_walk *w)
+{
+	bool ahead;
+
+	if (w->said >= w->nrows) return -1;
+	if (w->said < w->win) {
+		const int k = w->said++;
+
+		return w->dir > 0 ? w->top + w->win - 1 - k : w->top + k;
+	}
+	w->said++;
+	ahead = w->dir ? w->ahead < 2 * (w->behind + 1) : w->ahead <= w->behind;
+	if (ahead) w->ahead++;
+	else w->behind++;
+	/* `ahead` is down the shelf, but on the way up */
+	return ahead == (w->dir >= 0) ? round_row(w->top + w->win - 1 + (w->dir >= 0 ? w->ahead : w->behind), w->nrows)
+	                              : round_row(w->top - (w->dir >= 0 ? w->behind : w->ahead), w->nrows);
+}
+
+int gg_cell_side(int w, int h, int cw, int ch)
+{
+	float rel, f;
+	int side = w > h ? w : h;
+
+	if (w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return side;
+	rel = (float)w / h / ((float)cw / ch);
+	f = rel > 1 / GG_NEAR && rel < GG_NEAR ? fmaxf((float)cw / w, (float)ch / h)
+	                                       : fminf((float)cw / w, (float)ch / h);
+	return f >= 1 ? side : (int)ceilf(side * f);
+}
+
+/* One row of `src` into `nw` means, in 1/256 of a pixel: color by alpha */
+static void shrink_row(const Uint32 *src, int w, int nw, Uint32 *sum)
+{
+	/* where each new pixel ends, in 1/256 of an old one */
+	Uint32 at = 0;
+	int x = 0;
+
+	for (int n = 0; n < nw; n++) {
+		const Uint32 end = (Uint32)((Uint64)(n + 1) * (Uint32)w * 256 / (Uint32)nw);
+		Uint32 a = 0, r = 0, g = 0, b = 0;
+
+		while (at < end) {
+			const Uint32 cell = ((Uint32)x + 1) * 256, to = cell < end ? cell : end, k = to - at;
+			const Uint32 p = src[x], pa = p >> 24;
+
+			a += k * pa;
+			r += k * pa * ((p >> 16) & 255) / 255;
+			g += k * pa * ((p >> 8) & 255) / 255;
+			b += k * pa * (p & 255) / 255;
+			at = to;
+			if (at == cell) x++;
+		}
+		sum[n * 4] = a; sum[n * 4 + 1] = r; sum[n * 4 + 2] = g; sum[n * 4 + 3] = b;
+	}
+}
+
+SDL_Surface *gg_cell_shrink(SDL_Surface *src, int side)
+{
+	SDL_Surface *out;
+	Uint32 *row;
+	Uint64 *acc;
+	int w, h, nw, nh, y = 0;
+	Uint32 at = 0;
+
+	if (!src || src->format->format != SDL_PIXELFORMAT_ARGB8888) return src;
+	w = src->w;
+	h = src->h;
+	if (side < 1 || (w <= side && h <= side)) return src;
+	nw = w >= h ? side : (int)lroundf((float)w * side / h);
+	nh = w >= h ? (int)lroundf((float)h * side / w) : side;
+	if (nw < 1) nw = 1;
+	if (nh < 1) nh = 1;
+	out = SDL_CreateRGBSurfaceWithFormat(0, nw, nh, 32, SDL_PIXELFORMAT_ARGB8888);
+	row = malloc((size_t)nw * 4 * sizeof *row);
+	acc = malloc((size_t)nw * 4 * sizeof *acc);
+	if (!out || !row || !acc) {
+		SDL_FreeSurface(out);
+		SDL_FreeSurface(src);
+		free(row);
+		free(acc);
+		return NULL;
+	}
+	shrink_row(src->pixels, w, nw, row);
+	for (int n = 0; n < nh; n++) {
+		const Uint32 from = at, end = (Uint32)((Uint64)(n + 1) * (Uint32)h * 256 / (Uint32)nh);
+		Uint32 *dst = (Uint32 *)((Uint8 *)out->pixels + (size_t)n * out->pitch);
+
+		memset(acc, 0, (size_t)nw * 4 * sizeof *acc);
+		while (at < end) {
+			const Uint32 cell = ((Uint32)y + 1) * 256, to = cell < end ? cell : end, k = to - at;
+
+			for (int i = 0; i < nw * 4; i++) acc[i] += (Uint64)k * row[i];
+			at = to;
+			if (at == cell && ++y < h)
+				shrink_row((const Uint32 *)((const Uint8 *)src->pixels + (size_t)y * src->pitch), w, nw, row);
+		}
+		for (int x = 0; x < nw; x++) {
+			const Uint32 x0 = (Uint32)((Uint64)x * (Uint32)w * 256 / (Uint32)nw);
+			const Uint32 x1 = (Uint32)((Uint64)(x + 1) * (Uint32)w * 256 / (Uint32)nw);
+			const Uint64 area = (Uint64)(x1 - x0) * (end - from), a = acc[x * 4];
+
+			/* the means rounded; the color of what shows alone */
+			if (!a) { dst[x] = 0; continue; }
+			dst[x] = (Uint32)((a + area / 2) / area) << 24;
+			for (int c = 1; c < 4; c++) {
+				Uint64 v = (acc[x * 4 + c] * 255 + a / 2) / a;
+
+				dst[x] |= (Uint32)(v > 255 ? 255 : v) << (24 - 8 * c);
+			}
+		}
+	}
+	free(row);
+	free(acc);
+	SDL_FreeSurface(src);
+	return out;
 }
 
 unsigned gg_key(const char *file)

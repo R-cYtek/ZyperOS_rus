@@ -6,6 +6,7 @@
 #include "apps_screen.h"
 #include "ctl_channel.h"
 #include "favorites.h"
+#include "gridcovers.h"
 #include "launch_screen.h"
 #include "panel.h"
 #include "mp4_screen.h"
@@ -171,6 +172,9 @@ void update_systems(app *a)
 	if (a->home_prime_at && (Sint32)(plat_now_ms() - a->home_prime_at) >= 0) {
 		a->home_prime_at = 0;
 		load_ahead(a);
+	} else if (!a->home_prime_at && home_stills_in(&a->home)) {
+		/* a Grid's window is more than the workers are asked for at once */
+		gridcovers_ahead(a);
 	}
 
 	/* Send's pick mode (src/share_screen.h): START sends, B leaves it */

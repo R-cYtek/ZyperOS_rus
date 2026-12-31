@@ -12,6 +12,7 @@
 #include "loadstate.h"
 #include "tapewords.h"
 #include "gamerate.h"
+#include "gridcovers.h"
 #include "lstick.h"
 #include "link_screen.h"
 
@@ -1964,6 +1965,7 @@ static void launch_on_run(app *a)
 	/* The grid's rows ahead let go: the game gets their memory
 	 * (DESIGN.md 11.47) */
 	if (v->grid && v->gm.set) evict_grid(v, gg_cols(&v->gm), true);
+	gridcovers_rest(a, v);
 
 	snprintf(core, sizeof core, "%s/cores/%s_libretro.so", P_ROOT, s->core);
 	/* Captured once, beside the path it goes into: play time is keyed on the
@@ -2794,9 +2796,9 @@ static void launch_on_run(app *a)
 		game_entry *g = sv_game(v, v->cursor);
 		int o = shelf_owner(a, a->sys_cursor, v->cursor);
 
-		if (v->tex[v->cursor] && !has_box_art(game_roms_root(&a->sys.systems[o], g),
-		                                      game_folder(&a->sys.systems[o], g), g->name)) {
-			SDL_DestroyTexture(v->tex[v->cursor]);
+		if (!has_box_art(game_roms_root(&a->sys.systems[o], g), game_folder(&a->sys.systems[o], g), g->name)) {
+			gridcovers_changed_one(a, a->sys_cursor, v->cursor);
+			if (v->tex[v->cursor]) SDL_DestroyTexture(v->tex[v->cursor]);
 			v->tex[v->cursor] = NULL;
 		}
 	}

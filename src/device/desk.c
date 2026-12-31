@@ -1268,6 +1268,18 @@ static unsigned g_media_reads;
 
 void desk_media_read(void) { g_media_reads++; }
 
+static struct { unsigned frames, cells, empty, empty_frames; size_t bytes, most; } g_grid;
+
+void desk_note_grid(int cells, int empty, size_t bytes, size_t most)
+{
+	g_grid.frames++;
+	g_grid.cells += (unsigned)cells;
+	g_grid.empty += (unsigned)empty;
+	g_grid.empty_frames += empty > 0;
+	g_grid.bytes = bytes;
+	g_grid.most = most;
+}
+
 void desk_note_focus(const char *screen, int cursor, const char *name)
 {
 	char was[sizeof g_focus_screen];
@@ -1411,8 +1423,11 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 			text_addf(lat, sizeof lat, &used, "%s%.1f", i ? "," : "",
 			          g_lat[(g_nlat - n + i) % 16]);
 		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld,"
-		          "\"media_reads\":%u}",
-		      fps_last_second(), g_presents, lat, db_reads(db_lib()), g_media_reads);
+		          "\"media_reads\":%u,\"grid\":{\"frames\":%u,\"cells\":%u,\"empty\":%u,\"empty_frames\":%u,"
+		          "\"bytes\":%zu,\"most\":%zu}}",
+		      fps_last_second(), g_presents, lat, db_reads(db_lib()), g_media_reads,
+		      g_grid.frames, g_grid.cells, g_grid.empty, g_grid.empty_frames,
+		      g_grid.bytes, g_grid.most);
 	} else if (!strcmp(verb, "zoom") && atof(a1) > 0) {
 		zoom_to((float)atof(a1));
 		reply(fd, "{\"ok\":true,\"zoom\":%.2f}", g_zoom * g_ratio);
