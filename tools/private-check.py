@@ -298,6 +298,7 @@ KNOWN = {
     "mesh_screen.c:sign_in_start": "no: it wipes the last one",
     "mesh_screen.c:card_build": ("dev_name(d)", "private_name(d ? d->addr : v->st.addr)"),
     "mesh_screen.c:code_start": "see mesh_screen.c:code_draw",
+    "mesh_screen.c:code_name": "see mesh_screen.c:code_draw",
     "mesh_screen.c:follow": "see mesh_screen.c:code_draw",
     "mesh_screen.c:shot_network": "no: a shot's, with names of its own",
     "mesh_screen.c:mesh_shot": "no: a shot's, with names of its own",

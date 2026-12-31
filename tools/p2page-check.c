@@ -178,6 +178,16 @@ static void english(void)
 	      "on a network: the network's name and the Game PIN, at title size (never Password's place "
 	      "read as the network's)");
 	CHECK(legend_is(stop_y, 3), "to its own Wi-Fi: Y Switch Wi-Fi");
+	v.url = "192.168.1.73/play/";
+	v.local = "zyperos-2.local/play/";
+	build(&v);
+	CHECK(!strcmp(lab(P2R_ADDR), v.url) && !strcmp(val(P2R_ADDR), v.local),
+	      "joined network gives the numeric address first and the active name second");
+	CHECK(!strcmp(lab(P2R_QR), v.qr) && !strchr(lab(P2R_ADDR), '#') && !strchr(val(P2R_ADDR), '#'),
+	      "the QR keeps the PIN and the two addresses omit it");
+	v.local = NULL;
+	build(&v);
+	CHECK(!val(P2R_ADDR)[0] && strstr(lab(P2R_ADDR), v.url), "the number survives losing the name");
 	v.guests = 1;
 	v.st = P2_CONNECTED;
 	build(&v);
@@ -210,6 +220,13 @@ static void english(void)
 	CHECK(ticked() == P2_CHOICE_PHONE && !strcmp(lab(P2R_HOW), "Open zyperos.local/play on the computer.") &&
 	      !strcmp(lab(P2R_PIC), "cable") && whos() == 1 && legend_is(stop, 2),
 	      "on: the address to open, the cable's picture in the code's place, Waiting, A Stop");
+
+	v.url = "10.55.0.2/play";
+	build(&v);
+	CHECK(!strcmp(lab(P2R_HOW), "Open 10.55.0.2/play on the computer.") && !*lab(P2R_QR), "USB number with no name or Wi-Fi QR");
+	v.url = "zyperos-2.local/play";
+	build(&v);
+	CHECK(strstr(lab(P2R_HOW), v.url) && !*lab(P2R_QR), "USB uses a renamed responder");
 
 	printf("a Pixel 2 with nothing to start it over:\n");
 	v = view();

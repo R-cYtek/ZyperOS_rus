@@ -298,6 +298,10 @@ static inline int hotfit_parts(const codepage_part *q, int n, int room, hotfit_s
 			p->h = (p->n - p->low) * lh + p->low * DS_LINE_SUPPORT;
 			break;
 		case CODEPAGE_ROW:
+			/* A long network label beside the value can require support
+			 * text even when the column has enough vertical room. */
+			if (size != HOT_SUPPORT && f->words(f->ctx, size, q->name) + HOT_ROW_GAP +
+			    f->words(f->ctx, size, q->value) > room) c->whole = false;
 			p->h = lh;
 			break;
 		}
@@ -307,8 +311,12 @@ static inline int hotfit_parts(const codepage_part *q, int n, int room, hotfit_s
 }
 
 /* Whether there is air between part `i` and the one over it */
-static inline bool hotfit_apart(const codepage_part *q, int i)
+static inline bool hotfit_apart(const codepage_part *q, int n, int i)
 {
+	/* The local name and the alternate address are consecutive lines
+	 * of the same address group. Keep the full gap before the PIN. */
+	if (n > 2 && i == 1 && q[2].kind == CODEPAGE_CELLS && q[0].kind == CODEPAGE_ADDRESS && q[0].more && *q[0].more && q[i].kind == CODEPAGE_WORDS)
+		return false;
 	return i > 0 && !(q[i].kind == CODEPAGE_ROW && q[i - 1].kind == CODEPAGE_ROW);
 }
 
@@ -332,7 +340,7 @@ static inline void hotfit_column_of(const codepage_part *q, int n, int room, int
 	int meta, sum, over, i, gaps = 0, k = 0, y = 0;
 	bool big = group;
 
-	for (i = 0; i < n; i++) gaps += hotfit_apart(q, i);
+	for (i = 0; i < n; i++) gaps += hotfit_apart(q, n, i);
 	if (group) {
 		const int most = tall + 2 * HOT_OVER;
 
@@ -369,7 +377,7 @@ static inline void hotfit_column_of(const codepage_part *q, int n, int room, int
 		big = sum + gaps * over + k * (HOT_GROUP_AT - over) <= tall;
 		y = (tall - sum - gaps * over - (big ? k * (HOT_GROUP_AT - over) : 0)) / 2;
 		for (i = 0; i < n; y += c->part[i++].h)
-			c->part[i].y = y += !hotfit_apart(q, i) ? 0 : big && q[i].kind == CODEPAGE_ADDRESS ? HOT_GROUP_AT : over;
+			c->part[i].y = y += !hotfit_apart(q, n, i) ? 0 : big && q[i].kind == CODEPAGE_ADDRESS ? HOT_GROUP_AT : over;
 		return;
 	}
 	/* The last line of words stands on the tile's edge with its letters and
@@ -383,14 +391,14 @@ static inline void hotfit_column_of(const codepage_part *q, int n, int room, int
 		if (!c->whole && meta + gaps * HOT_AIR <= tall) sum = hotfit_parts(q, n, room, HOT_META, HOT_CELL_H, f, c);
 	}
 	if (n > 0 && !c->part[n - 1].h) {
-		gaps -= hotfit_apart(q, n - 1);
+		gaps -= hotfit_apart(q, n, n - 1);
 		c->n = --n;
 	}
 	over = tall - sum;
 	if (over < gaps * HOT_AIR) c->whole = false;
 	if (over < 0) over = 0;
 	for (i = 0; i < n; y += c->part[i++].h) {
-		k += hotfit_apart(q, i);
+		k += hotfit_apart(q, n, i);
 		c->part[i].y = y + (gaps ? over * k / gaps : 0);
 	}
 }

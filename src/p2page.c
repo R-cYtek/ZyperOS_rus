@@ -70,7 +70,7 @@ int p2_rows(const p2_view *v, menu_row *rows, p2_bufs *b, str_id cable_hint)
 	else if (v->joining) snprintf(b->how, sizeof b->how, T(S_PLAYER2_JOINING), v->net ? v->net : "");
 	else if (v->st == P2_FAILED) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_FAILED));
 	else if (code) snprintf(b->how, sizeof b->how, "%s", T(S_PLAYER2_SCAN));
-	/* The name, which is what a person types: zyperos.local/play */
+	/* The cable's current name, or its number while the name is unavailable. */
 	else if (on && cable) snprintf(b->how, sizeof b->how, T(S_PLAYER2_CABLE), v->url);
 	else snprintf(b->how, sizeof b->how, "%s", T(cable ? S_PLAYER2_CABLE_HOW : S_PLAYER2_PHONE_HOW));
 	/* On the cable, the port's word about which cable, where it has one
@@ -152,7 +152,9 @@ int p2_rows(const p2_view *v, menu_row *rows, p2_bufs *b, str_id cable_hint)
 	 * which p2d lets in */
 	b->addr[0] = '\0';
 	if (code) snprintf(b->addr, sizeof b->addr, T(S_PLAYER2_OR_OPEN), v->url);
-	rows[n++] = (menu_row){ b->addr, NULL, false };
+	if (code && v->local && *v->local)
+		rows[n++] = (menu_row){ v->url, v->local, false };
+	else rows[n++] = (menu_row){ b->addr, NULL, false };
 	rows[n++] = (menu_row){ b->how, NULL, false };
 	/* The choices: Off, Same Buttons, the USB pad where the handheld reads
 	 * one, and the phone where it is offered,

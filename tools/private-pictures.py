@@ -212,6 +212,10 @@ def poses(only):
                     print(f'       {done} of {len(names)} poses drawn', flush=True)
                 said = done
             broke = sum(drawn.get(), [])
+            # Finish each worker's scratch cleanup before Pool.__exit__
+            # tries to terminate it while it closes its own resources.
+            pool.close()
+            pool.join()
         for b in broke:
             check(False, b)
         for name in names:

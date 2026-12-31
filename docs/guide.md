@@ -2161,7 +2161,8 @@ easier one to type, and the number always works. Over the USB cable the name com
 and the number under it: if `zyperos.local` does not open, as on some Windows
 computers, type the number. Over Wi-Fi the number comes first, because
 anyone on the network could answer for a name, so the number on the
-handheld's own screen is the one to trust.
+handheld's own screen is the one to trust. The local name appears below
+the number when it is ready. Private Network has its own line below them.
 The page asks for the PIN and opens as the fourth digit goes in. Five wrong
 PINs and the page waits 30 seconds.
 
@@ -3281,10 +3282,10 @@ in **MENU > Display > Share Screen**, or from its tile in
 
 **To watch.** Point a phone's camera at the code on the handheld's screen:
 the page opens and shows the handheld. On a computer, type the **Address**
-into a browser, `zyperos.local`, then the four digits of the **Code**. With
-two handhelds on one Wi-Fi the second one is `zyperos-2.local`: type what its
-screen shows. While File Transfer or Player 2 is on, the address ends in
-`:81`. The browser then goes on to a number, and that is right. Some
+into a browser. Then enter the four digits of the **Code**. On Wi-Fi the
+number comes first. A second line shows the local name when available.
+With two handhelds on one Wi-Fi, one name can be `zyperos-2.local`.
+Include the port if the handheld shows one, such as `:81`. Some
 Android phones do not open a name that ends in `.local`; the code they scan
 has the number. Tap **Sound** on the page to hear it. Up to four screens can watch at once.
 
@@ -3293,8 +3294,7 @@ own network, as for [Wi-Fi File Transfer](#wi-fi-file-transfer-with-no-network),
 and shows a code, the network's name, its password and the PIN. Point the phone's
 camera at the code and join the network. The page opens by itself, in the phone's
 sign-in sheet: type the PIN. The sheet is a small browser. If it shows no
-picture, do what the line at the top of the page says, and open `zyperos.local`
-in Safari or Chrome. A computer joins by the name and the password, and then opens
+picture, open the address on the handheld in Safari or Chrome. A computer joins by the name and the password, and then opens
 the address.
 
 **On a TV.** On a TV with Google Cast, or one with a Chromecast in its HDMI

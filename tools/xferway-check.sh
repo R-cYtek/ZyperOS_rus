@@ -91,6 +91,12 @@ want "USB with no name: the address alone" "$CABLE" "" usb browser noname
 want "Wi-Fi: the address, then $NAME" "192.168.1.42" "$NAME" wifi browser
 want "Wi-Fi, a browser with the page: the same" "192.168.1.42" "$NAME" wifi pin
 want "Wi-Fi with no name: the address alone" "192.168.1.42" "" wifi browser noname
+want "Wi-Fi with Private Network keeps the name" "192.168.1.42" "$NAME" wifi browser --hare-away 100.124.255.248
+lines=$(drawn wifi browser --hare-away 100.124.255.248)
+if ! printf '%s\n' "$lines" | grep -F '100.124.255.248' >/dev/null; then
+	echo "  FAIL Private Network lost its address"
+	fails=$((fails + 1))
+fi
 echo "the heading, while a step stalls"
 want "USB: $NAME over the PIN and the address" "$NAME" "PIN 4071 · $CABLE" usb noaddress
 want "Wi-Fi: the address over the PIN and $NAME" "192.168.1.42" "PIN 4071 · $NAME" wifi noaddress

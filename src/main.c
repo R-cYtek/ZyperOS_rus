@@ -10530,7 +10530,7 @@ int main(int argc, char *argv[])
 			v->pass = pose_name("q7mx-3kpa");
 			captive_wifi_qr(qr, sizeof qr, v->ssid, v->pass);
 			v->qr = qr;
-			v->url = P2_HOTSPOT_ADDR "/play";
+			v->url = pose_name(P2_HOTSPOT_ADDR "/play/");
 			if (!strcmp(kind, "connected"))      { v->st = P2_CONNECTED; v->guests = 1; }
 			else if (!strcmp(kind, "cable"))     { v->link = P2_CABLE; v->url = "zyperos.local/play"; }
 			/* A system with three players, as the page lays out up to
@@ -10594,7 +10594,7 @@ int main(int argc, char *argv[])
 				v->other = P2_HOTSPOT;
 				v->net = private_name(pose_name(lng ? "Apartment 4B Guest Network 5 GHz" : "MyHome"));
 				v->pin = pose_code("4071");
-				v->url = pose_name(lng ? "192.168.100.200/play" : "192.168.1.73/play");
+				v->url = pose_name(lng ? "192.168.100.200/play/" : "192.168.1.73/play/");
 				v->qr = pose_name(lng ? "http://192.168.100.200/play/#4071" : "http://192.168.1.73/play/#4071");
 				if (!strcmp(kind, "network-off")) v->st = P2_OFF;
 				else if (!strcmp(kind, "network-connected")) { v->st = P2_CONNECTED; v->guests = 1; }
@@ -10604,10 +10604,12 @@ int main(int argc, char *argv[])
 				else if (!strcmp(kind, "network-own")) {
 					v->link = P2_HOTSPOT;
 					v->other = P2_NETWORK;
-					v->url = P2_HOTSPOT_ADDR "/play";
+					v->url = pose_name(P2_HOTSPOT_ADDR "/play/");
 					v->qr = qr;
 				}
 			}
+			if (v->link == P2_NETWORK || v->link == P2_HOTSPOT)
+				v->local = pose_name("zyperos-2.local/play/");
 		}
 		/* --link KIND: the Link Cable's page over a paused Game Boy game
 		 * (src/link_screen.h's kinds: tiles, no-adapter, starting,

@@ -311,6 +311,7 @@ static void code_draw(app *a, const char *title, const menu_row *top, const menu
 	if (n > 1 && rows[1].value) p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, rows[1].label, rows[1].value, NULL };
 	else if (n > 1) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, rows[1].label, NULL };
 	if (top[AT_NOTE].label) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, top[AT_NOTE].label, NULL };
+	if (n > 0) p.part[0].more = top[AT_NOTE].value;
 	codepage_draw(a, &p, now);
 }
 

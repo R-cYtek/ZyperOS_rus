@@ -39,6 +39,7 @@
 #include "recsign.h"
 #include "screenshare.h"
 #include "share_screen.h"
+#include "localaddress.h"
 #include "sharefront.h"
 #include "shareidle.h"
 #include "sharepanel.h"
@@ -488,7 +489,9 @@ static void address_look(unsigned now)
 		.name_off = link_holds_radio() || share_holds_radio(),
 		.door_held = g_xs.on || with_p2 || httpd_running(),
 		.sheet = webway_hot(&g_via) }, now);
-	screenshare_known_as(sharefront_name(), sharefront_open());
+	/* A browser uses the number first on Wi-Fi. The port-80 door, when
+	 * open, serves both addresses. The QR link still targets the sender. */
+	screenshare_known_as(on_cable() ? sharefront_name() : NULL, sharefront_open());
 }
 
 /* While somebody watches, the handheld does not turn itself off for being
@@ -897,6 +900,7 @@ static void code_show(app *a, code_at at, const char *code, const char *address,
 	static char watching[48], computer[192];
 	sharepanel p = { .look = SHAREPANEL_CODE };
 	const bool starting = at == CODE_STARTS || at == CODE_USB || at == CODE_HOT;
+	static char local[80];
 
 	p.keys[p.nkeys++] = (key_hint){ "B", T(starting || at == CODE_ON ? S_KEYHINT_CLOSE : S_REPORT_KEY_BACK) };
 	switch (at) {
@@ -924,6 +928,12 @@ static void code_show(app *a, code_at at, const char *code, const char *address,
 			p.look |= SHAREPANEL_HERE;
 		}
 		p.rows[p.n++] = (menu_row){ code, address, false };
+		if (g_shot_screenshare && !shot_is("code-long")) {
+			/* The shot has no responder. Supply both display lines together. */
+			if (!on_hotspot()) p.rows[0].value = pose_name("192.168.1.45:81");
+			p.more = pose_name("zyperos-2.local:81");
+		}
+		else if (!on_cable() && local_address(local, sizeof local, address)) p.more = local;
 		if (pin[0]) p.rows[p.n++] = (menu_row){ "PIN", pin, false };
 		else p.rows[p.n++] = (menu_row){ T(S_SCREENSHARE_NEWS_PIN_OFF), NULL, false };
 		p.note = T(smaller ? S_SCREENSHARE_NEWS_SMALLER : pin[0] ? S_SCREENSHARE_SCAN : S_SCREENSHARE_SCAN_ONLY);
@@ -976,12 +986,15 @@ static void network_show(app *a, const char *qr, const char *ssid, const char *p
 	const key_hint keys[] = {
 		{ "B", T(S_KEYHINT_CLOSE) }, { "Y", T(S_SCREENSHARE_ADDRESS) }, { "A", T(S_SCREENSHARE_STOP) }
 	};
+	char local[80];
 	codepage p = { .title = T(S_SCREENSHARE_ROW), .sub = T(S_SYSMENU_HOTSPOT), .qr = qr,
 	               .state = CODEPAGE_STILL, .legend = keyhints_legend(keys, 3) };
 
 	p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), ssid, NULL };
 	p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, T(S_PANEL_PASSWORD), pass, NULL };
-	p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), address, NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), address,
+	                                 g_shot_screenshare ? pose_name("zyperos-2.local:81") :
+	                                 local_address(local, sizeof local, address) ? local : NULL };
 	if (pin[0]) p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, "PIN", pin, NULL };
 	codepage_show(a, &p);
 }
@@ -1475,13 +1488,13 @@ void screenshare_shot_draw(app *a)
 	}
 	if (shot_is("hotspot-address")) {
 		g_via.kind = WEBWAY_HOTSPOT;
-		code_show(a, CODE_ON, pose_name("http://10.42.1.1:81/#Zr8kQ2mXv7Lp4TnB"), "zyperos.local", pose_code("4071"), 0, false);
+		code_show(a, CODE_ON, pose_name("http://10.42.1.1:81/#Zr8kQ2mXv7Lp4TnB"), pose_name("10.42.1.1:81"), pose_code("4071"), 0, false);
 		g_via.kind = WEBWAY_WIFI;
 		return;
 	}
 	if (shot_is("hotspot")) {
 		network_show(a, pose_name("WIFI:T:WPA;S:ZyperOS-7A2B;P:demo1234;;"), pose_name("ZyperOS-7A2B"),
-		             pose_name("demo1234"), "zyperos.local", pose_code("4071"));
+		             pose_name("demo1234"), pose_name("10.42.1.1:81"), pose_code("4071"));
 		return;
 	}
 	if (screenshare_tv_here() && !strncmp(g_shot_screenshare, "where", 5)) {
