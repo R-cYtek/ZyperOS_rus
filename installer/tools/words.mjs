@@ -145,6 +145,26 @@ export function leftOut(files = readdirSync(new URL("ui/", ROOT)).filter((f) => 
 }
 
 // What the app's own side can say: its strings that are sentences or the start of one, outside its tests and its log
+// Where a page compares something with a translated text that the app's own side says in English: [file, text]. What came from there is in
+// English in every language, so in any other the two are never the same, and what the page does then is not done. `said` is saidWords()
+export function readBack(said, files = readdirSync(new URL("ui/", ROOT)).filter((f) => f.endsWith(".js"))) {
+	const out = [], says = [...said.keys()], theirs = (s) => /\S \S+ \S/.test(s) && says.some((k) => k.startsWith(s));
+	const walk = (src, f, names) => {
+		const t = tokens(src), is = (i, x) => (t[i] || [])[1] === x;
+		// tr("..."), and where it is kept: NAME = tr("...")
+		const calls = t.flatMap((x, i) => x[0] === "id" && x[1] === "tr" && is(i + 1, "(") && (t[i + 2] || [])[0] === "str" && is(i + 3, ")") && theirs(t[i + 2][2]) ? [[i, i + 3, t[i + 2][2]]] : []);
+		for (const [a, , s] of calls) if (is(a - 1, "=") && !is(a - 3, ".") && (t[a - 2] || [])[0] === "id") names.set(t[a - 2][1], s);
+		const uses = t.flatMap((x, i) => x[0] === "id" && names.has(x[1]) && !is(i - 1, ".") ? [[i, i, names.get(x[1])]] : []);
+		for (const [a, b, s] of [...calls, ...uses]) {
+			const equal = is(a - 1, "=") && is(a - 2, "=") || is(b + 1, "=") && is(b + 2, "=") || is(b + 1, "!") && is(b + 2, "=");
+			if (equal || is(a - 1, "(") && /^(startsWith|endsWith|includes|indexOf|has)$/.test((t[a - 2] || [])[1])) out.push([f, s]);
+		}
+		for (const [k, , v] of t) if (k === "tpl") v.forEach((p) => walk(p, f, names));
+	};
+	for (const f of files) walk(read("ui/" + f), f, new Map());
+	return out;
+}
+
 export function saidWords(files = readdirSync(new URL("src-tauri/src/", ROOT)).filter((f) => f.endsWith(".rs") && !/^(behindtest|realcard)\./.test(f))) {
 	const said = new Map();
 	for (const f of files) {
@@ -171,7 +191,7 @@ export function saidWords(files = readdirSync(new URL("src-tauri/src/", ROOT)).f
 			let n = 0; const key2 = key.replace(/\{\}/g, () => "{" + ++n + "}").replace(/\u0001/g, "{").replace(/\u0002/g, "}");
 			// (a reason it gives, and what a BIOS is for, begin small)
 			const small = /^(games|bios|art|artwork|closed|convert|device|esmedia|main|migsource)\.rs$/.test(f) && /^[a-z]+ .*[a-z{]/.test(key2) && (/[a-z]+ [a-z]+ [a-z{]/.test(key2) || /^(must|may)$/.test(stack.at(-1)));
-			if (!small && !/^(\{\w+\}|["“‘]|[A-Z])/.test(key2) || !/[a-z]{2,} [a-z{“"]|[A-Z][a-z]+ [a-z{“]/.test(key2) || /^[\w./-]+$/.test(key2) || /[<>=;|]|\\|\n|errAuthorization|^AuthorizationCopy|^(Resource busy|Operation not permitted)$/.test(key2) || key2.replace(/\{\w+\}/g, "").replace(/[^A-Za-z]/g, "").length < 6) return;
+			if (!small && !/^(\{\w+\}|["“‘]|[A-Z]|macOS )/.test(key2) || !/[a-z]{2,} [a-z{“"]|[A-Z][a-z]+ [a-z{“]/.test(key2) || /^[\w./-]+$/.test(key2) || /[<>=;|]|\\|\n|errAuthorization|^AuthorizationCopy|^(Resource busy|Operation not permitted)$/.test(key2) || key2.replace(/\{\w+\}/g, "").replace(/[^A-Za-z]/g, "").length < 6) return;
 			if (!said.has(key2)) said.set(key2, f);
 		});
 	}

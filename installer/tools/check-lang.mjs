@@ -1,8 +1,8 @@
 // Every text of the installer is in every language of ui/lang/: node check-lang.mjs. A text missing or left over, a value ({name}) or an
 // element lost, or a count without one of its language's forms fails; and so does a text the pages show without tr(), which no language
-// has. The texts are what words.mjs finds
+// has, and a page that compares what the app's own side said with a translated text. The texts are what words.mjs finds
 import { readFileSync, readdirSync } from "node:fs";
-import { leftOut, pageWords, saidWords } from "./words.mjs";
+import { leftOut, pageWords, readBack, saidWords } from "./words.mjs";
 
 const UI = new URL("../ui/", import.meta.url), { words, plural } = pageWords(), said = saidWords();
 const names = Object.keys(new Function("return {" + /TR_NAMES = \{([^}]*)\}/.exec(readFileSync(new URL("i18n.js", UI), "utf8"))[1] + "}")()).filter((l) => l !== "en");
@@ -17,6 +17,8 @@ const ENGLISH = new Set(["Chrono Trigger", "Final Fight", "Pok\u00e9mon: Red", "
 const out = leftOut(), plain = new Set(out.map(([, s]) => s));
 for (const [f, s] of out) if (!ENGLISH.has(s)) bad.push(f + ": shown without tr(), so in English in every language: " + JSON.stringify(s));
 for (const s of ENGLISH) if (!plain.has(s)) bad.push("check-lang.mjs: ENGLISH has a text that no page shows: " + JSON.stringify(s));
+
+for (const [f, s] of readBack(said)) bad.push(f + ": compared in this language, and it comes from src-tauri in English: " + JSON.stringify(s));
 
 // The forms a count has in each language, for whole numbers. Said here and not asked of Intl.PluralRules alone: the installer runs on the
 // language data of whatever computer it is on, and that differs (Vietnamese has "one" for 0 and 1 in newer data, only "other" in older).

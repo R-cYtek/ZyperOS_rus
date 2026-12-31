@@ -145,8 +145,8 @@
 		const p = document.querySelector(".imp-reading"); if (p) p.textContent = tr("Reading {readName}…{readN}", { readName: readName(), readN: readN() });
 		renderStatus();
 	});
-	// (migplan.rs's words for a folder or file it could not read)
-	const UNREAD = tr("Folders and files that could not be read");
+	// (migplan.rs's words for a folder or file it could not read: in English as they come, never tr(), or no other language finds them)
+	const UNREAD = "Folders and files that could not be read";
 	async function readSource(s) {
 		M.from = s;
 		M.plan = null;
@@ -450,7 +450,8 @@
 	// What isn't copied, by reason, each with every path. With games gone through Add Files' lists, those lists say what is
 	// copied: a folder of no system's name whose games were known by what's in them is not here, and a game file that
 	// couldn't be added is
-	const NO_SYSTEM = tr("Systems ZyperOS does not support"), UNUSED = tr("Folders ZyperOS does not use"), PROBLEM = tr("Files with a problem");
+	// (the first two are migplan.rs's, in English as they come: notTable says them in this language)
+	const NO_SYSTEM = "Systems ZyperOS does not support", UNUSED = "Folders ZyperOS does not use", PROBLEM = tr("Files with a problem");
 	// (the smaller line under a reason: migplan.rs has the reasons)
 	const NOT_NOTE = {
 		"Extra box art and videos": () => tr("Their games are not in the backup, or a copy is already included"),

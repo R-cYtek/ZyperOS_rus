@@ -3,6 +3,8 @@
 // button opens the steps to allow it
 (() => {
 	const BLOCKED = tr("macOS is blocking the SD card");
+	// (as it comes, and as a page that has put it in this language says it)
+	const SAID = "macOS is blocking the SD card. Nothing was written to the card.";
 	let win = null;
 	function open1(retry) {
 		if (win) return;
@@ -27,7 +29,7 @@
 	// what was said, as this box when it is macOS that refused; null when it is anything else. `retry` opens the card again
 	window.zAccessHow = open1;
 	window.zAccess = (said, retry) => {
-		if (!String(said || "").startsWith(BLOCKED)) return null;
+		if (![SAID, trSaid(SAID)].some((s) => String(said || "").startsWith(s))) return null;
 		const box = window.zProblemBox("page");
 		box.say("stop", BLOCKED, tr("Nothing was written to the card."), 1, { go: tr("Fix It…"), run: () => open1(retry) });
 		return box;
