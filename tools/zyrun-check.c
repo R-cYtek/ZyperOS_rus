@@ -980,6 +980,7 @@ static const struct {
 #define SETPRIORITY 140
 #define FCNTL       25
 #define IOCTL       29
+#define FUTEX       98
 #define ME          4321u  /* the app's process id */
 
 static uint32_t answer2(const struct zyrun_insn *f, int n, uint32_t nr, uint32_t arg0, uint32_t arg1)
@@ -1003,6 +1004,17 @@ static uint32_t answer_wide(const struct zyrun_insn *f, int n, uint32_t nr, uint
 	struct call c = call_of(AARCH64, nr, 1, arg1_low);
 
 	c.word[ZYRUN_DATA_ARG(1) / 4 + 1] = arg1_high;
+	return run(f, n, &c);
+}
+
+/* nr with one argument, the at'th from 0, and every other one `rest` */
+static uint32_t answer_at(const struct zyrun_insn *f, int n, uint32_t nr, int at, uint32_t value, uint32_t rest)
+{
+	struct call c = call_of(AARCH64, nr, rest, rest);
+	int i;
+
+	for (i = 2; i < 6; i++) c.word[ZYRUN_DATA_ARG(i) / 4] = rest;
+	c.word[ZYRUN_DATA_ARG(at) / 4] = value;
 	return run(f, n, &c);
 }
 
@@ -1388,6 +1400,61 @@ static void filter(void)
 	check(answer(plain, nplain, 203, 3) == ALLOW && answer(plain, nplain, 206, 3) == ALLOW &&
 	      answer(plain, nplain, 211, 3) == ALLOW && answer(plain, nplain, 212, 3) == ALLOW,
 	      "what goes over a pair goes on: connect, sendto, sendmsg, recvmsg");
+
+	/* futex(word, command, ...): the command under its two flags, for a word
+	 * of this process alone (128) and for the wall clock (256) */
+	printf("a lock's wait and its wake\n");
+	ok = 1;
+	for (i = 0; i < 4; i++) {
+		static const uint32_t FLAGS[] = { 0, 128, 256, 128 | 256 };
+
+		for (j = 0; j < 128; j++) {
+			int goes = j == 0 || j == 1 || j == 3 || j == 4 || j == 5 || j == 9 || j == 10;
+			uint32_t want = goes ? ALLOW : ENOSYS_, op = (uint32_t)j | FLAGS[i];
+
+			if (answer2(plain, nplain, FUTEX, 0, op) == want && answer2(net, nnet, FUTEX, 0, op) == want &&
+			    answer_wide(plain, nplain, FUTEX, op, 1) == want && answer2(older, nolder, FUTEX, 0, op) == want)
+				continue;
+			printf("       futex command %d with flags %u is not answered %s\n", j, (unsigned)FLAGS[i],
+			       goes ? "by the kernel" : "ENOSYS");
+			ok = 0;
+		}
+	}
+	check(ok && zyrun_aarch64.futex == FUTEX,
+	      "futex's waits, its wakes and its two moves of who waits (0, 1, 3, 4, 5, 9, 10), which is what an app's "
+	      "libraries ask, go on with each of its flags; every other of the first 128 commands: ENOSYS, as a kernel "
+	      "without it answers");
+	check(answer2(plain, nplain, FUTEX, 0, 512) == ENOSYS_ && answer2(plain, nplain, FUTEX, 0, 0xffffffffu) == ENOSYS_ &&
+	      answer2(net, nnet, FUTEX, 0, 0x80000001u) == ENOSYS_,
+	      "and one with a bit no kernel knows: ENOSYS");
+
+	/* recvfrom(socket, buffer, size, flags, ...), recvmsg(socket, message,
+	 * flags) and recvmmsg(socket, messages, how many, flags, ...) */
+	printf("what is received is taken\n");
+	ok = 1;
+	for (i = 0; i < 3; i++) {
+		static const struct { const char *name; uint32_t nr; int flags_at; } RECV[] = {
+			{ "recvfrom", 207, 3 }, { "recvmsg", 212, 2 }, { "recvmmsg", 243, 3 },
+		};
+
+		for (j = 0; j < 32; j++) {
+			uint32_t bit = (uint32_t)1 << j, want = bit == 2 ? EPERM_ : ALLOW;
+
+			if (answer_at(plain, nplain, RECV[i].nr, RECV[i].flags_at, bit, 0) == want &&
+			    answer_at(net, nnet, RECV[i].nr, RECV[i].flags_at, bit, 0) == want &&
+			    answer_at(plain, nplain, RECV[i].nr, RECV[i].flags_at, bit | 2, 0) == EPERM_ &&
+			    answer_at(net, nnet, RECV[i].nr, RECV[i].flags_at, bit | 2, 0) == EPERM_)
+				continue;
+			printf("       %s with flags 0x%x\n", RECV[i].name, (unsigned)bit);
+			ok = 0;
+		}
+		/* The flags alone are looked at: a size or a socket of 2 is no flag */
+		if (answer_at(plain, nplain, RECV[i].nr, RECV[i].flags_at, 0, 0xffffffffu) != ALLOW ||
+		    answer_at(net, nnet, RECV[i].nr, RECV[i].flags_at, 0, 2) != ALLOW || zyrun_aarch64.recv[i].nr != RECV[i].nr)
+			ok = 0;
+	}
+	check(ok, "recvfrom (which recv is), recvmsg and recvmmsg go on with every flag but MSG_PEEK, which is answered "
+	          "EPERM, alone and beside each other flag, with and without the internet permission");
 
 	printf("shared memory and semaphores, which the sound's mix is made of\n");
 	ok = 1;

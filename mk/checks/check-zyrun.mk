@@ -93,7 +93,11 @@ CHECKS += check-zyrun
 #| `SIGCHLD`, all 256 values; `prctl(PR_SET_PDEATHSIG)` with one of the five; `timer_create` with
 #| a `sigevent`, a pointer whose low word alone is nothing too; a pair of local sockets that is
 #| no stream or sequenced packet, and `bind` without the internet permission; a call numbered
-#| above the newest the lists know (ENOSYS); shared memory and semaphores let through. The
+#| above the newest the lists know (ENOSYS); every `futex` command but the seven an app's libraries
+#| ask (ENOSYS, the first 128 with each of its two flags, and `pthread_mutex_init` with priority
+#| inheritance says ENOTSUP while the other locks work); `MSG_PEEK` in `recvfrom`, `recvmsg` and
+#| `recvmmsg`, alone and beside each other flag (EPERM, and the same bytes then received without
+#| it); shared memory and semaphores let through. The
 #| sound's nodes by their names: a card's control node and playback streams and the timer, never
 #| a capture stream, the sequencer or a MIDI node, and in the root half a `/dev/snd` made there
 #| with one of each. In the root half too: a child's signals and a signal to a child; a crowd

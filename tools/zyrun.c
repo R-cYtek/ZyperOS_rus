@@ -174,6 +174,7 @@
 #include <linux/capability.h>
 #include <linux/fb.h>
 #include <linux/filter.h>
+#include <linux/futex.h>
 #include <linux/input.h>
 #include <linux/seccomp.h>
 #include <linux/securebits.h>
@@ -252,6 +253,12 @@ _Static_assert(ZYRUN_SOCK_STREAM == SOCK_STREAM && ZYRUN_SOCK_SEQPACKET == SOCK_
                (SOCK_DGRAM & ZYRUN_SOCK_TYPE_MASK) == SOCK_DGRAM && (SOCK_RAW & ZYRUN_SOCK_TYPE_MASK) == SOCK_RAW &&
                ((SOCK_NONBLOCK | SOCK_CLOEXEC) & ZYRUN_SOCK_TYPE_MASK) == 0,
                "a socket's types, under the two flags a C library adds");
+_Static_assert(ZYRUN_FUTEX_COMMAND == (uint32_t)FUTEX_CMD_MASK && ZYRUN_FUTEX_WAIT == FUTEX_WAIT &&
+               ZYRUN_FUTEX_WAKE == FUTEX_WAKE && ZYRUN_FUTEX_REQUEUE == FUTEX_REQUEUE &&
+               ZYRUN_FUTEX_CMP_REQUEUE == FUTEX_CMP_REQUEUE && ZYRUN_FUTEX_WAKE_OP == FUTEX_WAKE_OP &&
+               ZYRUN_FUTEX_WAIT_BITSET == FUTEX_WAIT_BITSET && ZYRUN_FUTEX_WAKE_BITSET == FUTEX_WAKE_BITSET,
+               "futex's commands and the flags over them");
+_Static_assert(ZYRUN_MSG_PEEK == MSG_PEEK, "a receive's flag");
 _Static_assert(ZYRUN_F_SETOWN == F_SETOWN && ZYRUN_F_SETSIG == F_SETSIG &&
                ZYRUN_F_SETOWN_EX == F_SETOWN_EX, "fcntl's commands");
 _Static_assert(ZYRUN_FIOSETOWN == FIOSETOWN && ZYRUN_SIOCSPGRP == SIOCSPGRP &&
@@ -317,6 +324,9 @@ _Static_assert(SYS_prlimit64 == ZYRUN_NR_PRLIMIT64 && SYS_sched_setaffinity == Z
 _Static_assert(SYS_prctl == ZYRUN_NR_PRCTL && SYS_timer_create == ZYRUN_NR_TIMER_CREATE &&
                SYS_socketpair == ZYRUN_NR_SOCKETPAIR && SYS_bind == ZYRUN_NR_BIND,
                "aarch64's numbers: prctl, timer_create, socketpair, bind");
+_Static_assert(SYS_futex == ZYRUN_NR_FUTEX && SYS_recvfrom == ZYRUN_NR_RECVFROM &&
+               SYS_recvmsg == ZYRUN_NR_RECVMSG && SYS_recvmmsg == ZYRUN_NR_RECVMMSG,
+               "aarch64's numbers: futex, recvfrom, recvmsg, recvmmsg");
 #define CALLS zyrun_aarch64
 #elif defined(__x86_64__)
 /* A computer that runs make check-zyrun: the same calls, by its numbers */
@@ -339,6 +349,8 @@ static const struct zyrun_calls here = {
 	.timer_create = SYS_timer_create,
 	.socketpair = SYS_socketpair,
 	.bind = SYS_bind,
+	.futex = SYS_futex,
+	.recv = { { SYS_recvfrom, 3 }, { SYS_recvmsg, 2 }, { SYS_recvmmsg, 3 } },
 	.newest = ZYRUN_NR_NEWEST,
 	.own = { SYS_prlimit64, SYS_sched_setaffinity, SYS_sched_setscheduler, SYS_sched_setparam,
 	         SYS_sched_setattr },

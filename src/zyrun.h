@@ -746,8 +746,9 @@ struct zyrun_insn {
 
 /* linux/seccomp.h: the answers, and where the call's data is. An argument
  * is 64 bits, its low word first on the handhelds (little endian); a process
- * id, a socket's family, clone's flags and the command of an fcntl or an
- * ioctl are an int, which the kernel reads from that word alone. */
+ * id, a socket's family, clone's flags, a receive's and the command of a
+ * futex, an fcntl or an ioctl are an int, which the kernel reads from that
+ * word alone. */
 #define ZYRUN_RET_KILL   0x80000000u  /* SECCOMP_RET_KILL_PROCESS, from Linux 4.14 */
 /* SECCOMP_RET_KILL_THREAD, every kernel's: the answer of a kernel that does
  * not know the one above (zyrun_filter says why it is as strong) */
@@ -908,6 +909,36 @@ struct zyrun_insn {
 #define ZYRUN_SOCK_TYPE_MASK 0x0000000fu
 #define ZYRUN_SOCK_STREAM    1
 #define ZYRUN_SOCK_SEQPACKET 5
+
+/* A lock's wait and its wake (futex). Its command is the second argument,
+ * under two flags (linux/futex.h): a word of this process alone, and the
+ * wall clock. Seven commands go on, which are all that an app's libraries
+ * ask (the C library, C++'s, OpenMP's, Mesa, SDL2): the two waits, the three
+ * wakes and the two that move who waits from one word to another. Every
+ * other is answered ENOSYS, "this kernel has no such call", as a kernel
+ * answers a command it does not know. The C library asks once before it
+ * makes a mutex with PTHREAD_PRIO_INHERIT, and at ENOSYS pthread_mutex_init
+ * says ENOTSUP; at EPERM it would make one, and end the program at the
+ * first lock two threads meet at. */
+#define ZYRUN_NR_FUTEX 98
+#define ZYRUN_FUTEX_COMMAND 0xfffffe7fu  /* all but FUTEX_PRIVATE_FLAG and FUTEX_CLOCK_REALTIME */
+#define ZYRUN_FUTEX_WAIT        0
+#define ZYRUN_FUTEX_WAKE        1
+#define ZYRUN_FUTEX_REQUEUE     3
+#define ZYRUN_FUTEX_CMP_REQUEUE 4
+#define ZYRUN_FUTEX_WAKE_OP     5
+#define ZYRUN_FUTEX_WAIT_BITSET 9
+#define ZYRUN_FUTEX_WAKE_BITSET 10
+
+/* What is received is taken: recvfrom, which recv is, recvmsg and recvmmsg
+ * go on with every flag but MSG_PEEK, a look that leaves the bytes where
+ * they are, which is answered EPERM. No library in the API level's promise
+ * asks for one (libcurl, and OpenSSL under it on a stream). A filter does
+ * not see which kind of socket a call is for, so it is every socket's. */
+#define ZYRUN_NR_RECVFROM 207  /* its flags are the fourth argument */
+#define ZYRUN_NR_RECVMSG  212  /* the third */
+#define ZYRUN_NR_RECVMMSG 243  /* the fourth */
+#define ZYRUN_MSG_PEEK    0x00000002u
 
 /* The newest call this list was written against: rseq_slice_yield, 471, of
  * Linux 7.1 (one number on every architecture since 5.1). A number above it
@@ -1217,6 +1248,11 @@ struct zyrun_calls {
 	uint16_t timer_create;
 	uint16_t socketpair;
 	uint16_t bind;
+	uint16_t futex;
+	struct {
+		uint16_t nr;
+		uint16_t flags;  /* which argument its flags are, from 0 */
+	} recv[3];               /* recvfrom, recvmsg, recvmmsg */
 	uint16_t newest;         /* the last number that is a call the list knows */
 	uint16_t own[5];         /* prlimit64, sched_setaffinity, _setscheduler, _setparam, _setattr */
 	uint16_t setpriority;
@@ -1248,6 +1284,8 @@ extern const struct zyrun_calls zyrun_aarch64;
  *   leaves a process one thread, and its first call of any kind is the
  *   one that ends it;
  *   a call whose number is above calls->newest is answered ENOSYS;
+ *   futex is answered ENOSYS unless its command is one of the seven above;
+ *   each of calls->recv is answered EPERM with MSG_PEEK among its flags;
  *   ioctl and fcntl, the two of these a game makes most, are answered EPERM
  *   for the commands above, the mixer's among them, every one of the
  *   pad's that has the write direction but its three and every one of the
