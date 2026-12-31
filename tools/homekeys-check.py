@@ -165,7 +165,7 @@ def settle(sock):
 
 def run(tmp, n, cols):
     base = tmp / f'card-{n}'
-    env = card(base, n)
+    env = card(base, n - 1)  # MP4 occupies one grid position even without media.
     sock = Path(tempfile.gettempdir()) / f'zyperos-homekeys-{os.getpid()}-{n}.sock'
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(tmp / f'flags-{n}'),

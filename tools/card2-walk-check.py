@@ -691,7 +691,9 @@ def main():
         dw.write_whole(state, 'seq 1\nstate absent\nslot TF2\ndisk mmcblk1\n')
         s = start('r36s', 'alone-out', alone)
         w = s.walk
-        check(w.up() and drawn(w, none_yet), f'the card taken out while it was off: "{none_yet}"')
+        def blank_home(w):
+            return dw.until(lambda: w.at('systems'), 10) and home_has(w, 'MP4') and home_has(w, 'ADD')
+        check(w.up() and blank_home(w), 'the card taken out while it was off: MP4 and Add your games')
         check('games kept' not in log() and reading not in w.drawn(), 'and none of its shelves')
         s.stop()
         dw.write_whole(state, mounted('6666-EEEE'))
@@ -700,7 +702,7 @@ def main():
         check(w.up() and dw.until(lambda: w.at(ASK), 20) and 'games kept' not in log() and none_yet not in w.drawn(),
               'another card: nothing kept of the last one used, the question')
         w.press('b')
-        check(drawn(w, none_yet), f'B, Not Now: "{none_yet}"')
+        check(blank_home(w), 'B, Not Now: MP4 and Add your games')
         s.stop()
         dw.write_whole(state, mounted(SERIAL))
         with open(bare / 'ZyperOS/systems.cfg', 'a') as f:
@@ -744,7 +746,7 @@ def main():
         dw.write_whole(state, checking)
         s = start('r36s', 'alone-dead', alone)
         w = s.walk
-        check(w.up() and drawn(w, none_yet) and looking not in w.drawn(), f'nothing is coming: "{none_yet}"')
+        check(w.up() and blank_home(w) and looking not in w.drawn(), 'nothing is coming: MP4 and Add your games')
         s.stop()
         dw.write_whole(state, mounted(SERIAL))
 

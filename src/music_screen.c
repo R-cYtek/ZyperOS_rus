@@ -2528,7 +2528,7 @@ void music_shot(app *a, const char *page, int arg, int row)
 	if (!strncmp(page, "video-", 6)) { video_shot(a, page + 6, arg, row); return; }
 	if (!strcmp(page, "browse") && arg >= 0 && arg < MBR_COUNT) mp4_browser(a, (mb_kind)arg);
 	else if (!strcmp(page, "film-detail")) mp4_film_shot(a, row);
-	else if (!strcmp(page, "home")) mp4_home(a);
+	else if (!strcmp(page, "home") || !strcmp(page, "home-scanning")) mp4_home(a);
 	else if (!strcmp(page, "library")) mp4_library_tab(a, MBR_ALBUMS, &(mb_kind){MBR_ALBUMS});
 	else if (!strcmp(page, "artists")) mp4_browser(a, MBR_ARTISTS);
 	else if (!strcmp(page, "songs")) all_songs_page(a);

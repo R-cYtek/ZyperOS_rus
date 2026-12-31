@@ -856,7 +856,7 @@ static void menu_choices(app *a, int sys, bool games)
 		const system_cfg *sc = &a->sys.systems[sys];
 		sysview *v = &a->view[sys];
 
-		if (is_mp4(sc)) {
+		if (mp4_menu_place() != SMP_SHELF || is_mp4(sc)) {
 			for (i = 0; i < ML_ORDERS; i++) P[PS_MSORT].lab[i] = ml_order_label_kind((ml_order)i, mp4_kind_shown());
 			g_smm_choice[SMM_SORT] = ch_make(&P[PS_MSORT], ML_ORDERS, v->sort, false);
 			g_smm_choice[SMM_SORT].hover = &SM_SORT_HOVER;
@@ -1249,7 +1249,13 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.tab = g_tabs.at;
 	u.test_build = u.no_test_build ? NULL : testbuild_name();
 
-	if (u.games) {
+	/* A player page also opens from Quick Settings, even when its
+	 * Home card is hidden. It owns the menu, not the shelf below it. */
+	if (u.games && mp4_menu_place() != SMP_SHELF) {
+		u.mp4 = true;
+		u.sys_name = "MP4";
+		u.eq = eq_preset_name(eq_preset_get(eq_out_now()));
+	} else if (u.games) {
 		const system_cfg *sc = &a->sys.systems[sys];
 
 		static char corebuf[CFG_STR];
@@ -1299,33 +1305,6 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.listed     = a->view[sys].listed;
 		u.grid       = a->view[sys].grid;
 		u.video      = a->view[sys].video;
-		u.mp4_books = u.mp4 && mp4_books_shown();
-		u.mp4_videos = u.mp4 && mp4_kind_shown() == ML_VIDEOS;
-		u.mp4_all   = u.mp4 && mp4_kind_shown() == ML_ALL;
-		u.mp4_playing = u.mp4 && lock_allowed();
-		u.mp4_look  = u.mp4 ? look_label(np_look()) : NULL;
-		u.mp4_tape  = u.mp4 ? tape_style_name(np_tape()) : NULL;
-		u.mp4_tape_live = u.mp4 && np_look() == MP4L_CASSETTE;
-		u.mp4_repeat = u.mp4 ? T(REPEAT_TEXT[repeat_at()]) : NULL;
-		u.mp4_sleep  = u.mp4 ? music_sleep_text() : NULL;
-		if (u.mp4) {
-			/* Over a song's Now Playing the two looks' rows say the keys
-			 * that turn them there, after their values: START, and L2 R2
-			 * while the look has styles (DESIGN.md 11.64) */
-			static char look[96], tape[96];
-			int place;
-
-			mp4_menu_facts(&place, &u.mp4_music, &u.mp4_vids);
-			u.mp4_place = place;
-			if (place == SMP_NOW && u.mp4_music) {
-				snprintf(look, sizeof look, "%s%sSTART", u.mp4_look, MENU_PARTNER_MARK);
-				u.mp4_look = look;
-				if (u.mp4_tape_live) {
-					snprintf(tape, sizeof tape, "%s%sL2 R2", u.mp4_tape, MENU_PARTNER_MARK);
-					u.mp4_tape = tape;
-				}
-			}
-		}
 		u.eq         = eq_preset_name(eq_preset_get(eq_out_now()));
 		u.sort       = u.mp4 ? ml_order_label_kind((ml_order)a->view[sys].sort, mp4_kind_shown())
 		                      : sort_label(a->view[sys].sort);
@@ -1420,6 +1399,32 @@ int menu_build(app *a, screen_id screen, int sys,
 			u.bt_name = NULL;
 			for (i = 0; i < l->n && !u.bt_name; i++)
 				if (l->dev[i].connected) u.bt_name = private_name(l->dev[i].name);
+		}
+	}
+	if (u.mp4) {
+		u.mp4_books = mp4_books_shown();
+		u.mp4_videos = mp4_kind_shown() == ML_VIDEOS;
+		u.mp4_all   = mp4_kind_shown() == ML_ALL;
+		u.mp4_playing = lock_allowed();
+		u.mp4_look  = look_label(np_look());
+		u.mp4_tape  = tape_style_name(np_tape());
+		u.mp4_tape_live = np_look() == MP4L_CASSETTE;
+		u.mp4_repeat = T(REPEAT_TEXT[repeat_at()]);
+		u.mp4_sleep  = music_sleep_text();
+		/* Over a song's Now Playing the two looks' rows say the keys
+		 * that turn them there, after their values: START, and L2 R2
+		 * while the look has styles (DESIGN.md 11.64) */
+		static char look[96], tape[96];
+		int place;
+		mp4_menu_facts(&place, &u.mp4_music, &u.mp4_vids);
+		u.mp4_place = place;
+		if (place == SMP_NOW && u.mp4_music) {
+			snprintf(look, sizeof look, "%s%sSTART", u.mp4_look, MENU_PARTNER_MARK);
+			u.mp4_look = look;
+			if (u.mp4_tape_live) {
+				snprintf(tape, sizeof tape, "%s%sL2 R2", u.mp4_tape, MENU_PARTNER_MARK);
+				u.mp4_tape = tape;
+			}
 		}
 	}
 	menu_choices(a, sys, u.games);
@@ -2818,7 +2823,8 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	const sysmenu_ctx *c = ctx;
 	int d = key == IN_RIGHT ? 1 : key == IN_LEFT ? -1 : 0;
 
-	if (a->screen == SCREEN_GAMES) {
+	/* Dispatch the rows we built. MP4 may cover Home or a game list. */
+	if (c->screen == SCREEN_GAMES) {
 		/* MP4's menu is its own rows - see SM_MP4_ROWS - and which is
 		 * where depends on what its shelf shows, so the enum's row numbers
 		 * below mean nothing on it: the build says (menu_bufs's id), and
@@ -2827,7 +2833,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		 * Rescan's was Album Art's, Quit's Rescan's. Sort By goes on
 		 * to the Sort By below like any shelf's. Album Art is a dead row off
 		 * the network, and the runner does not land on dead rows. */
-		if (is_mp4(&a->sys.systems[a->sys_cursor])) {
+		if (mp4_menu_place() != SMP_SHELF || is_mp4(&a->sys.systems[a->sys_cursor])) {
 			sm_mp4_row id = sel >= 0 && sel < c->bufs.n_ids ? (sm_mp4_row)c->bufs.id[sel] : SMM_RULE;
 
 			/* Quit, or X from any row (DESIGN.md 11.14): closes the menu,

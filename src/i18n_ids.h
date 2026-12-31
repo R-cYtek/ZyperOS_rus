@@ -1787,6 +1787,8 @@ typedef enum {
 	S_MP4_FOLDER_AUTO,
 	S_MP4_FOLDER_ERROR,
 	S_MP4_CHAPTERS,
+	S_MP4_EMPTY,
+	S_MP4_EMPTY_FOLDERS,
 	/* res/strings/music.txt */
 	S_MUSIC_MUSIC,
 	S_MUSIC_VOLUME,

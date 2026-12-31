@@ -28,6 +28,7 @@
 #include "uisound.h"
 #include "usbdrive_screen.h"
 #include "zyperdraw.h"
+#include "xfer_screen.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -133,8 +134,8 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	 * page's foot names */
 	if (sheet_place() == SHEET_PORT && mpage_loaded() && !p->in_now && nh < KEYHINTS_MAX) h[nh++] = (key_hint){ "SELECT", T(S_MP4_LIB_NOW) };
 	nh = keyhints_one_row(h, nh, sf.keys.w, KEYHINTS_GAP_SPREAD, keyhints_width, NULL);
-	keyhints_draw(r, h, nh, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2, KEYHINTS_SPREAD,
-	              true, 255);
+	keyhints_draw(r, h, nh, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2,
+	              p->library_home && !p->n ? KEYHINTS_CENTER : KEYHINTS_SPREAD, true, 255);
 	corner = draw_topbar(r, theme_index(), UI_TEXT_SOFT, *wait <= 50);
 	if (corner < *wait) *wait = corner;
 	if (p->tabs && p->title) {
@@ -258,6 +259,10 @@ mp4_exit mpage_run(app *a, mpage *p)
 		mp4_screen_poll();
 		if (cover_answers()) dirty = true;
 		if (mp4thumb_landed()) dirty = true;
+		if (p->library_home && lib_read_pending()) {
+			lib_read_step(a, true);
+			if (!lib_read_pending()) dirty = true;
+		}
 		/* The library read again under the page: what it lists is gone */
 		if (gen != g_mp4_gen) { how = MP4_REBUILT; break; }
 		p->n = p->count(p);
