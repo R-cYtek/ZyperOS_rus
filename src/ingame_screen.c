@@ -3307,6 +3307,9 @@ static void gm_resume(app *a, SDL_Texture *bg)
 	}
 }
 
+void game_go_on(app *a, SDL_Texture *bg) { gm_resume(a, bg); }
+void game_power_off(app *a) { (void)gm_power(a, NULL); }
+
 /* Reset Game's hotkey (src/hotkeys.h): Diatom paused the game for it
  * (PAUSED for=reset), and this asks, as Delete Game does, over the paused
  * frame, the cursor on Cancel *(my pick in the Controls lab, 2026-11-19: a

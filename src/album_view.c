@@ -10,6 +10,7 @@
 #include "albummend.h"
 #include "aout_route.h"
 #include "biosfile.h"
+#include "clip_screen.h"
 #include "corner.h"
 #include "device/desk.h"
 #include "ds/bottom_menu.h"
@@ -136,6 +137,9 @@ static void want(viewer *v)
 	}
 }
 
+/* A game's own frame, a pixel of it a whole number of the panel's */
+static bool game_frame(const alb_item *it) { return it->kind == ALB_SHOT || it->kind == ALB_CLIP; }
+
 /* The texture to draw now, and where the picture sits at rest, in units:
  * a screenshot at a whole number of the panel's pixels, the rest fitted */
 static const album_tex *picture(viewer *v, SDL_FRect *at)
@@ -147,7 +151,7 @@ static const album_tex *picture(viewer *v, SDL_FRect *at)
 	bool whole;
 
 	if (!x) return NULL;
-	whole = album_at(st, v->i)->kind == ALB_SHOT && (x == &st->view || !album_tex_cut(x));
+	whole = game_frame(album_at(st, v->i)) && (x == &st->view || !album_tex_cut(x));
 	/* A recording at the shape its game was shown at, as it plays */
 	if (album_at(st, v->i)->kind == ALB_VIDEO && album_at(st, v->i)->vw) alb_fit(album_at(st, v->i)->vw, album_at(st, v->i)->vh, pw, ph, false, &ow, &oh);
 	else alb_fit(x->w, x->h, pw, ph, whole, &ow, &oh);
@@ -159,6 +163,12 @@ static const album_tex *picture(viewer *v, SDL_FRect *at)
 }
 
 /* ---- a recording -------------------------------------------------------- */
+
+/* A clip that A plays: on the card, not among the deleted */
+static bool is_clip(const viewer *v)
+{
+	return album_at(v->st, v->i)->kind == ALB_CLIP && !v->st->list_del && !v->st->list_imm;
+}
 
 static bool is_video(const viewer *v)
 {
@@ -541,7 +551,7 @@ static void draw_bars(viewer *v)
 	if (it->kind != ALB_VIDEO) hints[nf++] = (key_hint){ zoom, T(S_ALBUM_ZOOM) };
 	if (it->lost != ALB_MENDING) hints[nf++] = (key_hint){ "X", T(S_GAMES_DETAILS) };
 	if (it->lost != ALB_MENDING)
-		hints[nf++] = (key_hint){ "A", T(it->lost ? S_UPDATE_TRY_AGAIN : it->kind != ALB_VIDEO ? S_ALBUM_HIDE_BARS : video_moves(v) ? S_MP4_HINT_PAUSE : S_MP4_HINT_PLAY) };
+		hints[nf++] = (key_hint){ "A", T(it->lost ? S_UPDATE_TRY_AGAIN : is_clip(v) ? S_MP4_HINT_PLAY : it->kind != ALB_VIDEO ? S_ALBUM_HIDE_BARS : video_moves(v) ? S_MP4_HINT_PAUSE : S_MP4_HINT_PLAY) };
 	keyhints_draw(r, hints, nf, DS_ALBUM_SIDE, W - DS_ALBUM_SIDE, H - (768 - DS_FOOT_Y), KEYHINTS_SPREAD, true, 255);
 }
 
@@ -553,7 +563,7 @@ static void draw_sheet(viewer *v, unsigned now)
 	ds_bottom_menu m = { .title = v->name, .nlines = 2, .row = row, .nrows = v->nrows, .sel = v->sel, .at = v->sheet_at };
 	char size[320], where[320];
 
-	if (it->kind == ALB_SHOT && st->view.t && st->view_for == v->i)
+	if (game_frame(it) && st->view.t && st->view_for == v->i)
 		snprintf(size, sizeof size, "%s \xc2\xb7 %d \xc3\x97 %d", v->facts, st->view.w, st->view.h);
 	else
 		snprintf(size, sizeof size, "%s%s%s", v->facts, v->bytes[0] ? " \xc2\xb7 " : "", v->bytes);
@@ -596,6 +606,14 @@ static void draw_wait(viewer *v, unsigned now)
 		ui_round_rect(r, &(SDL_Rect){ (ZYPEROS_SCREEN_W - w) / 2, cy + 52 + 20, w, 68 }, 18, ui_col(theme()->surface, 237));
 		ui_text(r, f, why, ZYPEROS_SCREEN_W / 2, ui_cap_y(f, cy + 52 + 20 + 34), 0, UI_TEXT);
 	}
+}
+
+static void play_mark(SDL_Renderer *r)
+{
+	const int cx = ZYPEROS_SCREEN_W / 2, cy = ZYPEROS_SCREEN_H / 2;
+
+	ui_round_rect(r, &(SDL_Rect){ cx - 52, cy - 52, 104, 104 }, 52, (SDL_Color){ 0, 0, 0, 150 });
+	album_play_mark(r, (float)cx - 16, (float)cy, 44, (SDL_Color){ 255, 255, 255, 255 });
 }
 
 static void view_draw(viewer *v)
@@ -676,7 +694,7 @@ static void view_draw(viewer *v)
 		}
 		dst.x += (float)(v->slide * SLIDE) * (1 - st_);
 		larger = dst.w * ds_focus_k() >= (float)src.w;
-		SDL_SetTextureScaleMode(x->t, larger && album_at(st, v->i)->kind == ALB_SHOT ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
+		SDL_SetTextureScaleMode(x->t, larger && game_frame(album_at(st, v->i)) ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
 		SDL_SetTextureAlphaMod(x->t, (Uint8)lroundf(64 + 191 * st_));
 		SDL_RenderCopyF(r, x->t, &src, &dst);
 		SDL_SetTextureAlphaMod(x->t, 255);
@@ -706,10 +724,11 @@ static void view_draw(viewer *v)
 			draw_wait(v, now);
 		} else if (!video_moves(v)) {
 			/* Not moving: the mark in the middle that A plays it */
-			ui_round_rect(r, &(SDL_Rect){ W / 2 - 52, H / 2 - 52, 104, 104 }, 52, (SDL_Color){ 0, 0, 0, 150 });
-			album_play_mark(r, (float)W / 2 - 16, (float)H / 2, 44, (SDL_Color){ 255, 255, 255, 255 });
+			play_mark(r);
 		}
 	}
+	/* A clip as a recording that stands: A plays it */
+	if (t >= 1 && is_clip(v) && !v->sheet && v->step == 1) play_mark(r);
 	if (t >= 1 && !away && !v->more && (!v->bars_off || v->sheet)) draw_bars(v);
 	/* As over a video of MP4's: too big for this handheld, or no picture of it */
 	if (vt && v->far && !v->sheet)
@@ -900,6 +919,14 @@ static int view_keys(viewer *v)
 			uisound_play(DS_SOUND_EDGE);
 			return 1;
 		}
+	}
+	if (in->pressed[IN_ACCEPT] && is_clip(v)) {
+		uisound_play(DS_SOUND_ACCEPT);
+		v->i = clip_open(st, v->i);
+		zoom_rest(v);
+		v->words_for = v->game_for = -1;
+		st->view_for = -1;
+		return 1;
 	}
 	if (in->pressed[IN_ACCEPT]) {
 		uisound_play(DS_SOUND_ACCEPT);
@@ -1120,6 +1147,9 @@ void album_view_shot(album_state *st, const char *name)
 		if (strstr(name, "video"))
 			for (int i = 0; i < st->nlist; i++)
 				if (album_at(st, i)->kind == ALB_VIDEO) { at = i; break; }
+		if (strstr(name, "clip"))
+			for (int i = 0; i < st->nlist; i++)
+				if (album_at(st, i)->kind == ALB_CLIP) { at = i; break; }
 		/* A screenshot of a system turned off the home */
 		if (!strcmp(name, "sheet-off"))
 			for (int i = 0; i < st->nlist; i++) {
@@ -1159,4 +1189,6 @@ void album_view_shot(album_state *st, const char *name)
 		}
 	}
 	view_draw(&v);
+	/* Its menu, over the frame it is paused at: its own picture stands in */
+	if (!strcmp(name, "viewer-clip-menu")) clip_menu_shot(st, v.i);
 }

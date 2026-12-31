@@ -5,6 +5,7 @@
 #include "macfiles.h"
 #include "recleft.h"
 #include "recproto.h"
+#include "../diatom/src/clipfile.h"
 #include "shotname.h"
 #include "vidstill.h"
 
@@ -163,6 +164,15 @@ static void video_facts(const char *path, alb_item *it)
 	fclose(f);
 }
 
+/* How long a clip is, which it says itself */
+static void clip_facts(const char *path, alb_item *it)
+{
+	char meta[CLIP_META_MOST], ms[24];
+
+	if (!clip_meta(path, meta, sizeof meta) || !clip_said(meta, "ms", ms, sizeof ms)) return;
+	it->ms = (unsigned)strtoul(ms, NULL, 10);
+}
+
 /* A recording's own while it is written, or after a cut: its file, its list or
  * the count of its tries */
 static bool part_left(const char *name)
@@ -303,6 +313,12 @@ static bool one_shot(DIR *d, const char *dir, const char *rel, const char *name,
 		it->kind = ALB_VIDEO;
 		snprintf(p, sizeof p, "%s/%s", dir, name);
 		video_facts(p, it);
+	} else if (!lost && shot_is_clip(name)) {
+		char p[1536];
+
+		it->kind = ALB_CLIP;
+		snprintf(p, sizeof p, "%s/%s", dir, name);
+		clip_facts(p, it);
 	}
 	return true;
 }
@@ -970,6 +986,10 @@ int alb_deleted(const char *card, long today, alb_item **out)
 				x->kind = ALB_VIDEO;
 				del_file_path(card, d->path, p, sizeof p);
 				video_facts(p, x);
+			} else if (shot_is_clip(x->path)) {
+				x->kind = ALB_CLIP;
+				del_file_path(card, d->path, p, sizeof p);
+				clip_facts(p, x);
 			}
 		} else {
 			x->kind = ALB_PIC;

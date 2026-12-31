@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef ZYPEROS_CLIP_SCREEN_H
+#define ZYPEROS_CLIP_SCREEN_H
+
+/* A clip of a rewind opened from Album (DESIGN.md 11.68): Diatom shows it
+ * in the game's own core and has its keys (diatom/src/main.c, clip_show), and
+ * X there pauses it for the menu here: Play from Here, Loop, Save This Frame,
+ * Trim, Name and Export as Video. */
+#include "album_state.h"
+
+#include <stdbool.h>
+
+/* The clip at place `at` of the pictures in sight, and those L1 and R1 go on
+ * to from it, until B. The place to stand on after. What was saved from them
+ * (a part, a frame, a video) is in the list. */
+int clip_open(album_state *st, int at);
+
+/* A file saved while a clip is shown, by its path on the card: from
+ * on_hotkey (src/main.c), and nothing while a game is played */
+void clip_saved(const char *path);
+
+/* --album viewer-clip-menu: its menu over picture `at`, for a shot */
+void clip_menu_shot(album_state *st, int at);
+
+#endif

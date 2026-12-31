@@ -782,6 +782,13 @@ bool plat_resident_sync_rect(int timeout_ms);   /* shared: resident.c */
 /* Keys for the next RUN only, tab separated - "screens=2\tframeskip=late"
  * for a DS game. Cleared by the RUN that carries them. */
 void plat_resident_run_keys(const char *keys);   /* shared: resident.c */
+/* A game sent with clip= (src/clip_screen.h): how the player left the clip,
+ * "back", "prev" or "next", and why it could not be shown, "version", "saves"
+ * or "broken"; each "" for not */
+const char *plat_resident_clip_go(void);   /* shared: resident.c */
+const char *plat_resident_clip_why(void);   /* shared: resident.c */
+/* ...and how it went round as it was paused: 0 not, 1 all of it, 2 a part */
+int plat_resident_clip_loop(void);   /* shared: resident.c */
 /* The next game's whole button map, the SETMAP form, sent after its RUN as
  * given: the launcher builds it (src/remapstore.c). NULL or "" for none.
  * Like the RUN keys, it is for the next plat_resident_send only. */

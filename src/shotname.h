@@ -22,7 +22,10 @@
 /* ...and the launcher's own screens' in it, MENU+L1's (src/menukeys.h):
  * Screenshots/ZyperOS/ZyperOS 2026-11-22 10.04.31.png, "ZyperOS" the game */
 #define SHOT_LAUNCHER_DIR "ZyperOS"
-/* " 2026-11-18 21.40.05.png": what follows the game's name */
+/* A clip of a rewind's (diatom/src/clipfile.h), the same name with its own end */
+#define SHOT_CLIP ".clip"
+/* " 2026-11-18 21.40.05.png": what follows the game's name; a clip's end is
+ * one longer */
 #define SHOT_STAMP_LEN 19
 #define SHOT_TAIL_LEN (1 + SHOT_STAMP_LEN + 4)
 
@@ -34,7 +37,7 @@ void shot_game_part(const char *name, char *out, size_t n);
 /* A file in a Screenshots/<System> folder read: true when it is a shot,
  * "<game> YYYY-MM-DD HH.MM.SS.png" (".PNG" too), or a recording of the game,
  * the same name with ".mp4" (its time the one it began at; which of the two,
- * src/vidstill.h's vidstill_named says), with its game part into
+ * src/vidstill.h's vidstill_named says), or a clip (shot_is_clip), with its game part into
  * `game` (n bytes) and its time into *when (shot_secs). A name with no game
  * before the time, a time the calendar has not got, or any other file:
  * false. */
@@ -50,6 +53,9 @@ bool shot_secs_any(int year, int mon, int day, int hour, int min, int sec, long 
 long shot_day(long when);
 /* And its parts back */
 void shot_parts(long when, int *year, int *mon, int *day, int *hour, int *min, int *sec);
+
+/* A clip, by its name's end alone */
+bool shot_is_clip(const char *path);
 
 /* The shot's file name again, from its game part and its time: what
  * shot_parse read. Into out (n bytes); false when it does not fit. */

@@ -14,6 +14,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../diatom/src/png.h"
 #include "../src/album.h"
 #include "../src/vidstill.h"
 #include "../src/albumgrid.h"
@@ -1026,6 +1027,33 @@ static void recordings(void)
 	na = alb_albums(it, c, NULL, 0, al, 8);
 	ck(na == 4 && al[2].kind == ALB_A_GAME, "with none, there is no Videos");
 	free(it);
+	/* A clip of a rewind: a picture that says how long it plays */
+	{
+		static const char CLIP[] = "Screenshots/SNES/Super Metroid 2026-12-22 10.00.00.clip";
+		static const char SAID[] = "v=1\nrom=SNES/Super Metroid.sfc\nms=30000\n";
+		static const uint8_t px[4 * 4 * 4];
+		const png_more more = { "zyMt", (const uint8_t *)SAID, sizeof SAID - 1, 1 };
+		size_t n = 0;
+		uint8_t *whole = png_encode(px, 4, 4, 4, &more, 1, &n);
+
+		put_bytes(CLIP, whole, n);
+		free(whole);
+		put("Screenshots/SNES/Super Metroid 2026-12-22.clip", 2026, 12, 22);       /* not a name of ours */
+		del = NULL;
+		c = alb_scan(g_card, SYS, 3, 2, NULL, &it);
+		v = item(it, c, CLIP);
+		ck(v && v->kind == ALB_CLIP && v->ms == 30000 && !v->vw && v->owner == 0 && v->glen == 13, "a clip: its game, its system and its length");
+		ck(v && v == &it[0] && v->when == shot_secs(2026, 12, 22, 10, 0, 0), "the newest, by the time in its name");
+		ck(c == 2 && alb_count(g_card, SYS, 3, 2) == c, "counted with the pictures, and a file of another name is not");
+		na = alb_albums(it, c, NULL, 0, al, 8);
+		ck(na == 4 && al[2].kind == ALB_A_GAME && al[2].count == 2 && !strcmp(al[2].game, "Super Metroid"), "in its game's album, and no video");
+		ck(v && alb_delete(NULL, g_card, v, 10000) && !on_card(CLIP), "it is deleted as a picture is");
+		d = alb_deleted(g_card, 10004, &del);
+		ck(d == 1 && del[0].kind == ALB_CLIP && del[0].ms == 30000, "a clip still in Recently Deleted");
+		ck(d == 1 && alb_restore(g_card, &del[0]) && on_card(CLIP), "and goes back");
+		free(it);
+		free(del);
+	}
 	card_rm();
 }
 

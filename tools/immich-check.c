@@ -378,7 +378,8 @@ static void the_list(const char *root)
 	                                     "Screenshots/ZyperOS/ZyperOS 2026-11-22 10.04.31.png", "Saves/openbor/ScreenShots/Beats of Rage - 0000.png", "Screenshots/A B/G 2026-01-01 00.00.00.MP4" };
 	static const char *const NOT[] = { "Pictures/World Map.png", ".album/deleted/Screenshots/SNES/G 2026-11-20 09.12.40.png", "Screenshots/SNES/._G 2026-11-20 09.12.40.png",
 	                                   "Screenshots/SNES/notes.txt", "Screenshots/SNES/sub/G 2026-11-20 09.12.40.png", "Screenshots/G 2026-11-20 09.12.40.png", "Screenshots/SNES/G 2026-13-20 09.12.40.mp4",
-	                                   "Screenshots/../G 2026-11-20 09.12.40.png", "Videos/G 2026-11-20 09.12.40.mp4" };
+	                                   "Screenshots/../G 2026-11-20 09.12.40.png", "Videos/G 2026-11-20 09.12.40.mp4",
+	                                   "Screenshots/SNES/G 2026-11-20 09.12.40.clip" };
 	char card[512], game[64], p[1024], folder[64], sha[41], *b;
 	immup_list *l;
 	immup_file *f, one = { .path = "Screenshots/SNES/B 2026-11-20 09.10.00.png", .sha = "a9993e364706816aba3e25717850c26c9cd0d89d" };

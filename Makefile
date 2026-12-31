@@ -484,13 +484,13 @@ check-mesh-walk: native
 check-select-walk: native
 	@python3 tools/select-walk-check.py
 
-build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/clip.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/portal-serve-albumpick"' \
 	      -DBORDER_TMP='"$(CURDIR)/build-native/portal-serve-border"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/portal-serve-artnames"' \
-	      -o $@ tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c \
+	      -o $@ tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/clip.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lm -lsqlite3 -lpthread
 
 # Hare's transport, driven by a real client over a real socket. An HTTP parser
@@ -635,11 +635,11 @@ check-album: build-native/album-check
 
 build-native/album-check: tools/album-check.c tools/mp4make.h src/album.c src/album.h src/albumgrid.c src/albumgrid.h \
                           src/albumkeys.c src/albumkeys.h src/albumshow.c src/albumshow.h src/inbutton.h src/design.h \
-                          src/vidstill.c src/vidstill.h src/recproto.h \
+                          src/vidstill.c src/vidstill.h src/recproto.h src/clip.c diatom/src/clipfile.c diatom/src/clipfile.h diatom/src/png.c \
                           src/shotname.c src/shotname.h src/db.c src/db.h src/atomic.c src/atomic.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/album-check.c src/album.c src/albumgrid.c src/albumkeys.c src/albumshow.c \
-	      src/shotname.c src/vidstill.c src/atomic.c src/db.c -lsqlite3 -lm
+	      src/shotname.c src/vidstill.c src/atomic.c src/db.c src/clip.c diatom/src/png.c -lsqlite3 -lz -lm
 
 # A cut recording made whole beside the screen (src/albummend.h)
 check-albummend: build-native/albummend-check
@@ -649,7 +649,7 @@ build-native/albummend-check: tools/albummend-check.c tools/mp4make.h src/albumm
                               src/recproto.h src/recname.h src/recnone.h src/spawn.c src/spawn.h src/shotname.c src/db.c src/atomic.c tools/read-fault.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -include tools/read-fault.h -O1 -g -o $@ tools/albummend-check.c src/albummend.c src/album.c src/vidstill.c \
-	      src/spawn.c src/shotname.c src/atomic.c src/db.c -lsqlite3 -lm -lpthread
+	      src/spawn.c src/shotname.c src/atomic.c src/db.c src/clip.c -lsqlite3 -lz -lm -lpthread
 
 # Immich as words alone (tools/immich-check.c): its requests and replies
 # (src/immich.h), the card's list of what is there (src/immichup.h), and the

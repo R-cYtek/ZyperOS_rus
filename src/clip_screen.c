@@ -1,0 +1,277 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include "clip_screen.h"
+
+#include "../diatom/src/clipfile.h"
+#include "album_screen.h"
+#include "atomic.h"
+#include "aout_route.h"
+#include "device/desk.h"
+#include "ds/bottom_menu.h"
+#include "i18n.h"
+#include "ingame_screen.h"
+#include "keyboard.h"
+#include "launch_screen.h"
+#include "levels.h"
+#include "mp4c.h"
+#include "panel.h"
+#include "platform.h"
+#include "private.h"
+#include "theme.h"
+#include "share_screen.h"
+#include "ui.h"
+#include "uisound.h"
+#include "zyperdraw.h"
+
+#include <SDL_image.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define CLIP_NAME_MOST 64
+
+/* What was saved while a clip is open, for Album's list after it */
+static struct {
+	bool open;
+	char (*rel)[600];
+	int n, cap;
+} g_saved;
+
+void clip_saved(const char *path)
+{
+	const size_t card = strlen(P_CARD);
+
+	if (!g_saved.open || strncmp(path, P_CARD, card) || path[card] != '/') return;
+	if (g_saved.n == g_saved.cap) {
+		const int cap = g_saved.cap ? g_saved.cap * 2 : 8;
+		void *more = realloc(g_saved.rel, (size_t)cap * sizeof *g_saved.rel);
+
+		if (!more) return;
+		g_saved.rel = more;
+		g_saved.cap = cap;
+	}
+	snprintf(g_saved.rel[g_saved.n++], sizeof *g_saved.rel, "%s", path + card + 1);
+}
+
+/* ---- the menu over it ---------------------------------------------------- */
+
+enum { ROW_HERE, ROW_LOOP, ROW_FRAME, ROW_TRIM, ROW_NAME, ROW_VIDEO, ROWS };
+
+typedef struct {
+	app *a;
+	album_state *st;
+	const alb_item *it;
+	char path[1536];
+	char name[192], facts[256];
+	SDL_Texture *bg;           /* the paused frame */
+	int loop, sel;
+	bool video;                /* this handheld makes videos */
+	unsigned at;
+} clip_menu;
+
+static const char *row_word(int row)
+{
+	static const str_id word[ROWS] = { S_ALBUM_CLIP_HERE, S_ALBUM_CLIP_LOOP, S_ALBUM_CLIP_FRAME, S_ALBUM_CLIP_TRIM, S_ALBUM_CLIP_NAME, S_ALBUM_CLIP_VIDEO };
+
+	return T(word[row]);
+}
+
+static void clip_menu_draw(clip_menu *m, unsigned now)
+{
+	static const str_id loops[] = { S_MENU_OFF, S_ALBUM_CLIP_WHOLE, S_ALBUM_CLIP_PART };
+	ds_bottom_row row[ROWS];
+	const ds_bottom_menu b = { .title = m->name, .line = { m->facts }, .nlines = 1, .row = row, .nrows = ROWS, .sel = m->sel, .at = m->at };
+
+	for (int k = 0; k < ROWS; k++)
+		row[k] = (ds_bottom_row){ row_word(k), k == ROW_VIDEO && !m->video, k == ROW_LOOP ? T(loops[m->loop]) : NULL };
+	ds_bottom_menu_draw(m->a->r, &b, now);
+}
+
+/* Under the keyboard: the paused frame alone */
+static void menu_base(app *a, void *ctx) { paused_backdrop(a, ((clip_menu *)ctx)->bg, 0); }
+
+/* The clip's own name, typed: said in the file, whose name stays */
+static void rename_clip(clip_menu *m)
+{
+	char meta[CLIP_META_MOST], name[CLIP_NAME_MOST] = "";
+	uint8_t *whole;
+	size_t n = 0;
+	FILE *f;
+	bool ok = false;
+
+	if (!clip_meta(m->path, meta, sizeof meta)) { uisound_play(DS_SOUND_DENY); return; }
+	(void)clip_said(meta, "name", name, sizeof name);
+	kb_capital_next();
+	if (!name[0]) kb_placeholder_next(m->name);
+	if (keyboard_prompt(m->a, T(S_ALBUM_CLIP_NAME), name, sizeof name) != KB_ACCEPT) return;
+	if (clip_say(meta, sizeof meta, "name", name) && (whole = clip_resaid(m->path, meta, &n))) {
+		if ((f = atomic_open(m->path, 0644))) {
+			if (fwrite(whole, 1, n, f) == n) ok = atomic_commit(f, m->path);
+			else atomic_abort(f, m->path);
+		}
+		free(whole);
+	}
+	if (!ok) {
+		fprintf(stderr, "clip: %s could not be named\n", m->path);
+		result_message(m->a, T(S_ALBUM_CLIP_NAME), T(S_ALBUM_NOT_MOVED));
+		return;
+	}
+	album_words(m->st, m->it, m->name, sizeof m->name, m->facts, sizeof m->facts);
+}
+
+/* Diatom paused the clip for it (PAUSED for=clip). What is picked is said
+ * before the clip goes on, and done then. */
+static void menu_over(app *a, void *ctx)
+{
+	clip_menu *m = ctx;
+	const char *pv = plat_resident_last_preview();
+	void (*was_page)(app *, void *) = g_base_page;
+	void *was_ctx = g_base_ctx;
+	const char *ask = NULL;
+	bool loop_set = false, on = true;
+
+	m->bg = pv && *pv ? IMG_LoadTexture(a->r, pv) : NULL;
+	m->loop = plat_resident_clip_loop();
+	if (m->loop < 0 || m->loop > 2) m->loop = 0;
+	m->sel = 0;
+	m->at = anim_now();
+	g_base_page = menu_base;
+	g_base_ctx = m;
+	uisound_play(DS_SOUND_ACCEPT);
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	while (on && !want_quit && a->running) {
+		in_state *in = &a->in;
+		int ud, side;
+
+		plat_input_poll(in);
+		mp4_poll();
+		aout_apply(false);
+		if (in->quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) break;
+		if (in->pressed[IN_POWER] || idle_due(a)) { game_power_off(a); break; }
+		levels_keys(in, BOOST_HIDE);
+		ud = in_repeat_axis(in, IN_UP, IN_DOWN);
+		side = (in->pressed[IN_RIGHT] != 0) - (in->pressed[IN_LEFT] != 0);
+		if (ud) {
+			const int to = (m->sel + ud + ROWS) % ROWS;
+
+			step_sound(a, in->pressed[IN_UP] || in->held[IN_UP] ? IN_UP : IN_DOWN, m->sel, to);
+			m->sel = to;
+		} else if (m->sel == ROW_LOOP && (side || in->pressed[IN_ACCEPT])) {
+			m->loop = (m->loop + (side ? side : 1) + 3) % 3;
+			loop_set = true;
+			step_sound(a, side < 0 ? IN_LEFT : IN_RIGHT, 0, 1);
+		} else if (in->pressed[IN_ACCEPT]) {
+			static const char *const word[ROWS] = { "here", NULL, "frame", "trim", NULL, "video" };
+
+			if (m->sel == ROW_NAME) {
+				uisound_play(DS_SOUND_ACCEPT);
+				rename_clip(m);
+			} else if (m->sel == ROW_VIDEO && !m->video) {
+				uisound_play(DS_SOUND_DENY);
+			} else {
+				uisound_play(DS_SOUND_ACCEPT);
+				ask = word[m->sel];
+				on = false;
+			}
+		} else if (in->pressed[IN_BACK] || in->pressed[IN_X] || in->pressed[IN_MENU]) {
+			uisound_play(DS_SOUND_BACK);
+			on = false;
+		}
+		if (plat_run_power_pressed()) break;
+		tick_theme(a);
+		paused_backdrop(a, m->bg, 0);
+		clip_menu_draw(m, anim_now());
+#ifdef ZYPEROS_DESK
+		desk_note_focus("Clip", m->sel, row_word(m->sel));
+#endif
+		panel_leave_draw(a, 0);
+		plat_draw_osd(a->r);
+		plat_present();
+		ui_frame_rest(16);
+	}
+	g_base_page = was_page;
+	g_base_ctx = was_ctx;
+	if (plat_run_power_pressed()) {
+		/* STOP is said (game_power_off) */
+	} else if (want_quit || !a->running) {
+		plat_resident_line("STOP");
+	} else {
+		/* A loop first: a part of it is asked for as the clip goes on, and
+		 * what else was picked is done in its place */
+		if (loop_set) plat_resident_line("SETCLIP\tdo=loop\tloop=%d", ask && m->loop == 2 ? 0 : m->loop);
+		if (ask) plat_resident_line("SETCLIP\tdo=%s", ask);
+		game_go_on(a, m->bg);
+	}
+	if (m->bg) SDL_DestroyTexture(m->bg);
+	m->bg = NULL;
+}
+
+/* ---- opened from Album --------------------------------------------------- */
+
+/* The clip beside place `at`, on the side `d`; -1 for none */
+static int beside(const album_state *st, int at, int d)
+{
+	for (int i = at + d; i >= 0 && i < st->nlist; i += d)
+		if (album_at(st, i)->kind == ALB_CLIP) return i;
+	return -1;
+}
+
+int clip_open(album_state *st, int at)
+{
+	app *a = st->a;
+	char here[256], bin[1024];
+	clip_end end = CLIP_END_NOT;
+
+	/* As a game's start: File Transfer and Share Games' games first */
+	if (!xs_before_game(a) || !share_before_game(a)) return at;
+	g_saved.open = true;
+	g_saved.n = 0;
+	snprintf(bin, sizeof bin, "%s/zyrec", P_ROOT);
+	for (;;) {
+		const alb_item one = *album_at(st, at);
+		clip_menu m = { .a = a, .st = st, .it = &one, .video = access(bin, X_OK) == 0 };
+		char meta[CLIP_META_MOST], file[64], why[320] = "";
+		const int prev = beside(st, at, -1), next = beside(st, at, 1);
+		int shelf, game;
+
+		album_path(&one, m.path, sizeof m.path);
+		album_words(st, &one, m.name, sizeof m.name, m.facts, sizeof m.facts);
+		if (!album_game_of(st, &one, &shelf, &game)) {
+			snprintf(why, sizeof why, "%s", T(S_ALBUM_CLIP_NO_GAME));
+			end = CLIP_END_NOT;
+		} else if (!clip_meta(m.path, meta, sizeof meta) || !clip_said(meta, "file", file, sizeof file) || strchr(file, '/')) {
+			snprintf(why, sizeof why, "%s", T(S_ALBUM_CLIP_BROKEN));
+			end = CLIP_END_NOT;
+		} else {
+			end = launch_clip(a, shelf, &sys_games(&a->view[shelf])->items[game], m.path, file,
+			                  (prev >= 0 ? 1 : 0) | (next >= 0 ? 2 : 0), menu_over, &m, why, sizeof why);
+		}
+		redraw_now();
+		if (end == CLIP_END_NOT) {
+			uisound_play(DS_SOUND_DENY);
+			result_message(a, m.name, why);
+		}
+		if (end != CLIP_END_PREV && end != CLIP_END_NEXT) break;
+		at = end == CLIP_END_PREV ? prev : next;
+		album_focus(st, at);
+	}
+	g_saved.open = false;
+	if (end == CLIP_END_AWAY) return at;
+	snprintf(here, sizeof here, "%s", album_at(st, at)->path);
+	for (int i = 0; i < g_saved.n; i++) album_new_in(st, g_saved.rel[i]);
+	for (int i = 0; i < st->nlist; i++)
+		if (!strcmp(album_at(st, i)->path, here)) at = i;
+	album_focus(st, at);
+	return at;
+}
+
+void clip_menu_shot(album_state *st, int at)
+{
+	const alb_item *it = album_at(st, at);
+	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = 1 };
+
+	album_words(st, it, m.name, sizeof m.name, m.facts, sizeof m.facts);
+	clip_menu_draw(&m, anim_now());
+}

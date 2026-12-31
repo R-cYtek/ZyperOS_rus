@@ -4357,7 +4357,8 @@ static void clip_length(char *meta, size_t cap, long frames, double fps)
 	(void)clip_say(meta, cap, "ms", v);
 }
 
-static void clip_take(const char *of, double fps)
+/* `core`: the file the game runs in, whose name the launcher finds it by */
+static void clip_take(const char *of, const char *core, double fps)
 {
 	struct retro_system_info si;
 	char meta[CLIP_META_MOST] = "", said[16], v[64];
@@ -4368,6 +4369,8 @@ static void clip_take(const char *of, double fps)
 
 	if (!g_shots[0] || !of || !*of) { pop_up("NO CLIP", "HERE", "", 0); return; }
 	if (g_clip_state) { pop_up("ONE AT", "A TIME", "", 0); return; }
+	/* What a cheat writes is in no state and no answer: it would not play */
+	if (diatom_cheats_count() > 0) { pop_up("NO CLIP", "WITH CHEATS", "", 0); return; }
 	raw = rw_pack_clip(CLIP_SECONDS, &n);
 	frames = raw ? rw_piece(raw, n) : 0;
 	/* What it begins with is its picture in Album */
@@ -4380,6 +4383,15 @@ static void clip_take(const char *of, double fps)
 	g_core->get_system_info(&si);
 	(void)clip_say(meta, sizeof meta, "v", "1");
 	(void)clip_say(meta, sizeof meta, "rom", of);
+	{
+		const char *base = strrchr(core, '/');
+		const char *end;
+
+		base = base ? base + 1 : core;
+		end = strstr(base, "_libretro");
+		snprintf(v, sizeof v, "%.*s", (int)(end ? end - base : (long)strlen(base)), base);
+		(void)clip_say(meta, sizeof meta, "file", v);
+	}
 	(void)clip_say(meta, sizeof meta, "core", si.library_name ? si.library_name : "?");
 	(void)clip_say(meta, sizeof meta, "version", si.library_version ? si.library_version : "?");
 	(void)clip_say(meta, sizeof meta, "shelf", diatom_core_kind_from_shelf() ? "1" : "0");
@@ -4656,7 +4668,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 		}
 		if (down & keep) {
 			used = true;
-			clip_take(sn->clipof, fps);
+			clip_take(sn->clipof, sn->core, fps);
 		}
 		clip_poll(false);
 		/* SELECT a moment after L2 is their chord (chord.h) */
@@ -5095,6 +5107,7 @@ static bool clip_trim(long a, long b, double fps)
 	if (!clip_go(a + 1, false) || !rw_show(a + 1, &p)) { free(raw); return false; }
 	snprintf(meta, sizeof meta, "%s", g_clip.meta);
 	clip_length(meta, sizeof meta, b - a, fps);
+	(void)clip_say(meta, sizeof meta, "name", "");     /* the player's, for the whole one */
 	ok = clip_give(raw, n, &p, meta);
 	if (ok) printf("diatom: clip: trimmed to %.1f s\n", (double)(b - a) / fps);
 	return ok;
@@ -5130,7 +5143,7 @@ static bool clip_video(double fps)
 	rec_result r;
 	diatom_msg m;
 
-	if (!g_clip.enc[0] || !g_shots[0]) { pop_up("NO VIDEO", "HERE", "", 0); return true; }
+	if (!g_clip.enc[0] || !g_shots[0]) { pop_up("NO VIDEO", "", "", 0); return true; }
 	g_clip.at = rw_first() + 1;
 	g_clip.core = -1;
 	if (!clip_go(g_clip.at, false) || !frame_px()) goto failed;
@@ -5321,6 +5334,8 @@ static bool clip_show(const diatom_session *sn, double fps)
 		}
 		if ((down & X) || (menu && (up & MENU))) {
 			menu = false;
+			/* What its menu says of the loop, before the pause */
+			diatom_proto_send("CLIP\tloop=%d", (int)g_clip.loop);
 			snprintf(g_pause_for, sizeof g_pause_for, "clip");
 			g_pause_requested = diatom_proto_active();
 		}

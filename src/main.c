@@ -48,6 +48,7 @@
 #include "gamern_screen.h"
 #include "storage_screen.h"
 #include "album_screen.h"
+#include "clip_screen.h"
 #include "media_screen.h"
 #include "menu_panel.h"
 #include "confirmq.h"
@@ -2899,6 +2900,8 @@ void quick_bind(app *a, int s, const game_entry *g)
 	g_quick.states = ctl_has_states(sc->tag);
 }
 
+void quick_none(void) { memset(&g_quick, 0, sizeof g_quick); }
+
 /* The launcher owns the paths, so the launcher makes the directories - the
  * emulator writes where it is told and fails where it cannot. A missing mkdir
  * here once cost every preview on the card, silently, because writing to a
@@ -4652,6 +4655,12 @@ static void on_hotkey(const char *key, const char *path)
 	char body[CFG_STR * 2];
 
 	if (record_said(g_hotkey_app, key, path)) return;
+	/* A clip, or a video of one, which Diatom said itself over the game */
+	if (!strcmp(key, "clip-saved")) {
+		if (path) clip_saved(path);
+		shots_taken();
+		return;
+	}
 	if (!strcmp(key, "shot") && !path) {
 		const uis_cue c = uisound_shot(uisound_setting());
 
@@ -4673,6 +4682,7 @@ static void on_hotkey(const char *key, const char *path)
 		if (record_refused()) popup_picture(TOAST_PLAIN, T(S_HOTKEYS_REC_NOT_ON), NULL, path);
 		else popup_picture(TOAST_PLAIN, T(S_HOTKEYS_SHOT_SAVED), NULL, path);
 		/* and Album's group read again once the game ends */
+		clip_saved(path);
 		shots_taken();
 		return;
 	}
