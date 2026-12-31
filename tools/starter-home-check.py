@@ -34,6 +34,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -56,6 +57,8 @@ def check(ok, what):
         fails.append(what)
 
 
+# A step of the tutorial takes no press for its first moment (src/tour.c)
+DEAF = int(re.search(r'^#define DEAF_MS +(\d+)', (ROOT / 'src/tour.c').read_text(), re.M)[1]) / 1000 + 0.01
 TAGS = ('NES', 'MD', 'SFC', 'GBA')   # by name, as the home has them: GBA, MD, NES, SFC
 
 
@@ -154,6 +157,9 @@ def start(base, env, tour, walk=False, song=False, cut=None, early=False):
                     tap(sock, 'power')
                     p.wait(timeout=30)
                 return None, None
+            # Its step is on by now, and in an early start 224 to 243 ms old
+            # here (2026-12-31): START was let go by, and the tutorial went on
+            time.sleep(DEAF)
             tap(sock, 'start')
             if cut == 'ends':
                 def done():
