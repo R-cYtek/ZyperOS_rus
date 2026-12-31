@@ -144,27 +144,35 @@ export function leftOut(files = readdirSync(new URL("ui/", ROOT)).filter((f) => 
 	return out;
 }
 
-// What the app's own side can say: its strings that are sentences or the start of one, outside its tests and its log
 // Where a page compares something with a translated text that the app's own side says in English: [file, text]. What came from there is in
 // English in every language, so in any other the two are never the same, and what the page does then is not done. `said` is saidWords()
 export function readBack(said, files = readdirSync(new URL("ui/", ROOT)).filter((f) => f.endsWith(".js"))) {
 	const out = [], says = [...said.keys()], theirs = (s) => /\S \S+ \S/.test(s) && says.some((k) => k.startsWith(s));
-	const walk = (src, f, names) => {
-		const t = tokens(src), is = (i, x) => (t[i] || [])[1] === x;
-		// tr("..."), and where it is kept: NAME = tr("...")
-		const calls = t.flatMap((x, i) => x[0] === "id" && x[1] === "tr" && is(i + 1, "(") && (t[i + 2] || [])[0] === "str" && is(i + 3, ")") && theirs(t[i + 2][2]) ? [[i, i + 3, t[i + 2][2]]] : []);
-		for (const [a, , s] of calls) if (is(a - 1, "=") && !is(a - 3, ".") && (t[a - 2] || [])[0] === "id") names.set(t[a - 2][1], s);
-		const uses = t.flatMap((x, i) => x[0] === "id" && names.has(x[1]) && !is(i - 1, ".") ? [[i, i, names.get(x[1])]] : []);
-		for (const [a, b, s] of [...calls, ...uses]) {
-			const equal = is(a - 1, "=") && is(a - 2, "=") || is(b + 1, "=") && is(b + 2, "=") || is(b + 1, "!") && is(b + 2, "=");
-			if (equal || is(a - 1, "(") && /^(startsWith|endsWith|includes|indexOf|has)$/.test((t[a - 2] || [])[1])) out.push([f, s]);
+	const is = (t, i, x) => (t[i] || [])[1] === x, FIND = /^(startsWith|endsWith|includes|indexOf|has)$/, LIST = /^(includes|indexOf|some|find|findIndex)$/;
+	// a script's tokens, and those of the code in its templates; and each tr("...") of theirs in them
+	const lists = (src) => { const t = tokens(src); return [t, ...t.flatMap(([k, , v]) => k === "tpl" ? v.flatMap(lists) : [])]; };
+	const calls = (t) => t.flatMap((x, i) => x[0] === "id" && x[1] === "tr" && is(t, i + 1, "(") && (t[i + 2] || [])[0] === "str" && is(t, i + 3, ")") && theirs(t[i + 2][2]) ? [[i, i + 3, t[i + 2][2]]] : []);
+	const pages = files.map((f) => [f, lists(read("ui/" + f))]), all = new Map(), own = new Map(files.map((f) => [f, new Map()]));
+	// where one is kept: NAME = tr("..."), in its own page, and in capitals for every page
+	for (const [f, ts] of pages) for (const t of ts) for (const [a, , s] of calls(t)) {
+		const [k, x] = t[a - 2] || []; if (!is(t, a - 1, "=") || is(t, a - 2, "=") || is(t, a - 3, ".") || k !== "id") continue;
+		own.get(f).set(x, s); if (/^[A-Z][A-Z_]+$/.test(x)) all.set(x, s);
+	}
+	for (const [f, ts] of pages) for (const t of ts) {
+		const kept = (x) => own.get(f).get(x) || all.get(x), shut = [], open = [];
+		const at = t.map((x, i) => { if (x[0] === "p" && ")]}".includes(x[1])) shut[open.pop()] = i; const o = open.at(-1); if (x[0] === "p" && "([{".includes(x[1])) open.push(i); return o; });
+		const uses = t.flatMap((x, i) => x[0] === "id" && kept(x[1]) && !is(t, i - 1, ".") ? [[i, i, kept(x[1])]] : []);
+		for (const [a, b, s] of [...calls(t), ...uses]) {
+			const equal = is(t, a - 1, "=") && is(t, a - 2, "=") || is(t, b + 1, "=") && is(t, b + 2, "=") || is(t, b + 1, "!") && is(t, b + 2, "=");
+			// ([tr("..."), tr("...")].includes(x))
+			const listed = is(t, at[a], "[") && is(t, shut[at[a]] + 1, ".") && LIST.test((t[shut[at[a]] + 2] || [])[1]);
+			if (equal || listed || is(t, a - 1, "case") || is(t, a - 1, "(") && FIND.test((t[a - 2] || [])[1])) out.push([f, s]);
 		}
-		for (const [k, , v] of t) if (k === "tpl") v.forEach((p) => walk(p, f, names));
-	};
-	for (const f of files) walk(read("ui/" + f), f, new Map());
+	}
 	return out;
 }
 
+// What the app's own side can say: its strings that are sentences or the start of one, outside its tests and its log
 export function saidWords(files = readdirSync(new URL("src-tauri/src/", ROOT)).filter((f) => f.endsWith(".rs") && !/^(behindtest|realcard)\./.test(f))) {
 	const said = new Map();
 	for (const f of files) {
