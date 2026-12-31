@@ -52,7 +52,7 @@
     <string name="zy_card_none">このリーダーにカードが入っていません。</string>
     <string name="zy_card_several">このリーダーにカードが2枚以上入っています。1枚だけにしてください。</string>
     <string name="zy_card_unreadable">カードを読み込めません：%1$s</string>
-    <string name="zy_flash_drive">ゲーム機の Flash Drive、つまりカードの ZYPEROS 部分だけです。インストールや更新をするには、カードをカードリーダーに入れてください。</string>
+    <string name="zy_flash_drive">ゲーム機の Flash Drive、つまりカードの ZYPEROS 部分だけです。インストールやアップデートをするには、カードをカードリーダーに入れてください。</string>
     <string name="zy_card_other">このカードは %1$s 用です。ゲーム機の画面に戻って選んでください。</string>
     <string name="zy_card_gone">カードが見つかりません。もう一度つなぐか、別のカードを選んでください。</string>
     <string name="zy_need_reader">カードリーダーをこのスマホにつないでください。</string>
@@ -65,22 +65,22 @@
 
     <!-- What to do -->
     <string name="zy_action_title">何をしますか？</string>
-    <string name="zy_update_zyperos">ZyperOS を更新</string>
-    <string name="zy_update_card">カードを更新</string>
+    <string name="zy_update_zyperos">ZyperOS をアップデート</string>
+    <string name="zy_update_card">カードをアップデート</string>
     <string name="zy_update_what">新しいシステムを書き込みます。ゲーム、音楽、セーブデータはそのまま残ります。</string>
-    <string name="zy_update_none">このカードには更新できる ZyperOS がありません。</string>
+    <string name="zy_update_none">このカードにはアップデートできる ZyperOS がありません。</string>
     <string name="zy_fix_dark">真っ暗な画面を直す</string>
-    <string name="zy_fix_dark_what">更新してから何も表示されない R36S 向けです。ゲームとセーブデータは残ります。</string>
+    <string name="zy_fix_dark_what">アップデートしてから何も表示されない R36S 向けです。ゲームとセーブデータは残ります。</string>
     <string name="zy_install_zyperos">ZyperOS をインストール</string>
     <string name="zy_erase_install">消去してインストール</string>
     <string name="zy_erase_what">カードの中身をすべて消去してから、ZyperOS を入れます。</string>
-    <string name="zy_action_add_note">ZyperOS が入ったカードへの PICO-8 や PortMaster の追加と、Flash Drive 経由の更新は、パソコンの ZyperOS Installer で行います。どちらもカードのゲーム用パーティションに書き込むため、このアプリではできません。</string>
+    <string name="zy_action_add_note">ZyperOS が入ったカードへの PICO-8 や PortMaster の追加と、Flash Drive 経由のアップデートは、パソコンの ZyperOS Installer で行います。どちらもカードのゲーム用パーティションに書き込むため、このアプリではできません。</string>
     <string name="zy_need_action">やることを選んでください。</string>
-    <string name="zy_need_board">基板を選ぶか、「わからない」を選んでください。</string>
+    <string name="zy_need_board">基板を選ぶか、「不明」を選んでください。</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">お使いの %1$s にはどの基板が入っていますか？</string>
-    <string name="zy_board_sub">名前は基板に印刷されています。背面カバーの内側にあります。カードがどの画面パネルを動かすかを決めます。左上の Rockchip チップの隣に RAM チップが 1 つだけなら、R36S-V12 と印刷されていてもクローン基板です。クローン基板の中にあります。</string>
+    <string name="zy_board_sub">名前は基板に印刷されています。背面カバーの内側にあります。カードがどの画面パネルを動かすかを決めます。左上の Rockchip チップの隣に RAM チップが 1 つだけなら、R36S-V12 と印刷されていても互換機の基板です。「互換機の基板」の中にあります。</string>
     <string name="zy_stock_head">名前を確認できませんか？</string>
     <string name="zy_stock_read">付属のカードを読み込む</string>
     <string name="zy_stock_pick">.dtb ファイルを選ぶ</string>
@@ -95,14 +95,14 @@
     <string name="zy_stock_put_back">そのあと、ZyperOS 用のカードをリーダーに戻してください。</string>
     <string name="zy_board_group_common">よくある基板</string>
     <string name="zy_board_group_other">その他の基板</string>
-    <string name="zy_board_group_clone">クローン基板</string>
+    <string name="zy_board_group_clone">互換機の基板</string>
     <string name="zy_board_group_panel">パネル別</string>
-    <string name="zy_board_clone_hint">左上の Rockchip チップの隣に RAM チップが 1 つだけある基板はクローンです。R36S-V12 と印刷されていても同じです（本物の V12 には 2 つあります）。名前は dArkOS のものです。</string>
+    <string name="zy_board_clone_hint">左上の Rockchip チップの隣に RAM チップが 1 つだけある基板は互換機のものです。R36S-V12 と印刷されていても同じです（本物の V12 には 2 つあります）。名前は dArkOS のものです。</string>
     <string name="zy_board_group_motor">振動モーター</string>
-    <string name="zy_motor_title">このR36Sに追加した振動モーター</string>
+    <string name="zy_motor_title">振動モーターあり</string>
     <string name="zy_motor_off">自分またはお店で内部に取り付けた場合のみ。これがないと、ずっと回り続けます。</string>
     <string name="zy_motor_on">ゲームが振動するときだけ回り、それ以外は止まっています。</string>
-    <string name="zy_board_not_sure">わからない</string>
+    <string name="zy_board_not_sure">不明</string>
     <string name="zy_board_not_sure_desc">何も書き込みません。カードは標準のパネル %1$s を動かします。</string>
     <string name="zy_board_hint_black">画面が真っ暗なままなら、別の基板を選んでもう一度インストールしてください。</string>
     <string name="zy_panel_title">お使いの %1$s の画面パネルはどちらですか？</string>
@@ -149,7 +149,7 @@
 
     <!-- Review -->
     <string name="zy_review_title_erase">このカードを消去しますか？</string>
-    <string name="zy_review_title_update">このカードを更新しますか？</string>
+    <string name="zy_review_title_update">このカードをアップデートしますか？</string>
     <string name="zy_review_sub">カードと選んだ内容を確認して、開始してください。</string>
     <string name="zy_review_gone">カードが見つかりません</string>
     <string name="zy_review_gone_what">もう一度つなぐか、カードの画面に戻って別のカードを選んでください。</string>
@@ -171,7 +171,7 @@
 
     <!-- The write -->
     <string name="zy_working_install">ZyperOS をインストール中</string>
-    <string name="zy_working_update">カードを更新中</string>
+    <string name="zy_working_update">カードをアップデート中</string>
     <string name="zy_working_card_only">カードを書き込み中</string>
     <string name="zy_working_card">%1$s · %2$s · %3$s 用</string>
     <string name="zy_step_get">ダウンロード</string>
@@ -205,7 +205,7 @@
 
     <!-- How it ended -->
     <string name="zy_finished_fresh">ZyperOS がカードに入りました</string>
-    <string name="zy_finished_update">カードを更新しました</string>
+    <string name="zy_finished_update">カードをアップデートしました</string>
     <string name="zy_finished_written">カードに書き込みました</string>
     <string name="zy_finished_dark">カードを入れて POWER を押してください。</string>
     <string name="zy_finished_held">アプリがカードリーダーを保持しているため、スマホはカードに触れません。抜いて、カードを取り出せます。</string>
@@ -221,8 +221,8 @@
     <string name="zy_stopped_partway">途中で停止しました</string>
     <string name="zy_stopped_fresh">カードにはシステムが入っていません。</string>
     <string name="zy_stopped_fresh_what">戻って、もう一度インストールして完了してください。</string>
-    <string name="zy_stopped_update">更新が終わるまで、カードは起動しません。</string>
-    <string name="zy_stopped_update_what">戻って、もう一度更新してください。ゲーム、音楽、セーブデータは残っています。</string>
+    <string name="zy_stopped_update">アップデートが終わるまで、カードは起動しません。</string>
+    <string name="zy_stopped_update_what">戻って、もう一度アップデートしてください。ゲーム、音楽、セーブデータは残っています。</string>
     <string name="zy_failed">うまくいきませんでした</string>
     <string name="zy_failed_unknown">問題が発生しました。</string>
     <string name="zy_failed_wrote">カードの中身はもう信頼できません。戻って、もう一度インストールしてください。</string>
@@ -244,7 +244,7 @@
     <string name="zy_err_not_an_image">%1$s はカードのイメージではありません。.img または .img.xz のファイルを選んでください。</string>
     <string name="zy_err_other">問題が発生しました：%1$s。何も書き込まれていません。</string>
     <string name="zy_err_update_refused">何も書き込まれていません。%1$s</string>
-    <string name="zy_err_flash_drive">これはゲーム機の Flash Drive、つまりカードの ZYPEROS 部分だけです。インストールや更新をするには、カードをカードリーダーに入れてください。何も書き込まれていません。</string>
+    <string name="zy_err_flash_drive">これはゲーム機の Flash Drive、つまりカードの ZYPEROS 部分だけです。インストールやアップデートをするには、カードをカードリーダーに入れてください。何も書き込まれていません。</string>
     <string name="zy_err_check">カードを読み戻すと、書き込んだ内容と一致しませんでした。別のカードリーダーか別のカードで、もう一度お試しください。</string>
     <string name="zy_err_busy">カードを書き込み中です。終わるまで待ってから、もう一度お試しください。</string>
 

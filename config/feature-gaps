@@ -225,7 +225,7 @@ r36splus | SSH over the cable | untried | its Wi-Fi shares the USB port's lines,
 # Controls
 * | Battery on the lights (L2+R2) | none | it has no lights that can show the battery's four levels
 * | Stick calibration | none | it has no sticks
-r36s | Rumble | part | it has no motor of its own, and one its owner adds works once the switch for it is on in ZyperOS Installer // the Board step's "A rumble motor added to this R36S"
+r36s | Rumble | part | it has no motor of its own, and one its owner adds works once the switch for it is on in ZyperOS Installer // the Board step's "Has a rumble motor"
 r36h | Rumble | none | it has no motor
 rg35xxsp | Rumble | untried | nobody has felt it on an RG35XX SP yet // the pad's driver (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names | pull/1593
 r46h | Rumble | untried | nobody has felt it yet, and some units may have no motor
