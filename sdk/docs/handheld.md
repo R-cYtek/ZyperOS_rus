@@ -43,7 +43,7 @@ alone does all of it.
 
 ## 1. Developer Mode
 
-On the handheld, open **MENU > About > About ZyperOS** and hold **L2** and **R2**
+On the handheld, open **MENU > System > About ZyperOS** and hold **L2** and **R2**
 together for five seconds on its first page. Developer Mode is now on, and
 **MENU > System > Developer Mode**, the tab's last row, opens its page. The
 same hold turns it off again. While it is on and the handheld is on a

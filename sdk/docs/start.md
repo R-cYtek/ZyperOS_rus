@@ -196,7 +196,7 @@ Check [which images can start your app](what-an-app-is.md#an-app-never-asks-whic
 The handheld build needs an aarch64 Linux compiler with the target libraries. The pack needs `mksquashfs` from squashfs-tools 4.4 or later.
 
 1. Follow [the compiler instructions](handheld.md#the-compiler-one-time) for your computer.
-2. On the handheld, open **MENU > About > About ZyperOS**. On its first page, hold **L2** and **R2** together for five seconds. Developer Mode is now on.
+2. On the handheld, open **MENU > System > About ZyperOS**. On its first page, hold **L2** and **R2** together for five seconds. Developer Mode is now on.
 3. On the R36S and the handhelds of its family, also turn on **SSH over USB** on Developer Mode's page. It is off as it ships.
 4. Plug the handheld into your computer. Then, in the app's folder:
 
