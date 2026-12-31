@@ -294,7 +294,8 @@ int main(int argc, char **argv)
 	old = true;
 	ev_clock = CLOCK_REALTIME;
 	ck(!has_pidfds(), "the same kernel, and the menu with none of the files");
-	menu_round("alone", 300);
+	/* 380: it is there from about 230 ms on, and listens for 300 */
+	menu_round("alone", 380);
 	said_read(said);
 	ck(S.downs == 1 && S.ups == 1 && !S.told, "it opens its own, and a MENU pressed over it is its own");
 	old = false;

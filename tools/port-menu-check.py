@@ -304,7 +304,7 @@ def twice_walk(dw, start, env, card, sock):
         except (OSError, ValueError):
             pass
         early += 'ready in' not in w.text()
-        if not dw.until(lambda: w.at(dw.SHEET), 5):
+        if not dw.until(lambda: w.at(dw.SHEET)):
             lost.append(f'{n + 1}: "{w.state().get("screen")}"')
         elif n == 0:
             check(w.ends('menu') == CONTINUE, 'once more: the port goes on')
