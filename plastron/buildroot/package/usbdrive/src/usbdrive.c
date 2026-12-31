@@ -471,6 +471,19 @@ static void live_follow(void)
 	live_way(&live.d.out, AT_SLOT_MARK_OUT, AT_G_OUT_ON, AT_G_OUT_OFF, AT_SLOT_SPEED_OUT, AT_SLOT_TOTAL_OUT);
 }
 
+/* The first forced_eject can wait for a write. Put the waiting picture
+ * straight on the current buffer before handing it to splash: starting a
+ * child alone does not mean it has drawn a frame. No more rows follow. */
+static void finish_live(void)
+{
+	char path[PATH_MAX + 32];
+
+	if (!live.on || still > 0) return;
+	snprintf(path, sizeof path, "%s/finishing.raw", frames);
+	if (at_load(path, live.l.w, live.l.h, DEV_TURNED, live.page))
+		panel_update(live.page, 0, 0, live.l.w, live.l.h);
+}
+
 /* The live page down: whatever splash put up since is on glass */
 static void live_stop(void)
 {
@@ -1035,10 +1048,6 @@ int main(int argc, char **argv)
 				show(connected);
 			}
 		} else if (act == DRV_A_EJECT) {
-			/* Each drive's medium taken away, as a computer sees a card
-			 * pulled from its reader: it lets go of them, then the export
-			 * ends as an eject */
-			luns_eject(GADGET, luns);
 			end = DRV_PIXEL;
 			break;
 		}
@@ -1067,11 +1076,15 @@ int main(int argc, char **argv)
 	/* The side lights back to the battery at once */
 	if (live.d.lit) gauge_say("move 0 0");
 	say(end == DRV_EJECTED ? "usbdrive: ejected by the computer\n"
-	    : end == DRV_PIXEL ? "usbdrive: ejected on the handheld\n"
+	    : end == DRV_PIXEL ? "usbdrive: eject requested on the handheld\n"
 	    : end == DRV_UNPLUGGED ? "usbdrive: the cable came out\n"
 	    : end == DRV_SUSPENDED ? "usbdrive: the computer let the bus go: the cable came out, or it went to sleep\n"
 	    : end == DRV_POWER ? "usbdrive: POWER\n" : "usbdrive: no computer took it\n", NULL);
+	if (end == DRV_PIXEL) finish_live();
 	show("finishing.raw");
+	/* A request, not proof of release. Even if a drive refuses it,
+	 * export_off, sync and card_home's ownership check still apply. */
+	if (end == DRV_PIXEL) luns_eject(GADGET, luns);
 	/* splash has the display now; the live page's buffer can go */
 	usleep(100000);
 	live_stop();
