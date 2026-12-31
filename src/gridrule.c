@@ -84,13 +84,16 @@ static int round_row(int row, int nrows)
  * past the page it lands on */
 static void reach(int top, int win, int nrows, int *before, int *after)
 {
+	/* The smallest cover size already holds up to four rows. Keep one
+	 * neighbouring row in each direction instead of caching three pages. */
+	if (win == GG_ROWS_MAX) { *before = *after = 1; return; }
 	*before = win + (top <= 0);
 	*after = win + (top + win >= nrows);
 }
 
 static int window_rows(int win)
 {
-	return win < GG_ROWS ? GG_ROWS : win > GG_ROWS_MAX ? GG_ROWS_MAX : win;
+	return win < 1 ? 1 : win > GG_ROWS_MAX ? GG_ROWS_MAX : win;
 }
 
 bool gg_row_kept(int row, int top, int win, int nrows)

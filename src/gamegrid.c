@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A shelf as a grid of covers: see gamegrid.h, DESIGN.md 11.47 */
 #include "gamegrid.h"
+#include "albumgrid.h"
 #include "keyrepeat.h"   /* repeat_paced: the rows held, their glides */
 
 #include "artbadge_draw.h"
@@ -210,7 +211,36 @@ void gg_arts_free(gg_arts *t)
 
 static gg_geom geom_of(const gg_motion *m)
 {
-	return gg_geom_for(ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H, m->shape);
+	const int sw = ZYPEROS_SCREEN_W, sh = ZYPEROS_SCREEN_H;
+	const int w = sw - 2 * GG_MARGIN, h = GG_ROOM_FOOT(sh) - GG_ROOM_TOP;
+	gg_geom g = gg_geom_for(sw, sh, m->shape);
+
+	/* Start with the shelf's measured aspect, not Album's square crop.
+	 * Match its four pitches and limit both dimensions of the window. */
+	if (m->zoom) {
+		const float scale = (float)alb_zoom_tile(ALB_ZOOM_SHIPS + m->zoom) / alb_zoom_tile(ALB_ZOOM_SHIPS);
+		const int limit = m->zoom == 1 ? 10 : 12;
+		int cols = (int)lroundf(g.cols / scale);
+		int rows = (int)lroundf(g.rows / scale);
+
+		if (cols < 1) cols = 1;
+		if (cols > limit) cols = limit;
+		if (rows < 1) rows = 1;
+		if (rows > GG_ROWS_MAX) rows = GG_ROWS_MAX;
+		/* The bar below a lifted cover must clear the next row. */
+		if (scale < 1) g.gap = DS_GRID_GAP - 4;
+		const int cw = (w - (cols - 1) * g.gap) / cols;
+		const int ch = (h - (rows - 1) * g.gap) / rows;
+		const float fit = fminf(scale, fminf((float)cw / g.cw, (float)ch / g.ch));
+
+		g.cw = (int)lroundf(g.cw * fit);
+		g.ch = (int)lroundf(g.ch * fit);
+		g.cols = cols;
+		g.rows = rows;
+		g.x = GG_MARGIN + (w - cols * g.cw - (cols - 1) * g.gap) / 2;
+		g.y = GG_ROOM_TOP + (h - rows * g.ch - (rows - 1) * g.gap) / 2;
+	}
+	return g;
 }
 
 int gg_cols(const gg_motion *m)
@@ -242,6 +272,7 @@ static void place(gg_motion *m, int cursor, int count)
 	int cols = gg_cols(m), top = window_top(cursor, count, cols, gg_rows(m), -1);
 
 	m->set = true;
+	m->resizing = false;
 	m->cursor = cursor;
 	m->count = count;
 	m->cols = cols;
@@ -265,8 +296,14 @@ static uint32_t gg_since(const gg_motion *m, uint32_t from, uint32_t now)
 	return repeat_paced(now - from, m->every);
 }
 
+static bool resizing(const gg_motion *m, uint32_t now)
+{
+	return m->resizing && now - m->zoom_at < DS_MS_MOVE;
+}
+
 bool gg_moving(const gg_motion *m, uint32_t now)
 {
+	if (m->set && resizing(m, now)) return true;
 	return m->set && (gg_since(m, m->moved, now) < DS_MS_MOVE || gg_since(m, m->ring_moved, now) < DS_MS_QUICK) &&
 	       (m->top_from != m->top_to || m->fx_from != (float)(m->cursor % (m->cols ? m->cols : 1)) ||
 	        m->fy_from != (float)(m->cursor / (m->cols ? m->cols : 1)));
@@ -314,7 +351,7 @@ static void measure(gg_motion *m, const gg_info *in, void *ctx, uint32_t now)
 	gg_geom g = geom_of(m);
 	int first = (int)m->top_to * g.cols, last = first + g.rows * g.cols;
 
-	if (m->settled) return;
+	if (m->settled || resizing(m, now)) return;
 	for (int k = 0; k < in->count && n < 256; k++) {
 		/* nearest the cursor first, so a long shelf is measured where it is
 		 * looked at */
@@ -874,6 +911,44 @@ static SDL_FRect cell_rect(const gg_geom *g, float col, float row, float top)
 	                    (float)g->cw, (float)g->ch };
 }
 
+/* Scale the new layout about the focused cell, as Album does. The two
+ * endpoints are actual screen rectangles. A quick reversal starts from
+ * the current interpolated rectangle, including its scroll position. */
+static SDL_FRect zoom_rect(const gg_motion *m, SDL_FRect c, uint32_t now)
+{
+	if (!resizing(m, now)) return c;
+	const float left = 1 - ds_out((float)(now - m->zoom_at) / DS_MS_MOVE);
+	const SDL_FRect a = m->zoom_from, b = m->zoom_to;
+	const float sx = 1 + left * (a.w / b.w - 1), sy = 1 + left * (a.h / b.h - 1);
+
+	return (SDL_FRect){ b.x + left * (a.x - b.x) + (c.x - b.x) * sx,
+	                    b.y + left * (a.y - b.y) + (c.y - b.y) * sy, c.w * sx, c.h * sy };
+}
+
+static void zoom_to(gg_motion *m, int zoom, uint32_t now)
+{
+	gg_geom g = geom_of(m);
+	const float top = eased(m->top_from, m->top_to, gg_since(m, m->moved, now), DS_MS_MOVE);
+	const int cur = m->cursor;
+	const uint32_t since = gg_since(m, m->ring_moved, now);
+	const float x = eased(m->fx_from, (float)(cur % g.cols), since, DS_MS_QUICK);
+	const float fy = eased(m->fy_from, (float)(cur / g.cols), since, DS_MS_QUICK);
+	const SDL_FRect from = zoom_rect(m, cell_rect(&g, x, fy, top), now);
+
+	m->zoom = zoom;
+	g = geom_of(m);
+	place(m, cur, m->count);
+	/* Keep the same visual row where the new window permits it. */
+	const float y = from.y + from.h / 2;
+	const int row = (int)lroundf((y - g.y - g.ch / 2.0f) / (g.ch + g.gap));
+	const int aim = cur / g.cols - row;
+	m->top_from = m->top_to = window_top(cur, m->count, g.cols, g.rows, aim < 0 ? 0 : aim);
+	m->zoom_from = from;
+	m->zoom_to = cell_rect(&g, cur % g.cols, cur / g.cols, m->top_to);
+	m->zoom_at = now;
+	m->resizing = true;
+}
+
 /* Highlight's marks round the focus `f` where it is now, gliding (src/ds/
  * focus.h, DESIGN.md 11.47): Border's ring, Bar's bar under it, both on
  * whole pixels round the cover grown as the focus grows it; Lift and None
@@ -1092,6 +1167,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	SDL_Rect clip;
 	SDL_FRect focus = { 0 };
 	const ds_focus_marks mk = ds_focus_marks_of(DS_FOCUS_COVER);
+	const int zoom = in->zoomable ? in->zoom : 0;
 
 	SDL_GetRenderDrawBlendMode(r, &blend);
 	SDL_GetRenderDrawColor(r, &red, &green, &blue, &alpha);
@@ -1109,11 +1185,15 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	if (!m->set || m->count != in->count) {
 		gg_reset(m, in->cursor, in->count);
 		m->shape = in->kept > 0 ? in->kept : GG_SHAPE_NONE;
+		m->zoom = zoom;
+		place(m, in->cursor, in->count);
 		m->opened = now;
 	}
 	measure(m, in, ctx, now);
 	if (!m->settled) wait = 0;
 	follow(m, in->cursor, in->count, in->every, now);
+	if (in->count > 0 && zoom != m->zoom) zoom_to(m, zoom, now);
+	if (!resizing(m, now)) m->resizing = false;
 	g = geom_of(m);
 	if (gg_moving(m, now)) wait = 0;
 	top = eased(m->top_from, m->top_to, gg_since(m, m->moved, now), DS_MS_MOVE);
@@ -1124,9 +1204,17 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	/* The grid, in a window it scrolls through, room round it for
 	 * Highlight's marks and the lift (src/ds/focus.h) */
 	clip = (SDL_Rect){ 0, g.y - 24, ZYPEROS_SCREEN_W, g.rows * g.ch + (g.rows - 1) * g.gap + 48 };
+	if (m->resizing) {
+		/* Cells can enter from any edge. Leave the lift room but keep
+		 * covers clear of the clock, battery and scroll rail. */
+		clip.x = GG_MARGIN - 24;
+		clip.w = ZYPEROS_SCREEN_W - 2 * clip.x;
+		clip.y = GG_ROOM_TOP - 16;
+		clip.h = GG_ROOM_FOOT(sh) - clip.y + 24;
+	}
 	SDL_RenderSetClipRect(r, &clip);
 	if (in->count > 0) {
-		SDL_FRect f = cell_rect(&g, fx, fy, top);
+		SDL_FRect f = zoom_rect(m, cell_rect(&g, fx, fy, top), now);
 		int w = 0, h = 0;
 		float cb = 1;
 		SDL_Texture *t = texture(ctx, in->cursor, &w, &h, &cb);
@@ -1137,14 +1225,16 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 		focus = f;
 	}
 	first = (int)floorf(top) * g.cols;
+	const int last = first + (g.rows + (top > floorf(top))) * g.cols;
 	m->top_drawn = top;
 	m->holes = 0;
 	/* Twice: the covers out of focus, then over them the ones with a weight
 	 * in the focus's glide, each grown with it on its lift; every cover
 	 * with its hairline, and stepped back by what it is out of focus */
 	for (int pass = 0; pass < 2; pass++)
-	for (int i = first < 0 ? 0 : first; i < first + (g.rows + 1) * g.cols && i < in->count; i++) {
-		SDL_FRect c = cell_rect(&g, (float)(i % g.cols), (float)(i / g.cols), top), gc;
+	for (int i = first < 0 ? 0 : first; i < last && i < in->count; i++) {
+		const SDL_FRect base = cell_rect(&g, (float)(i % g.cols), (float)(i / g.cols), top);
+		SDL_FRect c = zoom_rect(m, base, now), gc;
 		const float wt = ds_focus_weight(&m->fw, i, in->cursor, gg_since(m, m->ring_moved, now));
 		int w = 0, h = 0;
 		float cb = 1;
@@ -1152,7 +1242,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 		SDL_Texture *t;
 
 		if ((wt > 0) != (pass == 1)) continue;
-		if (c.y > clip.y + clip.h || c.y + c.h < clip.y) continue;
+		if (c.y > clip.y + clip.h || c.y + c.h < clip.y || c.x + c.w < clip.x || c.x > clip.x + clip.w) continue;
 		t = texture(ctx, i, &w, &h, &cb);
 		if (!t || w <= 0 || h <= 0) {
 			/* still coming: the cell's place, quietly */
@@ -1169,7 +1259,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 			SDL_Rect lq = whole(shape);
 
 			if (mk.lift && wt > .02f) ui_lift_focus(r, &lq, mk.lift == DS_FOCUS_LIFT_HIGH, wt);
-			cover(r, in, ctx, i, t, w, h, cb, gc, c);
+			cover(r, in, ctx, i, t, w, h, cb, gc, base);
 			/* What it is, at its art's corner as on the row (MP4's All),
 			 * grown with the cell's lift */
 			if (in->badge_of) {
@@ -1221,7 +1311,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	rail(r, &g, top, in->count);
 	band(r, in, ctx, games, sh, phase, &wait);
 	{
-		key_hint foot[4];
+		key_hint foot[5];
 		int nf = 0;
 
 		foot[nf++] = (key_hint){ "B", T(in->inside ? S_GAMES_BACK : S_GAMES_SYSTEMS) };
@@ -1229,6 +1319,10 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 		if (in->count > 0 && in->resumable && !in->install && !in->howto && !in->opens && !games)
 			foot[nf++] = (key_hint){ "Y", T(S_GAMES_FRESH) };
 		if (in->count > 0 && !games) foot[nf++] = (key_hint){ "X", T(S_GAMES_DETAILS) };
+		if (!in->foot && in->zoomable && in->count > 0) {
+			foot[nf] = (key_hint){ "L2/R2", T(S_ALBUM_ZOOM) };
+			if (keyhints_height(foot, nf + 1, ZYPEROS_SCREEN_W - 2 * GG_MARGIN) == KEYHINTS_ROW) nf++;
+		}
 		keyhints_draw(r, in->foot ? in->foot : foot, in->foot ? in->nfoot : nf, GG_MARGIN,
 		              ZYPEROS_SCREEN_W - GG_MARGIN, GG_FOOT(sh), KEYHINTS_SPREAD, true, 255);
 	}

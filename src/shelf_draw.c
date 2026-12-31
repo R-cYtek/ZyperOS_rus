@@ -40,6 +40,7 @@
 #include "favorites.h"
 #include "focusfx.h"
 #include "gridrule.h"
+#include "albumgrid.h"
 #include "texload.h"
 #include "look.h"
 #include "mp4video.h"
@@ -1929,6 +1930,7 @@ static void draw_games(app *a)
 		 * and opens the preview from its cover. */
 		const game_entry *g = v->list.count ? sv_game(v, v->cursor) : NULL;
 		int owner = g ? shelf_owner(a, a->sys_cursor, v->cursor) : a->sys_cursor;
+		if (v->grid && g_clock_held && g_games_phase < 0) now = anim_now();
 		bool settled = v->grid ? !gg_moving(&v->gm, now) : !gl_moving(&v->lm, now);
 		games_info si = { 0 };
 		gl_info li;
@@ -1964,6 +1966,8 @@ static void draw_games(app *a)
 				.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
 				.label_of = v->ref ? allgames_pick_label : NULL,
 				.peek = grid_peek, .art_of = grid_art, .kept = v->grid_kept,
+				.zoomable = !is_apps(s) && !shots_shelf(a, a->sys_cursor),
+				.zoom = a->grid_zoom - ALB_ZOOM_SHIPS,
 				.played = g_game_page.valid ? g_game_page.played : "",
 				.origin = aw.origin ? aw.origin : shelf_origin(a, owner, g),
 				.has_achievements = g_game_page.valid && g_game_page.achievements,
@@ -3093,7 +3097,7 @@ static void mp4_song_step(app *a, int dir)
 	mp4_song_said(plat_now_ms());
 }
 
-/* L2 and R2 on the home and the games shelf: the menu music's track before
+/* Outside the games grid, L2 and R2: the menu music's track before
  * and the next, Zyper saying it as it starts (song_watch). Heard as a step
  * that moves; a press with no music to move, its music off or quiet for a
  * snap, is denied. On one track the setting moves, and is kept. While MP4
@@ -3105,6 +3109,22 @@ void song_keys(app *a)
 	char track[512];
 
 	if (!dir) return;
+	/* Game Grid owns both triggers, including the limit press. Keep the
+	 * track shortcuts everywhere else, including Home's system grid. */
+	if (a->screen == SCREEN_GAMES && a->view[a->sys_cursor].grid && a->view[a->sys_cursor].list.count > 0 &&
+	    !is_mp4(&a->sys.systems[a->sys_cursor]) && !is_apps(&a->sys.systems[a->sys_cursor]) &&
+	    !shots_shelf(a, a->sys_cursor)) {
+		const int z = a->grid_zoom + (a->in.pressed[IN_L2] ? 1 : -1);
+
+		if (z < 0 || z >= ALB_ZOOMS) { uisound_play(DS_SOUND_EDGE); return; }
+		grid_preview_cancel();
+		a->grid_zoom = z;
+		db_set_int(db_dev(), GG_ZOOM_KEY, z);
+		jumppop_hide();
+		step_sound(a, a->in.pressed[IN_L2] ? IN_L2 : IN_R2, 0, 1);
+		redraw_now();
+		return;
+	}
 	if (mp4c_heard()) { mp4_song_step(a, dir); return; }
 	if (!bgm_audible()) { uisound_play(DS_SOUND_DENY); return; }
 	moved_sound(a, dir > 0 ? IN_R2 : IN_L2);
