@@ -15,6 +15,7 @@
 #include "i18n.h"
 #include "platform.h"
 #include "theme.h"
+#include "tourdraw.h"
 #include "ui.h"
 #include "ds/layout.h"
 #include "ds/mark.h"
@@ -995,6 +996,23 @@ static void band(SDL_Renderer *r, const gg_info *in, void *ctx, int games, int s
 	if (in->cheats && *in->cheats) fact(r, in->cheats, x, fy, right);
 }
 
+/* Keep the picture's display aspect throughout, including a padded
+ * texture and non-square pixels. The whole grid fades behind it. */
+static void preview(SDL_Renderer *r, const gg_info *in, SDL_FRect tile)
+{
+	const float k = in->snap_k, a = fminf(1, 3 * k);
+	SDL_FRect box = { tile.x * (1 - k), tile.y * (1 - k),
+	                  tile.w + (ZYPEROS_SCREEN_W - tile.w) * k,
+	                  tile.h + (ZYPEROS_SCREEN_H - tile.h) * k };
+	const SDL_FRect dst = fit_in(box, in->snap_w, in->snap_h, 0);
+
+	SDL_SetRenderDrawColor(r, 0, 0, 0, (Uint8)lroundf(255 * k));
+	SDL_RenderFillRect(r, NULL);
+	SDL_SetTextureAlphaMod(in->snap, (Uint8)lroundf(255 * a));
+	SDL_RenderCopyF(r, in->snap, in->snap_src.w ? &in->snap_src : NULL, &dst);
+	SDL_SetTextureAlphaMod(in->snap, 255);
+}
+
 /* The video snap: the focused cell opens to two cells across (no wider than
  * the grid, no taller than it) over its neighbors, at the video's own shape,
  * growing from the focused cover as Highlight grew it, as the cover row's
@@ -1080,6 +1098,14 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 	g_cards_left = GG_CARDS_A_FRAME;
 	g_cards_wanted = false;
+	/* At full size nothing behind the picture is visible. Only a new
+	 * frame or a press needs to draw the grid again. */
+	if (in->expand && in->snap && in->snap_k >= 1 && in->snap_w > 0 && in->snap_h > 0) {
+		preview(r, in, focus);
+		SDL_SetRenderDrawColor(r, red, green, blue, alpha);
+		SDL_SetRenderDrawBlendMode(r, blend);
+		return wait;
+	}
 	if (!m->set || m->count != in->count) {
 		gg_reset(m, in->cursor, in->count);
 		m->shape = in->kept > 0 ? in->kept : GG_SHAPE_NONE;
@@ -1172,7 +1198,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 			ds_play_disc(r, (int)lroundf(gc.x + gc.w) - DS_BADGE_INSET_SMALL - DS_BADGE_SMALL,
 			             (int)lroundf(gc.y + gc.h) - DS_BADGE_INSET_SMALL - DS_BADGE_SMALL,
 			             DS_BADGE_SMALL, 255);
-		if (in->snap_wait > 0 && !(in->snap && in->snap_k > 0)) {
+		if (!in->expand && in->snap_wait > 0 && !(in->snap && in->snap_k > 0)) {
 			int bw = (int)lroundf(gc.w) - 2 * DS_BADGE_INSET_SMALL;
 			ds_bar(r, (int)lroundf(gc.x) + DS_BADGE_INSET_SMALL,
 			       (int)lroundf(gc.y + gc.h) - DS_BADGE_INSET_SMALL - DS_BAR, bw,
@@ -1181,12 +1207,16 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	}
 	/* The marks, over the covers, where the focus is now (gliding); under
 	 * a video snap, the snap's own */
-	if (in->count > 0 && !(in->snap && in->snap_k > 0)) marks_round(r, &mk, focus, 255);
+	if (in->expand && in->snap_wait > 0) {
+		SDL_FRect tile = ds_focus_tile(focus, &mk, 1);
+
+		tour_demo_ring(r, &tile, DS_RADIUS_CELL, 0, 0, in->snap_wait);
+	} else if (in->count > 0 && !(in->snap && in->snap_k > 0)) marks_round(r, &mk, focus, 255);
 	SDL_RenderSetClipRect(r, NULL);
 	if (!gg_moving(m, now)) named_ahead(r, &g, in, ctx, (int)floorf(top));
 	/* cards still to draw: another frame for them */
 	if (g_cards_wanted) wait = 0;
-	if (in->count > 0 && in->snap && in->snap_k > 0 && in->snap_w > 0 && in->snap_h > 0)
+	if (!in->expand && in->count > 0 && in->snap && in->snap_k > 0 && in->snap_w > 0 && in->snap_h > 0)
 		snap(r, in, &g, cell_rect(&g, (float)(in->cursor % g.cols), (float)(in->cursor / g.cols), top));
 	rail(r, &g, top, in->count);
 	band(r, in, ctx, games, sh, phase, &wait);
@@ -1202,6 +1232,8 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 		keyhints_draw(r, in->foot ? in->foot : foot, in->foot ? in->nfoot : nf, GG_MARGIN,
 		              ZYPEROS_SCREEN_W - GG_MARGIN, GG_FOOT(sh), KEYHINTS_SPREAD, true, 255);
 	}
+	if (in->expand && in->snap && in->snap_k > 0 && in->snap_w > 0 && in->snap_h > 0)
+		preview(r, in, ds_focus_tile(focus, &mk, 1));
 	SDL_SetRenderDrawColor(r, red, green, blue, alpha);
 	SDL_SetRenderDrawBlendMode(r, blend);
 	return wait;

@@ -4003,6 +4003,11 @@ neighbors. Its full scraped title, play time and achievement count appear below.
 A resumes an available saved game or starts it otherwise. Y starts it
 from the start; X opens its details, where Y makes it a favorite. A game without a cover keeps a readable text fallback.
 
+In the games **Grid**, a border fills around the selected cover for two seconds once its video preview is ready.
+The preview then fills the screen and keeps its original shape. A game without a preview keeps its cover.
+Press **B** to return to the same game. The preview stays closed until you move.
+Press **A** to start or resume the game.
+
 **Change Cover**, for a game you took screenshots of, opens them beside the
 cover the shelf shows now. Left and right move along them, the newest first,
 and A makes one the cover. **Put Back** gives you the old one again: press A on

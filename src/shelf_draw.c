@@ -60,6 +60,7 @@
 #include "snaps.h"
 #include "shots_screen.h"
 #include "snapshelf.h"
+#include "restdemo.h"
 #include "snapview.h"
 #include "sort.h"
 #include "stats.h"
@@ -1025,6 +1026,8 @@ static void game_page_facts(app *a, bool settled)
  * without drawing it again - a game, MP4, the dark screen on the cable, the
  * power button, the systems row - call snap_off. */
 static snapshelf g_snap_shelf;
+static restdemo g_grid_demo;
+static bool g_grid_mode, g_grid_over;
 float     g_shot_snap_k = -1;      /* --snap K, for a shot */
 float     g_shot_snap_wait = -1;   /* --snap-wait F, for a shot */
 float     g_shot_band = -1;        /* --band F, the Video view's band or the List view's details, for a shot */
@@ -1040,7 +1043,7 @@ int              g_snap_force_vol = -1;
  * `gen`: the card's media then (snapshelf_media_gen), so a run that brought
  * this game's snap has it worked out again (snapshelf_refocus) */
 static struct {
-	int sys, cursor;
+	int sys, cursor, owner, card, sib;
 	char file[LIB_PATH], path[LIB_PATH * 2];
 	bool es_wait;
 	unsigned gen;
@@ -1101,6 +1104,8 @@ static void fx_off(void);
 
 void snap_off(void)
 {
+	g_grid_mode = g_grid_over = false;
+	g_grid_demo = (restdemo){ 0 };
 	memset(&g_snap_shelf, 0, sizeof g_snap_shelf);
 	g_snap_focus.sys = -1;
 	snap_ask("", false);
@@ -1122,7 +1127,63 @@ static void shelf_snap_off(void)
 	if (!g_snap_lent) snap_off();
 }
 
-static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool settled,
+/* A game's preview borrows just one choice from the screensaver demo.
+ * Its bit is always zero, even on a shelf of thousands of games. */
+void grid_preview_cancel(void)
+{
+	g_grid_demo = (restdemo){ .seen = true };
+	if (g_grid_mode && !g_snap_lent) snap_ask("", false);
+	redraw_now();
+}
+
+bool grid_preview_back(void)
+{
+	if (!restdemo_up(&g_grid_demo)) return false;
+	restdemo_shut(&g_grid_demo, plat_now_ms());
+	redraw_now();
+	return true;
+}
+
+static void grid_preview(app *a, bool moved, bool front, unsigned now, games_info *info)
+{
+	restdemo *d = &g_grid_demo;
+	const char *path = g_snap_focus.path;
+
+	if (moved) *d = (restdemo){ 0 };
+	if (!front || !path[0] || (d->seen && restdemo_at(d, now) <= 0)) {
+		*d = (restdemo){ .seen = d->seen };
+		snap_ask("", false);
+		return;
+	}
+	/* Keep the cover while the matching first picture loads. A missing
+	 * or unreadable video never arms the ring or starts sound. */
+	snap_ask(path, !restdemo_up(d));
+	snapv_update(a->r);
+	info->snap = snapv_texture(&info->snap_w, &info->snap_h, &info->snap_src);
+#ifdef ZYPEROS_DESK
+	if (g_shot_snap_k > 0) {
+		if (!mp4v_texture(NULL)) mp4v_test_picture(a->r, 320, 240);
+		info->snap = mp4v_texture(NULL);
+		if (info->snap) SDL_QueryTexture(info->snap, NULL, NULL, &info->snap_w, &info->snap_h);
+		info->snap_src = (SDL_Rect){ 0 };
+	}
+#endif
+	if (!info->snap || info->snap_w <= 0 || info->snap_h <= 0) {
+		if (d->can) grid_preview_cancel();
+		return;
+	}
+	if (!d->can) {
+		restdemo_init(d, now);
+		d->can = 1;
+	}
+	restdemo_tick(d, 0, now);
+	if (restdemo_up(d)) snap_ask(path, false);
+	info->snap_wait = restdemo_line(d, 0, now);
+	info->snap_k = restdemo_at(d, now);
+	if (info->snap_k < 1) redraw_now();
+}
+
+static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool settled, bool expand,
                        games_info *info)
 {
 	if (g_snap_lent) {
@@ -1136,7 +1197,15 @@ static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool 
 	float k = 0;
 	int w = 0, h = 0;
 	bool front = g_home_live && settled && g, hold = false;
-	const bool moved = g && (snapshelf_refocus((snapshelf_at){ g_snap_focus.sys, g_snap_focus.cursor,
+	if (expand != g_grid_mode) {
+		const bool at_once = g_snap_shelf.at_once;
+		snap_off();
+		g_snap_shelf.at_once = at_once;
+		g_grid_mode = expand;
+	}
+	const bool moved = g && ((expand && (owner != g_snap_focus.owner || g_snap_focus.card != g->card ||
+	                                     g_snap_focus.sib != g->sib)) ||
+	                         snapshelf_refocus((snapshelf_at){ g_snap_focus.sys, g_snap_focus.cursor,
 	                                                           g_snap_focus.file, g_snap_focus.gen },
 	                                           (snapshelf_at){ a->sys_cursor, v->cursor, g->file,
 	                                                           snapshelf_media_gen() }) ||
@@ -1163,6 +1232,9 @@ static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool 
 		g_snap_focus.sys = a->sys_cursor;
 		g_snap_focus.cursor = v->cursor;
 		g_snap_focus.gen = snapshelf_media_gen();
+		g_snap_focus.owner = owner;
+		g_snap_focus.card = g->card;
+		g_snap_focus.sib = g->sib;
 		snprintf(g_snap_focus.file, sizeof g_snap_focus.file, "%s", g->file);
 		g_snap_focus.path[0] = '\0';
 		g_snap_focus.es_wait = false;
@@ -1172,6 +1244,10 @@ static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool 
 		if (on && !game_media(roms, folder, g->file, g->name, ES_VIDEO, false,
 		                      g_snap_focus.path, sizeof g_snap_focus.path))
 			g_snap_focus.es_wait = !es_ready(roms, folder);
+	}
+	if (expand && !shot_path) {
+		grid_preview(a, moved, front, now, info);
+		return;
 	}
 	req = snapshelf_step(&g_snap_shelf, g ? g_snap_focus.path : "", front,
 	                     snapv_texture(NULL, NULL, NULL) != NULL, now, &hold, &k);
@@ -1799,7 +1875,7 @@ static void draw_games(app *a)
 		game_page_facts(a, !games_moving(&v->row, now));
 		apps_words_of(a, owner, g, &aw);
 		g_snap_shelf.at_once = true;
-		shelf_snap(a, v, g && !g->folder && !aw.is ? g : NULL, owner, !held, &si);
+		shelf_snap(a, v, g && !g->folder && !aw.is ? g : NULL, owner, !held, false, &si);
 		g_snap_shelf.at_once = false;
 		/* Send's pick mode: its hints for the shelf's own, A's among them */
 		if (picking) snf = share_pick_foot(a, sfoot, 4, true);
@@ -1849,8 +1925,8 @@ static void draw_games(app *a)
 		 * snap plays in its cover's place (2026-11-13: the List plays the
 		 * video preview too), asked the frame the focus comes, as
 		 * the Video view's is, not while a direction is held (my pick in the
-		 * List View lab, 2026-11-23); on the grid when it has stopped on it,
-		 * after hold-snap */
+		 * List View lab, 2026-11-23). The Grid waits on the focused game
+		 * and opens the preview from its cover. */
 		const game_entry *g = v->list.count ? sv_game(v, v->cursor) : NULL;
 		int owner = g ? shelf_owner(a, a->sys_cursor, v->cursor) : a->sys_cursor;
 		bool settled = v->grid ? !gg_moving(&v->gm, now) : !gl_moving(&v->lm, now);
@@ -1865,9 +1941,12 @@ static void draw_games(app *a)
 
 		game_page_facts(a, settled);
 		apps_words_of(a, owner, g, &aw);
+		const bool expand = v->grid && !picking && g && !g->folder && !aw.is &&
+		                    !is_port(&a->sys.systems[owner]) && !card2_shelf_grey(g);
+		if (expand) settled = settled && v->gm.set && v->gm.cursor == v->cursor && !dir_held(a);
 		g_snap_shelf.at_once = !v->grid;
 		shelf_snap(a, v, g && !g->folder && !aw.is ? g : NULL, owner,
-		           v->grid ? settled : !dir_held(a), &si);
+		           v->grid ? settled : !dir_held(a), expand, &si);
 		g_snap_shelf.at_once = false;
 		/* Send's pick mode: its hints, and the tick on a picked game */
 		if (picking) snf = share_pick_foot(a, sfoot, 4, false);
@@ -1897,7 +1976,7 @@ static void draw_games(app *a)
 				.inside = v->dir[0] != '\0',
 				.earned = g_game_page.earned, .total = g_game_page.total,
 				.snap = si.snap, .snap_w = si.snap_w, .snap_h = si.snap_h,
-				.snap_src = si.snap_src, .snap_k = si.snap_k, .snap_wait = si.snap_wait,
+				.snap_src = si.snap_src, .snap_k = si.snap_k, .snap_wait = si.snap_wait, .expand = expand,
 				.has_snap = g && game_snap(a, v->cursor, dir_held(a)),
 				.start_word = T(S_GAMES_TO_LIST),
 				.a_word = share_pick_a_word(a) ? share_pick_a_word(a) : aw.is ? aw.a_word : grey_a_word(g),
@@ -1906,7 +1985,8 @@ static void draw_games(app *a)
 				.every = in_held_every(&a->in),
 			};
 			wait = gg_draw(&v->gm, a->r, &gi, game_get_tex, a, now, title_phase(a));
-			jump_pop(a, ZYPEROS_SCREEN_W / 2, 340);
+			g_grid_over = gi.expand && gi.snap && gi.snap_k > 0;
+			if (!g_grid_over) jump_pop(a, ZYPEROS_SCREEN_W / 2, 340);
 			if (v->gm.settled && !v->grid_saved) {
 				if (fabsf(v->gm.measured - v->grid_kept) > .005f)
 					grid_shape_save(a, a->sys_cursor, v->gm.measured);
@@ -2008,7 +2088,7 @@ static void draw_games(app *a)
 		.grey = g && card2_shelf_grey(g),
 		.label_of = v->ref ? allgames_pick_label : NULL,
 	};
-	shelf_snap(a, v, folder || aw.is ? NULL : g, owner, !games_moving(&v->row, now), &info);
+	shelf_snap(a, v, folder || aw.is ? NULL : g, owner, !games_moving(&v->row, now), false, &info);
 	shelf_focusfx(a, v, folder ? NULL : g, owner, !games_moving(&v->row, now), now, &info);
 	unsigned wait = games_draw(&v->row, a->r, &info, game_get_tex, a, now, title_phase(a));
 	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
@@ -2446,6 +2526,7 @@ void draw_shelf(app *a)
 	texload_drain(a);
 	prime_home(a);
 	draw_background(a);
+	g_grid_over = false;
 	g_video_playing = false;           /* the Video view's, below, says otherwise */
 	/* MP4 opened over the page draws its own shelf (a card with films or
 	 * books and no music): the page is back when MP4 closes */
@@ -2453,6 +2534,7 @@ void draw_shelf(app *a)
 	else if (!g_saved_words && no_games(a)) { shelf_snap_off(); draw_no_games(a); }
 	else if (a->screen == SCREEN_SYSTEMS) { shelf_snap_off(); draw_systems(a); }
 	else draw_games(a);
+	if (g_grid_over) return;
 	draw_status(a);
 	if (a->screen == SCREEN_SYSTEMS) g_title_caps = (SDL_Rect){0};
 	/* Send's pick mode: its pill in the top bar's middle, where the song's

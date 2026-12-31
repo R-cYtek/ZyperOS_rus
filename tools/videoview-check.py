@@ -25,6 +25,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from PIL import Image
+
 import scratch
 
 scratch.programs()             # those it starts end with it
@@ -79,7 +81,10 @@ def until(get, ok, secs=30.0):
     return got
 
 
-def run(tmp, name, snaps, saver, extra):
+VIDEO = (8, 144, 185)
+
+
+def run(tmp, name, snaps, saver, extra, view='video', enabled=True):
     base = tmp / name
     for d in ('ZyperOS', 'Roms', 'userdata', 'shared', 'web'):
         (base / d).mkdir(parents=True)
@@ -89,19 +94,26 @@ def run(tmp, name, snaps, saver, extra):
     (base / 'ZyperOS/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
     folder = base / 'Roms' / sfc[0].split('|')[2]
     (folder / '.media').mkdir(parents=True)
-    for g in GAMES:
+    games = GAMES if view == 'video' else [f'Clip {i:02d}' for i in range(42)]
+    for g in games:
         (folder / f'{g}.sfc').touch()
-        if snaps:
+        if snaps and (view == 'video' or g == games[35]):
             (folder / '.media' / f'{g}.mp4').write_bytes(b'\0' * 64)
     env = dict(os.environ, ZYPEROS_ROOT=str(base / 'ZyperOS'), ZYPEROS_CARD=str(base),
                ZYPEROS_ROMS=str(base / 'Roms'), ZYPEROS_USERDATA=str(base / 'userdata'),
                ZYPEROS_SHARED=str(base / 'shared'), ZYPEROS_WEB=str(base / 'web'),
                ZYPEROS_FONT=str(ROOT / 'design/fonts/menu.ttf'))
+    if view == 'grid':
+        Image.new('RGB', (320, 240), VIDEO).save(base / 'clip.png')
+        env['ZYPEROS_SHOT_VIDEO'] = str(base / 'clip.png')
+    env['ZYPEROS_MP4_SOCKET'] = str(base / 'player.sock')
     subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
     with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
-        db.execute("insert or replace into settings(key,value) values('view.SFC','video')")
+        db.execute("insert or replace into settings(key,value) values('view.SFC',?)", (view,))
         db.execute("insert or replace into settings(key,value) values('saver',?)", (str(saver),))
-    (base / 'ZyperOS/.last').write_text('SFC\nAlpha.sfc\n\n')
+        if not enabled:
+            db.execute("insert or replace into settings(key,value) values('snaps.play','0')")
+    (base / 'ZyperOS/.last').write_text('SFC\n' + ('Alpha' if view == 'video' else games[35]) + '.sfc\n\n')
     sock = Path(tempfile.gettempdir()) / f'zyperos-vvcheck-{os.getpid()}-{name}.sock'
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(tmp / f'{name}-flags'),
@@ -109,7 +121,7 @@ def run(tmp, name, snaps, saver, extra):
     (tmp / f'{name}-flags').mkdir()
     env.pop('ZYPEROS_HEADLESS', None)
     log = open(tmp / f'{name}.log', 'w')
-    p = subprocess.Popen([str(BINARY), '--device', 'brick', *extra], env=env, stdout=log,
+    p = subprocess.Popen([str(BINARY), '--device', 'brick' if view == 'video' else 'pixel2', *extra], env=env, stdout=log,
                          stderr=subprocess.STDOUT)
     try:
         end = time.time() + 30
@@ -162,12 +174,68 @@ def saver(tmp):
         stop(sock, p, log)
 
 
+def grid(tmp, name, extra, enabled=True):
+    # A high cursor is a game number, never a bit in the demo's choice mask.
+    got = run(tmp, name, True, 0, extra, view='grid', enabled=enabled)
+    if not got:
+        return
+    sock, p, log, logfile = got
+    try:
+        def full():
+            path = tmp / 'grid.png'
+            assert ask(sock, 'shot ' + str(path))['ok']
+            with Image.open(path) as picture:
+                w, h = picture.size
+                return all(picture.getpixel((w // 2, y))[:3] == VIDEO for y in (4, h // 2, h - 5))
+
+        state = ask(sock, 'state')
+        check(state['screen'] == 'games' and state['cursor'] == 35, 'Grid focuses game 35')
+        check(not full(), 'the focused cover stays on the grid at first')
+        if not enabled or not extra:
+            check(not until(full, bool, 2.6), f'{name}: no video without an enabled, decoded frame')
+            press_once(sock, 'b')
+            check(until(lambda: ask(sock, 'state')['screen'], lambda s: s != 'games', 3) == 'systems',
+                  f'{name}: B leaves the grid')
+            return
+        check(until(full, bool, 6), 'the focused preview fills the screen over the heading and keys')
+        press_once(sock, 'b')
+        until(full, lambda up: not up, 2)
+        time.sleep(2.5)  # past another hold and open
+        st = ask(sock, 'state')
+        check(st['screen'] == 'games' and st['cursor'] == 35 and not full(),
+              'B puts the preview away until the focus moves')
+        if st['screen'] != 'games':
+            return
+        for turn in ('menu', 'still'):
+            press_once(sock, 'right')
+            check(until(lambda: ask(sock, 'state')['cursor'], lambda i: i == 36, 3) == 36,
+                  'Right selects a game without a preview')
+            check(not until(full, bool, 2.6), 'no clip or stale picture on a still')
+            press_once(sock, 'left')
+            check(until(full, bool, 6), 'movement arms the preview again')
+            if turn == 'menu':
+                press_once(sock, 'menu')
+                screen = until(lambda: ask(sock, 'state')['screen'], lambda s: s != 'games', 3)
+                check(screen != 'games' and not full(), 'MENU takes the screen from the preview')
+                press_once(sock, 'b')
+                check(until(lambda: ask(sock, 'state')['screen'], lambda s: s == 'games', 3) == 'games'
+                      and not full(), 'the menu returns to the grid')
+        press_once(sock, 'right')
+        check(until(lambda: ask(sock, 'state')['cursor'], lambda i: i == 36, 3) == 36 and not full(),
+              'Right from the full preview moves to the still immediately')
+    finally:
+        stop(sock, p, log)
+
+
 def main():
     if not BINARY.is_file():
         print('check-videoview: build-native/zyperos missing (make native)')
         return 1
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-vvcheck-'))
     try:
+        grid(tmp, 'grid', ['--snap', '1'])
+        grid(tmp, 'off', ['--snap', '1'], enabled=False)
+        grid(tmp, 'no-frame', [])
         saver(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

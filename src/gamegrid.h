@@ -129,7 +129,7 @@ typedef struct {
 	int snap_w, snap_h;
 	SDL_Rect snap_src;
 	float snap_k, snap_wait;
-	bool has_snap;
+	bool has_snap, expand;     /* the game Grid's full-screen preview */
 	/* The focused entry's facts, as the cover row has them; `needs` its
 	 * firmware the card lacks, in **warning** */
 	const char *played, *origin, *needs;
