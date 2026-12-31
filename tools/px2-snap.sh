@@ -24,7 +24,7 @@
 #                                      Saves/mame2003-plus/, Flycast's NAOMI
 #                                      and Atomiswave Saves/reicast/, OpenBOR's
 #                                      Saves/openbor/Saves/
-#   .userdata/shared/.zyperos/<folder>/<name>.auto.state and .bmp, .1 to .6
+#   .userdata/shared/.zyperos/<folder>/<name>.auto.state and .png (.bmp in older versions), .1 to .6
 #                                      the Auto state (resume), the six slots
 #                                      (the quick slot is one of them) and
 #                                      their pictures, and .auto.lang (a DS
@@ -128,6 +128,7 @@ candidates() {
 	esac
 	for s in auto 1 2 3 4 5 6; do
 		echo "$STATES/$FOLDER/$sbase.$s.state"
+		echo "$STATES/$FOLDER/$sbase.$s.png"
 		echo "$STATES/$FOLDER/$sbase.$s.bmp"
 	done
 	echo "$STATES/$FOLDER/$sbase.auto.lang"

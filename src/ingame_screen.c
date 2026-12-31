@@ -402,7 +402,7 @@ static int slot_strip(app *a, SDL_Texture *bg, int saving)
 
 			if (port) port_saves_slot(slot, NULL, 0, pth, sizeof pth);
 			else slot_preview_path(a, o, g, slot, pth, sizeof pth);
-			SDL_Surface *sf = IMG_Load(pth);
+			SDL_Surface *sf = pic_there(pth, sizeof pth) ? IMG_Load(pth) : NULL;
 			if (sf) {
 				sv.thumb[i] = SDL_CreateTextureFromSurface(a->r, sf);
 				SDL_FreeSurface(sf);
@@ -1960,7 +1960,7 @@ static void qs_draw(void *app_, int k, int x, int y, int w, int h)
 
 		g_qs_tried[k] = true;
 		slot_preview_path(a, o, g, k + 1, pth, sizeof pth);
-		if ((sf = IMG_Load(pth))) {
+		if (pic_there(pth, sizeof pth) && (sf = IMG_Load(pth))) {
 			g_qs_tex[k] = SDL_CreateTextureFromSurface(a->r, sf);
 			SDL_FreeSurface(sf);
 		}
@@ -2831,11 +2831,11 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 			if (sel == GM_SAVE) {
 				gm_after(LOADSTATE_CONTINUE, "SAVE\tpath=%s", sp);
 				/* The paused frame is what the save holds, and Diatom already
-				 * wrote it as the pause preview: copy it beside the state so
+				 * wrote it as the pause preview: kept beside the state so
 				 * the strip can show what is inside the slot. */
 				slot_preview_path(a, o, sv_game(sv, sv->cursor),
 				                  slot, pp, sizeof pp);
-				copy_file(plat_resident_last_preview(), pp);
+				pause_picture_keep(pp);
 			} else {
 				char up[LIB_PATH * 2];
 

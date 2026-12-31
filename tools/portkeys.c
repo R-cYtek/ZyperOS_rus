@@ -4029,7 +4029,7 @@ static bool port_autosave(char *why, size_t n)
 			snprintf(why, n, "failed");
 			return false;
 		}
-		snprintf(pic, sizeof pic, "%s.auto.bmp", stem);
+		snprintf(pic, sizeof pic, "%s.auto.png", stem);
 		keep_drop_picture(pic);
 		ps_picture(PORT_MENU_STILL, pic);
 		auto_saved = true;

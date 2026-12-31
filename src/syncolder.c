@@ -576,7 +576,7 @@ bool syncolder_move(const char *dir, const char *name, const char *vdir, const c
  * each of them */
 static const char *part_end(const char *name, bool fresh)
 {
-	static const char *const OURS[] = { ".srm", ".rtc", ".state", ".bmp" };
+	static const char *const OURS[] = { ".srm", ".rtc", ".state", ".png", ".bmp" };
 	size_t i;
 
 	for (i = 0; !fresh && i < sizeof OURS / sizeof *OURS; i++)

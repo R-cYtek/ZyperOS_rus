@@ -512,6 +512,12 @@ void free_all_textures(app *a);
 void free_shelf_textures(app *a);
 /* A copy that leaves the destination alone when the source is missing */
 void copy_file(const char *from, const char *to);
+/* `path`, a picture's name (preview_path, slot_preview_path,
+ * card_frame_path), made the file that is there: itself, or the .bmp of an
+ * older version (src/picname.h). False with neither. Asks the card. */
+bool pic_there(char *path, size_t n);
+/* The game's last frame as the picture at `png` */
+void pause_picture_keep(const char *png);
 bool file_nonempty(const char *p);
 
 /* For px2-open's commands (src/ctl_channel.c): a core on the card, whether

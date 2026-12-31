@@ -668,8 +668,9 @@ static void check_folders(void)
 		      strstr(json, "{\"deviceID\":\"P56IOI7"), "Staggered for 30 days, exFAT's rules, shared: %s", json);
 		CHECK(syncfolders_ignores_json(&f[0], NULL, json, sizeof json) && strstr(json, "\"/library.db\"") &&
 		      strstr(json, "\"*.undo.state\"") && strstr(json, "\"(?i)*.jar.*.state*\"") && strstr(json, "\"(?i)*.kjx.*.state*\"") &&
-		      strstr(json, "\"(?i)*.sh.*.state*\"") &&
-		      strstr(json, "\"*.state.tmp\",\"*.bmp.tmp\",\"*.rew.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
+		      strstr(json, "\"(?i)*.sh.*.state*\"") && strstr(json, "\"(?i)*.sh.*.png*\"") &&
+		      strstr(json, "\"*.undo.png\",\"*.undo.bmp\"") &&
+		      strstr(json, "\"*.state.tmp\",\"*.png.tmp\",\"*.bmp.tmp\",\"*.rew.tmp\"") && strstr(json, SYNCFOLDERS_IGNORE_TMP) &&
 		      strstr(json, "\".*.zyperos-kept*\"") && strstr(json, "\".files-part-*\"") &&
 		      strstr(json, "\"FILE*.CHK\""), "the states' ignores: %s", json);
 		CHECK(syncfolders_ignores_json(&(sync_folder){ "zyperos-cheats", "C", "/x", SG_GAMEOPTS }, NULL, json, sizeof json) &&

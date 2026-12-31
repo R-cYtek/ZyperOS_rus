@@ -56,7 +56,7 @@
  "Where they are": "Chúng nằm ở đâu",
  "<code class=\"nb\">.userdata/shared/.zyperos/</code>, then the system's folder, then the game's file name with its ending, a slot, and <code class=\"nb\">.state</code>:": "<code class=\"nb\">.userdata/shared/.zyperos/</code>, rồi đến thư mục của hệ máy, rồi tên tệp của trò chơi kèm phần đuôi, một ô, và <code class=\"nb\">.state</code>:",
  "The states of one game": "Các điểm lưu của một trò chơi",
- "A picture with the same name and <code class=\"nb\">.bmp</code> at its end is beside each one: the frame the state holds, which the menu shows.": "Bên cạnh mỗi điểm lưu có một ảnh cùng tên với <code class=\"nb\">.bmp</code> ở cuối: khung hình mà điểm lưu giữ, được menu hiện ra.",
+ "A picture with the same name and <code class=\"nb\">.png</code> at its end is beside each one: the frame the state holds, which the menu shows. One that an older version wrote ends in <code class=\"nb\">.bmp</code>, and the menu shows it until that slot is saved again.": "Bên cạnh mỗi điểm lưu có một ảnh cùng tên với <code class=\"nb\">.png</code> ở cuối: khung hình mà điểm lưu giữ, được menu hiện ra. Ảnh do phiên bản cũ hơn ghi có <code class=\"nb\">.bmp</code> ở cuối, và menu hiện ảnh đó cho đến khi ô ấy được lưu lại.",
  "The slots": "Các ô lưu",
  "Slot": "Ô",
  "The resume point. Diatom writes it at the end of a game, after the battery save.": "Điểm chơi tiếp. Diatom ghi nó khi trò chơi kết thúc, sau bản lưu pin.",

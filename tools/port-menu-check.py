@@ -392,9 +392,9 @@ def states_walk(dw, start, card, tmp, flags, env):
         check(ok and rc == CONTINUE and len(saved) == 1 and saved[0].startswith(f'save {stem}.'),
               f'Save: the slot saved, and the game goes on ({saved}, {rc})')
         slot = Path(saved[0][5:]) if saved else f('1.state')
-        bmp = slot.with_suffix('.bmp')
-        b = bmp.read_bytes() if bmp.exists() else b''
-        check(b[:2] == b'BM' and struct.unpack('<ii', b[18:26]) == (640, 480) and len(b) == 54 + 640 * 480 * 3,
+        pic = slot.with_suffix('.png')
+        b = pic.read_bytes() if pic.exists() else b''
+        check(b[:4] == b'\x89PNG' and struct.unpack('>II', b[16:24]) == (640, 480) and b[-8:-4] == b'IEND',
               'its picture beside it, upright')
         f('undo.state').write_text('the undo from before')
         for code, text in LOAD_WHY.items():
@@ -482,7 +482,7 @@ def states_walk(dw, start, card, tmp, flags, env):
               f'the save on Quit is asked with the play in it, for a note that is lost ({helper.play})')
         check(ok and rc == QUIT and helper.asked == [f'save {f("now.state")}'] and f('auto.state').read_text() == 'state 0' and
               f('base.state').read_text() == 'old' and f('undo.state').read_text() == 'the undo from before' and
-              not f('auto.state.used').exists() and f('auto.bmp').exists(),
+              not f('auto.state.used').exists() and f('auto.png').exists(),
               f'Quit: Auto saved, the next start goes on from it, and what it was made from waits ({helper.asked}, {rc})')
         f('auto.state').write_text('hours of play')
         f('base.state').unlink()

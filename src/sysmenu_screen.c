@@ -274,8 +274,8 @@ static void sm_dmode_preview(void *app_, int k, int x, int y, int w, int h)
 	}
 	if (strcmp(path, made)) {
 		if (t) SDL_DestroyTexture(t);
-		t = path[0] ? load_image(a->r, path, &tw, &th, NULL) : NULL;
 		snprintf(made, sizeof made, "%s", path);
+		t = path[0] && pic_there(path, sizeof path) ? load_image(a->r, path, &tw, &th, NULL) : NULL;
 	}
 	/* Kept shape unknown: a console's */
 	if (!known) aspect = 4.0 / 3.0;
@@ -307,8 +307,8 @@ static void sm_border_preview(void *app_, int k, int x, int y, int w, int h)
 		preview_path(a, a->sys_cursor, sv_game(v, v->cursor), path, sizeof path);
 	if (strcmp(path, made)) {
 		if (t) SDL_DestroyTexture(t);
-		t = path[0] ? load_image(a->r, path, &tw, &th, NULL) : NULL;
 		snprintf(made, sizeof made, "%s", path);
+		t = path[0] && pic_there(path, sizeof path) ? load_image(a->r, path, &tw, &th, NULL) : NULL;
 	}
 	aspect = dmode_shape_of(s->tag, &known);
 	if (!dmode_source_of(s->tag, &sw, &sh) && t) { sw = tw; sh = th; }
@@ -365,7 +365,7 @@ static void sm_pic_preview(void *app_, int k, int x, int y, int w, int h)
 		if (which) {
 			state_path(a, o, g, st, sizeof st);
 			preview_path(a, o, g, frame, sizeof frame);
-			if (stat(st, &sb) != 0 || stat(frame, &sb) != 0) frame[0] = '\0';
+			if (stat(st, &sb) != 0 || !pic_there(frame, sizeof frame)) frame[0] = '\0';
 		}
 	}
 	snprintf(key, sizeof key, "%s|%s", frame, cover);
