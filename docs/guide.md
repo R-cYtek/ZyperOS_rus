@@ -2734,7 +2734,7 @@ Then **Install** on PortMaster's page works with no network, and says it install
 
 ## Apps
 
-Apps are programs and games made for ZyperOS itself, each one file, each in a box of its own that keeps it to its own folder. They are new in ZyperOS 1.1.3, and they open on every handheld. Nobody has tried one on a real TrimUI Brick, Smart Pro or Anbernic RG35XX SP yet, and on a GKD Pixel 2 only an early test version ran. [Every feature on every handheld](feature-matrix.md) says, in the row App store, where that was tried on a real one. Where the system cannot start apps, the Apps page says "Apps are not ready on this handheld yet."
+Apps are programs and games made for ZyperOS itself, each one file, each in a box of its own that keeps it to its own folder. They are new in ZyperOS 1.1.3, and they open on every handheld. The reports from real handhelds so far are about our own apps: Files, Books and Limit Test. Nobody has tried any app on a real TrimUI Brick, Smart Pro or Anbernic RG35XX SP yet, and on a GKD Pixel 2 only an early test version ran. [Every feature on every handheld](feature-matrix.md) says, in the row App store, where that was tried on a real one. Where the system cannot start apps, the Apps page says "Apps are not ready on this handheld yet."
 
 **The Apps shelf** is on the home just before MP4, on a handheld whose system starts apps, once the card has an app. A card with no app has no Apps shelf. On a handheld that does not start apps yet, Apps is on the home too, and **A** on it opens a page that says so: "Apps are not ready on this handheld yet."
 

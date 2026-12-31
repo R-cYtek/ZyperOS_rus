@@ -31,7 +31,7 @@ Use `zy_screen_of` for the screen layout. Use `zy_has` for features such as a se
 
 From **ZyperOS 1.1.3-rc.3**, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does. The whole system must be that version: with only a newer ZyperOS folder on the card, Files, Books and Limit Test open, and any other app asks for System Update.
 
-| Handheld | Can I try my own app? | Limit Test on a real one | Other apps seen on a real one |
+| Handheld | Can I try my own app? | Limit Test on a real one | Our other apps seen on a real one |
 |---|---|---|---|
 | R36S and models that use the R36S image | Yes | Passed on an R36S, 1.1.3-rc.1 | Books and Files |
 | TrimUI Brick Pro | Yes | Passed, 1.1.3-rc.2 | Files |
@@ -41,7 +41,7 @@ From **ZyperOS 1.1.3-rc.3**, every handheld opens any app, yours too, if the sys
 | TrimUI Brick and Smart Pro | Yes | Not run yet | None yet |
 | Anbernic RG35XX SP | Yes | Not run yet | None yet |
 
-Limit Test is a small app of ours. It starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.
+Limit Test, Books and Files are our own apps. We have no report yet of an app from another maker on a real handheld. Limit Test starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.
 
 `zyper run --as` uses the handheld's screen and input settings on your computer. It cannot confirm launch support on the handheld.
 
