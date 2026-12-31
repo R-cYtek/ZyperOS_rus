@@ -88,7 +88,7 @@ Every manifest has these, each once:
 | `line` | One sentence for the store's list, 60 characters at most. |
 | `version` | For people: any word of 16 characters at most. |
 | `build` | A whole number, higher with every version you publish. The handheld compares builds, never versions. It is in the pack's file name. |
-| `api` | The lowest API level the app needs: `1`. The same number the app gives `zy_open`. |
+| `api` | The lowest [API level](what-an-app-is.md#api-levels) the app needs. Pass the same number to `zy_open`. |
 | `runtime` | `native`. (A shared runtime's name, for a Godot game: **planned**.) |
 | `exec` | The program inside the pack: `bin/aarch64/` and a name. `zyper build --device` builds exactly this file. |
 | `license` | The license's SPDX name, an open one (`MIT`, `GPL-3.0-or-later`, `Apache-2.0`). The names `zyper check` takes are in [`sdk/licenses.txt`](../licenses.txt). |

@@ -1,16 +1,18 @@
-# Send it to the store
+# Prepare for the store
 
-Your app gets into the store through one pull request that adds one small text file. The catalog then builds your app from its source, checks it, and lists it. This page has the steps, the file, and what happens after. The catalog opens with ZyperOS 1.1.3.
+The [public catalog](https://github.com/tarikbc/ZyperOS-Apps) lists Books and Files. The store does not yet accept outside submissions. You can prepare your app now. The steps below describe how review will work when submissions open.
 
 ## Before you send it
 
-1. Run the app on your computer as each shape of handheld: `zyper run --as`, for a 4:3, a 16:9 and a square screen.
-2. Run it on a real handheld: [On a handheld](handheld.md).
-3. Make `zyper check --strict` pass. It is most of what the catalog checks. A warning there is a refusal here.
-4. Put your name in `LICENSE` and in the manifest's `by`, and your repository's address in `source`.
-5. Add one to five pictures of the app, `shots/1.png` to `shots/5.png`. [A script for the buttons](script.md) takes them from the app itself.
+1. Test all three screen shapes with [the desktop runner](test.md).
+2. Test your app on a [compatible handheld](handheld.md).
+3. Enter your name in `LICENSE` and the manifest's `by` field.
+4. Enter your repository address in `source`.
+5. Add one to five pictures in `shots/`. [A button script](script.md) can capture them.
+6. Run `zyper check --strict` from the app folder.
+7. Correct each warning before submission.
 
-- **Send it from the account that owns the source's repository.** From any other account, a maintainer decides every time.
+Use the account that owns the source repository when possible. A different sender needs an ownership review.
 
 ## What your repository must have
 
@@ -26,7 +28,7 @@ Your app gets into the store through one pull request that adds one small text f
 
 ## The pull request
 
-The catalog is one repository, `ZyperOS-Apps`, public from the day that it opens. Your app is one file there, `apps/<id>/app.txt`. A pull request adds that file and nothing else: one app for each pull request.
+When submissions open, use one pull request for one app in `ZyperOS-Apps`. Add only `apps/<id>/app.txt` for a new app. The example shows the file format.
 
 ```keys title="apps/lantern-run/app.txt"
 id        lantern-run
@@ -34,7 +36,7 @@ source    https://git.example.org/ana/lantern-run
 tag       v1.0.0
 commit    3f1c9e0d2b7a4c58e6f1a9d0b2c3e4f5a6b7c8d9
 subdir    .
-tested    pixel2
+tested    r36s
 ```
 
 | Line | What you write |
@@ -48,26 +50,28 @@ tested    pixel2
 
 The name, the version, the build number, the license and what the app asks for are read from your manifest at that commit. You do not write them again.
 
-The pull request's form asks three things: which handheld you tested on, what each permission is for, and how much of the app a language model wrote.
+List only the handhelds you tested. Explain why the app needs each permission. Complete the catalog's pull request form.
 
-## What happens then
+## How review will work
 
-1. A robot builds your commit two times, with no network, and compares the two packs.
-2. It runs every check and writes a report on the pull request. [What the catalog checks](rules.md) has each rule.
-3. Fix what it finds in your own repository, tag again, and put the new tag and commit in the same pull request.
-4. Your app gets an item on the [ZyperOS Board](https://zyperos.com/board). A maintainer decides what the robot flags, and some things every time: an app's first use of the internet, every version that asks for the whole card, and a sender who does not own the source. After a clear answer the app is out 48 hours later, and a report stops that wait.
-5. When it is approved, the pull request merges, and the store lists your app on each handheld that can run it: one that starts apps, at your app's level, with every `needs` word of its manifest.
+1. The catalog will build your source commit twice without network access. It will compare the two packs.
+2. The catalog will post a report on the pull request. [What the catalog checks](rules.md) describes the checks.
+3. If a check fails, correct the source in your repository. Update the tag and commit in the same pull request.
+4. After the checks pass, the [ZyperOS Board](https://zyperos.com/board) will show the app, its source and its permissions.
+5. The store owner must approve every new app and every update. A clear report gives no automatic approval.
+6. The Board will check the exact commit and report again before merge. A changed commit requires a new decision.
+7. After the merge, the catalog will build and sign the release. The store will list it on compatible handhelds.
 
 ## A new version
 
-Raise `build` in your manifest, tag the version, and open a pull request that changes `tag` and `commit` in your `app.txt`. The handheld compares the `build` numbers, never the versions. Players get the update by itself on Wi-Fi.
+Increase `build` in your manifest. Create a tag for the new version. Change `tag` and `commit` in your existing `app.txt` in a new pull request.
 
-An update that asks for more than the version before it waits on the handheld, and asks the player before it installs. A no keeps the old version.
+The handheld compares build numbers. An update that needs more permissions asks the player first. The player can keep the old version.
 
 ## Take an app out
 
-On the app's Board item, or with a pull request that deletes its entry. The store no longer offers the app. Copies on handhelds keep working, and say No longer in the store.
+You can close your pull request before a merge. After publication, you can request removal on the Board or submit a pull request that deletes the entry. The store will stop offering the app. Installed copies can still run.
 
-A maintainer can also stop a build that is unsafe. A handheld that reads the new list refuses to start that build and older ones, says why, and offers the safe version or Remove. Both a leave and a stop can be undone on the item.
+A maintainer can also stop a build. When a handheld reads the new list, it blocks that build and every older build.
 
-A report, a maintainer's hold and a refusal stay on the app. A new pull request does not take them away: a maintainer answers them.
+An open report, hold or refusal stays with the app until a maintainer resolves it.

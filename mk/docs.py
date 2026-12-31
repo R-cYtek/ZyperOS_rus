@@ -1210,6 +1210,33 @@ def check_now(whole=None):
         return [str(e)]
     if REF:
         problems += REF.problems()
+        # Check the actual book and generated reference, including the
+        # text copies used for search. Test both switch positions.
+        guides = {page.file: page for page in built.values()}
+        if 'sdk/docs/start.md' in guides:
+            expected = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'sdk/docs').glob('*.md') if p.name != 'README.md'}
+            for file in sorted(expected - set(guides)):
+                problems.append(f'{file}: missing from the Apps book and reference')
+            examples = guides.get('sdk/docs/examples.md')
+            if examples:
+                for file in sorted((ROOT / 'sdk/examples').glob('*/main.c')):
+                    if f'../examples/{file.parent.name}/' not in examples.source:
+                        problems.append(f'{file.parent.name}: the SDK examples page omits this app')
+            store = guides.get('sdk/docs/store.md')
+            if store and re.search(r'48 hours|automatic publication', store.source, re.I):
+                problems.append('sdk/docs/store.md: a clear report cannot publish a version')
+            for name in ('zy_sheet_draw', 'zy_sheet_row_box'):
+                section = next((p for p in built.values() if f'id="{name}"' in p.body), None)
+                if not section:
+                    problems.append(f'{name}: no reference entry')
+                    continue
+                html = section.body.split(f'id="{name}"', 1)[1].split('</section>', 1)[0]
+                if '>Level 1<' in html:
+                    problems.append(f'{name}: missing from the original level 1 runtime')
+                if REF.since.get(name) == 1 and ('Planned for level 2' not in html or 'original level 1 library' not in section.source):
+                    problems.append(f'{name}: missing compatibility notice')
+                if REF.since.get(name) == 2 and '>Level 2<' not in html:
+                    problems.append(f'{name}: missing level 2 label')
     # the targets make knows: the Makefile's, and the ones its mk/ files define,
     # and the files a rule of theirs makes (src/i18n_tables.c), which no checkout has before its build
     targets, makes = set(), set()

@@ -116,7 +116,7 @@ A list moves as the system's lists move. `zy_scroll_press` and `zy_scroll_hold` 
 
 ![An item's page: its name as the title, its facts as lines, and a legend with B and X](shots/design-item-page.png "A opens the item's page, and B goes back")
 
-`sdk/examples/list-and-details` is this list, its page and its Details menu in one file to copy: [The four examples](examples.md).
+The [List and Details example](examples.md#list-and-details) shows the list, the item page and the menu in one file.
 
 ## The Details menu
 
