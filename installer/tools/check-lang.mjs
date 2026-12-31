@@ -10,13 +10,18 @@ const bad = [], say = (l, what, key) => bad.push(l + ": " + what + ": " + JSON.s
 for (const l of names) if (!files.includes(l)) bad.push(l + ": i18n.js offers it, and there is no lang/" + l + ".js");
 for (const l of files) if (!names.includes(l)) bad.push(l + ": lang/" + l + ".js is not in i18n.js's TR_NAMES");
 
+// The forms a count has in each language, for whole numbers. Said here and not asked of Intl.PluralRules alone: the installer runs on the
+// language data of whatever computer it is on, and that differs (Vietnamese has "one" for 0 and 1 in newer data, only "other" in older).
+// A language has here every form that one of them asks for. (The form French and Spanish have for millions is left out: "other" says those)
+const FORMS = { de: "one,other", es: "one,other", fr: "one,other", it: "one,other", ja: "other", ko: "other", "pt-BR": "one,other", ru: "few,many,one,other", vi: "one,other", "zh-Hans": "other" };
 const held = (s) => (s.match(/\{\w+\}|<[^>]+>/g) || []).sort().join(" ");
 for (const l of files) {
 	let got = null;
 	new Function("trLoad", readFileSync(new URL("lang/" + l + ".js", UI), "utf8"))((lang, page, app) => { got = { lang, page, app }; });
 	if (got.lang !== l) bad.push(l + ": its file loads " + got.lang);
-	// (the forms whole numbers take; French's and Spanish's for millions have none of their own: "other" says those)
-	const rules = new Intl.PluralRules(l), forms = [...new Set(["other", ...Array.from({ length: 200 }, (_, n) => rules.select(n))])].sort();
+	if (!FORMS[l]) { bad.push(l + ": check-lang.mjs has no plural forms for it (FORMS)"); continue; }
+	const rules = new Intl.PluralRules(l), forms = FORMS[l].split(",");
+	for (const f of new Set(Array.from({ length: 200 }, (_, n) => rules.select(n)))) if (!forms.includes(f)) bad.push(l + ": this computer's language data has a form that FORMS does not: " + f);
 	for (const [keys, has] of [[words, got.page], [said, got.app]]) {
 		for (const k of keys.keys()) if (!(k in has)) say(l, "no translation", k);
 		for (const [k, t] of Object.entries(has)) {
