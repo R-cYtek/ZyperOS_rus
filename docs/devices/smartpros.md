@@ -319,8 +319,11 @@ other's number when both were read at once, and one lock now keeps them apart
 (`linux/patches/0014`).
 
 Two of its numbers say nothing here. `vbus` is 0, as TrimUI's system does not
-measure the charger's voltage either. `temp` is 254, 25.4 C, in every line and
-not the battery's as long as the thermistor is off, as TrimUI's system leaves it.
+measure the charger's voltage either. `temp` is `-`, and Developer Tools' Power
+and USB has no **Battery Heat**, as long as the thermistor is off, as TrimUI's
+system leaves it: the driver then says no temperature (`linux/patches/0016`).
+Before that patch both said the chip's fixed 25.4 C as the battery's. A unit whose
+thermistor stays measured (below) says its real number in both.
 
 ### The thermistor
 

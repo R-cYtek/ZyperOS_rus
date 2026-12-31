@@ -3,7 +3,7 @@
  * Host checks for the Smart Pro S's power chip at a start: the BSP driver's
  * whole set-up of it (measure-start-driver.c) and the parts of three files that
  * share the chip with it (measure-start-shared.c), with the kernel patches on them
- * (linux/patches/0013 to 0015), run on a chip of 256 registers with the numbers
+ * (linux/patches/0013 to 0016), run on a chip of 256 registers with the numbers
  * of the board's own device tree (tree.h).
  *
  * The first patch turns two of the chip's measurements on. The third looks at the
@@ -13,6 +13,8 @@
  * and a fixed 25.4 C for the limits. Every other pin, a chip with no battery, a
  * converter that has not run yet, two readings that do not agree, a failed read and
  * TrimUI's own state change nothing.
+ * The fourth says no battery temperature where the thermistor is off, as the chip's
+ * number is the fixed one.
  * That is all they may do: each register after a start is held to its number here,
  * the charge's voltage and currents and the thermistor's limits among them, and
  * every other register to what it was. A tree without ntc_status 0 keeps the
@@ -495,6 +497,20 @@ static void starts(const int trees[3])
 			      "the log has one line with the numbers and what was done", 0xc0, was.regs[0xc0], chip.regs[0xc0]);
 		} else {
 			check(!lines, "a board without the tree's line has none in its log", 0, 0, 0);
+		}
+
+		/* The battery's temp file, before the registers are looked at: the
+		 * pin's number where it is measured, and none where it is not */
+		{
+			const int mv = others[k] & 0x0c ? (int)pins[p].then / 2 : 0;
+			struct regmap now = chip;
+
+			chip.pin = chip.then;
+			bat_temp.intval = 0;
+			check(axp2202_get_temp(&bat_file, &bat_temp) == ((found[i] & 0x02) && !off_now ? 0 : -ENODATA) &&
+			      bat_temp.intval == ((found[i] & 0x02) && !off_now ? mv : 0),
+			      "the battery has a temperature only where its thermistor is measured", 0xc0, was.regs[0xc0], chip.regs[0xc0]);
+			chip = now;
 		}
 
 		for (reg = 0; reg < 256; reg++) {

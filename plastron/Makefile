@@ -687,7 +687,7 @@ charger-input-check:
 # what comes out run on this computer on a chip of registers, with the numbers of
 # the board's own device tree. No Docker, no kernel, no device. Into out/.
 MEASURE_START_BOARD := buildroot/board/smartpros
-MEASURE_START_NUMBERS := 0013 0014 0015
+MEASURE_START_NUMBERS := 0013 0014 0015 0016
 MEASURE_START_PATCHES := $(sort $(wildcard $(patsubst %,$(MEASURE_START_BOARD)/linux/patches/%-AXP2202-*.patch,$(MEASURE_START_NUMBERS))))
 MEASURE_START_DTS := $(MEASURE_START_BOARD)/dts/sun55iw3p1-trimui-smartpros.dts
 MEASURE_START_OUT := out/measure-start-check
