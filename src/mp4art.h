@@ -42,6 +42,7 @@ typedef struct {
 	 * group it came from, or -1 and "". Seen once; the next step clears it. */
 	int  landed;
 	char rg[64];
+	bool service_busy;         /* three consecutive album failures with 429 or 503 */
 	char problem[96];          /* why it stopped early, or "" */
 } mp4art_status;
 

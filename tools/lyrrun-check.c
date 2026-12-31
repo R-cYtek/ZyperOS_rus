@@ -486,6 +486,94 @@ int main(void)
 		lyrrun_list_free(&l);
 	}
 
+	/* An exact studio match and a live performance stay separate.
+	 * Each changed request is a different miss, and no reply for the
+	 * studio version supplies words for the live one. */
+	{
+		const char *base = "http://lrclib.test/api/get";
+		const char *exact = "http://lrclib.test/api/get?track_name=North%20Road&artist_name=Paper%20Sky&album_name=Harbor&duration=236";
+		const char *live = "http://lrclib.test/api/get?track_name=North%20Road%20-%20Live&artist_name=Paper%20Sky&album_name=Harbor%20Live&duration=347";
+		lyrrun_job pair[2];
+		unsigned long long studio_key;
+		job(&pair[0], "Studio");
+		job(&pair[1], "Stage");
+		strcpy(pair[0].title, "North Road");
+		strcpy(pair[1].title, "North Road - Live");
+		strcpy(pair[0].artist, "Paper Sky");
+		strcpy(pair[1].artist, "Paper Sky");
+		strcpy(pair[0].album, "Harbor");
+		strcpy(pair[1].album, "Harbor Live");
+		pair[1].seconds = 347;
+		studio_key = lyrrun_key(&pair[0]);
+		CHECK(studio_key != lyrrun_key(&pair[1]), "one miss key for two performances");
+		script((answer[]){ { 200, SYNCED, 0 }, { 503, NULL, 3 }, { 404, NULL, 0 } }, 3);
+		g_now += 900000;
+		CHECK(begin(pair, 2, reply, base, "no network", "busy"), "studio and live begin");
+		run(&st, 100, none, sizeof none);
+		CHECK(g_nurls == 3 && !strcmp(g_urls[0], exact) && !strcmp(g_urls[1], live) && !strcmp(g_urls[2], live),
+		      "wrong performance, changed retry, or extra fallback");
+		CHECK(g_when[1] - g_when[0] >= LR_GAP_MS && g_when[2] - g_when[1] >= 3000, "retry budget");
+		CHECK(st.done == 2 && st.found == 1 && st.missing == 1 && !st.failed &&
+		      !strcmp(none, "Music/A/B/Stage.mp3,"), "the live miss must stand alone");
+		CHECK(file_has(pair[0].lrc, "[00:08.00] Kettle on\n") && access(pair[1].lrc, F_OK) != 0,
+		      "studio and live files mixed");
+
+		static const char *const query[] = {
+			"track_name=North%20Road%20-%20Live&artist_name=Paper%20Sky&album_name=Harbor&duration=236",
+			"track_name=North%20Road&artist_name=Paper%20Sky%20Trio&album_name=Harbor&duration=236",
+			"track_name=North%20Road&artist_name=Paper%20Sky&album_name=Paper%20Sky%20-%20Harbor&duration=236",
+			"track_name=North%20Road&artist_name=Paper%20Sky&album_name=Harbor&duration=347",
+			"track_name=North%20Road&artist_name=Paper%20Sky&duration=236",
+			"track_name=North%20Road&artist_name=Paper%20Sky&album_name=Harbor",
+		};
+		for (int i = 0; i < 6; i++) {
+			lyrrun_job changed = pair[0];
+			char want[512];
+			strcpy(changed.song, pair[1].song);
+			strcpy(changed.lrc, pair[1].lrc);
+			switch (i) {
+			case 0: strcpy(changed.title, pair[1].title); break;
+			case 1: strcpy(changed.artist, "Paper Sky Trio"); break;
+			case 2: strcpy(changed.album, "Paper Sky - Harbor"); break;
+			case 3: changed.seconds = 347; break;
+			case 4: changed.album[0] = 0; break;
+			case 5: changed.seconds = 0; break;
+			}
+			snprintf(want, sizeof want, "%s?%s", base, query[i]);
+			script((answer[]){ { 404, NULL, 0 } }, 1);
+			CHECK(begin(&changed, 1, reply, base, "no network", "busy"), "single-field change %d", i);
+			for (int pass = 0; pass < 1400; pass++) {
+				g_now += 100;
+				lyrrun_step(g_now);
+				lyrrun_status_get(&st);
+				if (st.done || st.problem[0] || g_nurls >= 2) break;
+			}
+			CHECK(st.missing == 1 && st.none_key == lyrrun_key(&changed) && st.none_key != studio_key &&
+			      g_nurls == 1 && !strcmp(g_urls[0], want), "single-field query or miss key %d", i);
+			lyrrun_cancel();
+		}
+
+		/* A positive live answer after the miss. Another show uses the
+		 * same title, artist and duration. Only the album distinguishes it. */
+		lyrrun_job shows[2] = { pair[1], pair[1] };
+		const char *other = "http://lrclib.test/api/get?track_name=North%20Road%20-%20Live&artist_name=Paper%20Sky&album_name=Pier%20Live&duration=347";
+		strcpy(shows[1].album, "Pier Live");
+		strcpy(shows[1].song, "Music/A/B/Pier.mp3");
+		snprintf(shows[1].lrc, sizeof shows[1].lrc, "%s/Pier.lrc", g_dir);
+		CHECK(lyrrun_key(&shows[0]) != lyrrun_key(&shows[1]), "two shows share a miss key");
+		script((answer[]){ { 200, "{\"syncedLyrics\":\"[00:19.00] At the harbor\"}", 0 }, { 404, NULL, 0 } }, 2);
+		g_now += 900000;
+		CHECK(begin(shows, 2, reply, base, "no network", "busy"), "two concerts begin");
+		run(&st, 100, none, sizeof none);
+		CHECK(g_nurls == 2 && !strcmp(g_urls[0], live) && !strcmp(g_urls[1], other) &&
+		      g_when[1] - g_when[0] >= LR_GAP_MS, "changed show or fallback");
+		CHECK(st.done == 2 && st.found == 1 && st.missing == 1 && !st.failed &&
+		      !strcmp(none, "Music/A/B/Pier.mp3,"), "wrong concert missed");
+		CHECK(file_has(pair[0].lrc, "[00:08.00] Kettle on\n") &&
+		      file_has(shows[0].lrc, "[00:19.00] At the harbor\n") && access(shows[1].lrc, F_OK) != 0,
+		      "studio and concert results crossed");
+	}
+
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_dir);
 	if (system(cmd)) return 2;
 	if (fails) { fprintf(stderr, "lyrrun-check: %d failed\n", fails); return 1; }

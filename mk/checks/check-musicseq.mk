@@ -1,7 +1,7 @@
 CHECKS += check-musicseq
 #| the order of Downloads' music lane (src/musicseq.h) with parts of the check's own: the covers then
 #| the lyrics as one run with one count, a part with nothing to ask about passed over, no run of nothing,
-#| a part that stops for a reason ending the run, and an end cancelling the part that runs alone
+#| busy covers yielding to lyrics, network loss stopping both, and cancellation ending the active part
 
 check-musicseq: build-native/musicseq-check
 	@./build-native/musicseq-check
