@@ -60,7 +60,10 @@ CHECKS += check-store-ui
 #| does is waited for by what it changes, what it must not do is looked at after the frames that
 #| answer it and in the launcher's own log, and the stand-in leaves state.txt itself before its last
 #| word, as zystore does, and holds a state the walk is to see until the walk has seen it; a slow
-#| computer makes it slower and changes no row.
+#| computer makes it slower and changes no row. And the launcher that is up before launch.sh has said
+#| whether Apps are open (`tools/store-early-check.py`): no Apps, no app's file read until the answer,
+#| then the shelf it names; and File Transfer opened before it has the apps' card folders as it comes,
+#| its page still open.
 #| `python3 tools/store-ui-check.py --shots DIR` writes the pictures of the front, each tab, an
 #| app's page in each of its states and the questions, in both themes, at 4:3, 16:9 and 1:1
 

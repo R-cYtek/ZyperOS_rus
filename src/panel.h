@@ -744,6 +744,7 @@ typedef struct {
 	bool        services;       /* the cable's SSH and name, once usb0 has its address */
 	bool        drawn;          /* the page's first frame is up: the cable's services may start */
 	bool        rescan_due;     /* ended behind the shelf with the shelf changed */
+	bool        folders_due;    /* opened before it was known whether Apps are open (apps_folders) */
 	const char *name;
 	char        pin[32], login[96], addr[96];
 	unsigned long long in, out;

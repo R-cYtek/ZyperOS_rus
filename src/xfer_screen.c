@@ -1116,12 +1116,14 @@ static const char *xfer_folder_icon(const char *folder)
 }
 
 /* The card folders of the apps on the card, each a place of the page's
- * (hare_set_folders): Books' own, for one */
-static void xfer_app_folders(void)
+ * (hare_set_folders): Books' own, for one. False while the start has not said
+ * yet whether Apps are open: no place then, and asked again (xs_tick) */
+static bool xfer_app_folders(void)
 {
 	const char *names[XFER_FOLDERS_MAX];
 	app_item *v = NULL;
-	int n = apps_has() ? apps_list(P_CARD, &v, NULL) : 0, got = 0, over = 0;
+	const int may = apps_folders();
+	int n = may > 0 ? apps_list(P_CARD, &v, NULL) : 0, got = 0, over = 0;
 
 	for (int i = 0; i < n; i++) {
 		bool twice = !v[i].known || !v[i].folder[0];
@@ -1134,6 +1136,7 @@ static void xfer_app_folders(void)
 	if (over) fprintf(stderr, "xfer: %d more apps' folders than the %d places\n", over, XFER_FOLDERS_MAX);
 	hare_set_folders(names, got);
 	free(v);
+	return may >= 0;
 }
 
 /* A folder directly in the second card's games folder, as hare_set_card2
@@ -2182,7 +2185,7 @@ static bool xs_open(app *a, int way)
 	 * by EmulationStation's names too (hare_set_card2) */
 	hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL,
 	               g_xfer_sys_ok ? xfer_card2_system : NULL);
-	xfer_app_folders();
+	g_xs.folders_due = !xfer_app_folders();
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
@@ -2233,6 +2236,12 @@ void xs_tick(app *a)
 	char ip[64];
 
 	if (!g_xs.on) return;
+	/* Opened in the start's first seconds, before Apps had their answer: the
+	 * apps' places as it comes, whichever screen is up */
+	if (g_xs.folders_due && xfer_app_folders()) {
+		g_xs.folders_due = false;
+		hare_add_folders();
+	}
 	g_xs.busy = hare_poll();
 	hare_status(&g_xs.st);
 	if (hare_signed_once() || (g_xs.cable && sshlink_sessions() > 0)) g_xs.met = true;

@@ -4690,6 +4690,15 @@ static void root_make(const xfer_root *rt)
 		        err == EEXIST ? "something else has its name" : strerror(err));
 }
 
+void hare_add_folders(void)
+{
+	int i = xfer_root_count();
+
+	if (g_mesh_only || !httpd_running()) return;
+	xfer_add_folders();
+	for (; i < xfer_root_count(); i++) root_make(xfer_root_at(i));
+}
+
 static void (*g_before_start)(void);
 void hare_before_start(void (*fn)(void)) { g_before_start = fn; }
 

@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 
+import deskwalk
 import scratch
 
 spec = importlib.util.spec_from_file_location("store", Path(__file__).with_name("store-ui-check.py"))
@@ -203,6 +204,43 @@ plan = json.load"""))
         d.end()
 
 
+
+def transfer(tmp, mode):
+    """File Transfer opened before the answer has the apps' folders as soon as
+    it comes, with its own page still open"""
+    base = tmp / ('transfer-' + mode)
+    env = S.store_card(base, pictures=False, only=('block-drop',), stops=(), left=())
+    for k in ('ZYPEROS_APPS_FIRST', 'ZYPEROS_DESK_STATE'):
+        env.pop(k, None)
+    (base / 'kernel').write_text('fixture\n')
+    (base / 'system').write_text('version 9.9.9-rc.3\nhas apps store usbdrive\n')
+    S.A.app(base, 'page-turner')
+    env['ZYPEROS_ZYSTORE'] = str(S.standin(base, {}))
+    # Desk mode's cable (src/device/deskcable.h): a computer on it, the link off
+    for name, text in (('peer', 'computer'), ('gadget/UDC', ''), ('udc/fake.udc/state', 'not attached'),
+                       ('udc/fake.udc/soft_connect', ''), ('net/usb0/carrier', '0'), ('address', '0'),
+                       ('answers', '0')):
+        f = base / 'cable' / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text + '\n')
+    env.update(ZYPEROS_DESK_CABLE=str(base / 'cable'), ZYPEROS_DESK_CABLE_DELAY_MS='10')
+    print('--- File Transfer', mode)
+    d = launcher(base, env, 'pixel2', True)
+    try:
+        w = deskwalk.Walk(d.sock, d.p, d.logpath)
+        check(deskwalk.cable_told(w) and deskwalk.cable_choose(w) and
+              deskwalk.until(lambda: 'xfer: opened in ' in w.text()), 'File Transfer opens before the answer')
+        d.frames(3)
+        check(not (base / 'Books').exists(), 'and has no folder of an app then')
+        answer(base, d.p.pid, mode)
+        there = until(lambda: (base / 'Books').is_dir(), bool, 6 if mode == 'open' else 1)
+        check(there == (mode == 'open'), mode + ': Books is ' + ('a place' if there else 'no place') +
+              ' of the page that is open')
+        check(d.running() and 'xfer: closed' not in w.text(), 'and File Transfer is still open')
+    finally:
+        d.end()
+
+
 if __name__ == '__main__':
     scratch.programs()
     with tempfile.TemporaryDirectory() as t:
@@ -213,5 +251,7 @@ if __name__ == '__main__':
         trial(Path(t), 'disabled', 'rg35xxsp')
         trial(Path(t), 'open', 'r36s')
         trial(Path(t), 'hidden', 'r36s')
+        transfer(Path(t), 'open')
+        transfer(Path(t), 'closed')
     print('store-early:', len(S.fails), 'failed')
     raise SystemExit(bool(S.fails))
