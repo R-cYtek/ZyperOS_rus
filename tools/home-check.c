@@ -95,6 +95,39 @@ int main(void)
         assert(home_group_key("GB", "gambatte", "game boy") == 'G');
         assert(home_group_key("A", "c", "  3DO") == '3' && home_group_key("A", "c", "...") == '#');
     }
+    /* Every combination of the optional shelves. An A or M system
+     * next to Apps or MP4 belongs to a separate letter group. */
+    {
+        static const char *const tag[] = { "FAV", "APPS", "MP4", "SHOT", "PRT", "RECENT", "COLL", "ALL" };
+        for (int mask = 0; mask < 256; mask++) {
+            unsigned char keys[12];
+            int n = 0;
+            for (int i = 0; i < 8; i++) if (mask & (1 << i)) {
+                const char *name = i == 2 ? "MP4" : "Apps";
+                keys[n] = home_group_key(tag[i], i == 4 ? "port" : "", name);
+                assert(keys[n] < '0' && keys[n] != '#');
+                for (int k = 0; k < n; k++) assert(keys[k] != keys[n]);
+                n++;
+            }
+            int first = n;
+            keys[n++] = 'A';
+            keys[n++] = 'A';
+            keys[n++] = 'M';
+            keys[n++] = home_group_key("ADD", "", "Add your games");
+            for (int i = 0; i < first; i++) {
+                assert(home_letter_jump(keys, n, i, 1) == i + 1);
+                assert(home_letter_jump(keys, n, i, -1) == (i + n - 1) % n);
+            }
+            assert(home_letter_jump(keys, n, first + 1, -1) == first);
+            assert(home_letter_jump(keys, n, first, 1) == first + 2);
+            assert(home_letter_jump(keys, n, n - 1, 1) == 0);
+            assert(home_letter_jump(keys, n, 0, -1) == n - 1);
+            for (int i = 0; i < n; i++) {
+                assert(home_jump(i, n, 1) == (i + 3) % n);
+                assert(home_jump(i, n, -1) == (i + n - 3) % n);
+            }
+        }
+    }
     /* The same on the real list, sorted as A to Z sorts it: every Down lands on
      * the first system of a letter, and ten of them go all the way round. */
     {

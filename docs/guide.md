@@ -945,7 +945,7 @@ than any one console:
 | **LED Lights** | the Pixel 2 and the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, whose LEDs also have **Color**, **Effect**, **Brightness** and a switch for each place (above), and the R36S (its one light has Charging Bar, Low Battery, Files and Covers and Achievements, and **Color**, `Red` or its other color (`Green`, `Blue`, or `Green or Blue` where the card does not say), its color when nothing else shows, [the R36S](#the-r36s)): a page of switches for what the side lights show on their own, `Charging Bar`, `Low Battery`, `Volume and Brightness`, `Files and Covers` and `Achievements`, each `On` or `Off`, and the row under the cursor plays its pattern on the lights; the row says how many are on, `All on` only when every part is. L2+R2 shows the level in all four. `5 on` on a new device (Battery Level starts off) |
 | **Slow Down At** | in System, under LED Lights, on the RK3326 handhelds (the Pixel 2, the R36S, R36S Plus, R36H, R46H, RGB20S and G350): the temperature at which the chip starts to slow down to cool off, `85°C`, `90°C` or `95°C`. It is `90°C` on the R36S and `85°C` on the others until you change it. Higher keeps a heavy game at full speed for longer, and the handheld gets hotter; **Getting hot** comes at the same temperature. It is set again at every start. On the TrimUI handhelds it stays at or under where their own system slows the chip, never over it: `58°C` or `63°C` on the Brick and Brick Pro, `70°C`, `75°C` or `80°C` on the Smart Pro, `60°C`, `65°C` or `70°C` on the Smart Pro S, the highest until you change it. Lower keeps the handheld cooler, and a heavy game slows down sooner; **Getting hot** stays at `85°C` there |
 | **FN Switch** | in System, under Sticks, on the TrimUI handhelds: the FN switch's job while it is on, `Mute`, `Fast Forward`, `Night Mode`, `Lights Off`, `Wi-Fi Off` or `Nothing` - see **The FN switch** above. `Mute` on a new card, `Nothing` on the Smart Pro |
-| **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Favorites stays first, then Recents, and Ports, MP4 and Album stay last |
+| **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Home shows Favorites, Apps, MP4, Album, Ports, Recents, Collections and All Games before the systems. It skips unavailable or hidden shelves. Add your games stays last |
 | **Home Systems** | which shelves the home shows: `All`, or how many are on. A opens a switch for Favorites, Recents (the ten games played last), Collections (once you have one), Album (once the card has a picture, or [Immich](#immich) shows photos) and every system with games; Left, Right or A turns one on or off. A hidden system leaves the home, Random Game and Search; its games stay on Favorites, Recents, Collections and the card. The last system on stays on. On a card it erases, ZyperOS Installer for Android's **Systems** step sets which systems are on before the card's first start |
 | **Game Names** | `Short`, as it ships, or `File Name`: how every game is named, on the shelves in every view, Favorites, Recents, Collections, Album, Search, Play Time, a game's details and the in-game menu - see [the shelf](#the-shelf) |
 | **Appearance** | `Light`, `Dark` or `Auto`, which is dark in Night Mode's hours (**Night From** to **Until**, 9:00 PM to 7:00 AM to start) and light the rest of the day. `Light` on a new device. A handheld that had `Auto` in 1.0.5 keeps it, on the hours it had; one that 1.0.6 turned to `Light` or `Dark` keeps that - see [Light and dark](#light-and-dark) |
@@ -1464,7 +1464,7 @@ kids' games. Press X on a game and choose **Add to Collection**: a tick shows ea
 game is in, A puts it in or takes it out, and **New Collection** names a new one on the keyboard,
 with the game as its first. The row's value says how many collections the game is in.
 
-Once a collection has a game, the home has a **Collections** group after Favorites and Recents.
+Once a collection has a game, the home has a **Collections** group after Recents and before All Games.
 Its shelf shows each collection as a folder with its count; A opens it, and B goes back. Inside,
 games of every system mix, each with its system under its name, and each starts on its own
 system's core. MENU on the shelf, headed by the collection's name:
@@ -1492,7 +1492,7 @@ starting with `#` are notes. ZyperOS reads up to 36 collections.
 
 **All Games** is one shelf with every game on the card, from every system, in one list. It is off
 until you turn it on: **MENU > Display > Home Systems**, then **All Games**. It sits on the home
-after Favorites, Recents and Collections, before the first system.
+after Collections and before the first system.
 
 It has the games of the systems you turned off the home too, and a second card's games with the
 rest. It opens as a list, A to Z by name; START turns it into covers, a grid or the video view, as
@@ -1509,8 +1509,9 @@ goes a system at a time.
 
 ### Album
 
-Once the card has a picture, the home has an **Album** right after MP4,
-the last shelf when there is no music or video. It holds every screenshot you take (MENU+L1, under
+When the card has a picture, Home shows **Album** after **MP4** and before **Ports**.
+Album keeps this position even when the media library is empty.
+It holds every screenshot you take (MENU+L1, under
 Hotkeys above), every recording of a game, and every picture you put in the card's **`Pictures`**
 folder, PNG or JPEG, in folders of your own if you like. **A** opens it.
 
@@ -3978,9 +3979,9 @@ Old saved layout and card-style values do not change this behavior.
 MENU > Home Screen selects Spotlight, Gallery or Grid; START on the home steps
 from one to the next, and its hint at the foot names the next. MENU > System Order puts the
 systems A to Z by name (3DO, 32X, Arcade, Atari 2600 ...) or by their release
-dates, as before. Favorites stays first, then Recents, and Ports, MP4 and
-Album stay last.
-MENU > Home Systems shows or hides each of them. Spotlight puts the system name
+dates. Home shows Favorites, Apps, MP4, Album, Ports, Recents, Collections
+and All Games before the systems. It skips unavailable or hidden shelves.
+Add your games stays last. MENU > Home Systems lists the shelves you can show or hide. Spotlight puts the system name
 beside its animated console sprite, with nearby systems below. Gallery puts the
 focused sprite between its neighbors and shows the full system name below.
 Grid shows the systems in three rows of six, each sprite with its short name,

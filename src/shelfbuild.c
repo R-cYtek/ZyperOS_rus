@@ -259,11 +259,59 @@ bool shelf_show_dir(sysview *v, const char *dir)
 
 /* ---- the groups: Favorites and Recents ----------------------------------
  *
- * Shelves of games from every other shelf, at the front of the home:
- * Favorites first, then Recents. Each holds copies of its games and an owner
- * map, the index of each game's own system, which moves when a shelf is put
- * in or taken out in front of it: shelf_insert and shelf_remove move every
- * group's owners with the shelves. */
+ * The owner map names the system behind each game. The two arrays
+ * move together and shelf_insert and shelf_remove update the owners. */
+
+/* The display order is independent of the scan order. An app must exist
+ * before its Favorites and Recents can be resolved, and MP4 is read after
+ * the system groups. Refreshing one shelf uses the same insertion point. */
+typedef enum {
+	ROW_FAV, ROW_APPS, ROW_MP4, ROW_ALBUM, ROW_PORTS, ROW_RECENT, ROW_COLL, ROW_ALL, ROW_SYSTEM, ROW_ADD
+} shelf_rank;
+
+static bool is_ports(const system_cfg *s);
+
+static shelf_rank rank_of(const system_cfg *s)
+{
+	if (!strcmp(s->tag, HOMESYS_FAV)) return ROW_FAV;
+	if (is_apps(s)) return ROW_APPS;
+	if (is_mp4(s)) return ROW_MP4;
+	if (!strcmp(s->tag, HOMESYS_SHOT)) return ROW_ALBUM;
+	if (is_ports(s)) return ROW_PORTS;
+	if (!strcmp(s->tag, HOMESYS_RECENT)) return ROW_RECENT;
+	if (!strcmp(s->tag, HOMESYS_COLL)) return ROW_COLL;
+	if (!strcmp(s->tag, HOMESYS_ALL)) return ROW_ALL;
+	return is_add(s) ? ROW_ADD : ROW_SYSTEM;
+}
+
+static int shelf_place(const app *a, shelf_rank rank)
+{
+	int at = 0;
+
+	while (at < a->sys.count && rank_of(&a->sys.systems[at]) < rank) at++;
+	return at;
+}
+
+/* Ports is a real system. Move each system and its view together, before
+ * any group stores an index. The visible and parked ranges stay separate.
+ * Equal ranks keep the chosen alphabetical or release order. */
+static void order_system_rows(app *a, int first, int end)
+{
+	for (int i = first + 1; i < end; i++) {
+		const shelf_rank rank = rank_of(&a->sys.systems[i]);
+		int at = i;
+
+		while (at > first && rank_of(&a->sys.systems[at - 1]) > rank) at--;
+		if (at == i) continue;
+		system_cfg held_system = a->sys.systems[i];
+		sysview held_view = a->view[i];
+
+		memmove(&a->sys.systems[at + 1], &a->sys.systems[at], (size_t)(i - at) * sizeof held_system);
+		memmove(&a->view[at + 1], &a->view[at], (size_t)(i - at) * sizeof held_view);
+		a->sys.systems[at] = held_system;
+		a->view[at] = held_view;
+	}
+}
 
 /* The group with `tag`, by its tag, or -1 */
 static int group_at(const app *a, const char *tag)
@@ -433,7 +481,7 @@ static void build_favorites_shelf(app *a)
 {
 	game_entry *items;
 	int *owner;
-	int n = 0, i, k, si, real;
+	int n = 0, i, k, si, real, at;
 
 	if (fav_count() <= 0 || sys_kept(a) <= 0 || !homesys_shown(HOMESYS_FAV)) return;
 	if (sys_kept(a) >= CFG_MAX_SYSTEMS) {
@@ -488,9 +536,11 @@ static void build_favorites_shelf(app *a)
 	}
 
 	/* First on the home: every shelf moves up one, Recents with its owners */
-	shelf_insert(a, 0);
-	for (i = 0; i < n; i++) owner[i]++;
-	if (!group_fill(a, 0, T(S_LIBRARY_FAVORITES), HOMESYS_FAV, "FAVORITES.png", items, owner, n))
+	at = shelf_place(a, ROW_FAV);
+	shelf_insert(a, at);
+	for (i = 0; i < n; i++)
+		if (owner[i] >= at) owner[i]++;
+	if (!group_fill(a, at, T(S_LIBRARY_FAVORITES), HOMESYS_FAV, "FAVORITES.png", items, owner, n))
 		return;
 	fprintf(stderr, "scan: %-16s %d game%s\n", "Favorites", n, n == 1 ? "" : "s");
 }
@@ -524,8 +574,7 @@ static int recents_take(app *a, const stats_recent_row *row, int real, game_entr
 
 /* Build the Recents shelf: the HOMESYS_RECENTS games played last, newest
  * first, from every system with games, on the home or turned off it (MENU >
- * Display > Home Systems; my picks, 2026-11-15 and 2026-11-19). After
- * Favorites, first when there is none. From the sessions the play time keeps
+ * Display > Home Systems). After Ports, before Collections. From the sessions the play time keeps
  * (stats_recent), resolved against the systems' listings as favorites are: a
  * game off the card is not on it, and the next one is. No game played yet,
  * no shelf: a card should lead somewhere, as an empty Favorites does not
@@ -565,7 +614,7 @@ static void build_recents_shelf(app *a)
 	free(rows);
 	if (n == 0) { free(items); free(owner); return; }
 
-	at = group_at(a, HOMESYS_FAV) + 1;           /* after Favorites, or first */
+	at = shelf_place(a, ROW_RECENT);
 	shelf_insert(a, at);
 	for (i = 0; i < n; i++)
 		if (owner[i] >= at) owner[i]++;
@@ -715,22 +764,20 @@ static int coll_top(const app *a, int self, game_entry **items_out, int **owner_
 	return n;
 }
 
-/* Build the Collections shelf, at its top: after Favorites and Recents,
- * first when there are neither; none with no collection that has a game on
+/* Build the Collections shelf after Recents and before All Games.
+ * None with no collection that has a game on
  * the shelves, as an empty Favorites shows none */
 static void build_collections_shelf(app *a)
 {
 	game_entry *items;
-	int *owner, n, at, fav, rec;
+	int *owner, n, at;
 
 	if (coll_count() <= 0 || sys_kept(a) <= 0 || !homesys_shown(HOMESYS_COLL)) return;
 	if (sys_kept(a) >= CFG_MAX_SYSTEMS) {
 		fprintf(stderr, "scan: no room for a Collections shelf\n");
 		return;
 	}
-	fav = group_at(a, HOMESYS_FAV);
-	rec = group_at(a, HOMESYS_RECENT);
-	at = (fav > rec ? fav : rec) + 1;
+	at = shelf_place(a, ROW_COLL);
 	if ((n = coll_top(a, at, &items, &owner)) <= 0) {
 		if (n == 0) { free(items); free(owner); }
 		fprintf(stderr, "scan: %-16s none with a game on the shelves (%d list%s)\n", "Collections",
@@ -928,24 +975,6 @@ int shelf_shots_at(const app *a)
 	return group_at(a, HOMESYS_SHOT);
 }
 
-/* MP4's index, or -1 when the home has none */
-static int mp4_at(const app *a)
-{
-	for (int i = 0; i < a->sys.count; i++)
-		if (is_mp4(&a->sys.systems[i])) return i;
-	return -1;
-}
-
-/* Album's place: right after MP4, the player's pictures beside their music
- * and videos; at the end with no MP4, before Add your games */
-static int shots_place(const app *a)
-{
-	const int mp4 = mp4_at(a), last = a->sys.count - 1;
-
-	if (mp4 >= 0) return mp4 + 1;
-	return last >= 0 && is_add(&a->sys.systems[last]) ? last : last + 1;
-}
-
 /* Build Album's group: right after MP4, with one entry, when the card has a
  * picture and the group is on the home */
 static void build_shots_shelf(app *a)
@@ -979,7 +1008,7 @@ static void build_shots_shelf(app *a)
 	if (!items || !owner) { free(items); free(owner); return; }
 	snprintf(items[0].name, sizeof items[0].name, "%s", T(S_ALBUM_NAME));
 	snprintf(items[0].title, sizeof items[0].title, "%s", T(S_ALBUM_NAME));
-	at = shots_place(a);
+	at = shelf_place(a, ROW_ALBUM);
 	shelf_insert(a, at);
 	owner[0] = at;
 	if (!group_fill(a, at, T(S_ALBUM_NAME), HOMESYS_SHOT, "SCREENSHOTS.png", items, owner, 1))
@@ -1210,20 +1239,6 @@ int shelf_all_at(const app *a)
 	return group_at(a, HOMESYS_ALL);
 }
 
-/* After the other groups, or first when there is none */
-static int allgames_place(const app *a)
-{
-	static const char *const before[] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL };
-	int at = 0;
-
-	for (unsigned i = 0; i < sizeof before / sizeof *before; i++) {
-		int g = group_at(a, before[i]);
-
-		if (g + 1 > at) at = g + 1;
-	}
-	return at;
-}
-
 static void build_allgames_shelf(app *a)
 {
 	game_entry **ref;
@@ -1236,7 +1251,7 @@ static void build_allgames_shelf(app *a)
 		return;
 	}
 	if (!allgames_gather(a, &ref, &owner, &n)) return;
-	at = allgames_place(a);
+	at = shelf_place(a, ROW_ALL);
 	shelf_insert(a, at);
 	for (i = 0; i < n; i++)
 		if (owner[i] >= at) owner[i]++;
@@ -2038,21 +2053,9 @@ static void videos_for_shelf(bool known, bool keep)
 	if (g_save_lock) SDL_UnlockMutex(g_save_lock);
 }
 
-/* MP4's card, after the consoles, Ports and Apps, when there is music to play.
- *
- * After Favorites and after the empty systems are hidden, so it is neither
- * compacted away for having no games nor shifted by Favorites being inserted
- * in front: it is appended, and every later insertion moves it along with
- * everything else. Its view holds the albums - see mp4_fill_view - so A on
- * the card opens a shelf of their covers, the way a console's opens its
- * games.
- *
- * Hidden when the folder is empty or missing, the same rule an empty system
- * and an empty Favorites shelf follow: a card should lead somewhere. */
 /* ---------- Apps (src/apps_screen.h, DESIGN.md 11.102) ---------------------
  *
- * A shelf of the card's apps, where the image starts apps: after the
- * consoles and Ports, before MP4 and Album, which are built after it.
+ * Apps follows Favorites and precedes MP4 and Album.
  * It is no group: its entries are its own (no owner map), each an app by
  * its id, and Recents holds copies of them as it holds a port's. A card
  * with no app has no Apps on the home, but for the store's entry where
@@ -2075,8 +2078,7 @@ static void build_apps_shelf(app *a)
 
 	if ((!apps_has() && !apps_closed()) || sys_kept(a) >= CFG_MAX_SYSTEMS) return;
 	if ((n = apps_shelf_entries(&items)) <= 0) return;
-	/* Before MP4, or before what stands at the end with no MP4 */
-	if ((at = mp4_at(a)) < 0 && (at = group_at(a, HOMESYS_SHOT)) < 0) at = shots_place(a);
+	at = shelf_place(a, ROW_APPS);
 	shelf_insert(a, at);
 	s = &a->sys.systems[at];
 	v = &a->view[at];
@@ -2332,8 +2334,7 @@ static void build_mp4_shelf(app *a, bool tidy, bool known)
 		            : !strcmp(show, "music") ? ML_MUSIC : ML_ALL;
 	}
 	if (sys_kept(a) >= CFG_MAX_SYSTEMS) return;
-	/* After every console, Ports and Apps: the systems off the home move up one */
-	i = a->sys.count;
+	i = shelf_place(a, ROW_MP4);
 	shelf_insert(a, i);
 	s = &a->sys.systems[i];
 	/* MP4, the media player, once the audio player Muse (until 2026-11-05).
@@ -2400,7 +2401,7 @@ static void build_add_shelf(app *a)
 		if (is_add(&a->sys.systems[i])) { shelf_remove(a, i); break; }
 	snprintf(list, sizeof list, "%s/starter.txt", P_SHARED);
 	if (starter_read(list, P_ROMS) == 0 || own_games(a) || sys_kept(a) >= CFG_MAX_SYSTEMS) return;
-	i = a->sys.count;
+	i = shelf_place(a, ROW_ADD);
 	shelf_insert(a, i);
 	s = &a->sys.systems[i];
 	snprintf(s->name, CFG_STR, "%s", T(S_STARTER_ADD));
@@ -2923,6 +2924,8 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 		}
 	}
 	hide_empty_systems(a);
+	order_system_rows(a, 0, a->sys.count);
+	order_system_rows(a, a->sys.count, sys_kept(a));
 	/* Before the groups: Recents resolves an app played on this shelf */
 	build_apps_shelf(a);
 	build_favorites_shelf(a);
