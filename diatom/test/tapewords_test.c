@@ -10,10 +10,10 @@
 #include "tapewords.h"
 
 static const char *const LINES[][3] = {
-	{ "VIDEO", "SAVED", "" }, { "VIDEO", "FAILED", "" }, { "LOADED", "", "HOLD L2 TO GO BACK" },
+	{ "LOADED", "", "HOLD L2 TO GO BACK" },
 	{ "RESET", "", "SELECT+L2 TO GO BACK" }, { "INDEX", "-0:12", "BEFORE THE LOAD" }, { "INDEX", "-0:12", "BEFORE THE RESET" },
-	{ "INDEX", "-0:12", "YOUR SAVE" }, { "STILL", "-0:12", "YOUR MARK" }, { "NO VIDEO", "HERE", "" }, { "NO VIDEO", "", "" },
-	{ "ONE AT", "A TIME", "" }, { "SAVING", "0:28", "" }, { "PRESS ANY", "BUTTON >", "WARIO LAND 4" },
+	{ "INDEX", "-0:12", "YOUR SAVE" }, { "STILL", "-0:12", "YOUR MARK" },
+	{ "PRESS ANY", "BUTTON >", "WARIO LAND 4" },
 	{ "LAST TIME", "ON...", "ANY BUTTON SKIPS" }, { "NO MARK", "ON THE TAPE", "" }, { "NO MARK", "IN THIS GAME", "" },
 	{ "MARK", "SET", "" },
 	{ "NOT WITH A", "LINK CABLE", "" }, { "SAVED SINCE", "THE MARK", "" }, { "RETRY", "FAILED", "" }, { "NO MORE", "MARKS", "" },

@@ -523,20 +523,6 @@ vi = Hoàn tác
 ko = 되감기 취소
 ru = Отменить перемотку
 
-[speed.g_video]
-note = Button Guide: the tape as a video.
-en = Save as a Video
-zh-Hans = 保存为视频
-es = Guardar como video
-pt-BR = Salvar como vídeo
-fr = Enregistrer en vidéo
-de = Als Video sichern
-ja = 動画で保存
-it = Salva come video
-vi = Lưu thành video
-ko = 영상으로 저장
-ru = Сохранить видео
-
 [speed.g_cut]
 note = Button Guide: a loaded save or a reset taken back, by rewinding past it.
 en = Undo a Load or Reset
@@ -676,20 +662,6 @@ it = Torna dov'eri.
 vi = Về chỗ cũ.
 ko = 있던 곳으로 돌아갑니다.
 ru = Возвращает, где вы были.
-
-[speed.g_video_note]
-note = The line under speed.g_video.
-en = Saves the tape so far.
-zh-Hans = 保存到目前为止的内容。
-es = Guarda la cinta hasta aquí.
-pt-BR = Salva a fita até aqui.
-fr = Enregistre la bande.
-de = Sichert das Band bis hier.
-ja = ここまでを保存。
-it = Salva il nastro fin qui.
-vi = Lưu phần đã quay.
-ko = 지금까지를 저장합니다.
-ru = Сохраняет запись до сих пор.
 
 [speed.g_cut_note]
 note = The line under speed.g_cut.

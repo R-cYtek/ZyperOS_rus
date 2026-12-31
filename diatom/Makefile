@@ -46,7 +46,7 @@ ifeq ($(REPLAY),1)
 BUILD := build/$(PORT)-replay
 CFLAGS += -DDIATOM_REPLAY
 endif
-SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procclock.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c src/rewind.c src/tapelook.c src/tapewords.c src/tapesound.c src/clip.c src/rewsave.c port/$(PORT).c src/rec.c
+SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procclock.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c src/rewind.c src/tapelook.c src/tapewords.c src/tapesound.c src/rewsave.c port/$(PORT).c src/rec.c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.

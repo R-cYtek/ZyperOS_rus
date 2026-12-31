@@ -23,7 +23,6 @@
 #include <sys/stat.h>
 #include <zlib.h>
 
-#include "clip.h"
 #include "rewsave.h"
 #include "rewind.h"
 #include "textadd.h"
@@ -201,8 +200,6 @@ typedef struct diatom_session {
 	/* RUN rec=, recgpu=: a screen recording's encoder, "off", or "" for no
 	 * hold of the screenshot's chord; and whether a GPU core's is made */
 	const char   *rec;
-	/* RUN clip=: the encoder for a video made off the rewind's tape */
-	const char   *clip;
 	const char   *tapewords;
 	bool          rec_gpu;
 	/* RUN recwhole=: the launcher records the whole screen, and does (2) */
@@ -1854,7 +1851,6 @@ static char g_pause_for[16];
  * one runs ends it. What is here is when: the frames and the sound go to rec.c from
  * the frame loop and the core's sound callback, and the pill is the port's. */
 static char   g_rec_bin[1024];   /* RUN rec=, "" for none or off */
-static char   g_clip_bin[1024];  /* RUN clip=, "" for none */
 static bool   g_rec_gpu;
 static int    g_rec_whole;         /* RUN and SETREC recwhole= */
 static uint64_t g_rec_whole_t0;    /* ...since when, where it is 2 */
@@ -2071,10 +2067,7 @@ static void rec_tick(void)
 {
 	rec_result r;
 
-	if (rec_poll(&r)) {
-		rec_said(&r, false);
-		if (r.clip) pop_up("VIDEO", r.saved ? "SAVED" : "FAILED", "", 0);
-	}
+	if (rec_poll(&r)) rec_said(&r, false);
 	rec_begin_owed();
 	if (!rec_on() && !g_rec_beside) rec_pill_off();
 	rec_whole_pill();
@@ -4328,40 +4321,6 @@ static bool rewind_still(long at)
 	return g_frame_pic && frame_px();
 }
 
-/* Save That: the tape's last seconds as a video, made while the game goes on
- * (clip.h). It is said at once, and again when the file is whole. */
-#define CLIP_SECONDS 30
-
-static void clip_begin(double fps)
-{
-	rec_spec s = { .bin = g_clip_bin, .base = g_shots, .aspect = g_base_aspect, .fps = fps };
-	clip *c;
-	char said[16];
-	int i;
-
-	if (!g_clip_bin[0] || !g_shots[0]) { pop_up("NO VIDEO", "HERE", "", 0); return; }
-	if (rec_on() || rec_closing()) { pop_up("ONE AT", "A TIME", "", 0); return; }
-	if (!(c = calloc(1, sizeof *c))) return;
-	c->fps = fps;
-	if (!rw_copy(lround(CLIP_SECONDS * fps), &c->pic, &c->pics, &c->frames) ||
-	    !diatom_audio_tape_copy(c->frames, &c->sound, &c->len, &c->rate)) {
-		clip_free(c);
-		pop_up("NO VIDEO", "", "", 0);
-		return;
-	}
-	s.rate = c->rate;
-	s.w = s.max_w = c->pic[0].w;
-	s.h = s.max_h = c->pic[0].h;
-	s.fmt = c->pic[0].bpp == 2 ? DIATOM_PIX_RGB565 : DIATOM_PIX_XRGB8888;
-	i = (int)((double)c->frames / fps + .5);
-	if (!rec_clip(&s, clip_feed, clip_drop, c)) { pop_up("NO VIDEO", "", "", 0); return; }
-	printf("diatom: a video of the last %d s\n", i);
-	fflush(stdout);
-	snprintf(said, sizeof said, "%d:%02d", i / 60, i % 60);
-	pop_up("SAVING", said, "", 0);
-	if (!g_ff_mute) diatom_audio_tape_clunk();
-}
-
 /* A tape's remote control, while the game stands still */
 #define CATCH_MS  1100           /* it stops this long before a load or a reset */
 #define SEEK_BY   30             /* frames a turn, to a place with a name */
@@ -4552,7 +4511,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	const uint32_t key = bare ? DIATOM_BIT(DIATOM_BTN_L2) : chord_key_of(&g_sel, CHORD_REWIND);
 	const uint32_t fwd = (DIATOM_BIT(DIATOM_BTN_R2) | chord_key_of(&g_sel, CHORD_FFWD)) & ~key;
 	const uint32_t back = DIATOM_BIT(DIATOM_BTN_Y) & ~(key | fwd), mark = DIATOM_BIT(DIATOM_BTN_A) & ~(key | fwd);
-	const uint32_t again = DIATOM_BIT(DIATOM_BTN_B) & ~(key | fwd), keep = DIATOM_BIT(DIATOM_BTN_X) & ~(key | fwd);
+	const uint32_t again = DIATOM_BIT(DIATOM_BTN_B) & ~(key | fwd);
 	const uint32_t left = DIATOM_BIT(DIATOM_BTN_LEFT), right = DIATOM_BIT(DIATOM_BTN_RIGHT);
 	const uint32_t up = DIATOM_BIT(DIATOM_BTN_UP), dn = DIATOM_BIT(DIATOM_BTN_DOWN);
 	const double frame_us = 1000000.0 / fps;
@@ -4602,10 +4561,6 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			used = true;
 			if (mark_ready(sn->state_exit)) { to_mark = true; break; }
 			run_for = -1;            /* the frame's place has the mark's picture */
-		}
-		if (down & keep) {
-			used = true;
-			clip_begin(fps);
 		}
 		/* SELECT a moment after L2 is their chord (chord.h) */
 		if (bare && (down & DIATOM_BIT(DIATOM_BTN_SELECT)) && now - began <= CHORD_LEAD_MS * 1000) bare = false;
@@ -5130,7 +5085,6 @@ static int run_session_inner(const diatom_session *sn)
 	 * handheld records (RUN rec=) */
 	mchord_hold(&g_mc, (sn->rec && sn->rec[0]) || sn->rec_whole ? DS_MS_HOLD_RECORD : 0);
 	snprintf(g_rec_bin, sizeof g_rec_bin, "%s", sn->rec && strcmp(sn->rec, "off") ? sn->rec : "");
-	snprintf(g_clip_bin, sizeof g_clip_bin, "%s", sn->clip ? sn->clip : "");
 	if (!tapewords_load(sn->tapewords)) printf("diatom: no words in %s, so they are English\n", sn->tapewords);
 	else if (tapewords_on()) printf("diatom: the words over a game are the player's language's\n");
 	g_rec_gpu = sn->rec_gpu;
@@ -7247,7 +7201,6 @@ int main(int argc, char **argv)
 			sn.alone = m.alone;
 			sn.ffmute = m.ffmute;
 			sn.shots   = m.shots;
-			sn.clip    = m.clip;
 			sn.tapewords = m.tapewords;
 			sn.rec     = m.rec;
 			sn.rec_gpu = m.recgpu != 0;

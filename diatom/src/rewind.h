@@ -35,8 +35,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "clip.h"
-
 /* A moment is a count of frames run since rw_start: 0 before the first */
 typedef struct {
 	size_t (*size)(void *ctx);                     /* a state's bytes now, 0 for none */
@@ -145,11 +143,6 @@ void rw_forget_undo(void);
 /* The machine at `at` for a look at it, the game held still: as rw_land's
  * `behind` and replay, and the tape stays as it is */
 bool rw_peek(long at, int *behind);
-
-/* The newest `frames` moments' pictures, copies packed as they are on the
- * tape, `at` counted from the first of those moments (clip.h). False with
- * none, or no memory. */
-bool rw_copy(long frames, clip_pic **pics, int *n, long *had);
 
 /* The newest `seconds` of the tape in one piece (rewsave.h), up to the machine
  * as it is now: the states' changes and the answers, no pictures. malloc'd;

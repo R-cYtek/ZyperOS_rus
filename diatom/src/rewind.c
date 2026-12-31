@@ -945,38 +945,6 @@ bool rw_undo(void)
 	return true;
 }
 
-bool rw_copy(long frames, clip_pic **pics, int *n, long *had)
-{
-	long from;
-	clip_pic *out;
-	int i, k, all = 0;
-
-	*pics = NULL;
-	*n = 0;
-	if (!rw_on() || !g.n) return false;
-	settle();
-	from = g.now - frames > rw_first() ? g.now - frames : rw_first();
-	for (i = 0; i < g.n; i++) all += g.tape[i]->npics;
-	if (!all || !(out = calloc((size_t)all, sizeof *out))) return false;
-	for (i = 0; i < g.n; i++)
-		for (k = 0; k < g.tape[i]->npics; k++) {
-			const pic *p = &g.tape[i]->pics[k];
-			const long at = g.tape[i]->at + p->off;
-
-			if (!p->data || at < from) continue;
-			if (!(out[*n].data = malloc((size_t)p->z))) break;
-			memcpy(out[*n].data, p->data, (size_t)p->z);
-			out[*n].at = at - from;
-			out[*n].w = p->w;
-			out[*n].h = p->h;
-			out[*n].bpp = p->bpp;
-			out[(*n)++].z = p->z;
-		}
-	*pics = out;
-	*had = g.now - from;
-	return *n > 0;
-}
-
 typedef struct { uint8_t *p; size_t n, cap; bool bad; } sink;
 
 static void put_in(sink *s, const void *p, size_t n)

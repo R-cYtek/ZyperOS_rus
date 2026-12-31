@@ -6,34 +6,6 @@
 # at the top right, about 16 letters each. REW, FF, SLOW, INDEX and STILL are a
 # recorder's own marks and stay. L2 is a button, never translated.
 
-[tape.video_saved]
-note = A rewind saved as a video.
-en = VIDEO\nSAVED
-zh-Hans = 视频\n已保存
-es = VIDEO\nGUARDADO
-pt-BR = VÍDEO\nSALVO
-fr = VIDÉO\nENREGISTRÉE
-de = VIDEO\nGESICHERT
-ja = ビデオ\n保存完了
-it = VIDEO\nSALVATO
-vi = ĐÃ LƯU\nVIDEO
-ko = 비디오\n저장됨
-ru = ВИДЕО\nСОХРАНЕНО
-
-[tape.video_failed]
-note = The video could not be saved.
-en = VIDEO\nFAILED
-zh-Hans = 视频\n保存失败
-es = ERROR\nDE VIDEO
-pt-BR = FALHA\nNO VÍDEO
-fr = ÉCHEC\nDE LA VIDÉO
-de = VIDEO\nFEHLER
-ja = ビデオ\n保存失敗
-it = VIDEO\nNON RIUSCITO
-vi = LỖI\nVIDEO
-ko = 비디오\n저장 실패
-ru = ОШИБКА\nВИДЕО
-
 [tape.loaded]
 note = A save state was loaded over the game.
 en = LOADED
@@ -145,62 +117,6 @@ it = IL TUO SEGNO
 vi = DẤU CỦA BẠN
 ko = 표시한 곳
 ru = ВАША МЕТКА
-
-[tape.no_video_here]
-note = No video can be made of this game's tape.
-en = NO VIDEO\nHERE
-zh-Hans = 此处无法\n保存视频
-es = AQUÍ NO\nHAY VIDEO
-pt-BR = SEM VÍDEO\nAQUI
-fr = PAS DE VIDÉO\nICI
-de = HIER KEIN\nVIDEO
-ja = ここでは\nビデオ不可
-it = NIENTE VIDEO\nQUI
-vi = KHÔNG CÓ VIDEO\nỞ ĐÂY
-ko = 여기서는\n비디오 불가
-ru = ЗДЕСЬ\nБЕЗ ВИДЕО
-
-[tape.no_video]
-note = The video could not begin.
-en = NO VIDEO
-zh-Hans = 无法保存视频
-es = SIN VIDEO
-pt-BR = SEM VÍDEO
-fr = PAS DE VIDÉO
-de = KEIN VIDEO
-ja = ビデオなし
-it = NIENTE VIDEO
-vi = KHÔNG CÓ VIDEO
-ko = 비디오 없음
-ru = НЕТ ВИДЕО
-
-[tape.one_at_a_time]
-note = A video is being saved already.
-en = ONE AT\nA TIME
-zh-Hans = 一次只能\n保存一个
-es = UNO A\nLA VEZ
-pt-BR = UM DE\nCADA VEZ
-fr = UNE À\nLA FOIS
-de = EINS NACH\nDEM ANDEREN
-ja = 一度に\n一つだけ
-it = UNO ALLA\nVOLTA
-vi = TỪNG CÁI\nMỘT
-ko = 한 번에\n하나씩
-ru = ПО ОДНОМУ\nЗА РАЗ
-
-[tape.saving]
-note = A video is being saved; its length is under it.
-en = SAVING
-zh-Hans = 正在保存
-es = GUARDANDO
-pt-BR = SALVANDO
-fr = ENREGISTREMENT
-de = SICHERT
-ja = 保存中
-it = SALVATAGGIO
-vi = ĐANG LƯU
-ko = 저장 중
-ru = СОХРАНЕНИЕ
 
 [tape.press_any]
 note = The end of Last Time On...: a press goes on with the game.

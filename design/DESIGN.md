@@ -11499,8 +11499,7 @@ It is a list and not a read-only page (11.28) because each row needs its line.
 
 **While Rewind is held:** R2 goes forward again, Left and Right step a
 picture at a time, A sets a mark and B goes back to it and times the try, Up
-and Down jump to a save or a mark, X keeps the tape so far as a video and Y
-puts the game back where it was. A Load or a Reset is on the tape too, so a
+and Down jump to a save or a mark, and Y puts the game back where it was. A Load or a Reset is on the tape too, so a
 rewind right after one undoes it. A mark is a place on the tape and goes with
 it, so B only goes where a rewind shows. It writes Undo Load's state first, as
 each load does, and stays where it is when the game's battery save changed

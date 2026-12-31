@@ -659,9 +659,6 @@ typedef struct {
 	 * system's games: the hold takes the screenshot and says so. Absent, no
 	 * hold at all: the chord is its press, as ever */
 	char rec[1024];
-	/* RUN clip=PATH: the encoder for a video of a rewind's tape, X while
-	 * Rewind is held (clip.h), where the game's own recording is not on too */
-	char clip[1024];
 	/* RUN tapewords=PATH: the words over a rewind and fast forward in the
 	 * player's language (tapewords.h); absent, English */
 	char tapewords[128];
@@ -994,8 +991,6 @@ void     diatom_audio_tape_moved(diatom_tape_move how, long back);
  * play again */
 void     diatom_audio_tape_cue(double back, bool mute);
 double   diatom_audio_tape_behind(void);
-/* The tape's newest frames' sound (tapesound.h, ts_copy) */
-bool     diatom_audio_tape_copy(long frames, int16_t (**out)[2], uint32_t **len, double *rate);
 void     diatom_audio_tape_play(double speed, double us);
 void     diatom_audio_tape_stop(void);
 bool     diatom_audio_tape_plays(void);

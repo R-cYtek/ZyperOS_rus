@@ -1833,8 +1833,8 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   TurboGrafx-16 they take the place of Turbo L and R and of the six-button
   switch; turn **L2 and R2 Alone** off to have those back.
 - **While you hold Rewind:** Left and Right step one picture at a time, Up and
-  Down jump to a save or a mark, A sets a mark, B goes back to it and times
-  each try, and X saves the tape so far as a video. A mark lasts as long as the
+  Down jump to a save or a mark, A sets a mark, and B goes back to it and
+  times each try. A mark lasts as long as the
   tape does (**Rewind Length**). B keeps the game as it was first, for **Undo
   Load** in the menu, and does not go back past a save the game made since.
   There are no marks where the emulator keeps the save to itself, as ZyperOS
