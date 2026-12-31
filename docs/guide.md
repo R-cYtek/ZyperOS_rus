@@ -4047,8 +4047,8 @@ from the start; X opens its details, where Y makes it a favorite. A game without
 
 In the games **Grid**, press **L2** for smaller covers or **R2** for larger covers.
 The same game stays selected. Changing the size closes an open preview and cancels a pending preview.
-A border fills around the selected cover for two seconds once its video preview is ready.
-The preview then fills the screen and keeps its original shape. A game without a preview keeps its cover.
+When you stop on a game, its video preview starts to load. A border fills around the cover, and one second after you stopped the preview opens.
+It fills the screen and keeps its original shape. A game without a preview keeps its cover.
 Press **B** to return to the same game. The preview stays closed until you move.
 Press **A** to start or resume the game.
 

@@ -1026,7 +1026,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **rewind** | 700 | turn | MP4's cassette winding back to the start for the next song |
 | **wind** | 180 | follow | MP4's cassette winding to a seek's place: follow's tau |
 | **arm-glide** | 180 | follow | MP4's tonearm gliding to the song's place on the record: follow's tau |
-| **hold-snap** | 1000 | - | a game focused on the shelf before its cover turns into its video snap |
+| **hold-snap** | 1000 | - | a game focused on the shelf before its cover turns into its video snap, or the Grid's preview opens |
 | **hold-band** | 2000 | - | the Video view's band of covers and keys, and the List view's details over the media, after the last press on a game whose snap plays, before they go down |
 | **slide-hold** | 1400 | - | a name or a line too long for its place, still before it slides (at 70 units a second, its ends faded over 36: src/ui.c's marquee) |
 | **slide-end** | 900 | - | ...and still at its far end before it slides back |
@@ -9350,12 +9350,19 @@ no heading line of its own: the facts carry it, so the covers have the room.
 The keys on the shelf's foot (720): B, START List, Y, X, spread as the
 cover row's are (11.4).
 
-**The video snap** (11.19): after the same wait, shown as the bar along the
-focused cover's foot inside its cell, the cell opens to two cells across (no
-wider and no taller than the grid) over its neighbors, at the video's own
-shape, growing from the cell as the cover row's turns wide, the ring and a
-card's lift (UI_LIFT_FOCUS) going with it. The play mark on the focused
-cover alone.
+**The video preview**: the focused game's snap (11.19) over the whole canvas.
+The clip is asked for, held on its first picture, the frame the focus comes
+to rest, and opens under the wait. The wait is the cover row's, **hold-snap**
+(1 s) from that rest; it is shown once the first picture is in hand, as
+11.10's ring round the cover, filling over what is left of it and never in
+less than half of it, so a clip that will not play shows none and a slow
+card's still says that it comes. The picture then grows out of the cover in
+**demo-open** (320 ms) to the whole canvas, in the video's own shape on
+black, its sound with it. On the Pixel 2, whose clips take about 500 ms to
+open, that is 1.3 s from the rest to the whole picture. B, or another size,
+puts it away until the focus moves; a move and a menu take it away. *(2026-12-31:
+the ring was a screensaver's **hold-demo**, 2 s, begun only when the first
+picture had come: 2.8 s.)* The play mark on the focused cover alone.
 
 **The keys** (src/shelf_keys.c): Left and Right step along the rows, a
 press going round the ends and a held one stopping at the first or the

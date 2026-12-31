@@ -1061,6 +1061,7 @@ static void grid_noted(const gg_motion *m)
  * power button, the systems row - call snap_off. */
 static snapshelf g_snap_shelf;
 static restdemo g_grid_demo;
+static uint32_t g_grid_rest;       /* since when its game has had the focus, still */
 static bool g_grid_mode, g_grid_over;
 float     g_shot_snap_k = -1;      /* --snap K, for a shot */
 float     g_shot_snap_wait = -1;   /* --snap-wait F, for a shot */
@@ -1183,12 +1184,26 @@ bool grid_preview_back(void)
 	return true;
 }
 
+/* The ring round the game, as the cover row's bar: **hold-snap** from the
+ * moment the focus rests, the clip opening under it (about 500 ms on the
+ * Pixel 2). It is drawn once the first picture is in hand, so a clip that
+ * will not play never shows one, and takes what is left of the wait then;
+ * half of it at the least, so a slow card's clip is not on the screen
+ * before the ring was seen. */
+static int grid_ring_ms(uint32_t rest, uint32_t now)
+{
+	const int left = DS_MS_HOLD_SNAP - (int)(int32_t)(now - rest);
+
+	return left > DS_MS_HOLD_SNAP / 2 ? left : DS_MS_HOLD_SNAP / 2;
+}
+
 static void grid_preview(app *a, bool moved, bool front, unsigned now, games_info *info)
 {
 	restdemo *d = &g_grid_demo;
 	const char *path = g_snap_focus.path;
 
 	if (moved) *d = (restdemo){ 0 };
+	if (moved || !front) g_grid_rest = now;
 	if (!front || !path[0] || (d->seen && restdemo_at(d, now) <= 0)) {
 		*d = (restdemo){ .seen = d->seen };
 		snap_ask("", false);
@@ -1213,6 +1228,7 @@ static void grid_preview(app *a, bool moved, bool front, unsigned now, games_inf
 	}
 	if (!d->can) {
 		restdemo_init(d, now);
+		d->hold = grid_ring_ms(g_grid_rest, now);
 		d->can = 1;
 	}
 	restdemo_tick(d, 0, now);
@@ -1220,6 +1236,13 @@ static void grid_preview(app *a, bool moved, bool front, unsigned now, games_inf
 	info->snap_wait = restdemo_line(d, 0, now);
 	info->snap_k = restdemo_at(d, now);
 	if (info->snap_k < 1) redraw_now();
+}
+
+/* The clip asked for is being opened: the card is its, not the covers' of
+ * rows nobody has gone to (gridcovers_tend) */
+static bool grid_preview_opens(uint32_t now)
+{
+	return g_grid_mode && g_snap_asked[0] && !g_grid_demo.can && now - g_grid_rest < DS_MS_HOLD_SNAP;
 }
 
 static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool settled, bool expand,
@@ -2046,7 +2069,7 @@ static void draw_games(app *a)
 			/* The full preview covers a stationary grid. Do not walk the
 			 * entire library for each frame of the same clip. */
 			if (!g_grid_over || gi.snap_k < 1) {
-				if (made) gridcovers_tend(a, v, !gg_moving(&v->gm, now) && !dir_held(a), false);
+				if (made) gridcovers_tend(a, v, !gg_moving(&v->gm, now) && !dir_held(a), grid_preview_opens(now));
 				else grid_ask_ahead(a, v);
 				evict_grid(v, gg_cols(&v->gm), false);
 			}
