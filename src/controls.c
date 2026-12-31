@@ -807,8 +807,10 @@ bool ctl_spare_triggers(const char *tag)
 {
 	/* map|DC puts the Dreamcast's triggers on L1 and R1, and flycast2021
 	 * reads nothing of its pad on RetroPad's L and R, which L2 and R2 send
-	 * then; the PSP has one pair of shoulders, and PPSSPP reads no L2 */
-	return tag && (!strcmp(tag, "DC") || !strcmp(tag, "PSP"));
+	 * then; the PSP has one pair of shoulders, and PPSSPP reads no L2; a
+	 * Game & Watch script with a key on one of them has it in the menu
+	 * SELECT opens too, and gw takes it off the button (compatinit.lua) */
+	return tag && (!strcmp(tag, "DC") || !strcmp(tag, "PSP") || !strcmp(tag, "GW"));
 }
 
 void ctl_set_alone(const char *l2, const char *r2)

@@ -734,6 +734,7 @@ static void in_a_game(void)
 		/* On takes nothing from these games: neither button does anything
 		 * there. The Naomi has games with eight buttons. */
 		ck(ctl_spare_triggers("DC") && ctl_spare_triggers("PSP"), "Dreamcast and PSP games have nothing on L2 and R2");
+		ck(ctl_spare_triggers("GW"), "nor have Game & Watch games");
 		ck(!ctl_spare_triggers("PS1") && !ctl_spare_triggers("N64") && !ctl_spare_triggers("NAOMI") &&
 		   !ctl_spare_triggers("A2600") && !ctl_spare_triggers(NULL), "PlayStation, N64, Naomi and Atari 2600 games may");
 		ctl_set_alone("Rewind", "Fast Forward");
