@@ -120,11 +120,12 @@ jobs:
   # built with GCC, Diatom's own checks (its bounds, pixel and loading ones),
   # and every check built with the address or undefined behavior sanitizer,
   # which find what the size of a type, a char's sign or a read past a buffer
-  # does here and not on arm64. Two parts, one runner each: check-sync measures
+  # does here and not on arm64. Three parts, one runner each: check-sync measures
   # real time and so runs alone, once every other check of its run has ended.
   # Behind check-diatom's ten to twelve minutes that made one part of 16 minutes
   # on a fast runner, and on a slow one its 18 ran out in the second the last
-  # check passed (2026-12-29).
+  # check passed (2026-12-29). Diatom's own checks alone ran past them two days
+  # later: Rewind's and the recorder's, half of that time, have a part now.
   x86_64:
     if: >-
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
@@ -137,6 +138,8 @@ jobs:
         include:
           - part: diatom
             checks: check-diatom
+          - part: rewind
+            checks: check-diatom-rewind check-diatom-rec
           - part: sync
             checks: >-
               check-sync check-fuzz check-cableid check-clients check-keyhints

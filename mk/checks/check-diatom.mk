@@ -1,7 +1,7 @@
 #@ skips: mac
 CHECKS += check-diatom
 #@ slots: 1
-#| Diatom's own suite (diatom/Makefile's check) on its desktop port with the stub core: the port
+#| Diatom's own suite (diatom/Makefile's check, less what `check-diatom-rewind` and `check-diatom-rec` run) on its desktop port with the stub core: the port
 #| seam, core facts, a core's options as OPTION lines (a long list carried on in OPTMORE lines,
 #| whole values only), achievements, screens, the protocol, the state plane, resident cores, a line of memory in the log after each game, save
 #| states packed and read back (old ones too), a frame's buffer handed to the port in place of a second copy (test/frameswap.py),
