@@ -400,7 +400,7 @@ export async function reportPage(req, env, v, id) {
 ${rep.logs_key && (p.id === rep.person_id || p.roles.has("maint")) ? html`<p><a class="btn" href="${`/board/t/logs/${rep.id}`}" download>${tr("Download the logs")}</a></p>` : rep.logs_key ? html`<p class="small">${tr("It has logs; maintainers read them.")}</p>` : html`<p class="small">${tr("No logs.")}</p>`}
 <ul class="tl">${ans.map(a => html`<li><b>${a.n} ${a.title}:</b> ${tr(ANSWERS[a.answer])}${a.note ? html`. ${a.note}` : ""}${a.request_id ? html` · <a href="${`/board/${a.request_id}`}">#${a.request_id}</a>` : ""}</li>`)}</ul>
 ${rep.logs_key && !rep.logs_ok ? html`<p class="small">${tr("These logs do not name {v}: check them before counting.", { v })}</p>` : ""}
-${maint && (rep.verdict || rep.error) ? html`<div class="looks bot"><p><b>${reportSays(rep)}</b> ${rep.why || rep.error || ""}</p></div>` : ""}
+${maint && (rep.verdict || rep.error) ? html`<p><b>${reportSays(rep)}</b> ${rep.why || rep.error || ""}</p>` : ""}
 ${maint && rep.checker ? html`<p class="small">${tr(CHECK[rep.checked], { name: rep.checker })} · ${dayTag(rep.checked_at)}</p>` : ""}
 ${!maint || rep.person_id === p.id || !rep.sent_at ? "" : waits(rep) ? html`<div class="btns">${press("count", tr("Count its bones"), "btn pri")}${press("reject", tr("Not a real test"), "btn quiet")}</div>` : canUndo(rep) ? html`<div class="btns">${press("undo", tr("Undo"), "btn quiet")}</div>` : ""}` });
 }
