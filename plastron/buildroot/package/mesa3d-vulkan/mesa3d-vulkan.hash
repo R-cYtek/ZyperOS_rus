@@ -1,0 +1,5 @@
+# From the release notes (https://docs.mesa3d.org/relnotes/26.3.3.html, "SHA
+# checksums")
+sha256  36d5dd6f96244ceb3ab27e93cd20da63c8c57800151d032955d4d7adc81df025  mesa-26.3.3.tar.xz
+# Computed locally from the extracted tarball
+sha256  0d1a0472ecc81830e75c20d59b0ea02841e3db21255e0ebad97ab682c54d6615  docs/license.rst

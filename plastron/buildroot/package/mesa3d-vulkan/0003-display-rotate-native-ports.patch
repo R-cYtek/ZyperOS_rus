@@ -1,0 +1,405 @@
+wsi/display: turn native Vulkan frames on a portrait KMS panel
+
+A direct VK_KHR_display client bypasses SDL's GLES transform. The Rockchip
+plane cannot turn the picture by 90 degrees. Expose the logical mode only
+when the port launcher requests it. Keep the KMS mode physical. Blit into
+a linear image, wait for completion, then bracket each CPU mapping access
+with DMA_BUF_IOCTL_SYNC. Each swapchain image retains its own framebuffer
+until the corresponding flip completes. Wake blocked callers on failure.
+
+Upstream: downstream only, for the ZyperOS port launcher
+
+--- /dev/null
++++ b/src/vulkan/wsi/rotate.h
+@@ -0,0 +1,43 @@
++/* SPDX-License-Identifier: MIT */
++#ifndef ZY_PANEL_ROTATE_H
++#define ZY_PANEL_ROTATE_H
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++static inline int
++zy_rotation_for_size(unsigned width, unsigned height, const char *angle)
++{
++   if (!angle || !width || width >= height)
++      return 0;
++   return !strcmp(angle,"270") ? 270 : !strcmp(angle,"90") ? 90 : 0;
++}
++
++/* Source and destination both start at their top left corner. Visit tiles
++ * rather than traversing the entire source column for each output row. */
++static inline void
++zy_panel_copy(uint32_t *restrict dst, unsigned dst_pitch,
++              const uint32_t *restrict src, unsigned src_pitch,
++              unsigned width, unsigned height, int degrees)
++{
++   size_t ss = src_pitch / sizeof(*src);
++   size_t ds = dst_pitch / sizeof(*dst);
++   for (unsigned y = 0; y < height; y += 16) {
++      unsigned yend = height - y < 16 ? height : y + 16;
++      for (unsigned x = 0; x < width; x += 16) {
++         unsigned xend = width - x < 16 ? width : x + 16;
++         for (unsigned i = x; i < xend; ++i) {
++            if (degrees == 270) {
++               uint32_t *line = dst + (width - 1 - i) * ds;
++               for (unsigned j = y; j < yend; ++j)
++                  line[j] = src[j * ss + i];
++            } else {
++               uint32_t *line = dst + i * ds;
++               for (unsigned j = y; j < yend; ++j)
++                  line[height - 1 - j] = src[j * ss + i];
++            }
++         }
++      }
++   }
++}
++#endif
+--- a/src/vulkan/wsi/wsi_common_display.c
++++ b/src/vulkan/wsi/wsi_common_display.c
+@@ -61,6 +61,10 @@
+ #include <poll.h>
+ #include <stdbool.h>
+ #include <math.h>
++#include <sys/ioctl.h>
++#include <sys/mman.h>
++#include <linux/dma-buf.h>
++#include "rotate.h"
+ #include <xf86drm.h>
+ #include <xf86drmMode.h>
+ #ifdef HAVE_LIBUDEV
+@@ -489,11 +493,29 @@
+    WSI_IMAGE_DISPLAYING
+ };
+
++/* Only a port that opts into the display rotation uses this path. */
++static unsigned
++zy_display_angle(const wsi_display_mode *m)
++{
++   return zy_rotation_for_size(m->hdisplay,m->vdisplay,getenv("ZYPEROS_VK_ROTATION"));
++}
++
++static VkExtent2D
++zy_display_size(const wsi_display_mode *m)
++{
++   return zy_display_angle(m) ? (VkExtent2D){m->vdisplay,m->hdisplay}
++                              : (VkExtent2D){m->hdisplay,m->vdisplay};
++}
++
+ struct wsi_display_image {
+    struct wsi_image                base;
+    struct wsi_display_swapchain    *chain;
+    enum wsi_image_state            state;
+    uint32_t                        fb_id;
++   void *zy_src, *zy_dst;
++   int zy_fd;
++   uint32_t zy_handle, zy_stride, zy_width, zy_height;
++   uint64_t zy_size;
+    uint32_t                        buffer[4];
+    uint64_t                        flip_sequence;
+    uint64_t                        present_id;
+@@ -504,6 +526,7 @@
+
+ struct wsi_display_swapchain {
+    struct wsi_swapchain            base;
++   unsigned zy_angle;
+    struct wsi_display              *wsi;
+    VkIcdSurfaceDisplay             *surface;
+    uint64_t                        flip_sequence;
+@@ -812,11 +835,9 @@
+    }
+
+    if (preferred_mode) {
+-      properties->physicalResolution.width = preferred_mode->hdisplay;
+-      properties->physicalResolution.height = preferred_mode->vdisplay;
++      properties->physicalResolution = zy_display_size(preferred_mode);
+    } else if (largest_mode) {
+-      properties->physicalResolution.width = largest_mode->hdisplay;
+-      properties->physicalResolution.height = largest_mode->vdisplay;
++      properties->physicalResolution = zy_display_size(largest_mode);
+    } else {
+       properties->physicalResolution.width = 1024;
+       properties->physicalResolution.height = 768;
+@@ -1084,8 +1105,7 @@
+    VkDisplayModePropertiesKHR *prop = &properties->displayModeProperties;
+
+    prop->displayMode = wsi_display_mode_to_handle(display_mode);
+-   prop->parameters.visibleRegion.width = display_mode->hdisplay;
+-   prop->parameters.visibleRegion.height = display_mode->vdisplay;
++   prop->parameters.visibleRegion = zy_display_size(display_mode);
+    prop->parameters.refreshRate =
+       (uint32_t) (wsi_display_mode_refresh(display_mode) * 1000 + 0.5);
+ }
+@@ -1144,8 +1164,8 @@
+ wsi_display_mode_matches_vk(wsi_display_mode *wsi,
+                             const VkDisplayModeParametersKHR *vk)
+ {
+-   return (vk->visibleRegion.width == wsi->hdisplay &&
+-           vk->visibleRegion.height == wsi->vdisplay &&
++   return (vk->visibleRegion.width == zy_display_size(wsi).width &&
++           vk->visibleRegion.height == zy_display_size(wsi).height &&
+            fabs(wsi_display_mode_refresh(wsi) * 1000.0 - vk->refreshRate) < 10);
+ }
+
+@@ -1198,18 +1218,14 @@
+    pCapabilities->minSrcPosition.y = 0;
+    pCapabilities->maxSrcPosition.x = 0;
+    pCapabilities->maxSrcPosition.y = 0;
+-   pCapabilities->minSrcExtent.width = mode->hdisplay;
+-   pCapabilities->minSrcExtent.height = mode->vdisplay;
+-   pCapabilities->maxSrcExtent.width = mode->hdisplay;
+-   pCapabilities->maxSrcExtent.height = mode->vdisplay;
++   pCapabilities->minSrcExtent = zy_display_size(mode);
++   pCapabilities->maxSrcExtent = zy_display_size(mode);
+    pCapabilities->minDstPosition.x = 0;
+    pCapabilities->minDstPosition.y = 0;
+    pCapabilities->maxDstPosition.x = 0;
+    pCapabilities->maxDstPosition.y = 0;
+-   pCapabilities->minDstExtent.width = mode->hdisplay;
+-   pCapabilities->minDstExtent.height = mode->vdisplay;
+-   pCapabilities->maxDstExtent.width = mode->hdisplay;
+-   pCapabilities->maxDstExtent.height = mode->vdisplay;
++   pCapabilities->minDstExtent = zy_display_size(mode);
++   pCapabilities->maxDstExtent = zy_display_size(mode);
+    return VK_SUCCESS;
+ }
+
+@@ -1300,8 +1316,7 @@
+    VkIcdSurfaceDisplay *surface = (VkIcdSurfaceDisplay *) surface_base;
+    wsi_display_mode *mode = wsi_display_mode_from_handle(surface->displayMode);
+
+-   caps->surfaceCapabilities.currentExtent.width = mode->hdisplay;
+-   caps->surfaceCapabilities.currentExtent.height = mode->vdisplay;
++   caps->surfaceCapabilities.currentExtent = zy_display_size(mode);
+
+    caps->surfaceCapabilities.minImageExtent = (VkExtent2D) { 1, 1 };
+    caps->surfaceCapabilities.maxImageExtent = (VkExtent2D) {
+@@ -1309,6 +1324,10 @@
+       wsi_device->maxImageDimension2D,
+    };
+
++   if (zy_display_angle(mode)) {
++      caps->surfaceCapabilities.minImageExtent = caps->surfaceCapabilities.currentExtent;
++      caps->surfaceCapabilities.maxImageExtent = caps->surfaceCapabilities.currentExtent;
++   }
+    caps->surfaceCapabilities.supportedCompositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+
+    caps->surfaceCapabilities.minImageCount = 2;
+@@ -1569,6 +1588,8 @@
+    }
+
+    assert(i != ARRAY_SIZE(available_surface_formats));
++   if (zy_display_angle(mode) && drm_format != DRM_FORMAT_XRGB8888)
++      return false;
+
+    if (!wsi_display_setup_crtc(mode->connector))
+       return false;
+@@ -1667,7 +1688,7 @@
+       vk_outarray_append_typed(VkRect2D, &out, rect) {
+          *rect = (VkRect2D) {
+             .offset = { 0, 0 },
+-            .extent = { mode->hdisplay, mode->vdisplay },
++            .extent = zy_display_size(mode),
+          };
+       }
+    }
+@@ -1778,6 +1799,100 @@
+    return modifiers;
+ }
+
++/* One scanout buffer per swapchain image. KMS owns the portrait framebuffer
++ * until the normal page-flip machinery releases the corresponding image. */
++static void
++zy_finish_scanout(int fd, struct wsi_display_image *image)
++{
++   if (image->zy_src != MAP_FAILED)
++      munmap(image->zy_src, image->base.sizes[0]);
++   if (image->zy_dst != MAP_FAILED)
++      munmap(image->zy_dst, image->zy_size);
++   if (image->zy_fd >= 0)
++      close(image->zy_fd);
++   if (image->zy_handle)
++      drmModeDestroyDumbBuffer(fd, image->zy_handle);
++}
++
++static VkResult
++zy_init_scanout(struct wsi_display_swapchain *chain,
++                const VkSwapchainCreateInfoKHR *ci, uint32_t format,
++                struct wsi_display_image *image)
++{
++   int fd = chain->wsi->fd;
++   const uint32_t w = ci->imageExtent.width, h = ci->imageExtent.height;
++   uint32_t handles[4] = {0}, pitches[4] = {0}, offsets[4] = {0};
++   uint32_t stride = image->base.row_pitches[0];
++   image->zy_src = image->zy_dst = MAP_FAILED;
++   image->zy_fd = -1;
++   image->zy_handle = 0;
++   if (!w || !h || format != DRM_FORMAT_XRGB8888 ||
++       chain->base.blit.type != WSI_SWAPCHAIN_BUFFER_BLIT ||
++       image->base.num_planes != 1 || image->base.dma_buf_fd < 0 ||
++       image->base.offsets[0] != 0 || stride % 4 || image->base.sizes[0] > SIZE_MAX ||
++       (uint64_t)w * 4 > stride || (uint64_t)stride*h > image->base.sizes[0])
++      return VK_ERROR_FORMAT_NOT_SUPPORTED;
++   image->zy_src = mmap(NULL, image->base.sizes[0], PROT_READ,
++                        MAP_SHARED, image->base.dma_buf_fd, 0);
++   if (image->zy_src == MAP_FAILED)
++      goto failed;
++   if (drmModeCreateDumbBuffer(fd,h,w,32,0,&image->zy_handle,&image->zy_stride,
++                               &image->zy_size) != 0)
++      goto failed;
++   if (image->zy_stride%4 || (uint64_t)h*4 > image->zy_stride ||
++       (uint64_t)image->zy_stride*w > image->zy_size || image->zy_size > SIZE_MAX)
++      goto failed;
++   if (drmPrimeHandleToFD(fd,image->zy_handle,DRM_CLOEXEC|DRM_RDWR,&image->zy_fd))
++      goto failed;
++   image->zy_dst = mmap(NULL,image->zy_size,PROT_READ|PROT_WRITE,MAP_SHARED,image->zy_fd,0);
++   if (image->zy_dst == MAP_FAILED)
++      goto failed;
++   handles[0]=image->zy_handle;
++   pitches[0]=image->zy_stride;
++   if (drmModeAddFB2(fd,h,w,format,handles,pitches,offsets,&image->fb_id,0))
++      goto failed;
++   image->chain=chain;
++   image->state=WSI_IMAGE_IDLE;
++   image->zy_width=w;
++   image->zy_height=h;
++   return VK_SUCCESS;
++failed:
++   zy_finish_scanout(fd,image);
++   return VK_ERROR_INITIALIZATION_FAILED;
++}
++
++static bool
++zy_cpu_access(int fd, uint64_t flags)
++{
++   struct dma_buf_sync op={ .flags=flags };
++   return drmIoctl(fd,DMA_BUF_IOCTL_SYNC,&op)==0;
++}
++
++static VkResult
++zy_present(struct wsi_display_swapchain *chain, uint32_t index)
++{
++   struct wsi_display_image *image=&chain->images[index];
++   const int src=image->base.dma_buf_fd, dst=image->zy_fd;
++   /* The WSI buffer blit belongs to this submission. Never read a pending GPU copy. */
++   VkResult r=chain->base.wsi->WaitForFences(chain->base.device,1,
++                      &chain->base.fences[index],VK_TRUE,UINT64_MAX);
++   if (r!=VK_SUCCESS)
++      return r;
++   if (!zy_cpu_access(src,DMA_BUF_SYNC_START|DMA_BUF_SYNC_READ))
++      return VK_ERROR_MEMORY_MAP_FAILED;
++   bool write=zy_cpu_access(dst,DMA_BUF_SYNC_START|DMA_BUF_SYNC_WRITE);
++   if (write) {
++      zy_panel_copy(image->zy_dst,image->zy_stride,image->zy_src,
++                    image->base.row_pitches[0],image->zy_width,image->zy_height,
++                    chain->zy_angle);
++      write=zy_cpu_access(dst,DMA_BUF_SYNC_END|DMA_BUF_SYNC_WRITE);
++   }
++   bool read_done=zy_cpu_access(src,DMA_BUF_SYNC_END|DMA_BUF_SYNC_READ);
++   if (!write || !read_done)
++      return VK_ERROR_MEMORY_MAP_FAILED;
++   return VK_SUCCESS;
++}
++
+ static VkResult
+ wsi_display_image_init(struct wsi_swapchain *drv_chain,
+                        const VkSwapchainCreateInfoKHR *create_info,
+@@ -1793,6 +1908,12 @@
+    if (result != VK_SUCCESS)
+       return result;
+
++   if (chain->zy_angle) {
++      result = zy_init_scanout(chain,create_info,drm_format,image);
++      if (result != VK_SUCCESS)
++         wsi_destroy_image(&chain->base,&image->base);
++      return result;
++   }
+    memset(image->buffer, 0, sizeof (image->buffer));
+
+    /* The kernel expects a modifier for each plane for historical reasons, but
+@@ -1857,6 +1978,11 @@
+    struct wsi_display *wsi = chain->wsi;
+
+    drmModeRmFB(wsi->fd, image->fb_id);
++   if (chain->zy_angle) {
++      zy_finish_scanout(wsi->fd,image);
++      wsi_destroy_image(&chain->base,&image->base);
++      return;
++   }
+    for (unsigned int i = 0; i < image->base.num_planes; i++)
+       wsi_display_destroy_buffer(wsi, image->buffer[i]);
+    wsi_destroy_image(&chain->base, &image->base);
+@@ -2244,6 +2370,10 @@
+
+    mtx_lock(&wsi->wait_mutex);
+    for (;;) {
++      if (chain->zy_angle && chain->status != VK_SUCCESS) {
++         result = chain->status;
++         goto done;
++      }
+       for (uint32_t i = 0; i < chain->base.image_count; i++) {
+          if (chain->images[i].state == WSI_IMAGE_IDLE) {
+             *image_index = i;
+@@ -3315,6 +3445,19 @@
+    if (chain->status != VK_SUCCESS)
+       return chain->status;
+
++   if (chain->zy_angle) {
++      VkResult rotated=zy_present(chain,image_index);
++      if (rotated != VK_SUCCESS) {
++         VkResult failed = rotated == VK_ERROR_DEVICE_LOST ?
++            VK_ERROR_DEVICE_LOST : VK_ERROR_SURFACE_LOST_KHR;
++         mtx_lock(&wsi->wait_mutex);
++         chain->status = failed;
++         wsi_display_surface_error(chain, failed);
++         u_cnd_monotonic_broadcast(&wsi->wait_cond);
++         mtx_unlock(&wsi->wait_mutex);
++         return failed;
++      }
++   }
+    image->present_id = present_id;
+    image->timing_request = chain->timing_request;
+
+@@ -3428,6 +3571,12 @@
+    if (drm_format == 0)
+       return VK_ERROR_DEVICE_LOST;
+
++   const unsigned zy_angle=zy_display_angle(display_mode);
++   if (zy_angle && (drm_format!=DRM_FORMAT_XRGB8888 ||
++                    create_info->imageExtent.width!=display_mode->vdisplay ||
++                    create_info->imageExtent.height!=display_mode->hdisplay))
++      return VK_ERROR_FORMAT_NOT_SUPPORTED;
++
+    const unsigned num_images = create_info->minImageCount;
+    struct wsi_display_swapchain *chain =
+       vk_zalloc(allocator,
+@@ -3437,9 +3586,10 @@
+    if (chain == NULL)
+       return VK_ERROR_OUT_OF_HOST_MEMORY;
+
++   chain->zy_angle=zy_angle;
+    struct wsi_drm_image_params image_params = {
+       .base.image_type = WSI_IMAGE_TYPE_DRM,
+-      .same_gpu = true,
++      .same_gpu = !zy_angle,
+    };
+
+    int ret = mtx_init(&chain->present_id_mutex, mtx_plain);
+@@ -3461,7 +3611,7 @@
+
+    uint32_t num_modifiers = 0;
+    const uint64_t *modifiers = NULL;
+-   if (wsi_device->supports_modifiers) {
++   if (!zy_angle && wsi_device->supports_modifiers) {
+       modifiers = wsi_get_modifiers_for_format(wsi,
+                                                display_mode->connector->plane_id,
+                                                drm_format, &num_modifiers);
+@@ -3570,6 +3720,8 @@
+    return VK_SUCCESS;
+
+ fail_swapchain_fini:
++   if (p_atomic_dec_zero(&display_mode->connector->refcount))
++      display_mode->connector->crtc_id = 0;
+    wsi_swapchain_finish(&chain->base);
+ fail_drop_master:
+    if (wsi->fd == wsi->device_fd)

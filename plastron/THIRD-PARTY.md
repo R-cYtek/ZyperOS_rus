@@ -88,6 +88,9 @@ Diatom's.
   (`package/mesa3d-px2/`). Its build also builds Mesa's own compilers for
   the build machine, with LLVM and clang there, for Panfrost's precompiled
   GPU programs; none of them goes into the image.
+  A second one, 26.3.3 with ZyperOS's patches (`package/mesa3d-vulkan/`), is
+  in the GKD Pixel 2's, the R36S's and the G350's images for a port whose
+  Graphics says Vulkan: PanVK, and Zink, Mesa's OpenGL on top of Vulkan.
 - **libglvnd** (its own MIT-style license, with Apache-2.0 Khronos headers,
   MIT parts and uthash's BSD license),
   https://gitlab.freedesktop.org/glvnd/libglvnd: 1.7.0 as released,
