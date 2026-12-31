@@ -4934,7 +4934,9 @@ static SDL_Surface *game_art_card(card_faces *k, const ui_card_order *o)
 		char at[UI_CARD_PATH];
 		SDL_Surface *f;
 
-		if (!o->frame[i][0] || !pic_find(o->frame[i], at, sizeof at) || !(f = IMG_Load(at))) continue;
+		if (!o->frame[i][0]) continue;
+		pic_find(o->frame[i], at, sizeof at);   /* only which name: with neither, the open says so */
+		if (!(f = IMG_Load(at))) continue;
 		played = cardart_paint_frame(s, f, rgb, o->sharp);
 		SDL_FreeSurface(f);
 	}
