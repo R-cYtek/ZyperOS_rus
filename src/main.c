@@ -8744,7 +8744,16 @@ static int port_menu_main(int argc, char **argv)
 		if (strcmp(tag, APP_MENU_TAG) != 0) uisound_init(dir);
 		else fprintf(stderr, "port menu: over an app, no UI sounds\n");
 	}
-	if (!plat_video_init()) {
+	/* No look for keyboards of SDL's own as its video starts (our patch 0003):
+	 * it opens and closes every input device, and each close waits out an RCU
+	 * grace period in the kernel, 121 ms in all on an R36S, of a menu that a
+	 * player waits for. What is plugged in the launcher reads itself, text too
+	 * (src/device/outdev.c), and nothing of SDL's keyboard. A list of its own,
+	 * even an empty one, is SDL's word for no look. */
+	setenv("SDL_EVDEV_DEVICES", "", 1);
+	i = plat_video_init();
+	unsetenv("SDL_EVDEV_DEVICES");
+	if (!i) {
 		fprintf(stderr, "port menu: video init failed\n");
 		return PORT_MENU_CONTINUE;
 	}
