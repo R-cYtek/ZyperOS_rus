@@ -480,7 +480,7 @@ static void auto_save(long long started)
 	char v[32];
 
 	snprintf(v, sizeof v, "%lld", started);
-	db_set_str(db_dev(), "store.auto_at", v);
+	db_set_str(db_dev(), "store.auto_at." ZYAPP_API_TEXT, v);
 }
 
 /* The copy started here has ended: how, from the status it left */
@@ -708,7 +708,7 @@ void stq_auto_tick(void)
 	if (g_pid || g_njobs || g_other) return;
 	if (!g_auto_loaded) {
 		g_auto_loaded = true;
-		db_get_str(db_dev(), "store.auto_at", v, sizeof v, "0");
+		db_get_str(db_dev(), "store.auto_at." ZYAPP_API_TEXT, v, sizeof v, "0");
 		g_auto.started = g_auto.reached = atoll(v);
 	}
 	/* By itself is work that can wait: not in the seconds after the first

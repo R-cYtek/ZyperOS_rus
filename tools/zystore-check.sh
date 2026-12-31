@@ -362,6 +362,8 @@ rec() {
 }
 # sign SEQ KEY KEYS OUT [LEVEL]: the records on standard input as a signed list
 client_api=${ZYSTORE_FIXTURE_API:-2}
+refresh_stamp=refreshed-$client_api
+[ "$client_api" != 1 ] || refresh_stamp=refreshed
 case $client_api in 1|2) ;; *) exit 2 ;; esac
 sign() {
 	{ printf 'zyper-catalog 1\nseq %s\napi %s\n' "$1" "${5:-$client_api}"; cat; } > "$T/body"
@@ -440,7 +442,7 @@ KEYS=$T/keys
 run refresh
 expect "a good list is taken" "$rc:$(state):$(field cmd):$(field seq):$(field apps)" "0:done:refresh:10:14"
 cmp -s "$ST/apps-$client_api.txt" "$T/list-10.txt" && ok "  ...and kept, byte for byte" || bad "  ...the kept list is not the catalog's"
-[ -s "$ST/refreshed" ] && ok "  ...with the time of the look" || bad "  ...no stamp"
+[ -s "$ST/$refresh_stamp" ] && ok "  ...with the time of the look" || bad "  ...no stamp"
 run refresh
 expect "the same list again: nothing to do" "$rc:$(state):$(field seq)" "1:nothing:10"
 kept() { cmp -s "$ST/apps-$client_api.txt" "$T/list-10.txt" && echo kept || echo changed; }
@@ -492,9 +494,9 @@ expect "a catalog that answers with no list there (404): none yet, which is no n
 # a day late. A server's own failure is no answer. And a certificate that is
 # not the catalog's is no catalog at all: a network with a sign-in page of
 # its own answers so, and that is no network.
-cp "$ST/refreshed" "$T/stamp.keep"
-stamped() { [ -e "$ST/refreshed" ] && echo stamped; }
-rm -f "$ST/refreshed"
+cp "$ST/$refresh_stamp" "$T/stamp.keep"
+stamped() { [ -e "$ST/$refresh_stamp" ] && echo stamped; }
+rm -f "$ST/$refresh_stamp"
 SRC=${HERE}broken/
 run refresh
 expect "a server that cannot give the list (500): failed, the old one kept, and no stamp: the next look asks again" \
@@ -502,7 +504,7 @@ expect "a server that cannot give the list (500): failed, the old one kept, and 
 SRC=${HERE}nowhere/
 run refresh
 expect "no list there (404) is the catalog's answer: stamped" "$rc:$(state):$(stamped)" "2:none-yet:stamped"
-rm -f "$ST/refreshed"
+rm -f "$ST/$refresh_stamp"
 if openssl req -x509 -newkey rsa:2048 -nodes -keyout "$T/tls.key" -out "$T/tls.crt" -days 2 -subj "/CN=127.0.0.1" \
 	-addext "subjectAltName=IP:127.0.0.1" > "$T/tls.log" 2>&1; then
 	cat > "$T/serve-tls.py" <<'PY'
@@ -542,7 +544,7 @@ PY
 else
 	bad "no certificate could be made for the wrong-certificate row: $(tail -n 1 "$T/tls.log")"
 fi
-cp "$T/stamp.keep" "$ST/refreshed"
+cp "$T/stamp.keep" "$ST/$refresh_stamp"
 SRC=$HERE
 cp "$T/list-10.txt" "$WWW/apps-$client_api.txt"
 
@@ -784,7 +786,7 @@ first_scratch() {
 	ST=$CARD/Apps/.store
 	mkdir -p "$ST" "$CARD/ZyperOS"
 	cp "$T/list-10.txt" "$ST/apps-$first_level.txt"
-	date +%s > "$ST/refreshed"
+	date +%s > "$ST/$refresh_stamp"
 	: > "$T/zyapp-calls"
 }
 first_unchanged() {
@@ -1142,7 +1144,7 @@ expect "art of an app the list does not have" "$rc:$(state)" "2:unknown"
 # Three apps in one run, on a list of their own; the card's and the
 # catalog's are put back after
 PICS=$ST/art
-cp "$ST/apps-$client_api.txt" "$T/art-kept.txt"; cp "$ST/refreshed" "$T/art-stamp"; cp "$WWW/apps-$client_api.txt" "$T/art-www.txt"
+cp "$ST/apps-$client_api.txt" "$T/art-kept.txt"; cp "$ST/$refresh_stamp" "$T/art-stamp"; cp "$WWW/apps-$client_api.txt" "$T/art-www.txt"
 cp "$ST/state.txt" "$T/art-state.txt"
 seq=$(sed -n 's/^seq //p' "$ST/apps-$client_api.txt")
 three() { # the list, each app with an icon and two pictures
@@ -1210,7 +1212,7 @@ FREE=
 run art app-cc ../x
 expect "an id that is a path among good ones: no command" "$rc" "64"
 rm -rf "$PICS/app-aa" "$PICS/app-bb" "$PICS/app-cc"
-cp "$T/art-kept.txt" "$ST/apps-$client_api.txt"; cp "$T/art-stamp" "$ST/refreshed"; cp "$T/art-www.txt" "$WWW/apps-$client_api.txt"
+cp "$T/art-kept.txt" "$ST/apps-$client_api.txt"; cp "$T/art-stamp" "$ST/$refresh_stamp"; cp "$T/art-www.txt" "$WWW/apps-$client_api.txt"
 cp "$T/art-state.txt" "$ST/state.txt"
 
 # --- auto ----------------------------------------------------------------------
@@ -1226,7 +1228,7 @@ $BDART"
 }
 list40 > "$T/records40"
 publish 40 < "$T/records40"
-old() { echo $(($(date +%s) - 90000)) > "$ST/refreshed"; }
+old() { echo $(($(date +%s) - 90000)) > "$ST/$refresh_stamp"; }
 n=$(asked apps-$client_api.txt)
 run auto
 expect "a look less than a day ago: the list is not asked for again, and nothing is due" \

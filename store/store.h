@@ -194,7 +194,7 @@
  * the card, so it may say anything; what stops a stopped app is gate.
  *
  * Also in Apps/.store: apps-<level>.txt, the kept list (src/appcat.h);
- * refreshed, the time of the last look that reached the catalog; lock; log
+ * refreshed-<level>, the time of the last look that reached the catalog; lock; log
  * and log.1; art/<id>/.
  *
  * The check's build
@@ -269,7 +269,7 @@ enum {
 /* The names in Apps/.store and Apps/.partial */
 #define STORE_STATUS   "status"
 #define STORE_STATE    "state.txt"
-#define STORE_STAMP    "refreshed"
+#define STORE_STAMP    "refreshed-" ZYAPP_API_TEXT
 #define STORE_FROM_CARD "from-card"
 
 /* ---- the rules (store/rules.c): no file opened, no library needed --------- */

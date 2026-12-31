@@ -39,6 +39,11 @@
  * needs a later one is not started */
 #define ZYAPP_API 2
 
+/* A refresh for one catalog says nothing about another level's list. */
+#define ZYAPP_LEVEL_STR_(n) #n
+#define ZYAPP_LEVEL_STR(n) ZYAPP_LEVEL_STR_(n)
+#define ZYAPP_API_TEXT ZYAPP_LEVEL_STR(ZYAPP_API)
+
 /* The box, in the image where no card can change it. Another path only
  * for a check that builds its own zyapp beside its own zyrun. */
 #ifndef ZYAPP_ZYRUN
