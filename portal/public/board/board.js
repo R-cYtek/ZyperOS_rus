@@ -317,26 +317,31 @@
     });
   });
 
-  // Votes without a reload; the form still works on its own
+  // A vote or a follow without a reload; the form still works on its own, and a
+  // visitor's does, as it goes to the sign-in. The button has both of its words
   document.addEventListener("submit", async e => {
-    const f = e.target.closest(".voteform");
-    if (!f) return;
+    const f = e.target.closest(".voteform, .followform");
+    if (!f || !document.querySelector(".bbar .me")) return;
     e.preventDefault();
-    const b = f.querySelector(".vote"), n = b.querySelector("span");
-    const on = !b.classList.contains("on");
-    b.classList.toggle("on", on);
-    b.setAttribute("aria-pressed", String(on));
-    n.textContent = String(Number(n.textContent) + (on ? 1 : -1));
+    const b = f.querySelector("button"), n = b.querySelector(".n b"), on = !b.classList.contains("on");
+    const show = on => {
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+      if (n) n.textContent = String(Number(n.textContent) + (on ? 1 : -1));
+    };
+    show(on);
     b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
-    say(on ? "voted" : "unvoted");
-    try {
-      const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
-      // The database refuses: the page the form gets says it was not saved
-      if (r.status === 503 && !r.redirected) { f.submit(); return; }
-      if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
-      document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax";
-    } catch { f.submit(); }
+    let a = null;
+    try { const r = await fetch(f.action, { method: "POST", body: new FormData(f), headers: { "x-zb-async": "1" } }); if (r.ok) a = await r.json(); } catch {}
+    // Not a step's answer (the database refuses, no connection): the page the form gets says it
+    if (!a) { f.submit(); return; }
+    if (a.to.startsWith("/board/signin")) { location.href = a.to; return; }
+    // It moved on while this page was open: nothing changed, and one line says why
+    if (/^vote-/.test(a.ok)) { show(!on); b.disabled = true; }
+    say(a.ok);
   });
+  // The list's handheld and kind, at once
+  document.querySelectorAll(".finder").forEach(f => f.addEventListener("change", e => { if (e.target.matches("select")) f.requestSubmit(); }));
 
   // Interested without a reload, as votes; the form still works on its own
   document.addEventListener("submit", async e => {
@@ -827,7 +832,7 @@
   // One-line messages (DESIGN.md 11.8): the action's word, held for
   // hold-short and gone in fade-out, while Zyper in the header hops
   const SAY = {
-    voted: T("Voted. You follow it now."), unvoted: T("Vote taken back."), followed: T("Following. You hear when it moves."), unfollowed: T("Not following now."),
+    voted: T("Voted. You follow it now."), same: T("Thank you. You follow it now."), "vote-closed": T("This one is on its way already. Follow it to hear the news."), "vote-out": T("This one is out already."), unvoted: T("Vote taken back."), followed: T("Following. You hear when it moves."), unfollowed: T("Not following now."),
     commented: T("Comment posted."), "commented-follows": `${T("Comment posted.")} ${T("Following. You hear when it moves.")}`, claimed: T("It's yours. Put the PR line in your PR."), asked: T("Asked. A maintainer OKs it once the design is agreed."),
     approved: T("Approved. The work can start."), joined: T("You joined the work."), interested: T("Saved to Picked. Others see you are interested."), uninterested: T("Unmarked."), still: T("Thanks. The 14 days start again."), letgo: T("It's open for others again."),
     ended: T("The claim ended."), declined: T("Not yet: the design comes first."), "turned-down": T("Declined. They hear it."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-logs": T("Commented. A log file did not save. Add it again under Logs."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), "linked-already": T("It was linked already."), "not-item": T("No item with that number on the board."), dismissed: T("Set aside."),
@@ -846,10 +851,9 @@
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
     "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), "signed-out": T("You are signed out. Sign in, then send it again."), "no-answer": T("No connection to the Board. Try again when it is back."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), "not-only-mine": T("No other maintainer who was here in the last day is on Everything, so you cannot switch."), copied: T("Copied."), "by-hand": T("Taken out of the alarm."),
   };
-  // The bar's places on a phone: the one you are in is in view, and the line
-  // fades on each side that has more
-  const line = document.querySelector(".bbar .places");
-  if (line) {
+  // The bar's places and the lists on a phone: the one you are in is in view, and
+  // the bar's line fades on each side that has more
+  for (const line of document.querySelectorAll(".bbar .places, .bhome .chips")) {
     const place = line.querySelector("[aria-current]");
     const edges = () => { line.classList.toggle("more-l", line.scrollLeft > 1); line.classList.toggle("more-r", line.scrollLeft + line.clientWidth < line.scrollWidth - 1); };
     if (place) line.scrollLeft = place.offsetLeft - (line.clientWidth - place.offsetWidth) / 2;

@@ -277,8 +277,8 @@ export async function mergeItem(env, ctx, by, id, t, { signed = false, held = fa
   const db = env.DB;
   const moved = (await db.prepare("SELECT person_id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.person_id);
   await db.batch([
-    db.prepare(`INSERT INTO votes (request_id, person_id, imported) SELECT ?, person_id, imported FROM votes WHERE request_id = ?
-      ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported)`).bind(t.id, id),
+    db.prepare(`INSERT INTO votes (request_id, person_id, imported, handheld) SELECT ?, person_id, imported, handheld FROM votes WHERE request_id = ?
+      ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported), handheld = COALESCE(handheld, excluded.handheld)`).bind(t.id, id),
     db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM follows WHERE request_id = ?").bind(t.id, id),
     db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL AND person_id IS NOT " + BOT_ID).bind(t.id, id),
     db.prepare("DELETE FROM votes WHERE request_id = ?").bind(id),

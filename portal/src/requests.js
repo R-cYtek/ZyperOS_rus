@@ -1,6 +1,6 @@
 // Requests: posting, the similar ones, votes and follows, who may see what.
 import { award } from "./bones.js";
-import { html, redirect, done } from "./http.js";
+import { html, redirect, done, cookies } from "./http.js";
 import { now, createRequest, firstStatus, requestById, countSince, freesAt, addEvent, getSetting, setStatus } from "./db.js";
 import { notify } from "./notify.js";
 import { page } from "./pages/layout.js";
@@ -10,6 +10,8 @@ import { HANDHELDS } from "./gen/devices.js";
 import { claimTicket, TICKET } from "./tickets.js";
 import { BOARD_HANDHELDS, BOARD_GROUPS } from "./gen/boards.js";
 import { tr, en, tk } from "./i18n.js";
+import { canSame, TAKES } from "./vote-rule.js";
+import { hhName } from "./pages/parts.js";
 
 export { BOARD_HANDHELDS, BOARD_GROUPS };
 const BOARD_NAMES = new Set(BOARD_GROUPS.flatMap(g => g.names));
@@ -96,34 +98,65 @@ export async function dayFullWords(db, p, lim) {
 
 // One row, also for someone who follows it already
 export const follow = (db, requestId, personId) => db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(requestId, personId);
-export async function addVote(db, requestId, personId) {
-  await db.batch([
-    db.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(requestId, personId),
+// A vote, with a follow, so its person hears each step. The database itself asks
+// the rule (src/vote-rule.js): an item that moved on a moment ago takes none, and
+// the follow stays. handheld: the one of a person who has the bug too
+export async function addVote(db, requestId, personId, handheld = null) {
+  const [r] = await db.batch([
+    db.prepare(`INSERT INTO votes (request_id, person_id, handheld) SELECT r.id, ?, ? FROM requests r WHERE r.id = ? AND ${TAKES}
+      ON CONFLICT DO UPDATE SET handheld = COALESCE(excluded.handheld, handheld)`).bind(personId, handheld, requestId),
     follow(db, requestId, personId),
   ]);
+  return r.meta.changes > 0;
 }
+// A press on Vote or Follow without an account: what it was for is kept half an
+// hour in a cookie, so it is done right after the sign-in, with no second press.
+// Only the Board's own form can set it (sameOrigin in src/index.js)
+const WISH = "zb_want", KEEP = 30 * 60;
+function signFirst(id, f, wish) {
+  const to = f.get("return") === "board" ? "/board" : `/board/${id}`;
+  return redirect(`/board/signin?return=${encodeURIComponent(to)}&for=${wish}.${id}`, { "set-cookie": `${WISH}=${wish}.${id}.${encodeURIComponent(String(f.get("handheld") || "").slice(0, 40))}; Path=/board; Max-Age=${KEEP}; HttpOnly; Secure; SameSite=Lax` });
+}
+export const wishOf = value => { const m = String(value || "").match(/^(vote|follow)\.(\d{1,9})(?:\.(.*))?$/); return m && { kind: m[1], id: Number(m[2]), handheld: m[3] || "" }; };
+export async function giveWish(req, env, p) {
+  const w = wishOf(cookies(req)[WISH]), r = w && !p.blocked ? await requestById(env.DB, w.id, p.id) : null, u = new URL(req.url);
+  const out = r && canSee(r, p) ? done(u.pathname + u.search, w.kind === "follow" ? (await follow(env.DB, w.id, p.id).run(), "followed") : await addVote(env.DB, w.id, p.id, haveHandheld(w.handheld)) ? (r.kind === "bug" ? "same" : "voted") : closedWord(r)) : redirect(u.pathname + u.search);
+  out.headers.append("set-cookie", `${WISH}=; Path=/board; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+  return out;
+}
+// A handheld that a person can have: one of the list
+export const haveHandheld = h => (h !== "Every handheld" && handhelds().includes(h) ? h : null);
+// The line for a vote that an item no longer takes, from a page that was open
+const closedWord = r => (r.status === "released" ? "vote-out" : "vote-closed");
 
 const back = id => "/board/signin?return=" + encodeURIComponent(`/board/${id}`);
 
 export async function toggleVote(req, env, id) {
   const p = await currentPerson(req, env);
-  if (!p) return redirect(back(id));
+  const f = await req.formData().catch(() => new FormData());
+  if (!p) return signFirst(id, f, "vote");
   const r = await requestById(env.DB, id, p.id);
   if (!canSee(r, p)) return redirect("/board");
-  const f = await req.formData().catch(() => new FormData());
-  if (f.get("same") === "1") { await addVote(env.DB, id, p.id); return done(`/board/${id}`, "voted"); }
-  if (r.voted) await env.DB.prepare("DELETE FROM votes WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
-  else await addVote(env.DB, id, p.id);
-  return done(f.get("return") === "board" ? "/board" : `/board/${id}`, r.voted ? "unvoted" : "voted");
+  const to = f.get("return") === "board" ? "/board" : `/board/${id}`, bug = r.kind === "bug", hh = haveHandheld(String(f.get("handheld") || ""));
+  // Pressed again: the vote is taken back while the item takes votes. After that it stays
+  if (r.voted && f.get("same") !== "1" && !hh) {
+    const gone = await env.DB.prepare(`DELETE FROM votes WHERE request_id = ? AND person_id = ? AND EXISTS (SELECT 1 FROM requests r WHERE r.id = request_id AND ${TAKES})`).bind(id, p.id).run();
+    return gone.meta.changes ? done(to, "unvoted") : tooLate(req, r, to);
+  }
+  return await addVote(env.DB, id, p.id, hh) ? done(to, bug ? "same" : "voted") : tooLate(req, r, to);
 }
+// A page from before this rule sends a vote in the background and does not read the
+// answer. Its script sends the form again as a page when it hears 503, and the person reads the line there
+const tooLate = (req, r, to) => (req.headers.get("sec-fetch-dest") === "empty" && req.headers.get("x-zb-async") !== "1" ? new Response(null, { status: 503 }) : done(to, closedWord(r)));
 
 export async function toggleFollow(req, env, id) {
   const p = await currentPerson(req, env);
-  if (!p) return redirect(back(id));
+  const f = await req.formData().catch(() => new FormData());
+  if (!p) return signFirst(id, f, "follow");
   const r = await requestById(env.DB, id, p.id);
   if (!canSee(r, p)) return redirect("/board");
   await (r.followed ? env.DB.prepare("DELETE FROM follows WHERE request_id = ? AND person_id = ?").bind(id, p.id) : follow(env.DB, id, p.id)).run();
-  return done(`/board/${id}`, r.followed ? "unfollowed" : "followed");
+  return done(f.get("return") === "board" ? "/board" : `/board/${id}`, r.followed ? "unfollowed" : "followed");
 }
 
 // A report that came by the Installer's link (src/pages/new.js): its form carries the link's keys
@@ -166,13 +199,14 @@ export async function postRequest(env, p, f) {
 }
 
 // At Ready to test: "Works for me" counts once a person; "Still broken" comes
-// from the reporter, people who voted or follow, and maintainers.
+// from the reporter, people who voted or follow, maintainers, and anyone whose votes count.
 export async function works(req, env, id) {
   const p = await currentPerson(req, env);
   if (!p) return redirect(back(id));
   const r = await requestById(env.DB, id, p.id);
   if (!r || !["ready", "released"].includes(r.status)) return redirect(`/board/${id}`);
-  await env.DB.prepare("INSERT OR IGNORE INTO works (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
+  // Who tried it hears its next steps too
+  await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO works (request_id, person_id) VALUES (?, ?)").bind(id, p.id), follow(env.DB, id, p.id)]);
   // Testing a fix before its release, by someone who cares about it: the
   // release confirms it (src/bones.js onShipped)
   if (r.status === "ready" && (r.person_id === p.id || r.voted || r.followed)) await award(env, p.id, "verify", `req:${id}`, 5, { held: true });
@@ -184,11 +218,15 @@ export async function broken(req, env, ctx, id) {
   if (!p) return redirect(back(id));
   const r = await requestById(env.DB, id, p.id);
   if (!r || !["ready", "released"].includes(r.status)) return redirect(`/board/${id}`);
-  if (!(r.person_id === p.id || r.voted || r.followed || p.roles.has("maint")) || p.blocked) {
-    return page({ title: tr("Still broken"), status: 403, body: html`<h1>${tr("Only people who follow it can say that")}</h1><p class="sub">${tr("Vote for it or follow it first, then try the test build.")}</p><p><a href="${`/board/${id}`}">${tr("Back")}</a></p>` });
+  // It sends the item back to work, so from an account whose votes do not count yet (src/trust.js) it takes a follow first.
+  // Anyone else who tried it may say so at once, and hears what comes of it. The bones are for people who cared before, as at Works for me
+  const cared = r.person_id === p.id || r.voted || r.followed;
+  if (!(cared || p.roles.has("maint") || (p.seasoned_at !== null && p.seasoned_at <= now())) || p.blocked) {
+    return page({ title: tr("Still broken"), status: 403, body: html`<h1>${tr("Only people who follow it can say that")}</h1><p class="sub">${tr("Follow it first, then try the test build.")}</p><p><a href="${`/board/${id}`}">${tr("Back")}</a></p>` });
   }
+  if (!cared) await follow(env.DB, id, p.id).run();
   if (r.status === "ready") {
-    await award(env, p.id, "verify", `req:${id}`, 5, { held: true, ctx });
+    if (cared || p.roles.has("maint")) await award(env, p.id, "verify", `req:${id}`, 5, { held: true, ctx });
     await env.DB.prepare("DELETE FROM works WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
     // The fix that was tried no longer finishes it: a new Fixes PR has to
     await env.DB.prepare("UPDATE prs SET rel = 'part' WHERE request_id = ? AND rel = 'fixes'").bind(id).run();
@@ -214,12 +252,24 @@ export async function readyBlock(env, r, p) {
   const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM works WHERE request_id = ?").bind(r.id).first()).n;
   const said = p && await env.DB.prepare("SELECT 1 FROM works WHERE request_id = ? AND person_id = ?").bind(r.id, p.id).first();
   const people = tr("{n} people say it works", { n });
-  const follows = p && (r.person_id === p.id || r.voted || r.followed);
   if (r.status === "released") return n ? html`<p class="small">${people}.</p>` : "";
   const tag = "v" + r.ready_in;
-  return html`<section class="readybox">${zyper("hop", "small")}<h2>${tr("Ready to test in {v}", { v: r.ready_in })}</h2>
+  return html`<section class="readybox" id="test">${zyper("hop", "small")}<h2>${tr("Ready to test in {v}", { v: html`<span class="nb">${r.ready_in}</span>` })}</h2>
 <p>${tr("Install the test build, try it, then tell us.")}${n ? html` ${people}.` : ""}</p>
 <div class="btns"><a class="btn dl" href="${"https://github.com/tarikbc/ZyperOS/releases/tag/" + tag}">${tr("Get {v}", { v: r.ready_in })}</a>
-${follows ? html`${said ? html`<span class="said">${tr("You said it works")}</span>` : html`<form method="post" action="${`/board/${r.id}/works`}"><button class="btn">${tr("Works for me")}</button></form>`}
-<form method="post" action="${`/board/${r.id}/broken`}"><button class="btn">${tr("Still broken")}</button></form>` : ""}</div></section>`;
+${said ? html`<span class="said">${tr("You said it works")}</span>` : html`<form method="post" action="${`/board/${r.id}/works`}"><button class="btn">${tr("Works for me")}</button></form>`}
+<form method="post" action="${`/board/${r.id}/broken`}"><button class="btn">${tr("Still broken")}</button></form></div></section>`;
+}
+// A bug's page: who has it too, and on what. It stays while somebody works on the
+// bug, as the same trouble on another handheld is a fact for the repair
+export async function sameBlock(env, r, p) {
+  if (!canSame(r)) return "";
+  const rows = (await env.DB.prepare("SELECT person_id, handheld FROM votes WHERE request_id = ?").bind(r.id).all()).results;
+  const mine = p && rows.find(x => x.person_id === p.id), own = p && r.person_id === p.id;
+  const on = [...new Set([r.handheld, ...rows.map(x => x.handheld)])].filter(h => haveHandheld(h) && h !== "Another handheld");
+  const last = !mine && p ? (await env.DB.prepare("SELECT handheld FROM votes WHERE person_id = ? AND handheld IS NOT NULL ORDER BY rowid DESC LIMIT 1").bind(p.id).first())?.handheld : mine && mine.handheld;
+  const yes = own || (mine && mine.handheld);
+  return html`<section class="samebox" id="same"><h2>${yes ? tr("You have this too") : tr("Do you have this too?")}</h2>
+<p>${r.votes ? tr("{n} people reported it", { n: r.votes }) : ""}${r.votes && on.length ? " · " : ""}${on.map(hhName).join(", ")}</p>
+${own ? "" : html`<form method="post" action="${`/board/${r.id}/vote`}"><label><span class="sr">${tr("Your handheld")}</span><select name="handheld" required><option value="">${tr("Your handheld")}</option>${handhelds().filter(h => h !== "Every handheld").map(h => html`<option value="${h}"${h === last ? " selected" : ""}>${hhName(h)}</option>`)}</select></label><button class="btn pri" type="submit">${mine && mine.handheld ? tr("Change it") : tr("Same here")}</button></form>`}</section>`;
 }

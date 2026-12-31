@@ -100,8 +100,8 @@ const COUNTS = "r.votes_n AS votes";
 export async function versionItems(env, v, p) {
   const shown = p ? "('new', 'accepted', 'progress', 'ready', 'released')" : "('accepted', 'progress', 'ready', 'released')";
   return (await env.DB.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
-      ${AUTHOR}, ${p ? "EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?)" : "0"} AS voted, r.comments_n AS comments
-    FROM requests r ${BY} WHERE (r.planned_for = ? OR r.released_in = ?) AND +r.status IN ${shown}`).bind(...(p ? [p.id] : []), v, v).all()).results.sort(mostVoted);
+      ${AUTHOR}, ${p ? "EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?)" : "0"} AS voted, ${p ? "EXISTS (SELECT 1 FROM follows WHERE request_id = r.id AND person_id = ?)" : "0"} AS followed, r.comments_n AS comments
+    FROM requests r ${BY} WHERE (r.planned_for = ? OR r.released_in = ?) AND +r.status IN ${shown}`).bind(...(p ? [p.id, p.id] : []), v, v).all()).results.sort(mostVoted);
 }
 // Where an item is on its way to a version: its step, or "main" when its work
 // is in main and no build has it yet. A New post is not on the board: it stays New

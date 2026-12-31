@@ -12,7 +12,7 @@ const PULL = "https://github.com/tarikbc/ZyperOS/pull/";
 // Each step's name, and a short one where there is little room
 const STEP = { work: [tk("Work")], main: [tk("Checks")], build: [tk("Build")], hands: [tk("Testing on handhelds"), tk("Handhelds")], release: [tk("Release")] };
 const STATE = { ready: tk("Ready to test"), done: tk("Done, in the next test version"), work: tk("In progress"), reporter: tk("Waiting for an answer"), none: tk("Not started") };
-const SAYS = { work: tk("We are working on it."), main: tk("The work is done. Now we check all of it together."), build: tk("The work is done and checked. Now we build it for each handheld."),
+const SAYS = { work: tk("We are working on it."), main: tk("The work for this test version is done. Now we check all of it together."), build: tk("The work for this test version is done and checked. Now we build it for each handheld."),
   hands: tk("It is built. Now we play it on real handhelds."), release: tk("It ran on the handhelds. The release is next.") };
 
 const steps = r => { const here = ROAD.indexOf(r.at);

@@ -1,0 +1,140 @@
+// What takes a vote, and what a press does in each state (src/vote-rule.js)
+import { describe, it, expect, beforeEach } from "vitest";
+import { env } from "cloudflare:workers";
+import { wipe, call, request, signedIn, person, vote } from "./helpers.js";
+import { setStatus } from "../src/db.js";
+import { canVote, canSame, TAKES } from "../src/vote-rule.js";
+import { boardNow } from "../src/readme.js";
+import { cardSvg } from "../src/card.js";
+import { requestById } from "../src/db.js";
+import { notify } from "../src/notify.js";
+
+beforeEach(wipe);
+const text = async r => (await r).text();
+const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
+const votes = async id => (await one("SELECT COUNT(*) AS n FROM votes WHERE request_id = ?", id)).n;
+const press = (id, cookie, form = {}, headers = {}) => call(`/board/${id}/vote`, { method: "POST", cookie, form, headers });
+const said = r => (r.headers.get("set-cookie") || "").match(/zb_ok=([\w-]+)/)?.[1];
+const plan = (id, v) => env.DB.prepare("UPDATE requests SET planned_for = ? WHERE id = ?").bind(v, id).run();
+const PAGE = { "sec-fetch-dest": "empty" }, NOW = { ...PAGE, "x-zb-async": "1" };
+
+describe("the rule", () => {
+  it("says the same in the pages and in the database, for each kind, step and plan", async () => {
+    for (const kind of ["idea", "bug"]) for (const status of ["new", "accepted", "progress", "ready", "released", "closed", "merged", "hidden", "draft"]) for (const v of [null, "1.1.3"]) {
+      const id = await request({ kind, status }); if (v) await plan(id, v);
+      const r = await requestById(env.DB, id);
+      expect(!!(await one(`SELECT 1 FROM requests r WHERE r.id = ? AND ${TAKES}`, id)), `${kind} ${status} ${v}`).toBe(canVote(r) || canSame(r));
+    }
+  });
+  it("an idea takes votes until a version has it or somebody works on it, and again when it comes back", async () => {
+    const [c] = await signedIn("noor"), id = await request({ status: "accepted" });
+    expect(said(await press(id, c))).toBe("voted"); expect(await votes(id)).toBe(1);
+    expect(said(await press(id, c))).toBe("unvoted"); expect(await votes(id)).toBe(0);
+    for (const s of ["progress", "ready"]) { await setStatus(env.DB, id, s, "x"); expect(said(await press(id, c)), s).toBe("vote-closed"); expect(await votes(id)).toBe(0); }
+    await setStatus(env.DB, id, "released", "x"); expect(said(await press(id, c))).toBe("vote-out");
+    await setStatus(env.DB, id, "accepted", "x"); await plan(id, "1.1.3"); expect(said(await press(id, c))).toBe("vote-closed");
+    await plan(id, null); expect(said(await press(id, c))).toBe("voted"); expect(await votes(id)).toBe(1);
+  });
+  it("a vote that was given stays, and its person hears the next steps", async () => {
+    const [c, p] = await signedIn("noor"), id = await request({ status: "accepted" });
+    await press(id, c); await setStatus(env.DB, id, "progress", "x");
+    expect(said(await press(id, c))).toBe("vote-closed"); expect(await votes(id)).toBe(1);
+    await notify(env, { waitUntil() {} }, id, "Ready to test.");
+    expect((await one("SELECT COUNT(*) AS n FROM updates WHERE person_id = ?", p)).n).toBe(1);
+  });
+  it("an open page hears it too: this script by its word, the one from before by the page it then gets", async () => {
+    const [c] = await signedIn("noor"), id = await request({ status: "progress" });
+    expect(await (await press(id, c, {}, NOW)).json()).toMatchObject({ ok: "vote-closed" });
+    expect((await press(id, c, {}, PAGE)).status).toBe(503);
+    expect(said(await press(id, c))).toBe("vote-closed");
+    expect((await call("/board/board.js")).status).toBe(200);
+  });
+});
+
+describe("a bug", () => {
+  it("takes Same here with a handheld, also while somebody works on it, and shows on what it happens", async () => {
+    const [c] = await signedIn("noor"), id = await request({ kind: "bug", status: "progress", handheld: "R36S" });
+    expect(said(await press(id, c, { handheld: "TrimUI Brick" }))).toBe("same");
+    expect((await one("SELECT handheld FROM votes WHERE request_id = ?", id)).handheld).toBe("TrimUI Brick");
+    expect(await text(call(`/board/${id}`))).toContain("R36S, TrimUI Brick");
+    // Pressed again with another one: changed, not taken back
+    await press(id, c, { handheld: "GKD Pixel 2" });
+    expect(await votes(id)).toBe(1); expect((await one("SELECT handheld FROM votes WHERE request_id = ?", id)).handheld).toBe("GKD Pixel 2");
+    // A handheld that is not on the list is not kept
+    const [d] = await signedIn("mila"); await press(id, d, { handheld: "<b>x</b>" });
+    expect((await one("SELECT COUNT(*) AS n FROM votes WHERE handheld LIKE '%<%'")).n).toBe(0);
+    await setStatus(env.DB, id, "ready", "x"); const [e] = await signedIn("theo");
+    expect(said(await press(id, e, { handheld: "R36S" }))).toBe("vote-closed");
+    expect(await text(call(`/board/${id}`))).not.toContain('id="same"');
+  });
+});
+
+describe("without an account", () => {
+  const cookieOf = r => (r.headers.get("set-cookie") || "").match(/zb_want=[^;]+/)?.[0];
+  it("Vote goes to a sign-in that names the item, and the vote counts right after it", async () => {
+    const id = await request({ status: "accepted", title: "Play a game together" });
+    const r = await press(id, undefined, { return: "board" }), to = r.headers.get("location");
+    expect(to).toBe(`/board/signin?return=%2Fboard&for=vote.${id}`);
+    const t = await text(call(to)); expect(t).toContain("Sign in to vote"); expect(t).toContain("Play a game together");
+    const [c] = await signedIn("noor"), back = await call("/board", { cookie: `${c}; ${cookieOf(r)}` });
+    expect(back.status).toBe(303); expect(said(back)).toBe("voted"); expect(await votes(id)).toBe(1);
+    expect(back.headers.getSetCookie().some(x => /^zb_want=;/.test(x))).toBe(true);
+  });
+  it("a wish for an item that moved on, or that is not there, changes nothing", async () => {
+    const id = await request({ status: "progress" }), [c] = await signedIn("noor");
+    expect(said(await call("/board", { cookie: `${c}; zb_want=vote.${id}.` }))).toBe("vote-closed"); expect(await votes(id)).toBe(0);
+    expect((await call("/board", { cookie: `${c}; zb_want=vote.999999.x` })).status).toBe(303);
+    // The sign-in never says the title of an item that waits
+    const fresh = await request({ title: "Not accepted yet" });
+    expect(await text(call(`/board/signin?for=vote.${fresh}`))).not.toContain("Not accepted yet");
+  });
+  it("Follow does the same", async () => {
+    const id = await request({ status: "progress" }), r = await call(`/board/${id}/follow`, { method: "POST" }), [c, p] = await signedIn("noor");
+    expect(said(await call(`/board/${id}`, { cookie: `${c}; ${cookieOf(r)}` }))).toBe("followed");
+    expect(await one("SELECT 1 AS y FROM follows WHERE request_id = ? AND person_id = ?", id, p)).toEqual({ y: 1 });
+  });
+});
+
+describe("the lists", () => {
+  const ids = async q => [...(await text(q)).matchAll(/<a class="rt" href="\/board\/(\d+)"/g)].map(m => Number(m[1]));
+  const buttons = t => (t.match(/class="do vote/g) || []).length;
+  it("have each item once, and only an idea that nobody has chosen has a vote button", async () => {
+    const at = {};
+    for (const kind of ["idea", "bug"]) for (const status of ["accepted", "planned", "progress", "ready", "released"]) { const id = at[kind + status] = await request({ kind, status: status === "planned" ? "accepted" : status, title: `${kind} item ${status}` }); if (status === "planned") await plan(id, "1.1.3"); }
+    expect(await ids(call("/board"))).toEqual([at.ideaaccepted]);
+    expect(await ids(call("/board?f=bugs"))).toEqual([at.bugaccepted]);
+    expect((await ids(call("/board?f=way"))).sort()).toEqual([at.ideaplanned, at.ideaprogress, at.bugplanned, at.bugprogress].sort());
+    expect((await ids(call("/board?f=ready"))).sort()).toEqual([at.ideaready, at.bugready].sort());
+    expect((await ids(call("/board?f=released"))).sort()).toEqual([at.ideareleased, at.bugreleased].sort());
+    // A search looks in all of them, each row with its own action
+    const t = await text(call("/board?q=item"));
+    expect(buttons(t)).toBe(1); expect((t.match(/#test"/g) || []).length).toBe(2); expect((t.match(/#same"/g) || []).length).toBe(1); expect((t.match(/class="do follow/g) || []).length).toBe(4);
+    expect(buttons(await text(call("/board/v/1.1.3")))).toBe(0);
+    for (const [k, id] of Object.entries(at)) expect(buttons(await text(call(`/board/${id}`))), k).toBe(k === "ideaaccepted" ? 1 : 0);
+  });
+  it("show the newest few first, then the most voted, and a person's own list of what is left to vote on", async () => {
+    const DAY = 86400000, old = [], [c, p] = await signedIn("noor"), kai = await person("kai");
+    for (let i = 0; i < 4; i++) { const id = await request({ status: "accepted", title: `Old ${i}` }); await env.DB.prepare("UPDATE requests SET created_at = ?, step_at = ? WHERE id = ?").bind(Date.now() - 60 * DAY, Date.now() - (i ? 50 : 1) * DAY, id).run(); old.push(id); }
+    await vote(old[2], p); await vote(old[2], kai); await vote(old[1], kai);
+    const fresh = await request({ status: "accepted", title: "Just in" });
+    const t = await text(call("/board")); expect(t.indexOf("New this week")).toBeLessThan(t.indexOf("Just in"));
+    // An old idea that came back to the list is not new
+    expect(await ids(call("/board"))).toEqual([fresh, old[2], old[1], old[3], old[0]]);
+    expect(await ids(call("/board?sort=newest"))).toEqual([fresh, ...old.toReversed()]);
+    expect(await ids(call("/board?sort=todo", { cookie: c }))).toEqual([fresh, old[1], old[3], old[0]].sort((a, b) => (a === old[1] ? -1 : b === old[1] ? 1 : b - a)));
+    expect(t).not.toContain("Not voted yet"); expect(await text(call("/board", { cookie: c }))).toContain("Not voted yet");
+  });
+  it("show a New post to signed-in people only", async () => {
+    const id = await request({ title: "Waits" }), [c] = await signedIn("noor");
+    expect(await ids(call("/board"))).toEqual([]); expect(await ids(call("/board", { cookie: c }))).toEqual([id]);
+  });
+});
+
+describe("the pictures", () => {
+  it("README's most wanted are the ideas to vote on; a card has the arrow while its item takes a vote", async () => {
+    const a = await request({ status: "accepted", title: "Open" }), b = await request({ status: "progress", title: "In work" }), c = await request({ status: "accepted", title: "Planned" }); await plan(c, "1.1.3");
+    expect((await boardNow(env.DB)).wanted.map(r => r.id)).toEqual([a]);
+    const svg = async id => cardSvg(await requestById(env.DB, id));
+    expect(await svg(a)).toContain("translate(90 524)"); expect(await svg(b)).not.toContain("translate(90 524)"); expect(await svg(b)).toContain("0 votes");
+  });
+});

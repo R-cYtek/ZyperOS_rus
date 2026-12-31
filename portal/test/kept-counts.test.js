@@ -105,7 +105,7 @@ describe("the votes kept on an item", () => {
     const want = new Map((await all(`SELECT r.id, ${VOTES} AS n FROM requests r`)).map(r => [r.id, r.n]));
     for (const r of await listRequests(env.DB)) expect(r.votes, r.id).toBe(want.get(r.id));
     expect((await requestById(env.DB, 50)).votes).toBe(want.get(50));
-    const top = await all(`SELECT r.id, ${VOTES} AS votes FROM requests r WHERE r.kind = 'idea' AND r.status IN ('accepted', 'progress') ORDER BY votes DESC, r.id DESC LIMIT 5`);
+    const top = await all(`SELECT r.id, ${VOTES} AS votes FROM requests r WHERE r.kind = 'idea' AND r.status = 'accepted' AND r.planned_for IS NULL ORDER BY votes DESC, r.id DESC LIMIT 5`);
     expect((await boardNow(env.DB)).wanted.map(({ id, votes }) => ({ id, votes }))).toEqual(top);
   });
 });

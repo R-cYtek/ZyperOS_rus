@@ -5,7 +5,7 @@ import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
 import { tr, tk, en, fw } from "../i18n.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, byInstaller, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, INSTALL_WORDS, TEST_VERSION, cleanRestart } from "../requests.js";
+import { postRequest, addVote, haveHandheld, byInstaller, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, INSTALL_WORDS, TEST_VERSION, cleanRestart } from "../requests.js";
 import { HANDHELD_IDS } from "../gen/devices.js";
 import { TICKET, ticketState } from "../tickets.js";
 import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
@@ -187,10 +187,7 @@ export async function sendNew(req, env, url, ctx = { waitUntil() {} }) {
       // It waits in New, marked to join, until a maintainer or moderator merges it
       await env.DB.prepare("UPDATE requests SET merged_into = ? WHERE id = ?").bind(t.id, out.id).run();
       await addEvent(env.DB, out.id, en("Wants to join #{id}", { id: t.id }));
-      await env.DB.batch([
-        env.DB.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(t.id, p.id),
-        env.DB.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(t.id, p.id),
-      ]);
+      await addVote(env.DB, t.id, p.id, haveHandheld(String(f.get("handheld") || "")));
       return redirect(`/board/${t.id}?joined=${out.id}`);
     }
   }

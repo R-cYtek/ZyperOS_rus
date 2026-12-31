@@ -30,7 +30,7 @@ describe("a list row on a phone", () => {
     const a = await request({ status: "progress", kind: "bug", handheld: "R36S", title: "Wi-Fi drops after sleep" });
     const c = await person("commenter");
     await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, created_at) VALUES (?, ?, 'x', 0)").bind(a, c).run();
-    const t = await (await call("/board")).text();
+    const t = await (await call("/board?f=way")).text();
     expect(t).toMatch(/<span class="ti"><span class="kd">[\s\S]*?<\/span>Wi-Fi drops after sleep<\/span>/);
     expect(t).toMatch(/<span class="pmeta"><span class="tags"><span class="chip progress">In progress<\/span><\/span><span class="tail"><span class="hh">R36S<\/span><span class="cm" aria-label="1 comment">[\s\S]*?1<\/span><span class="no">#\d+<\/span><\/span><\/span>/);
   });

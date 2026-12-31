@@ -205,7 +205,7 @@ describe("votes and follows", () => {
   it("signed out: to sign-in", async () => {
     const id = await request({ status: "accepted" });
     const r = await call(`/board/${id}/vote`, { method: "POST" });
-    expect(r.headers.get("location")).toBe(`/board/signin?return=%2Fboard%2F${id}`);
+    expect(r.headers.get("location")).toBe(`/board/signin?return=%2Fboard%2F${id}&for=vote.${id}`);
   });
 });
 

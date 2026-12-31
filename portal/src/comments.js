@@ -16,6 +16,7 @@ import { checkPicture, checkVideo, storeCommentPictures, videoTag, fileKind, che
 import { unsaved } from "./pages/parts.js";
 import { rich, formatBar, previewBox } from "./richtext.js";
 import { COUNTS_NOW } from "./trust.js";
+import { canVote, canSame } from "./vote-rule.js";
 import { tr, en } from "./i18n.js";
 
 const PICS = 3;
@@ -50,6 +51,13 @@ async function keepComment(env, ctx, p, r, f, said) {
   if (!body) return files.length ? no(400, tr("Write a few words too: a comment needs text.")) : redirect(`/board/${id}`);
   const kinds = await Promise.all(files.map(fileKind)), logs = files.filter((x, i) => kinds[i] === "log");
   // "Same here" with a log is more than a vote
+  if (PLUS_ONE.test(body) && !logs.length && !canVote(r)) {
+    // A bug takes it with the handheld, an item that is on its way takes a follow (src/vote-rule.js)
+    const bug = canSame(r), to = `/board/${id}`;
+    return page({ title: tr("Comment"), body: html`<h1>${bug ? tr("Do you have this too?") : tr("It is on its way already")}</h1>
+<p class="sub">${bug ? tr("Say it with your handheld. That helps the repair more than a comment.") : tr("Follow it to hear when you can test it.")}</p>
+${bug ? html`<p><a class="btn pri" href="${`${to}#same`}">${tr("Same here")}</a></p>` : r.followed ? html`<p><a href="${to}">${tr("Back to the request")}</a></p>` : html`<form method="post" action="${`${to}/follow`}"><button class="btn pri" type="submit">${tr("Follow")}</button></form>`}` });
+  }
   if (PLUS_ONE.test(body) && !logs.length) {
     return page({ title: tr("Vote instead"), body: html`<h1>${tr("Vote instead: it counts, and you follow it")}</h1>
 <p class="sub">${tr("A vote moves \"{title}\" up the board, and you hear when it is ready to test.", { title: r.title })}</p>

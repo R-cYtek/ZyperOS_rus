@@ -13,6 +13,7 @@ import { tr, lang } from "../i18n.js";
 import { letter } from "../letter.js";
 import { mailOn, sendMail } from "../mail.js";
 import { over } from "../limits.js";
+import { wishOf } from "../requests.js";
 
 const MINUTES_15 = 15 * 60 * 1000;
 const LINKS_EACH = 8, LINKS_A_DAY = 40;
@@ -228,14 +229,17 @@ export const emailOn = mailOn;
 const SSO = { discord: [DISCORD, "Discord"], github: [GITHUB, "GitHub"], google: [GOOGLE, "Google"], apple: [APPLE, "Apple"] };
 
 export async function signinPage(req, env, url) {
-  return signinForm(env, safeReturn(url.searchParams.get("return") || ""));
+  // Vote or Follow without an account: the page names the item, so it is clear what the sign-in is for
+  const w = wishOf(url.searchParams.get("for")), r = w && await env.DB.prepare("SELECT title, kind FROM requests WHERE id = ? AND status IN ('accepted', 'progress', 'ready', 'released')").bind(w.id).first();
+  const wish = r && { title: r.title, head: w.kind === "follow" ? tr("Sign in to follow it") : r.kind === "bug" ? tr("Sign in to say it") : tr("Sign in to vote"), says: w.kind === "follow" ? tr("You follow it as soon as you are in.") : tr("It counts as soon as you are in.") };
+  return signinForm(env, safeReturn(url.searchParams.get("return") || ""), { wish });
 }
 
-function signinForm(env, ret, { email = "", error = "" } = {}) {
+function signinForm(env, ret, { email = "", error = "", wish = null } = {}) {
   const q = "?return=" + encodeURIComponent(ret);
   const why = reason(ret);
-  return page({ title: tr("Sign in"), status: error ? 400 : 200, body: html`${gate(html`${zyper(error ? "tilt" : "")}<h1>${tr("Sign in")}</h1>
-<p class="lead">${why || tr("Vote, post and follow what you care about.")}</p>`, html`
+  return page({ title: tr("Sign in"), status: error ? 400 : 200, body: html`${gate(html`${zyper(error ? "tilt" : "")}<h1>${wish ? wish.head : tr("Sign in")}</h1>
+${wish ? html`<p class="wish">${wish.title}</p><p class="lead">${wish.says}</p>` : html`<p class="lead">${why || tr("Vote, post and follow what you care about.")}</p>`}`, html`
 ${ready(env).map(w => html`<a class="${`sso ${w}`}" href="${`/board/signin/${w}` + q}">${SSO[w][0]}<span>${tr("Continue with {name}", { name: SSO[w][1] })}</span>${w === "github" ? html`<em>${tr("Developers")}</em>` : ""}</a>`)}
 ${emailOn(env) ? html`<p class="or"><span>${tr("or with your email")}</span></p>
 <form method="post" action="/board/signin/email" class="stack" data-human="${env.TURNSTILE_SITE_KEY || ""}">

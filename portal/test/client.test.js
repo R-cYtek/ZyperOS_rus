@@ -121,7 +121,7 @@ describe("Works for me and Still broken", () => {
   it("the reporter sees the test build and both buttons", async () => {
     const [c, , id] = await ready();
     const t = await (await call(`/board/${id}`, { cookie: c })).text();
-    expect(t).toContain("Ready to test in 1.1.2-rc.4");
+    expect(t).toContain('Ready to test in <span class="nb">1.1.2-rc.4</span>');
     expect(t).toContain('href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2-rc.4"');
     expect(t).toContain(`action="/board/${id}/works"`);
     expect(t).toContain(`action="/board/${id}/broken"`);
@@ -152,9 +152,17 @@ describe("Works for me and Still broken", () => {
     expect(await one("SELECT status, kind, title, found_on FROM requests WHERE id = ?", nid)).toEqual({ status: "new", kind: "bug", title: "Still broken in 1.1.2: Sync saves", found_on: "1.1.2" });
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "released" });
   });
-  it("a stranger cannot say still broken", async () => {
+  it("anyone whose votes count can say it after a try, and follows it then; it brings them no bones", async () => {
+    const [, , id] = await ready(), [s, p] = await signedIn("lena");
+    expect(await (await call(`/board/${id}`)).text()).toContain(`action="/board/${id}/broken"`);
+    expect((await call(`/board/${id}/broken`, { method: "POST", cookie: s })).status).toBe(303);
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "progress" });
+    expect(await one("SELECT 1 AS y FROM follows WHERE request_id = ? AND person_id = ?", id, p)).toEqual({ y: 1 });
+    expect(await one("SELECT COUNT(*) AS n FROM bones WHERE person_id = ?", p)).toEqual({ n: 0 });
+  });
+  it("a stranger with a new account cannot say still broken", async () => {
     const [, , id] = await ready();
-    const [s] = await signedIn("stranger");
+    const [s] = await signedIn("stranger", { young: true });
     expect((await call(`/board/${id}/broken`, { method: "POST", cookie: s })).status).toBe(403);
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "ready" });
   });
