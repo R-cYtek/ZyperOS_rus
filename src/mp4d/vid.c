@@ -594,7 +594,7 @@ static void publish(vdec *d, double pts)
 
 #define WIND_FPS  12             /* pictures a second kept of a run */
 #define WIND_KEEP 48             /* ...and at most: past it, every other one goes */
-#define WIND_W    640
+#define WIND_W    640            /* a kept picture's size at most, no place on the screen */
 #define WIND_H    480
 #define STEP_KEEP 64             /* whole ones, behind a step back, and... */
 #define STEP_BYTES (24u << 20)   /* ...of these bytes at most, never under two */
@@ -1084,6 +1084,12 @@ static void *vthread(void *arg)
 			continue;
 		}
 		if (W.on && (V.wind == 0 || (V.wind < 0) != (W.rate < 0))) {
+			/* Turned round: from the picture that is out, which a clock
+			 * the decoder does not keep up with is past */
+			if (V.wind != 0) {
+				V.wind_at = V.wind_out = W.shown;
+				V.wind_t = mono();
+			}
 			wind_end(d);
 			have = preroll = false;
 		}

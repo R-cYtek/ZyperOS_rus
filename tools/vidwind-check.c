@@ -54,6 +54,14 @@ static double heard(void)
 	pthread_mutex_unlock(&S.mu);
 	return h;
 }
+/* The picture thread winds at `rate` */
+static bool turned(double rate)
+{
+	double now;
+
+	__atomic_load(&W.rate, &now, __ATOMIC_ACQUIRE);
+	return now == rate;
+}
 static void wind(double x) { send_cmd(&(qcmd){ .c = C_WIND, .speed = x }); }
 
 /* The pictures that come till `until` of them have, or the one out is at
@@ -145,7 +153,10 @@ int main(int argc, char **argv)
 	wind(4);
 	wrong = watch_way(1, 12, 50, &n);
 	CHECK(n > 2 && !wrong, "run forward: %d pictures, each after the last", n);
+	/* A picture in hand as it is told still goes out the old way: from the
+	 * one that is out as it turns */
 	wind(-8);
+	for (double t = mono(); !turned(-8) && mono() - t < 60;) usleep(500);
 	wrong = watch_way(-1, 3, 0, &n);
 	CHECK(n > 0 && wrong == 0, "and turned round, with no stop between");
 	CHECK(atomic_load(&g_given) == given, "with no sound in any of it");

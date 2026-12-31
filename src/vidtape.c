@@ -167,7 +167,7 @@ static run space_of(int px, tape_word *w)
  * word needs. Where a language's words are too long for that too, all of them
  * are smaller, as little as it takes. */
 #define COL (14 * LETTER)
-#define KEYS_ROW 28
+#define KEYS_ROW 28              /* dots of the tape's own picture, no place on the screen */
 static bool g_still;                 /* a shot (vidtape_reset) */
 static void small_keys(const char *const key[][2], int rows, int y, uint64_t ms, double gone)
 {

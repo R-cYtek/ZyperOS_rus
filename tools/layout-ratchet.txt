@@ -32,6 +32,7 @@
 2 mediapage.h
 1 menu_panel.c
 2 mp4d/snap.c
+2 mp4d/vid.c
 2 mp4frame.h
 2 notice.c
 7 nowplaying_screen.c
@@ -62,4 +63,5 @@
 7 update_screen.c
 1 update_screen.h
 7 usbdrive_screen.c
+1 vidtape.c
 2 xfer_screen.c
