@@ -311,7 +311,7 @@ stopped** says so, and it tries again each tick.
 - `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself
   (`high`; `medium` lets more through); below it, the post is a maintainer's.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most, of posts and
-  test reports together (40; `"0"` turns it off); a post or a report stops
+  test reports together (100; `"0"` turns it off); a post or a report stops
   being tried after 3 calls with no answer.
 - `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a
   batch goes. At about 20 posts a day, about 4 batches, and a post reaches a
