@@ -141,7 +141,7 @@ programs, unless a line says otherwise.
 | Fan | pwm-fan, PWM0 channel 10 (PB6), 40000 ns, inverted. TrimUI's `thermald` sets it every 5 s from the hottest of three zones: off under 42 C, states 11 to 21 at 42, 48, 51, 54, 57, 60, 63, 66, 70 and 75 C. Here the kernel's thermal zones do the same with active trips, each let go 3 C under where it starts (`linux/patches/0011`), so a zone that stays near one does not start and stop the fan each second (`make check-fan-steps`; not tried on a unit yet) | thermald |
 | Sound | the A523's own codec: line out to the speakers' amplifier (PH6), HPOUT to the jack, the jack read by the codec. TrimUI sets LINEOUT Gain to 23 at each start | TrimUI's tree, runtrimui.sh |
 | Wi-Fi, Bluetooth | AIC8800D80 on SDIO1 (PG0-PG5), enables PL7, PM5 and PM1; the bus at up to 150 MHz, the D80's clock in AIC's own driver (TrimUI's tree allows 208 MHz, where some units lose the chip's firmware upload to write CRC errors); Bluetooth on UART1 at 1500000 | TrimUI's tree and scripts, AIC's driver |
-| Battery | 5000 mAh, 4.2 V, 1000 mA charge | TrimUI's tree |
+| Battery | 5000 mAh, 4.2 V, 1000 mA charge. The power chip's gauge counts to 4.30 V, the end of TrimUI's battery model, so a charge to 4.2 V ends at 88 in it: `pmu_bat_full_soc` in the tree says so and the driver shows that as 100% (`linux/patches/0012`, `make check-axp2202-full-soc`; not tried on a unit yet) | TrimUI's tree |
 | DRAM | LPDDR4 at 1200 MHz, 1 GB | boot0's table |
 | Storage | microSD on SDC0 (card detect PF6), eMMC on SDC2, which this system keeps off | TrimUI's tree |
 | Boot | the boot ROM reads the card first, from 128 KiB on a GPT card | a third party's notes (github.com/MidG971/trimui_smart_pro_s at c6f267d) |
