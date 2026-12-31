@@ -114,6 +114,7 @@ else
 fi
 STATE_HOME=${ZYPEROS_QEMU_HOME:-$CACHE_HOME/zyperos-qemu}
 NAME=${ZYPEROS_QEMU_NAME:-zyperos}
+STARTED=        # the QEMU this script has started itself (running)
 # The SSH key (see the top): the one for the VMs, made by the first start,
 # when there is no other
 VM_KEY=$STATE_HOME/ssh/zyperos_qemu
@@ -181,13 +182,18 @@ vm_dir() { echo "$STATE_HOME/$NAME"; }
 
 # The number in qemu.pid outlives a VM that ended with the computer or by
 # itself, and may be any other program's by now: it counts while it is this
-# VM's QEMU, or this script about to become it
+# VM's QEMU, or this script about to become it. In the middle of an exec a
+# program has no words for ps yet (Linux says "[name]"), so the one this script
+# has started itself (STARTED) counts for as long as it has not ended
 running() {
 	pid=$(cat "$(vm_dir)/qemu.pid" 2> /dev/null) || return 1
 	case $(ps -ww -o command= -p "$pid" 2> /dev/null) in
 	*"ZyperOS ($NAME)"*|*qemu-run*) return 0 ;;
 	esac
-	return 1
+	[ "$pid" = "$STARTED" ] || return 1
+	case $(ps -o stat= -p "$pid" 2> /dev/null) in
+	""|*Z*) return 1 ;;
+	esac
 }
 
 port() { cat "$(vm_dir)/ssh.port" 2> /dev/null || die "no VM named $NAME (start it first)"; }
@@ -494,7 +500,8 @@ cmd_start() {
 		-vnc unix:"$dir/vnc.sock" \
 		-monitor none -parallel none \
 		$display > "$dir/qemu.log" 2>&1 &
-	echo $! > "$dir/qemu.pid"
+	STARTED=$!
+	echo "$STARTED" > "$dir/qemu.pid"
 	echo "qemu-run: $NAME booting (SSH on 127.0.0.1:$p, serial log $dir/serial.log)"
 	wait_ssh
 	[ -n "$LAN" ] && lan_up
