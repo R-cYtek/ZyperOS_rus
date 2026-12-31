@@ -431,6 +431,7 @@ usleep
 view_load
 wdog_start
 wifi_scan
+wifi_ssid_said the --wifi argument's lines on a terminal: not in a normal start
 wifi_status
 wifi_up
 xs_moving
