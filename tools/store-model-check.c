@@ -537,6 +537,20 @@ static void by_itself(void)
 	stm_resume r = { 0 };
 	stm_auto a = { 0 };
 	stm_again g = { 0 };
+	{
+		stm_auto late = { .net_was = true, .started = 1000000, .refreshed = 1000010 };
+		check(!stm_auto_due(&late, true, false, 1086400) &&
+		      stm_auto_due(&late, true, false, 1086410), "the worker reached the catalog ten seconds after launch");
+		late.refreshed = 1087010;
+		check(!stm_auto_due(&late, true, false, 1172810) &&
+		      stm_auto_due(&late, true, false, 1173410), "manual refresh starts a new catalog day");
+		late.refreshed = 1173420;
+		late.due = true;
+		check(stm_auto_due(&late, true, false, 1259800) &&
+		      !stm_auto_due(&late, true, false, 1259820) &&
+		      stm_auto_due(&late, true, false, 1260100), "a waiting update keeps the five-minute floor without losing a day");
+	}
+
 
 	check(!stm_resume_due(&r, false, false, 1000), "a download that waits: nothing with no network");
 	check(stm_resume_due(&r, true, false, 2000), "the network comes: it goes on at once");

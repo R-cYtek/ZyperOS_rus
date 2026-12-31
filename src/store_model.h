@@ -291,6 +291,7 @@ bool stm_resume_due(stm_resume *r, bool net, bool metered, unsigned now_ms);
  * asks for the list once a day at most (STORE_DAY). */
 typedef struct {
 	bool net_was;
+	long long refreshed;       /* last catalog response for this level, 0 for none */
 	long long started;         /* unix seconds of the last start, 0 for never */
 	long long reached;         /* ...of the last one that did not end with no network */
 	bool due;                  /* the store was left with updates waiting */

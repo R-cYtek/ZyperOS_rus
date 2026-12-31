@@ -475,6 +475,26 @@ bool stq_alive(void)
 static stm_auto g_auto;
 static bool g_auto_loaded;
 
+/* Read only at startup and when a refresh or automatic job ends.
+ * The stamp schedules work. Only zystore can verify a catalog. */
+static void auto_refresh_time(void)
+{
+	char path[APPS_PATH * 2], buf[32];
+	struct stat st;
+	int fd;
+
+	g_auto.refreshed = 0;
+	if (!store_path(path, sizeof path, "refreshed-" ZYAPP_API_TEXT)) return;
+	fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+	if (fd < 0) return;
+	if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size < (off_t)sizeof buf &&
+	    read(fd, buf, (size_t)st.st_size) == st.st_size) {
+		buf[st.st_size] = 0;
+		g_auto.refreshed = strtoll(buf, NULL, 10);
+	}
+	close(fd);
+}
+
 static void auto_save(long long started)
 {
 	char v[32];
@@ -508,6 +528,7 @@ static void ended(void)
 			g_look.st.cmd = j.cmd;
 		}
 		stm_again_end(&g_again, g_look.st.state == STM_ST_OFFLINE);
+		auto_refresh_time();
 		/* No look of the day either, for the launcher's next start */
 		if (j.cmd == STM_CMD_AUTO) auto_save(stm_auto_ended(&g_auto, g_look.st.state == STM_ST_OFFLINE));
 		g_gen_list++;
@@ -710,6 +731,7 @@ void stq_auto_tick(void)
 		g_auto_loaded = true;
 		db_get_str(db_dev(), "store.auto_at." ZYAPP_API_TEXT, v, sizeof v, "0");
 		g_auto.started = g_auto.reached = atoll(v);
+		auto_refresh_time();
 	}
 	/* By itself is work that can wait: not in the seconds after the first
 	 * frame, not around a game */

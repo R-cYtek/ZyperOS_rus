@@ -552,8 +552,15 @@ bool stm_auto_due(stm_auto *a, bool net, bool metered, long long now_s)
 	if (!net || metered) return false;
 	/* A clock set back since: no network time yet at the last start */
 	if (a->started > now_s) a->started = 0;
-	due = !a->started || now_s - a->started >= AUTO_DAY_S ||
-	      ((came || a->due) && now_s - a->started >= AUTO_APART_S);
+	/* A job can start before the worker's day expires and do no fetch.
+	 * Keep the response clock through such jobs. An unstamped failure
+	 * after expiry still waits a day unless the network or store intervenes. */
+	long long daily = a->started;
+	if (a->refreshed > 0 && a->refreshed <= now_s &&
+	    (a->started <= a->refreshed || a->started - a->refreshed < AUTO_DAY_S))
+		daily = a->refreshed;
+	due = !a->started || (now_s - a->started >= AUTO_APART_S &&
+	      (came || a->due || now_s - daily >= AUTO_DAY_S));
 	if (!due) return false;
 	a->due = false;
 	a->started = now_s;
