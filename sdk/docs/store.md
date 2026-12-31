@@ -23,7 +23,7 @@ Use the account that owns the source repository when possible. A different sende
 | Everything the build needs | The build has no network: no download in a build step, and no submodule. A file too large for a repository, such as a typeface, can come from its own project's release, once the catalog's list names it: the catalog's CONTRIBUTING has how. |
 | Nothing of your computer | The same commit must make the same pack two times. A date, a random number or a path of your computer in the program makes two packs, and is refused. |
 
-- **No `build` folder.** That folder is `zyper`'s own to make, and the catalog refuses a source that brings one.
+- **No `build` folder.** That folder is `zyper`'s own to make, and the catalog leaves out one that comes with a source.
 - **Pictures at 640 x 480 or 1024 x 768**, one to five, taken from the app itself.
 
 ## The pull request

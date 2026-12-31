@@ -172,7 +172,7 @@ it does with `--help`, and runs on your computer as it runs there.
 |---|---|
 | The entry: its lines, the `id` free or your repository's already, the commit a full hash, nothing else in the pull request. | `tools/entry-check` |
 | The source: the tag points at the commit, and the commit can be fetched. | `tools/build-app` |
-| The build in the SDK's container, with no network, twice, to the same bytes. (`zyper pack` already makes the same bytes from the same files, and builds anew each time.) A source that brings a `build` folder is refused. | `tools/build-app` |
+| The build in the SDK's container, with no network, twice, to the same bytes. (`zyper pack` already makes the same bytes from the same files, and builds anew each time.) A `build` folder that comes with the source is left out. | `tools/build-app` |
 | A `build` higher than the last one published. | `tools/build-app` |
 | No network call without `internet`, no other program started, a `source` that is the repository it was built from. A path outside the SDK's folders, which `zyper check` warns of, is refused. | `tools/lint-app` |
 | The start in the release's QEMU image, in the box: a first picture within 20 s, pause and resume answered, quit within 2 s, memory under the manifest's line (256 MB with none). | `tools/start-test` |
