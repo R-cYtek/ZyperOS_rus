@@ -28,6 +28,7 @@
 #include "portmenu.h"   /* plat_load_screen: the still's form */
 #include "platform.h"
 #include "screenfx_draw.h"
+#include "sdlq.h"
 #include "inengine.h"   /* ie_code: the power key by the profile's table */
 #include "thermal.h"
 #include "wdog.h"
@@ -799,7 +800,7 @@ void plat_input_flush_to(uint64_t us)
 #endif
 	{
 		SDL_PumpEvents();
-		while (SDL_PollEvent(&e)) { }
+		while (sdlq_next(&e)) { }
 	}
 #ifdef BRICK_HW
 	padq_drop(fd_power, us, flushed_up);
@@ -1018,7 +1019,8 @@ void plat_input_poll(in_state *st)
 	if (desk_on()) desk_poll_begin(st);
 #endif
 	/* MENU let go ends it, as in poll_fd */
-	while (!st->pressed[IN_MENU] && SDL_PollEvent(&e)) {
+	SDL_PumpEvents();
+	while (!st->pressed[IN_MENU] && sdlq_next(&e)) {
 #ifdef ZYPEROS_DESK
 		if (e.type != SDL_QUIT && desk_on() && desk_event(&e, st)) continue;
 #endif

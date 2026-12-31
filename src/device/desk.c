@@ -13,6 +13,7 @@
 #include "deskface.h"
 #include "keymap.h"
 #include "profile.h"
+#include "sdlq.h"
 #include "private.h"
 
 #include <SDL_image.h>
@@ -1640,7 +1641,7 @@ void desk_flush(uint64_t us)
 	clock_gettime(CLOCK_MONOTONIC, &t);
 	since = (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u - SDL_GetTicks64() * 1000u;
 	SDL_PumpEvents();
-	while (SDL_PollEvent(&e)) {
+	while (sdlq_next(&e)) {
 		if (us && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) && since + e.key.timestamp * 1000ull > us) {
 			if (n < 32) keep[n++] = e;
 			continue;

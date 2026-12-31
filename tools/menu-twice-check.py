@@ -17,7 +17,9 @@ command's `press` is never thrown away and would show nothing.
     A menu opens on the row it was left on, here Reset, where A loses play
     at once: an A pressed in the game must never be that A. Not when MENU closed
     a page of the menu or a question just before, not after a pause that says
-    when its MENU was let go (up=), and MENU twice is still Quick Settings.
+    when its MENU was let go (up=), and MENU twice is still Quick Settings. Nor
+    is it an A of Quick Settings', which opens there with no menu before it, nor
+    is a SELECT of the game's the menu's.
 
 And without a screen (tools/padq-check.c), the kernel's queue as the menu over
 a game reads it. Every wait but the gap between two presses is for an event.
@@ -150,9 +152,17 @@ def over_a_game(c):
         n = d.words().count('RESET')
         d.pause(up)
         shown = dw.until(lambda: w.at(None, RESET) or d.words().count('RESET') > n, 5)
-        w.state()
+        at = w.state()
         w.state()                   # and its next two polls
-        check(shown and d.words().count('RESET') == n, what)
+        reset = d.words().count('RESET') > n
+        check(shown and not reset, what + (' (it was: RESET)' if reset else '' if shown else
+              f' (no menu on {RESET} in 5 s: "{at.get("screen")}", "{at.get("focus")}")'))
+
+    def question(w):
+        """MENU on a question over the game, which goes on"""
+        d.pause('\tfor=reset')
+        ok = dw.until(lambda: w.state().get('screen') and not w.at(None, RESET), 5)
+        return check(ok and goes_on(w, 'menu'), 'MENU on a question over the game: it goes on')
 
     try:
         with sw.Run(c, 'game', {'ZYPEROS_DIATOM_SOCKET': dsock,
@@ -172,11 +182,29 @@ def over_a_game(c):
                 kept(w, 'and A in the game after it is not the menu\'s')
                 goes_on(w, 'b')
 
-            d.pause('\tfor=reset')
-            ok = dw.until(lambda: w.state().get('screen') and not w.at(None, RESET), 5)
-            if check(ok and goes_on(w, 'menu'), 'MENU on a question over the game: it goes on'):
+            if question(w):
                 key(w, 'a')
                 kept(w, 'and A in the game after it is not the menu\'s')
+                goes_on(w, 'b')
+
+            if question(w):
+                key(w, 'select')
+                d.pause()
+                ok = dw.until(lambda: w.at(None, RESET), 5)
+                for _ in range(5):          # five polls more: Quick Settings waits for a frame
+                    w.state()
+                ok = ok and w.at(None, RESET)
+                check(ok, 'nor is SELECT' + ('' if ok else f' (at "{w.state().get("screen")}")'))
+                if w.at(dw.SHEET):
+                    w.step('b', None, RESET)
+                goes_on(w, 'b')
+
+            if question(w):
+                key(w, 'a')
+                d.pause('\tfor=quick')
+                ok = settled(w, dw.SHEET)
+                check(ok, 'and A in the game after it is not Quick Settings\'' +
+                      ('' if ok else f' (at "{w.state().get("screen")}")'))
                 goes_on(w, 'b')
 
             t = let_go()

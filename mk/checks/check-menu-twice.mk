@@ -5,9 +5,9 @@ CHECKS += check-menu-twice
 #| which a flush throws away as a real one; `press` never is): MENU let go and pressed again 3 to
 #| 70 ms later on the home and in MP4, and the same from their menus, the sheet and gone. Over a
 #| paused game, with a stand-in Diatom and the menu left on Reset: an A pressed in the game never
-#| resets it, not after MENU closed a page or a question, not between MENU's let-go and the menu's
-#| first picture, and MENU twice is still Quick Settings. And the
-#| kernel's queue as the menu over a game reads it (`src/device/padq.h`, `tools/padq-check.c`, a pipe
+#| resets it (nor is it Quick Settings', nor a SELECT the menu's), not after MENU closed a page or a
+#| question, not between MENU's let-go and the menu's first picture, and MENU twice is still Quick
+#| Settings. And the kernel's queue as the menu over a game reads it (`src/device/padq.h`, `tools/padq-check.c`, a pipe
 #| for the device): what came up to the let-go Diatom says (PAUSED `up=`) goes, what came after it is
 #| the menu's, in order, a plain flush leaves nothing, and a device with the wall clock's times is
 #| emptied (the walk skips without SDL2)
