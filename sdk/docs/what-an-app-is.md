@@ -29,14 +29,17 @@ An app does not start from an empty screen. The library draws and sounds as the 
 
 Use `zy_screen_of` for the screen layout. Use `zy_has` for features such as a second stick or a motor.
 
-From **ZyperOS 1.1.3-rc.3**, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does.
+From **ZyperOS 1.1.3-rc.3**, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does. The whole system must be that version: with only a newer ZyperOS folder on the card, Files, Books and Limit Test open, and any other app asks for System Update.
 
-| Handheld | Can I try my own app? | Limit Test on a real one |
-|---|---|---|
-| R36S and models that use the R36S image | Yes | Passed |
-| TrimUI Brick Pro | Yes | Passed |
-| GKD Pixel 2, BatleXP G350, TrimUI Brick, Smart Pro and Smart Pro S | Yes | Not run yet |
-| Anbernic RG35XX SP | Yes. Not tested on a real one yet. | Not run yet |
+| Handheld | Can I try my own app? | Limit Test on a real one | Other apps seen on a real one |
+|---|---|---|---|
+| R36S and models that use the R36S image | Yes | Passed on an R36S, 1.1.3-rc.1 | Books and Files |
+| TrimUI Brick Pro | Yes | Passed, 1.1.3-rc.2 | Files |
+| TrimUI Smart Pro S | Yes | Not run yet | Books and Files |
+| BatleXP G350 | Yes | Not run yet | Files |
+| GKD Pixel 2 | Yes | Not run yet | Only an early test version |
+| TrimUI Brick and Smart Pro | Yes | Not run yet | None yet |
+| Anbernic RG35XX SP | Yes | Not run yet | None yet |
 
 Limit Test is a small app of ours. It starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.
 
