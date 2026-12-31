@@ -1299,6 +1299,8 @@ def port_vulkan(h):
         return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
     if not h.img.on("BR2_PACKAGE_FNA3D"):
         return no(h.img.why_off("BR2_PACKAGE_FNA3D", "ZyperOS's FNA3D"))
+    if not h.img.on("BR2_PACKAGE_MESA3D_VULKAN"):
+        return no(h.img.why_off("BR2_PACKAGE_MESA3D_VULKAN", "the second Mesa, for ports that are not made with FNA"))
     return yes()
 
 
@@ -2130,10 +2132,12 @@ ROWS = [
         check="`make check-portlibs`", guide="portmaster"),
     row("Games and ports", "Vulkan for ports",
         "Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a port made with FNA with Vulkan "
-        "when the player picks it on the port's details",
-        port_vulkan, ["DEV_HELPER_PORTS", "pkg:FNA3D"],
-        add="`BR2_PACKAGE_FNA3D=y` in its defconfig, on a Mesa Vulkan driver, and a port seen with it on a real one",
-        check="`make check-portgfx`, `make check-pico8-display`", guide="portmaster", since="1.1.3"),
+        "when the player picks it on the port's details, and the second Mesa (`package/mesa3d-vulkan`), which does it "
+        "for the others",
+        port_vulkan, ["DEV_HELPER_PORTS", "pkg:FNA3D", "pkg:MESA3D_VULKAN"],
+        add="`BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its defconfig, on a GPU that Mesa has a "
+            "Vulkan driver for, and a port of each kind seen with it on a real one",
+        check="`make check-portgfx`, `make check-portvk`, `make check-pico8-display`", guide="portmaster", since="1.1.3"),
     row("Games and ports", "App store",
         "Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_APPS=1` in its device.sh, "
         "and `APPS_OPEN=1`, which opens every app in a release too. Not tried yet until Limit Test passed on one",

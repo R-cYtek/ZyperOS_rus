@@ -563,11 +563,15 @@ PORTMASTER=$ROMS_PATH/Ports/PortMaster
 # they are, in a mount namespace of the port's alone (src/portroot.h). An
 # image from before it has none, and its ports start on the image's root.
 PORT_ROOT=/usr/lib/zyperos/portroot
-# ZyperOS's FNA3D, for an FNA port that starts with Vulkan (run_port); the
-# launcher's note of that port's key, the file that FNA3D makes at its first
-# frame with Vulkan, and the note moved for the launcher when a start drew
+# ZyperOS's FNA3D, for an FNA port that starts with Vulkan, and the system's
+# second Mesa for any other (run_port); the
+# launcher's note of that port's key, the file that either makes at its first
+# frame with Vulkan, splash's note that something was on the display, and the
+# launcher's note moved for it when a start drew
 # none (src/portgfx.h)
 PORT_FNA3D=/usr/lib/fna3d/libFNA3D.so.0
+PORT_VK_SET=/usr/lib/zyperos/vulkan
+PORT_VK_DREW=/tmp/zyperos_port_drew
 PORT_VK_NOTE=/tmp/zyperos_port_vulkan
 PORT_VK_SHOWN=/tmp/zyperos_port_vulkan_shown
 PORT_VK_FAILED=/tmp/zyperos_port_vulkan_failed
@@ -867,7 +871,7 @@ still_end() {
 # 640x480) always, its picture the panel's as it scans. splash shows it only
 # when it is the panel's size
 port_still() {
-	local ready=/dev/null notify= answer=
+	local ready=/dev/null notify= answer= pause=
 	# In the frame buffer first, for the moment between the two
 	fb_put /tmp/zyperos_loading.raw
 	still_end
@@ -877,6 +881,7 @@ port_still() {
 		slater= sout=
 		[ -f /tmp/zyperos_loading_later.raw ] && slater=/tmp/zyperos_loading_later.raw
 		[ -f /tmp/zyperos_loading_out ] && sout=/tmp/zyperos_loading_out
+		[ -z "$sout${drew:-}" ] || pause=/tmp/zyperos_menu_up
 		# Start the run record only after splash has finished opening
 		# DRM and dropped master. The child opens the pipe on exec, so
 		# a failed start also releases the reader, with EOF.
@@ -890,7 +895,7 @@ port_still() {
 			notify=3
 		fi
 		SPLASH_READY_FD=$notify SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
-		SPLASH_OUT_PAUSE=${sout:+/tmp/zyperos_menu_up} \
+		SPLASH_OUT_PAUSE=$pause SPLASH_DREW=${drew:-} \
 			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw 3> "$ready" &
 		still=$!
 		if [ -n "$notify" ]; then
@@ -1197,8 +1202,12 @@ run_port() {
 	# It steps ZyperOS's own levels, saved in its database, and shows the bar
 	# over the port, in the theme the Appearance setting there makes; the
 	# library database holds the time zone Auto's hour is read in
-	local keys= still= turn= sout= slater= disp=$4 root= pad= padfifo=
+	local keys= still= turn= sout= slater= disp=$4 root= pad= padfifo= drew=
 	[ -x "$PORT_ROOT" ] && root=$PORT_ROOT
+	# A start with the second Mesa, below: splash notes a port that something
+	# else drew (SPLASH_DREW)
+	rm -f "$PORT_VK_DREW"
+	[ "$8" != vulkan ] || drew=$PORT_VK_DREW
 	# No start again asked for yet (port_quit): a file left from before is
 	# none
 	rm -f "$PORT_RESTART_FILE"
@@ -1377,6 +1386,10 @@ run_port() {
 	# image without PORT_ROOT port_unmount takes it away when the port has
 	# ended, as it does every mount a port leaves on the card. Without the
 	# library or the file: OpenGL, as the port sets it
+	# Any other port has the word "vulkan" there and gets the system's second
+	# Mesa (plastron's package/mesa3d-vulkan) by variables, for this start
+	# alone: none of them is set for a start with OpenGL, which meets the
+	# system as it was
 	local vk=
 	rm -f "$PORT_VK_SHOWN" "$PORT_VK_FAILED"
 	if [ -n "$8" ]; then
@@ -1386,6 +1399,13 @@ run_port() {
 			# here too, or a start that never tried Vulkan, the helper's,
 			# would be marked as one that failed with it
 			echo "port: save states, so OpenGL and not Vulkan" >> "$LOG"
+		elif [ "$8" = vulkan ]; then
+			if [ -s "$PORT_VK_SET/vulkan.json" ]; then
+				vk=vulkan
+				echo "port: Vulkan, by $PORT_VK_SET" >> "$LOG"
+			else
+				echo "port: Vulkan asked for, and no $PORT_VK_SET; OpenGL" >> "$LOG"
+			fi
 		elif [ -s "$PORT_FNA3D" ] && [ -f "$8" ]; then
 			vk=$8
 			echo "port: Vulkan, ZyperOS's FNA3D over $8" >> "$LOG"
@@ -1438,7 +1458,20 @@ run_port() {
 				${resume:+${back:+--back "$back"}} --states "${stem%/*}" --sock /run/zyperos/portstate.sock \
 				--work "$USERDATA_PATH/port.work" -- /bin/bash "$1"
 		  fi &&
-		  if [ -n "$vk" ]; then
+		  if [ "$vk" = vulkan ]; then
+			# The Vulkan driver, by both names loaders know (a port may
+			# bring an old one), and its word that it may start here;
+			# and with Zink in that Mesa its EGL and its GBM, for the port
+			# that draws with OpenGL. The panel's turn is its own for what
+			# draws to the display with Vulkan: SDL_KMSDRM_ROTATION turns
+			# SDL's OpenGL windows alone
+			export VK_DRIVER_FILES=$PORT_VK_SET/vulkan.json VK_ICD_FILENAMES=$PORT_VK_SET/vulkan.json
+			export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 ZYPEROS_VULKAN_SHOWN=$PORT_VK_SHOWN
+			if [ -s "$PORT_VK_SET/egl.json" ]; then
+				export __EGL_VENDOR_LIBRARY_FILENAMES=$PORT_VK_SET/egl.json GBM_BACKENDS_PATH=$PORT_VK_SET/gbm
+			fi
+			if [ -n "$turn" ]; then export ZYPEROS_VK_ROTATION=$turn; fi
+		  elif [ -n "$vk" ]; then
 			# PanVK on this GPU is not a conformant driver and starts only
 			# when told so; PANVK_INDEX_RANGE_CPU is ZyperOS's Mesa patch for
 			# many small indexed draws
@@ -1479,9 +1512,16 @@ run_port() {
 		# ("own"): Vulkan could not start and the port was drawn with the
 		# driver of its own, so it was there to be played, and its end is
 		# the game's own Exit as likely as a crash
+		# The second Mesa has no word for a port that drew without it, by a
+		# library of its own or into the frame buffer. Splash saw another
+		# picture than its own on the display for a minute, so the port was
+		# there to be played too
+		if [ "$vk" = vulkan ] && [ ! -e "$PORT_VK_SHOWN" ] && [ -e "$PORT_VK_DREW" ]; then
+			echo own > "$PORT_VK_SHOWN"
+		fi
 		if [ -n "$vk" ] && { [ ! -e "$PORT_VK_SHOWN" ] || [ -s "$PORT_VK_SHOWN" ]; }; then
 			[ -f "$PORT_VK_NOTE" ] && mv -f "$PORT_VK_NOTE" "$PORT_VK_FAILED"
-			vk=
+			vk= drew=
 			if [ -s "$PORT_VK_SHOWN" ]; then
 				echo "port: Vulkan could not start, drawn with the port's own driver" >> "$LOG"
 			elif [ -z "$PORT_BY_PLAYER" ] && [ -z "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ]; then
@@ -1539,7 +1579,7 @@ run_port() {
 	port_unmount
 	# the launcher's note of a start with Vulkan, and FNA3D's mark of its
 	# first frame (the loop above moved the note when no frame came)
-	rm -f "$PORT_VK_NOTE" "$PORT_VK_SHOWN"
+	rm -f "$PORT_VK_NOTE" "$PORT_VK_SHOWN" "$PORT_VK_DREW"
 }
 
 # An app from the Apps shelf (docs/apps.md). The launcher names its id in
@@ -2642,8 +2682,8 @@ while : ; do
 		# The script, the game, the menu's tag, the system's Display row and
 		# whether MP4 plays on ("mp4", your PICO-8's), the second card's folder
 		# PortMaster installs ports in, the Bluetooth headset the sound goes
-		# to and, for a port that starts with Vulkan, its own FNA3D
-		# (src/portgfx.h), a tab between each (launch_port). Split by hand:
+		# to and, for a port that starts with Vulkan, its own FNA3D or
+		# "vulkan" (src/portgfx.h), a tab between each (launch_port). Split by hand:
 		# read would run the two tabs around a port's empty game together, as
 		# it does any whitespace in IFS
 		TAB=$(printf '\t')

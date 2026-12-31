@@ -525,16 +525,16 @@ g350 | Save states in ports | untried | nobody has saved and loaded a port on on
 smartpros | Save states in ports | unbuilt | the closed driver of its graphics chip does not let go of a port, so nothing can be saved // the open driver (Panfrost with Mesa) | board/80
 rg35xxsp | Save states in ports | unbuilt | its image has no SDL2 that can save a port yet // `package/sdl2-states` | board/80
 * | Save states in ports | unbuilt | its graphics driver does not let go of a port yet, and its kernel stops the clock of a saved one // `package/sdl2-states` and the clock library in `tools/portstate.c` | board/80
-pixel2 | Vulkan for ports | untried | it drew two games with the part put in by hand, and nobody has picked it from the menu yet // FNA3D (`BR2_PACKAGE_FNA3D=y`) and Mesa's PanVK are in its image, and a start with no picture goes back to OpenGL
-r36s | Vulkan for ports | untried | nobody has started a port with it on an R36S yet // `BR2_PACKAGE_FNA3D=y` in its image's defconfig
-g350 | Vulkan for ports | untried | nobody has started a port with it on a G350 yet // `BR2_PACKAGE_FNA3D=y` in its image's defconfig
-r36splus | Vulkan for ports | untried | nobody has started a port with it on an R36S Plus yet // FNA3D is in the R36S's image, which it runs
-r36h | Vulkan for ports | untried | nobody has started a port with it on an R36H yet // FNA3D is in the R36S's image, which it runs
-rgb20s | Vulkan for ports | untried | nobody has started a port with it on an RGB20S yet // FNA3D is in the R36S's image, which it runs
-r46h | Vulkan for ports | untried | nobody has started a port with it on an R46H yet // FNA3D is in the R36S's image, which it runs
-r36hpromax | Vulkan for ports | untried | nobody has started a port with it on an R36H Pro Max yet // FNA3D is in the R36S's image, which it runs
-r36ultrax | Vulkan for ports | untried | nobody has started a port with it on an R36 Ultra X yet // FNA3D is in the R36S's image, which it runs
-* | Vulkan for ports | unbuilt | its image does not have the part that these ports draw with // `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip
+pixel2 | Vulkan for ports | untried | it drew two games with the part put in by hand, and nobody has picked it from the menu yet // FNA3D (`BR2_PACKAGE_FNA3D=y`) and the second Mesa (`BR2_PACKAGE_MESA3D_VULKAN=y`) are in its image, and a start with no picture goes back to OpenGL
+r36s | Vulkan for ports | untried | it drew two games with the parts put in by hand, and nobody has picked it from the menu yet // `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its image's defconfig
+g350 | Vulkan for ports | untried | nobody has started a port with it on a G350 yet // `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its image's defconfig
+r36splus | Vulkan for ports | untried | nobody has started a port with it on an R36S Plus yet // both parts are in the R36S's image, which it runs
+r36h | Vulkan for ports | untried | nobody has started a port with it on an R36H yet // both parts are in the R36S's image, which it runs
+rgb20s | Vulkan for ports | untried | nobody has started a port with it on an RGB20S yet // both parts are in the R36S's image, which it runs
+r46h | Vulkan for ports | untried | nobody has started a port with it on an R46H yet // both parts are in the R36S's image, which it runs
+r36hpromax | Vulkan for ports | untried | nobody has started a port with it on an R36H Pro Max yet // both parts are in the R36S's image, which it runs
+r36ultrax | Vulkan for ports | untried | nobody has started a port with it on an R36 Ultra X yet // both parts are in the R36S's image, which it runs
+* | Vulkan for ports | unbuilt | its image does not have the parts that these ports draw with // `BR2_PACKAGE_FNA3D` and `BR2_PACKAGE_MESA3D_VULKAN`, and a Vulkan driver for its graphics chip
 * | Desktop OpenGL for ports | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL
 rg35xxsp | Desktop OpenGL for ports | untried | nobody has played a port that needs it on an RG35XX SP yet // libglvnd is in its image | board/117
 brick | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a Brick yet | board/21

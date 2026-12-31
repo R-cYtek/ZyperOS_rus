@@ -62,6 +62,7 @@
 #include "report_screen.h"
 #include "portdoc.h"
 #include "portgfx.h"
+#include "portvk.h"
 #include "portload.h"
 #include "portmenu.h"
 #include "portown.h"
@@ -169,20 +170,30 @@ static void respawn_resident(app *a)
  *
  * An eighth, after PortMaster's second-card folder and the headset (below),
  * for a port that starts with
- * Vulkan (src/portgfx.h): the port's own libFNA3D.so.0, which launch.sh
- * covers with ZyperOS's while the port runs. None for every other port. */
+ * Vulkan (src/portgfx.h): an FNA game's own libFNA3D.so.0, which launch.sh
+ * covers with ZyperOS's while the port runs, or "vulkan" for a port that is
+ * given the system's second Mesa. None for every other port. */
 #define PORT_REQUEST "/tmp/zyperos_port"
 
-/* ...and where the port's own FNA3D is, into `lib` (NULL for not asked) */
+/* ...and what launch.sh is told for a start with Vulkan, into `lib` (NULL for
+ * not asked): where the port's own FNA3D is, or PORTGFX_VULKAN */
 static const char *port_graphics_lib(const system_cfg *s, const char *root, const char *folder,
                                      const char *file, char *lib, size_t n)
 {
 	char dir[LIB_PATH * 2], key[CFG_STR + LIB_PATH + 16], kept[16] = "", own[LIB_PATH * 4];
 
-	/* The system's library first, one stat: a handheld without it reads no
-	 * port's folders for this. Then the port's own FNA3D, and whether
-	 * ZyperOS's has every function of it (portgfx_fits) */
-	if (strcmp(s->core, PORT_CORE) || !portgfx_system()) return "";
+	/* The system's libraries first, a stat each: a handheld with none reads
+	 * no port's folders for this */
+	const bool fna = portgfx_system(), second = portvk_system(false);
+	const char *word;
+	portvk_kind kind;
+
+	if (strcmp(s->core, PORT_CORE) || (!fna && !second)) return "";
+	portgfx_key(s->tag, file, key, sizeof key);
+	db_get_str(db_dev(), key, kept, sizeof kept, "");
+	word = portgfx_word(kept, plat_profile()->vulkan_ports, file);
+	/* A start with OpenGL, which most are, reads nothing of the port */
+	if (lib && strcmp(word, PORTGFX_VULKAN)) return word;
 	/* A port with save states starts the same way each time, with OpenGL,
 	 * whatever was picked before it had them: no state of a port that
 	 * draws with Vulkan was ever saved and loaded. Asked of the port and
@@ -190,10 +201,16 @@ static const char *port_graphics_lib(const system_cfg *s, const char *root, cons
 	if (port_saves_has(s, file)) return "";
 	snprintf(dir, sizeof dir, "%s/%s", root, folder);
 	if (!lib) { lib = own; n = sizeof own; }
-	if (!portgfx_fna(dir, file, lib, n) || !portgfx_fits(lib)) return "";
-	portgfx_key(s->tag, file, key, sizeof key);
-	db_get_str(db_dev(), key, kept, sizeof kept, "");
-	return portgfx_word(kept, plat_profile()->vulkan_ports, file);
+	/* An FNA game by its FNA3D, where ZyperOS's has every function of it
+	 * (portgfx_fits); any other by its program (src/portvk.h) */
+	if (portgfx_fna(dir, file, lib, n)) {
+		if (!fna || !portgfx_fits(lib)) return "";
+	} else {
+		if (!second || (kind = portvk_port(dir, file)) == PORTVK_NONE ||
+		    (kind == PORTVK_GL && !portvk_system(true))) return "";
+		snprintf(lib, n, "%s", PORTGFX_VULKAN);
+	}
+	return word;
 }
 
 const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file)
@@ -560,8 +577,8 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * alone, is the second card's folder it installs ports in. The seventh is
 	 * the Bluetooth headset the sound goes to (aout_port_headset), which the
 	 * system's default never is: launch.sh makes it the port's. The eighth,
-	 * for a port that starts with Vulkan, is the port's own libFNA3D.so.0
-	 * (src/portgfx.h), which launch.sh covers with ZyperOS's. The fields go
+	 * for a port that starts with Vulkan, is its own libFNA3D.so.0, which
+	 * launch.sh covers with ZyperOS's, or "vulkan" (src/portgfx.h). The fields go
 	 * as far as the last one that says something */
 	{
 		const aout_state ao = aout_now();

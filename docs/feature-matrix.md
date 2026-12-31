@@ -1463,8 +1463,8 @@ Yes where it runs ports and its image carries libglvnd, which gives a port Mesa'
 ### Vulkan for ports
 
 - **GKD Pixel 2** (Not tried yet): it drew two games with the part put in by hand, and nobody has picked it from the menu yet.
-- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its image does not have the part that these ports draw with.
-- **R36S** (Not tried yet): nobody has started a port with it on an R36S yet.
+- **TrimUI Brick, TrimUI Smart Pro, Anbernic RG35XX SP, TrimUI Smart Pro S, TrimUI Brick Pro** (Not built yet): its image does not have the parts that these ports draw with.
+- **R36S** (Not tried yet): it drew two games with the parts put in by hand, and nobody has picked it from the menu yet.
 - **BatleXP G350** (Not tried yet): nobody has started a port with it on a G350 yet.
 - **R36S Plus** (Not tried yet): nobody has started a port with it on an R36S Plus yet.
 - **R36H** (Not tried yet): nobody has started a port with it on an R36H yet.
@@ -1474,15 +1474,15 @@ Yes where it runs ports and its image carries libglvnd, which gives a port Mesa'
 
 <details><summary>How the table knows</summary>
 
-Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a port made with FNA with Vulkan when the player picks it on the port's details.
+Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a port made with FNA with Vulkan when the player picks it on the port's details, and the second Mesa (`package/mesa3d-vulkan`), which does it for the others.
 
-- GKD Pixel 2: FNA3D (`BR2_PACKAGE_FNA3D=y`) and Mesa's PanVK are in its image, and a start with no picture goes back to OpenGL
-- TrimUI Brick, TrimUI Brick Pro: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_FNA3D`
-- TrimUI Smart Pro: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_FNA3D`
-- R36S, BatleXP G350: `BR2_PACKAGE_FNA3D=y` in its image's defconfig
-- Anbernic RG35XX SP: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_FNA3D`
-- TrimUI Smart Pro S: `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_FNA3D`
-- R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: FNA3D is in the R36S's image, which it runs
+- GKD Pixel 2: FNA3D (`BR2_PACKAGE_FNA3D=y`) and the second Mesa (`BR2_PACKAGE_MESA3D_VULKAN=y`) are in its image, and a start with no picture goes back to OpenGL
+- TrimUI Brick, TrimUI Brick Pro: `BR2_PACKAGE_FNA3D` and `BR2_PACKAGE_MESA3D_VULKAN`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/brick_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_FNA3D`
+- TrimUI Smart Pro: `BR2_PACKAGE_FNA3D` and `BR2_PACKAGE_MESA3D_VULKAN`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpro_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_FNA3D`
+- R36S, BatleXP G350: `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its image's defconfig
+- Anbernic RG35XX SP: `BR2_PACKAGE_FNA3D` and `BR2_PACKAGE_MESA3D_VULKAN`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/rg35xxsp_defconfig`, `plastron/buildroot/board/zyperos/zyperos.config`, `plastron/buildroot/board/zyperos/sharescreen.config`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32.config`, `plastron/buildroot/board/rg35xxsp/rg35xxsp.config`) sets `BR2_PACKAGE_FNA3D`
+- TrimUI Smart Pro S: `BR2_PACKAGE_FNA3D` and `BR2_PACKAGE_MESA3D_VULKAN`, and a Vulkan driver for its graphics chip; its image does not carry ZyperOS's FNA3D: no file of its config (`plastron/buildroot/configs/smartpros_defconfig`, `plastron/buildroot/board/zyperos/ports.config`, `plastron/buildroot/board/zyperos/ports-lib32gl.config`, `plastron/buildroot/board/zyperos/sharescreen.config`) sets `BR2_PACKAGE_FNA3D`
+- R36S Plus, R36H, Powkiddy RGB20S, R36H Pro Max, R36 Ultra X: both parts are in the R36S's image, which it runs
 
 </details>
 

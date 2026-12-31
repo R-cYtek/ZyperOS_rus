@@ -40,8 +40,8 @@ void port_after_run(app *a);
 void launch(app *a);
 /* A port's Graphics (src/portgfx.h): the word it starts with, "opengl" or
  * "vulkan", for the port `file` of the shelf `s` in `root`/`folder`; ""
- * for a port with no choice (no FNA game, one with save states, or a system
- * without ZyperOS's FNA3D), and for what is no port. port_graphics_step keeps the other one
+ * for a port with no choice (one that src/portvk.h finds unable to, one with
+ * save states, or a system with no Vulkan for ports), and for what is no port. port_graphics_step keeps the other one
  * for it (zyperos.db; nothing kept for the one it starts with unasked). */
 const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file);
 void port_graphics_step(const system_cfg *s, const char *root, const char *folder, const char *file);

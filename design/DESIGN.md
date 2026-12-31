@@ -13964,14 +13964,17 @@ shelf and card determine the row, including in Favorites and Search.
 
 The row says **Default** in the current language when the launcher
 leaves graphics to the port. The cursor skips it. It has no choices
-and writes no setting. Only an FNA game with a compatible FNA3D library
-on a system with ZyperOS's FNA3D can offer a choice (`src/portgfx.h`).
-For those games, Left, Right or A switches between **OpenGL** and
+and writes no setting. A choice needs ZyperOS's part for it in the
+system: its FNA3D, for an FNA game with a compatible FNA3D library
+(`src/portgfx.h`), or the second Mesa, for any other 64-bit port that its
+own files do not rule out (`src/portvk.h`). There Left, Right or A
+switches between **OpenGL** and
 **Vulkan** for the next start. The handheld stores only a change from
 the initial renderer in its own database under `graphics.<TAG>.<file>`.
 A different handheld can use a different GPU. A port starts with Vulkan
 by default only where tests showed a speed gain in the same scene and
-a correct picture (Celeste). Other games with a choice start with OpenGL.
+a correct picture (Celeste). Every other port with a choice starts with
+OpenGL, exactly as it does on a system without these parts.
 Vulkan takes more memory and can run slower. The in-game menu has no
 Graphics row because a change takes effect at the next start.
 A start with Vulkan that shows no frame, however it ends, keeps OpenGL
