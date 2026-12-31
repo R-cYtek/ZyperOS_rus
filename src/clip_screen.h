@@ -22,6 +22,8 @@ void clip_saved(const char *path);
 
 /* --album viewer-clip-menu, viewer-clip-played: its menu over picture `at`, or
  * the one while its game is played on from it, for a shot */
-void clip_menu_shot(album_state *st, int at, bool played);
+void clip_menu_shot(album_state *st, int at, bool played, int loop);
+/* Why the clip at `at` is not played, the `k`-th of the messages, for a shot */
+void clip_said_shot(album_state *st, int at, int k);
 
 #endif

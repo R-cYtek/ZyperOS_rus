@@ -363,12 +363,22 @@ int clip_open(album_state *st, int at)
 	return at;
 }
 
-void clip_menu_shot(album_state *st, int at, bool played)
+void clip_menu_shot(album_state *st, int at, bool played, int loop)
 {
 	const alb_item *it = album_at(st, at);
-	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = 1 };
+	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = loop };
 
 	album_words(st, it, m.name, sizeof m.name, m.facts, sizeof m.facts);
 	if (played) played_draw(&m, anim_now());
 	else clip_menu_draw(&m, anim_now());
+}
+
+void clip_said_shot(album_state *st, int at, int k)
+{
+	static const str_id why[] = { S_ALBUM_CLIP_NO_GAME, S_ALBUM_CLIP_VERSION, S_ALBUM_CLIP_SAVES, S_ALBUM_CLIP_BROKEN };
+	char name[192], facts[256];
+
+	if (k < 0 || k >= (int)(sizeof why / sizeof *why)) return;
+	album_words(st, album_at(st, at), name, sizeof name, facts, sizeof facts);
+	result_preview(st->a, name, T(why[k]));
 }
