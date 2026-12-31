@@ -885,14 +885,14 @@ static void live_hold(bool locked)
 static bool live_poll(void)
 {
 	mp4_screen_poll();
-	return mp4c_video() && mp4c_playing();
+	return mp4c_video_page() && mp4c_to_play();
 }
 
 /* Pictures are decoded only while somebody looks at them: none while the
  * screen is dark */
 static bool live_changed(app *a, bool shown)
 {
-	bool video = mp4c_video() && shown;
+	bool video = mp4c_video_page() && shown;
 
 	mp4c_video_show(video);
 	return video && mp4v_update(a->r);
@@ -944,7 +944,7 @@ bool mp4_panel_run(app *a, const menu_style *st, menu_build_fn build, menu_key_f
 
 static void np_video_under(app *a, void *ctx);
 
-static bool np_video_up(void) { return g_np_depth > 0 && mp4c_video(); }
+static bool np_video_up(void) { return g_np_depth > 0 && mp4c_video_page(); }
 
 sm_mp4_place mp4_menu_place(void) { return g_menu_place; }
 
@@ -1120,14 +1120,14 @@ static void np_hints(SDL_Renderer *r, bool playing, int kind, int count, int cy,
 
 /* The bar from (x, y), `w` wide, in alpha `a`: its fill faded while paused
  * or stopped */
-static void np_video_bar(SDL_Renderer *r, const mu_now *mn, int x, int y, int w, Uint8 a)
+static void np_video_bar(SDL_Renderer *r, const mu_now *mn, bool plays, int x, int y, int w, Uint8 a)
 {
 	SDL_Color acc = ui_col(theme()->accent_ink, a);
 	double k = mn->len > 0 ? mn->at / mn->len : 0;
 	int fill = (int)(w * (k < 0 ? 0 : k > 1 ? 1 : k) + 0.5);
 
 	ds_bar_in(r, &(SDL_Rect){ x, y, w, UI_BAR_H }, fill, ui_col(theme()->track, a),
-	          mn->state != MU_PLAYING ? ui_fade(acc, 0.45f) : acc);
+	          plays ? acc : ui_fade(acc, 0.45f));
 }
 
 /* The picture under the header, the screen's width at 16:9, and no taller
@@ -1234,11 +1234,44 @@ static SDL_Rect np_video_box(const SDL_Rect *boxed, float grow, SDL_Rect *pic)
 #undef NPV_LERP
 }
 
+/* The picture of the video the queue is on: none while it opens, when the
+ * frames still have the one before it */
+static SDL_Texture *np_video_texture(SDL_Rect *src)
+{
+	return mp4c_named() ? mp4v_texture_of(src, mp4c_play_id()) : NULL;
+}
+
+/* Since when the screen has waited for that picture, 0 while it does not */
+static unsigned g_np_wait_ms;
+
+#define NPV_RING_MS 50           /* the ring's next step (ds_wait_ring) */
+
+/* The first picture on its way, as `tex` says it is not here: the ring that
+ * Album's viewer has for it too, once it has taken **hold-load**, so one
+ * that comes soon is never announced. None for a video that is paused, that
+ * nothing here decodes, or whose pictures a panel over it has stopped. In
+ * the middle of `box`; when it moves on. */
+static unsigned np_video_ring(SDL_Renderer *r, const SDL_Rect *box, bool plays, const SDL_Texture *tex)
+{
+	const unsigned now = plat_now_ms();
+	unsigned waited;
+
+	if (tex || !plays || !mp4c_video_asked() || (mp4c_named() && mp4v_trouble(NULL, 0, NULL) == MPF_NO_PICTURE)) {
+		g_np_wait_ms = 0;
+		return (unsigned)-1;
+	}
+	if (!g_np_wait_ms) g_np_wait_ms = now | 1;
+	waited = now - g_np_wait_ms;
+	if ((int)waited < DS_MS_HOLD_LOAD) return DS_MS_HOLD_LOAD - ((int)waited > 0 ? waited : 0);
+	ds_wait_ring(r, box->x + box->w / 2, box->y + box->h / 2, now);
+	return NPV_RING_MS;
+}
+
 static bool np_video_fills(void)
 {
 	SDL_Rect full = { 0, 0, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H }, fit = mp4v_fit(full);
 
-	return !mp4v_texture(NULL) || !SDL_RectEquals(&fit, &full);
+	return !np_video_texture(NULL) || !SDL_RectEquals(&fit, &full);
 }
 
 /* The header over a picture that fills the screen: on a band of its own, as
@@ -1327,7 +1360,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 {
 	SDL_Renderer *r = a->r;
 	SDL_Rect src;
-	SDL_Texture *tex = mp4v_texture(&src);
+	SDL_Texture *tex = np_video_texture(&src);
 	TTF_Font *fs = ui_font(UI_F_META);
 	ds_rgb g = theme()->ground;
 	SDL_Color soft = UI_TEXT_SOFT, bg;
@@ -1335,8 +1368,9 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	char t0[16], t1[48], left[16];
 	np_player L;
 	SDL_Rect pic, box;
-	unsigned wait = (unsigned)-1;
+	unsigned wait = (unsigned)-1, ring;
 	int n, i, mark[NPV_MARKS], marks = 0;
+	const bool plays = mp4c_to_play();
 	const float fill = np_video_fills() ? vplay_fill() : 0;
 	Uint8 al;
 
@@ -1345,7 +1379,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	/* The ground: the theme's with the controls, and pure black without, the
 	 * one eased to the other as they come and go (2026-11-18) */
 	bg = (SDL_Color){ (Uint8)(g.r * k + 0.5f), (Uint8)(g.g * k + 0.5f), (Uint8)(g.b * k + 0.5f), 255 };
-	n = np_hint_list(h, mn->state == MU_PLAYING, 0, mn->count, true);
+	n = np_hint_list(h, plays, 0, mn->count, true);
 	mmss(t0, sizeof t0, mn->at);
 	t1[0] = 0;
 	if (mn->len > 0) {
@@ -1364,6 +1398,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	 * it has gone (the run loop's order; held here too) */
 	if (al > 0) grow = 0;
 	box = np_video_box(&L.pic, grow < 0 ? 0 : grow > 1 ? 1 : grow, &pic);
+	if (!tex) pic = box;             /* no shape of its own yet */
 	/* From its place to the whole screen, its sides cut to that shape */
 	if (fill > 0) {
 		pic = (SDL_Rect){ (int)lroundf(pic.x * (1 - fill)), (int)lroundf(pic.y * (1 - fill)),
@@ -1395,19 +1430,22 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 
 	/* What is said, under everything else that is over the picture */
 	vplay_said(a, &pic, L.band.y, k);
-	if (mn->state != MU_PLAYING) {
+	ring = np_video_ring(r, &pic, plays, tex);
+	if (ring < wait) wait = ring;
+	if (!plays) {
 		int d = 120;
 
 		ds_play_disc(r, pic.x + (pic.w - d) / 2, pic.y + (pic.h - d) / 2, d, 255);
 	}
-	np_video_notice(r, &L.band, mn, al);
+	/* Until the file is open the daemon's word is of the one before */
+	if (mp4c_named()) np_video_notice(r, &L.band, mn, al);
 	if (al == 0) {
 		vplay_draw(a, L.band.y, 0);
 		return wait;
 	}
 	ui_round_rect(r, &L.band, 0, ui_col(theme()->surface, (Uint8)(al * 0.92f)));
 	soft.a = al;
-	np_video_bar(r, mn, L.bar.x, L.bar.y, L.bar.w, al);
+	np_video_bar(r, mn, plays, L.bar.x, L.bar.y, L.bar.w, al);
 	ui_text_tabular(r, fs, t0, L.t0.x, ui_cap_y(fs, L.t0.y + L.t0.h / 2), -1, soft);
 	if (t1[0]) ui_text_tabular(r, fs, t1, L.t1.x + L.t1.w, ui_cap_y(fs, L.t1.y + L.t1.h / 2), 1, soft);
 	for (i = 0; i < marks; i++)
@@ -1474,6 +1512,8 @@ static mp4_exit mp4_now_screen_run(app *a)
 		char title[128], artist[128], album[128];
 		SDL_Texture *tex;
 	} shown, drawn;
+	bool plays;
+	int way, way_drawn = -1;         /* opening or open, and to play or held */
 	unsigned due = 0, ctl_until = 0, ctl_at = 0;
 	float ctl = 1, ctl_drawn = -1, grow = 0, grow_drawn = -1;
 	int trouble_seen = MPF_FINE;
@@ -1487,6 +1527,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 	mp4_input_reset();
 	ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
 	ctl_at = plat_now_ms();
+	g_np_wait_ms = 0;
 	/* An end from before this screen is not one to leave it for, but a video
 	 * that would not open may have said so while this one came up */
 	mp4c_drop_over();
@@ -1507,7 +1548,10 @@ static mp4_exit mp4_now_screen_run(app *a)
 		mp4_screen_poll();
 		cover_answers();
 		mn = mp4c_now();
-		video = mp4c_video();
+		/* A queue of videos has the video's page from the press on: it is
+		 * known to be one long before the file is open and says its size,
+		 * and a song's page until then is of nothing that plays */
+		video = mp4c_video_page();
 		/* A queue of videos played to its end, or stopped there: back to
 		 * what is under this, which says what is next */
 		if (mp4c_take_over()) { vplay_ended(); break; }
@@ -1706,7 +1750,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 			/* The daemon finding the file too big for this CPU: the
 			 * controls come up as on a key, so the notice with them is
 			 * read; it, or no picture at all, drawn as it changes */
-			tr = mp4v_trouble(NULL, 0, NULL);
+			tr = mp4c_named() ? mp4v_trouble(NULL, 0, NULL) : trouble_seen;
 			if (tr != trouble_seen) {
 				if (tr == MPF_TOO_BIG) ctl_until = now + DS_MS_HOLD_CONTROLS;
 				trouble_seen = tr;
@@ -1723,7 +1767,9 @@ static mp4_exit mp4_now_screen_run(app *a)
 			for (b = 0; b < IN_COUNT; b++)
 				if (a->in.pressed[b] && b != IN_VOLUP && b != IN_VOLDN &&
 				    b != IN_BRIGHTUP && b != IN_BRIGHTDN) { ctl_until = now + DS_MS_HOLD_CONTROLS; break; }
-			want = mn->state != MU_PLAYING || (int)(ctl_until - now) > 0;
+			plays = mp4c_to_play();
+			way = plays | mp4c_named() << 1;
+			want = !plays || (int)(ctl_until - now) > 0;
 			grows = np_video_grows();
 			dt = (float)(now - ctl_at);
 			if (want) {
@@ -1737,7 +1783,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 			ctl_at = now;
 			if (fresh || touched || over || ctl != ctl_drawn || grow != grow_drawn ||
 			    drawn.at != (int)(mn->at + 0.5) ||
-			    drawn.st != mn->state || !drawn.video || (int)(now - due) >= 0) {
+			    drawn.st != mn->state || way != way_drawn || !drawn.video || (int)(now - due) >= 0) {
 				Uint32 osd;
 				unsigned wait;
 
@@ -1756,6 +1802,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 				drawn.video = true;
 				drawn.at = (int)(mn->at + 0.5);
 				drawn.st = mn->state;
+				way_drawn = way;
 				/* A sliding title is drawn as it moves, paused too, when no
 				 * new picture would; its holds are slept through */
 				due = now + (wait < 1000 ? wait : 1000);

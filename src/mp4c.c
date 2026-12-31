@@ -85,6 +85,7 @@ static bool    g_over;              /* see mp4c_take_over */
 static bool    g_failed;            /* see mp4c_take_failed */
 static char    g_ended[LIB_PATH];   /* the last file that played out, see mp4c_take_ended */
 static bool    g_unnamed;           /* a PLAY whose file the daemon has not named yet */
+static bool    g_told;              /* a META since the file was asked for */
 /* The files of the last PLAY and of the one before it */
 static char    g_played[LIB_PATH], g_before[LIB_PATH];
 static unsigned g_play_id;         /* the PLAY whose answers still apply */
@@ -336,6 +337,7 @@ static void now_for(const char *q)
 		snprintf(g_now.album, sizeof g_now.album, "%s", g_album);
 	}
 	g_now.vw = g_now.vh = 0;            /* until META says it has a picture */
+	g_told = false;
 	g_now.at = g_start_at;
 	g_now.speed = g_speed;
 	g_now.len = 0;
@@ -361,7 +363,13 @@ static void play_current(void)
 	/* Held until the daemon has said which output it is on - its READY
 	 * announcement ends with SINK - or the route below has nothing to go by
 	 * and the first track of a fresh daemon starts on the speaker. */
-	if (!connected() || !g_sink_said[0]) { g_pending = 1; return; }
+	if (!connected() || !g_sink_said[0]) {
+		g_pending = 1;
+		/* The player's screen is up already: this file's name and place,
+		 * not the last one's */
+		now_for(q);
+		return;
+	}
 	g_pending = 0;
 	/* Routed BEFORE the PLAY goes, so the track starts where it is heard
 	 * rather than on the speaker for however long the route takes. The
@@ -670,6 +678,7 @@ static void event(const char *line)
 		field(line, "video", v, sizeof v);
 		if (sscanf(v, "%dx%d", &g_now.vw, &g_now.vh) != 2 || g_now.vw <= 0 || g_now.vh <= 0)
 			g_now.vw = g_now.vh = 0;
+		g_told = true;
 	} else if (!strncmp(line, "POS", 3)) {
 		double at;
 
@@ -1163,6 +1172,18 @@ void mp4c_names_by(void (*fn)(const char *track, char *artist, size_t an,
 
 bool mp4c_video(void) { return g_now.vw > 0 && g_now.state != MU_OFF; }
 
+bool mp4c_video_page(void)
+{
+	if (!g_videos || g_qn <= 0) return mp4c_video();
+	return g_now.vw > 0 || !g_told || g_unnamed;
+}
+
+bool mp4c_to_play(void)
+{
+	if (g_unnamed) return !g_start_held && !g_held_sent;
+	return (g_lost.live ? g_lost.state : g_now.state) == MU_PLAYING;
+}
+
 static unsigned g_shown;            /* see mp4c_video_shown */
 
 unsigned mp4c_video_shown(void) { return g_shown; }
@@ -1173,6 +1194,8 @@ void mp4c_video_show(bool on)
 	g_show_want = on;
 	show_send();
 }
+
+bool mp4c_video_asked(void) { return g_show_want; }
 
 void mp4c_bands_keep(void)
 {
@@ -1234,7 +1257,9 @@ void mp4c_snap(const char *path, int vol, bool hold, unsigned request)
 
 void mp4c_toggle(void)
 {
-	if (g_now.state == MU_PLAYING) sendf("PAUSE");
+	/* A video that is still opening reads as playing (mp4c_to_play): held
+	 * as it opens, where a second PLAY would open it from the start again */
+	if (g_now.state == MU_PLAYING || (g_videos && g_unnamed && g_asked && !g_held_sent)) sendf("PAUSE");
 	else if (g_now.state == MU_PAUSED) {
 		g_asked = true;
 		if (g_before_heard) g_before_heard();   /* see play_current */

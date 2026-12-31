@@ -711,7 +711,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live)
 		seg = unlock_pill(&l, &pill);
 		/* The volume keys get through, with their bar (mp4lock_passes) */
 		if (levels_keys(&a->in, BOOST_FILL)) vol = true;
-		video = live && mp4c_video();
+		video = live && mp4c_video_page();
 		awake = mp4lock_awake(&l);
 		/* Inside a shut lid all of it is dark, a video too, until POWER
 		 * lights the panel (src/lid.h) */

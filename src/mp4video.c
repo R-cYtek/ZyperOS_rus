@@ -39,7 +39,14 @@ static bool mapped(void)
 	if (g_head) return true;
 	if (g_tried_ms && plat_now_ms() - g_tried_ms < 500) return false;
 	g_tried_ms = plat_now_ms();
-	if ((fd = open(MPF_PATH, O_RDONLY | O_CLOEXEC)) < 0) return false;
+	const char *path = MPF_PATH;
+#ifdef ZYPEROS_DESK
+	/* A check's stand-in daemon has frames of its own, as it has a socket
+	 * (ZYPEROS_MP4_SOCKET) */
+	const char *own = SDL_getenv("ZYPEROS_MP4_FRAMES");
+	if (own && *own) path = own;
+#endif
+	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return false;
 	p = mmap(NULL, MPF_SIZE, PROT_READ, MAP_SHARED, fd, 0);
 	close(fd);
 	if (p == MAP_FAILED) return false;
@@ -142,6 +149,13 @@ static SDL_Texture *texture(SDL_Rect *src, unsigned held)
 }
 
 SDL_Texture *mp4v_texture(SDL_Rect *src) { return texture(src, 0); }
+
+SDL_Texture *mp4v_texture_of(SDL_Rect *src, unsigned play)
+{
+	SDL_Texture *t = texture(src, 0);
+
+	return t && !g_test && play && g_play && g_play != play ? NULL : t;
+}
 
 SDL_Texture *mp4v_album_texture(SDL_Renderer *r, SDL_Rect *src, bool ready, unsigned play, unsigned *shown)
 {

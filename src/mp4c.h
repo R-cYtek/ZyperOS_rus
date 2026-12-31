@@ -123,11 +123,22 @@ bool mp4c_waiting(void);
 /* Whether the file playing has a picture: MP4's video. */
 bool mp4c_video(void);
 
+/* Whether the player's screen is a video's: a queue of videos has it from the
+ * press on, before MP4 has opened the file and said its size. Only a file of
+ * it that opened with no picture, sound alone, has a song's page. */
+bool mp4c_video_page(void);
+
+/* Whether the queue plays, or will as soon as the file asked for is open:
+ * false for one that opens held (mp4c_hold_next). Until then mp4c_now has
+ * the state of the file before. */
+bool mp4c_to_play(void);
+
 /* Whether the player's video is on screen. The daemon decodes pictures only
  * while it is, so a video left playing behind another screen, or under a
  * dark lock, costs what its sound does and no more. Sent when it changes,
  * and again to a daemon that has just started. */
 void mp4c_video_show(bool on);
+bool mp4c_video_asked(void);        /* what it last said */
 /* How many times the pictures came up: another number, and they were away */
 unsigned mp4c_video_shown(void);
 

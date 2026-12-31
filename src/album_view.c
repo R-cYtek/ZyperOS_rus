@@ -15,6 +15,7 @@
 #include "ds/bottom_menu.h"
 #include "ds/focus.h"
 #include "ds/layout.h"
+#include "ds/mark.h"
 #include "hometoast.h"
 #include "home.h"
 #include "i18n.h"
@@ -599,26 +600,16 @@ static void draw_sheet(viewer *v, unsigned now)
 	ds_bottom_menu_draw(st->a->r, &m, now);
 }
 
-/* What A asked for is on its way: the play mark's disc, with a ring that turns.
- * Shown after a moment, so a server at home shows none of it. With no answer
+/* What A asked for is on its way: the play mark's disc, with a ring that turns
+ * (ds_wait_ring). Shown after a moment, so a server at home shows none of it. With no answer
  * it says whose. */
 #define WAIT_SHOW_MS 400
-#define WAIT_TURN_MS 1200
-#define WAIT_DOTS    8
 static void draw_wait(viewer *v, unsigned now)
 {
 	SDL_Renderer *r = v->st->a->r;
-	const int cx = ZYPEROS_SCREEN_W / 2, cy = ZYPEROS_SCREEN_H / 2;
-	const float a = (float)(now % WAIT_TURN_MS) / WAIT_TURN_MS * 2 * (float)M_PI;
+	const int cy = ZYPEROS_SCREEN_H / 2;
 
-	ui_round_rect(r, &(SDL_Rect){ cx - 52, cy - 52, 104, 104 }, 52, (SDL_Color){ 0, 0, 0, 150 });
-	for (int i = 0; i < WAIT_DOTS; i++) {
-		const float at = a - (float)i * 2 * (float)M_PI / WAIT_DOTS;
-		const int s = 10;
-
-		ui_round_rect(r, &(SDL_Rect){ cx + (int)lroundf(cosf(at) * 28) - s / 2, cy + (int)lroundf(sinf(at) * 28) - s / 2, s, s }, s / 2,
-		              (SDL_Color){ 255, 255, 255, (Uint8)(255 - i * 200 / WAIT_DOTS) });
-	}
+	ds_wait_ring(r, ZYPEROS_SCREEN_W / 2, cy, now);
 	if (farvid_now() == FARVID_AWAY || v->away_shot) {
 		TTF_Font *f = ui_font(UI_F_META);
 		char why[96];

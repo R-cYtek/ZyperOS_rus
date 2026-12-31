@@ -28,6 +28,12 @@ bool mp4v_update(SDL_Renderer *r);
  * and the picture is at its left. */
 SDL_Texture *mp4v_texture(SDL_Rect *src);
 
+/* ...of PLAY `play` alone, 0 for whichever: the file before stays the one in
+ * the frames until the daemon has opened the next, and its last picture is
+ * none of that one's. A daemon that does not say whose a picture is has it
+ * taken as this one's. */
+SDL_Texture *mp4v_texture_of(SDL_Rect *src, unsigned play);
+
 /* Take a new picture only from this Album PLAY. Pass the last serial
  * drawn for this item, zero on entry. Keep the returned serial only
  * when the copy succeeds. */

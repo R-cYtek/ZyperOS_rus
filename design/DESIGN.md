@@ -9788,7 +9788,7 @@ the tiles' style is read off a name.
 | The focus | `src/ds/focus.c`, `focus.h`; its pixels `src/focusgeo.c`, `focusgeo.h` | 3.5's Highlight on the home and the shelves: `ds_focus_marks_of` (what a choice draws for a cover or a still), `ds_focus_tile` (the focused item grown on whole pixels, or on its way), `ds_focus_ring`, `ds_focus_ring_in`, `ds_focus_bar`, `ds_focus_hairline`, `ds_focus_dim`, `ds_focus_sheen`, `ds_round_ring`, the glide's weights (`ds_focus_weights`); `ui_lift_focus` in `src/ui.c`. `check-focusgeo` holds the pixels to the Pixel 2's filter. |
 | The bottom menu | `src/ds/bottom_menu.c`, `bottom_menu.h` | 11.3: `ds_bottom_menu_layout`, `ds_bottom_menu_draw` (the scrim, the panel risen from the foot, the title, its lines, the rule, the rows and the fill). The cursor and what a row does are the page's. `check-bottom-menu` |
 | Panel | `src/ds/panel.c`, `panel.h` | `ds_panel_open` / `ds_panel_close` (the slab and its lift, at rest or posed through the caller's `ds_pass`), `ds_panel_slab`, `ds_panel_rule`, `ds_panel_legend`: the menus, the tiles, the list, Player 2's panel, the hotspot |
-| Marks | `src/ds/mark.c`, `mark.h` | `ds_badge`, `ds_switch` (a switch as a mark), `ds_play_disc` (a cover's video snap), `ds_more` (more rows above or below, `DS_MORE_W` by `DS_MORE_H`, 24 by 12), `ds_side_mark` (the same on its side, at each side of a value Left and Right turn), `ds_wait_dots` (the three dots of a screen that waits, and a size smaller beside a line of words), `ds_bar` and `ds_bar_in` (a bar of any size and colors; one rule for a small fill: never shorter than its own round end) |
+| Marks | `src/ds/mark.c`, `mark.h` | `ds_badge`, `ds_switch` (a switch as a mark), `ds_play_disc` (a cover's video snap), `ds_more` (more rows above or below, `DS_MORE_W` by `DS_MORE_H`, 24 by 12), `ds_side_mark` (the same on its side, at each side of a value Left and Right turn), `ds_wait_dots` (the three dots of a screen that waits, and a size smaller beside a line of words), `ds_wait_ring` (a video whose picture is on its way: Album's viewer, MP4's player), `ds_bar` and `ds_bar_in` (a bar of any size and colors; one rule for a small fill: never shorter than its own round end) |
 | Distances | `src/ds/sdf.h` | the segment, polygon and rounded-box distances the distance-field marks share: the status corner, the cover badges |
 | A card's badge and pill | `src/artbadge.c`, `artbadge.h`; on screen `src/artbadge_draw.c` | 11.1's art badge (`ab_draw`, `ab_draw_at`), and All Games' system pill (`ab_pill_draw`, `ab_pill_draw_at`: its ground by distance, `ab_render_pill`, its words in the launcher's face), 11.88; `check-artbadge` |
 | A jump's letter | `src/jumppop.c`, `jumppop.h` | A shelf's letter as a jump lands (11.39), or its system on All Games (11.88): `jumppop_show`, `jumppop_draw` |
@@ -17079,6 +17079,15 @@ that is paused, or plays its last minutes under the mark, writes none until
 somebody goes on with it. Continue Watching
 is the films that are started and the next episode of each show in progress,
 the newest first; a show leaves it with its last episode.
+
+**From the press on it is the video's page**: its title, its keys and an
+empty picture, black, before the file is open, which takes half a second and
+more on a slow CPU. No song's page comes first, and by L1 and R1, or as the
+next one starts by itself, no last picture of the video before. A video whose
+picture is not here after **hold-load** has Album's ring in the middle of its
+place (`ds_wait_ring`) until it is; one that opens sooner shows none. A holds
+it as it opens, and Up, Down and X have their panels. A file with sound alone
+has a song's page, once it is open. (`check-video-opens`)
 
 **One that does not play** stops there, on the player as in the queue: the
 player leaves with the toast (11.7) "Cannot play Harbor Watch", and nothing after it
