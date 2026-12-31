@@ -1086,6 +1086,7 @@ static int snap_volume(void)
  * only, since it marks every picture on screen as the old one's. */
 void snap_ask(const char *req, bool hold)
 {
+	static unsigned request;
 	bool fresh = strcmp(req, g_snap_asked) != 0;
 	int vol;
 
@@ -1098,10 +1099,10 @@ void snap_ask(const char *req, bool hold)
 	snprintf(g_snap_asked, sizeof g_snap_asked, "%s", req);
 	g_snap_held = hold;
 	if (fresh) {
-		if (*req) snapv_begin();
-		else snapv_release();
+		request = *req ? snapv_begin() : 0;
+		if (!*req) snapv_release();
 	}
-	mp4c_snap(*req ? req : NULL, vol, hold);
+	mp4c_snap(*req ? req : NULL, vol, hold, request);
 	/* The menu music makes way only when a snap's sound starts */
 	bgm_hold(BGM_HOLD_SNAP, *req && !hold && vol > 0);
 }

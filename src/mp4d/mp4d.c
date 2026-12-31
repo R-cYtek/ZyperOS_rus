@@ -827,7 +827,7 @@ static bool client_let_go(int *cfd, size_t *have)
 	g_client_stuck = 0;
 	if (*cfd < 0) return false;
 	say("the client does not read, or has gone: let go");
-	snap_play(NULL, 0, false);       /* nobody is looking at a snap */
+	snap_play(NULL, 0, false, 0);       /* nobody is looking at a snap */
 	g_bands_on = 0;                  /* and at no bars */
 	close(*cfd);
 	*cfd = -1;
@@ -987,14 +987,13 @@ static void command(int fd, const char *line)
 	if (!strncmp(line, "SNAP", 4)) {
 		/* A game's video snap on the shelf (snap.h): its own thread and
 		 * frames, nothing to do with what is playing. Empty path stops. */
-		char p[PATH_MAX_];
-
-		char h[8];
+		char p[PATH_MAX_], h[8], request[16];
 
 		arg(line, "path", p, sizeof p);
 		arg(line, "vol", v, sizeof v);
 		arg(line, "hold", h, sizeof h);
-		snap_play(p, atoi(v), atoi(h) != 0);
+		arg(line, "request", request, sizeof request);
+		snap_play(p, atoi(v), atoi(h) != 0, (unsigned)strtoul(request, NULL, 10));
 		return;
 	}
 	if (!strncmp(line, "BANDS", 5)) {
@@ -1327,7 +1326,7 @@ int main(void)
 
 			if (got <= 0) {
 				/* The launcher gone: nobody is looking at a snap */
-				snap_play(NULL, 0, false);
+				snap_play(NULL, 0, false, 0);
 				g_bands_on = 0;           /* and at no bars */
 				close(cfd); cfd = -1; have = 0; continue;
 			}

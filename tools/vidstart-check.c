@@ -223,7 +223,7 @@ long pcm_in_write_ms(void) { return 0; }
 
 bool snap_init(void) { return true; }
 void snap_quit(void) {}
-void snap_play(const char *path, int vol, bool hold) { (void)path; (void)vol; (void)hold; }
+void snap_play(const char *path, int vol, bool hold, unsigned request) { (void)path; (void)vol; (void)hold; (void)request; }
 void bands_feed(const int16_t *f, int n, long q) { (void)f; (void)n; (void)q; }
 void bands_drop(void) {}
 bool bands_now(uint8_t out[BANDS_N]) { (void)out; return false; }
