@@ -1643,8 +1643,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const freeShort = () => {
 		const f = d.getElementById("gt-free"); if (!f) return;
 		for (const n of f.childNodes) if (n.nodeType === 3) {
-			const m = n.textContent.match(/^\s*([\d.,]+\s*[KMGT]?B free)\s*(.+)$/);
-			if (m) { f.dataset.full = n.textContent.trim(); n.textContent = m[1]; }
+			const s = f.dataset.short, t = n.textContent.trim();
+			if (s && t === f.dataset.said && t !== s) { f.dataset.full = t; n.textContent = s; }
 		}
 		if (f.dataset.full) { const tip = f.dataset.full + " · " + tr("Space on the SD card"); if (f.dataset.tip !== tip) f.dataset.tip = tip; }
 	};
@@ -4300,8 +4300,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					}
 					const i = wrap.querySelector(".ii"), t = tip(); if (i.dataset.tip !== t) i.dataset.tip = t;
 				}
-				// (Video has its own now: Art's says only what Art's marks mean)
-				for (const l of d.querySelectorAll(".art-h .ii[data-legend]")) for (const at of ["title", "data-tip"]) { const v = l.getAttribute(at); if (v && / · — no video| to the card /.test(v)) l.setAttribute(at, v.replace(" · — no video", "").replace(" to the card ", " to the SD card ")); }
 			};
 			heads(); setInterval(heads, 400);
 		}
@@ -4376,13 +4374,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			for (const [i, sp] of [...head.querySelectorAll("span.gt-sort:not(.mk-ch)")].entries()) {
 				const b = d.createElement("button"); b.type = "button"; b.className = sp.className; if (sp.id) b.id = sp.id;
 				// (its contents moved over as they are: the Name heading holds the status mark)
-				b.dataset.avsort = KEYS[i]; b.title = tr("Sort by {x}", { x: [...sp.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim().toLowerCase() }); b.append(...sp.childNodes); sp.replaceWith(b);
+				b.dataset.avsort = KEYS[i]; b.title = tr("Sort by {x}", { x: trLow([...sp.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()) }); b.append(...sp.childNodes); sp.replaceWith(b);
 			}
 			const sortOf = () => { const st = zApp.state; return st.games.view === "card" ? st.av.sort.card : st.av.sort.comp; };
 			// (each one's "Sort by …" from what it reads now: the SD card list renames On card to Backed up)
 			const mark = () => {
 				zApp.sortHeads(head.querySelectorAll("[data-avsort]"), "avsort", sortOf());
-				for (const b of head.querySelectorAll("[data-avsort]")) { const t = tr("Sort by {x}", { x: [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim().toLowerCase() }); if (b.dataset.tip !== t) { b.dataset.tip = t; b.removeAttribute("title"); } }
+				for (const b of head.querySelectorAll("[data-avsort]")) { const t = tr("Sort by {x}", { x: trLow([...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()) }); if (b.dataset.tip !== t) { b.dataset.tip = t; b.removeAttribute("title"); } }
 			};
 			head.addEventListener("click", (e) => {
 				const b = e.target.closest("[data-avsort]"); if (!b) return;
@@ -4725,7 +4723,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			}
 		}
 		if (mp) for (const e of mp.querySelectorAll("[data-mkcz][data-say]")) { const t = plainSave(e.dataset.say); if (e.dataset.tip !== t) e.dataset.tip = t; }
-		if (mp) for (const o of mp.querySelectorAll(".media-row select option")) { const t = o.textContent.replace(/^Smaller · /, ""); if (o.textContent !== t) o.textContent = t; }
+		if (mp) for (const o of mp.querySelectorAll(".media-row select option")) { const t = o.value ? o.textContent.replace(/^[^·]* · /, "") : o.textContent; if (o.textContent !== t) o.textContent = t; }
 		// one row per kind: Media · On your computer · Missing · Download (its box) · Copy to SD card (its switch)
 		if (mp && mp.querySelector(".mk-artrow") && !mp.dataset.rd) {
 			mp.dataset.rd = "1";
@@ -5164,7 +5162,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	};
 	const ckOf = (x) => x.k + "\n" + x.name + (x.type === "cfile" ? "\n" + x.file : "");
 	const cmpOn = (ck) => { const p = ck.split("\n"); return !!(cmpCard[ck] || (p.length === 3 && cmpCard[p[0] + "\n" + p[1]])); };
-	const onlyCopy = (k, name) => onComputer(k, name) !== "Yes";
+	const onlyCopy = (k, name) => onComputer(k, name) !== tr("Yes");
 	const cardCells = (row, k, bytes, name, ck) => {
 		for (const c of row.querySelectorAll(".mk-cc")) c.remove();
 		const add = (cls, col, text) => { const c = d.createElement("span"); c.className = "mk-cc " + cls; c.style.gridColumn = col; c.textContent = text; row.append(c); };

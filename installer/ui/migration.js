@@ -375,10 +375,10 @@
 	const settling = () => !M.install && !!M.plan && (M.adv && slBusy() || asking());
 	const ADDS = { library: tr("Merged with this card's"), wifi: tr("Added to this card's"), coll: tr("Added to this card's") };
 	// a row by its columns: what goes, what is there, its size, and whether nothing of it is new
-	function columns([k, , what, total]) {
+	function columns([k, , what, total, left]) {
 		const [n, size] = total.split(" · "), has = HAS[k] ? hasN(k) : 0, none = n === tr("None||on the card"), off = M.on[k] === false;
 		const go = ["library", "settings", "accounts"].includes(k) ? what : none ? off ? tr("Not selected") : has ? tr("Nothing new") : has == null ? "…" : tr("None||on the card") : has == null ? "…" : n;
-		return { go, left: / left out$|^Left out/.test(what) && !none ? what : "", size: none || !size || has == null ? "" : size, nothing: none && !off && !!has && !/left out/.test(what),
+		return { go, left: left && !none ? what : "", size: none || !size || has == null ? "" : size, nothing: none && !off && !!has && !left,
 			there: has == null ? "…" : ADDS[k] || (["saves", "states"].includes(k) && !none ? tr("The newer one is kept") : has ? many(has, HAS[k]) : HAS[k] ? tr("None||on the card") : "") };
 	}
 	function kinds() {
@@ -391,7 +391,7 @@
 		// box art and its videos as they're copied: those sent with their games, and the rest
 		const artNow = () => artSent() + artOwn(est);
 		// (counted as Add Files lists them, a disc's files one game; one already on the card isn't left out)
-		if (M.adv && state.games.scan) { const all = addable().filter((x) => x.card === "new").length, on = picked().filter((x) => x.game.card === "new").length; out.push(["games", tr("Games"), on >= all ? tr("All of them") : trn((all - on), "{all} left out", "{all} left out", { all: (all - on).toLocaleString() }), picked().length ? many(picked().length, "game") + " · " + about + gb(picked().reduce((t, x) => t + x.bytes, 0)) : tr("None||on the card")]); }
+		if (M.adv && state.games.scan) { const all = addable().filter((x) => x.card === "new").length, on = picked().filter((x) => x.game.card === "new").length; out.push(["games", tr("Games"), on >= all ? tr("All of them") : trn((all - on), "{all} left out", "{all} left out", { all: (all - on).toLocaleString() }), picked().length ? many(picked().length, "game") + " · " + about + gb(picked().reduce((t, x) => t + x.bytes, 0)) : tr("None||on the card"), Math.max(0, all - on)]); }
 		else if (games.length) out.push(["games", tr("Games"), tr("All of them, {many}", { many: many(games.length, "system") }), many(files, "game") + " · " + gb(b("games"))]);
 		if (n("saves") + had("saves")) out.push(["saves", tr("Saves"), M.install ? tr("All of them") : tr("The newer save is kept"), n("saves") ? many(n("saves"), "save") + " · " + gb(b("saves")) : tr("None||on the card")]);
 		if (n("states") + had("states")) out.push(["states", tr("Save states"), tr("The newer state is kept"), n("states") ? many(n("states"), "state") + " · " + gb(b("states")) : tr("None||on the card")]);
@@ -399,15 +399,15 @@
 		if (hands("settings")) out.push(["settings", tr("Settings"), tr("For the same handheld"), many(hands("settings"), "handheld")]);
 		if (n("wifi")) out.push(["wifi", tr("Wi-Fi networks"), M.install ? tr("All of them") : tr("Added to this card's"), many(hands("wifi"), "handheld")]);
 		if (n("accounts")) out.push(["accounts", tr("Accounts"), tr("RetroAchievements, ScreenScraper"), many(n("accounts"), "handheld")]);
-		if (n("bios") + had("bios") || M.biosOff.size || M.adv && basicBiosMissing().length) out.push(["bios", "BIOS", M.biosOff.size ? trn(M.biosOff.size, "{biosOff} left out", "{biosOff} left out", { biosOff: M.biosOff.size.toLocaleString() }) : n("bios") ? where("bios") : "", n("bios") ? many(n("bios"), "file") + " · " + gb(b("bios")) : tr("None||on the card")]);
+		if (n("bios") + had("bios") || M.biosOff.size || M.adv && basicBiosMissing().length) out.push(["bios", "BIOS", M.biosOff.size ? trn(M.biosOff.size, "{biosOff} left out", "{biosOff} left out", { biosOff: M.biosOff.size.toLocaleString() }) : n("bios") ? where("bios") : "", n("bios") ? many(n("bios"), "file") + " · " + gb(b("bios")) : tr("None||on the card"), M.biosOff.size]);
 		for (const [k, name, one] of [["music", tr("Music"), "song"], ["menu", tr("Menu Music"), "song"], ["books", tr("Audiobooks"), "file"], ["videos", tr("Videos"), "video"]]) {
 			if (!n(k) && !had(k)) continue;
 			const left = M.adv ? avPicks().filter((x) => (x.kind || (x.item && x.item.kind)) === k) : null, got = left ? left.length : n(k);
 			// (of all Add Files lists, which can be more than the source's own folders gave)
 			const all = left ? Math.max(n(k), avItems(k).reduce((t, it) => t + it.tracks.length, 0)) - avThere(k) : n(k);
-			out.push([k, name, got >= all ? tr("All of them") : trn((all - got), "{all} left out", "{all} left out", { all: (all - got).toLocaleString() }), !got ? tr("None||on the card") : many(got, one) + " · " + (left ? about : "") + gb(left ? left.reduce((t, x) => t + (x.after != null ? x.after : x.bytes || (x.track && x.track.bytes) || 0), 0) : b(k))]);
+			out.push([k, name, got >= all ? tr("All of them") : trn((all - got), "{all} left out", "{all} left out", { all: (all - got).toLocaleString() }), !got ? tr("None||on the card") : many(got, one) + " · " + (left ? about : "") + gb(left ? left.reduce((t, x) => t + (x.after != null ? x.after : x.bytes || (x.track && x.track.bytes) || 0), 0) : b(k)), Math.max(0, all - got)]);
 		}
-		if (n("art") + had("art")) out.push(["art", tr("Box art"), artLeft() ? tr("Left out for {many}", { many: many(artLeft(), "system") }) : tr("All of them"), !artOn ? artSaid(artAll()) + " · " + gb(b("art")) : artSaid(artKinds()) ? artSaid(artKinds()) + " · " + about + gb(artNow()) : tr("None||on the card")]);
+		if (n("art") + had("art")) out.push(["art", tr("Box art"), artLeft() ? tr("Left out for {many}", { many: many(artLeft(), "system") }) : tr("All of them"), !artOn ? artSaid(artAll()) + " · " + gb(b("art")) : artSaid(artKinds()) ? artSaid(artKinds()) + " · " + about + gb(artNow()) : tr("None||on the card"), artLeft() ? "some" : 0]);
 		const favs = M.plan.items.filter((it) => it.kind === "gamelist" && sysOn(it)).reduce((t, it) => t + (it.favs || []).length, 0);
 		if (favs) out.push(["fav", tr("Favorites"), tr("From gamelist.xml"), many(favs, "game")]);
 		if (n("coll")) out.push(["coll", tr("Collections"), tr("Games you grouped yourself, such as RPGs.") + (M.install ? "" : " " + tr("Added to the collections on this card.")), many(n("coll"), "collection")]);
@@ -1975,8 +1975,8 @@
 		spot.say("ok", tr("Everything fits"), (f == null ? tr("{gb} selected", { gb: gb(need()) }) : tr("{gb} selected, {gb2} free", { gb: gb(need()), gb2: gb(f) })), 0);
 	}
 
-	const compWhat = () => { const m = state.games.media;
-		return [state.games.compress && tr("Games"), !state.av.cz.copy && tr("Audio"), !state.av.cz.copy && tr("Video"), (m.coverShrink || m.videoShrink) && tr("Artwork")].filter(Boolean).map((w, i) => i ? trLow(w) : w).join(", "); };
+	const compWhat = (video = !state.av.cz.copy) => { const m = state.games.media;
+		return [state.games.compress && tr("Games"), !state.av.cz.copy && tr("Audio"), video && tr("Video"), (m.coverShrink || m.videoShrink) && tr("Artwork")].filter(Boolean).map((w, i) => i ? trLow(w) : w).join(", "); };
 	// (the art and videos sent with their games counted with them, never twice)
 	const compSaved = () => picked().reduce((t, x) => t + x.game.bytes - x.bytes, 0) + avPicks().reduce((t, x) => t + x.bytes - x.after, 0)
 			+ (M.adv ? mediaBytesFull() - mediaBytes() : 0) + artOwn((b) => whole(b) - est(b));
@@ -2096,8 +2096,8 @@
 	function revShut() { sfx("back"); go(revBack()); $("next").focus({ preventScroll: true }); }
 	function revBody() {
 		const card = selected(), nx = $("next"), note = $("note").textContent, lbl = nx.firstChild ? nx.firstChild.textContent : "";
-		const on = kinds().filter(([k, , , n]) => M.on[k] !== false && n !== tr("None||on the card")), off = kinds().filter(([k]) => M.on[k] === false), low = (l) => l.map((w, i) => i && w !== "BIOS" && w !== "Wi-Fi networks" ? w.toLowerCase() : w).join(", ");
-		const some = on.filter((x) => / left out$/.test(x[2])).map((x) => tr("{x} of the {x2}", { x: x[2].replace(/ left out$/, ""), x2: x[1].toLowerCase() }));
+		const on = kinds().filter(([k, , , n]) => M.on[k] !== false && n !== tr("None||on the card")), off = kinds().filter(([k]) => M.on[k] === false), low = (l) => l.map((w, i) => i && w !== tr("BIOS") && w !== tr("Wi-Fi networks") ? trLow(w) : w).join(", ");
+		const some = on.filter((x) => x[4] > 0).map((x) => tr("{x} of the {x2}", { x: x[4].toLocaleString(), x2: trLow(x[1]) }));
 		const line = (k, v, cls) => v ? h("tr", cls ? { class: cls } : {}, h("th", { text: k }), h("td", { text: v })) : null;
 		const box = (to, label, name, what) => h("div", { class: "imp-ft-card imp-end" + (to ? " to" : "") }, !to ? fromPic() : sdPic("ZyperOS"), h("span", { class: "imp-end-t" }, h("small", { text: label }), h("b", { text: name }), h("span", { text: what, title: what })));
 		const from = M.from && M.from.card, old = card && [...seen.values()].find((s) => s.card.id === card.id && s.os && s.os !== "ZyperOS");
@@ -2121,7 +2121,7 @@
 				holds.length ? line(M.install ? tr("Erases") : tr("Keeps"), (M.dest && M.dest.os ? tr("Everything on the ZyperOS card: {holds}", { holds: holds.join(", ") }) : tr("Everything on the card: {holds}", { holds: holds.join(", ") })), M.install ? "imp-erases" : "") : null,
 				line(tr("Copies"), low(on.map((x) => x[1]))), line(tr("Leaves out"), low([...off.map((x) => x[1]), ...some])),
 				line(tr("Replaces"), M.adv ? biosFiles().filter((r) => r.on && trHas(r.note, "Replaces the card's copy, which is the wrong size")).map((r) => tr("{name}, {split} BIOS. The card's copy is the wrong size.", { name: r.name, split: r.say.split(" · ")[0] })).join(" ") : ""),
-				saved > 5e5 ? line(tr("Compresses"), (state.av.cz.video === "keep" ? compWhat().replace(/, video/, "") : compWhat()) + " · ↓ " + gb(saved)) : null].filter(Boolean))),
+				saved > 5e5 ? line(tr("Compresses"), compWhat(!state.av.cz.copy && state.av.cz.video !== "keep") + " · ↓ " + gb(saved)) : null].filter(Boolean))),
 			thereBox(),
 			hive && !window.zHiveBad() ? h("p", { class: "sa-note", text: window.zHiveLine() }) : null,
 			rm, note ? h("p", { class: "imp-rev-note", text: note }) : null,
@@ -2586,7 +2586,7 @@
 		const [head, body] = duo.list.children, cols = !M.install ? [["name", tr("Name")], ["there", tr("On the ZyperOS card")], ["total", tr("Size")]] : art ? [["name", tr("Name")], ["a", tr("Pictures")], ["b", tr("Videos")], ["total", tr("Total")]] : [["name", tr("Name")], ["total", tr("Size")]];
 		if (head.dataset.of !== duo.tab + M.install) {
 			head.dataset.of = duo.tab + M.install;
-			head.replaceChildren(h("label", { class: "gt-tick" }, h("input", { type: "checkbox", "aria-label": tr("Select everything shown") })), ...cols.map(([k, n], i) => h("button", { type: "button", class: "gt-sort" + (i && k !== "there" ? " gt-num" : ""), "data-duo-sort": k, title: tr("Sort by {n}", { n: n.toLowerCase() }), text: n })));
+			head.replaceChildren(h("label", { class: "gt-tick" }, h("input", { type: "checkbox", "aria-label": tr("Select everything shown") })), ...cols.map(([k, n], i) => h("button", { type: "button", class: "gt-sort" + (i && k !== "there" ? " gt-num" : ""), "data-duo-sort": k, title: tr("Sort by {n}", { n: trLow(n) }), text: n })));
 			duo.list.classList.toggle("two", !art && M.install); duo.list.classList.toggle("to", !M.install);
 			if (!cols.some(([k]) => k === duo.sort.key)) duo.sort = { key: "total", dir: -1 };
 		}

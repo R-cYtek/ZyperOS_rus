@@ -3283,7 +3283,7 @@ function renderReview(card) {
 		change.type = "button";
 		change.dataset.goto = step;
 		change.textContent = tr("Change");
-		change.setAttribute("aria-label", tr("Change {key}", { key: key.toLowerCase() }));
+		change.setAttribute("aria-label", tr("Change {key}", { key: trLow(key) }));
 		change.hidden = !step;
 		r.append(k, v, change);
 		return r;
@@ -5864,7 +5864,7 @@ function sortHeads(heads, attr, sort) {
 	for (const b of heads) {
 		const k = b.dataset[attr], on = k === key;
 		if (!b.dataset.tip && !b.title) b.title = k === "system" ? tr("Sort by system")
-			: tr("Sort by {textContent}", { textContent: b.textContent.toLowerCase() });
+			: tr("Sort by {textContent}", { textContent: trLow(b.textContent) });
 		b.setAttribute("aria-sort", on ? (sort.dir > 0 ? "ascending" : "descending") : "none");
 		b.classList.toggle("on", on);
 	}
@@ -7193,7 +7193,7 @@ async function bytesUrl(cmd, args, type) {
 // the video a still of its start, played in the close-up. None: `links`,
 // what puts one there, in its empty box
 function picBox(name, has, video, load, open, links) {
-	const box = h("div", { class: "s-pic-box" + (has ? "" : " empty") }, h("span", { class: "s-none", text: has ? tr("Loading…") : tr("No {name}", { name: name.toLowerCase() }) }));
+	const box = h("div", { class: "s-pic-box" + (has ? "" : " empty") }, h("span", { class: "s-none", text: has ? tr("Loading…") : tr("No {name}", { name: trLow(name) }) }));
 	// a video this computer can't play: said in its box, which is no longer a ▶ with a close-up to open (the ▶ sat on
 	// the words, and the close-up showed nothing)
 	let dead = false;
@@ -8803,6 +8803,8 @@ function renderSpace() {
 	if (bar.parentNode !== box || box.lastChild === bar) box.replaceChildren(bar, text);
 	else if (box.dataset.said !== text) box.lastChild.textContent = text;
 	box.dataset.said = text;
+	// (what of it is the free space alone: all the Games list shows, addfiles.js freeShort)
+	box.dataset.short = !onCard && (renderSpace.over || room && !room.exact) ? "" : tr("{size} free", { size: size(free) });
 	box.title = tip;
 }
 

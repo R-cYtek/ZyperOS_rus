@@ -94,7 +94,7 @@ function savesDraw() {
 		if (add) acts.append(btn(tr("Revert"), () => { unstage(tr("Revert {savesLc}", { savesLc: savesLc(add.line) }), add.key); savesDraw(); }, have ? tr("Keeps the state that's there.") : tr("Leaves the slot empty.")));
 		const capBaks = [];
 		baks.forEach((bk, i) => {
-			const k = savesKey(x, "restore", bk.path), line = tr("Restore “{name}” {title} from its backup", { name: x.name, title: title.toLowerCase() }), r = on(k);
+			const k = savesKey(x, "restore", bk.path), line = tr("Restore “{name}” {title} from its backup", { name: x.name, title: trLow(title) }), r = on(k);
 			const one = baks.length > 1 ? " " + (i + 1) : "";
 			acts.append(btn(r ? tr("Revert") : tr("Restore Backup{one}", { one }), () => toggle(k, line, restoreCall(have.path, bk.path)),
 				r ? tr("Keeps the one on the card.") : tr("Swaps it with the state in this slot {savesAt}.", { savesAt: savesAt() })));
@@ -109,7 +109,7 @@ function savesDraw() {
 			picBox.classList.add("imp-st-open");
 			picBox.tabIndex = 0;
 			picBox.setAttribute("role", "button");
-			picBox.setAttribute("aria-label", tr("View {title}", { title: title.toLowerCase() }));
+			picBox.setAttribute("aria-label", tr("View {title}", { title: trLow(title) }));
 			picBox.dataset.tip = tr("View larger");
 			picBox.addEventListener("click", (e) => { if (!e.target.closest(".link")) savesView(slot); });
 			picBox.addEventListener("keydown", (e) => { if (e.target === picBox && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); savesView(slot); } });
@@ -180,7 +180,7 @@ function savesView(slot) {
 	if (add) acts.push([tr("Revert"), () => { const c = live(add.key); if (c) unstage(tr("Revert {savesLc}", { savesLc: savesLc(c.line) }), c.key); closeUpShut(); savesDraw(); }]);
 	const baks = have ? have.backups : [];
 	baks.forEach((bk, i) => {
-		const k = savesKey(x, "restore", bk.path), line = tr("Restore “{name}” {title} from its backup", { name: x.name, title: title.toLowerCase() }), r = live(k);
+		const k = savesKey(x, "restore", bk.path), line = tr("Restore “{name}” {title} from its backup", { name: x.name, title: trLow(title) }), r = live(k);
 		const one = baks.length > 1 ? " " + (i + 1) : "";
 		acts.push([r ? tr("Revert Backup{one}", { one }) : tr("Restore Backup{one}", { one }), () => {
 			if (live(k)) unstage(tr("Revert {savesLc}", { savesLc: savesLc(line) }), k);
