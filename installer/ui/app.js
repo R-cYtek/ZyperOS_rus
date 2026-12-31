@@ -2297,7 +2297,7 @@ function statusJobs() {
 		const at = g.scanning || g.mediaLooking ? indexAt() : null, title = tr("Indexing {paths} for games, BIOS files and media.", { paths: g.paths.join(", ") });
 		jobs.push({ key: "index", ...(at && !at.known
 			? { state: "down is-turn", label: tr("Finding files in {name}", { name }) + " · " + (g.indexFiles || 0).toLocaleString(), pct: "", frac: 0.25, title }
-			: at ? { state: "down", label: tr("Indexing {name} ·", { name }), /* (a part of the whole look, never back: each of its stages counts other things) */ pct: Math.floor(100 * at.frac) + "%" + eta(at.left), frac: at.frac, title: title + (at.long ? " " + INDEX_LONG : "") }
+			: at ? { state: "down", label: tr("Indexing {name} ·", { name }), /* (a part of the whole look, never back: each of its stages counts other things) */ pct: Math.floor(100 * at.frac) + "%" + eta(at.left), most: eta(at.left) && "100%" + eta(55 * 60), frac: at.frac, title: title + (at.long ? " " + INDEX_LONG : "") }
 			: { state: "done", short: g.paths.length > 1 ? tr("Files indexed") : "", label: tr("Indexed {name}", { name }) + " · " + trn(g.scan.games.length, "{games} game", "{games} games", { games: g.scan.games.length.toLocaleString() }), pct: "", frac: 1, title: tr("Indexed: {paths}", { paths: g.paths.join(", ") }) }) });
 	}
 	// The card's videos' sound fixed (soundfix.rs): MP3 sound labeled as MP4 audio, which the handheld plays silent
@@ -2305,7 +2305,7 @@ function statusJobs() {
 	if (!page && sf && sf.show) jobs.push({ key: "sound", ...(sf.error ? { state: "failed", label: tr("Checking video and sound stopped"), pct: "", frac: 0, title: sentence(sf.error) }
 		: sf.over ? { state: "done", label: sf.needs.length ? (sf.needs.length === 1 ? (sf.no ? tr("Sound fix for {needs} video reverted", { needs: sf.needs.length.toLocaleString() }) : tr("Sound fix for {needs} video at {SAVE}", { needs: sf.needs.length.toLocaleString(), SAVE })) : (sf.no ? tr("Sound fix for {needs} videos reverted", { needs: sf.needs.length.toLocaleString() }) : tr("Sound fix for {needs} videos at {SAVE}", { needs: sf.needs.length.toLocaleString(), SAVE }))) : tr("Video and sound checked"), pct: "", frac: 1,
 			title: sf.needs.length ? (sf.needs.length === 1 ? (sf.no ? tr("{needs} video on the card have MP3 sound labeled so the handheld plays them silent: left as they are (reverted).", { needs: sf.needs.length.toLocaleString() }) : tr("{needs} video on the card have MP3 sound labeled so the handheld plays them silent: relabeled at {SAVE}.", { needs: sf.needs.length.toLocaleString(), SAVE })) : (sf.no ? tr("{needs} videos on the card have MP3 sound labeled so the handheld plays them silent: left as they are (reverted).", { needs: sf.needs.length.toLocaleString() }) : tr("{needs} videos on the card have MP3 sound labeled so the handheld plays them silent: relabeled at {SAVE}.", { needs: sf.needs.length.toLocaleString(), SAVE }))) : tr("Every video on the card plays with sound.") }
-		: { state: "down", label: tr("Checking video and sound ·"), pct: tr("{min} of {all}", { min: Math.min(sf.done + 1, sf.all || 1), all: sf.all || "…" }), frac: sf.all ? sf.done / sf.all : 0, title: tr("Checking each video on the card for sound the handheld cannot play.") }) });
+		: { state: "down", label: tr("Checking video and sound ·"), pct: tr("{min} of {all}", { min: Math.min(sf.done + 1, sf.all || 1), all: sf.all || "…" }), most: tr("{min} of {all}", { min: sf.all || "…", all: sf.all || "…" }), frac: sf.all ? sf.done / sf.all : 0, title: tr("Checking each video on the card for sound the handheld cannot play.") }) });
 	// Compress now: games and audio on one ring, counted together
 	const a = state.ahead, v = state.aheadAv;
 	const err = (a && a.error) || (v && v.error);
@@ -2314,7 +2314,7 @@ function statusJobs() {
 		const total = ga.total + va.total, done = ga.done + va.done, name = ga.name || va.name;
 		const made = trList([ga.total && (trn(ga.done, "{done} game", "{done} games", { done: ga.done.toLocaleString() })), va.total && (trn(va.done, "{done} audio or video file", "{done} audio and video files", { done: va.done.toLocaleString() }))].filter(Boolean));
 		jobs.push({ key: "compress", ...(err ? { state: "failed", label: tr("Compressing stopped"), pct: "", frac: 0, title: sentence(err) }
-			: name ? { state: "down", label: tr("Compressing ·"), pct: tr("{min} of {total}", { min: Math.min(done + 1, total), total }), frac: ga.name ? ga.part : done / total,
+			: name ? { state: "down", label: tr("Compressing ·"), pct: tr("{min} of {total}", { min: Math.min(done + 1, total), total }), most: tr("{min} of {total}", { min: total, total }), frac: ga.name ? ga.part : done / total,
 				title: tr("Compressing {name}. Kept for the copy.", { name: name + (ga.name ? " · " + Math.round(ga.part * 100) + "%" : "") }) }
 			: { state: "done", label: tr("Compressed") + " · " + made, pct: "", frac: 1, title: tr("{made} compressed, kept for the copy.", { made }) }) });
 	}
@@ -2359,10 +2359,9 @@ function renderStatus() {
 		set(".st-label", j.label);
 		e.dataset.short = j.short || "";
 		set(".pct", j.pct);
-		// ("9 of 276" in a slot as wide as "276 of 276": the count moves nothing after it, and never runs into the next ring)
-		// (and so for one that says how long is left)
-		const of = /^\S+ of (\S+)( · .*)?$/.exec(j.pct), slot = of ? 2 * of[1].length + 3 + (j.key === "index" && jobs.length < 3 ? 21 : 0) + "ch" : "", pe = e.querySelector(".pct");
-		pe.classList.toggle("of", !!of); if (pe.style.width !== slot) pe.style.width = slot;
+		// ("9 of 276" in a slot as wide as "276 of 276", the longest it gets (the job's `most`): the count moves nothing after
+		// it, and never runs into the next ring. And so for one that says how long is left)
+		const pe = e.querySelector(".pct"); pe.classList.toggle("of", !!(j.most && j.pct)); if (pe.dataset.most !== (j.most || "")) pe.dataset.most = j.most || "";
 		const off = (50.27 * (1 - j.frac)).toFixed(2), fill = e.querySelector(".f");
 		if (fill.style.strokeDashoffset !== off) fill.style.strokeDashoffset = off;
 		// (a title is made the tooltip's words and taken off: set again only when it, or the name said with it, is new)
@@ -2861,7 +2860,7 @@ function renderBoards() {
 			o.dataset.value = b.id;
 			o.setAttribute("role", "radio");
 			const text = mk("span", "text");
-			text.append(mk("b", "", b.name));
+			text.append(mk("b", "", trSaid(b.name)));
 			if (b.what) text.append(mk("span", "", trSaid(b.what)));
 			o.append(text, mk("span", "value"));
 			list.append(o);
@@ -2877,7 +2876,7 @@ function renderBoards() {
 			o.dataset.value = ns.id;
 			o.setAttribute("role", "radio");
 			const text = mk("span", "text");
-			text.append(mk("b", "", ns.name), mk("span", "", tr("Installs with {panelName}. If the screen stays black, choose another board and install again.", { panelName: panelName(DEFAULT_PANEL) })));
+			text.append(mk("b", "", trSaid(ns.name)), mk("span", "", tr("Installs with {panelName}. If the screen stays black, choose another board and install again.", { panelName: panelName(DEFAULT_PANEL) })));
 			o.append(text, mk("span", "value"));
 			sure.append(o);
 		}
@@ -2917,7 +2916,7 @@ function renderBoards() {
 				let pre = names.reduce((a, n) => { let i = 0; while (i < a.length && a[i] === n[i]) i++; return a.slice(0, i); });
 				if (names.some((n) => n.length > pre.length && !/[\s-]/.test(n[pre.length]))) pre = pre.slice(0, Math.max(pre.lastIndexOf(" "), pre.lastIndexOf("-")) + 1);
 				for (const { b, part } of l.boards) {
-					const rest = title === tr("By panel") ? part.name.replace(/^Panel /, "") : part.name.slice(pre.length).trim();
+					const rest = title === tr("By panel") ? part.name.replace(panelName(""), "") : part.name.slice(pre.length).trim();
 					const c = mk("button", "board-chip", [rest, part.panel].filter(Boolean).join(" · "));
 					c.type = "button";
 					c.dataset.value = b.id;
@@ -2925,7 +2924,7 @@ function renderBoards() {
 					c.title = [part.name, part.panel].filter(Boolean).join(" · ");
 					if (b.clone) {
 						c.classList.add(b.tested ? "runs" : "untested");
-						c.title += b.tested ? " · " + tr("Tested with dArkOS, another system") : " · Untested";
+						c.title += b.tested ? " · " + tr("Tested with dArkOS, another system") : " · " + tr("Untested");
 					}
 					chips.append(c);
 				}
@@ -4328,7 +4327,7 @@ function renderCompress() {
 	const i = Math.max(0, QUALITY.findIndex((q) => q.id === g.preset));
 	window.zRange($("quality"), g.compress ? i : QUALITY.length - 1);
 	// (games with another quality than the slider's: said beside it)
-	$("quality-name").textContent = !g.compress ? tr("Original") : QUALITY[i].name + (hives.some((x) => x.preset !== g.preset && !(g.preset === "archival" && x.game.info && x.game.info.noFlac)) ? " · Mixed" : "");
+	$("quality-name").textContent = !g.compress ? tr("Original") : QUALITY[i].name + (hives.some((x) => x.preset !== g.preset && !(g.preset === "archival" && x.game.info && x.game.info.noFlac)) ? " · " + tr("Mixed") : "");
 	// The codec and bitrate on hover: the slider and its line
 	$("quality-head").dataset.tip = CODEC[QUALITY[i].id];
 	$("quality").dataset.tip = CODEC[QUALITY[i].id];
@@ -5692,7 +5691,7 @@ function renderAvDelete() {
 	const a = state.av, b = $("ct-del"), card = gamesCard();
 	const n = a.cdel.size;
 	b.disabled = !n || !card || card.locked;
-	b.textContent = n ? tr("Delete") + " · " + n.toLocaleString() : "Delete";
+	b.textContent = tr("Delete") + (n ? " · " + n.toLocaleString() : "");
 	b.title = card && card.locked ? tr("The card is locked.") : n ? tr("Delete the selected folders from the card.") : tr("Select the folders to delete.");
 }
 // The card's audio and video folders, those waiting to be deleted (avDelAsk) left out
@@ -6857,7 +6856,7 @@ function renderDelete() {
 	if (state.av.kind === "audio") return renderAvDelete();
 	const n = cardPicked().length;
 	b.disabled = !n || card.locked;
-	b.textContent = n ? tr("Delete") + " · " + n.toLocaleString() : "Delete";
+	b.textContent = tr("Delete") + (n ? " · " + n.toLocaleString() : "");
 	b.title = card.locked ? tr("The card is locked.") : n ? tr("Delete the selected games from the card, with their box art, videos and saves.") : tr("Select the games to delete.");
 }
 $("ct-del").addEventListener("click", () => state.av.kind === "audio" ? avDelAsk() : delAsk(cardPicked()));
@@ -7143,7 +7142,7 @@ function h(tag, attrs, ...kids) {
 const sheet = { list: [], at: 0, card: false, info: null, ask: 0, urls: [] };
 const dateText = (secs, year) => secs == null ? "—" : new Date(secs * 1000).toLocaleDateString("en-US", year === false
 	? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
-const minutes = (s) => s < 60 ? tr("under a minute") : s < 3600 ? tr("{round} min", { round: Math.round(s / 60) }) : (s / 3600).toFixed(1).replace(/\.0$/, "") + " h";
+const minutes = (s) => s < 60 ? tr("under a minute") : s < 3600 ? tr("{round} min", { round: Math.round(s / 60) }) : tr("{hours} h", { hours: (s / 3600).toFixed(1).replace(/\.0$/, "") });
 
 // The info sheet of the game `at` of `list` (the rows shown): the card's
 // games or the computer's
@@ -8433,7 +8432,7 @@ function sheetHand(x, info) {
 		b.title = tr("Type the name the shelf shows. The file keeps its name.");
 		return b;
 	};
-	const cores = hd.cores.length > 1 ? select("Core", hd.core_differs ? "differs" : hd.core || "",
+	const cores = hd.cores.length > 1 ? select(tr("Core"), hd.core_differs ? "differs" : hd.core || "",
 		[...(hd.core_differs ? [["differs", tr("Differs by handheld")]] : []), ...hd.cores.map((c) => [c, c ? c : tr("Shelf's choice ({shelf_core})", { shelf_core: hd.shelf_core })])], "core") : null;
 	const rows = h("table", { class: "s-facts s-hand" },
 		fact(tr("Favorite"), h("label", null, h("input", { type: "checkbox", checked: r.favorite, onchange: (e) => set("favorite", e.target.checked) }), " " + tr("Show on Favorites"))),
@@ -8441,8 +8440,8 @@ function sheetHand(x, info) {
 		fact(tr("Name"), r.user_title ? h("span", null, r.user_title + " ", nameLink(tr("Edit")), " ", link(tr("Use the file's"), () => title("", tr("The shelf shows the file's name again."))))
 			: h("span", null, tr("The file's") + " ", nameLink(tr("Give it a name")))),
 		fact(tr("Buttons"), r.own_buttons ? h("span", null, tr("Its own") + " ", link(tr("Use {shelf}'s", { shelf }), () => set("reset_buttons", undefined, tr("Its buttons are {shelf}'s again.", { shelf })))) : tr("Same as {shelf}", { shelf })),
-		fact(tr("Rumble"), select("Rumble", r.rumble || "", [["", tr("Same as {shelf}", { shelf })], ...Object.entries(RUMBLE)], "rumble")),
-		x.tag === "N64" ? fact(tr("Pak"), select("Pak", r.pak || "", [["", tr("Same as {shelf}", { shelf })], ...Object.entries(PAK)], "pak")) : null);
+		fact(tr("Rumble"), select(tr("Rumble"), r.rumble || "", [["", tr("Same as {shelf}", { shelf })], ...Object.entries(RUMBLE)], "rumble")),
+		x.tag === "N64" ? fact(tr("Pak"), select(tr("Pak"), r.pak || "", [["", tr("Same as {shelf}", { shelf })], ...Object.entries(PAK)], "pak")) : null);
 	const note = hd.no_handheld ? h("p", { class: "s-note", text: tr("No handheld has started from this card yet: Core cannot be saved.") }) : null;
 	// Play history, then Achievements: what the handheld keeps of its play
 	const hist = h("div", { class: "s-hist" });
@@ -11102,7 +11101,7 @@ function copyLeft(lane, bytes, files) {
 function shortTime(seconds) {
 	if (seconds === 0) return "";
 	if (!isFinite(seconds) || seconds < 0) return "…";
-	if (seconds < 60) return "~" + Math.max(5, Math.round(seconds / 5) * 5) + " s";
+	if (seconds < 60) return tr("~{s} s", { s: Math.max(5, Math.round(seconds / 5) * 5) });
 	const m = Math.round(seconds / 60);
 	return m < 60 ? tr("~{m} min", { m }) : tr("~{floor} h {m} min", { floor: Math.floor(m / 60), m: m % 60 });
 }
@@ -11395,7 +11394,7 @@ function copyWords(phase) {
 
 function took(ms) {
 	const s = Math.max(1, Math.round(ms / 1000));
-	return s < 60 ? s + " s" : s < 3600 ? tr("{round} min", { round: Math.round(s / 60) }) : tr("{floor} h {round} min", { floor: Math.floor(s / 3600), round: Math.round(s % 3600 / 60) });
+	return s < 60 ? tr("{s} s", { s }) : s < 3600 ? tr("{round} min", { round: Math.round(s / 60) }) : tr("{floor} h {round} min", { floor: Math.floor(s / 3600), round: Math.round(s % 3600 / 60) });
 }
 
 function gamesStep(st) {

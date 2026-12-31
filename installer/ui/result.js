@@ -20,7 +20,7 @@ function endOf(say, f, job, sent, mig) {
 	if (osOn) put(ver(job.release) || (updated ? tr("Updated") : tr("Installed")), "ZyperOS", job.action === "drive" ? tr("Copied to the card") : (updated ? tr("Updated") : tr("Installed")) + (updated || job.verify !== false ? " · " + tr("Verified") : ""));
 	if (s.copied) put(s.copied, trn(s.copied, "game", "games"), systems);
 	if (s.audio) put(s.audio, trn(s.audio, "audio or video file", "audio and video files"), (s.audioFailed || []).length || s.audioThere ? "" : size(audio.reduce((n, a) => n + a.after, 0)));
-	if (mig && mig.saves) put(mig.saves, mig.saves === 1 ? "save" : "saves", mig.backups ? trn(mig.backups, "{backups} older save kept as .bak", "{backups} older saves kept as .bak", { backups: mig.backups.toLocaleString() }) : "");
+	if (mig && mig.saves) put(mig.saves, trn(mig.saves, "save", "saves"), mig.backups ? trn(mig.backups, "{backups} older save kept as .bak", "{backups} older saves kept as .bak", { backups: mig.backups.toLocaleString() }) : "");
 	// (the player's own and the ones migrated, together; what else a migration takes is behind Details)
 	const bios = [...new Set([...(s.bios || []), ...(mig && mig.bios || []).map((x) => x.replace(/^Bios\//i, ""))])];
 	if (bios.length) put(bios.length, trn(bios.length, "BIOS file", "BIOS files"), biosFor(bios));

@@ -1748,7 +1748,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					g.querySelector(".gt-title").after(m);
 					const s = g.querySelector(".mk-gst"); if (s) m.after(s);
 				}
-				const text = n === all ? "⚠ BIOS missing" : trn(n, "⚠ {n} game needs a BIOS", "⚠ {n} games need a BIOS", { n: n.toLocaleString() });
+				const text = n === all ? "⚠ " + tr("BIOS missing") : trn(n, "⚠ {n} game needs a BIOS", "⚠ {n} games need a BIOS", { n: n.toLocaleString() });
 				if (m.textContent !== text) m.textContent = text;
 				const off = w.zMigPick && w.zMigBios && w.zMigBios(b) === "off";
 				m.title = (n === 1 ? (off ? tr("Missing BIOS for {SHELF_NAME}: {names}. This game will not start without it. BIOS files are not selected. Click to select them.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }) : (w.zMigPick ? tr("Missing BIOS for {SHELF_NAME}: {names}. This game will not start without it. It is not with the files you're migrating.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }) : tr("Missing BIOS for {SHELF_NAME}: {names}. This game will not start without it. Click to add it.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }))) : (off ? tr("Missing BIOS for {SHELF_NAME}: {names}. These games will not start without it. BIOS files are not selected. Click to select them.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }) : (w.zMigPick ? tr("Missing BIOS for {SHELF_NAME}: {names}. These games will not start without it. It is not with the files you're migrating.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }) : tr("Missing BIOS for {SHELF_NAME}: {names}. These games will not start without it. Click to add it.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }))));
@@ -2121,10 +2121,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const jobs = appJobs();
 			const ga = (({ run: zApp.state.games.art.running, said: zApp.state.games.art.said || '' }));
 			const m = zApp.state.games.art.at;
-			if (ga.run) jobs.push({ key: "boxart", state: "down", label: tr("Box art ·"), pct: m ? tr("{m} of {m2}", { m: m[1], m2: m[2] }) : "", frac: m ? (m[1] - 1) / m[2] : 0.25, title: m ? tr("Downloading box art: {m}", { m: m[3] }) : tr("Downloading box art") });
+			if (ga.run) jobs.push({ key: "boxart", state: "down", label: tr("Box art ·"), pct: m ? tr("{m} of {m2}", { m: m[1], m2: m[2] }) : "", most: m ? tr("{m} of {m2}", { m: m[2], m2: m[2] }) : "", frac: m ? (m[1] - 1) / m[2] : 0.25, title: m ? tr("Downloading box art: {m}", { m: m[3] }) : tr("Downloading box art") });
 			else if (zApp.state.games.art.gotArt) jobs.push({ key: "boxart", state: "done", label: tr("Box art") + " · " + trn(zApp.state.games.art.gotArt, "{n} game", "{n} games", { n: zApp.state.games.art.gotArt.toLocaleString() }), pct: "", frac: 1, title: ga.said });
 			const r = art.run;
-			if (r) { artDone = { all: r.all }; jobs.push({ key: "albumart", state: "down", label: tr("Album art ·"), pct: tr("{at} of {all}", { at: r.at + 1, all: r.all }), frac: r.at / r.all, title: tr("Looking up {now} (one a second, as MusicBrainz asks)", { now: r.now }) }); }
+			if (r) { artDone = { all: r.all }; jobs.push({ key: "albumart", state: "down", label: tr("Album art ·"), pct: tr("{at} of {all}", { at: r.at + 1, all: r.all }), most: tr("{at} of {all}", { at: r.all, all: r.all }), frac: r.at / r.all, title: tr("Looking up {now} (one a second, as MusicBrainz asks)", { now: r.now }) }); }
 			else if (artDone) {
 				const al = albums(), got = al.filter((a) => art.got.has(a.name)).length, nf = al.filter((a) => art.miss.has(a.name)).map((a) => a.name);
 				jobs.push({ key: "albumart", state: "done", label: tr("Album art") + " · " + (nf.length ? tr("{got} downloaded, {nf} not found", { got, nf: nf.length }) : tr("{got} downloaded", { got })), pct: "", frac: 1, title: nf.length ? tr("Not found: {nf}. The handheld makes a cover for those.", { nf: nf.join(", ") }) : tr("Every album has art.") });
@@ -2258,7 +2258,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				if (st === "choose") return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${tr("Multiple releases found")} · <button type="button" class="link" data-relpick="1">${tr("Choose…")}</button></figcaption></figure>`;
 				if (st === "tags") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(artOf(tg.album, tg.artist))}" alt=""></div><figcaption>${word} · ${tr("in the files")} · 600 × 600</figcaption>${acts}</figure>`;
 				if (st === "dl") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(relPic(what.name, relOf(what.name), artOf(tg.album, tg.artist)))}" alt=""></div><figcaption>${word} · ${tr("downloaded from {get}", { get: esc(art.got.get(what.name)) })}${DEMO ? " · 500 × 500" : ""}</figcaption>${acts}</figure>`;
-				return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${busy ? tr("Looking it up…") : st === "notfound" ? word + " · " + tr("not found. The handheld makes a cover like this one.") : tr("No {word} yet", { word: trLow(word) })}</figcaption>${acts.replace(/ · <button type="button" class="link" data-cv="none">Remove<\/button>/, "")}</figure>`;
+				return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${busy ? tr("Looking it up…") : st === "notfound" ? word + " · " + tr("not found. The handheld makes a cover like this one.") : tr("No {word} yet", { word: trLow(word) })}</figcaption>${acts.replace(/ · <button type="button" class="link" data-cv="none">[^<]*<\/button>/, "")}</figure>`;
 			})();
 		const details = tagTable(what, t1);
 		const where = what.onCard
@@ -3713,7 +3713,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				(() => { const ck = what.k + "\n" + what.name + (what.file ? "\n" + what.file : ""), on = cmpState(ck) === "all"; return [on ? tr("Do not compress") : tr("Compress"), () => cmpApply([ck], !on, "“" + (what.file || what.name) + "”")]; })());
 		}
 		if (!(what && what.tracks.some((t) => t.unread))) items.push(["sep"], [finder, () => DEMO || !what ? toast((what ? tr("Opens Finder at {path}", { path: what.path }) : tr("Opens Finder at it"))) : zApp.invoke("show_av", { path: what.path }).catch((err) => toast(trSaid(String(err))))]);
-		if (onCard && what) items.push(["sep"], ["Delete", () => deleteOnCard(what), null, null, true]);
+		if (onCard && what) items.push(["sep"], [tr("Delete"), () => deleteOnCard(what), null, null, true]);
 		else if (!track && what) items.push(["sep"], [tr("Take off the list"), () => { const rm = row.querySelector("[data-av-rm]"); if (rm) rm.click(); }]);
 		cmShow(head, items, x, y, alignRight);
 	};
@@ -3801,7 +3801,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// the card's sample figures: a song's length from its size at its bitrate,
 	// and whether the computer's added folders have it
 	const KBPS = { music: 256, menu: 192, books: 64, videos: 1800 };
-	const hms = (sec) => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return h ? h + " h " + m + " m" : m + ":" + String(x).padStart(2, "0"); };
+	const hms = (sec) => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return h ? tr("{h} h {m} m", { h, m }) : m + ":" + String(x).padStart(2, "0"); };
 	const lenOf = (k, bytes) => bytes * 8 / (KBPS[k] * 1000);
 	const onComputer = (k, name) => zApp.AV_KINDS.some((kk) => (zApp.avItems((kk))).some((it) => it.name === name)) ? tr("Yes") : tr("No");
 	// ---- Easy and Advanced: what each does (tooltips), a line under Easy's title, and the list's line glowing the first time Advanced opens
@@ -3928,7 +3928,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// Manage SD card: Delete on a BIOS file (⋯, or a right click), as its other lists have it: gone at Save to Card, Undo takes it back
 	const biosMenu = (row, x, y, right) => {
 		const key = row.dataset.mkBkey;
-		cmShow("", [["Delete", () => { if (!zApp.biosOnCard(key)) return; biosFold(row, false).then(() => zApp.biosCardDelete(key)); }, null, null, true]], x, y, right);
+		cmShow("", [[tr("Delete"), () => { if (!zApp.biosOnCard(key)) return; biosFold(row, false).then(() => zApp.biosCardDelete(key)); }, null, null, true]], x, y, right);
 	};
 	d.addEventListener("contextmenu", (e) => { const r = e.target.closest && e.target.closest("[data-mk-bkey]"); if (r) { e.preventDefault(); biosMenu(r, e.clientX, e.clientY); } });
 	d.addEventListener("click", (e) => {
@@ -4647,7 +4647,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (card) {
 			for (const x of ((zApp.state.games.cardGames || []).map((x) => ({ name: x.name, tag: x.tag, art: !!x.art })))) out.push({ g: "games", id: "g" + x.name, name: x.name, sub: SN(x.tag), pic: x.art ? artOf(x.name, x.tag) : "", st: x.art ? "ok" : "miss", words: x.art ? tr("On your SD card") : tr("Missing"), src: "" });
 			for (const x of zApp.state.av.card) { const g = x.kind === "videos" ? "videos" : "albums"; let h = 0; for (const c of x.name) h = (h * 31 + c.charCodeAt(0)) % 7; const ok = h > 1;
-				out.push({ g, id: g + x.name, name: x.name.replace(/\.[^.]+$/, ""), sub: { music: tr("Album"), menu: tr("Menu Music"), books: tr("Audiobook"), videos: x.dir ? "TV show" : tr("Movie") }[x.kind] || "", pic: ok ? artOf(x.name, x.kind) : "", poster: g === "videos", st: ok ? "ok" : "miss", words: ok ? tr("On your SD card") : tr("Missing"), src: "" }); }
+				out.push({ g, id: g + x.name, name: x.name.replace(/\.[^.]+$/, ""), sub: { music: tr("Album"), menu: tr("Menu Music"), books: tr("Audiobook"), videos: x.dir ? tr("TV show") : tr("Movie") }[x.kind] || "", pic: ok ? artOf(x.name, x.kind) : "", poster: g === "videos", st: ok ? "ok" : "miss", words: ok ? tr("On your SD card") : tr("Missing"), src: "" }); }
 			return out;
 		}
 		for (const x of (addable().map((x) => ({ name: x.name, tag: x.tag, st: zApp.artState(x, false) })))) {
@@ -5311,7 +5311,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			if (t && t.unread) continue;
 			const b = d.createElement("button");
 			b.type = "button"; b.className = "av-play"; b.title = tr("Play"); b.textContent = "▶";
-			b.dataset.mkVideo = r.querySelector(".gt-title") ? r.querySelector(".gt-title").textContent : "Video";
+			b.dataset.mkVideo = r.querySelector(".gt-title") ? r.querySelector(".gt-title").textContent : tr("Video");
 			b.dataset.path = t ? t.path : "";
 			gap.replaceWith(b);
 		}

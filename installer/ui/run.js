@@ -34,7 +34,7 @@
 		const run = { os: !!R.os && !fin && !osDone, files: R.files && !fin && (osDone || !R.os || making && !!state.queue && !$("lanes").hidden), end: false };
 		const say = { os: plain(R.rel) ? (R.os === "update" ? tr("Update to ZyperOS {version}", { version: plain(R.rel) }) : R.os === "drive" ? tr("Copy the update {version}", { version: plain(R.rel) }) : tr("Install ZyperOS {version}", { version: plain(R.rel) }))
 			: R.os === "update" ? tr("Update to ZyperOS") : R.os === "drive" ? tr("Copy the update") : tr("Install ZyperOS"), files: making ? tr("Compress and copy your files") : tr("Copy your files"), end: fin ? state.end.title : R.os === "drive" ? tr("Update your {hh}", { hh: hh() }) : tr("Put the card in your {hh}", { hh: hh() }) };
-		const ans = { os: osDone ? R.os === "drive" ? "Copied" : (R.os === "update" ? tr("Updated") : tr("Installed")) + (R.verify ? " · Verified" : "") : osBad ? (fin && fin.cancelled ? "Stopped" : "Failed") : "", files: filesDone ? fin.said : filesBad ? (fin.cancelled ? tr("Stopped") : tr("Not finished")) : osBad && R.files ? tr("Not copied") : "", end: "" };
+		const ans = { os: osDone ? R.os === "drive" ? tr("Copied") : (R.os === "update" ? tr("Updated") : tr("Installed")) + (R.verify ? " · " + tr("Verified") : "") : osBad ? (fin && fin.cancelled ? tr("Stopped") : tr("Failed")) : "", files: filesDone ? fin.said : filesBad ? (fin.cancelled ? tr("Stopped") : tr("Not finished")) : osBad && R.files ? tr("Not copied") : "", end: "" };
 		// the shared scene and bar go to the step that's using them
 		const at = run.files && !run.os ? files.in : os.in; if (line.parentElement !== at) at.prepend(line);
 		line.hidden = !run.os && !run.files;

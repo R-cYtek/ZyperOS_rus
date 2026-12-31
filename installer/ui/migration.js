@@ -2240,7 +2240,7 @@
 			$("back").hidden = false; $("back").disabled = false; $("back").classList.remove("gone");
 			footLabel($("back"), tr("Migration Settings"), -1); delete $("back").dataset.tip;
 			footLabel($("next"), nextAfter("imp-sum"), 1);
-			$("next").dataset.tip = $("next").dataset.nextTip = "Next page: " + nextAfter("imp-sum");
+			$("next").dataset.tip = $("next").dataset.nextTip = tr("Next page: {trackName}", { trackName: nextAfter("imp-sum") });
 			$("next").hidden = false;
 			$("next").disabled = sumStuck();
 			$("note").textContent = gone() ? M.dest.said || tr("Insert the card you chose.") : sumWait(); $("note").classList.remove("warn");
@@ -2373,7 +2373,7 @@
 		if (run) l.push({ key: "backup", state: "down", label: tr("Backup ·"), pct: (M.pct || 0) + "%", frac: (M.pct || 0) / 100, title: tr("Backing up {c} to this computer", { c }) + " · " + (M.pct || 0) + "%" + dotLeft() });
 		else if (!page && bgOn()) l.push({ key: "backup", state: "done", label: tr("Backup done"), pct: "", frac: 1, title: tr("{gb} saved in {path}", { gb: gb(M.from.backedUp.bytes), path: M.from.backedUp.path }) });
 		const m = M.slide && !page && !slBusy() ? zMeasDone() : [0, 0];
-		if (slow("space", m[0] < m[1])) l.push({ key: "space", state: "down", label: tr("Calculating space ·"), pct: tr("{m} of {m2}", { m: m[0], m2: m[1] }), frac: m[0] / Math.max(1, m[1]), title: tr("Compressing a sample of each game to work out the space saved.") });
+		if (slow("space", m[0] < m[1])) l.push({ key: "space", state: "down", label: tr("Calculating space ·"), pct: tr("{m} of {m2}", { m: m[0], m2: m[1] }), most: tr("{m} of {m2}", { m: m[1], m2: m[1] }), frac: m[0] / Math.max(1, m[1]), title: tr("Compressing a sample of each game to work out the space saved.") });
 		return l;
 	};
 	// (Restore last session is for Add Files' choices: kept from a migration, its lists came back as games to add, without
@@ -2894,7 +2894,7 @@
 		const same = !!newName && oldName.toLowerCase() === newName.toLowerCase();
 		const bySize = same && oldGB != null && newGB != null && oldGB !== newGB;
 		const add = same ? "" + oldWord + (bySize ? " · " + tr("{oldGB} GB", { oldGB }) : "") : oldWord + ": " + oldName;
-		const onCard = M.install ? null : same ? "To" + (bySize ? " · " + tr("{newGB} GB", { newGB }) : "") : tr("To: {newName}", { newName });
+		const onCard = M.install ? null : same ? tr("To") + (bySize ? " · " + tr("{newGB} GB", { newGB }) : "") : tr("To: {newName}", { newName });
 		const tipAdd = (c.backedUp ? oldWord + ": " + oldName + " · " + c.backedUp.path : (c.folder ? oldWord + ": " + oldName + " · " + c.path : (c.card ? oldWord + ": " + oldName + " · " + (c.card.reader || "") + " · " + srcSize(c) : oldWord + ": " + oldName)));
 		const tipCard = card ? tr("To: {newName}", { newName }) + " · " + (card.reader || "") + " · " + cardGB(card.size_bytes) : "";
 		return { add, card: onCard, tipAdd, tipCard };
