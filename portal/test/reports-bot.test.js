@@ -35,7 +35,7 @@ const reply = (a, o = {}) => ({ id: "msg_1", type: "message", role: "assistant",
   usage: { input_tokens: 1500, output_tokens: 200, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, iterations: null }, ...o });
 function api(what) {
   const calls = [];
-  return { calls, beta: { messages: { create: async req => { calls.push(req); const r = typeof what === "function" ? what(req, calls.length) : what; if (r instanceof Error) throw r; return r; } } } };
+  return { calls, beta: { messages: { create: async (req, o) => { calls.push(req); const r = await (typeof what === "function" ? what(req, calls.length, o) : what); if (r instanceof Error) throw r; return r; } } } };
 }
 const fail = (C, status) => new C(status, { type: "error", error: { type: "x", message: "no" } }, "no", new Headers());
 // A report that was sent, with no logs that prove it
@@ -263,5 +263,64 @@ describe("when ZyperBot reads it, and what waits meanwhile", () => {
     await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 31, 10, 30) }, { ...on, ZYPERBOT_WAIT_MAX: "360" }, ctx);
     expect(said).toHaveLength(1);
     expect((await one("SELECT checked FROM reports WHERE id = ?", r.id)).checked).toBe(1);
+  });
+});
+
+describe("a tick that is cut short, or runs beside another", () => {
+  // The database refuses from the first statement that has these words
+  const cutAt = words => ({ prepare: s => { if (s.includes(words)) throw new Error("cut"); return env.DB.prepare(s); }, batch: l => env.DB.batch(l) });
+  const LETS = "UPDATE bones SET status = 'ok', reason = NULL WHERE kind";
+  it("the report and its bones are counted together or not at all, and the next tick ends it with no new call", async () => {
+    const r = await sent();
+    await expect(reviewReports({ ...on, DB: cutAt(LETS) }, ctx, { client: api(reply({})) })).rejects.toThrow("cut");
+    expect([await one("SELECT checked, checked_by FROM reports"), await bones(r.p), await one("SELECT verdict, acted_at FROM report_reviews")]).toEqual([{ checked: 0, checked_by: null }, HELD, { verdict: "real", acted_at: null }]);
+    const c = api(reply({ verdict: "not_real" }));
+    await reviewReports({ ...on, ZYPERBOT_DAILY: "0" }, ctx, { client: c });
+    expect((await one("SELECT checked FROM reports")).checked).toBe(0);
+    await reviewReports(on, ctx, { client: c });
+    expect([c.calls.length, await one("SELECT checked FROM reports"), await bones(r.p)]).toEqual([0, { checked: 1 }, OK]);
+    expect((await one("SELECT acted_at FROM report_reviews")).acted_at).toBeGreaterThan(0);
+  });
+  it("a person's count and Undo that are cut change nothing, and work the next time", async () => {
+    const r = await sent(), press = (what, DB) => call(`${r.at}/${what}`, { method: "POST", cookie: m, ...(DB ? { envOver: { DB } } : {}) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await press("count", cutAt(LETS)).catch(() => {});
+    expect([(await one("SELECT checked FROM reports")).checked, await bones(r.p)]).toEqual([0, HELD]);
+    await press("count");
+    await press("undo", cutAt("UPDATE bones SET status = 'held'")).catch(() => {});
+    expect([(await one("SELECT checked FROM reports")).checked, await bones(r.p)]).toEqual([1, OK]);
+    await press("undo");
+    expect([(await one("SELECT checked FROM reports")).checked, await bones(r.p)]).toEqual([0, HELD]);
+  });
+  it("two ticks at once: one call a report, and one answer", async () => {
+    const r = await sent();
+    let go; const held = new Promise(z => { go = z; }), c = api(async () => { await held; return reply({}); });
+    const first = reviewReports(on, ctx, { client: c }), second = reviewReports(on, ctx, { client: c });
+    await Promise.race([first, second]); go(); await Promise.all([first, second]);
+    expect([c.calls.length, await one("SELECT calls, verdict FROM report_reviews"), (await one("SELECT checked FROM reports WHERE id = ?", r.id)).checked]).toEqual([1, { calls: 1, verdict: "real" }, 1]);
+  });
+  it("a call that never came back is in the day's count, is asked again after 15 minutes, and three times at most", async () => {
+    const r = await sent(), c = api(() => { throw new TypeError("the tick ended"); }), ago = () => run("UPDATE report_reviews SET asked_at = asked_at - ?", 16 * MIN);
+    for (let i = 1; i <= 3; i++) {
+      await reviewReports(on, ctx, { client: c }).catch(() => {});
+      expect([c.calls.length, await used(on)]).toEqual([i, i]);
+      await reviewReports(on, ctx, { client: c });
+      expect(c.calls).toHaveLength(i);
+      await ago();
+    }
+    await reviewReports(on, ctx, { client: c });
+    expect([c.calls.length, await one("SELECT verdict, error, calls FROM report_reviews")]).toEqual([3, { verdict: null, error: "The API gave no answer 3 times.", calls: 3 }]);
+    expect((await lane()).map(x => x.report.id)).toEqual([r.id]);
+  });
+  it("an API that hangs holds the timer for a set time only, and a tick that is late asks nothing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await sent("a"); await sent("b");
+    // As the client does: an answer never comes, and the signal ends the wait
+    const c = api((q, n, o) => new Promise((_, no) => o.signal.addEventListener("abort", () => no(new Anthropic.APIUserAbortError())))), t = Date.now();
+    await reviewReports(on, ctx, { client: c, wait: 60 });
+    expect([c.calls.length, Date.now() - t < 5000]).toEqual([2, true]);
+    expect(await all("SELECT verdict, error, calls, asked_at FROM report_reviews")).toEqual([1, 2].map(() => ({ verdict: null, error: null, calls: 1, asked_at: null })));
+    await reviewReports(on, ctx, { client: c, since: Date.now() - 6 * MIN });
+    expect(c.calls).toHaveLength(2);
   });
 });

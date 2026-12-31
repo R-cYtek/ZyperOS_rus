@@ -100,11 +100,15 @@ export async function award(env, personId, kind, ref, amount, { held = false, ct
 // Proof came (logs, a check, a release): held rows of that deed count now,
 // unless the account is still young (those wait for confirmHeld)
 export async function release(env, ctx, kind, refLike) {
-  const rows = (await env.DB.prepare(`UPDATE bones SET status = 'ok', reason = NULL WHERE kind = ? AND ref LIKE ? AND status = 'held' AND reason = 'proof'
-      AND person_id IN (SELECT id FROM people WHERE blocked = 0 AND seasoned_at IS NOT NULL AND seasoned_at <= ?) RETURNING person_id`).bind(kind, refLike, now()).all()).results;
-  await env.DB.prepare("UPDATE bones SET reason = 'young' WHERE kind = ? AND ref LIKE ? AND status = 'held' AND reason = 'proof'").bind(kind, refLike).run();
-  for (const id of new Set(rows.map(r => r.person_id))) await checkRank(env, ctx, id);
+  const [gone] = await env.DB.batch(letGo(env.DB, kind, refLike));
+  for (const id of new Set(gone.results.map(r => r.person_id))) await checkRank(env, ctx, id);
 }
+// Its two statements, for a batch of the caller's too, which may add what must hold (also)
+export const letGo = (db, kind, refLike, also = "", args = []) => [
+  db.prepare(`UPDATE bones SET status = 'ok', reason = NULL WHERE kind = ? AND ref LIKE ? AND status = 'held' AND reason = 'proof'
+      AND person_id IN (SELECT id FROM people WHERE blocked = 0 AND seasoned_at IS NOT NULL AND seasoned_at <= ?)${also} RETURNING person_id`).bind(kind, refLike, now(), ...args),
+  db.prepare(`UPDATE bones SET reason = 'young' WHERE kind = ? AND ref LIKE ? AND status = 'held' AND reason = 'proof'${also}`).bind(kind, refLike, ...args),
+];
 
 // Daily: a young account's bones count once it is seasoned
 export async function confirmHeld(env, ctx) {

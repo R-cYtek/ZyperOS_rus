@@ -401,6 +401,7 @@ const board = {
     try { await this.tick(event, env, ctx); } finally { await writeReads(env); }
   },
   async tick(event, env, ctx) {
+    const since = Date.now();
     // One small write first. When the database refuses it, the tick ends here:
     // a step that sends (to Discord, to Claude) and then cannot write that it
     // sent would send the same again at each tick
@@ -425,7 +426,7 @@ const board = {
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
     // And the test reports that their logs do not prove (src/reports-bot.js)
-    await reviewReports(env, ctx).catch(e => console.error("zyperbot, test reports", e.message));
+    await reviewReports(env, ctx, { since }).catch(e => console.error("zyperbot, test reports", e.message));
     // Apps (src/apps.js), when the setting is on: what a delivery that never
     // came would have told, the checks GitHub did not answer about, ZyperBot's
     // read of a version, and removal of old deadlines

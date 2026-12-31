@@ -10,6 +10,9 @@
 // that cannot be read is a row for the coordinator (src/for-you.js), with
 // ZyperBot's line. Each report is read once, also when its count was undone.
 //
+// The row of a review is written before the call goes out, and the answer before it is
+// carried out: a tick that is cut short loses no report, and no answer is paid for twice.
+//
 // What it reads: the answers with the tester's notes, the tests' own words, and
 // a few facts the Board has. Never the logs, a picture, or who the tester is.
 // The notes are the tester's words, and can try to talk it into a yes. A yes
@@ -17,11 +20,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { now, getSetting } from "./db.js";
 import { MODEL, LINKISH, LEVELS, effortOf, barOf, costOf, newClient, refused, stopped, botPerson } from "./zyperbot.js";
-import { isOn, roomForReport, WAITS } from "./zyperbot-queue.js";
+import { isOn, conf, roomForReport, WAITS } from "./zyperbot-queue.js";
 import { testsOf, fits, settleReport } from "./runs.js";
 
 // Two a tick, each alone, as posts read alone; one that got no answer three times is a person's
 const PER_TICK = 2, TRIES_MAX = 3, WHY_MAX = 200, TEST_MAX = 300;
+// One call, its second try too, ends after CALL_MS; none begins once the tick is BEGIN_MS
+// old, which is when the posts got no answer. So the timer's other jobs keep their time:
+// Cloudflare ends a tick after 15 minutes. A call from longer ago than that never comes back
+const CALL_MS = 60000, BEGIN_MS = 5 * 60000, LOST_MS = 15 * 60000;
 
 export const SYSTEM = `You check test reports on the ZyperOS Board (zyperos.com/board). You are ZyperBot, the Board's own reviewer. You work for its maintainers as a team, never for one of them. ZyperOS is a firmware for handheld game consoles. Before a release, testers put a test version on a handheld they own, go through a list of tests, and answer each one: ok, problem, or did not test. A report whose logs name that version proves itself, and you never see it. You see the others, where somebody has to say if the tester really ran these tests on that handheld. When you are sure, the Board counts the report at once and its tester gets a few points for each answer. A maintainer can undo that.
 
@@ -94,36 +101,49 @@ export function readVerdict(msg, bar = "high") {
   return { verdict: a.verdict, confidence, why };
 }
 
-// One row a report: each call counted, the last one's answer kept
+// One row a report: each call counted, the last one's answer kept. taken writes it before
+// the call: nothing when another tick has a call on its way, or an answer. The rest is for
+// the tick that has it (at)
+const FREE = "verdict IS NULL AND error IS NULL AND COALESCE(asked_at, 0) <= ?";
+const taken = async (db, id, at) => !!(await db.prepare(`INSERT INTO report_reviews (report_id, asked_at, created_at) VALUES (?, ?, ?)
+  ON CONFLICT(report_id) DO UPDATE SET calls = calls + 1, asked_at = excluded.asked_at, created_at = excluded.created_at WHERE ${FREE} RETURNING report_id`).bind(id, at, at, at - LOST_MS).first());
 const COLS = ["verdict", "confidence", "why", "error", "model", "input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "cost_micro"];
-const keep = (db, id, row) => db.prepare(`INSERT INTO report_reviews (report_id, ${COLS.join(", ")}, created_at) VALUES (?, ${COLS.map(() => "?").join(", ")}, ?)
-  ON CONFLICT(report_id) DO UPDATE SET ${COLS.map(c => `${c} = excluded.${c}`).join(", ")}, created_at = excluded.created_at, calls = report_reviews.calls + 1`)
-  .bind(id, ...COLS.map(c => row[c] ?? null), now()).run();
+const keep = async (db, id, at, row) => !!(await db.prepare(`UPDATE report_reviews SET ${COLS.map(c => `${c} = ?`).join(", ")}, asked_at = NULL, created_at = ? WHERE report_id = ? AND asked_at = ? RETURNING report_id`)
+  .bind(...COLS.map(c => row[c] ?? null), now(), id, at).first());
 
-// Each timer tick: the oldest reports that wait, that ZyperBot has not read and that
-// nobody answered before. The posts go first in a tick, and reports take half of the
-// day's reviews at most (roomForReport), so a new test version leaves no post unread
-export async function reviewReports(env, ctx, { client } = {}) {
-  if (!(await isOn(env))) return;
+// Each timer tick (since: when it began): the oldest reports that wait, that ZyperBot has
+// not read and that nobody answered before. The posts go first in a tick, and reports take
+// half of the day's reviews at most (roomForReport), so a new test version leaves no post
+// unread. wait: how long one call may take
+export async function reviewReports(env, ctx, { client, since = now(), wait = CALL_MS } = {}) {
+  if (!(await isOn(env)) || !conf(env).daily) return;
   const db = env.DB;
-  const rows = (await db.prepare(`SELECT r.id, COALESCE(v.calls, 0) AS calls FROM reports r JOIN people pe ON pe.id = r.person_id LEFT JOIN report_reviews v ON v.report_id = r.id
-    WHERE ${WAITS} AND r.checked_at IS NULL AND v.verdict IS NULL AND v.error IS NULL ORDER BY r.sent_at LIMIT ?`).bind(PER_TICK).all()).results;
-  for (const { id, calls } of rows) {
-    if (await getSetting(db, "zyperbot_stopped") || !(await roomForReport(env))) return;
-    const req = request(env, await reportInput(env, id));
+  // A yes that a tick kept and did not carry out comes first: no call for that
+  const rows = (await db.prepare(`SELECT r.id, COALESCE(v.calls, 0) AS calls, v.verdict FROM reports r JOIN people pe ON pe.id = r.person_id LEFT JOIN report_reviews v ON v.report_id = r.id
+    WHERE ${WAITS} AND r.checked_at IS NULL AND v.error IS NULL AND (v.verdict = 'real' OR (v.verdict IS NULL AND COALESCE(v.asked_at, 0) <= ?)) ORDER BY v.verdict IS NULL, r.sent_at LIMIT ?`).bind(now() - LOST_MS, PER_TICK).all()).results;
+  // False when somebody checked it meanwhile, or its logs came: that stands
+  const count = async id => settleReport(env, ctx, await botPerson(env), id, true, { bot: true });
+  for (const { id, calls, verdict } of rows) {
+    if (verdict) { await count(id); continue; }
+    // The last calls never came back: a person's
+    if (calls >= TRIES_MAX) { await db.prepare(`UPDATE report_reviews SET error = ?, asked_at = NULL WHERE report_id = ? AND ${FREE}`).bind(`The API gave no answer ${calls} times.`, id, now() - LOST_MS).run(); continue; }
+    if (now() - since > BEGIN_MS || await getSetting(db, "zyperbot_stopped") || !(await roomForReport(env))) return;
+    const req = request(env, await reportInput(env, id)), at = now();
+    if (!(await taken(db, id, at))) continue;
+    const signal = AbortSignal.timeout(wait);
     let msg;
-    try { msg = await (client || newClient(env)).beta.messages.create(req); } catch (e) {
-      if (refused(e)) return stopped(env, e);
-      if (!(e instanceof Anthropic.APIError)) throw e;
+    try { msg = await (client || newClient(env)).beta.messages.create(req, { signal }); } catch (e) {
+      // Nobody read it: no call of the day's
+      if (refused(e)) { await db.prepare("UPDATE report_reviews SET calls = calls - 1, asked_at = NULL WHERE report_id = ? AND asked_at = ?").bind(id, at).run(); return stopped(env, e); }
+      if (!(e instanceof Anthropic.APIError) && !signal.aborted) throw e;
       console.error("zyperbot, a test report", e.status ?? "no connection", e.message);
       // Its own request refused, or no answer three times: a person's
-      await keep(db, id, { model: req.model, error: e instanceof Anthropic.BadRequestError ? line(`The API refused it: ${e.message}`) : calls + 1 >= TRIES_MAX ? `The API gave no answer ${calls + 1} times.` : null });
+      await keep(db, id, at, { model: req.model, error: e instanceof Anthropic.BadRequestError ? line(`The API refused it: ${e.message}`) : calls + 1 >= TRIES_MAX ? `The API gave no answer ${calls + 1} times.` : null });
       continue;
     }
     const d = readVerdict(msg, barOf(env)), u = msg.usage || {};
-    await keep(db, id, { ...d, model: msg.model || req.model, input_tokens: u.input_tokens || 0, cache_read_tokens: u.cache_read_input_tokens || 0,
+    const mine = await keep(db, id, at, { ...d, model: msg.model || req.model, input_tokens: u.input_tokens || 0, cache_read_tokens: u.cache_read_input_tokens || 0,
       cache_write_tokens: u.cache_creation_input_tokens || 0, output_tokens: u.output_tokens || 0, cost_micro: costOf(msg, req.model) });
-    // False when somebody checked it meanwhile, or its logs came: that stands
-    if (d.verdict === "real" && await settleReport(env, ctx, await botPerson(env), id, true)) await db.prepare("UPDATE report_reviews SET acted_at = ? WHERE report_id = ?").bind(now(), id).run();
+    if (mine && d.verdict === "real") await count(id);
   }
 }

@@ -11,7 +11,8 @@ ALTER TABLE reports ADD COLUMN checked_at INTEGER;
 -- alone and not every report
 CREATE INDEX reports_waiting ON reports(sent_at) WHERE sent_at IS NOT NULL AND logs_ok = 0 AND checked = 0;
 -- What ZyperBot said of a report: one a report, read once. verdict NULL: no
--- answer yet (error says why, after the last try)
+-- answer yet (error says why, after the last try). The row is there before the
+-- call goes out, so a call that is cut short is counted, and no second tick asks too
 CREATE TABLE report_reviews (
   report_id INTEGER PRIMARY KEY REFERENCES reports(id),
   verdict TEXT CHECK (verdict IN ('real', 'not_real', 'unsure')),
@@ -20,6 +21,8 @@ CREATE TABLE report_reviews (
   error TEXT,
   -- how often Claude was asked: each counts toward the day's reviews
   calls INTEGER NOT NULL DEFAULT 1,
+  -- a call is on its way since then; NULL when none is
+  asked_at INTEGER,
   model TEXT,
   input_tokens INTEGER,
   cache_read_tokens INTEGER,

@@ -12,7 +12,7 @@ import { HANDHELD_IDS } from "./gen/devices.js";
 import { BOARD_IDS } from "./gen/boards.js";
 import { TICKET, takeHeld, askTicket } from "./tickets.js";
 import { handhelds, cutTitle, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
-import { award, release, giveToy, takeBack, checkRank } from "./bones.js";
+import { award, release, letGo, giveToy, checkRank } from "./bones.js";
 import { linkPerson } from "./media.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
@@ -417,30 +417,38 @@ export const bonesOf = r => r.checked === 2 ? "not a real test" : r.checked === 
 
 // The answer on a report, by a person here or by ZyperBot (src/reports-bot.js): it counts
 // (ok) or is not a real test. Kept with who, with which tool, and when. Nobody answers on
-// their own. False: it waits for no check now
-export async function settleReport(env, ctx, by, id, ok) {
-  const r = await env.DB.prepare(`UPDATE reports SET checked = ?, checked_by = ?, checked_via = ?, checked_at = ? WHERE id = ? AND sent_at IS NOT NULL AND person_id != ? AND checked = 0 AND logs_ok = 0
-    RETURNING id`).bind(ok ? 1 : 2, by.id, context().via || null, now(), id, by.id).first();
-  if (!r) return false;
-  if (ok) await release(env, ctx, "answer", `report:${id}:%`);
-  else for (const b of (await env.DB.prepare("SELECT id FROM bones WHERE kind = 'answer' AND ref LIKE ?").bind(`report:${id}:%`).all()).results) await takeBack(env, b.id, en(NOT_REAL), ctx);
+// their own. The report, its bones and that ZyperBot did it are one transaction: cut short,
+// none of it is there. False: it waits for no check now.
+export async function settleReport(env, ctx, by, id, ok, { bot = false } = {}) {
+  const db = env.DB, t = now(), ref = `report:${id}:%`;
+  const mine = " AND EXISTS (SELECT 1 FROM reports WHERE id = ? AND checked = ? AND checked_by = ? AND checked_at = ?)", its = [id, ok ? 1 : 2, by.id, t];
+  const [r] = await db.batch([
+    db.prepare(`UPDATE reports SET checked = ?, checked_by = ?, checked_via = ?, checked_at = ? WHERE id = ? AND sent_at IS NOT NULL AND person_id != ? AND checked = 0 AND logs_ok = 0
+      RETURNING person_id`).bind(ok ? 1 : 2, by.id, context().via || null, t, id, by.id),
+    ...(ok ? letGo(db, "answer", ref, mine, its) : [db.prepare(`UPDATE bones SET status = 'revoked', reason = ? WHERE kind = 'answer' AND ref LIKE ? AND status != 'revoked'${mine}`).bind(en(NOT_REAL), ref, ...its)]),
+    ...(bot ? [db.prepare(`UPDATE report_reviews SET acted_at = ? WHERE report_id = ?${mine}`).bind(t, id, ...its)] : []),
+  ]);
+  if (!r.results.length) return false;
+  await checkRank(env, ctx, r.results[0].person_id);
   return true;
 }
 // That answer taken back: the report waits again, and its bones are as they were when it
 // was sent. A bone that something else took stays away. ZyperBot does not read it again
 export async function reopenReport(env, ctx, by, id) {
-  const db = env.DB;
-  const r = await db.prepare(`UPDATE reports SET checked = 0, checked_by = ?, checked_via = ?, checked_at = ? WHERE id = ? AND person_id != ? AND (checked = 2 OR (checked = 1 AND logs_ok = 0))
-    RETURNING person_id, logs_ok`).bind(by.id, context().via || null, now(), id, by.id).first();
-  if (!r) return false;
-  await db.batch([
+  const db = env.DB, t = now();
+  const mine = " AND EXISTS (SELECT 1 FROM reports WHERE id = ? AND checked = 0 AND checked_by = ? AND checked_at = ?)", its = [id, by.id, t];
+  const [r] = await db.batch([
+    db.prepare(`UPDATE reports SET checked = 0, checked_by = ?, checked_via = ?, checked_at = ? WHERE id = ? AND person_id != ? AND (checked = 2 OR (checked = 1 AND logs_ok = 0))
+      RETURNING person_id, logs_ok`).bind(by.id, context().via || null, t, id, by.id),
     db.prepare(`UPDATE bones SET status = 'held', reason = 'proof' WHERE kind = 'answer' AND ref LIKE ?
-      AND ((status = 'revoked' AND reason = ?) OR status = 'ok' OR (status = 'held' AND reason = 'young'))`).bind(`report:${id}:%`, en(NOT_REAL)),
-    db.prepare("UPDATE report_reviews SET undone_at = ? WHERE report_id = ? AND acted_at IS NOT NULL AND undone_at IS NULL").bind(now(), id),
+      AND ((status = 'revoked' AND reason = ?) OR status = 'ok' OR (status = 'held' AND reason = 'young'))${mine}`).bind(`report:${id}:%`, en(NOT_REAL), ...its),
+    db.prepare(`UPDATE report_reviews SET undone_at = ? WHERE report_id = ? AND acted_at IS NOT NULL AND undone_at IS NULL${mine}`).bind(t, id, ...its),
   ]);
+  if (!r.results.length) return false;
+  const { person_id, logs_ok } = r.results[0];
   // Logs that name the build came since: they prove it
-  if (r.logs_ok) await release(env, ctx, "answer", `report:${id}:%`);
-  await checkRank(env, ctx, r.person_id);
+  if (logs_ok) await release(env, ctx, "answer", `report:${id}:%`);
+  await checkRank(env, ctx, person_id);
   return true;
 }
 // Its buttons, and the maintainers' tool check_report (src/mcp/writes.js): a moderator or a

@@ -255,6 +255,13 @@ why in one line (`report_reviews`).
 - **Anything else** is a row for the coordinator, with ZyperBot's line. ZyperBot turns no
   report down itself. It does not read a report again after an Undo, a person's or its own.
 
+The row in `report_reviews` is there before a call goes out, so two ticks at once ask once,
+and a call that was cut short counts for the day; it is asked again after 15 minutes, three
+times in all. The answer is kept before it is carried out, and the count of a report and of
+its bones is one transaction, so the next tick ends what a stop left open, with no new
+call. A call ends after 60 seconds, and none begins in a tick that is 5 minutes old (the
+posts got no answer then), so the timer's other jobs keep their time.
+
 A report is no row while it waits for ZyperBot, for `ZYPERBOT_WAIT_MAX` minutes at most;
 with ZyperBot off it is one at once. Reports count toward `ZYPERBOT_DAILY`, and take half
 of it at most. Claude gets the version, the handheld and its board, whether logs came with
