@@ -146,6 +146,18 @@ typedef struct {
 	bool  known;
 } mp4l_disc;
 
+/* A seek on the open Now Playing screen. A tap lasts at least DS_MS_QUICK,
+ * a hold lasts through the key repeat delay. Zero PLAY ends either. */
+typedef struct {
+	unsigned play, at;       /* most recent accepted step */
+	unsigned since;          /* first step in this direction */
+	int dir;
+} mp4l_wind;
+
+void mp4l_disc_seek(mp4l_wind *w, unsigned play, unsigned now, int request, double before, double after);
+int mp4l_disc_wind(mp4l_wind *w, unsigned play, unsigned now, bool left, bool right);
+float mp4l_disc_speed(float spin, int dir);
+
 /* The needle's radius for song `place` of `n`, `f` into it: the grooves from
  * `out` to `in` shared out evenly, the first song's start at `out` */
 float mp4l_groove_r(int place, int n, float f, float out, float in);
@@ -157,8 +169,11 @@ float mp4l_groove_r(int place, int n, float f, float out, float in);
  * right, as a turntable's sweeps */
 float mp4l_arm_angle(float r, float d, float pivot_deg, float len);
 
-/* One frame, `dt` ms: `spin` mp4l_spin's v, `arm` where the needle goes */
+/* One frame, `dt` ms: `spin` signed speed, `arm` where the needle goes */
 void mp4l_disc_step(mp4l_disc *d, float dt, float spin, float arm);
+/* Same step with a seek: the arm gets the full frame, the disc only
+ * the part since the gesture started. */
+void mp4l_disc_frame(mp4l_disc *d, float dt, float spin, float arm, const mp4l_wind *wind, unsigned now);
 /* The needle not yet where it goes */
 bool mp4l_disc_moving(const mp4l_disc *d, float arm);
 

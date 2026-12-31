@@ -1448,8 +1448,24 @@ static void np_video_under(app *a, void *ctx)
 	np_draw_video(a, mp4c_now(), 1, 0);
 }
 
+/* mp4c_seek_by immediately shows its clamped target. Keep the direction
+ * only for a step that actually moved within the current PLAY. */
+static void np_seek_key(app *a, in_button b, mp4l_wind *wind)
+{
+	const int dir = b == IN_LEFT ? -1 : 1;
+	const unsigned play = mp4c_play_id();
+	const double before = mp4c_now()->at;
+
+	moved_sound(a, b);
+	mp4c_seek_by(dir * seek_step(&a->in, b));
+	/* A new press can follow a tap before its animation ends. */
+	if (a->in.pressed[b]) wind->dir = 0;
+	mp4l_disc_seek(wind, play, plat_now_ms(), dir, before, mp4c_now()->at);
+}
+
 static mp4_exit mp4_now_screen_run(app *a)
 {
+	mp4l_wind previous = { 0 };
 	struct {
 		mu_state st;
 		int at, len, index, count, mode, chapter, speed;
@@ -1482,8 +1498,12 @@ static mp4_exit mp4_now_screen_run(app *a)
 		unsigned now;
 		bool touched = false, video, fresh = false, lock = false, over;
 		mp4_quicked quick;
-		int b;
+		int b, dir;
+		mp4l_wind wind = previous;
 
+		/* Only the foreground music screen carries a seek to its next
+		 * frame. A panel, menu, lock or video skips that handoff. */
+		previous = (mp4l_wind){ 0 };
 		mp4_screen_poll();
 		cover_answers();
 		mn = mp4c_now();
@@ -1636,10 +1656,16 @@ static mp4_exit mp4_now_screen_run(app *a)
 			memset(&drawn, 0, sizeof drawn);
 			ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
 		}
-		if (in_repeat(&a->in, IN_L1))       { moved_sound(a, IN_L1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_prev(); }
-		if (in_repeat(&a->in, IN_R1))       { moved_sound(a, IN_R1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_next(); }
-		if (in_repeat(&a->in, IN_LEFT))     { moved_sound(a, IN_LEFT); mp4c_seek_by(-seek_step(&a->in, IN_LEFT)); }
-		if (in_repeat(&a->in, IN_RIGHT))    { moved_sound(a, IN_RIGHT); mp4c_seek_by(+seek_step(&a->in, IN_RIGHT)); }
+		if (in_repeat(&a->in, IN_L1)) {
+			wind.dir = 0;
+			moved_sound(a, IN_L1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_prev();
+		}
+		if (in_repeat(&a->in, IN_R1)) {
+			wind.dir = 0;
+			moved_sound(a, IN_R1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_next();
+		}
+		if (in_repeat(&a->in, IN_LEFT)) np_seek_key(a, IN_LEFT, &wind);
+		if (in_repeat(&a->in, IN_RIGHT)) np_seek_key(a, IN_RIGHT, &wind);
 		/* X: a song's and a video's Details above; a book's here, with the
 		 * lock in it */
 		if (lock || (music || video ? mp4_keys_chord(a) : keys_more(a, np_under))) {
@@ -1767,8 +1793,11 @@ static mp4_exit mp4_now_screen_run(app *a)
 		 * Include the battery even when paused and no playback time moves. */
 		if (!battery_now(&shown.battery_pct, &shown.charging)) shown.battery_pct = -1;
 
-		if (touched || memcmp(&shown, &drawn, sizeof shown) || (int)(now - due) >= 0) {
-			unsigned wait = np_draw_now(a, mn, next);
+		dir = mp4l_disc_wind(&wind, music && np_look() == MP4L_VINYL ? mp4c_play_id() : 0, now,
+		                      a->in.down[IN_LEFT], a->in.down[IN_RIGHT]);
+		previous = wind;
+		if (dir || touched || memcmp(&shown, &drawn, sizeof shown) || (int)(now - due) >= 0) {
+			unsigned wait = dir ? npl_draw_wind(a, mn, &wind) : np_draw_now(a, mn, next);
 			Uint32 osd;
 
 #ifdef ZYPEROS_DESK

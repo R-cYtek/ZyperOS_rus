@@ -1241,6 +1241,11 @@ void mp4c_toggle(void)
 void mp4c_on_before_heard(void (*fn)(void)) { g_before_heard = fn; }
 
 bool mp4c_named(void) { return !g_unnamed; }
+
+unsigned mp4c_play_id(void)
+{
+	return mp4c_named() && (g_now.state == MU_PLAYING || g_now.state == MU_PAUSED) ? g_play_id : 0;
+}
 bool mp4c_lost(void) { return g_lost.live; }
 
 bool mp4c_heard(void) { return g_now.state == MU_PLAYING || g_asked; }

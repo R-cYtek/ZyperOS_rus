@@ -746,7 +746,7 @@ static float arm_target(const mu_now *mn)
  * arm. `gap` says the last frame was long ago (a menu, the lock, Now
  * Playing opening), and then the tape and the needle are where the song is
  * with no rewind or glide to get there */
-static void turn_step(mp4l_id look, const mu_now *mn, float dt, bool gap)
+static void turn_step(mp4l_id look, const mu_now *mn, float dt, bool gap, const mp4l_wind *wind, unsigned now)
 {
 	float target = song_frac(mn);
 
@@ -763,7 +763,7 @@ static void turn_step(mp4l_id look, const mu_now *mn, float dt, bool gap)
 		mp4l_tape_step(&g_tape, dt, mn->index, target, g_spin.v, CAS_TAPE_SPEED, CAS_HUB_R,
 		               CAS_PACK_R, CAS_WIND);
 	else
-		mp4l_disc_step(&g_disc, dt, g_spin.v, arm_target(mn));
+		mp4l_disc_frame(&g_disc, dt, g_spin.v, arm_target(mn), wind, now);
 }
 
 static bool turn_moving(mp4l_id look, const mu_now *mn)
@@ -1297,7 +1297,7 @@ static unsigned vinyl(SDL_Renderer *r, const npl_frame *F, const mu_now *mn, uns
 	(void)cr;
 
 	/* In pixel art (src/pixvinyl.h): the platter, the record's face, its
-	 * label turning, the light that does not, the spindle, and the tonearm
+	 * label and light turning together, the spindle, and the tonearm
 	 * on its base, turned to put its needle on the song. The record's
 	 * middle is on the grid, so every cell is whole pixels. */
 	if (!pv_ready(r, &g_pix_vin, th, theme_index() == DS_DARK, cover_rgb_darken(rgb, 0.20f, 0.55f), n))
@@ -1316,7 +1316,7 @@ static unsigned vinyl(SDL_Renderer *r, const npl_frame *F, const mu_now *mn, uns
 /* ---- the look --------------------------------------------------------------------- */
 
 /* Now Playing in `look`, its bars stepped to `bands` (NULL: falling) */
-static unsigned look_draw(app *a, mp4l_id look, const mu_now *mn, const uint8_t *bands)
+static unsigned look_draw(app *a, mp4l_id look, const mu_now *mn, const uint8_t *bands, const mp4l_wind *wind)
 {
 	SDL_Renderer *r = a->r;
 	key_hint h[KEYHINTS_MAX];
@@ -1333,7 +1333,7 @@ static unsigned look_draw(app *a, mp4l_id look, const mu_now *mn, const uint8_t 
 
 		/* A shot's tape where its song is, the hubs at rest */
 		if (look == MP4L_CASSETTE || look == MP4L_VINYL)
-			turn_step(look, mn, gap || M.shot ? 0 : dt, gap || M.still || M.shot);
+			turn_step(look, mn, gap || M.shot ? 0 : dt, gap || M.still || M.shot, wind, now);
 	}
 	motion_step(look, bands);
 	frame_layout(&F, h, nh);
@@ -1347,7 +1347,7 @@ static unsigned look_draw(app *a, mp4l_id look, const mu_now *mn, const uint8_t 
 	keyhints_draw(r, h, nh, DS_MARGIN, ZYPEROS_SCREEN_W - DS_MARGIN, F.keys_cy, KEYHINTS_SPREAD,
 	              true, 255);
 	/* Music playing moves every frame; paused, until the bars are down */
-	if (!M.still && !M.shot && (mn->state == MU_PLAYING || !mp4l_bars_rest(&M.bars) ||
+	if (!M.still && !M.shot && (wind || mn->state == MU_PLAYING || !mp4l_bars_rest(&M.bars) ||
 	                            ((look == MP4L_CASSETTE || look == MP4L_VINYL) && turn_moving(look, mn))))
 		wait = 0;
 	corner = draw_topbar(r, theme_index(), UI_TEXT_SOFT, wait <= 50 || frames_wanted());
@@ -1356,7 +1356,12 @@ static unsigned look_draw(app *a, mp4l_id look, const mu_now *mn, const uint8_t 
 
 unsigned npl_draw(app *a, mp4l_id look, const mu_now *mn)
 {
-	return look_draw(a, look, mn, sound_bands(mn->state == MU_PLAYING));
+	return look_draw(a, look, mn, sound_bands(mn->state == MU_PLAYING), NULL);
+}
+
+unsigned npl_draw_wind(app *a, const mu_now *mn, const mp4l_wind *wind)
+{
+	return look_draw(a, MP4L_VINYL, mn, sound_bands(mn->state == MU_PLAYING), wind);
 }
 
 /* ---- the bench ---------------------------------------------------------------------- */
@@ -1403,7 +1408,7 @@ void npl_bench(app *a, const mu_now *mn0, int frames)
 		if (mn.state == MU_PLAYING) mn.at += 1.0 / 60;
 		show_bands(lv, t);
 		t0 = SDL_GetPerformanceCounter();
-		look_draw(a, look, &mn, mn.state == MU_PLAYING ? lv : NULL);
+		look_draw(a, look, &mn, mn.state == MU_PLAYING ? lv : NULL, NULL);
 		SDL_RenderFlush(a->r);
 		ms[i] = (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)f;
 		sum += ms[i];
@@ -1521,7 +1526,7 @@ void npl_preview(app *a, mp4l_id look, int x, int y, int w, int h)
 
 		show_bands(lv, now - since);
 		if (shot_path) shot_bars(look);
-		look_draw(a, look, mn, shot_path ? NULL : lv);
+		look_draw(a, look, mn, shot_path ? NULL : lv, NULL);
 	}
 	ui_fit_away(false);
 	if (SDL_SetRenderTarget(r, half) == 0) SDL_RenderCopy(r, full, NULL, NULL);

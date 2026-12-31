@@ -82,35 +82,53 @@ static void disc(cells *c, float mx, float my, float rad, pc ink, pc lit, pc sha
 
 /* ---- the record's face ------------------------------------------------------------ */
 
-typedef struct { pc vinyl; int tracks; } face_ctx;
+typedef struct { pc vinyl; int tracks; pv_tex *tex; } face_ctx;
 
-/* The vinyl's tone a cell: the lead-in and the lead-out smooth and dark,
- * the grooves two tones a cell apart, a gap between two songs the darkest,
- * and over the grooves the light, two wedges of a lighter tone thinning
- * to their sides in the dither (the smooth drawing's bow tie, still while
- * the record turns under it) */
+static SDL_Color tint(pc c)
+{
+	return (SDL_Color){ (Uint8)lroundf(c.r), (Uint8)lroundf(c.g), (Uint8)lroundf(c.b), 255 };
+}
+
+/* Cache only the cells that disc() paints as grooves. Invert the
+ * original wedge falloff once per cell. Its dither threshold and
+ * distance from the spindle fix the angle at which it lights up. */
+static void groove_cell(pv_tex *t, float d, float a, int i, int j, pc base, pc lit)
+{
+	const float r = d / (VIN_R / PV_CELL);
+	const float fall = r < 0.45f ? 0 : r < 0.8f ? (r - 0.45f) / 0.35f : 1 - (r - 0.8f) * 3;
+	const float threshold = BAYER[j & 3][i & 3];
+	const float half = threshold < 0.9f * fall ? 0.42f - 0.30f * threshold / (0.9f * fall) : 0;
+	const int ring = (int)d;
+	const float deg = 180.0f / (float)M_PI;
+
+	if (ring >= PV_RINGS) return;
+	t->groove[t->count] = (pv_cell){
+		.i = (short)i, .j = (short)j, .next = t->ring[ring], .a = a * deg, .half = half * deg,
+		.lit = tint(lit),
+		.light = { tint(mixc(base, WHITE, 0.34f)), tint(mixc(lit, WHITE, 0.34f)) },
+		.dark = { tint(mixc(base, BLACK, 0.30f)), tint(mixc(lit, BLACK, 0.30f)) },
+	};
+	t->ring[ring] = t->count++;
+}
+
+/* The still texture keeps the two groove tones and the dark gaps. */
 static pc face_tone(void *ctx, float d, float a, int i, int j)
 {
 	const face_ctx *f = ctx;
-	const float out = VIN_GROOVE_OUT / PV_CELL, in = VIN_GROOVE_IN / PV_CELL, rad = VIN_R / PV_CELL;
-	float v, best = 0, w;
-	int k;
+	const float out = VIN_GROOVE_OUT / PV_CELL, in = VIN_GROOVE_IN / PV_CELL;
+	const float v = ((int)floorf(d) & 1) ? 0.10f : 0.0f;
+	const pc base = mixc(f->vinyl, WHITE, v);
+	/* Keep a one-cell gap up to eight songs. Beyond that, keep the
+	 * same fraction of each song as on the eight-song record: full
+	 * cells would meet and leave no groove for either reflection. */
+	const float half_gap = fminf(0.5f, 4.0f / f->tracks);
+	const int k = (int)lroundf((out - d) * f->tracks / (out - in));
 
 	if (d > out || d < in) return mixc(f->vinyl, BLACK, 0.12f);
-	v = ((int)floorf(d) & 1) ? 0.10f : 0.0f;
-	for (k = 1; k < f->tracks; k++)
-		if (fabsf(d - (out - (out - in) * (float)k / (float)f->tracks)) < 0.5f) return mixc(f->vinyl, BLACK, 0.30f);
-	for (k = 0; k < 2; k++) {
-		const float mid = k ? 1.14f : -2.0f, off = fabsf(remainderf(a - mid, 2 * (float)M_PI));
-
-		w = (0.42f - off) / 0.30f;
-		if (w > best) best = w;
-	}
-	if (best > 1) best = 1;
-	w = d / rad;
-	w = w < 0.45f ? 0 : w < 0.8f ? (w - 0.45f) / 0.35f : 1.0f - (w - 0.8f) / 0.2f * 0.6f;
-	if (best * w * 0.9f > BAYER[j & 3][i & 3]) return mixc(f->vinyl, WHITE, 0.26f + v);
-	return mixc(f->vinyl, WHITE, v);
+	if (k > 0 && k < f->tracks && fabsf(d - (out - (out - in) * k / f->tracks)) < half_gap)
+		return mixc(f->vinyl, BLACK, 0.30f);
+	if (f->tex) groove_cell(f->tex, d, a, i, j, base, mixc(f->vinyl, WHITE, 0.26f + v));
+	return base;
 }
 
 /* A cell of the label: inside its ring */
@@ -121,19 +139,28 @@ static bool in_label(int i, int j)
 
 /* The platter, the record on it with a hole for the label, and the
  * tonearm's base */
-static bool still_cells(cells *c, const ds_theme *th, bool dark, unsigned vinyl, int tracks)
+static bool still_cells(cells *c, pv_tex *tex, const ds_theme *th, bool dark, unsigned vinyl, int tracks)
 {
 	const pc raised = role(th->raised), ground = role(th->surface);
 	const pc ink = dark ? INK_DARK : INK_LIGHT;
 	const float a = VIN_PIVOT_A * (float)M_PI / 180.0f;
 	const float px = PV_CX + VIN_PIVOT_D * cosf(a) / PV_CELL, py = PV_CY + VIN_PIVOT_D * sinf(a) / PV_CELL;
-	face_ctx f = { hex(vinyl), tracks < 1 ? 1 : tracks };
+	face_ctx f = { hex(vinyl), tracks < 1 ? 1 : tracks, tex };
 	const pc lit = mixc(f.vinyl, WHITE, 0.30f), shade = mixc(f.vinyl, BLACK, 0.35f);
 	int i, j;
 
 	c->w = PV_W;
 	c->h = PV_H;
 	if (!(c->p = calloc((size_t)PV_W * PV_H, 4))) return false;
+	if (tex) {
+		if (!(tex->groove = malloc((size_t)PV_W * PV_H * sizeof *tex->groove))) {
+			free(c->p);
+			c->p = NULL;
+			return false;
+		}
+		tex->count = 0;
+		for (i = 0; i < PV_RINGS; i++) tex->ring[i] = -1;
+	}
 	/* The platter half a cell wider than its millimetres, so a whole ring
 	 * of it shows between its outline and the record's all the way round */
 	disc(c, PV_CX, PV_CY, VIN_PLATTER_R / PV_CELL + 0.5f, ink, mixc(raised, WHITE, 0.30f),
@@ -266,63 +293,64 @@ static bool print_cells(cells *c, unsigned vinyl)
 static const struct { unsigned char ring; short at, span; bool dark; } MARK[] = {
 	{ 24, 12, 3, false }, { 21, 40, 14, false }, { 18, 71, 4, false }, { 23, 97, 3, false }, { 15, 118, 5, false },
 	{ 20, 133, 4, false }, { 24, 160, 10, false }, { 13, 185, 6, false }, { 17, 204, 16, false }, { 22, 229, 3, false },
-	{ 19, 252, 4, false }, { 25, 266, 3, false }, { 14, 291, 5, false }, { 21, 312, 4, false }, { 23, 331, 12, false },
+	{ 19, 252, 4, false }, { 24, 266, 3, false }, { 14, 291, 5, false }, { 21, 312, 4, false }, { 23, 331, 12, false },
 	{ 16, 346, 4, false }, { 22, 41, 11, true }, { 18, 206, 13, true }, { 24, 333, 9, true },
 };
 #define MARKS ((int)(sizeof MARK / sizeof *MARK))
-#define MARK_CELLS 160   /* more than all of them cover */
+/* A fixed-size batch keeps the stack bounded, including on a single
+ * long song with no gaps. Flush a full batch without dropping cells. */
+#define PV_BATCH 160
+typedef struct {
+	SDL_Vertex v[PV_BATCH * 4];
+	int idx[PV_BATCH * 6], n;
+} pv_batch;
 
-static SDL_Color tint(pc c) { return (SDL_Color){ (Uint8)c.r, (Uint8)c.g, (Uint8)c.b, 255 }; }
-
-/* The grooves' cells, each with its angle and what a mark makes of its tone
- * there, in the light or out of it: a mark goes through the light, which
- * stays. A gap between two songs takes no mark. One pass over the stage,
- * from its end, so that each ring's cells follow one another from its top. */
-static bool groove_cells(pv_tex *t)
+static void flush_cells(SDL_Renderer *r, pv_batch *b)
 {
-	const face_ctx f = { hex(t->vinyl), t->tracks };
-	const SDL_Color gap = tint(mixc(f.vinyl, BLACK, 0.30f));
-	int i, j, n = 0;
-
-	if (!(t->groove = malloc((size_t)PV_W * PV_H * sizeof *t->groove))) return false;
-	for (i = 0; i < PV_RINGS; i++) t->ring[i] = -1;
-	for (j = PV_H - 1; j >= 0; j--)
-		for (i = PV_W - 1; i >= 0; i--) {
-			const float dx = (float)i + 0.5f - PV_CX, dy = (float)j + 0.5f - PV_CY, d = hypotf(dx, dy);
-			float a;
-			pc c;
-			SDL_Color s;
-
-			if (d > VIN_GROOVE_OUT / PV_CELL - 0.6f || d < VIN_GROOVE_IN / PV_CELL || d >= PV_RINGS) continue;
-			a = atan2f(dy, dx);
-			c = face_tone((void *)&f, d, a, i, j);
-			s = tint(c);
-			if (s.r == gap.r && s.g == gap.g && s.b == gap.b) continue;
-			t->groove[n] = (pv_cell){ (short)i, (short)j, t->ring[(int)d], a * 180.0f / (float)M_PI,
-			                          tint(mixc(c, WHITE, 0.34f)), tint(mixc(c, BLACK, 0.30f)) };
-			t->ring[(int)d] = n++;
-		}
-	return true;
+	if (b->n) SDL_RenderGeometry(r, NULL, b->v, b->n * 4, b->idx, b->n * 6);
+	b->n = 0;
 }
 
-/* The marks with the record turned `ang`: whole cells, in one call */
-static void marks(SDL_Renderer *r, const pv_tex *t, float ang)
+static void draw_cell(SDL_Renderer *r, pv_batch *b, const pv_cell *c, SDL_Color col)
 {
-	SDL_Vertex v[MARK_CELLS * 4];
-	int idx[MARK_CELLS * 6], n = 0, m, k, q;
+	int q, n = b->n++;
 
+	for (q = 0; q < 4; q++)
+		b->v[n * 4 + q] = (SDL_Vertex){ { (float)(c->i + (q & 1)), (float)(c->j + (q >> 1)) }, col, { 0, 0 } };
+	for (q = 0; q < 6; q++) b->idx[n * 6 + q] = n * 4 + "\0\1\2\2\1\3"[q];
+	if (b->n == PV_BATCH) flush_cells(r, b);
+}
+
+/* Both angles are in [-180, 180]. The other wedge is half a turn away. */
+static bool in_light(const pv_cell *c, float mid)
+{
+	float off = fabsf(c->a - mid);
+
+	if (off > 180.0f) off = 360.0f - off;
+	return off < c->half || 180.0f - off < c->half;
+}
+
+static void surface(SDL_Renderer *r, const pv_tex *t, float ang)
+{
+	const float mid = remainderf(ang - 2.0f * 180.0f / (float)M_PI, 360.0f);
+	pv_batch b;
+	int m, k;
+
+	b.n = 0;
+	for (k = 0; k < t->count; k++) {
+		const pv_cell *c = &t->groove[k];
+
+		if (in_light(c, mid)) draw_cell(r, &b, c, c->lit);
+	}
 	for (m = 0; m < MARKS; m++)
-		for (k = t->ring[MARK[m].ring]; k >= 0 && n < MARK_CELLS; k = t->groove[k].next) {
+		for (k = t->ring[MARK[m].ring]; k >= 0; k = t->groove[k].next) {
 			const pv_cell *c = &t->groove[k];
-			const SDL_Color col = MARK[m].dark ? c->dark : c->light;
+			const int lit = in_light(c, mid);
 
 			if (fmodf(c->a - ang - (float)MARK[m].at + 1080.0f, 360.0f) >= (float)MARK[m].span) continue;
-			for (q = 0; q < 4; q++)
-				v[n * 4 + q] = (SDL_Vertex){ { (float)(c->i + (q & 1)), (float)(c->j + (q >> 1)) }, col, { 0, 0 } };
-			for (q = 0; q < 6; q++) idx[n * 6 + q] = n * 4 + "\0\1\2\2\1\3"[q];
-			n++;
+			draw_cell(r, &b, c, MARK[m].dark ? c->dark[lit] : c->light[lit]);
 		}
-	if (n) SDL_RenderGeometry(r, NULL, v, n * 4, idx, n * 6);
+	flush_cells(r, &b);
 }
 
 /* ---- the textures ----------------------------------------------------------------- */
@@ -342,7 +370,7 @@ bool pv_cells(const ds_theme *th, bool dark, unsigned vinyl, int tracks, unsigne
 {
 	cells c = { 0 };
 
-	if (!still_cells(&c, th, dark, vinyl, tracks)) return false;
+	if (!still_cells(&c, NULL, th, dark, vinyl, tracks)) return false;
 	memcpy(out, c.p, (size_t)PV_W * PV_H * 4);
 	free(c.p);
 	return true;
@@ -364,7 +392,7 @@ bool pv_ready(SDL_Renderer *r, pv_tex *t, const ds_theme *th, bool dark, unsigne
 	t->dark = dark;
 	t->vinyl = vinyl;
 	t->tracks = tracks;
-	if (still_cells(&c, th, dark, vinyl, tracks)) t->still = texture_of(r, &c);
+	if (still_cells(&c, t, th, dark, vinyl, tracks)) t->still = texture_of(r, &c);
 	if (top_cells(&c, vinyl)) t->top = texture_of(r, &c);
 	if (arm_cells(&c, th, dark)) t->arm = texture_of(r, &c);
 	if (print_cells(&c, vinyl)) t->print = texture_of(r, &c);
@@ -373,7 +401,7 @@ bool pv_ready(SDL_Renderer *r, pv_tex *t, const ds_theme *th, bool dark, unsigne
 		SDL_SetTextureBlendMode(t->stage, SDL_BLENDMODE_BLEND);
 		SDL_SetTextureScaleMode(t->stage, SDL_ScaleModeNearest);
 	}
-	t->made = groove_cells(t) && t->still && t->top && t->arm && t->stage && t->print;
+	t->made = t->still && t->top && t->arm && t->stage && t->print;
 	if (!t->made) pv_free(t);
 	return t->made;
 }
@@ -412,6 +440,7 @@ void pv_draw(SDL_Renderer *r, pv_tex *t, int cx, int cy, SDL_Texture *cover, flo
 	float sx, sy;
 
 	if (!t->made) return;
+	ang = fmodf(ang, 360.0f);
 	SDL_RenderGetScale(r, &sx, &sy);
 	SDL_RenderGetViewport(r, &view);
 	SDL_RenderGetClipRect(r, &clip);
@@ -427,7 +456,7 @@ void pv_draw(SDL_Renderer *r, pv_tex *t, int cx, int cy, SDL_Texture *cover, flo
 	/* The label first: the record's hole over it is what cuts it round */
 	label(r, cover ? cover : t->print, VIN_LABEL_R / PV_CELL, ang);
 	SDL_RenderCopy(r, t->still, NULL, NULL);
-	marks(r, t, ang);
+	surface(r, t, ang);
 	SDL_RenderCopy(r, t->top, NULL, NULL);
 	SDL_RenderCopyExF(r, t->arm, NULL, &(SDL_FRect){ px - ARM_PX, py - ARM_PY, ARM_W, ARM_H }, arm_deg,
 	                  &(SDL_FPoint){ ARM_PX, ARM_PY }, SDL_FLIP_NONE);
