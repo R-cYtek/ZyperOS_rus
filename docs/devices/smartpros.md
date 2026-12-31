@@ -307,7 +307,23 @@ whose own firmware in TrimUI's system is another build; how warm the fan's
 curve keeps it, and what warms it on the charger. Off on a charger, it is
 awake on the charging screen, as this kernel has no sleep yet. battery.log
 (in **Download logs**) says which part it is: with the cable in it has a line
-every ten minutes, with the battery's temperature (`temp`, tenths of a
-degree), the power chip's (`chip`, the same), the processor's (`cpub`,
-`cpul`, `gpu`, thousandths), the fan's step, the current into the battery in
-mA, the charger's voltage in mV and its current limit in mA.
+every ten minutes, with the power chip's temperature (`chip`, tenths of a
+degree), the processor's (`cpub`, `cpul`, `gpu`, thousandths), the fan's step,
+the current into the battery in mA (`ma`) and the charger's current limit in
+mA. Up to 1.1.3-rc.2 `chip` and `ma` are one old number in every line: TrimUI's
+boot0 turns the two measurements on at each start, this boot loader does not,
+and the driver now does (`linux/patches/0013`, `make check-measure-start`; not
+tried on a unit yet).
+
+Two of its numbers say nothing here. `vbus` is 0, as TrimUI's system does not
+measure the charger's voltage either. `temp` is not the battery's as long as it
+stands still: TrimUI's U-Boot turns the thermistor off on this handheld at each
+start (`ntc_status` 0 in its own device tree, 1 in the Brick's, the Brick Pro's
+and the Smart Pro's) and gives the chip a fixed 25.4 C, which the charge limits
+then watch. The chip keeps that through a power-off, so it is still there under
+this system. It does not keep it when it loses all its power (an empty or
+unplugged battery, or POWER held for 16 seconds): by its data sheet every
+register is then back at its default, the thermistor's measurement on, and this
+boot loader and this kernel leave it on. Whether a unit has a thermistor at all
+is not known; with the measurement on and none there, the chip would read a
+battery that is too cold and not charge it.

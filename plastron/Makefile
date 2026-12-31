@@ -679,6 +679,28 @@ charger-input-check:
 			buildroot/board/smartpro/charger-input-check.c && \
 		$(CHARGER_INPUT_OUT)/check
 
+# The TrimUI Smart Pro S's power chip at a start
+# (board/smartpros/measure-start-check.c): the BSP driver's set-up of it as it
+# stands (measure-start-driver.c), its kernel patch put on it as the kernel
+# build does, with no line guessed, and what comes out run on this computer on
+# a chip of registers, with the numbers of the board's own device tree. No
+# Docker, no kernel, no device. Into out/.
+MEASURE_START_BOARD := buildroot/board/smartpros
+MEASURE_START_PATCH := $(wildcard $(MEASURE_START_BOARD)/linux/patches/0013-AXP2202-*.patch)
+MEASURE_START_DTS := $(MEASURE_START_BOARD)/dts/sun55iw3p1-trimui-smartpros.dts
+MEASURE_START_OUT := out/measure-start-check
+.PHONY: measure-start-check
+measure-start-check:
+	@[ -n "$(MEASURE_START_PATCH)" ] || { echo "no kernel patch for the Smart Pro S's power chip at a start" >&2; exit 1; }
+	@mkdir -p $(MEASURE_START_OUT) && \
+		awk '/x-powers,axp2202-bat-power-supply/ { p = 1 } p && /^\t\t};/ { exit } p' $(MEASURE_START_DTS) | \
+			sed -n 's/^[[:space:]]*\(pmu_[a-z0-9_]*\) = <\([0-9]*\)>;$$/{ "\1", \2 },/p' > $(MEASURE_START_OUT)/tree.h && \
+		cp $(MEASURE_START_BOARD)/measure-start-driver.c $(MEASURE_START_OUT)/driver.c && \
+		patch -s -F0 $(MEASURE_START_OUT)/driver.c < $(MEASURE_START_PATCH) && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(MEASURE_START_OUT) -o $(MEASURE_START_OUT)/check \
+			$(MEASURE_START_BOARD)/measure-start-check.c && \
+		$(MEASURE_START_OUT)/check
+
 # The RG35XX SP's battery status at the end of a charge
 # (board/rg35xxsp/charge-full-check.c): the driver's choice of a status as
 # Linux 7.2 has it (charge-full-driver.c), its kernel patch put on it as the

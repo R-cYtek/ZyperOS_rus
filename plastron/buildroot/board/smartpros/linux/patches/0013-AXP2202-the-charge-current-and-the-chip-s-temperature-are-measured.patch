@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Thu, 31 Dec 2026 16:00:00 -0300
+Subject: [PATCH] AXP2202: the charge current and the chip's temperature are
+ measured. The driver reads both and turns neither on: X-Powers leaves that to
+ the boot loader, and TrimUI's boot0 does it at each start (register C0h,
+ |= 0x33), ZyperOS's does not. So constant_charge_current and axp2202-usb's
+ temp said one old number for days, 226 mA and 23.1 C in one unit's battery
+ log, with the charger in and out. The battery's thermistor (bit 1) is left as
+ the start finds it. No voltage, no current and no limit changes
+
+---
+--- a/bsp/drivers/power/supply/axp2202_battery.c
++++ b/bsp/drivers/power/supply/axp2202_battery.c
+@@ -1359,6 +1359,16 @@
+ 	}
+ 	PMIC_DEV_DEBUG(bat_power->dev, "axp2202 model update ok:battery_exist:%d\n", battery_exist);
+ 	/*end of update battery model*/
++
++	/*
++	 * The charge current (bit 5) and the chip's temperature (bit 4) are
++	 * measured. TrimUI's boot0 turns both on at each start (C0h |= 0x33),
++	 * ZyperOS's boot loader does not, and off, their files say one old
++	 * number for days. The battery's thermistor (bit 1) is left as the
++	 * start finds it
++	 */
++	regmap_update_bits(bat_power->regmap, AXP2202_ADC_CH_EN0,
++			   BIT(5) | BIT(4), BIT(5) | BIT(4));
+ 
+ 	if (!bat_power->qc_supply_exist) {
+ 		/* set pre-charge current to 128mA*/
