@@ -52,5 +52,6 @@
  "Two videos can be open at once.": "Dois vídeos podem ficar abertos ao mesmo tempo.",
  "<code class=\"nb\">zy_video_error</code> says why a call said no, in one sentence for a log.": "<code class=\"nb\">zy_video_error</code> diz por que uma chamada disse não, em uma frase para um log.",
  "A larger picture than the size given to <code class=\"nb\">zy_video_open</code> is refused.": "Uma imagem maior que o tamanho passado a <code class=\"nb\">zy_video_open</code> é recusada.",
- "There is no sound here. An app decodes its own, and plays it through SDL.": "Não há som aqui. Um app decodifica o próprio som e o toca pelo SDL."
+ "There is no sound here. An app decodes its own, and plays it through SDL.": "Não há som aqui. Um app decodifica o próprio som e o toca pelo SDL.",
+ "The R36S's yes is for the R36S's own board. A clone board says no: its memory runs slower, or nobody has measured it.": "O sim do R36S vale para a placa própria do R36S. Uma placa clone diz não: a memória dela é mais lenta, ou ninguém a mediu."
 }

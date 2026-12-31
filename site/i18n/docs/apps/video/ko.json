@@ -52,5 +52,6 @@
  "Two videos can be open at once.": "동영상 두 개를 동시에 열 수 있어요.",
  "<code class=\"nb\">zy_video_error</code> says why a call said no, in one sentence for a log.": "<code class=\"nb\">zy_video_error</code>는 호출이 거절한 이유를 로그용 문장 하나로 알려 줘요.",
  "A larger picture than the size given to <code class=\"nb\">zy_video_open</code> is refused.": "<code class=\"nb\">zy_video_open</code>에 지정한 크기보다 큰 화면은 거부돼요.",
- "There is no sound here. An app decodes its own, and plays it through SDL.": "여기에는 소리가 없어요. 앱이 직접 디코딩해 SDL로 재생해요."
+ "There is no sound here. An app decodes its own, and plays it through SDL.": "여기에는 소리가 없어요. 앱이 직접 디코딩해 SDL로 재생해요.",
+ "The R36S's yes is for the R36S's own board. A clone board says no: its memory runs slower, or nobody has measured it.": "R36S의 가능하다는 답은 R36S 자체 보드에만 해당해요. 클론 보드에서는 안 된다고 답해요. 메모리가 더 느리게 동작하거나, 아직 아무도 측정하지 않았기 때문이에요."
 }

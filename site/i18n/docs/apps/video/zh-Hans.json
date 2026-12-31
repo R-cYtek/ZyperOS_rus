@@ -52,5 +52,6 @@
  "Two videos can be open at once.": "可以同时打开两个视频。",
  "<code class=\"nb\">zy_video_error</code> says why a call said no, in one sentence for a log.": "<code class=\"nb\">zy_video_error</code> 用一句适合写入日志的话说明调用为何被拒绝。",
  "A larger picture than the size given to <code class=\"nb\">zy_video_open</code> is refused.": "大于传给 <code class=\"nb\">zy_video_open</code> 的尺寸的画面会被拒绝。",
- "There is no sound here. An app decodes its own, and plays it through SDL.": "这里没有声音。应用自己解码声音，并通过 SDL 播放。"
+ "There is no sound here. An app decodes its own, and plays it through SDL.": "这里没有声音。应用自己解码声音，并通过 SDL 播放。",
+ "The R36S's yes is for the R36S's own board. A clone board says no: its memory runs slower, or nobody has measured it.": "R36S 的“可以”只针对 R36S 自己的主板。克隆主板的回答是“不可以”：它的内存运行得更慢，或者没有人测量过。"
 }
