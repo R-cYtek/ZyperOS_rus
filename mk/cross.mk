@@ -313,7 +313,7 @@ $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkline.h tools/pksend.h src/sendlink.h 
                    tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h tools/pkcopy.h tools/pkmotor.h diatom/port/brick_motor.h src/portpad.h \
                    src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkrumble.h src/zyrun.h tools/pkshutter.h src/uisound.h src/pcm_out.h src/btvol.h \
                    src/mixbus.h src/mixsession.h src/mixlevels.h src/eq.h \
-                   src/device/brick_motorpin.h src/speakerquiet.h src/shareidle.h src/screenshare.h src/fileio.h src/device/handhelds.h src/device/evown.h src/device/outread.c src/outpad.h src/stickpad.h tools/pkusb.h \
+                   src/device/brick_motorpin.h src/speakerquiet.h src/shareidle.h src/shareevents.h src/screenshare.h src/fileio.h src/device/handhelds.h src/device/evown.h src/device/outread.c src/outpad.h src/stickpad.h tools/pkusb.h \
                    src/sysrec.h src/capshare.h src/capsay.h src/spawn.h \
                    src/recpill.h src/hudglyphs.h src/sharesign.h src/sharetie.h src/recplane.h
 	mkdir -p $(BUILD)
