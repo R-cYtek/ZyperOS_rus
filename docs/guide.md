@@ -3361,6 +3361,8 @@ with Wi-Fi File Transfer.
 same code. Viewers see all that a port shows, also what you type in it. A few ports
 cannot be shown: the other screen says so, and the picture is back when you leave
 the port.
+A share to a TV ends when a port or an app starts, and so does a share over USB
+Cable or Hotspot.
 
 **To stop.** Open Share Screen again and press A. A share also stops by itself
 when the Wi-Fi goes away, when you open the card on a computer as a USB drive,

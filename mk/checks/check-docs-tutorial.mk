@@ -6,7 +6,7 @@ CHECKS += check-docs-tutorial
 #| page's `draw` in the template's place, with the `case` for A's sound, builds with no warning;
 #| the app runs as each handheld the page names and in the dark theme; `zyper check` prints the
 #| page's block line for line. All of it on the SDK of the release that the page's clone line
-#| names, taken out of that tag with git (a clone without the tag fails). `make docs-shots`
+#| names, taken out of that tag with git (the tree's own version with no tag yet: the tree; any other missing tag fails). `make docs-shots`
 #| writes the page's pictures from the same run
 
 check-docs-tutorial:
