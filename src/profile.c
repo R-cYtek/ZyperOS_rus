@@ -158,11 +158,28 @@ bool plat_gpu_shaders(void)          { return active->gpu_shaders; }
 bool plat_gpu_frames(void)           { return active->gpu_frames; }
 bool plat_speaker_mono(void)         { return active->speaker_mono; }
 const char *plat_video_big(void)     { return active->video_big; }
+bool dev_plays_video(const device_profile *p)
+{
+	char line[256] = "", *at = line, *end;
+	long most = 0, hz;
+	FILE *f;
+
+	if (!p->video || !p->video->codec) return false;
+	if (!p->video_memory.clocks) return true;
+	if ((f = fopen(p->video_memory.clocks, "re"))) {
+		if (!fgets(line, sizeof line, f)) line[0] = '\0';
+		fclose(f);
+	}
+	for (; (hz = strtol(at, &end, 10)), end != at; at = end)
+		if (hz > most) most = hz;
+	return most >= p->video_memory.hz;
+}
+bool plat_plays_video(void)          { return dev_plays_video(active); }
 appneeds plat_app_needs(void)
 {
 	return appneeds_of((const bool[APPNEEDS]){
 		[APPNEEDS_STICK] = active->input.stick[DEV_STICK_L].present || active->input.stick[DEV_STICK_R].present,
-		[APPNEEDS_VIDEO] = active->video && active->video->codec,
+		[APPNEEDS_VIDEO] = plat_plays_video(),
 	});
 }
 int plat_boost_vol_cells(void)       { return active->boost_vol_cells; }

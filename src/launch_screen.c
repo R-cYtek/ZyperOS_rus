@@ -779,6 +779,7 @@ static bool app_env_write(void)
 	card2_state c2;
 	appenv e = {
 		.device = plat_profile()->id,
+		.no_video = !plat_plays_video(),
 		.dark = th == DS_DARK,
 		.tone = DS_TONE_ID[th][l->tone[th] >= 0 && l->tone[th] < DS_TONES ? l->tone[th] : 0],
 		.accent = DS_ACCENT_ID[l->accent >= 0 && l->accent < DS_ACCENTS ? l->accent : 0],

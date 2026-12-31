@@ -480,6 +480,44 @@ static void app_needs(void)
 	plat_profile_select(was);
 }
 
+/* The boards of one handheld that differ in their memory: only one as fast as
+ * the measured one's plays a video for an app */
+static void plays_video(void)
+{
+	static const dev_video ONE[] = { { "h264", 640, 480, 60, true }, { NULL, 0, 0, 0, false } };
+	static const struct { const char *clocks; bool plays; const char *what; } BOARD[] = {
+		{ "528000000 \n", true, "the measured board's one clock: it plays" },
+		{ "194000000 328000000 666000000\n", true, "the highest of several is above it: it plays" },
+		{ "666000000 194000000\n", true, "...whatever their order" },
+		{ "333000000\n", false, "a slower memory: it does not" },
+		{ "", false, "an empty list: it does not" },
+		{ "auto 666000000\n", false, "a list that starts with no number: it does not" },
+		{ NULL, false, "a board whose kernel sets no memory clock: it does not" },
+	};
+	char path[] = "/tmp/zy-memory-XXXXXX";
+	device_profile p = { .video = ONE };
+	int fd = mkstemp(path);
+
+	if (fd < 0) { ck(false, "a scratch file for the memory's clocks"); return; }
+	close(fd);
+	ck(dev_plays_video(&p), "video: a handheld whose boards are all as the measured one plays what it says");
+	p.video_memory.clocks = path;
+	p.video_memory.hz = 528000000;
+	for (size_t i = 0; i < sizeof BOARD / sizeof BOARD[0]; i++) {
+		char what[128];
+		FILE *f;
+
+		if (!BOARD[i].clocks) unlink(path);
+		else if ((f = fopen(path, "w"))) { fputs(BOARD[i].clocks, f); fclose(f); }
+		snprintf(what, sizeof what, "video: %s", BOARD[i].what);
+		ck(dev_plays_video(&p) == BOARD[i].plays, what);
+	}
+	unlink(path);
+	p.video_memory.clocks = NULL;
+	p.video = NULL;
+	ck(!dev_plays_video(&p), "video: a handheld nobody measured plays none");
+}
+
 static void rg35xxsp(void)
 {
 	const device_profile *p = &device_profile_rg35xxsp;
@@ -2194,6 +2232,7 @@ int main(void)
 	tutorial();
 	places();
 	app_needs();
+	plays_video();
 	system_has();
 	thermal();
 	throttle_trips();

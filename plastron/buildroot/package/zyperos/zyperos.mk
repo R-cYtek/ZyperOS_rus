@@ -153,13 +153,18 @@ endef
 # profiles, a few hundred bytes each): every handheld's, so the launcher
 # names the one it wears to an app as it starts it (ZY_FACTS), a handheld
 # this image carries among them, and default.txt, the image's own, for an
-# app started with none named. In the image, read only, as zyrun is
+# app started with none named. In the image, read only, as zyrun is. Beside
+# each that says what it plays (its `video` lines) the same without them,
+# <id>-novideo.txt, for a board of that handheld whose memory is slower than
+# the measured one's (ZyperOS's src/appenv.h, APPENV_NO_VIDEO)
 define ZYPEROS_INSTALL_SDK
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/libzyper.so.1 $(TARGET_DIR)/usr/lib/libzyper.so.1
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/libzyvideo.so.1 $(TARGET_DIR)/usr/lib/libzyvideo.so.1
 	rm -rf $(TARGET_DIR)/usr/share/zyperos/sdk/facts
 	mkdir -p $(TARGET_DIR)/usr/share/zyperos/sdk/facts
 	$(INSTALL) -m 0644 $(@D)/sdk/facts/*.txt $(TARGET_DIR)/usr/share/zyperos/sdk/facts/
+	cd $(TARGET_DIR)/usr/share/zyperos/sdk/facts && for f in $$(grep -l '^video ' *.txt); do \
+		sed '/^video /d' $$f > $${f%.txt}-novideo.txt && chmod 0644 $${f%.txt}-novideo.txt || exit 1; done
 	$(INSTALL) -m 0644 $(@D)/sdk/facts/$(ZYPEROS_DEVICE).txt $(TARGET_DIR)/usr/share/zyperos/sdk/facts/default.txt
 endef
 

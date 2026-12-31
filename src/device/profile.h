@@ -293,6 +293,12 @@ typedef struct device_profile {
 	/* What it plays for an app, ended by a codec of NULL; NULL until the
 	 * handheld was measured, and zy_video_can then says no to everything */
 	const dev_video *video;
+	/* The memory it was measured with, where boards of this handheld differ
+	 * in it: the file the kernel lists the memory's clocks in, and the least
+	 * that the highest of them is, in Hz. A board with no such file, or with
+	 * a slower memory, plays no video for an app: nobody measured one
+	 * (dev_plays_video). NULL where every board is as the measured one. */
+	struct { const char *clocks; long hz; } video_memory;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
 	 * NULL-ended, or NULL where none is read */
@@ -508,6 +514,12 @@ bool plat_gpu_frames(void);
  * everything else (src/audioout.h). */
 bool plat_speaker_mono(void);
 const char *plat_video_big(void);
+/* Whether a board that wears `p` plays what its `video` says: there is
+ * something, and the board's memory is as the measured one's; and the same
+ * of the profile this one wears. What an app is told of it (src/appenv.h)
+ * and what the store offers it (plat_app_needs) are both this answer. */
+bool dev_plays_video(const device_profile *p);
+bool plat_plays_video(void);
 /* What an app may need and this handheld has (src/appneeds.h), by the
  * profile it wears */
 appneeds plat_app_needs(void);

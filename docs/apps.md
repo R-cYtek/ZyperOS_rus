@@ -217,9 +217,12 @@ What a handheld plays is measured on it (`tools/zyvideo-bench.c`) and is in
 its facts, a line a size, `video h264 640 480 60 low-delay`: 95 units in 100
 decoded, copied to a texture and drawn in three quarters of a picture's time,
 at the bitrate a game is sent with. A handheld with no line plays no video,
-and `zy_video_can` says so; nobody guesses for it. Low delay has lines of its
-own, since the cores can then share only the slices of one picture, and
-`zy_video_can` is asked with the flags the video is opened with.
+and `zy_video_can` says so; nobody guesses for it. Boards of one handheld can
+differ in their memory: where the profile names the clock it was measured at
+(`video_memory`), a board with a slower memory, or whose kernel sets none,
+plays no video, and its apps and the store are told so. Low delay has lines
+of its own, since the cores can then share only the slices of one picture,
+and `zy_video_can` is asked with the flags the video is opened with.
 
 - **`zy_video_put` decodes on the thread that calls it**, any one thread of
   the app's, and returns when it is done: it can say at once that a unit was
@@ -424,7 +427,7 @@ and no app is built again for it.
 
 | In the environment | |
 |---|---|
-| `ZY_FACTS` | The facts file of the handheld the launcher wears. With none, the image's own, `default.txt` there. |
+| `ZY_FACTS` | The facts file of the handheld the launcher wears; on a board of it that plays no video for an app (Video, below), the same file without its `video` lines, `<id>-novideo.txt`. With none, the image's own, `default.txt` there. |
 | `ZY_APP_DIR`, `ZY_DATA_DIR` | The pack and the app's own folder, as the box has them (`/app`, `/data`). |
 | `ZY_CACHE_DIR` | Its cache (`/cache`). |
 | `ZY_ALLOWED` | What the player allowed it of what it asks for, words with spaces between them. |
