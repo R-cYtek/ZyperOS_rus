@@ -5,7 +5,20 @@
  * the PNG the same pixels as the frame, from both of a core's formats.
  *
  *     make check-statepic */
+#include <errno.h>
 #include <time.h>
+#include <unistd.h>
+
+/* A card that does not write out a rename: once the file named here is there,
+ * no fsync works (src/safemove.h, SAFEMOVE_UNSYNCED) */
+static const char *stuck;
+static int card_fsync(int fd)
+{
+	if (!stuck || access(stuck, F_OK)) return fsync(fd);
+	errno = EIO;
+	return -1;
+}
+#define SAFEMOVE_FSYNC(fd) card_fsync(fd)
 
 #include "picwrite.h"
 
@@ -138,6 +151,13 @@ static void writes(void)
 	mkdir(in("b.2.png.tmp"), 0755);
 	ck(!pic_write(in("b.2.png"), "new", 3) && !there("b.2.png") && there("b.2.bmp"),
 	   "one the card does not take: the picture from before stays");
+	put("b.7.bmp", "old", 1000);
+	stuck = in("b.7.png");
+	ck(!pic_write(stuck, "new", 3) && there("b.7.bmp"),
+	   "one the card has not written out: the picture from before stays, and it is said");
+	stuck = NULL;
+	ck(there("b.7.png") && !there("b.7.png.tmp"), "the new one stays as well");
+	ck(pic_write(in("b.7.png"), "new", 3) && !there("b.7.bmp"), "and the next save takes the old one away");
 	put("b.3.png", "whole", 1000);
 	put("b.3.png.tmp", "ha", 1000);
 	ck(pic_write(in("b.3.png"), "again", 5) && !there("b.3.png.tmp"), "over what a cut left of an earlier one");
