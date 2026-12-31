@@ -383,9 +383,9 @@ void plat_input_flush_to(uint64_t us);   /* required */
  * a game's (plat_input_from). Anything else opened it: a plain flush. */
 void plat_input_open(bool menu);   /* shared: platform.c */
 /* The in-game menu over a port, first of all: portkeys's own files of the
- * buttons taken for this program's (src/device/padgift.h), and when its MENU
- * was let go, 0 for no such word */
-uint64_t plat_input_given(void);   /* required: src/device/padgift.h has it for a handheld */
+ * buttons taken for this program's, and when its MENU was let go, 0 for no
+ * such word. Each platform file includes padgift.h, whose files they are. */
+uint64_t plat_input_given(void);   /* shared: device/padgift.h */
 /* A game's pause: its MENU was let go at `us` (PAUSED up=), for the next
  * plat_input_open, until a poll; 0 for one that says no time. */
 void plat_input_from(uint64_t us);   /* shared: platform.c */
