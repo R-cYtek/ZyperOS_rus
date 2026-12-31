@@ -91,6 +91,7 @@ bool diatom_options_take_update(void) { return false; }
 bool diatom_port_input_axes(int16_t axes[4]) { (void)axes; return false; }
 bool diatom_port_input_lstick(int16_t *x, int16_t *y) { (void)x; (void)y; return false; }
 void diatom_port_input_menu(uint32_t also, bool held) { (void)also; (void)held; }
+uint64_t diatom_port_input_menu_up(void) { return 0; }
 void diatom_port_input_poll(void) {}
 uint32_t diatom_port_input_pressed(void) { return 0; }
 uint32_t diatom_port_input_state(void) { return 0; }
