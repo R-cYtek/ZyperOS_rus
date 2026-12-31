@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* What the store's list says of the apps on the card, as the store's
- * program leaves it for the shelf: Apps/.store/state.txt, text, one line an
+ * program leaves it for the shelf: Apps/.store/state-<level>.txt, text, one line an
  * app,
  *
  *   <id> <state> <text>
@@ -47,12 +47,12 @@
 #ifndef ZYPEROS_APPSTATE_H
 #define ZYPEROS_APPSTATE_H
 
-#include "zypack.h"
+#include "zyapp.h"
 
 #include <stdbool.h>
 #include <stddef.h>
 
-#define APPSTATE_FILE       ".store/state.txt"   /* under Apps/ */
+#define APPSTATE_FILE       ".store/" ZYAPP_STORE_STATE   /* under Apps/ */
 #define APPSTATE_FILE_MAX   (64 * 1024)
 #define APPSTATE_TEXT_CHARS 160
 

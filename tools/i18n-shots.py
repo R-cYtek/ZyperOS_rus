@@ -3608,12 +3608,12 @@ def make_cards(top):
     (APPS_CHECK.app(cards["apps"], APPS_CHECK.BROKEN, words=False) / "zyper.manifest").write_text(
         "zyper-pack 1\nid bent-pack\nname\n")
     (cards["apps"] / "Apps/.store").mkdir()
-    (cards["apps"] / "Apps/.store/state.txt").write_text(APPS_CHECK.STATES + "dice-tray update 1.1.0\n")
+    (cards["apps"] / "Apps/.store/state-2.txt").write_text(APPS_CHECK.STATES + "dice-tray update 1.1.0\n")
     # ...and with one app, an update waiting for it: a count's one form
     R.demo_card(cards["apps1"], None, {"artwork": {}})
     APPS_CHECK.app(cards["apps1"], "dice-tray")
     (cards["apps1"] / "Apps/.store").mkdir()
-    (cards["apps1"] / "Apps/.store/state.txt").write_text("dice-tray update 1.1.0\n")
+    (cards["apps1"] / "Apps/.store/state-2.txt").write_text("dice-tray update 1.1.0\n")
     # The store's card: its kept list, its pictures, apps in every state;
     # and a card with the list and no app
     R.demo_card(cards["store"], None, {"artwork": {}})

@@ -128,7 +128,7 @@ def trial(tmp, mode, device, delay=False):
     S.A.app(base, 'raw-app', words=False)
     S.installed(base, 'block-drop')
     (base / 'Apps/block-drop/app.zyper').write_bytes(b'block-drop')
-    os.utime(base / 'Apps/.store/state.txt', (1, 1))
+    os.utime(base / 'Apps/.store/state-2.txt', (1, 1))
     extract = base / 'zyapp'
     extract.write_text('#!/bin/sh\necho called >> "$ZYPEROS_CARD/extract"\nexit 125\n')
     extract.chmod(0o755)

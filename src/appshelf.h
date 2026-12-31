@@ -71,7 +71,7 @@ typedef struct {
 bool apps_is_app(const char *apps_dir, const char *name);
 
 /* The apps of `card`/Apps, by name (case not counting, then by id), with
- * the store's word on each (Apps/.store/state.txt). A malloc'd array (free
+ * the store's word on each (Apps/.store/state-<level>.txt). A malloc'd array (free
  * it), NULL with none; how many. `skipped`, when not NULL: the folders of
  * Apps that are no apps, dot folders not counted. */
 int apps_list(const char *card, app_item **out, int *skipped);
