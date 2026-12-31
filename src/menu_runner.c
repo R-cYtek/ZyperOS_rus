@@ -556,8 +556,9 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		/* tools/desk's `state`: the panel as drawn, its heading ("" for none)
 		 * and the row under the cursor, for a check that waits for a key's
 		 * screen rather than for a time. A row with a picture before its
-		 * name (MENU_ART_MARK) is said by its words */
-		desk_note_focus(heading ? heading : "", sel,
+		 * name (MENU_ART_MARK) is said by its words. Over a game, once a
+		 * press is the menu's (`seen`): the check's next one is */
+		if (seen) desk_note_focus(heading ? heading : "", sel,
 		                sel >= 0 && sel < n && rows[sel].label ? menu_art_words(rows[sel].label) : "");
 #endif
 		plat_draw_osd(a->r);
