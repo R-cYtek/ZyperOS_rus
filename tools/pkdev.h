@@ -66,6 +66,9 @@ struct pkdev_motor_ops {
 };
 extern const struct pkdev_motor_ops *const pkdev_app_motor;
 
+/* If a jack reading fails, use headphone gain without reporting a plug. */
+extern const bool pkdev_unknown_headphone_gain;
+
 /* Position `vol` (0 to PK_VOL_MAX) on the codec, by its controls on the
  * mixer `mixer` (/dev/snd/controlC0, -1 for none), for the output in use:
  * `jack` a plug in the headphone jack, `quiet` the speaker cut because a TV

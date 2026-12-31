@@ -47,6 +47,9 @@
 /* The codec's raw gain for position v, by the window of the output in use. */
 static inline long px2_gain_raw(int v, int headphones)
 {
+#ifdef RK817_SPEAKER_RAW
+	if (!headphones) return RK817_SPEAKER_RAW(v);
+#endif
 	return v == 0 ? 0
 	     : GAIN_RAW_MAX - aout_level_to_raw(v, VOL_MAX,
 	                                        headphones ? HP_ATT_TOP : SPK_ATT_TOP,

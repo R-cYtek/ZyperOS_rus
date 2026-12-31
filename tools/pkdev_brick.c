@@ -39,6 +39,8 @@ const char *const pkdev_backlight_file = NULL;
  * the GPU alone, with no display to set (diatom/port/brick.c) */
 const char *const pkdev_menu_fb = "/dev/fb0";
 
+const bool pkdev_unknown_headphone_gain = false;
+
 /* And no cursor window to borrow: the display engine's own layer above fb0's
  * takes the overlay, as TrimUI's system puts its notices there
  * (tools/pklayer_sunxi.c). The panel and its turn are read as portkeys

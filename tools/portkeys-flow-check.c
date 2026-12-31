@@ -69,6 +69,7 @@ struct input_event { struct timeval time; uint16_t type, code; int32_t value; };
 #define NLONGS(n) (((n) + BITS_PER_LONG - 1) / BITS_PER_LONG)
 #define HAS(bits,b) ((bits[(b) / BITS_PER_LONG] >> ((b) % BITS_PER_LONG)) & 1)
 static int jack = -1;
+static bool pkdev_unknown_headphone_gain;
 /* The handheld's MENU and battery's empty voltage (portkeys.c's, from its
  * profile): the Pixel 2's */
 static int menu_code = PK_BTN_MENU, batt_empty_mv = PX2_BATT_EMPTY_MV;
@@ -2107,6 +2108,11 @@ int main(void)
 	reset(); has_menu[0] = has_vol[1] = true; eof_device = 1; tune_unread = 0; jack = fds[1].fd;
 	run_loop();
 	ck(jack == -1 && tune_unread == 1, "the jack's device gone, the speaker's tuning is told");
+	reset(); has_menu[0] = has_vol[1] = true; eof_device = 1; jack = fds[1].fd;
+	pkdev_unknown_headphone_gain = true;
+	run_loop();
+	ck(jack == -1 && plugs == 1, "the Pixel 2 jack gone: reapply gain before a key press");
+	pkdev_unknown_headphone_gain = false;
 	jack = -1;
 	reset(); has_menu[0] = has_vol[1] = true; ready = 1; vpad_home = true;
 	put(0, 1000000, EV_KEY, PK_BTN_MENU, 1); put(0, 1000050, EV_KEY, PK_BTN_MENU, 0);
