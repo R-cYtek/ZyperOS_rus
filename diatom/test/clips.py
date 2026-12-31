@@ -56,6 +56,10 @@ check("B ends it, and says back", "CLIP\tgo=back" in p.said and "EXIT" in p.said
 p = show("20:r1;24:;40:l1;44:;", -1, "clipnav=1", then=[(says(b"EXIT"), b"")])
 check("R1 with none after it is nothing, and L1 is the one before", "go=prev" in p.said and "go=next" not in p.said, p.said[-300:])
 
+# Some seconds in, L1 is the clip's own start, as a film's is; there again, the one before
+p = show("240:l1;244:;300:l1;304:;", -1, "clipnav=1", then=[(says(b"EXIT"), b"")])
+check("L1 after some seconds is the clip's start, and there it is the one before", p.said.count("go=prev") == 1 and p.ran.count(5) >= 2 and len(p.ran) >= 295, (len(p.ran), p.said[-300:]))
+
 # Paced as the game is: its sound all heard, also after a rewind, whose sound
 # is not heard again; and a game too slow for the power it began with gets more
 p = show("200:l2;320:;", -1, then=[(lambda p, ran, out: len(ran) >= frames + 100, b"STOP\n")])

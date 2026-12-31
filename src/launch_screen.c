@@ -105,6 +105,7 @@
 #include "levels.h"
 #include "lidrun.h"
 #include "wdog.h"
+#include "vidtape.h"
 
 #include <SDL.h>
 #include <SDL_image.h>
@@ -2926,7 +2927,7 @@ static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char
 		fprintf(stderr, "clip: no folder for its save: %s: %s\n", tmp, strerror(errno));
 		return end;
 	}
-	if (snprintf(keys, sizeof keys, "clip=%s\tclipnav=%d%s%s", path, nav, access(bin, X_OK) == 0 ? "\tclipenc=" : "",
+	if (snprintf(keys, sizeof keys, "clip=%s\tclipnav=%d\tclipvhs=%d%s%s", path, nav, vidtape_on(true), access(bin, X_OK) == 0 ? "\tclipenc=" : "",
 	             access(bin, X_OK) == 0 ? bin : "") >= (int)sizeof keys) {
 		fprintf(stderr, "clip: %s is too long a path\n", path);
 		return end;

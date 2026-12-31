@@ -106,6 +106,9 @@ double vplay_speed_of(const char *track)
 	return SPEEDS[speed_at(atof(val))];
 }
 
+double vplay_speed_after(double x, int d) { return SPEEDS[(speed_at(x) + d + SPEEDS_N) % SPEEDS_N]; }
+void vplay_speed_word(double x, char *out, size_t n) { snprintf(out, n, "%gx", SPEEDS[speed_at(x)]); }
+
 static void speed_turn(int dir)
 {
 	const int n = vplay_clip() ? SPEEDS_N : SPEEDS_N - 1;
@@ -717,7 +720,7 @@ static bool vmore_turn(bottom_run *b, int row, int d)
 	case VM_LOOP:    loop_turn(d, &b->take); return true;
 	case VM_VHS:     vidtape_turn(vplay_clip()); return true;
 	case VM_PICTURE: vplay_fill_turn(plat_now_ms()); return true;
-	case VM_SLEEP:   music_sleep_turn(d); return true;
+	case VM_SLEEP:   music_sleep_turn(d); if (vplay_side_on() && music_sleep_at_end()) music_sleep_turn(d); return true;
 	default:         return false;
 	}
 }

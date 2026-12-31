@@ -670,6 +670,7 @@ typedef struct {
 	 * It ends with CLIP go=back, prev or next. */
 	char clip[1024], clipenc[1024];
 	int  clipnav;
+	int  clipvhs;     /* VHS Effect is on over it */
 	/* SETCLIP do=, for the clip that is paused for its menu (PAUSED
 	 * for=clip), done as it goes on: "here" plays the game from there,
 	 * "frame" saves the picture, "trim", "video", "loop" with loop=0 off, 1

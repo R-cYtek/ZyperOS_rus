@@ -682,10 +682,12 @@ static int d_got_running;
 static char d_clip_go[8], d_clip_why[16];
 /* How it goes round as it was paused: 0 not, 1 all of it, 2 a part */
 static int d_clip_loop;
+static int d_clip_speed = 100;
 
 const char *plat_resident_clip_go(void) { return d_clip_go; }
 const char *plat_resident_clip_why(void) { return d_clip_why; }
 int plat_resident_clip_loop(void) { return d_clip_loop; }
+int plat_resident_clip_speed(void) { return d_clip_speed; }
 /* The refusal of the game last sent, from Diatom's ERROR before RUNNING
  * (plat_resident_start_error): kept by plat_resident_wait and taken by the
  * launcher once the wait says the game never started */
@@ -897,6 +899,7 @@ bool plat_resident_send(const plat_game_run *run)
 		d_shown = false;                /* the last game's */
 		d_clip_go[0] = d_clip_why[0] = '\0';
 		d_clip_loop = 0;
+		d_clip_speed = 100;
 		if (!dsend("RUN\tcore=%s\trom=%s\ttag=%s"
 		           "\tresume=%s\texit_state=%s\tpreview=%s\tcard=%s"
 		           "\tconsole=%d\tcheevos=%s\ttz=%s\tpanel_h_um=%d%s%s",
@@ -1682,7 +1685,10 @@ static int diatom_wait(void)
 				snprintf(d_clip_go, sizeof d_clip_go, "%s", l + 8);
 			}
 			else if (strncmp(l, "CLIP\tloop=", 10) == 0) {
+				const char *x = strstr(l, "\tspeed=");
+
 				d_clip_loop = (int)strtol(l + 10, NULL, 10);
+				if (x) d_clip_speed = (int)strtol(x + 7, NULL, 10);
 			}
 			/* A recording of the game (src/record.h): begun, or held for in
 			 * a system that has none, or for the whole screen's, or that

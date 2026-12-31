@@ -15,6 +15,7 @@
 #include "levels.h"
 #include "mp4c.h"
 #include "menukeys_screen.h"
+#include "music_screen.h"
 #include "mp4video.h"
 #include "shots_screen.h"
 #include "recproto.h"
@@ -29,11 +30,13 @@
 #include "uisound.h"
 #include "video_player.h"
 #include "vidstill.h"
+#include "vidtape.h"
 #include "zyperdraw.h"
 
 #include <SDL_image.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -65,7 +68,8 @@ void clip_saved(const char *path)
 
 /* ---- the menu over it ---------------------------------------------------- */
 
-enum { ROW_HERE, ROW_LOOP, ROW_FRAME, ROW_TRIM, ROW_NAME, ROW_VIDEO, ROWS };
+/* As a recording's Details (src/video_player.c), and the two only a clip has */
+enum { ROW_HERE, ROW_SPEED, ROW_LOOP, ROW_VHS, ROW_FRAME, ROW_TRIM, ROW_NAME, ROW_VIDEO, ROW_SLEEP, ROW_LOCK, ROWS };
 
 typedef struct {
 	app *a;
@@ -76,26 +80,34 @@ typedef struct {
 	char path[1536];
 	char name[192], facts[256];
 	SDL_Texture *bg;           /* the paused frame */
-	int loop, sel;
+	int loop, sel, first;
+	double speed;
 	bool video;                /* this handheld makes videos */
 	unsigned at;
 } clip_menu;
 
 static const char *row_word(int row)
 {
-	static const str_id word[ROWS] = { S_ALBUM_CLIP_HERE, S_ALBUM_CLIP_LOOP, S_ALBUM_CLIP_FRAME, S_ALBUM_CLIP_TRIM, S_ALBUM_CLIP_NAME, S_ALBUM_CLIP_VIDEO };
+	static const str_id word[ROWS] = { S_ALBUM_CLIP_HERE, S_MP4_SPEED, S_ALBUM_CLIP_LOOP, S_SPEED_VHS, S_ALBUM_CLIP_FRAME, S_ALBUM_CLIP_TRIM,
+	                                   S_ALBUM_CLIP_NAME, S_ALBUM_CLIP_VIDEO, S_MP4_SLEEP, S_SYSMENU_MP4_LOCK };
 
 	return T(word[row]);
 }
 
 static void clip_menu_draw(clip_menu *m, unsigned now)
 {
-	static const str_id loops[] = { S_MENU_OFF, S_ALBUM_CLIP_WHOLE, S_ALBUM_CLIP_PART };
+	static const str_id loops[] = { S_MENU_OFF_TITLE, S_ALBUM_CLIP_WHOLE, S_ALBUM_CLIP_PART };
 	ds_bottom_row row[ROWS];
-	const ds_bottom_menu b = { .title = m->name, .line = { m->facts }, .nlines = 1, .row = row, .nrows = ROWS, .sel = m->sel, .at = m->at };
+	const ds_bottom_menu b = { .title = m->name, .line = { m->facts }, .nlines = 1, .row = row, .nrows = ROWS, .sel = m->sel, .first = m->first, .at = m->at };
+	char speed[16];
 
+	vplay_speed_word(m->speed, speed, sizeof speed);
 	for (int k = 0; k < ROWS; k++)
-		row[k] = (ds_bottom_row){ row_word(k), k == ROW_VIDEO && !m->video, k == ROW_LOOP ? T(loops[m->loop]) : NULL };
+		row[k] = (ds_bottom_row){ .word = row_word(k), .dead = k == ROW_VIDEO && !m->video };
+	row[ROW_SPEED].value = speed;
+	row[ROW_LOOP].value = T(loops[m->loop]);
+	row[ROW_VHS].value = T(vidtape_on(true) ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE);
+	row[ROW_SLEEP].value = music_sleep_text();
 	ds_bottom_menu_draw(m->a->r, &b, now);
 }
 
@@ -247,6 +259,12 @@ static void played_over(clip_menu *m)
 	m->bg = NULL;
 }
 
+static bool row_turns(int row) { return row == ROW_SPEED || row == ROW_LOOP || row == ROW_VHS || row == ROW_SLEEP; }
+
+/* The Sleep Timer over a clip: it stands, and the handheld sleeps as it does
+ * over any that is left standing */
+static void stand(void) { plat_resident_line("SETCLIP\tdo=stand"); }
+
 /* Diatom paused the clip for it (PAUSED for=clip). What is picked is said
  * before the clip goes on, and done then. */
 static void menu_over(app *a, void *ctx)
@@ -263,7 +281,8 @@ static void menu_over(app *a, void *ctx)
 	m->bg = pv && *pv ? IMG_LoadTexture(a->r, pv) : NULL;
 	m->loop = plat_resident_clip_loop();
 	if (m->loop < 0 || m->loop > 2) m->loop = 0;
-	m->sel = 0;
+	m->speed = plat_resident_clip_speed() / 100.0;
+	m->sel = m->first = 0;
 	m->at = anim_now();
 	g_base_page = menu_base;
 	g_base_ctx = m;
@@ -288,12 +307,23 @@ static void menu_over(app *a, void *ctx)
 
 			step_sound(a, in->pressed[IN_UP] || in->held[IN_UP] ? IN_UP : IN_DOWN, m->sel, to);
 			m->sel = to;
-		} else if (m->sel == ROW_LOOP && (side || in->pressed[IN_ACCEPT])) {
-			m->loop = (m->loop + (side ? side : 1) + 3) % 3;
-			loop_set = true;
+			m->first = ds_bottom_menu_first(m->first, m->sel, ROWS);
+		} else if (row_turns(m->sel) && (side || in->pressed[IN_ACCEPT])) {
+			const int d = side ? side : 1;
+
+			switch (m->sel) {
+			case ROW_SPEED: m->speed = vplay_speed_after(m->speed, d); break;
+			case ROW_LOOP:  m->loop = (m->loop + d + 3) % 3; loop_set = true; break;
+			case ROW_VHS:   vidtape_turn(true); break;
+			case ROW_SLEEP:
+				music_sleep_turn(d);
+				/* The end of a clip is seconds away */
+				if (music_sleep_at_end()) music_sleep_turn(d);
+				break;
+			}
 			step_sound(a, side < 0 ? IN_LEFT : IN_RIGHT, 0, 1);
 		} else if (in->pressed[IN_ACCEPT]) {
-			static const char *const word[ROWS] = { "here", NULL, "frame", "trim", NULL, "video" };
+			static const char *const word[ROWS] = { [ROW_HERE] = "here", [ROW_FRAME] = "frame", [ROW_TRIM] = "trim", [ROW_VIDEO] = "video", [ROW_LOCK] = "lock" };
 
 			if (m->sel == ROW_NAME) {
 				uisound_play(DS_SOUND_ACCEPT);
@@ -330,6 +360,8 @@ static void menu_over(app *a, void *ctx)
 	} else {
 		/* A loop first: a part of it is asked for as the clip goes on, and
 		 * what else was picked is done in its place */
+		plat_resident_line("SETCLIP\tdo=speed\tclipto=%d", (int)lround(m->speed * 100));
+		plat_resident_line("SETCLIP\tdo=vhs\tclipto=%d", vidtape_on(true));
 		if (loop_set) plat_resident_line("SETCLIP\tdo=loop\tloop=%d", ask && m->loop == 2 ? 0 : m->loop);
 		if (ask) plat_resident_line("SETCLIP\tdo=%s", ask);
 		game_go_on(a, m->bg);
@@ -477,8 +509,10 @@ int clip_open(album_state *st, int at)
 		} else {
 			m.shelf = shelf;
 			m.game = &sys_games(&a->view[shelf])->items[game];
+			music_sleep_for(stand);
 			end = launch_clip(a, shelf, m.game, m.path, file,
 			                  (prev >= 0 ? 1 : 0) | (next >= 0 ? 2 : 0), menu_over, &m, why, sizeof why);
+			music_sleep_for(NULL);
 		}
 		redraw_now();
 		if (end == CLIP_END_NOT) {
@@ -502,7 +536,7 @@ int clip_open(album_state *st, int at)
 void clip_menu_shot(album_state *st, int at, bool played, int loop)
 {
 	const alb_item *it = album_at(st, at);
-	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = loop };
+	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = loop, .speed = 1.0 };
 
 	album_words(st, it, m.name, sizeof m.name, m.facts, sizeof m.facts);
 	if (played) played_draw(&m, anim_now());

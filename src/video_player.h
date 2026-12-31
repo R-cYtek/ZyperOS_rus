@@ -92,6 +92,10 @@ void vplay_side_press(void);
 /* What the player calls the video */
 const char *vplay_title(const mu_now *mn);
 
+/* The speeds a clip has: the one `d` after `x` (0: x's own), and its word */
+double vplay_speed_after(double x, int d);
+void vplay_speed_word(double x, char *out, size_t n);
+
 /* X: the video's Details over `under`, which draws the player. True to lock. */
 bool vplay_more(app *a, void (*under)(app *a, void *ctx));
 

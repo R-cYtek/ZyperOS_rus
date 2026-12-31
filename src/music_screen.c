@@ -289,12 +289,22 @@ void music_heard(void)
 /* ---- the Sleep Timer (src/mp4sleep.h) ----------------------------------------------- */
 
 static slp_timer g_sleep;
+static void (*g_sleep_for)(void);
+
+void music_sleep_for(void (*due)(void)) { g_sleep_for = due; }
 
 void music_sleep_step(void)
 {
 	const mu_now *mn = mp4c_now();
 
 	if (g_sleep.kind == SLP_OFF) return;
+	if (g_sleep_for) {
+		/* The end of a song is MP4's own to know */
+		if (g_sleep.kind == SLP_SONG || !slp_due(&g_sleep, plat_now_ms(), true, 0, 0)) return;
+		fprintf(stderr, "mp4: sleep timer, the clip stands\n");
+		g_sleep_for();
+		return;
+	}
 	/* While the player's connection is being found again the state reads
 	 * as not playing: a timer that came due then was used up, and the track
 	 * started anew played on with no timer */
