@@ -1473,6 +1473,22 @@ new post, a draft, a claim and a close ask go the same way with no Undo, since t
 Board tells people about them at once. "Not yet" on a pull request has Undo. Without
 the script each form works with a reload.
 
+**A reply about a contributor's pull request and that pull request are one row** while the
+reply waits for the answer, and until it went out: the decision's row, with the pull
+request's title, what it waits for, and the older of the two waits. The count has it
+once, and the alarm Contributors wait counts pull requests alone. `?row=pr-<n>` opens it.
+When the reply says which version the pull request waits for, the session gives
+`later: { after, plan }` with `ask` or `revise`: `after` is that version, and `plan` the
+one its open Board items are then planned for (left out when it has none). `ask`
+refuses a version that the Board does not have, or one that is out. The row has a third
+answer then, **Send it, later** (key `later`, the suggested one when the asker puts it
+first): the reply goes out as with Send it, the pull request is out of this maintainer's
+lists until `after` is out or its author does something new, however long that is, and
+`plan` is set as the session takes the answer. The hold is kept in the decision (`held`, `seen`,
+`migrations/0054_send_it_later.sql`) and counts while the answer does: Undo, a revise, a
+withdraw, or a day in which no session took it bring the pull request back, with the
+reason. After the reply went out, Undo on the pull request's row in Answered brings it back.
+
 An answered row is quiet in the fold Answered, with how far it is; an hour after it is
 done it is a line under the rows, for a day. Each step is kept in `decision_steps`, with the tool and its sign-in,
 whose newest one is part of the page's stamp. Rows go 90 days after they closed.

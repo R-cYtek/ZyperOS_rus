@@ -582,25 +582,29 @@ const ms = v => Date.parse(v) || 0;
 // it, so the first of them says when; a commit with no checks (a pull request
 // in conflict has none) has only its own date, which can be before its push.
 // Only the last push is known, not the ones before it.
+// did: what the newest of theirs was, "pushed", "asked", "ready" or "wrote"
 function waitsOf(p, who) {
   const last = (nodes(p.commits)[0] || {}).commit || {}, suites = nodes(last.checkSuites), out = [];
   const held = suites.filter(s => s.conclusion === "ACTION_REQUIRED" && s.workflowRun).map(s => ms(s.createdAt));
-  if (held.length) out.push({ what: "run", since: Math.min(...held), last: Math.max(...held) });
+  if (held.length) out.push({ what: "run", since: Math.min(...held), last: Math.max(...held), did: "pushed" });
   if (p.isDraft) return out;
   const said = [...nodes(p.comments).map(c => ({ ...c, at: ms(c.createdAt) })), ...nodes(p.reviews).map(r => ({ ...r, at: ms(r.submittedAt) }))].filter(x => x.at && x.author);
-  const asks = nodes(p.timelineItems).filter(e => e.actor && e.actor.login === who).map(e => ({ at: ms(e.createdAt), kind: "review", ready: e.__typename === "ReadyForReviewEvent" }));
+  const asks = nodes(p.timelineItems).filter(e => e.actor && e.actor.login === who).map(e => ({ at: ms(e.createdAt), kind: "review", ready: e.__typename === "ReadyForReviewEvent", did: e.__typename === "ReadyForReviewEvent" ? "ready" : "asked" }));
   // While it was a draft nobody was asked to look: the wait starts at the opening, or when it last left draft
   const opened = Math.max(ms(p.createdAt), ...asks.filter(a => a.ready).map(a => a.at));
   const ours = Math.max(0, ...said.filter(x => x.author.__typename !== "Bot" && x.author.login !== who && !isOutside(false, x.authorAssociation)).map(x => x.at));
   // A push is theirs unless another account made its commit (a maintainer who brought the branch up to date)
   const by = last.author && last.author.user ? last.author.user.login : who;
   const pushed = by === who ? (suites.length ? Math.min(...suites.map(s => ms(s.createdAt))) : ms(last.committedDate)) : 0;
-  const theirs = [{ at: opened, kind: "review" }, { at: pushed, kind: "review" }, ...asks, ...said.filter(x => x.author.login === who).map(x => ({ at: x.at, kind: "answer" }))]
+  const theirs = [{ at: opened, kind: "review" }, { at: pushed, kind: "review", did: "pushed" }, ...asks, ...said.filter(x => x.author.login === who).map(x => ({ at: x.at, kind: "answer", did: "wrote" }))]
     .filter(x => x.at >= opened && x.at > ours).sort((a, b) => a.at - b.at);
   // One that nobody here ever answered waits for its review, whatever was said last
-  if (theirs.length) out.push({ what: ours ? theirs.at(-1).kind : "review", since: theirs[0].at, last: theirs.at(-1).at });
+  if (theirs.length) out.push({ what: ours ? theirs.at(-1).kind : "review", since: theirs[0].at, last: theirs.at(-1).at, ...(theirs.at(-1).did ? { did: theirs.at(-1).did } : {}) });
   return out;
 }
+// The contributor's newest word among what a pull request waits for. A read
+// kept from before it was told has only the oldest
+export const newestOf = waits => Math.max(...waits.map(w => w.last ?? w.since));
 const openPull = p => {
   const roll = ((p.commits && p.commits.nodes && p.commits.nodes[0] && p.commits.nodes[0].commit.statusCheckRollup) || {}).state;
   const bot = !!p.author && p.author.__typename === "Bot", outside = isOutside(bot, p.authorAssociation);

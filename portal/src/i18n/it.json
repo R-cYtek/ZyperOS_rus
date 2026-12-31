@@ -1974,7 +1974,6 @@
  "Only mine": "Solo le mie",
  "Not in this list, for any maintainer: {n}": "Non in questo elenco, per qualsiasi manutentore: {n}",
  "No other maintainer who was here in the last day is on Everything, so you cannot switch.": "Nessun altro manutentore passato di qui nell'ultimo giorno ha Tutto, quindi non puoi cambiare.",
- "You said Not yet {age} ago. Something new came since.": "Hai detto «Non ancora» {age} fa. Da allora c'è qualcosa di nuovo.",
  "You said Not yet more than two weeks ago.": "Hai detto «Non ancora» più di due settimane fa.",
  "It comes back when {name} does something new, or after two weeks.": "Torna quando {name} fa qualcosa di nuovo, o dopo due settimane.",
  "Out of your lists until something new comes.": "Fuori dalle tue liste finché non c'è qualcosa di nuovo.",
@@ -2018,5 +2017,18 @@
  "{what}: {answer}": "{what}: {answer}",
  "Not taken back. {why}": "Non ritirata. {why}",
  "No connection to the Board. Try again when it is back.": "Nessuna connessione al Board. Riprova quando torna.",
- "You are signed out. Sign in, then send it again.": "Non hai più effettuato l'accesso. Accedi, poi invia di nuovo."
+ "You are signed out. Sign in, then send it again.": "Non hai più effettuato l'accesso. Accedi, poi invia di nuovo.",
+ "Send it, later": "Invia, PR più avanti",
+ "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "La nasconde finché non esce la {after} o finché {name} non fa qualcosa di nuovo, e prevede {items} per la {plan}.",
+ "Hides it until {after} is out, or until {name} does something new.": "La nasconde finché non esce la {after} o finché {name} non fa qualcosa di nuovo.",
+ "You said Not yet {age} ago. {why}": "Hai detto «Non ancora» {age} fa. {why}",
+ "You put it off {age} ago. {why}": "L'hai rimandata {age} fa. {why}",
+ "Something new came since.": "Da allora c'è qualcosa di nuovo.",
+ "{v} is out.": "La {v} è uscita.",
+ "{name} pushed a commit.": "{name} ha inviato un commit.",
+ "{name} wrote a comment.": "{name} ha scritto un commento.",
+ "{name} asked for a review.": "{name} ha chiesto una revisione.",
+ "{name} marked it as ready.": "{name} l'ha segnata come pronta.",
+ "It comes back when {v} is out, or when {name} does something new.": "Torna quando esce la {v}, o quando {name} fa qualcosa di nuovo.",
+ "No session took your answer within a day, so the reply did not go out.": "Nessuna sessione ha preso la tua risposta entro un giorno, quindi non è stata inviata."
 }

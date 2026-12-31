@@ -16,14 +16,14 @@ import { READS, dayKey, readsNow } from "./reads.js";
 import { now, getSetting, putSetting, inMain } from "./db.js";
 import { reviewRows, statesOf, didSteps, conf, isOn, REPORTER_DAYS, DID_DAYS, EARLY, earlyOf, reportRows, reportsOf, reportsPart, didReports } from "./zyperbot-queue.js";
 import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
-import { githubState, githubMark, CHANGED, begunRows, unfinished, missingOf } from "./github.js";
+import { githubState, githubMark, newestOf, CHANGED, begunRows, unfinished, missingOf } from "./github.js";
 import { machinesNow, SILENT_MS } from "./machines.js";
 import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
 import { forYou, forYouSources, dutyOf, waitsForYou, ONLY_MINE } from "./for-you.js";
 import { roleSince } from "./auth/oauth.js";
 import { zone, dayStart, byDay } from "./zone.js";
 import { maintainersOf } from "./claims.js";
-import { newestOf, lapsed, allHolds } from "./pull-holds.js";
+import { lapsed, allHolds } from "./pull-holds.js";
 import { releaseNow, stoppedSince, releaseRows, isReleaseRow } from "./release.js";
 
 const MIN = 60000, DAY = 86400000;
@@ -226,8 +226,8 @@ export function line(snap, zone = "UTC") {
   const prs = gh ? gh.open : [], outside = prs.filter(p => p.outside && !p.draft), conflict = prs.filter(p => p.mergeable === "CONFLICTING");
   // What contributors wait for from us (waitsOf in src/github.js), the oldest wait first.
   // held: a maintainer said Not yet to it, and that counts (src/pull-holds.js)
-  const holdsNow = snap.holds || [], isHeld = p => holdsNow.some(h => h.pr === p.n && !lapsed(h, newestOf(p.waits), t));
-  const theirs = prs.flatMap(p => (p.waits || []).map(w => ({ pr: p.n, title: p.title, author: p.author, waits_for: w.what, since: w.since, last: newestOf([w]), held: isHeld(p) }))).sort((a, b) => a.since - b.since);
+  const holdsNow = snap.holds || [], isHeld = p => holdsNow.some(h => h.pr === p.n && !lapsed(h, newestOf(p.waits), t, snap.final));
+  const theirs = prs.flatMap(p => (p.waits || []).map(w => ({ pr: p.n, title: p.title, author: p.author, waits_for: w.what, since: w.since, last: newestOf([w]), did: w.did, held: isHeld(p) }))).sort((a, b) => a.since - b.since);
   const theirPrs = new Set(theirs.map(w => w.pr)), undecided = theirs.filter(w => !w.held), theirN = what => undecided.filter(w => w.waits_for === what).length, hours = at => (t - at) / 3600000;
   const theirsLate = undecided.some(w => hours(w.since) >= (w.waits_for === "run" ? ALARM.approveHours : ALARM.contributorHours));
   const red = prs.filter(p => p.ci === "red").length, drafts = prs.filter(p => p.draft).length;
@@ -354,7 +354,7 @@ export function line(snap, zone = "UTC") {
   // machine's report) there is no lane. A post waits since it was ready
   const posted = fresh.filter(it => state(it) === "review").map(it => { const s = snap.states.get(it.id) || {}; return { id: it.id, at: Math.min(t, s.at || it.created), kind: it.kind, title: it.title, hh: it.hh, silent: !!s.silent }; });
   const duty = me.id ? dutyOf(me, snap.machines, t) : null;
-  const lane = me.id && snap.forYou ? forYou({ now: t, me, duty, sources: snap.forYou, holds: holdsNow, items: open, posts: posted, theirs, alarms, notes: snap.notes || [], sessions, trains, prs, machines: snap.machines }) : [];
+  const lane = me.id && snap.forYou ? forYou({ now: t, me, duty, sources: snap.forYou, holds: holdsNow, items: open, posts: posted, theirs, alarms, notes: snap.notes || [], sessions, trains, prs, machines: snap.machines, final: snap.final, read: gh ? gh.at : 0, env: snap.repo }) : [];
 
   // ---- what is in each station now, five rows at most, and every
   // contributor who waits (20 at most)
@@ -504,7 +504,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
     person ? alarmNotes(db, t) : [],
     person ? forYouSources(env, person, t) : null,
     // Not in the kept part: a few rows, and with no viewer too, for the alarm
-    allHolds(db),
+    allHolds(db, env, t),
   ]);
   // An event that GitHub cannot send again ends when the Board has what it would have
   // given: over, whose rows the timer takes away (recordAlarms). Nearly always there is none
@@ -526,7 +526,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
   return { now: t, viewer: person ? { id: person.id, name: person.name, login: person.github || null } : {}, items: board.items, volunteers: board.volunteers, states, did: after([...board.did, ...board.counted].map(x => ({ ...x, at: x.acted_at })), DID_DAYS * DAY).sort((a, b) => b.at - a.at), linked: new Set(board.linked),
     bot: { day: used, cap: daily, stopped, week: week.length, acted: sum("acted"), undone: sum("undone"), why },
     drafts: waiting ? waiting.drafts.length : drafts.n, forYou: waiting && { ...waiting, reports, imports: board.imports }, reports: reports.length, posts: board.posts, lastDay: { bugs: lastDay.filter(x => x.kind === "bug").length, ideas: lastDay.filter(x => x.kind === "idea").length, tickets: lastDay.filter(x => x.ticket).length },
-    planned: board.planned, final, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked), release: releaseNow(sets.results.filter(isReleaseRow)), stopped: stoppedSince(sets.results), unfinished: undone, over: over.map(e => e.key), cutShouts: Number(set.shouts_cut) || 0, reads: readsNow(env, set[dayKey(t)], t) };
+    planned: board.planned, final, repo: { REPO: env.REPO }, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked), release: releaseNow(sets.results.filter(isReleaseRow)), stopped: stoppedSince(sets.results), unfinished: undone, over: over.map(e => e.key), cutShouts: Number(set.shouts_cut) || 0, reads: readsNow(env, set[dayKey(t)], t) };
 }
 
 // A short string that changes when what the page shows can have changed. An

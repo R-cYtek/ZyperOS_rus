@@ -53,6 +53,16 @@ export async function setPlan(req, env, id) {
   return done(`/board/${id}`, "saved");
 }
 
+// The same for a step of a decision (src/decisions.js), as statements of its own
+// batch: they do their part only while the condition when holds, and only when
+// the item is planned for another version, or for none
+export async function planned(db, id, v, t, { when, with: values }) {
+  const r = await db.prepare("SELECT planned_for FROM requests WHERE id = ?").bind(id).first(), was = r ? r.planned_for : null;
+  if (!r || was === v) return [];
+  return [db.prepare(`UPDATE requests SET planned_for = ?, updated_at = ? WHERE id = ? AND planned_for IS ? AND ${when}`).bind(v, t, id, was, ...values),
+    db.prepare("INSERT INTO events (request_id, text, created_at, step) SELECT id, ?, ?, status FROM requests WHERE id = ? AND changes() = 1").bind(was ? en("Moved from {v} to {to}", { v: was, to: v }) : en("Planned for {v}", { v }), t, id)];
+}
+
 // Shown while the request is still on its way; a release says its own version
 export function planChip(r) {
   if (!r.planned_for || !["new", "accepted", "progress", "ready"].includes(r.status)) return "";

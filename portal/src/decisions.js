@@ -34,6 +34,13 @@
 // given with the call. my_decisions says which ones another sign-in asked, with
 // no answer. Withdraw goes by the name alone; it lets nobody act.
 //
+// A reply about a contributor's pull request can say which version that pull
+// request waits for (later). It has a third answer then, "Send it, later": the
+// reply goes out as with "Send it", the pull request is out of the person's
+// lists until that version is out (src/pull-holds.js reads it from here, so it
+// counts only while the answer does), and when the session takes the answer its
+// Board items are planned for the version named (src/plans.js).
+//
 // The first answer is the one the session suggests, and why says why, in one
 // line. The page has it picked, and nothing is written until it is confirmed.
 //
@@ -46,7 +53,9 @@ import { context } from "./ctx.js";
 import { done, redirect } from "./http.js";
 import { currentPerson } from "./auth/session.js";
 import { notFound } from "./pages/layout.js";
+import { keptGithub, newestOf } from "./github.js";
 import { tk } from "./i18n.js";
+import { planVersion, planChoices, newestFinal, cmpVersion, planned } from "./plans.js";
 
 const HOUR = 3600000, DAY = 24 * HOUR;
 export const KINDS = ["reply", "approve", "choice", "board", "session"];
@@ -58,9 +67,13 @@ export const LIMITS = { who: 80, question: 200, fact: 600, more: 6, label: 40, a
 export const EXPIRES_MS = DAY;
 // How long an answer can be taken back before any session hears of it
 export const UNDO_MS = 10000;
-const SHOWN_MS = DAY, LEFT_MS = 7 * DAY, KEEP_MS = 90 * DAY;
+const SHOWN_MS = DAY, LEFT_MS = 7 * DAY, KEEP_MS = 90 * DAY, HELD_MS = 365 * DAY;
 // A reply's answers when its session names none
 export const SENDS = [{ key: "send", label: tk("Send it") }, { key: "ignore", label: tk("Do not send") }];
+// The answer that is there when a reply says which version its pull request waits for
+export const LATER = { key: "later", label: tk("Send it, later") };
+// The pull request of this repository that a link is about, or 0
+export const prOf = (url, env = {}) => { const m = String(url || "").match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d{1,9})(?:[/?#]|$)/); return m && m[1].toLowerCase() === (env.REPO || "tarikbc/ZyperOS").toLowerCase() ? Number(m[2]) : 0; };
 
 // What shows as nothing: controls, direction marks, zero-width characters. The
 // joiner and the picture form stay, since emoji are made with them. A question
@@ -109,7 +122,18 @@ function checked(a, t) {
     if (!Array.isArray(f.more) || f.more.length > LIMITS.more) no(`facts.more is a list of at most ${LIMITS.more}.`);
     facts.more = f.more.map((m, i) => ({ label: text(known(object(m, `facts.more ${i + 1}`), ["label", "value"], "A fact").label, `The label of facts.more ${i + 1}`, LIMITS.label, { need: true }), value: text(m.value, `The value of facts.more ${i + 1}`, LIMITS.fact, { need: true, many: true }) }));
   }
+  // later is checked against the Board after this (laterFor)
+  let later = null;
+  if (a.later != null) {
+    const l = known(object(a.later, "later"), ["after", "plan"], "later");
+    if (a.kind !== "reply") no("Only a decision of the kind reply has later.");
+    later = Object.fromEntries(["after", "plan"].map(k => [k, l[k] == null || l[k] === "" ? null : planVersion(l[k]) || no(`later.${k} is a version, such as 1.1.3.`)]));
+    if (!later.after) no("Give later.after: the version that the pull request waits for.");
+    if (later.plan && cmpVersion(later.plan, later.after) <= 0) no(`later.plan is a version after ${later.after}.`);
+  }
   let answers = a.answers == null ? (a.kind === "reply" ? SENDS : []) : a.answers;
+  // Its answer stands after the first one, or where the asker put it, and has the Board's own words
+  if (later && Array.isArray(answers)) answers = answers.some(x => x && x.key === LATER.key) ? answers.map(x => (x && x.key === LATER.key ? LATER : x)) : [...answers.slice(0, 1), LATER, ...answers.slice(1)];
   if (!Array.isArray(answers) || answers.length > LIMITS.answers) no(`answers is a list of at most ${LIMITS.answers}.`);
   answers = answers.map((x, i) => {
     known(object(x, `Answer ${i + 1}`), ["key", "label"], "An answer");
@@ -145,15 +169,28 @@ function checked(a, t) {
   const url = a.kind === "reply" ? a.reply.url : a.url;
   if (url != null && url !== "" && (typeof url !== "string" || url.length > LIMITS.url || !isUrl(url))) no("url is a link that starts with https://.");
   if (a.session != null && (typeof a.session !== "string" || !new RegExp(`^[A-Za-z0-9_-]{1,${LIMITS.session}}$`).test(a.session))) no(`session is at most ${LIMITS.session} letters, digits, _ and -.`);
-  const d = { session: a.session || null, kind: a.kind, level: a.level, rank, who: text(a.who, "who", LIMITS.who, { need: true }), since, question: text(a.question, "question", LIMITS.question, { need: true }), facts, answers, why, reply, url: url || null };
+  const d = { session: a.session || null, kind: a.kind, level: a.level, rank, who: text(a.who, "who", LIMITS.who, { need: true }), since, question: text(a.question, "question", LIMITS.question, { need: true }), facts, answers, why, reply, url: url || null, later };
   if (new TextEncoder().encode(JSON.stringify(d)).length > LIMITS.bytes) no(`A decision is at most ${LIMITS.bytes} bytes.`);
   return d;
 }
 // What an answer is an answer to. The order of the lane is no part of it
-const asked = d => JSON.stringify([d.kind, d.level, d.who, d.question, FACTS.map(k => d.facts[k] || ""), (d.facts.more || []).map(m => [m.label, m.value]), d.answers.map(x => [x.key, x.label]), d.why, d.reply && [d.reply.to, d.reply.messages || d.reply.text, d.reply.exchange.map(m => [m.name, m.at, m.text, m.me])], d.url]);
+const asked = d => JSON.stringify([d.kind, d.level, d.who, d.question, FACTS.map(k => d.facts[k] || ""), (d.facts.more || []).map(m => [m.label, m.value]), d.answers.map(x => [x.key, x.label]), d.why, d.reply && [d.reply.to, d.reply.messages || d.reply.text, d.reply.exchange.map(m => [m.name, m.at, m.text, m.me])], d.url, d.later && [d.later.after, d.later.plan, d.later.items]]);
+// later against what the Board has: the pull request's link, the versions, and
+// the items that the plan is for, which the answer then names
+async function laterFor(env, d) {
+  if (!d.later) return d;
+  const pr = prOf(d.url, env), { after, plan } = d.later;
+  if (!pr) no("later is for a reply whose url is a pull request of this repository.");
+  const final = await newestFinal(env), there = await planChoices(env);
+  if (final && cmpVersion(after, final) <= 0) no(`${after} is out already, so nothing waits for it. Leave later out, or name a version that is not out.`);
+  for (const v of [after, plan]) if (v && !there.includes(v)) no(`The Board has no version ${v}. It has ${there.join(", ")}.`);
+  const items = !plan ? [] : (await env.DB.prepare("SELECT r.id FROM prs p JOIN requests r ON r.id = p.request_id WHERE p.number = ? AND r.status IN ('accepted', 'progress', 'ready') ORDER BY r.id").bind(pr).all()).results.map(r => r.id);
+  if (plan && !items.length) no(`Pull request #${pr} has no open item on the Board, so there is nothing to plan for ${plan}. Link it to its item (link_pr), or leave later.plan out.`);
+  return { ...d, later: { after, plan, items } };
+}
 const caught = async f => { try { return await f(); } catch (e) { if (e instanceof Refused) return { error: e.message }; throw e; } };
 
-const read = r => (r ? { ...r, facts: JSON.parse(r.facts), answers: JSON.parse(r.answers), reply: r.reply ? JSON.parse(r.reply) : null, answer_messages: r.answer_messages ? JSON.parse(r.answer_messages) : null } : null);
+const read = r => (r ? { ...r, facts: JSON.parse(r.facts), answers: JSON.parse(r.answers), reply: r.reply ? JSON.parse(r.reply) : null, answer_messages: r.answer_messages ? JSON.parse(r.answer_messages) : null, later: r.later ? JSON.parse(r.later) : null } : null);
 // The state now: an answer that no session took within a day has expired, and
 // one that is only the person's thoughts is "noted"
 export const stateOf = (d, t) => (d.state !== "answered" ? d.state : t - d.answered_at > EXPIRES_MS ? "expired" : d.answer ? "answered" : "noted");
@@ -168,8 +205,8 @@ export const shownLevel = (env, d) => (d.level === 2 && env.DECISIONS_LEVEL_2 !=
 const step = (db, d, name, via, t, { note = null } = {}) => db.prepare(`INSERT INTO decision_steps (decision_id, person_id, step, via, version, answer, note, created_at)
   SELECT id, person_id, ?, ?, version, ${["answer", "work", "done"].includes(name) ? "answer" : "NULL"}, ?, ? FROM decisions WHERE id = ? AND changes() = 1`).bind(name, via, note, t, d);
 // One change and its step. The step is written only when the change was made
-async function change(db, statement, id, name, via, t, more) {
-  const [r] = await db.batch([statement, step(db, id, name, via, t, more)]);
+async function change(db, statement, id, name, via, t, { note = null, then = [] } = {}) {
+  const [r] = await db.batch([statement, step(db, id, name, via, t, { note }), ...then]);
   return read(r.results[0]);
 }
 const STATE_WORDS = { work: "in work", noted: "answered with a note" };
@@ -207,14 +244,14 @@ const seen = (env, person, was, t) => { const d = heard(was, t), s = stateOf(d, 
   ...(s === "open" && shownLevel(env, d) === 3 ? { answered_in: "session" } : {}), url: `${env.ORIGIN}/board/control-room?row=decision-${d.id}` }; };
 
 export const ask = (env, person, tool, args, t = now()) => caught(async () => {
-  const db = env.DB, d = checked(args, t), open = await live(db, person.id);
+  const db = env.DB, d = await laterFor(env, checked(args, t)), open = await live(db, person.id);
   // The same question again, such as after an answer that did not arrive, is the one that is there
   const same = open.find(x => owns(x, tool, d.session) && heard(x, t).state === "open" && (x.session || null) === d.session && asked(x) === asked(d));
   if (same) return { ...seen(env, person, same, t), already: true, ...(d.session ? {} : { next: NO_NAME }) };
   if (open.length >= LIMITS.open) no(`${LIMITS.open} decisions are open. Withdraw some first.`);
   const [r] = await db.batch([
-    db.prepare(`INSERT INTO decisions (person_id, client, client_id, session, kind, level, rank, who, since, question, facts, answers, why, reply, url, created_at, changed_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`).bind(person.id, tool.name, tool.id, d.session, d.kind, d.level, d.rank, d.who, d.since, d.question, JSON.stringify(d.facts), JSON.stringify(d.answers), d.why, d.reply && JSON.stringify(d.reply), d.url, t, t),
+    db.prepare(`INSERT INTO decisions (person_id, client, client_id, session, kind, level, rank, who, since, question, facts, answers, why, reply, url, later, created_at, changed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`).bind(person.id, tool.name, tool.id, d.session, d.kind, d.level, d.rank, d.who, d.since, d.question, JSON.stringify(d.facts), JSON.stringify(d.answers), d.why, d.reply && JSON.stringify(d.reply), d.url, d.later && JSON.stringify(d.later), t, t),
     db.prepare("INSERT INTO decision_steps (decision_id, person_id, step, via, version, created_at) VALUES (last_insert_rowid(), ?, 'ask', ?, 1, ?)").bind(person.id, by(tool), t),
   ]);
   return { ...seen(env, person, read(r.results[0]), t), ...(d.session ? {} : { next: NO_NAME }) };
@@ -236,15 +273,17 @@ export async function myDecisions(env, person, tool, session, t = now()) {
 export const revise = (env, person, tool, args, t = now()) => caught(async () => {
   const db = env.DB, d = await mine(db, person, tool, args.id, args.session);
   if (!["open", "answered"].includes(d.state)) no(d.state === "work" ? "Its answer is in work. Ask a new one." : "It is closed. Ask a new one.");
-  const { id, ...given } = args, before = { session: d.session, kind: d.kind, level: d.level, rank: RANK_WORDS[d.rank], who: d.who, since: iso(d.since), question: d.question, facts: d.facts, answers: d.answers, why: d.why, ...(d.reply ? { reply: { ...d.reply, url: d.url || undefined, exchange: d.reply.exchange.map(m => ({ ...m, at: m.at === null ? undefined : iso(m.at) })) } } : { url: d.url || undefined }) };
+  const { id, ...given } = args, before = { session: d.session, kind: d.kind, level: d.level, rank: RANK_WORDS[d.rank], who: d.who, since: iso(d.since), question: d.question, facts: d.facts, answers: d.answers, why: d.why, later: d.later && { after: d.later.after, plan: d.later.plan }, ...(d.reply ? { reply: { ...d.reply, url: d.url || undefined, exchange: d.reply.exchange.map(m => ({ ...m, at: m.at === null ? undefined : iso(m.at) })) } } : { url: d.url || undefined }) };
   if (given.reply && d.reply) {
     // One text or several messages are one field: the one given takes the other's place
     const { text: one, messages: many, ...rest } = before.reply, now = object(given.reply, "reply");
     given.reply = { ...rest, ...(now.text == null && now.messages == null ? many ? { messages: many } : { text: one } : {}), ...now };
   }
-  const n = checked({ ...before, ...given }, t), fresh = asked(n) !== asked(d) || ["expired", "noted"].includes(stateOf(d, t));
-  const got = await change(db, db.prepare(`UPDATE decisions SET session = ?, kind = ?, level = ?, rank = ?, who = ?, since = ?, question = ?, facts = ?, answers = ?, why = ?, reply = ?, url = ?${fresh ? ", version = version + 1, state = 'open', changed_at = ?, closed_at = NULL" : ""}
-    WHERE id = ? AND version = ? AND state IN ('open', 'answered') RETURNING *`).bind(n.session, n.kind, n.level, n.rank, n.who, n.since, n.question, JSON.stringify(n.facts), JSON.stringify(n.answers), n.why, n.reply && JSON.stringify(n.reply), n.url, ...(fresh ? [t] : []), d.id, d.version), d.id, "revise", by(tool), t);
+  // Without later its answer goes too, when the answers are the ones from before
+  if (d.later && given.later === null && !given.answers) before.answers = before.answers.filter(x => x.key !== LATER.key);
+  const n = await laterFor(env, checked({ ...before, ...given }, t)), fresh = asked(n) !== asked(d) || ["expired", "noted"].includes(stateOf(d, t));
+  const got = await change(db, db.prepare(`UPDATE decisions SET session = ?, kind = ?, level = ?, rank = ?, who = ?, since = ?, question = ?, facts = ?, answers = ?, why = ?, reply = ?, url = ?, later = ?${fresh ? ", version = version + 1, state = 'open', changed_at = ?, closed_at = NULL" : ""}
+    WHERE id = ? AND version = ? AND state IN ('open', 'answered') RETURNING *`).bind(n.session, n.kind, n.level, n.rank, n.who, n.since, n.question, JSON.stringify(n.facts), JSON.stringify(n.answers), n.why, n.reply && JSON.stringify(n.reply), n.url, n.later && JSON.stringify(n.later), ...(fresh ? [t] : []), d.id, d.version), d.id, "revise", by(tool), t);
   if (!got) no("It changed meanwhile. Read it again.");
   return seen(env, person, got, t);
 });
@@ -253,16 +292,20 @@ export const revise = (env, person, tool, args, t = now()) => caught(async () =>
 // statement each, so an answer is taken once, and one taken back is never
 // taken. Thoughts with no answer approve nothing, so there is nothing to take,
 // and neither is there while the person can still undo it
+const putsOff = (env, d) => `pull request #${prOf(d.url, env)} is out of the maintainer's lists until ${d.later.after} is out${d.later.plan ? `, and ${d.later.items.map(i => "#" + i).join(", ")} is planned for ${d.later.plan}` : ""}`;
 const TAKES = "state = 'answered' AND answer IS NOT NULL AND answer_version = version AND answered_at BETWEEN ? AND ?";
 export const progress = (env, person, tool, args, t = now()) => caught(async () => {
   const db = env.DB, note = text(args.note, "note", LIMITS.note) || null;
   if (!["in work", "done"].includes(args.state)) no('state is "in work" or "done".');
   const d = await mine(db, person, tool, args.id, args.session);
   const work = args.state === "in work", counts = [t - EXPIRES_MS, t - UNDO_MS];
+  // "Send it, later" plans its items as it is taken: until then it is the person's to take back
+  const later = d.state === "answered" && d.answer === LATER.key && d.later, name = work ? "work" : "done", via = by(tool);
+  const then = !later ? [] : (await Promise.all(later.items.map(i => planned(db, i, later.plan, t, { when: "EXISTS (SELECT 1 FROM decision_steps WHERE decision_id = ? AND step = ? AND via = ? AND created_at = ?)", with: [d.id, name, via, t] })))).flat();
   const r = await change(db, work ? db.prepare(`UPDATE decisions SET state = 'work', note = ? WHERE id = ? AND ${TAKES} RETURNING *`).bind(note, d.id, ...counts)
     // An answer with nothing to do after it ("not now") is taken and done at once
-    : db.prepare(`UPDATE decisions SET state = 'done', note = ?, closed_at = ? WHERE id = ? AND ((${TAKES}) OR state = 'work') RETURNING *`).bind(note, t, d.id, ...counts), d.id, work ? "work" : "done", by(tool), t, { note });
-  if (r) return { ...seen(env, person, r, t), ...(work ? { next: "The answer is yours. Act on exactly this one, once, then say done." } : {}) };
+    : db.prepare(`UPDATE decisions SET state = 'done', note = ?, closed_at = ? WHERE id = ? AND ((${TAKES}) OR state = 'work') RETURNING *`).bind(note, t, d.id, ...counts), d.id, name, via, t, { note, then });
+  if (r) return { ...seen(env, person, r, t), ...(work ? { next: `The answer is yours. Act on exactly this one, once, then say done.${r.answer === LATER.key && r.later ? ` Send the text now. The Board did the rest: ${putsOff(env, r)}.` : ""}` } : {}) };
   // Taken before: the note is kept, and the answer is given to nobody again
   const noted = work && await change(db, db.prepare("UPDATE decisions SET note = COALESCE(?, note) WHERE id = ? AND state = 'work' RETURNING *").bind(note, d.id), d.id, "work", by(tool), t, { note });
   if (noted) { const { answer, maintainer_note, ...rest } = seen(env, person, noted, t); return { ...rest, already: true, next: NEXT.work }; }
@@ -311,10 +354,18 @@ export async function answerPage(req, env, id) {
     }
     words = messages ? messages.join("\n\n") : lines(f.get("text") ?? "");
     if ((messages ? length(messages) : words.length) > LIMITS.text) return back(id, "not-long");
-    // The first answer is the one that sends
-    if (!words && key === d.answers[0].key) return back(id, "not-empty");
+    // The first answer is the one that sends, and "Send it, later" sends too
+    if (!words && (key === LATER.key && d.later || key === d.answers.find(x => !d.later || x.key !== LATER.key).key)) return back(id, "not-empty");
   }
-  const r = await change(db, db.prepare("UPDATE decisions SET state = 'answered', answer = ?, answer_text = ?, answer_messages = ?, answer_note = ?, answer_version = version, answered_at = ?, note = NULL WHERE id = ? AND person_id = ? AND state = 'open' AND version = ? RETURNING *").bind(key, words, messages && JSON.stringify(messages), thoughts, t, id, p.id, version), id, "answer", "browser", t);
+  // Put off: about what the page showed of the pull request, as Not yet is
+  const later = key === LATER.key && d.later, pr = later && prOf(d.url, env);
+  let seen = null;
+  if (later) {
+    const gh = await keptGithub(env), p = gh && gh.open.find(x => x.n === pr), newest = p && (p.waits || []).length ? newestOf(p.waits) : 0;
+    seen = Number(f.get("seen")) || t;
+    if (!Number.isInteger(seen) || seen > t || newest > seen) return back(id, "not-same");
+  }
+  const r = await change(db, db.prepare("UPDATE decisions SET state = 'answered', answer = ?, answer_text = ?, answer_messages = ?, answer_note = ?, answer_version = version, answered_at = ?, held = ?, seen = ?, note = NULL WHERE id = ? AND person_id = ? AND state = 'open' AND version = ? RETURNING *").bind(key, words, messages && JSON.stringify(messages), thoughts, t, later ? 1 : 0, seen, id, p.id, version), id, "answer", "browser", t);
   return back(id, r ? "answered" : "not-same");
 }
 // Taken back, until its session took it
@@ -341,10 +392,12 @@ export async function answersWaiting(env, personId, t = now()) {
     .map(d => ({ id: d.id, session: d.session || "", client: d.client, answered: iso(d.answered_at) }));
 }
 // Once a day: an answer that nobody took is closed, and so is one in work for a
-// week, whose session is gone; what closed long ago goes
+// week, whose session is gone; what closed long ago goes, and later when it
+// still puts a pull request off
+const GONE = "closed_at < ? AND (held = 0 OR closed_at < ?)";
 export const dropOldDecisions = (db, t = now()) => db.batch([
   db.prepare("UPDATE decisions SET closed_at = answered_at + ? WHERE closed_at IS NULL AND state = 'answered' AND answered_at < ?").bind(EXPIRES_MS, t - EXPIRES_MS - SHOWN_MS),
   db.prepare("UPDATE decisions SET closed_at = ?1 WHERE closed_at IS NULL AND state = 'work' AND answered_at < ?2").bind(t, t - LEFT_MS),
-  db.prepare("DELETE FROM decision_steps WHERE decision_id IN (SELECT id FROM decisions WHERE closed_at < ?)").bind(t - KEEP_MS),
-  db.prepare("DELETE FROM decisions WHERE closed_at < ?").bind(t - KEEP_MS),
+  db.prepare(`DELETE FROM decision_steps WHERE decision_id IN (SELECT id FROM decisions WHERE ${GONE})`).bind(t - KEEP_MS, t - HELD_MS),
+  db.prepare(`DELETE FROM decisions WHERE ${GONE}`).bind(t - KEEP_MS, t - HELD_MS),
 ]);

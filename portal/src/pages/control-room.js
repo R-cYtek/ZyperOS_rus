@@ -582,9 +582,11 @@ export const controlRoomWords = async (env, person) => {
 };
 // The rows that wait with this maintainer's coordinator, and the pull requests
 // that the maintainer said Not yet to. Only mine is about what the page shows
-// the maintainer, so the coordinator has the rows that it leaves out too
+// the maintainer, so the coordinator has the rows that it leaves out too.
+// replies_with_maintainer: the pull requests whose reply waits for the
+// maintainer's answer, each the one row of control_room
 export const coordinatorWords = async (env, person) => {
   const all = await controlRoomData(env, person, now()), room = { ...all, forYou: all.lane };
   await withPosts(env, room, newPosts(room));
-  return { on_duty: !!room.duty, on_duty_until: room.duty ? new Date(room.duty.until).toISOString() : null, rows: laneWords(room).filter(r => r.with === "coordinator"), not_yet: notYet(room) };
+  return { on_duty: !!room.duty, on_duty_until: room.duty ? new Date(room.duty.until).toISOString() : null, rows: laneWords(room).filter(r => r.with === "coordinator"), replies_with_maintainer: laneWords(room).filter(r => r.decision && r.pr), not_yet: notYet(room) };
 };

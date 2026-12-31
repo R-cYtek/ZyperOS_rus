@@ -1915,7 +1915,6 @@
  "Only mine": "只看我的",
  "Not in this list, for any maintainer: {n}": "不在此列表中，任何维护者都可处理：{n}",
  "No other maintainer who was here in the last day is on Everything, so you cannot switch.": "最近一天内来过的其他维护者都没有选择“全部”，所以不能切换。",
- "You said Not yet {age} ago. Something new came since.": "你在{age}前说了“还不行”。之后有了新动静。",
  "You said Not yet more than two weeks ago.": "你在两周多以前说了“还不行”。",
  "It comes back when {name} does something new, or after two weeks.": "{name} 有新动静时，或两周后，它会回来。",
  "Out of your lists until something new comes.": "有新动静之前，不再出现在你的列表中。",
@@ -1958,5 +1957,18 @@
  "{what}: {answer}": "{what}：{answer}",
  "Not taken back. {why}": "未能撤回。{why}",
  "No connection to the Board. Try again when it is back.": "无法连接到 Board。连接恢复后请再试一次。",
- "You are signed out. Sign in, then send it again.": "你已退出登录。请登录后再发送一次。"
+ "You are signed out. Sign in, then send it again.": "你已退出登录。请登录后再发送一次。",
+ "Send it, later": "发送，PR 稍后处理",
+ "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "在 {after} 发布或 {name} 有新动静之前将其隐藏，并将 {items} 计划于 {plan}。",
+ "Hides it until {after} is out, or until {name} does something new.": "在 {after} 发布或 {name} 有新动静之前将其隐藏。",
+ "You said Not yet {age} ago. {why}": "你在{age}前说了“还不行”。{why}",
+ "You put it off {age} ago. {why}": "你在{age}前把它推后了。{why}",
+ "Something new came since.": "之后有了新动静。",
+ "{v} is out.": "{v} 已发布。",
+ "{name} pushed a commit.": "{name} 推送了一个提交。",
+ "{name} wrote a comment.": "{name} 写了一条评论。",
+ "{name} asked for a review.": "{name} 请求了审查。",
+ "{name} marked it as ready.": "{name} 将它标记为可审查。",
+ "It comes back when {v} is out, or when {name} does something new.": "{v} 发布或 {name} 有新动静时，它会回来。",
+ "No session took your answer within a day, so the reply did not go out.": "一天内没有会话取走你的回答，因此回复没有发出。"
 }

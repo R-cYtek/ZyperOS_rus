@@ -1915,7 +1915,6 @@
  "Only mine": "Chỉ của tôi",
  "Not in this list, for any maintainer: {n}": "Không có trong danh sách này, dành cho mọi người bảo trì: {n}",
  "No other maintainer who was here in the last day is on Everything, so you cannot switch.": "Không có người bảo trì nào khác đã ghé đây trong một ngày qua đang chọn Tất cả, nên bạn không thể chuyển.",
- "You said Not yet {age} ago. Something new came since.": "Bạn đã nói “Chưa” {age} trước. Từ đó đã có điều mới.",
  "You said Not yet more than two weeks ago.": "Bạn đã nói “Chưa” hơn hai tuần trước.",
  "It comes back when {name} does something new, or after two weeks.": "Mục này quay lại khi {name} có điều mới, hoặc sau hai tuần.",
  "Out of your lists until something new comes.": "Không còn trong danh sách của bạn cho đến khi có điều mới.",
@@ -1958,5 +1957,18 @@
  "{what}: {answer}": "{what}: {answer}",
  "Not taken back. {why}": "Chưa rút lại được. {why}",
  "No connection to the Board. Try again when it is back.": "Không kết nối được với Board. Hãy thử lại khi có kết nối.",
- "You are signed out. Sign in, then send it again.": "Bạn đã đăng xuất. Hãy đăng nhập rồi gửi lại."
+ "You are signed out. Sign in, then send it again.": "Bạn đã đăng xuất. Hãy đăng nhập rồi gửi lại.",
+ "Send it, later": "Gửi, PR để sau",
+ "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "Ẩn mục này cho đến khi {after} phát hành hoặc {name} có điều mới, và đưa {items} vào dự kiến cho {plan}.",
+ "Hides it until {after} is out, or until {name} does something new.": "Ẩn mục này cho đến khi {after} phát hành hoặc {name} có điều mới.",
+ "You said Not yet {age} ago. {why}": "Bạn đã nói “Chưa” {age} trước. {why}",
+ "You put it off {age} ago. {why}": "Bạn đã hoãn mục này {age} trước. {why}",
+ "Something new came since.": "Từ đó đã có điều mới.",
+ "{v} is out.": "{v} đã phát hành.",
+ "{name} pushed a commit.": "{name} đã đẩy một commit.",
+ "{name} wrote a comment.": "{name} đã viết một bình luận.",
+ "{name} asked for a review.": "{name} đã yêu cầu review.",
+ "{name} marked it as ready.": "{name} đã đánh dấu là sẵn sàng.",
+ "It comes back when {v} is out, or when {name} does something new.": "Mục này quay lại khi {v} phát hành, hoặc khi {name} có điều mới.",
+ "No session took your answer within a day, so the reply did not go out.": "Không phiên nào nhận câu trả lời của bạn trong một ngày nên câu trả lời chưa được gửi đi."
 }

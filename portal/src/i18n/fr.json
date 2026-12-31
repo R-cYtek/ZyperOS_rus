@@ -1974,7 +1974,6 @@
  "Only mine": "Seulement les miennes",
  "Not in this list, for any maintainer: {n}": "Hors de cette liste, pour tout mainteneur : {n}",
  "No other maintainer who was here in the last day is on Everything, so you cannot switch.": "Aucun autre mainteneur passé ici depuis un jour n'est sur Tout, vous ne pouvez donc pas changer.",
- "You said Not yet {age} ago. Something new came since.": "Vous avez dit « Pas encore » il y a {age}. Il y a du nouveau depuis.",
  "You said Not yet more than two weeks ago.": "Vous avez dit « Pas encore » il y a plus de deux semaines.",
  "It comes back when {name} does something new, or after two weeks.": "Elle revient quand {name} fait quelque chose de nouveau, ou après deux semaines.",
  "Out of your lists until something new comes.": "Hors de vos listes jusqu'à ce qu'il y ait du nouveau.",
@@ -2018,5 +2017,18 @@
  "{what}: {answer}": "{what} : {answer}",
  "Not taken back. {why}": "Réponse non reprise. {why}",
  "No connection to the Board. Try again when it is back.": "Pas de connexion au Board. Réessayez quand elle sera rétablie.",
- "You are signed out. Sign in, then send it again.": "Vous êtes déconnecté. Connectez-vous, puis envoyez à nouveau."
+ "You are signed out. Sign in, then send it again.": "Vous êtes déconnecté. Connectez-vous, puis envoyez à nouveau.",
+ "Send it, later": "Envoyer, PR plus tard",
+ "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "La masque jusqu'à la sortie de la {after} ou jusqu'à ce que {name} fasse quelque chose de nouveau, et prévoit {items} pour la {plan}.",
+ "Hides it until {after} is out, or until {name} does something new.": "La masque jusqu'à la sortie de la {after} ou jusqu'à ce que {name} fasse quelque chose de nouveau.",
+ "You said Not yet {age} ago. {why}": "Vous avez dit « Pas encore » il y a {age}. {why}",
+ "You put it off {age} ago. {why}": "Vous l'avez reportée il y a {age}. {why}",
+ "Something new came since.": "Il y a du nouveau depuis.",
+ "{v} is out.": "La {v} est sortie.",
+ "{name} pushed a commit.": "{name} a poussé un commit.",
+ "{name} wrote a comment.": "{name} a écrit un commentaire.",
+ "{name} asked for a review.": "{name} a demandé une relecture.",
+ "{name} marked it as ready.": "{name} l'a marquée comme prête.",
+ "It comes back when {v} is out, or when {name} does something new.": "Elle revient quand la {v} sort, ou quand {name} fait quelque chose de nouveau.",
+ "No session took your answer within a day, so the reply did not go out.": "Aucune session n'a pris votre réponse en un jour, elle n'a donc pas été envoyée."
 }
