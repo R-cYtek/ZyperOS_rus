@@ -31,12 +31,15 @@
  * that passes can still fail on a real unit. It comes before a start on a real
  * unit from a freshly written card, and never in its place.
  *
- *   spl-start [--record] [--ideal | --strict] [--no-call ADDR] [-v] BOOTLOADER.bin
+ *   spl-start [--record] [--ideal | --strict] [--dead-lane N] [--no-call ADDR]
+ *             [-v] BOOTLOADER.bin
  *
  * --record holds it to the Smart Pro's record on the card too: the first start
  * scans and saves, the next one takes the saved values, and another handheld
  * with the same card scans again. Without it no start writes to the card.
- * --no-call takes the one call at ADDR out of the machine code first: a check's
+ * --dead-lane has no delay that works in lane N (0 to 3), to write or to read:
+ * no boot loader can start with that, as the memory never gives back what was
+ * written. --no-call takes the one call at ADDR out of the machine code first: a check's
  * proof that it sees the fault. -v prints the serial port. */
 #include <stdarg.h>
 #include <stdbool.h>
@@ -84,6 +87,7 @@ typedef int64_t s64;
 #define CHIP_ROWS	15
 
 static bool strict, ideal, verbose, record;
+static unsigned int deadlane = 4;	/* the lane where no delay works; 4 is none */
 static const u8 *file;
 static size_t file_len;
 
@@ -210,8 +214,10 @@ static u32 dram_cell(u32 a)
 	return ((row << (CHIP_COLS + CHIP_BANKS)) | (bank << CHIP_COLS) | col) * 4;
 }
 
-/* A lane's delay is what the PHY has for it, whichever values SPL took */
-static u32 dram_spoil(const u32 *regs, const struct window *w)
+/* A lane's delay is what the PHY has for it, whichever values SPL took. wrong
+ * is the bits a bad one turns: others to write than to read, or a word both
+ * wrote and read wrong would come back right */
+static u32 dram_spoil(const u32 *regs, const struct window *w, u32 wrong)
 {
 	u32 bad = 0;
 	unsigned int l;
@@ -220,7 +226,7 @@ static u32 dram_spoil(const u32 *regs, const struct window *w)
 	for (l = 0; l < 4; l++) {
 		const u32 v = io32(regs[l]) & 0x3f;
 
-		if (v < w->lo[l] || v > w->hi[l]) bad |= 0x5au << (l * 8);
+		if (v < w->lo[l] || v > w->hi[l] || l == deadlane) bad |= wrong << (l * 8);
 	}
 	return bad;
 }
@@ -242,8 +248,8 @@ static u32 dram_word(u32 a, bool write, u32 val, u32 mask)
 	cell = dram_cell(a);
 	memcpy(&v, dram + cell, 4);
 	v ^= key;
-	if (!write) return v ^ dram_spoil(rd, &board->rd);
-	v = (v & ~mask) | ((val ^ dram_spoil(wr, &board->wr)) & mask);
+	if (!write) return v ^ dram_spoil(rd, &board->rd, 0x3c);
+	v = (v & ~mask) | ((val ^ dram_spoil(wr, &board->wr, 0x5a)) & mask);
 	v ^= key;
 	memcpy(dram + cell, &v, 4);
 	return 0;
@@ -1062,11 +1068,12 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--ideal")) ideal = true;
 		else if (!strcmp(argv[i], "--record")) record = true;
 		else if (!strcmp(argv[i], "-v")) verbose = true;
+		else if (!strcmp(argv[i], "--dead-lane") && i + 1 < argc) deadlane = (unsigned int)strtoul(argv[++i], NULL, 0);
 		else if (!strcmp(argv[i], "--no-call") && i + 1 < argc) nocall = strtoull(argv[++i], NULL, 0);
 		else name = argv[i];
 	}
 	if (!name || !(f = fopen(name, "rb"))) {
-		fprintf(stderr, "use: spl-start [--record] [--ideal | --strict] [--no-call ADDR] [-v] BOOTLOADER.bin\n");
+		fprintf(stderr, "use: spl-start [--record] [--ideal | --strict] [--dead-lane N] [--no-call ADDR] [-v] BOOTLOADER.bin\n");
 		return 2;
 	}
 	fseek(f, 0, SEEK_END);
