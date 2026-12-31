@@ -113,6 +113,7 @@
 @keyframes zyper-stands { from { transform: none; } to { transform: translateX(-100%); } }
 .tip-belt ul { display: flex; align-items: stretch; list-style: none; margin: 0; padding: 0; }
 .tip-belt li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 14px; align-items: center; align-content: center; flex: none; box-sizing: border-box; width: 312px; margin: 0 12px; padding: 16px 18px; background: var(--ground); box-shadow: 0 -4px var(--edge), 0 4px var(--edge), -4px 0 var(--edge), 4px 0 var(--edge); }
+.tip-info { display: contents; }
 .tip-belt img { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
 .tip-belt b { display: block; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
 .tip-belt small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-dim); }
@@ -171,26 +172,50 @@
   .tip-story .zyper-side { display: none; }
   .tip-details .zyper-side { --k: 4; right: 24px; }
 }
+@media (max-width: 900px) {
+  /* One inset for the heading, the card and each section below it. */
+  .tip-page .in { --tip-inset: 24px; padding-inline: max(var(--tip-inset), env(safe-area-inset-left, 0px)) max(var(--tip-inset), env(safe-area-inset-right, 0px)); }
+  /* Keep the name whole. The amount can take its own line before a
+     long name needs a wider card on the scrolling row. */
+  .tip-belt li { grid-template-columns: 48px minmax(min-content, 1fr); min-width: min-content; }
+  .tip-info { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+  .tip-info b { white-space: nowrap; }
+  .tip-info strong { margin-left: auto; }
+}
+@media (760px < width <= 900px) {
+  /* The 600px scene at .76 zoom needs 456px. Keep that space before
+     dividing the rest, including on a phone with a cutout. */
+  .tip-page .in { --tip-inset: clamp(12px, 25vw - 178px, 24px); }
+  .tip-hero { grid-template-columns: minmax(456px, 1.3fr) minmax(0, 1fr); column-gap: clamp(8px, 100% - 728px, 24px); }
+  .tip-card { padding: 20px clamp(12px, 50% - 132px, 22px); }
+  .tip-card-top { gap: 10px; }
+  /* Leave the longer translations of Other their full word. */
+  .tip-amounts { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+}
 @media (max-width: 760px) {
-  .tip-page .in { padding-inline: 22px; }
-  .tip-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'intro' 'card' 'scene'; padding-block: 14px 40px; gap: 26px; }
+  .tip-hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'intro' 'card' 'scene'; padding-block: 32px 40px; gap: 24px; }
   .tip-intro h1 { font-size: clamp(43px, 9vw, 62px); }
-  .tip-lead { font-size: 16px; margin-top: 22px; }
-  .tip-card { box-sizing: border-box; width: 100%; max-width: 430px; justify-self: center; padding: 20px; margin-top: 0; }
+  .tip-lead { font-size: 16px; margin-top: 16px; }
+  .tip-card { padding: clamp(16px, 4.5vw, 24px); margin-top: 0; }
   .tip-card-heart { width: 55px; height: 55px; }
+  .tip-card-top { gap: 14px; }
+  .tip-often, .tip-currency { margin-bottom: 16px; }
+  .tip-card .tip-same { margin-top: 18px; }
   .tip-scene { max-width: 346px; justify-self: center; }
-  .tip-set { zoom: .575; }
+  /* Center the 600px scene in the margins when the text column is narrower. */
+  .tip-set { zoom: .575; margin-inline: min(0px, calc(50% - 300px)); }
   .tip-say { font-size: 20px; }
   .tip-wall h2, .tip-takes h2 { font-size: 30px; }
   .tip-wall-head { gap: 12px; }
   .tip-wall-head .zyper-side { --k: 2; }
   .tip-details .zyper-side { --k: 3; position: static; margin-bottom: 14px; }
   .tip-story .zyper-side { --k: 4; display: block; justify-self: center; }
-  .tip-belt li { width: 276px; }
-  .tip-care { font-size: 17px; }
-  .tip-takes { padding-block: 44px; }
+  .tip-belt li { width: min(312px, 100vw - 24px); padding-inline: 16px; column-gap: 12px; }
+  .tip-info { column-gap: 12px; }
+  .tip-care { font-size: 17px; margin: 12px 0 24px; }
+  .tip-takes { padding-block: 40px 20px; }
   .tip-takes-grid { grid-template-columns: 1fr; gap: 22px; }
-  .tip-details { padding-block: 30px 45px; }
+  .tip-details { padding-block: 20px 40px; }
   .tip-details h2, .tip-ways h2 { font-size: 27px; }
   .tip-details-grid { grid-template-columns: 1fr; gap: 24px; }
   .tip-details-grid > div { display: grid; grid-template-columns: 58px 1fr; column-gap: 18px; padding-top: 22px; }
@@ -202,15 +227,20 @@
   .tip-photo { justify-self: center; width: 210px; }
   .tip-story h2 { font-size: 30px; }
   .tip-story p { font-size: 16px; }
-  .tip-ways { padding-block: 45px 30px; }
+  .tip-ways { padding-block: 40px 30px; }
   .tip-ways-grid { grid-template-columns: 1fr; gap: 14px; }
   .tip-ways-grid > div { display: grid; grid-template-columns: 48px 1fr; column-gap: 16px; padding: 18px; }
   .tip-ways-grid img { width: 48px; height: 48px; grid-row: 1 / 3; margin: 0; }
   .tip-footer { flex-direction: column; align-items: flex-start; gap: 16px; }
   .tip-footer nav { gap: 22px; }
 }
+@media (max-width: 380px) {
+  .tip-page .in { --tip-inset: 20px; }
+  .tip-belt li { padding-inline: 10px; column-gap: 8px; }
+  .tip-info { column-gap: 8px; }
+  .tip-info b { font-size: clamp(16px, 5vw, 19px); }
+}
 @media (max-width: 360px) {
-  .tip-page .in { padding-inline: 16px; }
   .tip-amounts { grid-template-columns: 1fr 1fr; }
   .tip-currency label > span { font-size: 14px; gap: 4px; }
   .tip-set { zoom: .5; }
