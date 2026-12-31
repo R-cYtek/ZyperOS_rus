@@ -20,7 +20,7 @@ import { closeWords } from "../takedown.js";
 import { FACTS, SENDS, LIMITS, visible } from "../decisions.js";
 import { reviewCard, unlinkedForms } from "../maint.js";
 import { NAME as BOT, botSays } from "../zyperbot.js";
-import { REPORTER_DAYS } from "../zyperbot-queue.js";
+import { REPORTER_DAYS, reportSays } from "../zyperbot-queue.js";
 import { span, GH, OFF, WAITS, ALARM, alarmSays } from "./control-room.js";
 import { KIND as WORD, hhName, go } from "./parts.js";
 
@@ -91,8 +91,8 @@ function say(r, t, room) {
     case "claim": return { who: r.claim.names, q: tr("Asks to work on #{id}", { id: r.claim.id }), sub: r.claim.title, facts: [], links: [[tr("Open the item"), `/board/${r.claim.id}`]] };
     case "prlink": return { who: r.link.author_login, q: tr("Pull request #{n} has no Board item", { n: r.link.number }), sub: r.link.title, facts: [[tr("On GitHub"), r.link.state === "merged" ? tr("merged") : tr("open")]],
       note: tr("Link it to the item it works on, or make one from it in the author's name, so everyone sees what is being worked on."), links: [[tr("Open on GitHub"), r.link.url]] };
-    case "report": { const x = r.report;
-      return { who: x.name, q: tr("{name}'s {v} report", { name: x.name, v: x.version }), sub: `${x.board || x.handheld} · ${tr("check it, then count its bones")}`, facts: [], links: [[tr("Open the report"), `/board/t/${x.version}/report/${x.id}`]] }; }
+    case "report": { const x = r.report, read = x.verdict || x.error;
+      return { who: x.name, q: tr("{name}'s {v} report", { name: x.name, v: x.version }), sub: `${x.board || x.handheld} · ${read ? reportSays(x) : tr("check it, then count its bones")}`, facts: read && (x.why || x.error) ? [[BOT, x.why || x.error]] : [], links: [[tr("Open the report"), `/board/t/${x.version}/report/${x.id}`]] }; }
     case "publish": return { who: tr("Drafts to publish · {n}", { n: r.n }), q: tr("{n} moved here from Discord and GitHub. Edit each one, then publish it or discard it. Nobody else sees them.", { n: r.n }), facts: [], links: [[tr("Open the drafts"), "/board/control-room/drafts"]] };
     case "alarm": return { who: tr(ALARM[r.alarm.key]), q: upper(r.says), by: r.by, facts: [[tr("The alarm now"), alarmSays(r.alarm, t) || tr("It is on.")]], links: [[tr("Open the alarm"), `#al-${r.alarm.key}`]] };
   }
@@ -187,6 +187,8 @@ function row(r, t, asked, room) {
 function gaps(room, me) {
   return [...(room.sources.github ? [] : [tr(OFF.prs)]), ...room.machines.filter(m => m.person_id === me && m.silent).map(m => tr("{name} is silent, so its sessions are not here.", { name: m.name }))];
 }
+// Everything, or only what is this maintainer's, with how many that leaves out
+const pick = room => html`<form method="post" action="/board/control-room/lane" class="showsw" aria-label="${tr("Show")}">${[["all", tr("Everything"), !room.onlyMine], ["mine", tr("Only mine"), room.onlyMine]].map(([k, word, on]) => html`<button name="show" value="${k}" aria-pressed="${on ? "true" : "false"}">${word}</button>`)}</form>${room.forAll ? html`<p class="gap">${tr("Not in this list, for any maintainer: {n}", { n: room.forAll })}</p>` : ""}`;
 // also: something waits beside the lane (the apps to decide), so it is not "Nothing waits"
 export function lane(room, me, asked, also = false) {
   const t = room.now, closed = r => r.quiet && r.decision && r.decision.closed_at && (t - r.decision.closed_at > IN_PLACE || !saidOf(r.decision));
@@ -194,15 +196,15 @@ export function lane(room, me, asked, also = false) {
   // A list of rows, and under it how many new posts it has when not all are drawn
   const list = rs => { const posts = rs.filter(r => r.kind === "post"), shown = posts.filter(drawn(room)).length;
     return html`${rs.filter(drawn(room)).map(r => row(r, t, asked, room))}${shown < posts.length ? html`<p class="count">${tr("The oldest {max} of {total}. The rest show as these are sorted.", { max: shown, total: posts.length })}</p>` : ""}`; };
-  return html`<section class="foryou" id="for-you"><div class="fyh"><h2>${tr("For you")} <span class="${n ? "cnt some" : "cnt"}">${n}</span></h2><p>${n ? tr("Each one waits for your answer. Contributors come first.") : missing.length || also ? "" : tr("Nothing waits for you.")}${missing.map(x => html` <span class="gap">${x}</span>`)}</p></div>
-${list(rows)}${told.length ? html`<details class="fold aside" id="fy-answered"${told.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Answered, {n}", { n: told.length })}</summary>${told.map(r => row(r, t, asked, room))}</details>` : ""}${aside.length ? html`<details class="fold aside" id="fy-aside"${aside.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("With the coordinator, {n}", { n: aside.length })}</summary><p>${tr("Your coordinator takes these first. One that waits more than a day moves up to you.")}</p>${list(aside)}</details>` : ""}${past.length ? html`<details class="fold past" id="fy-past"${past.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Closed in the last day, {n}", { n: past.length })}</summary><ol class="log">${past.map(({ decision: d }) => html`<li><time datetime="${new Date(d.closed_at).toISOString()}">${span(t - d.closed_at)}</time><span>${d.who}: ${d.question} <b>${d.now === "withdrawn" ? tr(STATE.withdrawn) : saidOf(d)}</b>${d.note ? html` · ${d.note}` : ""}</span></li>`)}</ol></details>` : ""}</section>`;
+  return html`<section class="foryou" id="for-you"><div class="fyh"><h2>${tr("For you")} <span class="${n ? "cnt some" : "cnt"}">${n}</span></h2><p>${n ? tr("Each one waits for your answer. Contributors come first.") : missing.length || also ? "" : tr("Nothing waits for you.")}${missing.map(x => html` <span class="gap">${x}</span>`)}</p>${pick(room)}</div>
+${list(rows)}${told.length ? html`<details class="fold aside" id="fy-answered"${told.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Answered, {n}", { n: told.length })}</summary>${told.map(r => row(r, t, asked, room))}</details>` : ""}${aside.length ? html`<details class="fold aside" id="fy-aside"${aside.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("With the coordinator, {n}", { n: aside.length })}</summary><p>${aside.some(r => r.kind !== "report") ? tr("Your coordinator takes these first. One that waits more than a day moves up to you.") : ""} ${aside.some(r => r.kind === "report") ? tr("A test report that ZyperBot could not decide stays here: the coordinator checks it.") : ""}</p>${list(aside)}</details>` : ""}${past.length ? html`<details class="fold past" id="fy-past"${past.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Closed in the last day, {n}", { n: past.length })}</summary><ol class="log">${past.map(({ decision: d }) => html`<li><time datetime="${new Date(d.closed_at).toISOString()}">${span(t - d.closed_at)}</time><span>${d.who}: ${d.question} <b>${d.now === "withdrawn" ? tr(STATE.withdrawn) : saidOf(d)}</b>${d.note ? html` · ${d.note}` : ""}</span></li>`)}</ol></details>` : ""}</section>`;
 }
 
 // The rows that wait as data, for the MCP's control_room and coordinator_rows:
 // with whom each waits, and when one of the coordinator's moves up
 export const laneWords = room => room.forYou.filter(r => !r.quiet).map(r => {
   const w = say(r, room.now, room), k = kindOf(r), s = r.kind === "session" && r.session, d = r.decision;
-  return { id: r.id, kind: r.kind, rank: RANKS[r.rank], since: new Date(r.since).toISOString(), who: w.who, question: w.q, ...(w.sub ? { about: w.sub } : {}), from: w.by || null, with: r.with, ...(r.with === "coordinator" ? { up_at: new Date(r.since + UP_MS).toISOString() } : {}), level: k.level, answered_in: k.answer,
+  return { id: r.id, kind: r.kind, rank: RANKS[r.rank], since: new Date(r.since).toISOString(), who: w.who, question: w.q, ...(w.sub ? { about: w.sub } : {}), from: w.by || null, with: r.with, ...(r.with === "coordinator" && r.kind !== "report" ? { up_at: new Date(r.since + UP_MS).toISOString() } : {}), level: k.level, answered_in: k.answer,
     facts: w.facts.map(([label, value]) => ({ label, value })), url: `/board/control-room?row=${r.id}`,
     ...(r.pr ? { pr: r.pr } : {}), ...(d ? { decision: d.id, version: d.version, asks: d.kind, answers: d.answers.map(a => a.label), ...(d.session ? { session: d.session } : {}) } : {}), ...(r.post ? { item: r.post.id } : {}), ...(r.box ? { item: r.box.id || null, drafts: r.box.drafts.map(d => d.id) } : {}), ...(r.ask ? { item: r.ask.id } : {}), ...(r.claim ? { item: r.claim.id } : {}), ...(r.link ? { pr: r.link.number } : {}), ...(r.report ? { report: r.report.id } : {}), ...(r.kind === "publish" ? { drafts_to_publish: r.n } : {}), ...(r.alarm ? { alarm: r.alarm.key } : {}),
     ...(s ? { session: s.host || s.session, answers: s.answers, blocked: s.blocked } : {}) };

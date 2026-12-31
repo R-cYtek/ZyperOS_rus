@@ -9,7 +9,7 @@ import { context } from "./ctx.js";
 import { zone, daysAgo } from "./zone.js";
 
 export function when(t, code = lang()) {
-  const d = new Date(t), year = d.getUTCFullYear() !== new Date().getUTCFullYear();
+  const d = new Date(t), year = d.getUTCFullYear() !== new Date(Date.now()).getUTCFullYear();
   return d.toLocaleString(locale(code), { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 }
 // The same, in a <time> tag a browser and a screen reader can read. data-clock

@@ -15,7 +15,7 @@ import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent, createRequest, dbRefused } from "./db.js";
 import { linkPr, unlinkPr, askPull, settle } from "./github.js";
 import { currentPerson } from "./auth/session.js";
-import { versions, handhelds, cutTitle, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
+import { versions, handhelds, cutTitle, canSee, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
 import { notify } from "./notify.js";
 import { dropClaim, leaveAllClaims, designAgreed } from "./claims.js";
 import { page, notFound } from "./pages/layout.js";
@@ -232,8 +232,8 @@ export async function saveEdit(req, env, id) {
 // Moderation: a maintainer hides a comment
 export async function hideComment(req, env, cid) {
   const p = await moderator(req, env);
-  const c = p && await env.DB.prepare("SELECT request_id FROM comments WHERE id = ?").bind(cid).first();
-  if (!c) return notFound();
+  const c = p && await env.DB.prepare("SELECT c.request_id, r.status FROM comments c JOIN requests r ON r.id = c.request_id WHERE c.id = ?").bind(cid).first();
+  if (!c || !canSee(c, p)) return notFound();
   await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE id = ?").bind(cid).run();
   return done(`/board/${c.request_id}`, "hidden-comment");
 }
@@ -338,17 +338,17 @@ export async function close(req, env, ctx, id) {
   return done(f.get("back") === "1" ? `/board/${id}` : ROOM, "closed");
 }
 
-const BOARD = "('accepted', 'progress', 'ready', 'released')";
 export async function mergeSearch(req, env, id, url) {
   const [p, r] = await inboxItem(req, env, id, moderator);
   if (!p) return notFound();
   const q = (url.searchParams.get("q") || "").trim();
   const back = url.searchParams.get("back") === "1" ? "?back=1" : "";
   const num = q.match(/^#?(\d+)$/);
-  let rows = [];
+  let rows = [], no = null;
   if (num) {
-    const hit = await env.DB.prepare(`SELECT r.id, r.title, r.status, r.handheld, r.votes_n AS votes FROM requests r WHERE r.id = ? AND r.id != ? AND r.status IN ${BOARD}`).bind(Number(num[1]), id).first();
-    if (hit) rows.push(hit);
+    const { item, why } = await mergeInto(env, p, id, Number(num[1]));
+    if (item) rows.push(item);
+    no = why;
   }
   for (const s of await findSimilar(env, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
   // The nearest to a new post is one press away; any other is compared first
@@ -358,13 +358,27 @@ export async function mergeSearch(req, env, id, url) {
 ${like ? html`<p class="looks">${tr("Looks like {item} ({votes}).", { item: html`<b>#${like.id} ${like.title}</b>`, votes: votes(like.votes) })}</p>
 <form method="post" action="${`/board/inbox/${id}/merge/${like.id}`}">${back ? html`<input type="hidden" name="back" value="1">` : ""}<button class="btn pri full">${tr("Merge into #{id}", { id: like.id })}</button></form>` : ""}
 <form method="get" class="stack" role="search">${back ? html`<input type="hidden" name="back" value="1">` : ""}<label for="q">${tr("Find by words or by number (#41)")}</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
-<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${tr(STATUS[s.status])} · ${votes(s.votes)} · ${hhName(s.handheld)}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}${back}`}">${tr("Pick")}</a></li>`) : html`<li class="small">${tr("Nothing found. Try other words or a number.")}</li>`}</ul>` });
+${no ? html`<p class="looks">${no}</p>` : ""}<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${tr(STATUS[s.status])} · ${votes(s.votes)} · ${hhName(s.handheld)}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}${back}`}">${tr("Pick")}</a></li>`) : html`<li class="small">${tr("Nothing found. Try other words or a number.")}</li>`}</ul>` });
 }
+
+// The item to merge into, as this person may know of it: { item } only when it takes
+// a merge, { why } in words when it takes none now, and {} when there is no such item,
+// when it is the post itself, and when this person may not know of it. The search, the
+// compare page and the merge all ask here, so none of them shows an item it may not
+async function mergeInto(env, p, id, target) {
+  const r = target === id ? null : await requestById(env.DB, target);
+  if (!r || (!p.roles.has("maint") && ["hidden", "draft"].includes(r.status))) return {};
+  if (LINKABLE.includes(r.status)) return { item: r };
+  return { why: r.status === "new" ? tr("#{id} is still New, so nothing can merge into it. Accept it first, then merge again.", { id: target })
+    : tr("#{id} is not on the board now ({status}), so nothing can merge into it.", { id: target, status: tr(STATUS[r.status] || r.status) }) };
+}
+const noMerge = (target, why) => why ? refuse(target, 409, why) : notFound();
 
 export async function mergeConfirm(req, env, id, target, url) {
   const [p, r] = await inboxItem(req, env, id, moderator);
-  const t = p && await requestById(env.DB, target);
-  if (!p || !t || target === id) return notFound();
+  if (!p) return notFound();
+  const { item: t, why } = await mergeInto(env, p, id, target);
+  if (!t) return noMerge(target, why);
   const card = (x, label) => html`<div class="box"><p class="meta">${label} · #${x.id} · ${tr(STATUS[x.status])} · ${votes(x.votes)}</p><h2>${x.title}</h2>${x.body ? rich(x.body, "body") : ""}</div>`;
   return page({ title: tr("Merge"), body: html`<a class="back" href="${`/board/inbox/${id}/merge`}">${tr("‹ Find another")}</a><h1>${tr("Merge these two?")}</h1>
 <div class="pair">${card(r, tr("This one"))}${card(t, tr("Into"))}</div>
@@ -373,8 +387,9 @@ export async function mergeConfirm(req, env, id, target, url) {
 
 export async function merge(req, env, ctx, id, target) {
   const [p] = await inboxItem(req, env, id, moderator);
-  const t = p && await mergeTarget(env, target);
-  if (!p || !t || target === id) return notFound();
+  if (!p) return notFound();
+  const { item: t, why } = await mergeInto(env, p, id, target);
+  if (!t) return noMerge(target, why);
   await mergeItem(env, ctx, p, id, t);
   return done(await backTo(req, `/board/${target}`), "merged");
 }

@@ -16,6 +16,8 @@ mod audio;
 mod audioconv;
 mod awake;
 #[cfg(test)]
+mod behindtest;
+#[cfg(test)]
 mod realcard;
 mod bios;
 mod albumart;
@@ -634,47 +636,51 @@ struct MadeReport {
     no_cover: Vec<(String, String)>,
 }
 
-/// This thread's work as macOS's "utility" work while held: compressing and
-/// making videos smaller, long work the player waits on but needn't watch.
-/// The window, its scenes and its music come first, so a slower computer
-/// still answers; with nothing else to do it runs as fast as before (Apple's
-/// Energy Efficiency Guide, "Prioritize Work with Quality of Service
-/// Classes"). Its class before, given back when dropped. Elsewhere nothing
-pub(crate) struct Background {
+/// This thread is for long work the player waits on but needn't watch,
+/// compressing and making videos smaller, from now until it ends. The window,
+/// its scenes and its music come first, and the computer's other programs, so
+/// a slower computer still answers; with nothing else to do it runs as fast
+/// as before. macOS: "utility" work (Apple's Energy Efficiency Guide,
+/// "Prioritize Work with Quality of Service Classes"). Windows: below normal,
+/// as Microsoft has it for a thread that works the processor hard ("Scheduling
+/// Priorities"). Linux: nice's own 10, for this thread alone (setpriority(2)).
+/// For a whole thread, never part of one: Linux lets no program take back what
+/// it gave up (behind)
+pub(crate) fn background() {
     #[cfg(target_os = "macos")]
-    was: Option<libc::qos_class_t>,
-}
-
-impl Background {
-    pub(crate) fn now() -> Background {
-        #[cfg(target_os = "macos")]
-        {
-            let mut was = libc::qos_class_t::QOS_CLASS_UNSPECIFIED;
-            let mut prio = 0;
-            // SAFETY: this thread's own class read into locals, then set
-            let read = unsafe { libc::pthread_get_qos_class_np(libc::pthread_self(), &mut was, &mut prio) } == 0;
-            let set = unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_UTILITY, 0) };
-            if set != 0 {
-                log_line!("background priority: {}", std::io::Error::from_raw_os_error(set));
-            }
-            Background { was: (read && set == 0 && !matches!(was, libc::qos_class_t::QOS_CLASS_UNSPECIFIED)).then_some(was) }
+    {
+        // SAFETY: this thread's own class set
+        let set = unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_UTILITY, 0) };
+        if set != 0 {
+            log_line!("background priority: {}", std::io::Error::from_raw_os_error(set));
         }
-        #[cfg(not(target_os = "macos"))]
-        Background {}
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
+        // SAFETY: this thread's own handle, which needs no closing
+        if let Err(e) = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) } {
+            log_line!("background priority: {e}");
+        }
+    }
+    #[cfg(target_os = "linux")]
+    // SAFETY: numbers only; 0 is the thread that asks
+    if unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, 10) } != 0 {
+        log_line!("background priority: {}", std::io::Error::last_os_error());
     }
 }
 
-impl Drop for Background {
-    fn drop(&mut self) {
-        #[cfg(target_os = "macos")]
-        if let Some(was) = self.was {
-            // SAFETY: this thread's own class set back
-            let r = unsafe { libc::pthread_set_qos_class_self_np(was, 0) };
-            if r != 0 {
-                log_line!("background priority back: {}", std::io::Error::from_raw_os_error(r));
-            }
-        }
-    }
+/// `work` done as background work, for a thread that goes on to other things:
+/// on a thread of its own, waited for
+pub(crate) fn behind<R: Send>(work: impl FnOnce() -> R + Send) -> R {
+    let kept = kept::store();
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            kept::use_store(kept);
+            background();
+            work()
+        }).join().unwrap_or_else(|e| std::panic::resume_unwind(e))
+    })
 }
 
 /// A .hive just made, whose music the page's player can play while the
@@ -3178,7 +3184,7 @@ fn ahead_set(app: &AppHandle, jobs: Vec<games::Job>, work: PathBuf, fresh: bool)
     let current: Arc<Mutex<Option<(String, Arc<AtomicBool>)>>> = Arc::new(Mutex::new(None));
     let (q, s, a, cur, app) = (queue.clone(), stop.clone(), abort.clone(), current.clone(), app.clone());
     let thread = std::thread::spawn(move || {
-        let _bg = Background::now();
+        background();
         // Those made, or that couldn't be (the send makes them again, and
         // says why), by key
         let mut tried: std::collections::HashSet<String> = Default::default();
@@ -3450,7 +3456,7 @@ fn compress_ahead_av(app: AppHandle, av: Vec<audio::Pick>) -> Result<(), String>
     let stop = Arc::new(AtomicBool::new(false));
     let (q, st) = (queue.clone(), stop.clone());
     let thread = std::thread::spawn(move || {
-        let _bg = Background::now();
+        background();
         // by path and what it's made into: those made, or that couldn't be
         // (the copy makes them again, and says why)
         let mut tried: std::collections::HashSet<String> = Default::default();
@@ -3647,8 +3653,7 @@ fn send_games(
             (None, false, _, _) if jpeg => return Err("The installer has no cache folder to make this cover a PNG in.".into()),
             (Some(c), true, _, Some(l)) => {
                 // (made behind the window; the copy around it isn't)
-                let _bg = Background::now();
-                Some(shrink::video(p, l, c))
+                Some(behind(|| shrink::video(p, l, c)))
             }
             _ => None,
         };
@@ -3905,7 +3910,7 @@ fn send_games(
         let maker = sc.spawn(|| {
             // Compressing behind the window (Beehive's own threads are
             // rayon's, made background as they start: main)
-            let _bg = Background::now();
+            background();
             let mut out = MadeReport::default();
             for (k, &i) in to_make.iter().enumerate() {
                 if stopped() {
@@ -3923,7 +3928,7 @@ fn send_games(
                 ahead_handover(job);
                 let made = std::thread::scope(|s| {
                     let h = s.spawn(|| {
-                        let _bg = Background::now();
+                        background();
                         job.prepare(&work, &report, cancel)
                     });
                     // The share made, to the page, from this thread: as the
@@ -4301,11 +4306,10 @@ fn send_games(
                 let must = pick.must_convert();
                 let made: Option<PathBuf> = match (pick.kind, pick.to, pick.fit, cache) {
                     (audio::Kind::Videos, _, Some((w, h)), Some(c)) => {
-                        let _bg = Background::now();
-                        let r = shrink::film(src, w, h, c, &mut |f| {
+                        let r = behind(|| shrink::film(src, w, h, c, &mut |f| {
                             tell(writer::Progress::AvMake { done: (f * 1000.0) as u64, total: 1000 });
                             !held()
-                        });
+                        }));
                         match r {
                             Ok(p) if p != src => Some(p),
                             Ok(_) => None,
@@ -4318,8 +4322,7 @@ fn send_games(
                     }
                     (audio::Kind::Videos, ..) => None,
                     (_, Some(to), _, Some(c)) => {
-                        let _bg = Background::now();
-                        match audioconv::make(src, to, must, c, &held) {
+                        match behind(|| audioconv::make(src, to, must, c, &held)) {
                             Ok(p) => p,
                             Err(e) if e == "cancelled" || must => return Err(e),
                             Err(e) => {
@@ -5064,14 +5067,14 @@ fn main() {
     #[cfg(windows)]
     selfupdate::remove_kept_aside(&exe);
     // Beehive compresses on rayon's shared threads: each one background
-    // work for its life (Background), the window first. Made before any
+    // work for its life (background), the window first. Made before any
     // compressing asks for them. Two of the computer's cores are left out
     // of them (the maintainer's choice), so the window, its scenes, the
     // music and the copy keep cores of their own however long it runs
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     if let Err(e) = rayon::ThreadPoolBuilder::new()
         .num_threads(cores.saturating_sub(2).max(1))
-        .start_handler(|_| std::mem::forget(Background::now()))
+        .start_handler(|_| background())
         .build_global()
     {
         log_line!("compressing threads: {e}");

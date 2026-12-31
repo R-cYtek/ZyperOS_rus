@@ -23,5 +23,8 @@
     "@anthropic-ai/sdk": "1.23.0",
     "@cloudflare/workers-oauth-provider": "1.5.0",
     "@resvg/resvg-wasm": "^2.6.2"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }

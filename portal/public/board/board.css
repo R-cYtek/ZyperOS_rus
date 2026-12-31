@@ -1346,8 +1346,8 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .acthead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .acthead h2 { margin: 0; }
 .showsw { display: flex; gap: 4px; }
-.showsw a { padding: 5px 12px; border-radius: 999px; font-size: 14px; text-decoration: none; color: var(--text-soft); border: 1px solid transparent; }
-.showsw a[aria-current] { background: var(--surface); border-color: var(--edge); color: var(--text); }
+.showsw :is(a, button) { padding: 5px 12px; border-radius: 999px; font-size: 14px; text-decoration: none; color: var(--text-soft); border: 1px solid transparent; }
+.showsw :is([aria-current], [aria-pressed="true"]) { background: var(--surface); border-color: var(--edge); color: var(--text); }
 .stream { list-style: none; margin: 8px 0 18px 6px; padding: 0 0 0 20px; border-left: 2px solid var(--edge); display: grid; gap: 12px; }
 .stream > li { position: relative; }
 .stream > li::before { content: ""; position: absolute; left: -27px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--ground); border: 2px solid var(--track); }
@@ -1455,6 +1455,11 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .foryou .fyh .gap { color: var(--text-dim); }
 .foryou .cnt.some { background: var(--text); color: var(--ground); }
 .fy { margin-top: 6px; border-radius: 16px; background: var(--ground); border: 1px solid var(--edge); transition: border-color var(--t-quick) var(--ease-out); }
+.foryou .fyh .showsw { margin-left: auto; }
+/* How many are left out: before the switch, and on a phone under it, so a press moves no button */
+@media (min-width: 761px) { .foryou .fyh .showsw { order: 1; } }
+.foryou .showsw button { background: none; font-family: inherit; cursor: pointer; }
+.foryou .showsw button[aria-pressed="true"] { background: var(--ground); }
 .fyh + .fy { margin-top: 12px; }
 .fy:hover, .fy[open] { border-color: var(--text-dim); }
 .fy > summary { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 12px 14px; border-radius: 16px; list-style: none; cursor: pointer; }

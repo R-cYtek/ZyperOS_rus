@@ -225,7 +225,7 @@ export const seenOf = (index, input) => new Map([...index.rows, ...input.nearest
 // call. seen: the items it was shown, by id
 // second: its read after the reporter answered (no second ask)
 // How sure it is; a step below ZYPERBOT_CONFIDENCE (high unless set) is a maintainer's
-const LEVELS = ["low", "medium", "high"];
+export const LEVELS = ["low", "medium", "high"];
 export const barOf = env => LEVELS.includes(env.ZYPERBOT_CONFIDENCE) ? env.ZYPERBOT_CONFIDENCE : "high";
 export function decide(msg, seen, opts = {}) {
   const d = read(msg, seen, opts);
@@ -487,10 +487,13 @@ export async function earlyRoute(req, env, id) {
 }
 
 // What ZyperBot did itself in the last 7 days (didSteps in zyperbot-queue.js), a
-// list of the Triage station, each with an Undo
-export const didList = rows => (rows.length ? html`<div><h3>${tr("ZyperBot did")} <span class="cnt">${rows.length}</span></h3><ul class="zbrows">${rows.map(x => html`<li class="zbrow"><div>
-${go(`/board/${x.id}`, html`<b>#${x.id}</b> ${x.title}`)}<p class="small"><b>${STEP[x.action](x)}</b> · ${x.why || ""}</p></div>
-<form method="post" action="${`/board/inbox/${x.id}/zyperbot/undo`}"><button class="btn">${tr("Undo")}</button></form></li>`)}</ul></div>` : "");
+// list of the Triage station, each with an Undo: a post's step, or a test report that it
+// counted (src/reports-bot.js), whose Undo is on the report's own address (src/runs.js)
+const didRow = x => x.report ? { to: `/board/t/${x.version}/report/${x.report}`, what: html`<b>${tr("{name}'s {v} report", { name: x.name, v: x.version })}</b>`, step: tr("Count its bones"), back: html`<input type="hidden" name="back" value="triage">` }
+  : { to: `/board/${x.id}`, what: html`<b>#${x.id}</b> ${x.title}`, step: STEP[x.action](x), undo: `/board/inbox/${x.id}/zyperbot/undo`, back: "" };
+export const didList = rows => (rows.length ? html`<div><h3>${tr("ZyperBot did")} <span class="cnt">${rows.length}</span></h3><ul class="zbrows">${rows.map(x => ({ ...x, ...didRow(x) })).map(x => html`<li class="zbrow"><div>
+${go(x.to, x.what)}<p class="small"><b>${x.step}</b> · ${x.why || ""}</p></div>
+<form method="post" action="${x.undo || `${x.to}/undo`}">${x.back}<button class="btn">${tr("Undo")}</button></form></li>`)}</ul></div>` : "");
 
 // Undo (a maintainer in the Triage station): the post goes back to New, as before
 // ZyperBot's step: an accept's points back, a merge's votes back, a close's

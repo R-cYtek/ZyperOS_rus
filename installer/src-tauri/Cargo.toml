@@ -82,7 +82,7 @@ ext4-view = { version = "1.0.0", features = ["std"] }
 flate2 = "1.1"
 tar = { version = "0.4", default-features = false }
 # Beehive's compressing threads (its rayon pool), given background priority
-# as they start (main.rs, Background), and pictures and disc pieces worked on
+# as they start (main.rs, background), and pictures and disc pieces worked on
 # side by side (convert.rs, shrink.rs)
 rayon = "1"
 
@@ -112,7 +112,7 @@ objc2-user-notifications = "0.3"
 tauri-plugin-notification = "2"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Power", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Power", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # The tests make their own .xz images

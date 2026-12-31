@@ -304,5 +304,30 @@ describe("draft items: accept publishes, merge moves them", () => {
     await call(`/board/inbox/sessions/${d}`, { method: "POST", cookie: m, form: { action: "approve" } });
     expect(await one("SELECT status, merged_into FROM requests WHERE id = ?", id)).toEqual({ status: "merged", merged_into: into });
   });
+  it("merge into a post that is still New says so when the draft is made, and again when it is approved", async () => {
+    const { m, tok, sid } = await maintTool();
+    const into = await request({ title: "The older post" }), id = await request({ title: "The same thing" });
+    const r = await tool(tok, sid, "merge", { id, into });
+    expect(r.data).toMatchObject({ draft: expect.any(Number), first: `#${into} is New, and nothing can merge into it yet. Accept #${into} before this draft is approved.` });
+    await call(`/board/inbox/sessions/${r.data.draft}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    const why = `#${into} is still New, so nothing can merge into it. Accept it first, then merge again.`;
+    expect((await one("SELECT result FROM mcp_drafts WHERE id = ?", r.data.draft)).result).toBe(why);
+    expect(await (await call("/board/inbox/sessions", { cookie: m })).text()).toContain(why);
+    expect([await one("SELECT status FROM requests WHERE id = ?", id), await one("SELECT status FROM requests WHERE id = ?", into)]).toEqual([{ status: "new" }, { status: "new" }]);
+    // The draft still waits: once the other one is accepted, the same draft runs
+    expect(await one("SELECT status FROM mcp_drafts WHERE id = ?", r.data.draft)).toEqual({ status: "waiting" });
+    await call(`/board/inbox/${into}/accept`, { method: "POST", cookie: m });
+    await call(`/board/inbox/sessions/${r.data.draft}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    expect(await one("SELECT status, merged_into FROM requests WHERE id = ?", id)).toEqual({ status: "merged", merged_into: into });
+  });
+  it("merge into a closed item, into itself or into none makes no draft, and says why", async () => {
+    const { tok, sid } = await maintTool();
+    const shut = await request({ status: "closed" }), id = await request();
+    const said = async into => { const r = await tool(tok, sid, "merge", { id, into }); return r.isError ? r.content[0].text : r; };
+    expect(await said(shut)).toBe(`#${shut} is not on the board now (Closed), so nothing can merge into it.`);
+    expect(await said(id)).toBe("An item cannot merge into itself.");
+    expect(await said(999)).toBe("There is no #999.");
+    expect((await one("SELECT COUNT(*) AS n FROM mcp_drafts")).n).toBe(0);
+  });
 });
 
