@@ -1245,11 +1245,9 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 		if (c.y > clip.y + clip.h || c.y + c.h < clip.y || c.x + c.w < clip.x || c.x > clip.x + clip.w) continue;
 		t = texture(ctx, i, &w, &h, &cb);
 		if (!t || w <= 0 || h <= 0) {
-			/* still coming: the cell's place, quietly */
-			SDL_Rect q = whole(c);
-
+			/* A cold card still identifies the game while its art arrives. */
 			m->holes++;
-			ui_round_rect(r, &q, DS_RADIUS_CELL, ui_col(theme()->raised, 255));
+			grid_card(r, c, in->title_of ? in->title_of(ctx, i) : NULL, in->accent_of ? in->accent_of(ctx, i) : in->accent);
 			continue;
 		}
 		folder = in->folder_of && in->folder_of(ctx, i) > 0;

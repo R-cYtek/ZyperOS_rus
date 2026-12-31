@@ -202,6 +202,7 @@ static void land(app *a, int slot, unsigned serial, SDL_Surface *s, const char *
 	th_slot *t = &g_slot[slot];
 
 	if (t->st != TH_WAIT || t->serial != serial) { if (s) SDL_FreeSurface(s); return; }
+	if (t->gen != g_mp4_gen) { t->st = TH_FREE; if (s) SDL_FreeSurface(s); return; }
 	SDL_strlcpy(t->description, text, sizeof t->description);
 	t->tex = s ? SDL_CreateTextureFromSurface(a->r, s) : NULL;
 	if (s) SDL_FreeSurface(s);
@@ -299,6 +300,14 @@ static SDL_Texture *thumb(app *a, int al, int side, th_shape shape, char *text, 
 		if (text && n) SDL_strlcpy(text, t->description, n);
 		return t->st == TH_READY ? t->tex : NULL;
 	}
+	/* A full queue cannot accept a job. Do not evict a usable texture
+	 * or repeat path lookups for a job that would be discarded. */
+	if (g_thread && !shot_path) {
+		SDL_LockMutex(g_mu);
+		const bool full = g_njobs == TH_QUEUE;
+		SDL_UnlockMutex(g_mu);
+		if (full) return NULL;
+	}
 	if (shape == TH_FEATURE || shape == TH_ARTIST ? companion_base(al, shape, path, sizeof path) :
 	    al < 0 ? video_picture(-1 - al, path, sizeof path) : cover_file(al, path, sizeof path)) {
 		if ((k = slot_for(side)) < 0) return NULL;
@@ -368,7 +377,44 @@ SDL_Texture *mp4thumb_video(app *a, int track, int w)
 
 SDL_Texture *mp4thumb_whole(app *a, int al, int side)
 {
-	return al < 0 || al >= g_mp4.nalbums ? NULL : thumb(a, al, side, TH_WHOLE, NULL, 0);
+	if (al < 0 || al >= g_mp4.nalbums) return NULL;
+	/* Never substitute a different album, a generated square, or an
+	 * artist portrait. Keep the largest matching cover during an upgrade. */
+	int best = -1;
+	for (int i = 0; i < MP4THUMB_KEEP; i++) {
+		th_slot *t = &g_slot[i];
+		if (t->gen == g_mp4_gen && t->al == al && t->shape == TH_WHOLE && t->tex &&
+		    (best < 0 || t->side > g_slot[best].side)) best = i;
+	}
+	if (best >= 0) {
+		g_slot[best].used = ++g_clock;
+		if (g_slot[best].side >= side) return g_slot[best].tex;
+	}
+	SDL_Texture *pic = thumb(a, al, side, TH_WHOLE, NULL, 0);
+	return pic ? pic : best >= 0 ? g_slot[best].tex : NULL;
+}
+
+SDL_Texture *mp4thumb_selected(app *a, int al, int side)
+{
+	SDL_Texture *pic = mp4thumb_whole(a, al, side);
+	if (!g_thread || shot_path) return pic;
+	/* The reader works outside this lock. Move only a waiting job. */
+	for (int i = 0; i < MP4THUMB_KEEP; i++) {
+		th_slot *t = &g_slot[i];
+		if (t->st != TH_WAIT || t->gen != g_mp4_gen || t->al != al ||
+		    t->shape != TH_WHOLE || t->side != side) continue;
+		SDL_LockMutex(g_mu);
+		for (int j = 1; j < g_njobs; j++) {
+			if (g_jobs[j].serial != t->serial) continue;
+			th_job job = g_jobs[j];
+			memmove(g_jobs + 1, g_jobs, (size_t)j * sizeof job);
+			g_jobs[0] = job;
+			break;
+		}
+		SDL_UnlockMutex(g_mu);
+		break;
+	}
+	return pic;
 }
 
 SDL_Texture *mp4thumb_feature(app *a, int al, bool artist, int side, char *text, size_t n)

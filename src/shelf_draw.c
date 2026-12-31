@@ -1105,7 +1105,10 @@ void snap_ask(const char *req, bool hold)
 	g_snap_held = hold;
 	if (fresh) {
 		request = *req ? snapv_begin() : 0;
-		if (!*req) snapv_release();
+		if (!*req) {
+			if (g_grid_mode) snapv_hide();
+			else snapv_release();
+		}
 	}
 	mp4c_snap(*req ? req : NULL, vol, hold, request);
 	/* The menu music makes way only when a snap's sound starts */
@@ -1130,6 +1133,7 @@ static void fx_off(void);
 
 void snap_off(void)
 {
+	if (g_grid_mode) snapv_release();  /* also after a stop between cells */
 	g_grid_mode = g_grid_over = false;
 	g_grid_demo = (restdemo){ 0 };
 	memset(&g_snap_shelf, 0, sizeof g_snap_shelf);
@@ -2027,8 +2031,12 @@ static void draw_games(app *a)
 			if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
 			/* the rows that can slide in next, asked and kept; the rows a
 			 * glide still shows kept until it ends */
-			grid_ask_ahead(a, v);
-			evict_grid(v, gg_cols(&v->gm), false);
+			/* The full preview covers a stationary grid. Do not walk the
+			 * entire library for each frame of the same clip. */
+			if (!g_grid_over || gi.snap_k < 1) {
+				grid_ask_ahead(a, v);
+				evict_grid(v, gg_cols(&v->gm), false);
+			}
 			g_title_caps = (SDL_Rect){ 0, 0, 0, 0 };
 			return;
 		}

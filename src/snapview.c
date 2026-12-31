@@ -43,8 +43,10 @@ unsigned snapv_begin(void)
 {
 	/* The decoder may still be opening the previous game's clip. A
 	 * change in the file counter alone cannot identify the new picture. */
-	if (!g_request) g_request = (uint32_t)getpid() << 16;
-	if (!++g_request) ++g_request;
+	static uint32_t next;
+	if (!next) next = (uint32_t)getpid() << 16;
+	if (!++next) ++next;
+	g_request = next;
 	g_valid = false;
 	return g_request;
 }
@@ -169,6 +171,12 @@ SDL_Texture *snapv_texture(int *w, int *h, SDL_Rect *src)
 	if (h) *h = g_th;
 	if (src) *src = (SDL_Rect){ 0, 0, g_tw, g_th };
 	return g_tex;
+}
+
+void snapv_hide(void)
+{
+	g_valid = false;
+	g_request = 0;
 }
 
 void snapv_release(void)

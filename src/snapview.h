@@ -30,5 +30,7 @@ SDL_Texture *snapv_texture(int *w, int *h, SDL_Rect *src);
 
 /* The texture given back: when the snap stops, and before the renderer goes. */
 void snapv_release(void);
+/* Moving within Grid: retire the picture but reuse its allocation. */
+void snapv_hide(void);
 
 #endif
