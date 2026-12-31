@@ -1,3 +1,24 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "For an app whose manifest asks for them (asks lights) and that the player allowed them (zy_allowed(app, \"lights\")), on a handheld that has LEDs...": "マニフェストがライトを求め（asks lights）、プレイヤーが許可した（zy_allowed(app, \"lights\")）アプリ向けで、LED のある携帯ゲーム機で……",
+ "For an app whose manifest asks for them (<code>asks lights</code>) and that the player allowed them (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), on a handheld that has LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). An app drives no LED: it says what happened, and the system shows it as it shows its own signs, by what the player set in LED Lights. So the color, the brightness and the length are the system's and the same in every app; a sign the player turned off does not show; a battery warning always comes first; and the system shows one sign of an app a second at the most.": "マニフェストがライトを求め（<code>asks lights</code>）、プレイヤーが許可した（<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")）アプリ向けで、LED のある携帯ゲーム機（<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)）で使います。アプリは LED を直接動かしません。何が起きたかを伝え、システムがプレイヤーの「LEDライト」の設定に従って自分の合図と同じように表示します。そのため色、明るさ、長さはシステムのもので、どのアプリでも同じです。プレイヤーがオフにした合図は出ません。電池の警告が常に先です。システムが一つのアプリの合図を出すのは一秒に一回までです。",
+ "Header": "ヘッダー",
+ "2 functions, 1 type": "2 個の関数、1 個の型",
+ "zy_light_sign": "zy_light_sign",
+ "zy_light_has": "zy_light_has",
+ "zy_light": "zy_light",
+ "Function": "関数",
+ "Whether this handheld's LEDs have the sign <code>what</code>": "この携帯ゲーム機の LED に合図 <code>what</code> があるかどうか",
+ "Give the sign <code>what</code>.": "合図 <code>what</code> を出します。",
+ "<a href=\"#zy_light_sign\">zy_light_sign</a>": "<a href=\"#zy_light_sign\">zy_light_sign</a>",
+ "Type": "文字",
+ "Name": "名前",
+ "Meaning": "意味",
+ "a thing the player waited for is done: a download, a save, a level": "プレイヤーが待っていたことが終わった：ダウンロード、保存、レベル",
+ "a thing to cheer: a record, a prize, a win": "喜ぶべきこと：記録、賞品、勝利",
+ "<a href=\"#zy_light_has\">zy_light_has</a>": "<a href=\"#zy_light_has\">zy_light_has</a>",
+ "Level 1": "レベル 1",
+ "Whether this handheld's LEDs have the sign <code>what</code>: not every handheld with LEDs has every one, and a later API level may add signs. Ask this and never go by the handheld's name.": "この携帯ゲーム機の LED に合図 <code>what</code> があるかどうかです。LED のある携帯ゲーム機がすべての合図を持つわけではなく、後の API レベルで合図が増えることもあります。携帯ゲーム機の名前で判断せず、これを尋ねてください。",
+ "<a href=\"#zy_light\">zy_light</a>": "<a href=\"#zy_light\">zy_light</a>",
+ "Give the sign <code>what</code>. True where the wish went to the system; whether and when it shows is the system's. False, with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> saying why, where the handheld has no such sign, the app is not allowed the LEDs, or no LEDs are run here (a computer).": "合図 <code>what</code> を出します。依頼がシステムに届けば true です。出るかどうか、いつ出るかはシステム次第です。携帯ゲーム機にその合図がない、アプリに LED が許可されていない、ここでは LED を動かさない（パソコン）場合は false で、<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> が理由を示します。"
 }

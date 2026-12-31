@@ -1,3 +1,13 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\".": "저절로 나타났다 사라지는 몇 마디이며 앱이 그리는 모든 것 위에 표시돼요. \"복사했어요\", \"파일 3개를 옮겼어요\".",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\". A pill at the top of the screen, under where the status bar is: its top 96 units under the screen's, in the screen's middle, 72 units high with one line and 112 with two, and never wider than the screen less <code>ZY_MARGIN</code> at each side.": "저절로 나타났다 사라지는 몇 마디이며 앱이 그리는 모든 것 위에 표시돼요. \"복사했어요\", \"파일 3개를 옮겼어요\". 화면 위쪽, 상태 표시줄 아래 자리에 나오는 알약 모양이에요. 윗변은 화면 위에서 96단위 아래이며 화면 가운데에 있고, 높이는 한 줄이면 72단위, 두 줄이면 112단위이며, 너비는 화면에서 양옆 <code>ZY_MARGIN</code>씩을 뺀 것보다 넓지 않아요.",
+ "Header": "헤더",
+ "1 function, 0 types": "함수 1개, 타입 0개",
+ "Function": "함수",
+ "Show <code>utf8</code>, one line or two": "<code>utf8</code> 내용을 한 줄 또는 두 줄로 보여 줘요",
+ "<a href=\"#zy_popup\">zy_popup</a>": "<a href=\"#zy_popup\">zy_popup</a>",
+ "Level 1": "레벨 1",
+ "Show <code>utf8</code>, one line or two: it stands for <code>ZY_MS_HOLD_SHORT</code> (two lines, <code>ZY_MS_HOLD_LONG</code>) and fades out. <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> draws it, so this is the only call. A new one takes the place of the one showing; NULL or \"\" takes it away.": "<code>utf8</code> 내용을 한 줄 또는 두 줄로 보여 줘요. <code>ZY_MS_HOLD_SHORT</code> 동안(두 줄이면 <code>ZY_MS_HOLD_LONG</code>) 머문 뒤 서서히 사라져요. <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> 함수가 그리므로 호출은 이것뿐이에요. 새 것이 보이던 것을 대신하고, NULL 또는 \"\"은 없애요.",
+ "<span>In an example: hello-buttons/main.c, line 255</span>": "<span>예제: hello-buttons/main.c, 255번째 줄</span>"
 }

@@ -1,3 +1,25 @@
 {
- "What it does": "Was er tut"
+ "What it does": "Was es tut",
+ "The short sounds of the system's own screens, in the voice the player chose (MENU &gt; UI Sounds) and silent where the player turned them off: an app that...": "Die kurzen Töne der Bildschirme des Systems, im vom Spieler gewählten Klang (MENU &gt; Bedientöne) und stumm, wenn er sie ausgeschaltet hat.",
+ "The short sounds of the system's own screens, in the voice the player chose (MENU &gt; UI Sounds) and silent where the player turned them off: an app that moves a cursor of its own sounds as the system does. They are mixed over whatever the app plays itself, on an output of their own, and a call never waits: the first one opens the output on another thread and is heard a moment later.": "Die kurzen Töne der eigenen Bildschirme des Systems, mit dem Klang, den der Spieler gewählt hat (MENU &gt; Bedientöne), und stumm, wenn der Spieler sie ausgeschaltet hat: Eine App, die einen eigenen Cursor bewegt, klingt wie das System. Sie werden über das gemischt, was die App selbst spielt, auf einem eigenen Ausgang, und ein Aufruf wartet nie: Der erste öffnet den Ausgang in einem anderen Thread und ist einen Moment später zu hören.",
+ "Header": "Header",
+ "1 function, 1 type": "1 Funktion, 1 Typ",
+ "zy_sound_id": "zy_sound_id",
+ "zy_sound": "zy_sound",
+ "Function": "Funktion",
+ "Play one.": "Einen abspielen.",
+ "<a href=\"#zy_sound_id\">zy_sound_id</a>": "<a href=\"#zy_sound_id\">zy_sound_id</a>",
+ "Type": "Schrift",
+ "Name": "Name",
+ "Meaning": "Bedeutung",
+ "a step that moved: the cursor, a value": "ein Schritt, der etwas bewegt hat: der Cursor, ein Wert",
+ "A: a choice taken, a menu opening": "A: eine Wahl getroffen, ein Menü geht auf",
+ "B: out of a screen, a letter deleted": "B: einen Bildschirm verlassen, ein Buchstabe gelöscht",
+ "a press that does nothing here": "ein Druck, der hier nichts tut",
+ "a step that cannot: the end of a list": "ein Schritt, der nicht geht: das Ende einer Liste",
+ "something good: a thing finished, a favorite": "etwas Gutes: etwas ist fertig, ein Favorit",
+ "<a href=\"#zy_sound\">zy_sound</a>": "<a href=\"#zy_sound\">zy_sound</a>",
+ "Level 1": "Level 1",
+ "Play one. Nothing where the system gave no sounds (a computer, UI Sounds Off).": "Spielt einen ab. Nichts passiert, wenn das System keine Töne liefert (ein Computer, Bedientöne Aus).",
+ "<span>In an example: list-and-details/main.c, line 265</span>": "<span>In einem Beispiel: list-and-details/main.c, Zeile 265</span>"
 }

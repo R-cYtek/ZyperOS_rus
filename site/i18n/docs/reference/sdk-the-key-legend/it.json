@@ -1,3 +1,21 @@
 {
- "What it does": "Cosa fa"
+ "What it does": "Cosa fa",
+ "What the buttons do on this screen, at the screen's foot as the system writes it: each button's glyph and a word, spread across the foot.": "Ciò che fanno i tasti in questa schermata, in fondo allo schermo come lo scrive il sistema: l’icona di ogni tasto e una parola, distribuite lungo il fondo.",
+ "Header": "Header",
+ "2 functions, 1 type": "2 funzioni, 1 tipo",
+ "zy_hint": "zy_hint",
+ "zy_legend": "zy_legend",
+ "zy_legend_measure": "zy_legend_measure",
+ "Function": "Funzione",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut": "Disegna <code>n</code> suggerimenti nel loro ordine (8 al massimo), tanti per riga quanti ci stanno, senza mai tagliarne uno",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn": "Il bordo superiore che <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> restituirebbe per questi suggerimenti, senza disegnare nulla",
+ "<a href=\"#zy_hint\">zy_hint</a>": "<a href=\"#zy_hint\">zy_hint</a>",
+ "Type": "Tipografia",
+ "<a href=\"#zy_legend\">zy_legend</a>": "<a href=\"#zy_legend\">zy_legend</a>",
+ "Level 1": "Livello 1",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut; a second row stands over the first. A hint for a button this handheld does not have is left out. Returns the top of what it drew, in units: keep the screen's content <code>ZY_FOOT_GAP</code> over it.": "Disegna <code>n</code> suggerimenti nel loro ordine (8 al massimo), tanti per riga quanti ci stanno, senza mai tagliarne uno; una seconda riga sta sopra la prima. Un suggerimento per un tasto che questa console non ha viene omesso. Restituisce il bordo superiore di ciò che ha disegnato, in unità: tieni il contenuto della schermata a <code>ZY_FOOT_GAP</code> sopra di esso.",
+ "<span>In an example: hello-buttons/main.c, line 161</span>": "<span>In un esempio: hello-buttons/main.c, riga 161</span>",
+ "<a href=\"#zy_legend_measure\">zy_legend_measure</a>": "<a href=\"#zy_legend_measure\">zy_legend_measure</a>",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn: for a page that lays itself out before it draws. One row on most screens and two where the hints do not fit one (a square screen), so ask, and never count on one row. The legend is as wide as the screen less <code>ZY_MARGIN</code> at each side, and takes the screen from its top to the screen's foot.": "Il bordo superiore che <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> restituirebbe per questi suggerimenti, senza disegnare nulla: per una pagina che si impagina prima di disegnare. Una riga sulla maggior parte degli schermi e due quando i suggerimenti non stanno in una (uno schermo quadrato), quindi chiedi, e non contare mai su una sola riga. La legenda è larga quanto lo schermo meno <code>ZY_MARGIN</code> su ogni lato, e prende lo schermo dal suo bordo superiore fino al fondo.",
+ "<span>In an example: list-and-details/main.c, line 309</span>": "<span>In un esempio: list-and-details/main.c, riga 309</span>"
 }

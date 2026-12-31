@@ -1,3 +1,13 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "In this part: zy_time.": "本部分包括：zy_time。",
+ "In this part: <code>zy_time</code>.": "本部分包括：<code>zy_time</code>。",
+ "Header": "头文件",
+ "1 function, 0 types": "1 个函数，0 个类型",
+ "Function": "函数",
+ "Milliseconds since the app opened, by the clock the library itself moves by": "自应用打开以来的毫秒数，按库本身运动所用的时钟",
+ "<a href=\"#zy_time\">zy_time</a>": "<a href=\"#zy_time\">zy_time</a>",
+ "Level 1": "级别 1",
+ "Milliseconds since the app opened, by the clock the library itself moves by: every motion it draws (a question opening, a line sliding, the pop-up line) and every repeat it counts (a held direction in <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) is timed with it. Time an app's own motion with it too, and not with SDL's clock: in a run driven by a script (below) it counts the frames shown, 60 to the second, so the app draws the same frames each time. It wraps after 49 days: take the difference of two readings, as unsigned.": "自应用打开以来的毫秒数，按库本身运动所用的时钟：它绘制的每个动效（询问打开、行滑动、弹出行）和它计数的每次重复（在 <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a> 中按住方向）都用它计时。应用自己的动效也用它计时，而不用 SDL 的时钟：在由脚本驱动的运行中（见下文）它按显示的帧数计，每秒 60 帧，因此应用每次绘出相同的帧。它在 49 天后回绕：请以无符号数取两次读数之差。",
+ "<span>In an example: network/main.c, line 241</span>": "<span>示例：network/main.c，第 241 行</span>"
 }

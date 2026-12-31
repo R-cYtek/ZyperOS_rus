@@ -18,8 +18,8 @@ What is decided:
 - Apps are open source, and the catalog builds each one from its source.
 - People submit with a pull request; each app gets an item on the
   [ZyperOS Board](https://zyperos.com/board).
-- Every app runs in a box. A machine reviews and publishes; a maintainer
-  decides only what it flags, on the Board.
+- Every app runs in a box. A machine checks and reviews; the store's owner
+  approves every new app and every update, on the Board.
 - The Ports shelf and PortMaster stay as they are. Apps imports no port.
 
 The screens are in [DESIGN.md](../design/DESIGN.md) 11.102 to 11.105.
@@ -249,9 +249,9 @@ outside any box. An app that could write one of those would be root at the
 player's next press on a port. The rule the layers below keep is one
 sentence: **an app never makes code run outside its box.** So:
 
-- **In the catalog it is always a maintainer's decision**, for an app's
-  first use of it and for every version after, never the robot's and never
-  ZyperBot's (How a decision is made, below). An app that only needs the
+- **In the catalog the review always names it**, for an app's first use of
+  it and for every version after, and the owner reads it before a yes (How a
+  decision is made, below). An app that only needs the
   player's books or pictures names one `folder`, or asks for the folder
   picker, and needs no `card`.
 - **The player is asked**, as for every permission, with the maker's reason.
@@ -1146,31 +1146,34 @@ The signing key is never in a job that runs a pack's code.
 
 ### How a decision is made
 
-A machine decides when it is sure, in the open, and a maintainer can undo it.
-Automation may always stop or hold. It publishes only when every check
-passes, and nothing is a yes by default.
+Machines check and hold. The store's owner approves, each new app and each
+update, on the Board. Nothing is a yes by default, and no time that passes is
+one.
 
 | Step | Who decides | Where it shows |
 |---|---|---|
-| A new app, a new version | The robot's checks, then ZyperBot, which reads the report's facts and a summary of the source's changes. Its whole answer is clear or flag, with reasons from a fixed list. Out 48 hours after a clear. | The app's Board item, and To review, with a way to hold it |
-| ZyperBot is not sure, or names a reason | A maintainer | To review, as one row, with the reasons |
-| A first use of `internet` by an app, a process start | A maintainer, always, whatever ZyperBot answers | The same |
-| Any version of an app that asks for `card` | A maintainer, always: never the robot, never ZyperBot, and no standing decision changes it | The same |
-| What the Board finds by itself: a lint note, a source that moved, a maker with a stop in the past, a sender who is not the maker, an id the store had before | A maintainer | The same |
-| A sender who is not the owner of the source (the account its address names on GitHub) | A maintainer, every time, until one approved a version of that app from that account and that source, and it was merged | The same |
-| Two pull requests that end at the same commit | A maintainer: the first one's 48 hours stop until one sets it aside | The same, as one row that names both |
+| The checks of a pull request from outside | A maintainer starts them, on GitHub: the repository's setting asks for that on every pull request from an account that is no collaborator | The pull request |
+| What the report says | The robot's checks, then ZyperBot, which reads the report's facts and a summary of the source's changes. Its whole answer is clear or flag, with reasons from a fixed list. A clear approves nothing | The app's Board item, and To review |
+| A new app, a new version | The store's owner, for that commit, after a clear and after a flag alike | The same, with Approve and Refuse |
+| What the row names for the owner: a first use of `internet`, `card` in any version, a process start, a lint note, a source that moved, a maker with a stop in the past, a sender who is not the maker or not the owner of the source, an id the store had before | Nobody decides it apart: it is on the row, beside the button | The same |
+| Two open pull requests that end at the same commit | Nobody can approve either until one is closed or gets another commit | The same |
 | A report of the checks that cannot be trusted | Nobody can approve it. A maintainer refuses it, or its maker pushes again | The same |
-| The merge | Nobody: the Board merges what it approved, by squash, naming the commit that was reviewed. One GitHub does not take is a maintainer's row | The item's decisions |
+| The merge | Nobody: the Board merges what the owner approved, by squash, naming the commit that was reviewed. One GitHub does not take needs a new decision | The item's decisions |
 | Signing | Nobody: it follows the merge | The item's decisions |
-| A report of an app, by anyone | It stops the 48 hours at once. A maintainer stops the app, refuses the version, approves it, or sets the report aside | The app's Board item, and To review |
-| A rule, such as what a permission allows | A maintainer, once | A standing decision, held by a Board item |
+| A report of an app, by anyone | It flags the app for review. A maintainer refuses the version, holds it or sets the report aside, and stops a published build | The app's Board item, and To review |
+| A rule, such as what a permission allows | A maintainer, once | A standing decision, held by a Board item. It approves no app |
+
+**The owner is one account.** The Board knows it by its GitHub account's
+number (`APPS_OWNER_GITHUB_ID`, in the Board's `wrangler.toml`), never by a
+name. Approve is a button that this person presses, signed in, on the item or
+in the Control Room. Another maintainer has no such button, and no tool, timer
+or saved decision takes its place.
 
 **The Board is the record.** Every approval, refusal, hold, stop and undo is
 a row on the Board, with who or what made it and why, and the app's item
 lists them. The catalog's repository follows it: the Board sets the pull
 request's status `board/decision`, merges it, and writes the `stop` and
-`left` lines and an entry's `board` line. A maintainer never has to open
-GitHub.
+`left` lines and an entry's `board` line.
 
 **What the Board decides on.** A pull request that changes one
 `apps/<id>/app.txt` and nothing else, as GitHub lists its files; whose last
@@ -1181,21 +1184,21 @@ is of this app and of the commit of the source the entry names. The Board
 asks GitHub for each of these itself, when the report comes in and again
 right before it says yes. Anything else is no decision.
 
-**A yes is one commit's.** The 48 hours, ZyperBot's answer and a
-maintainer's approval belong to the commit that was reviewed. A new commit
-on the pull request has no status, no clock and no review: it is decided
-again from the start. Before the status goes green the Board reads the pull
-request again, and sets it only when that commit is still its last and its
-base is still `main`. The merge is of that commit too, as the Board held it
-at the yes: a pull request that ends elsewhere by then, or an app someone
-reported since, is not merged. A maintainer's yes, no or set-aside is for
-the commit and the reports their page showed, and is refused for another.
+**A yes is one commit's.** ZyperBot's answer and the owner's approval belong
+to the commit that was reviewed. A new commit on the pull request has no
+status and no review: it is decided again from the start. Before the status
+goes green the Board reads the pull request again, and sets it only when that
+commit is still its last, its base is still `main` and no other open pull
+request ends there. The merge is of that commit too, as the Board held it at
+the yes: a pull request that ends elsewhere by then, or an app someone
+reported since, is not merged. A yes, a no or a set-aside is for the commit
+and the reports its page showed, and is refused for another.
 
 **What a person left on an app stays on it.** A report, a maintainer's hold
 and a refusal belong to the app, not to a commit or a pull request: pushing,
-closing or opening a new pull request does not shed them. While one is open
-every version of the app is a maintainer's. A maintainer answers them by
-approving a version, or by setting them aside.
+closing or opening a new pull request does not shed them. The owner's
+approval of a version answers the ones its page showed; a maintainer can set
+them aside, which approves nothing.
 
 **Whose an id is.** An id is its maker's from the day a version is
 published: the maker is the account whose pull request was merged and
@@ -1206,25 +1209,21 @@ is merged and not in the store yet holds the id until its publish, which
 goes by what was merged.
 
 ZyperBot reads what a maker wrote, so words in a submission can try to talk
-it into a yes. Four things limit that: the robot's checks read no words; the
-Board reads the report by its grammar and never a pull request's title or
-text; ZyperBot's answer can only be clear or flag, and a clear never
-approves a first `internet`, `card` or a process start; and the box holds
-whatever gets through.
+it into a clear. Three things limit that: the robot's checks read no words;
+the Board reads the report by its grammar and never a pull request's title or
+text; and a clear publishes nothing. The box holds whatever gets through.
 
 **An app's Board item** is made in its sender's name when its checks first
-pass, in the Board's Apps area, so the 48 hours are in the open: anyone can
-read what it is, its size, what it asks for and why, and report it. A new
-version is a comment in the same item. Bugs and ideas for the app go there,
-Report a Bug on the handheld can name the app, and the list carries the
-item's number.
+pass, in the Board's Apps area, so the review is in the open: anyone can read
+what it is, its size, what it asks for and why, and report it. A new version
+is a comment in the same item. Bugs and ideas for the app go there, Report a
+Bug on the handheld can name the app, and the list carries the item's number.
 
-**Undo.** A maintainer can take back ZyperBot's clear while it waits, and a
-refusal. An approval is merged at once, so it can be taken back only when
-GitHub did not take the merge. What is taken back is held for a maintainer,
-and never goes out by itself after that. After the merge, the way back is a
-stop. The item says In the store only when the catalog's publish run ended
-well.
+**Undo.** A maintainer can take back ZyperBot's clear while the version waits,
+and a refusal. An approval is merged at once, so it can be taken back only
+when GitHub did not take the merge. After the merge, the way back is a stop.
+The item says In the store only when the catalog's publish run ended well and
+its public record, `built.txt`, has the very build the owner approved.
 
 ### Leaving
 
@@ -1236,7 +1235,7 @@ well.
 - **Abandoned:** broken, and no answer from its maker on its Board item in 14
   days. A maintainer takes it out on the item. The same.
 - **Unsafe:** a maintainer's Stop on the item, with a reason and the build:
-  a `stop` line, signed at once with no 48 hours. A handheld that reads the
+  a `stop` line, signed at once. A handheld that reads the
   new list refuses to start that build and older ones, says why, and offers
   the safe version or Remove. A handheld that is never on a network does not
   hear of it.

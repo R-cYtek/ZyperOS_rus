@@ -1,3 +1,12 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "In this part: zy_size_text.": "本部分包括：zy_size_text。",
+ "In this part: <code>zy_size_text</code>.": "本部分包括：<code>zy_size_text</code>。",
+ "Header": "头文件",
+ "1 function, 0 types": "1 个函数，0 个类型",
+ "Function": "函数",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any)": "把 <code>bytes</code> 按系统书写大小的方式、用玩家的语言写入缓冲区 <code>out</code>，它有 <code>n</code> 字节（32 字节足以容纳任何值）",
+ "<a href=\"#zy_size_text\">zy_size_text</a>": "<a href=\"#zy_size_text\">zy_size_text</a>",
+ "Level 1": "级别 1",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", and \"1,4 Go\" in French, which writes octets and a comma. Whole kilobytes under a megabyte, rounded up; whole megabytes under a gigabyte; from there gigabytes, and from 1000 GB terabytes, with one decimal; a unit is 1000 of the one under it, as a card's size is printed on it. The units and the decimal mark are the system's own words, so an app has none of its own. False with \"\" where <code>out</code> has no room.": "把 <code>bytes</code> 按系统书写大小的方式、用玩家的语言写入缓冲区 <code>out</code>，它有 <code>n</code> 字节（32 字节足以容纳任何值）：“212 KB”、“37 MB”、“1.4 GB”、“2.0 TB”，法语中则为“1,4 Go”，法语写 octet 并使用逗号。不足一兆字节时取整数千字节，向上取整；不足一吉字节时取整数兆字节；之后用吉字节，从 1000 GB 起用太字节，保留一位小数；每一级单位是下一级的 1000 倍，与存储卡上印刷的容量一致。单位和小数点都是系统自己的用词，因此应用无需自备。<code>out</code> 放不下时返回 false 并给出 \"\"。"
 }

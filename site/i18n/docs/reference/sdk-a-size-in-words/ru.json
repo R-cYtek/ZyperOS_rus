@@ -1,3 +1,12 @@
 {
- "What it does": "Что делает"
+ "What it does": "Что делает",
+ "In this part: zy_size_text.": "В этой части: zy_size_text.",
+ "In this part: <code>zy_size_text</code>.": "В этой части: <code>zy_size_text</code>.",
+ "Header": "Header",
+ "1 function, 0 types": "1 функция, 0 типов",
+ "Function": "Функция",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any)": "<code>bytes</code> в том виде, в каком размер пишет система, на языке игрока, в <code>out</code> из <code>n</code> байт (32 вмещают любой)",
+ "<a href=\"#zy_size_text\">zy_size_text</a>": "<a href=\"#zy_size_text\">zy_size_text</a>",
+ "Level 1": "Уровень 1",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", and \"1,4 Go\" in French, which writes octets and a comma. Whole kilobytes under a megabyte, rounded up; whole megabytes under a gigabyte; from there gigabytes, and from 1000 GB terabytes, with one decimal; a unit is 1000 of the one under it, as a card's size is printed on it. The units and the decimal mark are the system's own words, so an app has none of its own. False with \"\" where <code>out</code> has no room.": "<code>bytes</code> в том виде, в каком размер пишет система, на языке игрока, в <code>out</code> из <code>n</code> байт (32 вмещают любой): «212 КБ», «37 МБ», «1,4 ГБ», «2,0 ТБ» и «1,4 Go» по-французски, где пишут октеты и запятую. Ниже мегабайта — целые килобайты с округлением вверх; ниже гигабайта — целые мегабайты; дальше гигабайты, а с 1000 ГБ терабайты, с одним знаком после запятой; каждая единица в 1000 раз больше предыдущей, так, как объём напечатан на карте. Единицы и десятичный знак — собственные слова системы, поэтому своих у приложения нет. Возвращает false и «», когда в <code>out</code> нет места."
 }

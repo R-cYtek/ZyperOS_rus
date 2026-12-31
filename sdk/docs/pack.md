@@ -40,15 +40,15 @@ it that says how it is compiled, and its license in `licenses/`.
 
 ## Large files
 
-A pack is 100 MB at most, and everything in it comes from the app's
-repository: the catalog's build has no network and takes no submodule. So
-today a large file, a set of typefaces or a bank of sounds, has one way
-in: committed to the repository, where it stays in the history for good.
+A pack is 100 MB at most. The catalog's build has no network and takes no
+submodule. So a large file, a set of typefaces or a bank of sounds, is
+committed to the app's repository, where it stays in the history for good.
 
-**Planned:** a list at the top of the app's folder, `sources.txt`, that
-names each large file with its size, its SHA-256 sum and its address. The
-catalog fetches the files by their sums before the build, and `zyper pack`
-checks the sums. Until it is built, the rule above is the whole rule.
+A file that is too large for a repository can come from its own project's
+release. The catalog fetches it before the build only when the catalog's own
+list names that file. The catalog's
+[CONTRIBUTING](https://github.com/tarikbc/ZyperOS-Apps/blob/main/CONTRIBUTING.md)
+says how to ask for a line.
 
 ## zyper.manifest
 
@@ -88,7 +88,7 @@ Every manifest has these, each once:
 | `line` | One sentence for the store's list, 60 characters at most. |
 | `version` | For people: any word of 16 characters at most. |
 | `build` | A whole number, higher with every version you publish. The handheld compares builds, never versions. It is in the pack's file name. |
-| `api` | The lowest API level the app needs: `1`. The same number the app gives `zy_open`. |
+| `api` | The lowest [API level](what-an-app-is.md#api-levels) the app needs. Pass the same number to `zy_open`. |
 | `runtime` | `native`. (A shared runtime's name, for a Godot game: **planned**.) |
 | `exec` | The program inside the pack: `bin/aarch64/` and a name. `zyper build --device` builds exactly this file. |
 | `license` | The license's SPDX name, an open one (`MIT`, `GPL-3.0-or-later`, `Apache-2.0`). The names `zyper check` takes are in [`sdk/licenses.txt`](../licenses.txt). |
@@ -98,7 +98,7 @@ And these when the app needs them:
 
 | Key | Write |
 |---|---|
-| `asks` | One line for each thing the app asks the player for: `rumble`, `lights`, `internet` or `card`, then your reason in 60 characters at most, which the handheld shows. The app then asks `zy_allowed(app, "rumble")`. The LEDs (`lights`) and the internet are not in the library yet: **planned**. `card` is the whole card, as a file manager needs it: `zy_dir(app, ZY_DIR_CARD)` is then the card's top, with the system's own folders empty and the folders the system runs programs from read only. It is the strongest thing an app can ask for, and in the catalog it is always a maintainer's decision. Ask for it only when one `folder` and the folder picker (`zy_pick_folder`) will not do. |
+| `asks` | One line for each thing the app asks the player for: `rumble`, `lights`, `internet` or `card`, then your reason in 60 characters at most, which the handheld shows. The app then asks `zy_allowed(app, "rumble")`. The library has no calls for the LEDs (`lights`) yet: **planned**. [Use the internet](internet.md) has the way for `internet`. `card` is the whole card, as a file manager needs it: `zy_dir(app, ZY_DIR_CARD)` is then the card's top, with the system's own folders empty and the folders the system runs programs from read only. It is the strongest thing an app can ask for, and in the catalog it is always a maintainer's decision. Ask for it only when one `folder` and the folder picker (`zy_pick_folder`) will not do. |
 | `folder` | One folder at the top of the card that is the player's and that the app uses (`folder Books`): Title Case words, 32 characters at most, and none of the card's own (Roms, Saves, Music and the like). |
 | `memory` | The most memory the app means to use, in MB, 1 to 4096. With no line, the store's start check holds the app to 256 MB. Give your own caches a most: what the app keeps counts. |
 | `control` | A button and what it does, 24 characters at most, for the in-game menu's list: `a b x y l1 r1 l2 r2 l3 r3 start select up down left right dpad lstick rstick`. A line a button. |

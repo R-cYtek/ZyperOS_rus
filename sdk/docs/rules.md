@@ -1,13 +1,8 @@
 # What the catalog checks
 
-Apps are published in one catalog, built from their source by its robot,
-and checked on every push ([docs/apps.md](../../docs/apps.md), "The
-catalog"). The catalog's checks are built, in its own repository,
-`ZyperOS-Apps`. It opens with ZyperOS 1.1.3 and has published nothing yet.
-`zyper check` holds an app to
-every rule of theirs that needs no build farm, and the robot runs it too,
-with `--strict`, on your source and on the pack it builds: so an app that
-passes `zyper check --strict` has passed most of what the catalog checks.
+The [catalog](https://github.com/tarikbc/ZyperOS-Apps) builds apps from source. [Prepare for the store](store.md) describes the review process.
+
+You can check most rules now with `zyper check --strict`. The catalog also checks the build and the finished pack. Passing these checks does not approve a release.
 
 | Rule | `zyper check` |
 |---|---|
@@ -177,13 +172,10 @@ it does with `--help`, and runs on your computer as it runs there.
 |---|---|
 | The entry: its lines, the `id` free or your repository's already, the commit a full hash, nothing else in the pull request. | `tools/entry-check` |
 | The source: the tag points at the commit, and the commit can be fetched. | `tools/build-app` |
-| The build in the SDK's container, with no network, twice, to the same bytes. (`zyper pack` already makes the same bytes from the same files, and builds anew each time.) A source that brings a `build` folder is refused. | `tools/build-app` |
+| The build in the SDK's container, with no network, twice, to the same bytes. (`zyper pack` already makes the same bytes from the same files, and builds anew each time.) A `build` folder that comes with the source is left out. | `tools/build-app` |
 | A `build` higher than the last one published. | `tools/build-app` |
 | No network call without `internet`, no other program started, a `source` that is the repository it was built from. A path outside the SDK's folders, which `zyper check` warns of, is refused. | `tools/lint-app` |
 | The start in the release's QEMU image, in the box: a first picture within 20 s, pause and resume answered, quit within 2 s, memory under the manifest's line (256 MB with none). | `tools/start-test` |
 | Pictures of it at 4:3, 16:9 and 1:1, for whoever reviews. The store shows your own `shots/`. | `tools/shots` |
 
-Two of them wait: the SDK's container has no image yet, so nothing is
-built there, and no released QEMU image starts an app, so the report says
-the start was skipped. And one is still **planned**, there and here: the
-program's libraries against its level's list.
+Check the report for skipped steps. A skipped start gives no evidence that the app runs on a handheld.

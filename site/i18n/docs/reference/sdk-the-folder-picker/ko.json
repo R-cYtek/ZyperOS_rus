@@ -1,3 +1,22 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then...": "카드에서 앱 자체의 자리가 아닌 곳에 보관하는 파일을 위한 것이에요. 플레이어가 시스템 자체의 목록에서 폴더를 고르면 앱은 그때부터 그 폴더를...",
+ "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then on, at every start, until Remove App. Four at most; a fifth takes the oldest one's place. The system's own folders are not in the list.": "카드에서 앱 자체의 자리가 아닌 곳에 보관하는 파일을 위한 것이에요. 플레이어가 시스템 자체의 목록에서 폴더를 고르면, “앱 제거” 때까지 앱은 시작할 때마다 그 폴더를 가져요. 최대 네 개이며 다섯 번째는 가장 오래된 것을 대신해요. 시스템 자체의 폴더는 목록에 없어요.",
+ "Header": "헤더",
+ "3 functions, 0 types": "함수 3개, 타입 0개",
+ "zy_pick_folder": "zy_pick_folder",
+ "zy_can_pick": "zy_can_pick",
+ "zy_picked": "zy_picked",
+ "Function": "함수",
+ "Ask for the picker.": "선택 화면을 요청해요.",
+ "Whether <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> has a picker to ask for where the app runs": "앱이 실행되는 곳에서 <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> 함수가 요청할 선택 화면이 있는지 여부",
+ "The <code>i</code>th folder the player picked, from 0, the newest last": "플레이어가 고른 <code>i</code>번째 폴더. 0부터이며 가장 최근 것이 마지막",
+ "<a href=\"#zy_pick_folder\">zy_pick_folder</a>": "<a href=\"#zy_pick_folder\">zy_pick_folder</a>",
+ "Level 1": "레벨 1",
+ "Ask for the picker. The system draws it, and it cannot while the app has the screen: so this ends the app, and the system starts it again once the player has chosen or pressed B. Save where the player is first, as at <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>, and look at <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_picked\"><code>zy_picked</code></a> as the app opens. It does not return where the system has a picker. False, with nothing done, where there is none (<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>): a computer, an app started by hand.": "선택 화면을 요청해요. 시스템이 그리는데, 앱이 화면을 가지고 있는 동안에는 그릴 수 없어요. 그래서 앱을 끝내고, 플레이어가 고르거나 B를 누르면 시스템이 앱을 다시 시작해요. 먼저 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a> 때처럼 플레이어의 위치를 저장하고, 앱이 열릴 때 <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_picked\"><code>zy_picked</code></a> 함수를 확인하세요. 시스템에 선택 화면이 있으면 반환하지 않아요. 없으면 아무것도 하지 않고 false예요(<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>). 컴퓨터나 직접 시작한 앱이에요.",
+ "Call it for a press of the player's, never by itself. The system shows the list four times in one run at the most, and an app that asks again after the player pressed B in it is ended. It is not an answer to <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>: an app told to leave is ended whatever it asks. Where the card has no folder to choose, the app is not started again.": "플레이어가 버튼을 누를 때 호출하고 스스로 호출하지 마세요. 시스템은 한 번의 실행에서 목록을 최대 네 번 보여 주며, 플레이어가 그 화면에서 B를 누른 뒤에 또 요청하는 앱은 종료돼요. 이것은 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a> 이벤트에 대한 답이 아니에요. 나가라는 말을 들은 앱은 무엇을 요청해도 종료돼요. 카드에 고를 폴더가 없으면 앱은 다시 시작되지 않아요.",
+ "<a href=\"#zy_can_pick\">zy_can_pick</a>": "<a href=\"#zy_can_pick\">zy_can_pick</a>",
+ "Whether <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> has a picker to ask for where the app runs: true where the system started it from its shelf, false on a computer and for an app started by hand. Ask before offering the player \"Other Folder\": where it is false, leave the row out.": "앱이 실행되는 곳에서 <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> 함수가 요청할 선택 화면이 있는지 여부예요. 시스템이 앱 목록에서 시작하면 true, 컴퓨터와 직접 시작한 앱은 false예요. 플레이어에게 “Other Folder”를 보여 주기 전에 물어보고, false면 그 행을 빼세요.",
+ "<a href=\"#zy_picked\">zy_picked</a>": "<a href=\"#zy_picked\">zy_picked</a>",
+ "The <code>i</code>th folder the player picked, from 0, the newest last: its path, for as long as the app is open; NULL past the last. A folder that is no longer on the card is not among them.": "플레이어가 고른 <code>i</code>번째 폴더예요. 0부터이며 가장 최근 것이 마지막이에요. 앱이 열려 있는 동안 유효한 경로이고, 마지막을 넘으면 NULL이에요. 카드에 더는 없는 폴더는 들어 있지 않아요."
 }

@@ -1,3 +1,24 @@
 {
- "What it does": "Son rôle"
+ "What it does": "Son rôle",
+ "For an app whose manifest asks for them (asks lights) and that the player allowed them (zy_allowed(app, \"lights\")), on a handheld that has LEDs...": "Pour une application qui demande les lumières (asks lights) et autorisée par le joueur (zy_allowed(app, \"lights\")), sur une console à LED.",
+ "For an app whose manifest asks for them (<code>asks lights</code>) and that the player allowed them (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), on a handheld that has LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). An app drives no LED: it says what happened, and the system shows it as it shows its own signs, by what the player set in LED Lights. So the color, the brightness and the length are the system's and the same in every app; a sign the player turned off does not show; a battery warning always comes first; and the system shows one sign of an app a second at the most.": "Pour une application dont le manifeste les demande (<code>asks lights</code>) et que le joueur a autorisé à les utiliser (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(application, \"lights\")), sur une console qui a des LED (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(application, <code>ZY_HAS_LIGHTS</code>)). Une application ne pilote aucune LED : elle dit ce qui s’est passé, et le système le montre comme il montre ses propres signaux, selon ce que le joueur a réglé dans Lumières LED. La couleur, la luminosité et la durée sont donc celles du système et les mêmes dans chaque application ; un signal que le joueur a désactivé ne s’affiche pas ; une alerte de batterie passe toujours en premier ; et le système montre au plus un signal d’une application par seconde.",
+ "Header": "En-tête",
+ "2 functions, 1 type": "2 fonctions, 1 type",
+ "zy_light_sign": "zy_light_sign",
+ "zy_light_has": "zy_light_has",
+ "zy_light": "zy_light",
+ "Function": "Fonction",
+ "Whether this handheld's LEDs have the sign <code>what</code>": "Si les LED de cette console ont le signal <code>what</code>",
+ "Give the sign <code>what</code>.": "Donner le signal <code>what</code>.",
+ "<a href=\"#zy_light_sign\">zy_light_sign</a>": "<a href=\"#zy_light_sign\">zy_light_sign</a>",
+ "Type": "Typographie",
+ "Name": "Nom",
+ "Meaning": "Signification",
+ "a thing the player waited for is done: a download, a save, a level": "une chose que le joueur attendait est faite : un téléchargement, une sauvegarde, un niveau",
+ "a thing to cheer: a record, a prize, a win": "une chose à fêter : un record, un prix, une victoire",
+ "<a href=\"#zy_light_has\">zy_light_has</a>": "<a href=\"#zy_light_has\">zy_light_has</a>",
+ "Level 1": "Niveau 1",
+ "Whether this handheld's LEDs have the sign <code>what</code>: not every handheld with LEDs has every one, and a later API level may add signs. Ask this and never go by the handheld's name.": "Si les LED de cette console ont le signal <code>what</code> : toutes les consoles avec des LED n’ont pas chacun d’eux, et un niveau d’API ultérieur peut ajouter des signaux. Demandez cela et ne vous fiez jamais au nom de la console.",
+ "<a href=\"#zy_light\">zy_light</a>": "<a href=\"#zy_light\">zy_light</a>",
+ "Give the sign <code>what</code>. True where the wish went to the system; whether and when it shows is the system's. False, with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> saying why, where the handheld has no such sign, the app is not allowed the LEDs, or no LEDs are run here (a computer).": "Donner le signal <code>what</code>. True quand le souhait est arrivé au système ; si et quand il s’affiche revient au système. False, avec <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> qui dit pourquoi, quand la console n’a pas ce signal, que l’application n’a pas droit aux LED, ou qu’aucune LED n’est pilotée ici (un ordinateur)."
 }

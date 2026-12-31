@@ -1,3 +1,25 @@
 {
- "What it does": "Qué hace"
+ "What it does": "Qué hace",
+ "The short sounds of the system's own screens, in the voice the player chose (MENU &gt; UI Sounds) and silent where the player turned them off: an app that...": "Los sonidos cortos del sistema, con la voz que eligió el jugador (MENU &gt; Sonidos) y en silencio si el jugador los desactivó.",
+ "The short sounds of the system's own screens, in the voice the player chose (MENU &gt; UI Sounds) and silent where the player turned them off: an app that moves a cursor of its own sounds as the system does. They are mixed over whatever the app plays itself, on an output of their own, and a call never waits: the first one opens the output on another thread and is heard a moment later.": "Los sonidos cortos de las pantallas del sistema, con la voz que eligió el jugador (MENU &gt; Sonidos) y en silencio cuando el jugador los desactivó: una aplicación que mueve un cursor propio suena como lo hace el sistema. Se mezclan sobre lo que la propia aplicación reproduzca, en una salida propia, y una llamada nunca espera: la primera abre la salida en otro hilo y se oye un momento después.",
+ "Header": "Encabezado",
+ "1 function, 1 type": "1 función, 1 tipo",
+ "zy_sound_id": "zy_sound_id",
+ "zy_sound": "zy_sound",
+ "Function": "Función",
+ "Play one.": "Reproduce uno.",
+ "<a href=\"#zy_sound_id\">zy_sound_id</a>": "<a href=\"#zy_sound_id\">zy_sound_id</a>",
+ "Type": "Tipografía",
+ "Name": "Nombre",
+ "Meaning": "Significado",
+ "a step that moved: the cursor, a value": "un paso que se movió: el cursor, un valor",
+ "A: a choice taken, a menu opening": "A: una opción tomada, un menú que se abre",
+ "B: out of a screen, a letter deleted": "B: salir de una pantalla, una letra borrada",
+ "a press that does nothing here": "una pulsación que aquí no hace nada",
+ "a step that cannot: the end of a list": "un paso que no se puede: el final de una lista",
+ "something good: a thing finished, a favorite": "algo bueno: algo terminado, un favorito",
+ "<a href=\"#zy_sound\">zy_sound</a>": "<a href=\"#zy_sound\">zy_sound</a>",
+ "Level 1": "Nivel 1",
+ "Play one. Nothing where the system gave no sounds (a computer, UI Sounds Off).": "Reproduce uno. Nada cuando el sistema no dio sonidos (una computadora, Sonidos desactivado).",
+ "<span>In an example: list-and-details/main.c, line 265</span>": "<span>En un ejemplo: list-and-details/main.c, línea 265</span>"
 }

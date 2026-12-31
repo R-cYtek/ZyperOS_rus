@@ -31,5 +31,14 @@
  "Held by a check": "Verificato da un controllo",
  "A page that names a file, a command or another page which does not exist fails <code class=\"nb\">make check-docs</code>. So does a reference table that is behind the code.": "Una pagina che nomina un file, un comando o un'altra pagina che non esiste fa fallire <code class=\"nb\">make check-docs</code>. Lo stesso vale per una tabella di riferimento rimasta indietro rispetto al codice.",
  "For people and for programs": "Per persone e programmi",
- "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Ogni pagina è anche testo semplice, allo stesso indirizzo con <code>.md</code> alla fine."
+ "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Ogni pagina è anche testo semplice, allo stesso indirizzo con <code>.md</code> alla fine.",
+ "Build an app on your computer, change ZyperOS or add a handheld. Start with a small app and try it on three screen shapes.": "Crea un’app sul tuo computer, modifica ZyperOS o aggiungi una console. Inizia con una piccola app e provala su tre forme di schermo.",
+ "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Make your first app</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Crea la tua prima app</a> <a class=\"btn alt\" href=\"/docs/system/start/\">Guarda come funziona</a>",
+ "<b>Make an app or a game</b><span>Use the C SDK to draw a screen, read the buttons and save your progress.</span>": "<b>Crea un’app o un gioco</b><span>Usa l’SDK C per disegnare una schermata, leggere i tasti e salvare i tuoi progressi.</span>",
+ "Starts with<em>Your first app</em>": "Si parte da<em>La tua prima app</em>",
+ "Find functions, types and examples from <code>zyper.h</code>.": "Trova funzioni, tipi ed esempi di <code>zyper.h</code>.",
+ "Made from the header": "Generato dal file header",
+ "The zyper command": "Il comando zyper",
+ "new, build, run, check, pack and push, each whole.": "new, build, run, check, pack e push, ciascuno per intero.",
+ "The SDK's own file": "Il file proprio dell’SDK"
 }

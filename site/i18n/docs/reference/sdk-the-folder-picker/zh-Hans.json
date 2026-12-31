@@ -1,3 +1,22 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then...": "用于保存在存储卡上应用自身位置以外的文件：玩家在系统自己的列表中选择一个文件夹，此后应用便拥有它……",
+ "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then on, at every start, until Remove App. Four at most; a fifth takes the oldest one's place. The system's own folders are not in the list.": "用于保存在存储卡上应用自身位置以外的文件：玩家在系统自己的列表中选择一个文件夹，此后应用每次启动都拥有它，直到“移除应用”。最多四个；第五个会替换最早的那个。系统自己的文件夹不在列表中。",
+ "Header": "头文件",
+ "3 functions, 0 types": "3 个函数，0 个类型",
+ "zy_pick_folder": "zy_pick_folder",
+ "zy_can_pick": "zy_can_pick",
+ "zy_picked": "zy_picked",
+ "Function": "函数",
+ "Ask for the picker.": "请求文件夹选择器。",
+ "Whether <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> has a picker to ask for where the app runs": "<a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> 在应用运行的地方是否有可请求的选择器",
+ "The <code>i</code>th folder the player picked, from 0, the newest last": "玩家选择的第 <code>i</code> 个文件夹，从 0 起，最新的排最后",
+ "<a href=\"#zy_pick_folder\">zy_pick_folder</a>": "<a href=\"#zy_pick_folder\">zy_pick_folder</a>",
+ "Level 1": "级别 1",
+ "Ask for the picker. The system draws it, and it cannot while the app has the screen: so this ends the app, and the system starts it again once the player has chosen or pressed B. Save where the player is first, as at <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>, and look at <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_picked\"><code>zy_picked</code></a> as the app opens. It does not return where the system has a picker. False, with nothing done, where there is none (<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>): a computer, an app started by hand.": "请求文件夹选择器。它由系统绘制，而应用占用屏幕时系统无法绘制：因此这会结束应用，玩家选好或按 B 后系统再次启动它。请先保存玩家所在位置，和 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a> 时一样，并在应用打开时查看 <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_picked\"><code>zy_picked</code></a>。系统有选择器时它不返回。没有时返回 false 且什么也不做（<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>）：电脑、手动启动的应用。",
+ "Call it for a press of the player's, never by itself. The system shows the list four times in one run at the most, and an app that asks again after the player pressed B in it is ended. It is not an answer to <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>: an app told to leave is ended whatever it asks. Where the card has no folder to choose, the app is not started again.": "在玩家按键时调用，绝不自行调用。系统在一次运行中最多显示该列表四次，玩家在其中按 B 后仍再次请求的应用会被结束。它不是对 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a> 的回答：被要求退出的应用无论请求什么都会被结束。存储卡上没有可选的文件夹时，应用不会被再次启动。",
+ "<a href=\"#zy_can_pick\">zy_can_pick</a>": "<a href=\"#zy_can_pick\">zy_can_pick</a>",
+ "Whether <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> has a picker to ask for where the app runs: true where the system started it from its shelf, false on a computer and for an app started by hand. Ask before offering the player \"Other Folder\": where it is false, leave the row out.": "<a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> 在应用运行的地方是否有可请求的选择器：系统从其游戏列表启动应用时为 true，在电脑上和手动启动时为 false。在向玩家提供“Other Folder”之前先询问：为 false 时省略该行。",
+ "<a href=\"#zy_picked\">zy_picked</a>": "<a href=\"#zy_picked\">zy_picked</a>",
+ "The <code>i</code>th folder the player picked, from 0, the newest last: its path, for as long as the app is open; NULL past the last. A folder that is no longer on the card is not among them.": "玩家选择的第 <code>i</code> 个文件夹，从 0 起，最新的排最后：它的路径，在应用打开期间一直有效；超过最后一个时为 NULL。已不在存储卡上的文件夹不在其中。"
 }

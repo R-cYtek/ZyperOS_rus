@@ -31,5 +31,14 @@
  "Held by a check": "Controlado por una verificación",
  "A page that names a file, a command or another page which does not exist fails <code class=\"nb\">make check-docs</code>. So does a reference table that is behind the code.": "Una página que nombra un archivo, un comando u otra página que no existe hace fallar <code class=\"nb\">make check-docs</code>. Lo mismo pasa con una tabla de referencia atrasada respecto del código.",
  "For people and for programs": "Para personas y para programas",
- "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Cada página también está en texto plano, en la misma dirección con <code>.md</code> al final."
+ "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Cada página también está en texto plano, en la misma dirección con <code>.md</code> al final.",
+ "Build an app on your computer, change ZyperOS or add a handheld. Start with a small app and try it on three screen shapes.": "Crea una aplicación en tu computadora, modifica ZyperOS o agrega una consola. Empieza con una aplicación pequeña y pruébala en tres formas de pantalla.",
+ "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Make your first app</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Crea tu primera aplicación</a> <a class=\"btn alt\" href=\"/docs/system/start/\">Mira cómo funciona</a>",
+ "<b>Make an app or a game</b><span>Use the C SDK to draw a screen, read the buttons and save your progress.</span>": "<b>Crea una aplicación o un juego</b><span>Usa el SDK de C para dibujar una pantalla, leer los botones y guardar tu progreso.</span>",
+ "Starts with<em>Your first app</em>": "Comienza con<em>Tu primera aplicación</em>",
+ "Find functions, types and examples from <code>zyper.h</code>.": "Encuentra funciones, tipos y ejemplos de <code>zyper.h</code>.",
+ "Made from the header": "Generado a partir del archivo de cabecera",
+ "The zyper command": "El comando zyper",
+ "new, build, run, check, pack and push, each whole.": "new, build, run, check, pack y push, cada uno completo.",
+ "The SDK's own file": "El archivo propio del SDK"
 }

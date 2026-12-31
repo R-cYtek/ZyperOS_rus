@@ -1,10 +1,10 @@
 # Your first app
 
-You make a small app, run it on your computer as three different handhelds, and change it until it looks like a part of ZyperOS. The last step puts it on a handheld.
+Build a small C app on your computer. Try it on three screen shapes. The last step is optional and needs a handheld that can start your own apps.
 
 ## 1. Install the tools
 
-An app is a C program. To build one you need a C compiler, make, pkg-config, SDL2, SDL2_ttf and Python 3.
+Use Git, a C compiler, make, pkg-config, SDL2, SDL2_ttf and Python 3. The desktop tutorial needs no handheld compiler.
 
 ```sh title="Terminal, on a Mac"
 xcode-select --install
@@ -12,15 +12,18 @@ brew install pkg-config sdl2 sdl2_ttf
 ```
 
 ```sh title="Terminal, on Debian or Ubuntu"
-sudo apt install build-essential pkg-config libsdl2-dev libsdl2-ttf-dev python3
+sudo apt update
+sudo apt install git build-essential pkg-config libsdl2-dev libsdl2-ttf-dev python3
 ```
 
 ## 2. Get the SDK
 
-The SDK is a folder of the ZyperOS repository. Its command is `zyper`. You do not need the whole repository, only five folders of it.
+The SDK is a part of ZyperOS. The first command below names the version that it takes. The last one prints the API level of that SDK.
+
+Start in a folder where you can create two new folders, `ZyperOS` and `lantern-run`.
 
 ```sh title="Terminal"
-git clone --depth 1 --filter=blob:none --sparse https://github.com/tarikbc/ZyperOS
+git clone --branch v1.1.3-rc.2 --depth 1 --filter=blob:none --sparse https://github.com/tarikbc/ZyperOS
 cd ZyperOS
 git sparse-checkout set sdk tools src design/fonts design/systems/system-icons
 export PATH="$PWD/sdk/bin:$PATH"
@@ -162,7 +165,7 @@ The title, the square and the legend are right on all three, and you changed not
 
 ## 7. Check it
 
-`zyper check` runs most of what the store checks on an app. The store's robot also builds the app two times, looks for network calls and other programs, and starts it.
+Run `zyper check` to check your source files.
 
 ```sh title="Terminal"
 zyper check
@@ -182,18 +185,18 @@ programs: not built for the handhelds yet (zyper build --device)
 lantern-run passes, with 4 to see to before the catalog (zyper check --strict refuses them)
 ```
 
-Your app passes. The four warnings are the things that are still the template's: your name, your repository, your pictures and your license. You fix them before you send the app to the store: [What the catalog checks](rules.md) has every rule.
+The four warnings cover your name, source address, pictures and license. [What the catalog checks](rules.md) explains each rule.
 
 ## 8. Put it on your handheld
 
-The catalog builds your app's pack for the handhelds. On your computer you build and try the app with `zyper run`, which works on every PC and Mac. So this step is not needed to send an app to the store: it is for a maker who wants the app on a handheld first, and whose computer can build for one.
+You can finish the tutorial on your computer. For this optional step, use a USB data cable and a handheld image that permits your pack.
 
-You need a handheld that starts apps, with ZyperOS 1.1.3 or later, and a USB cable that carries data. [What an app is](what-an-app-is.md#an-app-never-asks-which-handheld-it-is-on) says which handhelds start apps.
+Check [which images can start your app](what-an-app-is.md#an-app-never-asks-which-handheld-it-is-on) first. A successful copy does not guarantee that an app will start.
 
-On your computer you need `mksquashfs`, from squashfs-tools 4.4 or later. `zyper push` packs the app with it, and stops without it.
+The handheld build needs an aarch64 Linux compiler with the target libraries. The pack needs `mksquashfs` from squashfs-tools 4.4 or later.
 
-1. Set up the build for handhelds. You do this one time. The handhelds' compiler is one file of a ZyperOS release, from 1.1.3 on, and it runs on Linux on aarch64: [On a handheld](handheld.md#the-compiler-one-time) has its lines. There is no compiler file for a PC with an Intel or AMD CPU, and no ready container for a Mac: [The commands](commands.md#build) has the other ways.
-2. On the handheld, open **MENU > About > About ZyperOS**. On its first page, hold **L2** and **R2** together for five seconds. Developer Mode is now on.
+1. Follow [the compiler instructions](handheld.md#the-compiler-one-time) for your computer.
+2. On the handheld, open **MENU > System > About ZyperOS**. On its first page, hold **L2** and **R2** together for five seconds. Developer Mode is now on.
 3. On the R36S and the handhelds of its family, also turn on **SSH over USB** on Developer Mode's page. It is off as it ships.
 4. Plug the handheld into your computer. Then, in the app's folder:
 
@@ -201,9 +204,9 @@ On your computer you need `mksquashfs`, from squashfs-tools 4.4 or later. `zyper
 zyper push
 ```
 
-`zyper push` builds the app for the handheld, packs it into one file, `lantern-run-1.zyper`, and copies it over the cable. Open the Apps shelf on the handheld. Lantern Run is there.
+`zyper push` builds the app and copies `lantern-run-1.zyper` over the cable.
 
-Press **A** to light the lantern. Now you hear it.
+Open **Apps** on the handheld. Start **Lantern Run**. Press **A** to light the lantern.
 
 [On a handheld](handheld.md) has every step of this, and what to do when it does not work.
 
@@ -219,4 +222,4 @@ Your app runs, reads the buttons, saves, and looks like ZyperOS. These pages com
 - [What the catalog checks](rules.md): each rule, before you send the app.
 - [The commands](commands.md): `zyper new`, `build`, `run`, `check`, `pack` and `push`, each whole.
 
-Four more apps to read are in the SDK's [`examples/`](../examples): a list with a page for each item, settings and saves, and a download. Each is one `main.c` that you can copy.
+The [five examples](examples.md) cover buttons, lists, saves, networking and video.

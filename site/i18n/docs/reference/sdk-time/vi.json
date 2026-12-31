@@ -1,3 +1,13 @@
 {
- "What it does": "Tác dụng"
+ "What it does": "Tác dụng",
+ "In this part: zy_time.": "Trong phần này: zy_time.",
+ "In this part: <code>zy_time</code>.": "Trong phần này: <code>zy_time</code>.",
+ "Header": "Header",
+ "1 function, 0 types": "1 hàm, 0 kiểu",
+ "Function": "Hàm",
+ "Milliseconds since the app opened, by the clock the library itself moves by": "Số mili giây từ khi ứng dụng mở, theo đồng hồ mà chính thư viện dùng để chuyển động",
+ "<a href=\"#zy_time\">zy_time</a>": "<a href=\"#zy_time\">zy_time</a>",
+ "Level 1": "Cấp 1",
+ "Milliseconds since the app opened, by the clock the library itself moves by: every motion it draws (a question opening, a line sliding, the pop-up line) and every repeat it counts (a held direction in <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) is timed with it. Time an app's own motion with it too, and not with SDL's clock: in a run driven by a script (below) it counts the frames shown, 60 to the second, so the app draws the same frames each time. It wraps after 49 days: take the difference of two readings, as unsigned.": "Số mili giây từ khi ứng dụng mở, theo đồng hồ mà chính thư viện dùng để chuyển động: mọi chuyển động nó vẽ (câu hỏi mở ra, dòng trượt, dòng thông báo bật lên) và mọi lần lặp nó đếm (một hướng được giữ trong <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) đều tính theo đồng hồ này. Hãy tính chuyển động riêng của ứng dụng theo nó, đừng theo đồng hồ của SDL: trong một lần chạy do kịch bản điều khiển (bên dưới), nó đếm số khung hình đã hiện, 60 mỗi giây, nên ứng dụng vẽ cùng các khung hình mỗi lần. Nó quay vòng sau 49 ngày: hãy lấy hiệu của hai lần đọc, dạng không dấu.",
+ "<span>In an example: network/main.c, line 241</span>": "<span>Trong một ví dụ: network/main.c, dòng 241</span>"
 }

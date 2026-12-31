@@ -1,3 +1,12 @@
 {
- "What it does": "Cosa fa"
+ "What it does": "Cosa fa",
+ "In this part: zy_keep_awake.": "In questa parte: zy_keep_awake.",
+ "In this part: <code>zy_keep_awake</code>.": "In questa parte: <code>zy_keep_awake</code>.",
+ "Header": "Header",
+ "1 function, 0 types": "1 funzione, 0 tipi",
+ "Function": "Funzione",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile": "Segnala che l’app sta facendo qualcosa che il giocatore guarda senza premere (un timer, una presentazione, una copia lunga), così la console non si spegne nel frattempo",
+ "<a href=\"#zy_keep_awake\">zy_keep_awake</a>": "<a href=\"#zy_keep_awake\">zy_keep_awake</a>",
+ "Level 1": "Livello 1",
+ "Say that the app is doing something the player watches without pressing (a timer, a slide show, a long copy), so the handheld is not to turn itself off meanwhile; false ends it. Over an app, MENU &gt; Auto Off counts the time with no button pressed, as it does on the system's own screens, and then tells the app to leave (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>) and turns the handheld off. While this is on and the app goes on showing frames (<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>), that time does not count; it starts whole once the app says false, stops showing frames, or is paused. POWER and a battery run flat are never held. Say true only for as long as the thing lasts.": "Segnala che l’app sta facendo qualcosa che il giocatore guarda senza premere (un timer, una presentazione, una copia lunga), così la console non si spegne nel frattempo; false la annulla. Sopra un’app, MENU &gt; Spegnimento automatico conta il tempo senza tasti premuti, come nelle schermate del sistema, poi dice all’app di uscire (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>) e spegne la console. Finché questo è attivo e l’app continua a mostrare fotogrammi (<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>), quel tempo non conta; riparte intero quando l’app dice false, smette di mostrare fotogrammi o viene messa in pausa. POWER e una batteria scarica non vengono mai trattenuti. Passa true solo finché dura l’attività."
 }

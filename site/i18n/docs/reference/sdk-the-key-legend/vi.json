@@ -1,3 +1,21 @@
 {
- "What it does": "Tác dụng"
+ "What it does": "Tác dụng",
+ "What the buttons do on this screen, at the screen's foot as the system writes it: each button's glyph and a word, spread across the foot.": "Các nút làm gì trên màn hình này, ở chân màn hình đúng như hệ thống ghi: biểu tượng của mỗi nút và một từ, trải đều ở chân.",
+ "Header": "Header",
+ "2 functions, 1 type": "2 hàm, 1 kiểu",
+ "zy_hint": "zy_hint",
+ "zy_legend": "zy_legend",
+ "zy_legend_measure": "zy_legend_measure",
+ "Function": "Hàm",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut": "Vẽ <code>n</code> gợi ý theo thứ tự (nhiều nhất 8), mỗi hàng nhét được bao nhiêu thì bấy nhiêu, không gợi ý nào bị cắt",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn": "Mép trên mà <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> sẽ trả về cho các gợi ý này, mà không vẽ gì",
+ "<a href=\"#zy_hint\">zy_hint</a>": "<a href=\"#zy_hint\">zy_hint</a>",
+ "Type": "Chữ",
+ "<a href=\"#zy_legend\">zy_legend</a>": "<a href=\"#zy_legend\">zy_legend</a>",
+ "Level 1": "Cấp 1",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut; a second row stands over the first. A hint for a button this handheld does not have is left out. Returns the top of what it drew, in units: keep the screen's content <code>ZY_FOOT_GAP</code> over it.": "Vẽ <code>n</code> gợi ý theo thứ tự (nhiều nhất 8), mỗi hàng nhét được bao nhiêu thì bấy nhiêu, không gợi ý nào bị cắt; hàng thứ hai đứng trên hàng thứ nhất. Gợi ý cho nút mà máy này không có thì bị bỏ qua. Trả về mép trên của phần đã vẽ, theo đơn vị: hãy giữ nội dung màn hình cao hơn nó <code>ZY_FOOT_GAP</code>.",
+ "<span>In an example: hello-buttons/main.c, line 161</span>": "<span>Trong một ví dụ: hello-buttons/main.c, dòng 161</span>",
+ "<a href=\"#zy_legend_measure\">zy_legend_measure</a>": "<a href=\"#zy_legend_measure\">zy_legend_measure</a>",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn: for a page that lays itself out before it draws. One row on most screens and two where the hints do not fit one (a square screen), so ask, and never count on one row. The legend is as wide as the screen less <code>ZY_MARGIN</code> at each side, and takes the screen from its top to the screen's foot.": "Mép trên mà <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> sẽ trả về cho các gợi ý này, mà không vẽ gì: dành cho trang tự bố trí trước khi vẽ. Phần lớn màn hình là một hàng, và hai hàng khi các gợi ý không vừa một hàng (màn hình vuông), nên hãy hỏi, đừng bao giờ mặc định là một hàng. Chú giải rộng bằng màn hình trừ <code>ZY_MARGIN</code> ở mỗi bên, và chiếm màn hình từ mép trên của nó đến chân màn hình.",
+ "<span>In an example: list-and-details/main.c, line 309</span>": "<span>Trong một ví dụ: list-and-details/main.c, dòng 309</span>"
 }

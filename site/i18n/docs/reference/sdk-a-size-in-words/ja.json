@@ -1,3 +1,12 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "In this part: zy_size_text.": "この章の内容：zy_size_text。",
+ "In this part: <code>zy_size_text</code>.": "この章の内容：<code>zy_size_text</code>。",
+ "Header": "ヘッダー",
+ "1 function, 0 types": "1 個の関数、0 個の型",
+ "Function": "関数",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any)": "<code>bytes</code> を、システムのサイズ表記で、プレイヤーの言語で、バッファー <code>out</code>（<code>n</code> バイト）に書き込みます（32 あればどんな値も入ります）",
+ "<a href=\"#zy_size_text\">zy_size_text</a>": "<a href=\"#zy_size_text\">zy_size_text</a>",
+ "Level 1": "レベル 1",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", and \"1,4 Go\" in French, which writes octets and a comma. Whole kilobytes under a megabyte, rounded up; whole megabytes under a gigabyte; from there gigabytes, and from 1000 GB terabytes, with one decimal; a unit is 1000 of the one under it, as a card's size is printed on it. The units and the decimal mark are the system's own words, so an app has none of its own. False with \"\" where <code>out</code> has no room.": "<code>bytes</code> を、システムのサイズ表記で、プレイヤーの言語で、バッファー <code>out</code>（<code>n</code> バイト）に書き込みます（32 あればどんな値も入ります）：「212 KB」「37 MB」「1.4 GB」「2.0 TB」、フランス語ではオクテットとカンマを使い「1,4 Go」です。メガバイト未満は整数のキロバイトで切り上げ、ギガバイト未満は整数のメガバイトです。それ以上はギガバイト、1000 GB からはテラバイトで、小数点以下一桁です。各単位は下の単位の 1000 倍で、カードに印刷された容量の表記と同じです。単位と小数点はシステム自身の表記なので、アプリが独自に持つ必要はありません。<code>out</code> に収まらない場合は \"\" を入れて false を返します。"
 }

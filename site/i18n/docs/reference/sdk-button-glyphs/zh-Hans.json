@@ -1,3 +1,23 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "A button drawn as this handheld prints it: A as a round key with its letter, a shoulder as a pill with its word, a key with a mark as that mark, a...": "按本掌机的印字绘制按键：A 是带字母的圆键，肩键是带文字的胶囊形，带标记的键画出该标记，……",
+ "A button drawn as this handheld prints it: A as a round key with its letter, a shoulder as a pill with its word, a key with a mark as that mark, a direction as the d-pad with that arm marked. The same call draws another picture on another handheld, and an app never asks which.": "按本掌机的印字绘制按键：A 是带字母的圆键，肩键是带文字的胶囊形，带标记的键画出该标记，方向键是标出对应一臂的十字键。同一个调用在另一台掌机上画出另一种图，应用从不询问是哪一台。",
+ "Header": "头文件",
+ "3 functions, 0 types": "3 个函数，0 个类型",
+ "zy_glyph": "zy_glyph",
+ "zy_glyph_size": "zy_glyph_size",
+ "zy_glyph_on_accent": "zy_glyph_on_accent",
+ "Function": "函数",
+ "The glyph of <code>button</code> (a <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> or a <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*), its box's top left corner at (x, y), a round key <code>size</code> units tall": "<code>button</code> 的图标（一个 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> 或一个 <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*），其方框左上角在 (x, y)，圆键高 <code>size</code> 单位",
+ "The box that glyph takes, in units": "该图标占用的方框，以单位计",
+ "A button's glyph for a place on the accent's fill": "用于强调色填充之上的按键图标",
+ "<a href=\"#zy_glyph\">zy_glyph</a>": "<a href=\"#zy_glyph\">zy_glyph</a>",
+ "Level 1": "级别 1",
+ "The glyph of <code>button</code> (a <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> or a <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*), its box's top left corner at (x, y), a round key <code>size</code> units tall: 32 beside a word in the legend, 40 in a row, 96 where a screen teaches the button. <code>lit</code> draws it pressed: a key a little smaller in the accent's ring, a d-pad's arm filled. Returns its box's width, 0 for a button this handheld does not have.": "<code>button</code> 的图标（一个 <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> 或一个 <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*），其方框左上角在 (x, y)，圆键高 <code>size</code> 单位：在按键提示中文字旁为 32，行内为 40，画面教按键时为 96。<code>lit</code> 将其画成按下状态：按键略小并套在强调色圆环中，十字键的一臂被填充。返回其方框宽度，本掌机没有的按键返回 0。",
+ "<span>In an example: hello-buttons/main.c, line 50</span>": "<span>示例：hello-buttons/main.c，第 50 行</span>",
+ "<a href=\"#zy_glyph_size\">zy_glyph_size</a>": "<a href=\"#zy_glyph_size\">zy_glyph_size</a>",
+ "The box that glyph takes, in units: as tall as <code>size</code> but for the d-pad, which is a quarter larger each way so that it reads as large as a round key. False with 0 and 0 for a button this handheld does not have.": "该图标占用的方框，以单位计：高度为 <code>size</code>，但十字键除外，它在各方向大四分之一，使其看起来与圆键一样大。本掌机没有的按键返回 false 和 0、0。",
+ "<span>In an example: hello-buttons/main.c, line 49</span>": "<span>示例：hello-buttons/main.c，第 49 行</span>",
+ "<a href=\"#zy_glyph_on_accent\">zy_glyph_on_accent</a>": "<a href=\"#zy_glyph_on_accent\">zy_glyph_on_accent</a>",
+ "A button's glyph for a place on the accent's fill: the row under the cursor, a focused answer, the list's \"A Open\" on its plate. The key is the accent itself inside a ring of the color that is read on it, with its letter in that color, as the system draws a key on its focus. Its box is <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph_size\"><code>zy_glyph_size</code></a>'s, and the fill under it is the app's to draw. The d-pad has no such drawing and is drawn as <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph\"><code>zy_glyph</code></a> draws it. Returns its box's width, 0 for a button this handheld does not have.": "用于强调色填充之上的按键图标：光标所在的行、获得焦点的答案、列表底板上的“A 打开”。按键本身是强调色，套在一圈可在其上读清的颜色里，字母用同样的颜色，正如系统在焦点上绘制按键。它的方框与 <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph_size\"><code>zy_glyph_size</code></a> 相同，下面的填充由应用自己绘制。十字键没有这种画法，按 <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph\"><code>zy_glyph</code></a> 的方式绘制。返回其方框宽度，本掌机没有的按键返回 0。"
 }

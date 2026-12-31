@@ -174,6 +174,13 @@ class Reference:
         for s in self.parts:
             page = f'{base}{slug(s["name"])}/'
             for e in s['entries']:
+                # The original level 1 runtime does not export the two
+                # sheet functions. Keep them in the reference and search,
+                # without promising them to level 1 apps. Once the ABI
+                # lists give them their own level, use it normally.
+                if e['name'] in ('zy_sheet_draw', 'zy_sheet_row_box') and self.since.get(e['name']) == 1:
+                    e['pending'] = True
+                    e['doc'] = 'The original level 1 library lacks this function. Use it with API level 2.\n\n' + e['doc']
                 self.api[e['name']] = f'{page}#{e["name"]}'
                 if e['kind'] == 'type':
                     for m in re.finditer(r'\b(ZY_[A-Z0-9_]+)\b', e['sig']):
@@ -281,12 +288,16 @@ class Reference:
                 name = e['name']
                 toc.append((name, name))
                 level = self.since.get(name)
-                chip = f'<span class="chip ok">Level {level}</span>' if level else ''
+                chip = f'<div class="chip ok">Level {level}</div>' if level else ''
+                if e.get('pending'):
+                    chip = '<div class="chip">Planned for level 2</div>'
                 kind = 'Function' if e['kind'] == 'fn' else 'Type'
                 body.append(f'<section class="sym" id="{name}">')
                 body.append(f'<h2 class="sym-name"><a href="#{name}">{name}</a></h2>')
-                body.append(f'<p class="sym-meta"><span class="chip">{kind}</span>{chip}'
-                            f'<a class="src" href="{self.source_url}#L{e["line"]}">{self.header.name}, line {e["line"]}</a></p>')
+                # Boxes, not running text: each chip is a text of its own to
+                # translate, one row for all of them, and the line is none
+                body.append(f'<div class="sym-meta"><div class="chip">{kind}</div>{chip}'
+                            f'<a class="src" translate="no" href="{self.source_url}#L{e["line"]}">{self.header.name}:{e["line"]}</a></div>')
                 if e['kind'] == 'type' and 'enum' in e['sig'].split('{')[0]:
                     if e['doc']:
                         body.append(self.doc(e['doc'], name))

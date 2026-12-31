@@ -1528,9 +1528,10 @@ def check(out, posts):
                     problems.append("%s: hreflang links missing for %s" % (f.relative_to(out), ", ".join(sorted(h for h, _ in want - links))))
                 if '<html lang="%s"' % L.hreflang not in text:
                     problems.append("%s: not <html lang=\"%s\">" % (f.relative_to(out), L.hreflang))
-    # The translations: no em dash, as the English
-    for f in sorted((ROOT / "site" / "i18n").glob("*/**/*.json")):
-        if "—" in f.read_text(encoding="utf-8"):
+    # The translations: no em dash, as the English. Russian alone may have it:
+    # its grammar puts one where English has "is"
+    for f in sorted((ROOT / "site" / "i18n").glob("**/*.json")):
+        if f.stem != "ru" and "—" in f.read_text(encoding="utf-8"):
             problems.append("%s: an em dash; use a comma, a colon or two sentences" % f.relative_to(ROOT))
     return problems
 

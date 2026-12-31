@@ -568,7 +568,9 @@ class Page:
                 while i < len(lines) and lines[i].startswith('|'):
                     rows.append([c.strip().replace('\\|', '|') for c in re.split(r'(?<!\\)\|', lines[i].strip().strip('|'))])
                     i += 1
-                t = ['<div class="table-wrap"><table><thead><tr>' + ''.join(f'<th>{self.inline(c)}</th>' for c in head) + '</tr></thead><tbody>']
+                # a table with no head (every cell of it empty) gets no head row: an empty strip
+                top = '<thead><tr>' + ''.join(f'<th>{self.inline(c)}</th>' for c in head) + '</tr></thead>' if any(head) else ''
+                t = [f'<div class="table-wrap"><table>{top}<tbody>']
                 for row in rows:
                     t.append('<tr>' + ''.join((f'<th scope="row">{self.inline(c)}</th>' if k == 0 else f'<td>{self.inline(c)}</td>')
                                               for k, c in enumerate(row)) + '</tr>')
@@ -941,9 +943,9 @@ def render(page, books, built, order, live, assets):
     k = order.index(e)
     prev = order[k - 1] if k > 0 and order[k - 1]['book'] == e['book'] else None
     nxt = order[k + 1] if k + 1 < len(order) and order[k + 1]['book'] == e['book'] else None
-    a = (f'<a class="legend-prev" href="{address(prev)}" rel="prev" data-prev><kbd class="key round">&larr;</kbd><span><small>Previous</small>{esc(built[prev["key"]].title)}</span></a>'
+    a = (f'<a class="legend-prev" href="{address(prev)}" rel="prev" data-prev><kbd class="key round">&larr;</kbd><span><small>Previous</small><span>{esc(built[prev["key"]].title)}</span></span></a>'
          if prev else '<span></span>')
-    b = (f'<a class="legend-next" href="{address(nxt)}" rel="next" data-next><span><small>Next</small>{esc(built[nxt["key"]].title)}</span><kbd class="key round">&rarr;</kbd></a>'
+    b = (f'<a class="legend-next" href="{address(nxt)}" rel="next" data-next><span><small>Next</small><span>{esc(built[nxt["key"]].title)}</span></span><kbd class="key round">&rarr;</kbd></a>'
          if nxt else '<span></span>')
     lead = f'<p class="lead">{page.lead}</p>' if page.lead else ''
     twin = text_copy(e)
@@ -1210,6 +1212,33 @@ def check_now(whole=None):
         return [str(e)]
     if REF:
         problems += REF.problems()
+        # Check the actual book and generated reference, including the
+        # text copies used for search. Test both switch positions.
+        guides = {page.file: page for page in built.values()}
+        if 'sdk/docs/start.md' in guides:
+            expected = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'sdk/docs').glob('*.md') if p.name != 'README.md'}
+            for file in sorted(expected - set(guides)):
+                problems.append(f'{file}: missing from the Apps book and reference')
+            examples = guides.get('sdk/docs/examples.md')
+            if examples:
+                for file in sorted((ROOT / 'sdk/examples').glob('*/main.c')):
+                    if f'../examples/{file.parent.name}/' not in examples.source:
+                        problems.append(f'{file.parent.name}: the SDK examples page omits this app')
+            store = guides.get('sdk/docs/store.md')
+            if store and re.search(r'48 hours|automatic publication', store.source, re.I):
+                problems.append('sdk/docs/store.md: a clear report cannot publish a version')
+            for name in ('zy_sheet_draw', 'zy_sheet_row_box'):
+                section = next((p for p in built.values() if f'id="{name}"' in p.body), None)
+                if not section:
+                    problems.append(f'{name}: no reference entry')
+                    continue
+                html = section.body.split(f'id="{name}"', 1)[1].split('</section>', 1)[0]
+                if '>Level 1<' in html:
+                    problems.append(f'{name}: missing from the original level 1 runtime')
+                if REF.since.get(name) == 1 and ('Planned for level 2' not in html or 'original level 1 library' not in section.source):
+                    problems.append(f'{name}: missing compatibility notice')
+                if REF.since.get(name) == 2 and '>Level 2<' not in html:
+                    problems.append(f'{name}: missing level 2 label')
     # the targets make knows: the Makefile's, and the ones its mk/ files define,
     # and the files a rule of theirs makes (src/i18n_tables.c), which no checkout has before its build
     targets, makes = set(), set()
@@ -1298,6 +1327,12 @@ def check_now(whole=None):
         if b['id'] in ('frame', 'home'):
             problems.append(f'docs/nav.txt: a book cannot be called {b["id"]}: that is a table of site/i18n/docs/')
     problems += i18n.faults(names) + i18n.misplaced(english_pages())
+    # A source line's number is no text to translate: one line added to the
+    # header would take the translations of every entry under it away
+    for name, (_, page) in english_pages().items():
+        numbered = [t for t in i18n.texts(page) if re.search(r'#L\d+"', t)]
+        if numbered:
+            problems.append(f'{name}: {len(numbered)} texts to translate name a line of a source file, the first {numbered[0]!r}')
     return problems
 
 

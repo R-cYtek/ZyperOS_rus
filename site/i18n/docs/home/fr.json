@@ -31,5 +31,14 @@
  "Held by a check": "Contrôlée par une vérification",
  "A page that names a file, a command or another page which does not exist fails <code class=\"nb\">make check-docs</code>. So does a reference table that is behind the code.": "Une page qui cite un fichier, une commande ou une autre page qui n'existe pas fait échouer <code class=\"nb\">make check-docs</code>. Il en va de même pour un tableau de référence en retard sur le code.",
  "For people and for programs": "Pour les personnes et les programmes",
- "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Chaque page existe aussi en texte brut, à la même adresse suivie de <code>.md</code>."
+ "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Chaque page existe aussi en texte brut, à la même adresse suivie de <code>.md</code>.",
+ "Build an app on your computer, change ZyperOS or add a handheld. Start with a small app and try it on three screen shapes.": "Créez une application sur votre ordinateur, modifiez ZyperOS ou ajoutez une console. Commencez par une petite application et essayez-la sur trois formes d’écran.",
+ "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Make your first app</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Créer votre première application</a> <a class=\"btn alt\" href=\"/docs/system/start/\">Voir comment ça marche</a>",
+ "<b>Make an app or a game</b><span>Use the C SDK to draw a screen, read the buttons and save your progress.</span>": "<b>Créer une application ou un jeu</b><span>Utilisez le SDK C pour dessiner un écran, lire les boutons et sauvegarder votre progression.</span>",
+ "Starts with<em>Your first app</em>": "Commence par<em>Votre première application</em>",
+ "Find functions, types and examples from <code>zyper.h</code>.": "Trouvez les fonctions, les types et les exemples de <code>zyper.h</code>.",
+ "Made from the header": "Généré à partir du fichier d’en-tête",
+ "The zyper command": "La commande zyper",
+ "new, build, run, check, pack and push, each whole.": "new, build, run, check, pack et push, chacun en entier.",
+ "The SDK's own file": "Le fichier propre au SDK"
 }

@@ -1,3 +1,13 @@
 {
- "What it does": "O que faz"
+ "What it does": "O que faz",
+ "In this part: zy_time.": "Nesta parte: zy_time.",
+ "In this part: <code>zy_time</code>.": "Nesta parte: <code>zy_time</code>.",
+ "Header": "Cabeçalho",
+ "1 function, 0 types": "1 função, 0 tipos",
+ "Function": "Função",
+ "Milliseconds since the app opened, by the clock the library itself moves by": "Milissegundos desde que o app abriu, pelo relógio com que a própria biblioteca se move",
+ "<a href=\"#zy_time\">zy_time</a>": "<a href=\"#zy_time\">zy_time</a>",
+ "Level 1": "Nível 1",
+ "Milliseconds since the app opened, by the clock the library itself moves by: every motion it draws (a question opening, a line sliding, the pop-up line) and every repeat it counts (a held direction in <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) is timed with it. Time an app's own motion with it too, and not with SDL's clock: in a run driven by a script (below) it counts the frames shown, 60 to the second, so the app draws the same frames each time. It wraps after 49 days: take the difference of two readings, as unsigned.": "Milissegundos desde que o app abriu, pelo relógio com que a própria biblioteca se move: todo movimento que ela desenha (uma pergunta abrindo, uma linha deslizando, a notificação breve) e toda repetição que ela conta (uma direção segurada em <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) é cronometrada com ele. Cronometre com ele também o movimento do próprio app, e não com o relógio do SDL: em uma execução guiada por um script (abaixo) ele conta os quadros mostrados, 60 por segundo, então o app desenha os mesmos quadros toda vez. Ele dá a volta depois de 49 dias: pegue a diferença de duas leituras, sem sinal.",
+ "<span>In an example: network/main.c, line 241</span>": "<span>Em um exemplo: network/main.c, linha 241</span>"
 }

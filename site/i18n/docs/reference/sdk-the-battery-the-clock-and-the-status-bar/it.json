@@ -1,3 +1,22 @@
 {
- "What it does": "Cosa fa"
+ "What it does": "Cosa fa",
+ "In this part: zy_battery, zy_clock, zy_statusbar.": "In questa parte: zy_battery, zy_clock, zy_statusbar.",
+ "In this part: <code>zy_battery</code>, <code>zy_clock</code>, <code>zy_statusbar</code>.": "In questa parte: <code>zy_battery</code>, <code>zy_clock</code>, <code>zy_statusbar</code>.",
+ "Header": "Header",
+ "3 functions, 0 types": "3 funzioni, 0 tipi",
+ "zy_battery": "zy_battery",
+ "zy_clock": "zy_clock",
+ "zy_statusbar": "zy_statusbar",
+ "Function": "Funzione",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging": "La carica della batteria, da 0 a 100, in *percent, e se c’è un caricatore collegato in *charging",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes": "L’ora del giorno come il giocatore ha impostato il sistema per scriverla, in <code>out</code> di <code>n</code> byte",
+ "The system's status bar, drawn over the frame": "La barra di stato del sistema, disegnata sopra il fotogramma",
+ "<a href=\"#zy_battery\">zy_battery</a>": "<a href=\"#zy_battery\">zy_battery</a>",
+ "Level 1": "Livello 1",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging; either may be NULL. False, with 0 and false, where there is no battery to read: a computer. Call it as often as you draw: it reads the battery once a second at the most.": "La carica della batteria, da 0 a 100, in *percent, e se c’è un caricatore collegato in *charging; l’uno o l’altro può essere NULL. False, con 0 e false, quando non c’è una batteria da leggere: un computer. Chiamala ogni volta che disegni: legge la batteria al massimo una volta al secondo.",
+ "<a href=\"#zy_clock\">zy_clock</a>": "<a href=\"#zy_clock\">zy_clock</a>",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes: \"10:08\" with a 12-hour clock, which has no AM or PM, \"22:08\" and \"09:05\" with a 24-hour one. False with \"\" while the clock was never set (a year before 2026): write no time then.": "L’ora del giorno come il giocatore ha impostato il sistema per scriverla, in <code>out</code> di <code>n</code> byte: \"10:08\" con un orologio a 12 ore, senza AM né PM, \"22:08\" e \"09:05\" con uno a 24 ore. False con \"\" finché l’orologio non è mai stato impostato (un anno prima del 2026): allora non scrivere l’ora.",
+ "<a href=\"#zy_statusbar\">zy_statusbar</a>": "<a href=\"#zy_statusbar\">zy_statusbar</a>",
+ "The system's status bar, drawn over the frame: the clock at the top left and the battery, with its charge in it, at the top right, in the theme's colors, where the system's own screens have them. It takes the row from 49 to 79 units under the top, <code>ZY_MARGIN</code> in from each side: keep that row clear between them or put a title there, and draw it on the theme's ground. A part the handheld cannot give (no battery, a clock never set) is left out.": "La barra di stato del sistema, disegnata sopra il fotogramma: l’orologio in alto a sinistra e la batteria, con la carica dentro, in alto a destra, nei colori del tema, dove le hanno le schermate del sistema. Occupa la fascia da 49 a 79 unità sotto il bordo superiore, a <code>ZY_MARGIN</code> da ogni lato: lascia libera quella fascia tra le due o mettici un titolo, e disegnala sullo sfondo del tema. Ciò che la console non può dare (nessuna batteria, un orologio mai impostato) viene omesso.",
+ "<span>In an example: hello-buttons/main.c, line 103</span>": "<span>In un esempio: hello-buttons/main.c, riga 103</span>"
 }

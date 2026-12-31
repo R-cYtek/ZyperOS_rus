@@ -1,3 +1,12 @@
 {
- "What it does": "Cosa fa"
+ "What it does": "Cosa fa",
+ "In this part: zy_size_text.": "In questa parte: zy_size_text.",
+ "In this part: <code>zy_size_text</code>.": "In questa parte: <code>zy_size_text</code>.",
+ "Header": "Header",
+ "1 function, 0 types": "1 funzione, 0 tipi",
+ "Function": "Funzione",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any)": "<code>bytes</code> come il sistema scrive una dimensione, nella lingua del giocatore, in <code>out</code> di <code>n</code> byte (32 bastano sempre)",
+ "<a href=\"#zy_size_text\">zy_size_text</a>": "<a href=\"#zy_size_text\">zy_size_text</a>",
+ "Level 1": "Livello 1",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", and \"1,4 Go\" in French, which writes octets and a comma. Whole kilobytes under a megabyte, rounded up; whole megabytes under a gigabyte; from there gigabytes, and from 1000 GB terabytes, with one decimal; a unit is 1000 of the one under it, as a card's size is printed on it. The units and the decimal mark are the system's own words, so an app has none of its own. False with \"\" where <code>out</code> has no room.": "<code>bytes</code> come il sistema scrive una dimensione, nella lingua del giocatore, in <code>out</code> di <code>n</code> byte (32 bastano sempre): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", e \"1,4 Go\" in francese, che scrive ottetti e una virgola. Kilobyte interi sotto un megabyte, arrotondati per eccesso; megabyte interi sotto un gigabyte; da lì gigabyte, e da 1000 GB terabyte, con un decimale; un’unità vale 1000 di quella sotto, come la dimensione stampata su una scheda. Le unità e il segno decimale sono parole del sistema stesso, quindi un’app non ne ha di proprie. False con \"\" quando <code>out</code> non ha spazio."
 }

@@ -12,6 +12,12 @@ writes no picture, or when what a command prints is not what the page's
 "It prints" block says. So a step that stops working stops this check, and
 the page cannot say what `zyper` no longer does.
 
+The SDK that runs is the reader's: step 2's clone line names a release, so
+the paths of the page's sparse checkout are taken out of that tag with git
+(never from the network) and every step runs on them, not on this tree's
+`sdk/`, which may be a level ahead of the release. A clone without the tag
+fails: nothing would be compared. A page that names no tag runs on this tree.
+
     python3 tools/docs-tutorial-check.py              the check
     python3 tools/docs-tutorial-check.py --shots DIR  and the page's five pictures, written
                                                       into DIR as PNG (`make docs-shots`)
@@ -59,6 +65,30 @@ def blocks(text):
     return out
 
 
+def release(tag, get, tmp):
+    """The files a reader's clone of `tag` has (step 2's sparse checkout), taken
+    out of this repository into tmp"""
+    paths = re.search(r'^git sparse-checkout set (.+)$', get, re.M)
+    if not paths:
+        fail(f'step 2 takes {tag} and has no `git sparse-checkout set` line: the check follows the page')
+
+    def git(*args):
+        return subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True)
+
+    if git('rev-parse', '-q', '--verify', f'refs/tags/{tag}^{{commit}}').returncode != 0:
+        fail(f'the page takes the SDK of {tag}, and this clone has no such tag, so nothing was compared. '
+             f'Fetch it: git fetch --depth 1 origin refs/tags/{tag}:refs/tags/{tag}')
+    # a sparse checkout has the files at the top too
+    top = [l.split('\t', 1)[1] for l in git('ls-tree', tag).stdout.decode().splitlines() if ' blob ' in l]
+    made = git('archive', '--format=tar', tag, '--', *top, *paths.group(1).split())
+    if made.returncode != 0:
+        fail(f'{tag} has not all that step 2 checks out:\n{made.stderr.decode()[-800:]}')
+    root = tmp / 'release'
+    root.mkdir()
+    subprocess.run(['tar', '-x', '-C', str(root)], input=made.stdout, check=True)
+    return root
+
+
 def bmp_rows(path):
     """A BMP as zyper writes it (24 or 32 bits, not compressed): its width,
     its height and its rows of RGB bytes, top first."""
@@ -99,8 +129,12 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='zy-docs-tutorial-') as tmp:
         tmp = Path(tmp)
-        env = dict(os.environ, PATH=f'{ROOT / "sdk/bin"}:{os.environ["PATH"]}', ZYPER_SDK_BUILD=str(tmp / 'sdk-build'))
+        get = block('Get the SDK', 'sh')
+        tag = re.search(r'^git clone\b[^\n]* --branch (\S+)', get, re.M)
+        root = release(tag.group(1), get, tmp) if tag else ROOT
+        env = dict(os.environ, PATH=f'{root / "sdk/bin"}:{os.environ["PATH"]}', ZYPER_SDK_BUILD=str(tmp / 'sdk-build'))
         env.pop('ZY_THEME', None)
+        env.pop('ZYPER_SDK', None)
 
         def run(line, cwd, extra=None, ok=True):
             e = dict(env, **(extra or {}))

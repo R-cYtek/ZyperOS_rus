@@ -1,3 +1,13 @@
 {
- "What it does": "Что делает"
+ "What it does": "Что делает",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\".": "Несколько слов, которые появляются и исчезают сами, поверх всего, что рисует приложение: «Скопировано», «Перемещено 3 файла».",
+ "A few words that come and go by themselves, over whatever the app draws: \"Copied\", \"3 files moved\". A pill at the top of the screen, under where the status bar is: its top 96 units under the screen's, in the screen's middle, 72 units high with one line and 112 with two, and never wider than the screen less <code>ZY_MARGIN</code> at each side.": "Несколько слов, которые появляются и исчезают сами, поверх всего, что рисует приложение: «Скопировано», «Перемещено 3 файла». Плашка-капсула в верхней части экрана, под местом строки состояния: её верх на 96 единиц ниже верха экрана, посередине экрана, высотой 72 единицы с одной строкой и 112 с двумя, и никогда не шире экрана за вычетом <code>ZY_MARGIN</code> с каждой стороны.",
+ "Header": "Header",
+ "1 function, 0 types": "1 функция, 0 типов",
+ "Function": "Функция",
+ "Show <code>utf8</code>, one line or two": "Показывает <code>utf8</code>, одну строку или две",
+ "<a href=\"#zy_popup\">zy_popup</a>": "<a href=\"#zy_popup\">zy_popup</a>",
+ "Level 1": "Уровень 1",
+ "Show <code>utf8</code>, one line or two: it stands for <code>ZY_MS_HOLD_SHORT</code> (two lines, <code>ZY_MS_HOLD_LONG</code>) and fades out. <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a> draws it, so this is the only call. A new one takes the place of the one showing; NULL or \"\" takes it away.": "Показывает <code>utf8</code>, одну строку или две: сообщение держится <code>ZY_MS_HOLD_SHORT</code> (две строки — <code>ZY_MS_HOLD_LONG</code>) и постепенно исчезает. Его рисует <a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_present\"><code>zy_present</code></a>, так что это единственный вызов. Новое занимает место показываемого; NULL или \"\" убирает его.",
+ "<span>In an example: hello-buttons/main.c, line 255</span>": "<span>В одном из примеров: hello-buttons/main.c, строка 255</span>"
 }
