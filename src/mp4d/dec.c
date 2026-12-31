@@ -159,7 +159,13 @@ dec *dec_open(const char *path, double at, double speed, int sound, char *err, s
 			if ((int)i != d->vi) d->fmt->streams[i]->discard = AVDISCARD_ALL;
 		if (!(d->pkt = av_packet_alloc())) { snprintf(err, errn, "no memory"); goto fail; }
 		d->read_to = d->at;
-		if (d->at > 0) av_seek_frame(d->fmt, -1, (int64_t)(d->at * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
+		if (d->at > 0) {
+			const AVStream *st = d->fmt->streams[d->vi];
+			const double first = st->start_time > 0 ? st->start_time * av_q2d(st->time_base) : 0;
+
+			/* Seek in stream time, then count from zero in still_there. */
+			av_seek_frame(d->fmt, -1, (int64_t)((d->at + first) * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
+		}
 		return d;
 	}
 	if (d->si < 0 || !codec) { snprintf(err, errn, "no audio in the file"); goto fail; }
