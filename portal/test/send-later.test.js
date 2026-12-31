@@ -1,5 +1,5 @@
 // A reply about a contributor's pull request and that pull request are one row,
-// and its third answer, "Send it, later" (src/decisions.js, src/for-you.js,
+// and its third answer, "Send it and put it away" (src/decisions.js, src/for-you.js,
 // src/pull-holds.js, src/plans.js).
 import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
@@ -52,7 +52,7 @@ describe("one row", () => {
     expect(l).toContain('For you <span class="cnt some">1</span>');
     expect(l).toContain('<span class="who">jhb<small>waits 5 hours</small></span><span class="q">Answer jhb?<small>#955 A quieter &lt;wheel&gt;</small></span>');
     expect(l).toContain('<span class="tg contributor">Contributor</span>');
-    expect(l).toContain("<dd>waits 5 hours</dd>");
+    expect(l).toContain("<dt>An answer</dt><dd>waits 5 hours</dd>");
     expect(l).toContain("\nIt goes in after 1.1.3.</textarea>");
     expect(l).toContain('href="https://github.com/tarikbc/ZyperOS/pull/955" target="_blank" rel="noopener">Open on GitHub<');
     expect(l).not.toContain("Not yet");
@@ -97,22 +97,22 @@ describe("one row", () => {
   });
 });
 
-describe("Send it, later: what a session asks", () => {
+describe("Send it and put it away: what a session asks", () => {
   it("is there only when the draft names the version it waits for, between the two, with what it does", async () => {
     const plain = await data("ask", PLAIN);
-    expect(laneOf(await pageOf())).not.toContain("Send it, later");
+    expect(laneOf(await pageOf())).not.toContain("Send it and put it away");
     await data("withdraw", { id: plain.id, why: "x" });
     const { id } = await data("ask", REPLY), l = laneOf(await pageOf());
     expect([...l.matchAll(/name="answer" value="(\w+)"( checked)?/g)].map(m => [m[1], !!m[2]])).toEqual([["send", true], ["later", false], ["ignore", false]]);
-    expect(l).toContain(`<b>Send it, later</b><small>Hides it until 1.1.3 is out, or until jhb does something new, and plans #${item} for 1.1.4.</small>`);
+    expect(l).toContain(`<b data-short="Send, put away">Send it and put it away</b><small>Comes back when 1.1.3 is out, or when jhb does something new. Plans #${item} for 1.1.4.</small>`);
     // The asker suggests it: it is first, and picked. Its words are the Board's own
     await data("revise", { id, answers: [{ key: "later", label: "Later!" }, { key: "send", label: "Send it" }, { key: "ignore", label: "Do not send" }] });
     const m = laneOf(await pageOf());
-    expect(m).toMatch(/value="later" checked><span><b>Send it, later<\/b> <span class="tg">Suggested<\/span><small>Why: It goes in after 1\.1\.3<\/small><small>Hides it until 1\.1\.3/);
+    expect(m).toMatch(/value="later" checked><span><b data-short="Send, put away">Send it and put it away<\/b> <span class="tg">Suggested<\/span><small>Why: It goes in after 1\.1\.3<\/small><small>Comes back when 1\.1\.3/);
     expect(m).not.toContain("Later!");
     // Taken out again
     await data("revise", { id, later: null });
-    expect(laneOf(await pageOf())).not.toContain("Send it, later");
+    expect(laneOf(await pageOf())).not.toContain("Send it and put it away");
   });
   it("a version that the Board does not have, or that is out, is refused, and says so", async () => {
     const ask = later => refused("ask", { ...REPLY, later });
@@ -125,7 +125,7 @@ describe("Send it, later: what a session asks", () => {
     await run("DELETE FROM prs");
     expect(await ask(LATER)).toContain("has no open item on the Board, so there is nothing to plan for 1.1.4");
     const { id } = await data("ask", { ...REPLY, later: { after: "1.1.3" } });
-    expect(laneOf(await pageOf())).toContain("<small>Hides it until 1.1.3 is out, or until jhb does something new.</small>");
+    expect(laneOf(await pageOf())).toContain("<small>Comes back when 1.1.3 is out, or when jhb does something new.</small>");
     expect(JSON.parse((await one("SELECT later FROM decisions WHERE id = ?", id)).later)).toEqual({ after: "1.1.3", plan: null, items: [] });
   });
   it("another version is another question", async () => {
@@ -136,22 +136,22 @@ describe("Send it, later: what a session asks", () => {
   });
 });
 
-describe("Send it, later: what the one answer does", () => {
+describe("Send it and put it away: what the one answer does", () => {
   it("the reply goes to its session, the pull request is out of the lists and of the alarm, and its item is planned", async () => {
     const { id } = await data("ask", REPLY);
     expect(await answer(id, "later", { text: "Mine." })).toBe("answered");
     const t = await pageOf(), l = laneOf(t);
     expect(lists(t)).toEqual([[], [`decision-${id}`]]);
-    expect(l).toContain('<b class="said">Send it, later</b>');
+    expect(l).toContain('<b class="said">Send it and put it away</b>');
     // What it waited for is not beside the answer it got
     expect(l).not.toContain("<dd>waits 5 hours</dd>");
-    expect(l).toContain(`<p class="fyn">Hides it until 1.1.3 is out, or until jhb does something new, and plans #${item} for 1.1.4.</p>`);
+    expect(l).toContain(`<p class="fyn">Comes back when 1.1.3 is out, or when jhb does something new. Plans #${item} for 1.1.4.</p>`);
     expect(await alarm()).toBe(false);
     // Nothing that others see changed while it can be undone
     expect([await planOf(), await events()]).toEqual([null, []]);
     await past(id);
     const got = await data("decision_progress", { id, state: "in work" });
-    expect(got.answer).toMatchObject({ key: "later", label: "Send it, later", text: "Mine.", edited: true });
+    expect(got.answer).toMatchObject({ key: "later", label: "Send it and put it away", text: "Mine.", edited: true });
     expect(got.next).toContain(`Send the text now. The Board did the rest: pull request #955 is out of the maintainer's lists until 1.1.3 is out, and #${item} is planned for 1.1.4.`);
     expect([await planOf(), await events()]).toEqual(["1.1.4", ["Planned for 1.1.4"]]);
     // A second word of the session plans nothing again, whatever was planned since
@@ -209,9 +209,9 @@ describe("it comes back by itself, and says why", () => {
     await run("UPDATE settings SET value = '1.1.3,1.1.3-rc.4' WHERE key = 'versions'");
     const t = await pageOf();
     expect(lists(t)).toEqual([["pr-955"], []]);
-    expect(laneOf(t)).toContain("<small>You put it off 43 days ago. 1.1.3 is out.</small>");
+    expect(laneOf(t)).toContain("<small>You put it away 43 days ago. 1.1.3 is out.</small>");
     expect(await alarm()).toBe(true);
-    // And can be put off again
+    // And can be put away again
     expect(await post("pulls/955/hold", { seen: await seen() })).toBe("held");
     expect(await rows()).toEqual([[], ["pr-955"]]);
   });
@@ -221,7 +221,7 @@ describe("it comes back by itself, and says why", () => {
       await github([wait("run", 5 * DAY), wait("answer", 0, { did, last: Date.now() + 10 })], Date.now() + 20);
       const t = await pageOf();
       expect(lists(t)).toEqual([["pr-955"], []]);
-      expect(laneOf(t)).toContain(`<small>You put it off 3 days ago. ${says}</small>`);
+      expect(laneOf(t)).toContain(`<small>You put it away 3 days ago. ${says}</small>`);
     }
   });
   it("when no session took the answer in a day, for the reply never went out", async () => {

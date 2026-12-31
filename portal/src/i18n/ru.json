@@ -2138,11 +2138,11 @@
  "Not taken back. {why}": "Не отозвано. {why}",
  "No connection to the Board. Try again when it is back.": "Нет подключения к Board. Попробуйте ещё раз, когда оно появится.",
  "You are signed out. Sign in, then send it again.": "Вы вышли из аккаунта. Войдите и отправьте ещё раз.",
- "Send it, later": "Отправить, PR позже",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "Скрывает его, пока не выйдет {after} или пока {name} не сделает что-то новое, и планирует {items} на {plan}.",
- "Hides it until {after} is out, or until {name} does something new.": "Скрывает его, пока не выйдет {after} или пока {name} не сделает что-то новое.",
+ "Send it and put it away": "Отправить и убрать",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "Вернётся, когда выйдет {after} или когда {name} сделает что-то новое. Планирует {items} на {plan}.",
+ "Comes back when {after} is out, or when {name} does something new.": "Вернётся, когда выйдет {after} или когда {name} сделает что-то новое.",
  "You said Not yet {age} ago. {why}": "Вы сказали «Пока нет» {age} назад. {why}",
- "You put it off {age} ago. {why}": "Вы отложили это {age} назад. {why}",
+ "You put it away {age} ago. {why}": "Вы убрали это {age} назад. {why}",
  "Something new came since.": "С тех пор появилось новое.",
  "{v} is out.": "Версия {v} вышла.",
  "{name} pushed a commit.": "{name} отправил коммит.",
@@ -2150,5 +2150,6 @@
  "{name} asked for a review.": "{name} запросил ревью.",
  "{name} marked it as ready.": "{name} отметил PR как готовый.",
  "It comes back when {v} is out, or when {name} does something new.": "Оно вернётся, когда выйдет {v} или когда {name} сделает что-то новое.",
- "No session took your answer within a day, so the reply did not go out.": "За сутки ни одна сессия не приняла ваш ответ, поэтому он не был отправлен."
+ "No session took your answer within a day, so the reply did not go out.": "За сутки ни одна сессия не приняла ваш ответ, поэтому он не был отправлен.",
+ "Send, put away": "Отправить, убрать"
 }

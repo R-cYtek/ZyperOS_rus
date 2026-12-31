@@ -1958,11 +1958,11 @@
  "Not taken back. {why}": "未能撤回。{why}",
  "No connection to the Board. Try again when it is back.": "无法连接到 Board。连接恢复后请再试一次。",
  "You are signed out. Sign in, then send it again.": "你已退出登录。请登录后再发送一次。",
- "Send it, later": "发送，PR 稍后处理",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "在 {after} 发布或 {name} 有新动静之前将其隐藏，并将 {items} 计划于 {plan}。",
- "Hides it until {after} is out, or until {name} does something new.": "在 {after} 发布或 {name} 有新动静之前将其隐藏。",
+ "Send it and put it away": "发送并收起",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "{after} 发布或 {name} 有新动静时会回来。将 {items} 计划于 {plan}。",
+ "Comes back when {after} is out, or when {name} does something new.": "{after} 发布或 {name} 有新动静时会回来。",
  "You said Not yet {age} ago. {why}": "你在{age}前说了“还不行”。{why}",
- "You put it off {age} ago. {why}": "你在{age}前把它推后了。{why}",
+ "You put it away {age} ago. {why}": "你在{age}前把它收起了。{why}",
  "Something new came since.": "之后有了新动静。",
  "{v} is out.": "{v} 已发布。",
  "{name} pushed a commit.": "{name} 推送了一个提交。",
@@ -1970,5 +1970,6 @@
  "{name} asked for a review.": "{name} 请求了审查。",
  "{name} marked it as ready.": "{name} 将它标记为可审查。",
  "It comes back when {v} is out, or when {name} does something new.": "{v} 发布或 {name} 有新动静时，它会回来。",
- "No session took your answer within a day, so the reply did not go out.": "一天内没有会话取走你的回答，因此回复没有发出。"
+ "No session took your answer within a day, so the reply did not go out.": "一天内没有会话取走你的回答，因此回复没有发出。",
+ "Send, put away": "发送并收起"
 }

@@ -1958,11 +1958,11 @@
  "Not taken back. {why}": "Chưa rút lại được. {why}",
  "No connection to the Board. Try again when it is back.": "Không kết nối được với Board. Hãy thử lại khi có kết nối.",
  "You are signed out. Sign in, then send it again.": "Bạn đã đăng xuất. Hãy đăng nhập rồi gửi lại.",
- "Send it, later": "Gửi, PR để sau",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "Ẩn mục này cho đến khi {after} phát hành hoặc {name} có điều mới, và đưa {items} vào dự kiến cho {plan}.",
- "Hides it until {after} is out, or until {name} does something new.": "Ẩn mục này cho đến khi {after} phát hành hoặc {name} có điều mới.",
+ "Send it and put it away": "Gửi rồi cất đi",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "Quay lại khi {after} phát hành, hoặc khi {name} có điều mới. Đưa {items} vào dự kiến cho {plan}.",
+ "Comes back when {after} is out, or when {name} does something new.": "Quay lại khi {after} phát hành, hoặc khi {name} có điều mới.",
  "You said Not yet {age} ago. {why}": "Bạn đã nói “Chưa” {age} trước. {why}",
- "You put it off {age} ago. {why}": "Bạn đã hoãn mục này {age} trước. {why}",
+ "You put it away {age} ago. {why}": "Bạn đã cất mục này {age} trước. {why}",
  "Something new came since.": "Từ đó đã có điều mới.",
  "{v} is out.": "{v} đã phát hành.",
  "{name} pushed a commit.": "{name} đã đẩy một commit.",
@@ -1970,5 +1970,6 @@
  "{name} asked for a review.": "{name} đã yêu cầu review.",
  "{name} marked it as ready.": "{name} đã đánh dấu là sẵn sàng.",
  "It comes back when {v} is out, or when {name} does something new.": "Mục này quay lại khi {v} phát hành, hoặc khi {name} có điều mới.",
- "No session took your answer within a day, so the reply did not go out.": "Không phiên nào nhận câu trả lời của bạn trong một ngày nên câu trả lời chưa được gửi đi."
+ "No session took your answer within a day, so the reply did not go out.": "Không phiên nào nhận câu trả lời của bạn trong một ngày nên câu trả lời chưa được gửi đi.",
+ "Send, put away": "Gửi, cất đi"
 }

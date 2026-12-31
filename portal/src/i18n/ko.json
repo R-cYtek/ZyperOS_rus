@@ -1958,11 +1958,11 @@
  "Not taken back. {why}": "취소하지 못했어요. {why}",
  "No connection to the Board. Try again when it is back.": "Board에 연결할 수 없어요. 연결이 돌아오면 다시 시도해 주세요.",
  "You are signed out. Sign in, then send it again.": "로그아웃되었어요. 로그인한 다음 다시 보내 주세요.",
- "Send it, later": "보내고 PR은 나중에",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "{after} 버전이 나오거나 {name} 님이 새로 뭔가를 할 때까지 숨기고, {items} 항목을 {plan}에 예정해요.",
- "Hides it until {after} is out, or until {name} does something new.": "{after} 버전이 나오거나 {name} 님이 새로 뭔가를 할 때까지 숨겨요.",
+ "Send it and put it away": "보내고 치워 두기",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "{after} 버전이 나오거나 {name} 님이 새로 뭔가를 하면 돌아와요. {items} 항목을 {plan}에 예정해요.",
+ "Comes back when {after} is out, or when {name} does something new.": "{after} 버전이 나오거나 {name} 님이 새로 뭔가를 하면 돌아와요.",
  "You said Not yet {age} ago. {why}": "{age} 전에 ‘아직 안 돼요’라고 했어요. {why}",
- "You put it off {age} ago. {why}": "{age} 전에 미뤘어요. {why}",
+ "You put it away {age} ago. {why}": "{age} 전에 치워 뒀어요. {why}",
  "Something new came since.": "그 뒤에 새 소식이 있어요.",
  "{v} is out.": "{v} 버전이 나왔어요.",
  "{name} pushed a commit.": "{name} 님이 커밋을 푸시했어요.",
@@ -1970,5 +1970,6 @@
  "{name} asked for a review.": "{name} 님이 리뷰를 요청했어요.",
  "{name} marked it as ready.": "{name} 님이 리뷰 준비 완료로 표시했어요.",
  "It comes back when {v} is out, or when {name} does something new.": "{v} 버전이 나오거나 {name} 님이 새로 뭔가를 하면 돌아와요.",
- "No session took your answer within a day, so the reply did not go out.": "하루 안에 답변을 가져간 세션이 없어서 답장을 보내지 않았어요."
+ "No session took your answer within a day, so the reply did not go out.": "하루 안에 답변을 가져간 세션이 없어서 답장을 보내지 않았어요.",
+ "Send, put away": "보내고 치우기"
 }

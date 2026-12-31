@@ -1958,11 +1958,11 @@
  "Not taken back. {why}": "取り消せませんでした。{why}",
  "No connection to the Board. Try again when it is back.": "Board に接続できません。接続が戻ったらもう一度お試しください。",
  "You are signed out. Sign in, then send it again.": "サインアウトされています。サインインしてから、もう一度送信してください。",
- "Send it, later": "送信して、PR は後で",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "{after} が出るか、{name} さんに新しい動きがあるまで表示せず、{items} を {plan} の予定にします。",
- "Hides it until {after} is out, or until {name} does something new.": "{after} が出るか、{name} さんに新しい動きがあるまで表示しません。",
+ "Send it and put it away": "送信して脇に置く",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "{after} が出るか、{name} さんに新しい動きがあると戻ります。{items} を {plan} の予定にします。",
+ "Comes back when {after} is out, or when {name} does something new.": "{after} が出るか、{name} さんに新しい動きがあると戻ります。",
  "You said Not yet {age} ago. {why}": "{age}前に「まだです」と答えました。{why}",
- "You put it off {age} ago. {why}": "{age}前に後回しにしました。{why}",
+ "You put it away {age} ago. {why}": "{age}前に脇に置きました。{why}",
  "Something new came since.": "その後、新しい動きがありました。",
  "{v} is out.": "{v} が公開されました。",
  "{name} pushed a commit.": "{name} さんがコミットをプッシュしました。",
@@ -1970,5 +1970,6 @@
  "{name} asked for a review.": "{name} さんがレビューを依頼しました。",
  "{name} marked it as ready.": "{name} さんがレビュー可能にしました。",
  "It comes back when {v} is out, or when {name} does something new.": "{v} が出るか、{name} さんに新しい動きがあると戻ります。",
- "No session took your answer within a day, so the reply did not go out.": "1日以内にどのセッションも回答を受け取らなかったため、返信は送信されませんでした。"
+ "No session took your answer within a day, so the reply did not go out.": "1日以内にどのセッションも回答を受け取らなかったため、返信は送信されませんでした。",
+ "Send, put away": "送信して脇へ"
 }

@@ -35,7 +35,7 @@
 // no answer. Withdraw goes by the name alone; it lets nobody act.
 //
 // A reply about a contributor's pull request can say which version that pull
-// request waits for (later). It has a third answer then, "Send it, later": the
+// request waits for (later). It has a third answer then, "Send it and put it away": the
 // reply goes out as with "Send it", the pull request is out of the person's
 // lists until that version is out (held, which src/pull-holds.js reads: each step
 // that ends the answer ends it too), and when the session takes the answer its
@@ -71,7 +71,9 @@ const SHOWN_MS = DAY, LEFT_MS = 7 * DAY, KEEP_MS = 90 * DAY, HELD_MS = 365 * DAY
 // A reply's answers when its session names none
 export const SENDS = [{ key: "send", label: tk("Send it") }, { key: "ignore", label: tk("Do not send") }];
 // The answer that is there when a reply says which version its pull request waits for
-export const LATER = { key: "later", label: tk("Send it, later") };
+export const LATER = { key: "later", label: tk("Send it and put it away") };
+// The same in a notification, which has one line on a phone
+export const LATER_SHORT = tk("Send, put away");
 // The pull request of this repository that a link is about, or 0
 export const prOf = (url, env = {}) => { const m = String(url || "").match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d{1,9})(?:[/?#]|$)/); return m && m[1].toLowerCase() === (env.REPO || "tarikbc/ZyperOS").toLowerCase() ? Number(m[2]) : 0; };
 
@@ -299,7 +301,7 @@ export const progress = (env, person, tool, args, t = now()) => caught(async () 
   if (!["in work", "done"].includes(args.state)) no('state is "in work" or "done".');
   const d = await mine(db, person, tool, args.id, args.session);
   const work = args.state === "in work", counts = [t - EXPIRES_MS, t - UNDO_MS];
-  // "Send it, later" plans its items as it is taken: until then it is the person's to take back
+  // "Send it and put it away" plans its items as it is taken: until then it is the person's to take back
   const later = d.state === "answered" && d.answer === LATER.key && d.later, name = work ? "work" : "done", via = by(tool);
   const then = !later ? [] : (await Promise.all(later.items.map(i => planned(db, i, later.plan, t, { when: "EXISTS (SELECT 1 FROM decision_steps WHERE decision_id = ? AND step = ? AND via = ? AND created_at = ?)", with: [d.id, name, via, t] })))).flat();
   const r = await change(db, work ? db.prepare(`UPDATE decisions SET state = 'work', note = ? WHERE id = ? AND ${TAKES} RETURNING *`).bind(note, d.id, ...counts)
@@ -354,7 +356,7 @@ export async function answerPage(req, env, id) {
     }
     words = messages ? messages.join("\n\n") : lines(f.get("text") ?? "");
     if ((messages ? length(messages) : words.length) > LIMITS.text) return back(id, "not-long");
-    // The first answer is the one that sends, and "Send it, later" sends too
+    // The first answer is the one that sends, and "Send it and put it away" sends too
     if (!words && (key === LATER.key && d.later || key === d.answers.find(x => !d.later || x.key !== LATER.key).key)) return back(id, "not-empty");
   }
   // Put off: about what the page showed of the pull request, as Not yet is
@@ -393,7 +395,7 @@ export async function answersWaiting(env, personId, t = now()) {
 }
 // Once a day: an answer that nobody took is closed, and so is one in work for a
 // week, whose session is gone; what closed long ago goes, and later when it
-// still puts a pull request off
+// still keeps a pull request away
 const GONE = "closed_at < ? AND (held = 0 OR closed_at < ?)";
 export const dropOldDecisions = (db, t = now()) => db.batch([
   db.prepare("UPDATE decisions SET closed_at = answered_at + ? WHERE closed_at IS NULL AND state = 'answered' AND answered_at < ?").bind(EXPIRES_MS, t - EXPIRES_MS - SHOWN_MS),

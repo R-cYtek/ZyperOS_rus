@@ -18,7 +18,7 @@ import { RANKS, UP_MS, waitsForYou } from "../for-you.js";
 import { HOLD_MS } from "../pull-holds.js";
 import { draftBox, draftAct, draftWords, toolName } from "../mcp/drafts.js";
 import { closeWords } from "../takedown.js";
-import { FACTS, SENDS, LATER, LIMITS, UNDO_MS, visible } from "../decisions.js";
+import { FACTS, SENDS, LATER, LATER_SHORT, LIMITS, UNDO_MS, visible } from "../decisions.js";
 import { reviewCard, unlinkedForms } from "../maint.js";
 import { NAME as BOT, botSays } from "../zyperbot.js";
 import { REPORTER_DAYS, reportSays } from "../zyperbot-queue.js";
@@ -41,9 +41,9 @@ const IN_PLACE = 3600000;
 const labelOf = (d, key) => { const a = d.answers.find(x => x.key === key), own = a && [...SENDS, LATER].find(x => x.key === key && x.label === a.label); return own ? tr(own.label) : a ? a.label : key; };
 // What was sent, as a label: the answer, or that it was the thoughts alone
 const saidOf = d => (d.answer ? labelOf(d, d.answer) : d.answer_note ? tr("Only your thoughts") : "");
-// What "Send it, later" does, on that answer and on its row once it is answered
+// What "Send it and put it away" does, on that answer and on its row once it is answered
 const laterSays = r => { const { after, plan, items } = r.decision.later, name = r.pull ? r.pull.author : r.decision.who;
-  return plan ? tr("Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.", { after, name, items: items.map(i => "#" + i).join(", "), plan }) : tr("Hides it until {after} is out, or until {name} does something new.", { after, name }); };
+  return plan ? tr("Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.", { after, name, items: items.map(i => "#" + i).join(", "), plan }) : tr("Comes back when {after} is out, or when {name} does something new.", { after, name }); };
 const FOUR = d => FACTS.filter(k => d.facts[k]).map(k => [tr(FACT[k]), d.facts[k]]);
 const factList = list => (list.length ? html`<dl class="facts">${list.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>` : "");
 const asker = (d, room) => (d.session && room.names.get(d.session)) || toolName(d.client);
@@ -64,7 +64,9 @@ export const drawnPosts = (room, asked) => newPosts(room).filter((r, i) => i < P
 const drawn = room => r => r.kind !== "post" || room.posts.has(r.post.id);
 const draftFacts = b => b.drafts.flatMap(x => [[draftAct(x), draftWords(x)], ...(x.why ? [[tr("Why"), x.why]] : []), ...(x.result ? [[tr("Last try"), x.result]] : [])]);
 
-const waitFacts = (p, t) => p.waits.map(w => [tr(WAITS[w.what]), tr("waits {age}", { age: span(t - w.since) })]);
+// WAITS is for the middle of a sentence too
+const first = s => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+const waitFacts = (p, t) => p.waits.map(w => [first(tr(WAITS[w.what])), tr("waits {age}", { age: span(t - w.since) })]);
 // What an answer to a row is, for the page's notification (public/board/board.js)
 const saysOf = (r, w) => (r.kind === "pull" ? tr("Pull request #{n}", { n: r.pr }) : r.decision && r.decision.reply ? tr("Reply to {name}", { name: w.who }) : w.who);
 // A row in words: who, question and its second line, who asks, facts as
@@ -148,7 +150,7 @@ function decide(r, w, room) {
   const taken = before === d.version, words = d.reply && !d.reply.messages && (taken && d.answer_text ? d.answer_text : d.reply.text), field = `say-${d.id}-${d.version}`;
   return html`${old ? html`<div class="chg"><p>${tr("It changed since your answer, so that answer does not count. Read it again.")}</p><p class="small">${tr("Your answer was: {answer}", { answer: saidOf(d) })}</p>${thoughts(d.answer_note)}${d.answer_text ? html`<details class="fold" id="${`was-${d.id}`}"><summary>${tr("The text of that answer")}</summary>${sentWords(d)}</details>` : ""}</div>` : ""}
 <form method="post" action="${`/board/control-room/decisions/${d.id}`}" class="dec" data-undo="${`/board/control-room/decisions/${d.id}/undo`}"><input type="hidden" name="version" value="${d.version}">${d.later && room.sources.github ? html`<input type="hidden" name="seen" value="${room.sources.github.at}">` : ""}${held ? html`<button disabled hidden></button><input type="hidden" name="held" value="">` : ""}
-<fieldset class="opts"><legend class="sr">${tr("Your answer")}</legend>${d.answers.map((a, i) => html`<label class="${i ? "opt" : "opt sug"}"><input type="radio" id="${`opt-${d.id}-${d.version}-${a.key}`}" name="answer" value="${a.key}"${i ? "" : raw(" checked")}><span><b>${labelOf(d, a.key)}</b>${i ? "" : html` <span class="tg">${tr("Suggested")}</span>${d.why ? html`<small>${tr("Why: {why}", { why: d.why })}</small>` : ""}`}${d.later && a.key === LATER.key ? html`<small>${laterSays(r)}</small>` : ""}</span></label>`)}</fieldset>
+<fieldset class="opts"><legend class="sr">${tr("Your answer")}</legend>${d.answers.map((a, i) => html`<label class="${i ? "opt" : "opt sug"}"><input type="radio" id="${`opt-${d.id}-${d.version}-${a.key}`}" name="answer" value="${a.key}"${i ? "" : raw(" checked")}><span><b${d.later && a.key === LATER.key ? html` data-short="${tr(LATER_SHORT)}"` : ""}>${labelOf(d, a.key)}</b>${i ? "" : html` <span class="tg">${tr("Suggested")}</span>${d.why ? html`<small>${tr("Why: {why}", { why: d.why })}</small>` : ""}`}${d.later && a.key === LATER.key ? html`<small>${laterSays(r)}</small>` : ""}</span></label>`)}</fieldset>
 ${d.reply && d.reply.messages ? messageBoxes(taken && d.answer_messages && d.answer_messages.length ? d.answer_messages : d.reply.messages, field) : d.reply ? html`<label for="${field}">${tr("Your reply, as it will be sent")}</label><textarea id="${field}" name="text" rows="${rowsFor(words)}" maxlength="${LIMITS.text}">
 ${words}</textarea>` : ""}<label for="${`own-${field}`}">${tr("Add your thoughts")}</label><textarea id="${`own-${field}`}" name="thoughts" rows="2" maxlength="${LIMITS.thoughts}">
 ${taken && d.answer_note ? d.answer_note : ""}</textarea>
@@ -162,10 +164,10 @@ const pullForm = (r, w, room) => html`<form method="post" action="${`/board/cont
 <label for="${`own-pr-${r.pr}`}">${tr("Add your thoughts")}</label><textarea id="${`own-pr-${r.pr}`}" name="thoughts" rows="2" maxlength="${LIMITS.thoughts}">
 ${r.back === "undone" && r.hold.note ? r.hold.note : ""}</textarea>
 <div class="fya">${w.links.map(([l, href]) => go(href, l, "btn pri"))}<button class="btn">${tr("Not yet")}</button></div></form>`;
-// Why one that was put off is back: what its author did, or the version that is out
+// Why one that was put away is back: what its author did, or the version that is out
 const DID = { pushed: tk("{name} pushed a commit."), wrote: tk("{name} wrote a comment."), asked: tk("{name} asked for a review."), ready: tk("{name} marked it as ready.") };
-const putOff = (age, h, why) => (h.until ? tr("You put it off {age} ago. {why}", { age, why }) : tr("You said Not yet {age} ago. {why}", { age, why }));
-const BACK = { new: (age, h, p) => putOff(age, h, DID[p.did] ? tr(DID[p.did], { name: p.author }) : tr("Something new came since.")), out: (age, h) => putOff(age, h, tr("{v} is out.", { v: h.until })),
+const putAway = (age, h, why) => (h.until ? tr("You put it away {age} ago. {why}", { age, why }) : tr("You said Not yet {age} ago. {why}", { age, why }));
+const BACK = { new: (age, h, p) => putAway(age, h, DID[p.did] ? tr(DID[p.did], { name: p.author }) : tr("Something new came since.")), out: (age, h) => putAway(age, h, tr("{v} is out.", { v: h.until })),
   old: () => tr("You said Not yet more than two weeks ago."), unsent: () => tr("No session took your answer within a day, so the reply did not go out.") };
 function heldPull(r, t, asked, room) {
   const w = say(r, t, room), form = `undo-pr-${r.pr}`;

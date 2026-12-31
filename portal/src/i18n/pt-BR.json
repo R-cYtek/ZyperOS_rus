@@ -2018,11 +2018,11 @@
  "Not taken back. {why}": "Não foi desfeito. {why}",
  "No connection to the Board. Try again when it is back.": "Sem conexão com o Board. Tente de novo quando ela voltar.",
  "You are signed out. Sign in, then send it again.": "Você saiu da sua conta. Entre e depois envie de novo.",
- "Send it, later": "Enviar, PR depois",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "Oculta o PR até a {after} sair ou até {name} fazer algo novo, e planeja {items} para a {plan}.",
- "Hides it until {after} is out, or until {name} does something new.": "Oculta o PR até a {after} sair ou até {name} fazer algo novo.",
+ "Send it and put it away": "Enviar e deixar de lado",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "Volta quando a {after} sair, ou quando {name} fizer algo novo. Planeja {items} para a {plan}.",
+ "Comes back when {after} is out, or when {name} does something new.": "Volta quando a {after} sair, ou quando {name} fizer algo novo.",
  "You said Not yet {age} ago. {why}": "Você disse \"Ainda não\" há {age}. {why}",
- "You put it off {age} ago. {why}": "Você adiou há {age}. {why}",
+ "You put it away {age} ago. {why}": "Você deixou isso de lado há {age}. {why}",
  "Something new came since.": "Há algo novo desde então.",
  "{v} is out.": "A {v} saiu.",
  "{name} pushed a commit.": "{name} enviou um commit.",
@@ -2030,5 +2030,6 @@
  "{name} asked for a review.": "{name} pediu uma revisão.",
  "{name} marked it as ready.": "{name} marcou como pronto.",
  "It comes back when {v} is out, or when {name} does something new.": "Volta quando a {v} sair, ou quando {name} fizer algo novo.",
- "No session took your answer within a day, so the reply did not go out.": "Nenhuma sessão pegou a sua resposta em um dia, então ela não foi enviada."
+ "No session took your answer within a day, so the reply did not go out.": "Nenhuma sessão pegou a sua resposta em um dia, então ela não foi enviada.",
+ "Send, put away": "Enviar, de lado"
 }

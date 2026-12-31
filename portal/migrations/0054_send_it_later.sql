@@ -1,4 +1,4 @@
--- "Send it, later": a third answer to a reply about a contributor's pull
+-- "Send it and put it away": a third answer to a reply about a contributor's pull
 -- request (src/decisions.js). later is what the asker named, as JSON:
 -- { after, plan, items }, the version the pull request waits for, and the items
 -- to plan and for which version. held: that answer keeps the pull request out

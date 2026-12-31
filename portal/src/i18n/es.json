@@ -2018,11 +2018,11 @@
  "Not taken back. {why}": "No se retiró. {why}",
  "No connection to the Board. Try again when it is back.": "Sin conexión con el Board. Inténtalo de nuevo cuando vuelva.",
  "You are signed out. Sign in, then send it again.": "Se cerró tu sesión. Inicia sesión y vuelve a enviarlo.",
- "Send it, later": "Enviar, PR para después",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "Lo oculta hasta que salga {after} o hasta que {name} haga algo nuevo, y planea {items} para {plan}.",
- "Hides it until {after} is out, or until {name} does something new.": "Lo oculta hasta que salga {after} o hasta que {name} haga algo nuevo.",
+ "Send it and put it away": "Enviar y apartar",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "Vuelve cuando salga {after}, o cuando {name} haga algo nuevo. Planea {items} para {plan}.",
+ "Comes back when {after} is out, or when {name} does something new.": "Vuelve cuando salga {after}, o cuando {name} haga algo nuevo.",
  "You said Not yet {age} ago. {why}": "Dijiste «Todavía no» hace {age}. {why}",
- "You put it off {age} ago. {why}": "Lo pospusiste hace {age}. {why}",
+ "You put it away {age} ago. {why}": "Lo apartaste hace {age}. {why}",
  "Something new came since.": "Desde entonces hay algo nuevo.",
  "{v} is out.": "Ya salió {v}.",
  "{name} pushed a commit.": "{name} subió un commit.",
@@ -2030,5 +2030,6 @@
  "{name} asked for a review.": "{name} pidió una revisión.",
  "{name} marked it as ready.": "{name} lo marcó como listo.",
  "It comes back when {v} is out, or when {name} does something new.": "Vuelve cuando salga {v}, o cuando {name} haga algo nuevo.",
- "No session took your answer within a day, so the reply did not go out.": "Ninguna sesión tomó tu respuesta en un día, así que no se envió."
+ "No session took your answer within a day, so the reply did not go out.": "Ninguna sesión tomó tu respuesta en un día, así que no se envió.",
+ "Send, put away": "Enviar, apartar"
 }

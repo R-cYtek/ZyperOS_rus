@@ -2018,11 +2018,11 @@
  "Not taken back. {why}": "Réponse non reprise. {why}",
  "No connection to the Board. Try again when it is back.": "Pas de connexion au Board. Réessayez quand elle sera rétablie.",
  "You are signed out. Sign in, then send it again.": "Vous êtes déconnecté. Connectez-vous, puis envoyez à nouveau.",
- "Send it, later": "Envoyer, PR plus tard",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "La masque jusqu'à la sortie de la {after} ou jusqu'à ce que {name} fasse quelque chose de nouveau, et prévoit {items} pour la {plan}.",
- "Hides it until {after} is out, or until {name} does something new.": "La masque jusqu'à la sortie de la {after} ou jusqu'à ce que {name} fasse quelque chose de nouveau.",
+ "Send it and put it away": "Envoyer et mettre de côté",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "Revient quand la {after} sort, ou quand {name} fait quelque chose de nouveau. Prévoit {items} pour la {plan}.",
+ "Comes back when {after} is out, or when {name} does something new.": "Revient quand la {after} sort, ou quand {name} fait quelque chose de nouveau.",
  "You said Not yet {age} ago. {why}": "Vous avez dit « Pas encore » il y a {age}. {why}",
- "You put it off {age} ago. {why}": "Vous l'avez reportée il y a {age}. {why}",
+ "You put it away {age} ago. {why}": "Vous l'avez mise de côté il y a {age}. {why}",
  "Something new came since.": "Il y a du nouveau depuis.",
  "{v} is out.": "La {v} est sortie.",
  "{name} pushed a commit.": "{name} a poussé un commit.",
@@ -2030,5 +2030,6 @@
  "{name} asked for a review.": "{name} a demandé une relecture.",
  "{name} marked it as ready.": "{name} l'a marquée comme prête.",
  "It comes back when {v} is out, or when {name} does something new.": "Elle revient quand la {v} sort, ou quand {name} fait quelque chose de nouveau.",
- "No session took your answer within a day, so the reply did not go out.": "Aucune session n'a pris votre réponse en un jour, elle n'a donc pas été envoyée."
+ "No session took your answer within a day, so the reply did not go out.": "Aucune session n'a pris votre réponse en un jour, elle n'a donc pas été envoyée.",
+ "Send, put away": "Envoyer, de côté"
 }

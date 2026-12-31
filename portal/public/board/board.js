@@ -499,7 +499,7 @@
   }
   async function answered(row, f, sub, body, said) {
     const picked = f.querySelector(".opt :checked + span > b"), only = sub && sub.name === "only";
-    const one = { row, undo: f.dataset.undo, says: row.dataset.says, answer: only ? T("Only your thoughts") : picked ? picked.textContent : sub ? sub.textContent : "" };
+    const one = { row, undo: f.dataset.undo, says: row.dataset.says, answer: only ? T("Only your thoughts") : picked ? picked.dataset.short || picked.textContent : sub ? sub.textContent : "" };
     warned.delete(row.id); row.querySelectorAll(":scope > .ibres").forEach(x => x.remove());
     leave(one);
     one.sent = sends.run(row.id, () => post(f.getAttribute("action"), body));

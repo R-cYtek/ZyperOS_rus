@@ -1489,7 +1489,7 @@ When the reply says which version the pull request waits for, the session gives
 `later: { after, plan }` with `ask` or `revise`: `after` is that version, and `plan` the
 one its open Board items are then planned for (left out when it has none). `ask`
 refuses a version that the Board does not have, or one that is out. The row has a third
-answer then, **Send it, later** (key `later`, the suggested one when the asker puts it
+answer then, **Send it and put it away** (key `later`, the suggested one when the asker puts it
 first): the reply goes out as with Send it, the pull request is out of this maintainer's
 lists until `after` is out or its author does something new, however long that is, and
 `plan` is set as the session takes the answer. The hold is kept in the decision (`held`, `seen`,

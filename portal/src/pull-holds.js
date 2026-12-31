@@ -14,7 +14,7 @@
 // 3. Only a pull request that waits now can be held, and one that is held
 //    already is not held again.
 //
-// "Send it, later", an answer to a reply about the pull request
+// "Send it and put it away", an answer to a reply about the pull request
 // (src/decisions.js), is one too, kept in that decision: it counts while the
 // answer does, until the version it names is out (until), however long that
 // is, or until the contributor does something new.

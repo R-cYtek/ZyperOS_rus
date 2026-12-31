@@ -2018,11 +2018,11 @@
  "Not taken back. {why}": "Non ritirata. {why}",
  "No connection to the Board. Try again when it is back.": "Nessuna connessione al Board. Riprova quando torna.",
  "You are signed out. Sign in, then send it again.": "Non hai più effettuato l'accesso. Accedi, poi invia di nuovo.",
- "Send it, later": "Invia, PR più avanti",
- "Hides it until {after} is out, or until {name} does something new, and plans {items} for {plan}.": "La nasconde finché non esce la {after} o finché {name} non fa qualcosa di nuovo, e prevede {items} per la {plan}.",
- "Hides it until {after} is out, or until {name} does something new.": "La nasconde finché non esce la {after} o finché {name} non fa qualcosa di nuovo.",
+ "Send it and put it away": "Invia e metti da parte",
+ "Comes back when {after} is out, or when {name} does something new. Plans {items} for {plan}.": "Torna quando esce la {after}, o quando {name} fa qualcosa di nuovo. Prevede {items} per la {plan}.",
+ "Comes back when {after} is out, or when {name} does something new.": "Torna quando esce la {after}, o quando {name} fa qualcosa di nuovo.",
  "You said Not yet {age} ago. {why}": "Hai detto «Non ancora» {age} fa. {why}",
- "You put it off {age} ago. {why}": "L'hai rimandata {age} fa. {why}",
+ "You put it away {age} ago. {why}": "L'hai messa da parte {age} fa. {why}",
  "Something new came since.": "Da allora c'è qualcosa di nuovo.",
  "{v} is out.": "La {v} è uscita.",
  "{name} pushed a commit.": "{name} ha inviato un commit.",
@@ -2030,5 +2030,6 @@
  "{name} asked for a review.": "{name} ha chiesto una revisione.",
  "{name} marked it as ready.": "{name} l'ha segnata come pronta.",
  "It comes back when {v} is out, or when {name} does something new.": "Torna quando esce la {v}, o quando {name} fa qualcosa di nuovo.",
- "No session took your answer within a day, so the reply did not go out.": "Nessuna sessione ha preso la tua risposta entro un giorno, quindi non è stata inviata."
+ "No session took your answer within a day, so the reply did not go out.": "Nessuna sessione ha preso la tua risposta entro un giorno, quindi non è stata inviata.",
+ "Send, put away": "Invia e accantona"
 }
