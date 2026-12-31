@@ -23,12 +23,12 @@ never built into one program.
 
 | | |
 |---|---|
-| `include/zyper/zyper.h` | The API, with what each call does and the plan for the rest of level 1. |
+| `include/zyper/zyper.h` | The C API. Level 2 adds `zy_sheet_draw` and `zy_sheet_row_box`. |
 | `include/zyper/tokens.h` | The system's design tokens as constants: each theme's colors, the type roles, the space, the shapes, the motion. Written by `make design` from the tables every other part of ZyperOS is drawn from. |
 | `include/zyper/video.h`, `video/` | Video, a header and a library of their own (`libzyvideo.so.1`): H.264 and HEVC units in, a texture out ([docs/video.md](docs/video.md)). One file there knows the decoder, the system's FFmpeg; its names change with its versions, so an app never links it itself. |
 | `src/` | `libzyper`: the screen, the buttons and the sticks, pause, resume and quit, an app's folders and saves; the system's look: the theme and the language, text, round shapes, button glyphs, the key legend, the question with two answers; what an app with files and pages needs: a typeface of its own, pictures, the keyboard, the status bar with the clock and the battery, the panel's size in millimeters, the motor, a list's cursor, a long line cut or sliding, the system's sounds, a pop-up line; and the card: the whole card for an app the player allowed it, the second card as it comes and goes, a card's room, the folder picker, and staying awake. |
-| `src/zyper.map`, `abi/zyper-1.txt`, `video/zyvideo.map`, `abi/zyvideo-1.txt` | Each library's names under their level. A level only adds; `make check-sdk` and `make check-zyvideo` compare the built libraries with the lists. |
-| `abi/needed-1.txt` | The system's libraries an app of the level may need without carrying them. `zyper check` holds every program and library of a pack to it. |
+| `src/zyper.map`, `abi/zyper-1.txt`, `abi/zyper-2.txt`, `video/zyvideo.map`, `abi/zyvideo-1.txt` | Each library's names under their level. A level only adds; `make check-sdk` and `make check-zyvideo` compare the built libraries with the lists. |
+| `abi/needed-1.txt`, `abi/needed-2.txt` | The system's libraries an app of the level may need without carrying them. `zyper check` holds every program and library of a pack to it. |
 | `facts/<id>.txt` | Each handheld as an app is told it: its screen, its pad, each button's code, what is printed on it and its cap's shape, its sticks. Written by `make sdk-facts` from the launcher's profiles; the library reads the one the system names and links no table of handhelds. |
 | `src/looks.h` | Every theme the system can wear, as numbers: each background and each accent. Written by `make sdk-facts` from the launcher's own arithmetic, so an app's colors are the launcher's. |
 | `src/words.h`, `src/sizes.h` | The keyboard's own words (OK, Cursor, Cancel) and a size's units and decimal mark (KB, Go, a comma) in every language the system speaks. Written by `make sdk-facts` from the launcher's strings, so a word is translated once. |
@@ -36,11 +36,10 @@ never built into one program.
 | `art-notice.txt` | Whose the system's art is. The SDK carries no picture of it: its build copies the stills beside a program on a computer (`build/art`), with this notice, and a handheld's system has its own. |
 | `examples/` | Five whole small apps to read and to copy, each one `main.c` with its manifest, its icon, its words and its two pictures for the store ([The examples](#the-examples)). Each passes `zyper check --strict`. |
 
-Level 1 so far is the core, the look, the parts a file manager and a book
-reader need, the card, what the first app built on it found missing, and
-the Details menu, the part that keeps the buttons' rule.
-Sound through a call of its own comes in a
-later piece; `zyper.h`'s first comment lists them, and none is a stub.
+The examples still use level 1. Set both `api` in the manifest and
+`zy_config.api` to 2 if you use either sheet call. Linux keeps the older
+sheet imports for programs built against 1.1.3-rc.2. The original level 1
+library does not provide those calls.
 
 ### The buttons' rule
 

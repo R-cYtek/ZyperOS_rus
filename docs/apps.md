@@ -504,14 +504,16 @@ that row; it draws nothing over the app and turns nothing on by itself.
 
 ### API levels
 
-One whole number. A level only adds: `libzyper.so.1` keeps every function it
-ever had, each under the level that added it (`ZYPER_1`), and a check
-compares its exported names with a list in the repository
-(`sdk/abi/zyper-1.txt`, `make check-sdk`) and fails on one removed or
-changed. An app says its level to the library as it opens (`zy_open`), and a
-library of a lower level refuses it in words. A pack says the lowest level
-it needs; a handheld runs every pack at or under its own, and the store hides
-the rest. A level changes only when the SDK grows, not with each release.
+Set `api` in the manifest and `zy_config.api` to the lowest level the app needs.
+The launcher checks the manifest. The library checks the level again at `zy_open`.
+
+Level 2 adds `zy_sheet_draw` and `zy_sheet_row_box`. The original level 1
+library lacks both. Use level 2 for an app that calls either function.
+
+`libzyper.so.1` keeps the original Linux calls under `ZYPER_1`. New clients
+link the sheet calls under `ZYPER_2`. The library also accepts the older
+sheet imports from 1.1.3-rc.2. The lists in `sdk/abi/` give the minimum
+level for each call. `make check-sdk` checks the library against them.
 
 ## The box
 

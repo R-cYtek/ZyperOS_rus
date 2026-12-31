@@ -175,7 +175,7 @@ STOP_WHY = 'It sent data it did not say it would.'
 TESTED = {'star-map': 'r46h rgb20s', 'dice-tray': 'rgb20s'}
 
 
-def list_text(seq=12, level=1, only=None, stops=(('moss-quest', 9, STOP_WHY),), left=('old-game',), tested='pixel2 brick'):
+def list_text(seq=12, level=2, only=None, stops=(('moss-quest', 9, STOP_WHY),), left=('old-game',), tested='pixel2 brick'):
     """The kept list, in the catalog's format (src/appcat.h)"""
     out = [f'zyper-catalog 1', f'seq {seq}', f'api {level}']
     n = 0
@@ -297,7 +297,7 @@ def store_files(base, on_card=(), state='', listed=True, pictures=True, status='
     store = base / 'Apps/.store'
     store.mkdir(parents=True, exist_ok=True)
     if listed:
-        (store / 'apps-1.txt').write_text(list_text(**kw))
+        (store / 'apps-2.txt').write_text(list_text(**kw))
     if pictures:
         for c in CATALOG:
             art(base, c[0])
@@ -607,7 +607,7 @@ def part_tabs(tmp):
     keep.write_text(list_text(seq=13))
     env['ZYPEROS_ZYSTORE'] = standin(base, {'art': [{'state': 'nothing'}], 'refresh': [
         {'state': 'refreshing', 'gate': 'list'},
-        {'state': 'done', 'seq': 13, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-1.txt'}]})
+        {'state': 'done', 'seq': 13, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-2.txt'}]})
     d = Desk(base, env, 'tabs')
     if d.up:
         open_store(d)
@@ -656,7 +656,7 @@ def part_network(tmp):
         d.frames(4)
         check(asked() == 2, f'the network gone: not asked ({asked()})')
         replan(base, {'art': [{'state': 'nothing'}], 'refresh': [
-            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-1.txt'}]})
+            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-2.txt'}]})
         route.write_text(way)
         st = until(d.state, lambda s: s.get('screen') == 'store Games', WAIT)
         check(st.get('screen') == 'store Games' and asked() == 3, f'and back: the list comes with no press ({st.get("screen")}, {asked()})')
@@ -901,7 +901,7 @@ def part_offline(tmp):
         keep.write_text(list_text())
         replan(base, {'refresh': [
             {'state': 'refreshing', 'ms': 100},
-            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-1.txt'}]})
+            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-2.txt'}]})
         n = len(calls(base))
         d.tap('a')
         st = until(d.state, lambda s: s.get('screen') == 'store Games', WAIT)
@@ -1029,7 +1029,7 @@ def part_yes(tmp):
     base = tmp / 'yes'
     env = store_card(base, on_card=(('lap-timer', dict(version='1.1.0', build=11, asks=(('rumble', 'At each lap'),))),),
                      state='lap-timer update 1.2.0\n')
-    kept = base / 'Apps/.store/apps-1.txt'
+    kept = base / 'Apps/.store/apps-2.txt'
     plan = {'refresh': [{'state': 'nothing'}], 'art': [{'state': 'nothing'}],
             'install:page-turner': download(1400000, f'copy {donor(tmp, "page-turner")} Apps/page-turner'),
             # zystore names a thing the list's record has no row for
@@ -1245,7 +1245,7 @@ def part_card(tmp):
     # answers, with the window's end shown
     base = tmp / 'card-window'
     env = store_card(base)
-    (base / 'Apps/.store/apps-1.txt').write_text(window_list())
+    (base / 'Apps/.store/apps-2.txt').write_text(window_list())
     env['ZYPEROS_ZYSTORE'] = standin(base, plan)
     d = Desk(base, env, 'card-window')
     if d.up:
@@ -1671,7 +1671,7 @@ def run_shots(tmp, outdir, only=None):
     bare_files(bare)
     win = tmp / 'window'
     envw = shot_card(win)
-    (win / 'Apps/.store/apps-1.txt').write_text(window_list(stops=STOPS))
+    (win / 'Apps/.store/apps-2.txt').write_text(window_list(stops=STOPS))
     for card in (base, bare, win):
         (card / 'ZyperOS/.last').write_text('APPS\n.store\n')
     n = 0

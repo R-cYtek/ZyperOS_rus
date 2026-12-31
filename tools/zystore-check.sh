@@ -355,19 +355,21 @@ pack() {
 # rec NAME ID BUILD VERSION [EXTRA [SIZE]]: the list's record for that pack
 rec() {
 	f=$WWW/packs/$1.zyper
-	printf 'app %s %s %s\nname Some App\nby kaori\nkind games\nwhat Puzzle game\nline One line.\nruntime native\n' "$2" "$3" "$4"
+	printf 'app %s %s %s\nname Some App\nby kaori\nkind games\nwhat Puzzle game\nline One line.\napi 1\nruntime native\n' "$2" "$3" "$4"
 	[ -z "${5:-}" ] || printf '%s\n' "$5"
 	s=${6:-$(size "$f")}
 	printf 'size %s %s\nsha256 %s\nurl https://apps.example.org/packs/%s.zyper\nend-app\n' "$s" "$((s + 4096))" "$(sha "$f")" "$1"
 }
 # sign SEQ KEY KEYS OUT [LEVEL]: the records on standard input as a signed list
+client_api=${ZYSTORE_FIXTURE_API:-2}
+case $client_api in 1|2) ;; *) exit 2 ;; esac
 sign() {
-	{ printf 'zyper-catalog 1\nseq %s\napi %s\n' "$1" "${5:-1}"; cat; } > "$T/body"
+	{ printf 'zyper-catalog 1\nseq %s\napi %s\n' "$1" "${5:-$client_api}"; cat; } > "$T/body"
 	printf 'end %s\n' "$(grep -c '^app ' "$T/body")" >> "$T/body"
 	ZYPEROS_CATALOG_KEYS=$3 ZYPEROS_UPDATE_KEYS=$T/update-keys sh tools/catalog-key.sh sign "$T/body" "$4" "$2" > "$T/sign.out" 2>&1 ||
 		bad "the check could not sign a list: $(cat "$T/sign.out")"
 }
-publish() { sign "$1" "$T/key.pem" "$T/keys" "$T/list-$1.txt"; cp "$T/list-$1.txt" "$WWW/apps-1.txt"; }
+publish() { sign "$1" "$T/key.pem" "$T/keys" "$T/list-$1.txt"; cp "$T/list-$1.txt" "$WWW/apps-$client_api.txt"; }
 flip() { # flip FILE OFFSET: one byte of it changed, its size the same
 	python3 -c 'import sys
 p, at = sys.argv[1], int(sys.argv[2])
@@ -431,34 +433,34 @@ KEYS=$T/nokeys
 run refresh
 expect "an image with no key of the store's: no store" "$rc:$(state)" "4:nostore"
 have "$ST/status" "message this system has no store" && ok "  ...in those words" || bad "  ...not said: $(field message)"
-expect "  ...and nothing asked of the catalog, nothing kept" "$(asked apps-1.txt):$([ -e "$ST/apps-1.txt" ] && echo kept)" "0:"
+expect "  ...and nothing asked of the catalog, nothing kept" "$(asked apps-$client_api.txt):$([ -e "$ST/apps-$client_api.txt" ] && echo kept)" "0:"
 run install block-drop --allow "rumble lights"
 expect "  ...and nothing installs" "$rc:$(state)" "4:nostore"
 KEYS=$T/keys
 run refresh
 expect "a good list is taken" "$rc:$(state):$(field cmd):$(field seq):$(field apps)" "0:done:refresh:10:14"
-cmp -s "$ST/apps-1.txt" "$T/list-10.txt" && ok "  ...and kept, byte for byte" || bad "  ...the kept list is not the catalog's"
+cmp -s "$ST/apps-$client_api.txt" "$T/list-10.txt" && ok "  ...and kept, byte for byte" || bad "  ...the kept list is not the catalog's"
 [ -s "$ST/refreshed" ] && ok "  ...with the time of the look" || bad "  ...no stamp"
 run refresh
 expect "the same list again: nothing to do" "$rc:$(state):$(field seq)" "1:nothing:10"
-kept() { cmp -s "$ST/apps-1.txt" "$T/list-10.txt" && echo kept || echo changed; }
-sign 11 "$T/other.pem" "$T/keys2" "$WWW/apps-1.txt" < "$T/records10"
+kept() { cmp -s "$ST/apps-$client_api.txt" "$T/list-10.txt" && echo kept || echo changed; }
+sign 11 "$T/other.pem" "$T/keys2" "$WWW/apps-$client_api.txt" < "$T/records10"
 run refresh
 expect "a newer list signed by a key no image has: refused, the old one kept" "$rc:$(state):$(kept)" "2:refused:kept"
 sign 11 "$T/key.pem" "$T/keys" "$T/list-11.txt" < "$T/records10"
-cp "$T/list-11.txt" "$WWW/apps-1.txt"
-flip "$WWW/apps-1.txt" 60
+cp "$T/list-11.txt" "$WWW/apps-$client_api.txt"
+flip "$WWW/apps-$client_api.txt" 60
 run refresh
 expect "a newer list with one byte changed: refused, the old one kept" "$rc:$(state):$(kept)" "2:refused:kept"
-sign 9 "$T/key.pem" "$T/keys" "$WWW/apps-1.txt" < "$T/records10"
+sign 9 "$T/key.pem" "$T/keys" "$WWW/apps-$client_api.txt" < "$T/records10"
 run refresh
 expect "a list with a lower seq, signed in its day: refused, the old one kept" "$rc:$(state):$(kept)" "2:refused:kept"
 have "$ST/status" "lower than the kept list's" && ok "  ...and the status says why" || bad "  ...why not said: $(field message)"
-sign 12 "$T/key.pem" "$T/keys" "$WWW/apps-1.txt" 2 < /dev/null
+sign 12 "$T/key.pem" "$T/keys" "$WWW/apps-$client_api.txt" "$((client_api+1))" < /dev/null
 run refresh
 expect "a list of a later API level: it needs a newer ZyperOS" "$rc:$(state):$(kept)" "2:needs-system:kept"
 hostile() { # hostile WHAT RECORD-EDIT: list 12 with one record changed by sed
-	sed "$2" "$T/records10" | sign 12 "$T/key.pem" "$T/keys" "$WWW/apps-1.txt"
+	sed "$2" "$T/records10" | sign 12 "$T/key.pem" "$T/keys" "$WWW/apps-$client_api.txt"
 	run refresh
 	expect "a signed list with $1: refused whole, the old one kept" "$rc:$(state):$(kept)" "2:refused:kept"
 }
@@ -542,7 +544,7 @@ else
 fi
 cp "$T/stamp.keep" "$ST/refreshed"
 SRC=$HERE
-cp "$T/list-10.txt" "$WWW/apps-1.txt"
+cp "$T/list-10.txt" "$WWW/apps-$client_api.txt"
 
 # --- install -------------------------------------------------------------------
 echo "install"
@@ -856,18 +858,18 @@ cp "$WWW/packs/dice-tray-1.zyper" "$D/app.zyper"
 run gate dice-tray
 expect "the pack back: stopped for the catalog's reason, the manifest beside it still claiming build 99" "$rc:$(cat "$T/out")" "5:$WHY"
 cp "$T/dice-manifest" "$D/zyper.manifest"
-cp "$ST/apps-1.txt" "$T/kept30"
-flip "$ST/apps-1.txt" 40
+cp "$ST/apps-$client_api.txt" "$T/kept30"
+flip "$ST/apps-$client_api.txt" 40
 run gate dice-tray
 expect "a kept list changed on the card is no list: the app starts, as on a handheld with none" "$rc" "0"
 run state
 expect "  ...and state.txt says nothing of any app" "$rc:$(lines)" "0:"
 run install wrong-id --allow ""
 expect "  ...and nothing installs from it" "$rc:$(state)" "2:nolist"
-rm -f "$ST/apps-1.txt"
+rm -f "$ST/apps-$client_api.txt"
 run gate dice-tray
 expect "no kept list at all: the app starts" "$rc" "0"
-cp "$T/kept30" "$ST/apps-1.txt"
+cp "$T/kept30" "$ST/apps-$client_api.txt"
 run gate dice-tray
 expect "the list back: stopped again" "$rc" "5"
 run update dice-tray --allow ""
@@ -979,9 +981,9 @@ expect "art of an app the list does not have" "$rc:$(state)" "2:unknown"
 # Three apps in one run, on a list of their own; the card's and the
 # catalog's are put back after
 PICS=$ST/art
-cp "$ST/apps-1.txt" "$T/art-kept.txt"; cp "$ST/refreshed" "$T/art-stamp"; cp "$WWW/apps-1.txt" "$T/art-www.txt"
+cp "$ST/apps-$client_api.txt" "$T/art-kept.txt"; cp "$ST/refreshed" "$T/art-stamp"; cp "$WWW/apps-$client_api.txt" "$T/art-www.txt"
 cp "$ST/state.txt" "$T/art-state.txt"
-seq=$(sed -n 's/^seq //p' "$ST/apps-1.txt")
+seq=$(sed -n 's/^seq //p' "$ST/apps-$client_api.txt")
 three() { # the list, each app with an icon and two pictures
 	for a in aa bb cc; do
 		rec spare-1 "app-$a" 1 1.0 "$(art icon "$a-icon")
@@ -1047,7 +1049,7 @@ FREE=
 run art app-cc ../x
 expect "an id that is a path among good ones: no command" "$rc" "64"
 rm -rf "$PICS/app-aa" "$PICS/app-bb" "$PICS/app-cc"
-cp "$T/art-kept.txt" "$ST/apps-1.txt"; cp "$T/art-stamp" "$ST/refreshed"; cp "$T/art-www.txt" "$WWW/apps-1.txt"
+cp "$T/art-kept.txt" "$ST/apps-$client_api.txt"; cp "$T/art-stamp" "$ST/refreshed"; cp "$T/art-www.txt" "$WWW/apps-$client_api.txt"
 cp "$T/art-state.txt" "$ST/state.txt"
 
 # --- auto ----------------------------------------------------------------------
@@ -1064,16 +1066,16 @@ $BDART"
 list40 > "$T/records40"
 publish 40 < "$T/records40"
 old() { echo $(($(date +%s) - 90000)) > "$ST/refreshed"; }
-n=$(asked apps-1.txt)
+n=$(asked apps-$client_api.txt)
 run auto
 expect "a look less than a day ago: the list is not asked for again, and nothing is due" \
-	"$rc:$(state):$(field cmd):$(asked apps-1.txt):$(field updated):$(field waiting)" "1:nothing:auto:$n:0:0"
+	"$rc:$(state):$(field cmd):$(asked apps-$client_api.txt):$(field updated):$(field waiting)" "1:nothing:auto:$n:0:0"
 old
 echo dice-tray > "$RUNNING"
 run auto
 expect "a day later: the new list, then the update that asks for nothing new" \
 	"$rc:$(state):$(field seq):$(field updated):$(field waiting)" "0:done:40:1:1"
-expect "  ...the list asked for once" "$(asked apps-1.txt)" "$((n + 1))"
+expect "  ...the list asked for once" "$(asked apps-$client_api.txt)" "$((n + 1))"
 cmp -s "$A/app.zyper" "$WWW/packs/block-drop-34.zyper" && ok "  ...block-drop updated, its data kept ($(cat "$A/data/save.dat"))" || bad "  ...block-drop is not build 34"
 cmp -s "$CARD/Apps/dice-tray/app.zyper" "$WWW/packs/dice-tray-2.zyper" && expect "  ...the running app passed by, its pack never asked for" \
 	"$(asked packs/dice-tray-3.zyper)" "0" || bad "  ...the running app's pack changed"
@@ -1129,7 +1131,7 @@ list50() {
 publish 50 < "$T/records50"
 run refresh
 expect "a list whose record asks for the whole card is taken" "$rc:$(state):$(field seq)" "0:done:50"
-have "$ST/apps-1.txt" "asks card To copy, move and rename your files" && ok "  ...and kept, the word and its reason as they came" ||
+have "$ST/apps-$client_api.txt" "asks card To copy, move and rename your files" && ok "  ...and kept, the word and its reason as they came" ||
 	bad "  ...the kept list has no asks card line"
 run install file-desk --allow "" --build 1 --folder Inbox
 expect "an app that asks for the whole card, with no yes: asked, with both things it asks for" \

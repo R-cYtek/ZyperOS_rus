@@ -842,6 +842,16 @@ static void refusals(void)
 		refused("a runtime that is not native: not started yet", ZYAPP_BAD_RUNTIME, &bad, "block-drop");
 	else
 		check(0, "a manifest with a shared runtime reads");
+	{
+		struct zyapp_plan plan;
+		zypack_manifest active = m;
+
+		for (int api = 1; api <= 2; api++) {
+			active.api = api;
+			check(zyapp_plan(&active, "block-drop", 0, &w, CARD, MOUNT, NULL, &plan) == ZYAPP_OK,
+			      api == 1 ? "an original level 1 pack still starts" : "a level 2 pack starts");
+		}
+	}
 	bad = m;
 	bad.api = ZYAPP_API + 1;
 	refused("a pack that needs a later API level: not started", ZYAPP_BAD_API, &bad, "block-drop");

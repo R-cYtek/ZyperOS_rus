@@ -41,9 +41,9 @@ A handheld starts apps from the ZyperOS release that has been tested with a firs
 
 ## API levels
 
-The SDK has a level, one whole number. A level only adds: a function keeps its meaning for ever. An app says the lowest level it needs, in its manifest (`api`) and when it opens (`zy_open`). A handheld runs every app at or under its own level, and the store hides the rest.
+Set `api` in the manifest to the lowest level that has every function you use. Give `zy_open` the same number. The handheld must also have the features in `needs`.
 
-Level 1 is the first, in ZyperOS 1.1.3.
+The examples use level 1. Use level 2 for `zy_sheet_draw` or `zy_sheet_row_box`. The original level 1 library lacks both calls.
 
 ## The path of an app
 
