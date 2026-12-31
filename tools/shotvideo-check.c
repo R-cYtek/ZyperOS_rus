@@ -413,11 +413,14 @@ static void case_run(const sv_case *c)
 static SDL_Texture *g_kept;
 static int g_keeps;
 static bool g_reads_on;
+static SDL_Texture *g_drawn;     /* what the frame was drawn into */
+static bool g_back;              /* it is the target again */
 
 static void kept(SDL_Texture *t)
 {
 	g_kept = t;
 	g_keeps++;
+	g_back = SDL_GetRenderTarget(ren) == g_drawn;
 	/* As the launcher does (src/menukeys_screen.c) */
 	if (!t && g_reads_on) plat_grab_next(got);
 }
@@ -434,6 +437,7 @@ static void noise_frame(SDL_Texture *noise, SDL_Texture *vid)
 	SDL_SetTextureBlendMode(noise, vid ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
 	SDL_RenderCopy(ren, noise, NULL, NULL);
 	SDL_SetRenderDrawColor(ren, 1, 2, 3, 4);
+	g_drawn = SDL_GetRenderTarget(ren);
 	g_made = g_reads = g_keeps = g_shots = 0;
 	g_kept = NULL;
 	g_shot = NULL;
@@ -490,7 +494,7 @@ static void keep_run(const sv_case *c)
 		} else {
 			CHECK(!g_kept && g_keeps == 1 && g_shots == 1, "no texture is made of a frame drawn into the window");
 		}
-		CHECK(r == 1 && g == 2 && b == 3 && a == 4, "  ...and the frame's draw color given back");
+		CHECK(g_back && r == 1 && g == 2 && b == 3 && a == 4, "  ...and the frame's target and draw color given back");
 		if (g_kept) SDL_DestroyTexture(g_kept);
 		if (g_shot) SDL_FreeSurface(g_shot);
 
