@@ -44,6 +44,9 @@
 #define ZYAPP_LEVEL_STR(n) ZYAPP_LEVEL_STR_(n)
 #define ZYAPP_API_TEXT ZYAPP_LEVEL_STR(ZYAPP_API)
 
+/* A shelf summary belongs to its list. Leave state.txt for API 1. */
+#define ZYAPP_STORE_STATE "state-" ZYAPP_API_TEXT ".txt"
+
 /* The box, in the image where no card can change it. Another path only
  * for a check that builds its own zyapp beside its own zyrun. */
 #ifndef ZYAPP_ZYRUN

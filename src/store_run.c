@@ -31,7 +31,7 @@
 /* In Apps/.store (store/store.h) */
 #define STORE_DIR       ".store"
 #define STORE_STATUS    "status"
-#define STORE_STATE     "state.txt"
+#define STORE_STATE     ZYAPP_STORE_STATE
 #define STORE_LOCK      "lock"
 
 static bool g_shot;
@@ -667,7 +667,7 @@ void stq_tick(void)
 
 /* ---- by itself ------------------------------------------------------------------------ */
 
-static long long g_state_for;     /* the list state.txt was last asked for */
+static long long g_state_for;     /* the list state-<level>.txt was last asked for */
 
 void stq_stand_back(void)
 {

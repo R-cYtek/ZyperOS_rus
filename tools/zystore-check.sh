@@ -329,7 +329,7 @@ coming() {
 ST=$CARD/Apps/.store
 state() { sed -n 's/^state //p' "$ST/status"; }
 field() { sed -n "s/^$1 //p" "$ST/status"; }
-lines() { tr '\n' ';' < "$ST/state.txt"; }
+lines() { tr '\n' ';' < "$ST/$state_name"; }
 size() { wc -c < "$1" | tr -d ' '; }
 sha() { shasum -a 256 "$1" | cut -c1-64; }
 asked() { grep -c "^GET /$1 " "$REQ"; }
@@ -363,7 +363,11 @@ rec() {
 # sign SEQ KEY KEYS OUT [LEVEL]: the records on standard input as a signed list
 client_api=${ZYSTORE_FIXTURE_API:-2}
 refresh_stamp=refreshed-$client_api
-[ "$client_api" != 1 ] || refresh_stamp=refreshed
+state_name=state-$client_api.txt
+if [ "$client_api" = 1 ]; then
+	refresh_stamp=refreshed
+	state_name=state.txt
+fi
 case $client_api in 1|2) ;; *) exit 2 ;; esac
 sign() {
 	{ printf 'zyper-catalog 1\nseq %s\napi %s\n' "$1" "${5:-$client_api}"; cat; } > "$T/body"
@@ -954,11 +958,11 @@ run gate my-tool
 expect "an app from the card starts" "$rc" "0"
 run gate not-on-the-card
 expect "an app that is not there is not gate's to refuse" "$rc" "0"
-echo "dice-tray update 2.0" > "$ST/state.txt"
+echo "dice-tray update 2.0" > "$ST/$state_name"
 run gate dice-tray
 expect "state.txt overwritten by hand: gate refuses all the same" "$rc:$(cat "$T/out")" "5:$WHY"
 expect "  ...and state.txt says stopped again" "$(lines)" "dice-tray stopped $WHY;lap-timer left;spare left;"
-: > "$ST/state.txt"
+: > "$ST/$state_name"
 run state
 expect "state.txt emptied by hand: state writes it whole again" "$rc:$(lines)" "0:dice-tray stopped $WHY;lap-timer left;spare left;"
 # From here to its restore the manifest beside the pack claims build 99, which
@@ -966,11 +970,11 @@ expect "state.txt emptied by hand: state writes it whole again" "$rc:$(lines)" "
 D=$CARD/Apps/dice-tray
 cp "$D/zyper.manifest" "$T/dice-manifest"
 sed 's/^build 1$/build 99/' "$T/dice-manifest" > "$D/zyper.manifest"
-: > "$ST/state.txt"
+: > "$ST/$state_name"
 run gate dice-tray
 expect "the manifest beside the pack changed to a later build: stopped by the pack's own build" "$rc:$(cat "$T/out")" "5:$WHY"
 expect "  ...and state.txt goes by the pack's build too" "$(lines)" "dice-tray stopped $WHY;lap-timer left;spare left;"
-: > "$ST/state.txt"
+: > "$ST/$state_name"
 run state
 expect "  ...as state does by itself" "$rc:$(lines)" "0:dice-tray stopped $WHY;lap-timer left;spare left;"
 run update dice-tray --allow ""
@@ -985,7 +989,7 @@ ZYAPP=$T/zyapp
 UNREAD=$(sed -n 's/^#define STORE_UNREAD  *"\(.*\)"$/\1/p' store/store.h)
 [ -n "$UNREAD" ] || bad "store/store.h has no STORE_UNREAD"
 unread() { # unread WHAT: the stopped app's pack does not say its build
-	: > "$ST/state.txt"
+	: > "$ST/$state_name"
 	run gate dice-tray
 	expect "a stop line, and $1: stopped, and the reason says the build cannot be read" "$rc:$(cat "$T/out")" "5:$UNREAD"
 	expect "  ...and state.txt says so" "$(lines)" "dice-tray stopped $UNREAD;lap-timer left;spare left;"
@@ -1073,7 +1077,7 @@ grep -q '^#define STORE_GONE "\.gone-"$' store/main.c && grep -q '^#define APPS_
 mkdir -p "$CARD/Apps/.gone-my-tool/data"
 echo "what a cut left" > "$CARD/Apps/.gone-my-tool/data/save.dat"
 run state
-expect "what a cut removal left is no app: state does not name it" "$rc:$(grep -c gone "$ST/state.txt")" "0:0"
+expect "what a cut removal left is no app: state does not name it" "$rc:$(grep -c gone "$ST/$state_name")" "0:0"
 run remove my-tool
 [ ! -e "$CARD/Apps/my-tool" ] && expect "an app from the card is removed the same way" "$rc:$(state)" "0:done" || bad "the app from the card is still there"
 expect "  ...and what the cut left of an earlier removal of it went with it" "$(ls -A "$CARD/Apps" | grep -c 'my-tool')" "0"
@@ -1145,7 +1149,7 @@ expect "art of an app the list does not have" "$rc:$(state)" "2:unknown"
 # catalog's are put back after
 PICS=$ST/art
 cp "$ST/apps-$client_api.txt" "$T/art-kept.txt"; cp "$ST/$refresh_stamp" "$T/art-stamp"; cp "$WWW/apps-$client_api.txt" "$T/art-www.txt"
-cp "$ST/state.txt" "$T/art-state.txt"
+cp "$ST/$state_name" "$T/art-state.txt"
 seq=$(sed -n 's/^seq //p' "$ST/apps-$client_api.txt")
 three() { # the list, each app with an icon and two pictures
 	for a in aa bb cc; do
@@ -1213,7 +1217,7 @@ run art app-cc ../x
 expect "an id that is a path among good ones: no command" "$rc" "64"
 rm -rf "$PICS/app-aa" "$PICS/app-bb" "$PICS/app-cc"
 cp "$T/art-kept.txt" "$ST/apps-$client_api.txt"; cp "$T/art-stamp" "$ST/$refresh_stamp"; cp "$T/art-www.txt" "$WWW/apps-$client_api.txt"
-cp "$T/art-state.txt" "$ST/state.txt"
+cp "$T/art-state.txt" "$ST/$state_name"
 
 # --- auto ----------------------------------------------------------------------
 echo "auto"

@@ -212,7 +212,7 @@ def card(base, has, apps=(), state='', games=True):
             app(base, a)
     if state:
         (base / 'Apps/.store').mkdir(parents=True, exist_ok=True)
-        (base / 'Apps/.store/state.txt').write_text(state)
+        (base / 'Apps/.store/state-2.txt').write_text(state)
     # Work that can wait begins ten seconds after the home's first frame
     # (src/latework.h). A check names a short wait so that it stands no ten
     # real seconds for each launcher (nothing but a check sets this name);
@@ -731,7 +731,7 @@ def run_checks(tmp):
         check((base / 'Books/novel.txt').read_text() == 'the player\'s own',
               'the card folder it named stays, and the file its saves linked to')
         check((base / 'Apps/link-app').is_symlink() and (base / 'Apps/dice-tray/app.zyper').exists() and
-              (base / 'Apps' / ('a' * 200)).exists() and (base / 'Apps/.store/state.txt').exists(),
+              (base / 'Apps' / ('a' * 200)).exists() and (base / 'Apps/.store/state-2.txt').exists(),
               'the link, the app it points at, the long name and the store\'s files stay')
         check(st.get('screen') == 'games' and st.get('focus') != 'Page Turner',
               f'the shelf goes on without it, in place ({st.get("screen")}, {st.get("focus")})')
@@ -893,10 +893,10 @@ def run_checks(tmp):
         check(d.running() and not (base / 'flags/zyperos_app').exists() and
               'apps: dice-tray not started: stopped' in d.text(), 'and A on it starts nothing')
     d.end()
-    (base / 'Apps/.store/state.txt').write_bytes(b'dice-tray stopped\n' + b'x' * (64 * 1024))
+    (base / 'Apps/.store/state-2.txt').write_bytes(b'dice-tray stopped\n' + b'x' * (64 * 1024))
     d = Desk(base, env, 'unread')
     if d.up:
-        check('state.txt is there and cannot be read' in d.text(),
+        check('state-2.txt is there and cannot be read' in d.text(),
               'a state file over its size is not read, and the log says so')
     d.end()
 
