@@ -68,11 +68,13 @@ static inline bool pic_drop_old(const char *png)
 	const char *leaf;
 	int dir, r;
 
-	if (!pic_end(png, ".bmp", bmp, sizeof bmp) || access(bmp, F_OK) != 0) return true;
+	if (!pic_end(png, ".bmp", bmp, sizeof bmp)) return true;
 	if ((dir = safemove_folder(bmp, &leaf)) < 0) return false;
 	r = leftover_apart_at(dir, leaf);
+	/* Not asked for first: with none there, the unlink says so */
+	if (r == 0 && unlinkat(dir, leaf, 0) != 0 && errno != ENOENT) r = -1;
 	safemove_close(dir);
-	return r > 0 || (r == 0 && (unlink(bmp) == 0 || errno == ENOENT));
+	return r >= 0;
 }
 
 #endif
