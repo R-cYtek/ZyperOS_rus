@@ -1,4 +1,5 @@
 CHECKS += check-quick
+#@ handhelds
 #| Quick Settings' layout (src/quick_layout.h), as numbers: for every set of parts a handheld can
 #| have, with a song to play and with none, on the seven canvases, with short names, one long name
 #| and each pair of long ones, and with every state's word too long to stand beside a small tile's
