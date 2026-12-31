@@ -138,6 +138,28 @@ describe("acting", () => {
     expect(await (await call(`/board/inbox/${id}/merge?q=%23${into}`, { cookie: m })).text()).toContain(why);
     expect([await one("SELECT status FROM requests WHERE id = ?", id), await told(reporter)]).toEqual([{ status: "new" }, []]);
   });
+  it("a moderator reads nothing of a hidden item or a draft as the one to merge into: not on its page, not in the search", async () => {
+    const id = await request({ title: "Swap buttons", person_id: reporter }), [mod, mid] = await signedIn("mira");
+    await env.DB.prepare("UPDATE people SET is_mod = 1, mod_checked_at = ? WHERE id = ?").bind(Date.now(), mid).run();
+    const main = t => t.match(/<main[^]*<\/main>/)[0];
+    const none = await (await call(`/board/inbox/${id}/merge?q=%23999999`, { cookie: mod })).text();
+    for (const status of ["hidden", "draft"]) {
+      const into = await request({ title: "A secret title", body: "A secret body", status });
+      const side = await call(`/board/inbox/${id}/merge/${into}`, { cookie: mod }), t = await side.text();
+      expect([status, side.status]).toEqual([status, 404]);
+      expect(t).not.toContain("A secret title");
+      expect(t).not.toContain("A secret body");
+      expect(main(t)).not.toContain(`#${into}`);
+      expect((await act(`/board/inbox/${id}/merge/${into}`, {}, mod)).status).toBe(404);
+      // The search by its number answers as for a number that nothing has
+      const found = await (await call(`/board/inbox/${id}/merge?q=%23${into}`, { cookie: mod })).text();
+      expect(main(found).replace(`value="#${into}"`, `value="#999999"`)).toBe(main(none));
+      // A maintainer may know of it, and is told why
+      const mine = await call(`/board/inbox/${id}/merge/${into}`, { cookie: m });
+      expect(mine.status).toBe(409);
+      expect(await mine.text()).toContain(`#${into} is not on the board now (${status === "hidden" ? "Hidden" : "Draft"}), so nothing can merge into it.`);
+    }
+  });
   it("nothing merges into a closed item, itself or none, and a moderator is told of no hidden one", async () => {
     const shut = await request({ status: "closed" }), gone = await request({ status: "hidden" }), id = await request({ person_id: reporter });
     const at = async (into, cookie = m) => { const r = await act(`/board/inbox/${id}/merge/${into}`, {}, cookie); return [r.status, ((await r.text()).match(/<h1>([^<]*)<\/h1>/) || [])[1]]; };

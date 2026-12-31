@@ -1331,7 +1331,9 @@ link to a row that is gone (`?row=post-<id>`, `item-`, `close-`, `claim-` or
 leads here, and `/board/inbox/<id>` to that post's row (`test/old-addresses.test.js`); the addresses of its forms are the same.
 
 A moderator (the Moderator role on Discord) may close, merge and hide a post and ask
-its reporter, on the item's page, and does not see the Control Room. Nobody has that
+its reporter, on the item's page, and does not see the Control Room. A hidden item and
+a draft are not there for them: merging into one answers as for a number that nothing
+has (`mergeInto` in `src/maint.js`). Nobody has that
 role today: with the first one, this role needs a view of the posts alone.
 
 **Decisions** (`src/decisions.js`, `migrations/0039_decisions.sql`,

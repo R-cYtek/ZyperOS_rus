@@ -202,6 +202,35 @@ describe("for maintainers", () => {
   });
 });
 
+describe("who may read a report", () => {
+  beforeEach(() => createRun(env, V, NOTES));
+  it("its tester, moderators and maintainers; its logs are not a moderator's, and the tool is a maintainer's only", async () => {
+    const [c, p] = await signedIn("joshua"), [other] = await signedIn("pip"), [mod, mid] = await signedIn("mira");
+    await env.DB.prepare("UPDATE people SET is_mod = 1, mod_checked_at = ? WHERE id = ?").bind(Date.now(), mid).run();
+    await answer(c, 2, "bad", { note: "The keyboard is cut off." });
+    await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
+    const id = (await one("SELECT id FROM reports WHERE person_id = ?", p)).id, at = `/board/t/${V}/report/${id}`;
+    await env.MEDIA.put("tk/own", "logs");
+    await env.DB.prepare("UPDATE reports SET logs_key = 'tk/own' WHERE id = ?").bind(id).run();
+    for (const cookie of [undefined, other]) {
+      const r = await call(at, { cookie }), t = await r.text();
+      expect(r.status).toBe(404);
+      for (const word of ["joshua", "cut off", "R36S Plus-V20"]) expect(t).not.toContain(word);
+      for (const what of ["count", "reject"]) expect((await call(`${at}/${what}`, { method: "POST", cookie })).status).toBe(404);
+      expect((await call(`/board/t/logs/${id}`, { cookie })).status).toBe(404);
+    }
+    for (const cookie of [c, mod, m]) expect(await (await call(at, { cookie })).text()).toContain("The keyboard is cut off.");
+    expect((await call(`/board/t/logs/${id}`, { cookie: mod })).status).toBe(404);
+    for (const cookie of [c, m]) expect((await call(`/board/t/logs/${id}`, { cookie })).status).toBe(200);
+    expect((await one("SELECT checked FROM reports WHERE id = ?", id)).checked).toBe(0);
+    for (const cookie of [other, mod, c]) {
+      const t = await toolToken(cookie), sid = (await session(t)).id, r = await tool(t, sid, "test_reports", { id });
+      expect(r.data).toBeUndefined();
+      expect(JSON.stringify(r)).not.toContain("cut off");
+    }
+  });
+});
+
 describe("a tool reads the reports", () => {
   beforeEach(() => createRun(env, V, NOTES));
   it("gives a maintainer each answer, its item, and a link for the logs", async () => {
