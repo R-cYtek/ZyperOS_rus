@@ -1614,6 +1614,16 @@ def sweep():
     yield from left_check(['again', '200'], ['loop', '300'], ['thread'], ['late'], ['born'], ['reused'])
 
 
+@case(TRACE)
+def one_with_a_right_more():
+    """As `systemd --user` is on a computer, which no run started beside
+    (GitHub's runner, 2026-12-30). Only root can make one"""
+    if os.geteuid():
+        print('  skipped: a program with one right more than the user, only root can start one')
+        return
+    yield from left_check(['rights'])
+
+
 def mount(*args):
     subprocess.run(['mount', *map(str, args)], check=True)
 
