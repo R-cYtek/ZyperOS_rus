@@ -5,4 +5,5 @@ CHECKS += check-gridcovers
 #| pages down and up and Up again, it shows no empty cell, at the smallest size and at the one it
 #| opens at, and a game's details let none go; and on a shelf of more covers than they may hold,
 #| what they hold stays under its bound, one sorted in place shows none empty once it rests, and a
-#| game that a question comes before starts with no more of them held than any other
+#| game that a question comes before starts with no more of them held than any other; and a game
+#| with no picture given another name has the card of that name

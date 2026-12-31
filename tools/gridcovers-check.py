@@ -15,7 +15,9 @@ covers than they may hold: what they hold stays under the bound; Favorites
 First turned on, which sorts it in place, brings favorites from far down it
 up under the cursor, and once it rests none of them is empty; and a game that
 a question comes before (its last run stopped by itself with cheats on)
-starts with no more held than one that starts at once.
+starts with no more held than one that starts at once. And an arcade game
+with no picture given another shown name has the card the shelf draws for
+that name when it is opened again, its ground too.
 
     tools/gridcovers-check.py [BINARY]
 
@@ -71,35 +73,38 @@ def until(get, ok, secs=60.0):
 
 
 class shelf:
-    """The launcher on a shelf of `n` games, their covers read `ms` apart,
-    `lib` in its library's settings"""
+    """The launcher on `system`'s shelf of `n` games, their covers (none of
+    them has one without `art`) read `ms` apart, `lib` in its library's
+    settings"""
 
-    def __init__(self, tmp, n, zoom, ms, lib=()):
-        base = self.base = Path(tmp) / f'z{zoom}'
+    def __init__(self, tmp, n, zoom, ms, lib=(), system='SFC', art=True):
+        base = self.base = Path(tmp) / f'{system}{zoom}'
         for d in ('ZyperOS', 'Roms', 'userdata', 'shared', 'web', 'flags', 'ctl'):
             (base / d).mkdir(parents=True)
         row = next(l for l in (ROOT / 'config/systems.cfg').read_text().splitlines()
-                   if l.startswith('sys|') and l.split('|')[4] == 'SFC')
+                   if l.startswith('sys|') and l.split('|')[4] == system)
         (base / 'ZyperOS/systems.cfg').write_text(row + '\n')
         (base / 'ZyperOS/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
         media = base / 'Roms' / row.split('|')[2] / '.media'
+        kind = row.split('|')[7].split(',')[0]
         media.mkdir(parents=True)
         for k in range(6):
             im = Image.new('RGB', (357, 512), (40 + 30 * k, 90, 200 - 25 * k))
             ImageDraw.Draw(im).rectangle((40, 60, 317, 160 + 40 * k), fill=(230, 200 - 20 * k, 60))
             im.save(base / f'art{k}.png')
         for i in range(n):
-            (media.parent / f'Game {i:04d}.sfc').write_bytes(b'\0' * 4096)
-            os.link(base / f'art{i % 6}.png', media / f'Game {i:04d}.png')
+            (media.parent / f'Game {i:04d}.{kind}').write_bytes(b'\0' * 4096)
+            if art:
+                os.link(base / f'art{i % 6}.png', media / f'Game {i:04d}.png')
         fakediatom.install(base / 'ZyperOS')
         (base / 'ZyperOS/cores').mkdir()
         for core in row.split('|')[3].split(','):
             (base / f'ZyperOS/cores/{core}_libretro.so').write_bytes(b'\177ELF' + bytes(4096))
         # the shelf it opens on, its first game
-        (base / 'ZyperOS/.last').write_text('SFC\nGame 0000.sfc\n\n')
+        (base / 'ZyperOS/.last').write_text(f'{system}\nGame 0000.{kind}\n\n')
         # a socket's path is short (104 on a Mac)
-        self.sock = Path('/tmp') / f'zy-gridcovers-{os.getpid()}-{zoom}.sock'
-        env = dict(os.environ, ZYPEROS_ROOT=str(base / 'ZyperOS'), ZYPEROS_CARD=str(base),
+        self.sock = Path('/tmp') / f'zy-gridcovers-{os.getpid()}-{system}{zoom}.sock'
+        env = self.env = dict(os.environ, ZYPEROS_ROOT=str(base / 'ZyperOS'), ZYPEROS_CARD=str(base),
                    ZYPEROS_ROMS=str(base / 'Roms'), ZYPEROS_USERDATA=str(base / 'userdata'),
                    ZYPEROS_SHARED=str(base / 'shared'), ZYPEROS_WEB=str(base / 'web'),
                    ZYPEROS_FONT=str(ROOT / 'design/fonts/menu.ttf'), ZYPEROS_MP4_SOCKET=str(base / 'player'),
@@ -111,16 +116,16 @@ class shelf:
         env.pop('ZYPEROS_HEADLESS', None)
         subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
         with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
-            for k, v in (('view.SFC', 'grid'), ('saver', '0'), ('grid.zoom', str(zoom))):
+            for k, v in ((f'view.{system}', 'grid'), ('saver', '0'), ('grid.zoom', str(zoom))):
                 db.execute('insert or replace into settings(key, value) values(?, ?)', (k, v))
         with closing(sqlite3.connect(base / 'shared/.zyperos/library.db')) as db, db:
             for k, v in lib:
                 db.execute('insert or replace into settings(key, value) values(?, ?)', (k, v))
-        self.log = open(base / 'log', 'w')
-        self.p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=self.log,
-                                  stderr=subprocess.STDOUT)
 
     def __enter__(self):
+        self.log = open(self.base / 'log', 'w')
+        self.p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=self.env, stdout=self.log,
+                                  stderr=subprocess.STDOUT)
         until(self.sock.exists, bool)
         until(self.state, lambda s: s.get('screen') == 'systems')
         self.rest()
@@ -256,6 +261,50 @@ def before_games(s, asked):
           f'{behind / 2**20:.1f} behind the question')
 
 
+def first_card(s):
+    """The first game's cell as it is drawn, the cursor two games on"""
+    for _ in range(9):
+        at = s.state()['cursor']
+        if at == 2:
+            break
+        s.to('right', lambda t: t.get('cursor') != at, 'Right')
+    s.rest()
+    time.sleep(1)
+    ask(s.sock, f'shot {s.base}/shot.png')
+    with Image.open(s.base / 'shot.png') as im:
+        return im.convert('RGB').crop((0, im.height // 6, im.width // 5, im.height // 2))
+
+
+def shown_name(tmp):
+    """Rename on a game with no picture, whose card is its name on a ground
+    that comes from the name: the shelf's card is the one it draws opened
+    again"""
+    s = shelf(tmp, 8, 1, 0, system='ARCADE', art=False)
+    with s:
+        was = first_card(s)
+        for _ in range(2):
+            at = s.state()['cursor']
+            s.to('left', lambda t: t.get('cursor') != at, 'Left')
+        s.to('x', lambda t: t.get('screen') not in ('games', '', None), 'X, the details')
+        for _ in range(30):
+            at = s.state()
+            if at.get('focus') == 'Rename':
+                break
+            s.to('down', lambda t: t.get('cursor') != at.get('cursor'), 'Down in the details')
+        s.to('a', lambda t: t.get('focus') == 'Game 0000', 'A, its shown name')
+        ask(s.sock, 'type Two')
+        s.to('start', lambda t: t.get('focus') == 'Rename', 'START, the name kept')
+        s.to('b', lambda t: t.get('screen') == 'games', 'B, the shelf')
+        now = first_card(s)
+    with s:
+        again = first_card(s)
+    a, b = now.tobytes(), again.tobytes()
+    off = sum(a[i:i + 3] != b[i:i + 3] for i in range(0, len(a), 3))
+    check(a != was.tobytes() and not off,
+          f'a game with no picture given another name: {off} of {now.width * now.height} pixels of its card are '
+          f'not the ones the shelf opened again draws')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='zyperos-gridcovers-') as tmp:
         for zoom, n, name in ((3, 150, 'the smallest size'), (1, 90, 'the size it opens at')):
@@ -284,6 +333,8 @@ def main():
             s.rest()
             most = s.grid().get('most', 0)
             check(0 < most <= ROOM * 1.1, f'they hold {most / 2**20:.1f} MB at most, of {ROOM >> 20}')
+        print('gridcovers: an arcade shelf with no pictures')
+        shown_name(tmp)
     if fails:
         print(f'gridcovers: {len(fails)} failed')
         return 1
