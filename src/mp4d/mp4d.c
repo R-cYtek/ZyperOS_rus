@@ -694,7 +694,9 @@ static void *player(void *arg)
 		if (n == 0 && S.at_place && !dec_gave(g_dec)) {
 			say("nothing at the place asked for: from the start");
 			S.at_place = false;
-			reopen(0);
+			/* The exhausted seek released the first wait. A fresh
+			 * picture at zero must precede this PLAY's first sound. */
+			if (reopen(0)) g_await = S.vw > 0;
 			continue;
 		}
 		/* The file opened and gave no sound at all, well before its length (its
