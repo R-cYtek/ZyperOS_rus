@@ -237,6 +237,49 @@ def sheet_walk(dw, start, card, flags):
     (flags / 'zyperos-port-still.raw').unlink()
 
 
+def words_walk(dw, start, card, flags):
+    """How to stop a recording, over a port (src/record.h, record_words_port):
+    the menu makes the pill's words again as it closes, and they name the
+    buttons that stop it there, which portkeys reads from the same settings:
+    the Screenshot's as it is in Hotkeys, and the MENU Button as this handheld
+    prints it. Each is told from the others by its picture"""
+    port = lambda device: ['PRT', f'{card}/Roms/Ports/Star Farm.sh', '--device', device]
+    file = flags / 'zyperos-port-rec-words.dtov'
+    programs = [card / 'ZyperOS' / name for name in ('zycap', 'zyrec')]
+    for p in programs:
+        p.write_text('#!/bin/sh\nexit 1\n')
+        p.chmod(0o755)
+    print('How to stop a recording, over a port:')
+
+    def words(device, shot, button='', nokey=0):
+        file.unlink(missing_ok=True)
+        settings(card, {'menukeys': f'1;shot:{shot},lock:l2,hold:500', 'menubutton': button, 'menubutton.nokey': str(nokey)})
+        w = start('words', port(device))
+        if not w.up('Game', 'Continue') or w.ends('b') != CONTINUE or not file.is_file():
+            return None
+        said[:] = dw.drawn_lines(w.text())
+        return file.read_bytes()
+
+    said = []
+    try:
+        l1, a = words('pixel2', 'l1'), words('pixel2', 'a')
+        check(l1 and a and l1 != a, 'MENU+L1 and, moved in Hotkeys, MENU+A are not the same words')
+        settings(card, {'menukeys': ''})
+        fn, r3 = words('r36s', 'l1'), words('r36s', 'l1', 'r3')
+        check(fn and l1 and fn != l1, "the R36S's MENU key is its FN, not the Pixel 2's three dots")
+        check(r3 and fn and r3 != fn, 'and R3 where that is the MENU Button')
+        sel = words('r36s', 'l1', 'select', 1)
+        check(sel and sel not in (fn, r3), 'and SELECT on a unit with no MENU key, where SELECT is held to be MENU')
+        # SELECT and L1 pressed together are Quick Load, and in a game L1
+        # before MENU is the game's: the words have the held one first
+        check('Hold' in said and ', then press' in said, 'they say to hold the one and then press the other')
+    finally:
+        for p in programs:
+            p.unlink()
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
+            db.execute("DELETE FROM settings WHERE key IN ('menukeys', 'menubutton', 'menubutton.nokey')")
+
+
 def net_walk(dw, start, env, card, device):
     """An app that wants the network (--net-wanted, portkeys's word for the
     file the SDK's zy_net_wanted makes). A computer has no radio to ask:
@@ -673,6 +716,7 @@ def main():
         if not states_only:
             lock_walk(dw, start, card, tmp, flags)
             sheet_walk(dw, start, card, flags)
+            words_walk(dw, start, card, flags)
         states_walk(dw, start, card, tmp, flags, env)
     finally:
         for p in procs:

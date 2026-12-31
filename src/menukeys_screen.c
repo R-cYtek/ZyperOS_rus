@@ -832,10 +832,6 @@ bool mk_lock_game(app *a)
 
 bool mk_lock_port(app *a)
 {
-	char s[96] = "";
-
-	db_get_str(db_dev(), MK_DB_KEY, s, sizeof s, "");
-	if (!mk_load(s, &g_mk)) fprintf(stderr, "menukeys: '%s' not read, ZyperOS's own\n", s);
 	return lock_run(a, LOCK_PORT, NULL);
 }
 
@@ -930,22 +926,43 @@ static void merge_shot(void)
 	db_set_int(db_dev(), MK_MERGED_KEY, 1);
 }
 
-void mk_init(app *a)
+/* The chords' keys and Hold to Unlock, as kept */
+static void table_read(void)
 {
 	char s[96] = "";
 
-	g_app = a;
 	db_get_str(db_dev(), MK_DB_KEY, s, sizeof s, "");
 	if (!mk_load(s, &g_mk)) fprintf(stderr, "menukeys: '%s' not read, ZyperOS's own\n", s);
-	merge_shot();
-	plat_set_menu_keys(take, run);
-	/* The MENU Button: a word this handheld does not offer (a card moved
-	 * from one with sticks) is its first choice */
+}
+
+/* The MENU Button, as kept: a word this handheld does not offer (a card moved
+ * from one with sticks) is its first choice */
+static void menu_button_read(void)
+{
+	char s[96] = "";
+
 	db_get_str(db_dev(), MB_DB_KEY, s, sizeof s, "");
 	g_tree_no_key = !access(plat_flag(MB_NO_KEY_TREE), F_OK);
 	g_no_key = db_get_int(db_dev(), MB_NO_KEY_DB, g_tree_no_key) != 0;
 	mb_no_key(g_no_key);
 	g_mb = mb_parse(plat_profile(), s);
+}
+
+void mk_init_port(void)
+{
+	table_read();
+	menu_button_read();
+	plat_menu_as(mb_stand_in(g_mb));
+	menu_button_show();
+}
+
+void mk_init(app *a)
+{
+	g_app = a;
+	table_read();
+	merge_shot();
+	plat_set_menu_keys(take, run);
+	menu_button_read();
 	plat_in_own_menu(own_menu);
 	/* Known by the tree alone: kept, its button too, as when the player
 	 * says it, for a port and a game, which read the database's word */

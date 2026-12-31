@@ -15,6 +15,10 @@
 /* Read the table from the device's database and give the platform the two
  * hooks (plat_set_menu_keys); `a` is the app the lock draws with */
 void mk_init(app *a);
+/* The same settings for the menu over a program of its own (--port-menu),
+ * where portkeys has the chords: the table and the MENU Button as kept, the
+ * button to the input and to all that draws it or names it */
+void mk_init_port(void);
 
 /* The table in force; and a new one, kept */
 const mk_table *mk_now(void);
@@ -126,8 +130,7 @@ typedef struct {
 /* MP4's own keys' lock: over `live` */
 void mk_lock_live(app *a, const mk_live *live);
 /* The caller keeps the frame for resume. True means Auto Off or POWER:
- * stop the paused program before turning off. A port loads Hold to Unlock
- * from the device database here, since portkeys owns its chords. */
+ * stop the paused program before turning off. */
 bool mk_lock_game(app *a);
 bool mk_lock_port(app *a);
 /* POWER clicked with music playing (src/powerhold.h) locks the same way: on

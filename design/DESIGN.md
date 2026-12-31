@@ -11793,8 +11793,11 @@ button held)*, in a game Diatom runs. MENU+L1, as the Screenshot is set:
   the pop-up come as it is let go, since what it is is not known before.
 - **Held** for hold-record, it starts a recording and takes no screenshot.
   The motor taps, as at the end of every hold. A pill comes at the top right
-  (src/recpill.h): a dot that blinks (**rec-blink**), the time, and "Press
-  MENU + L1 to stop" with the handheld's own glyphs; after
+  (src/recpill.h): a dot that blinks (**rec-blink**), the time, and "Hold
+  MENU, then press L1 to stop" with the handheld's own glyphs, the MENU Button
+  and the Screenshot's as they are set, over a port too *(2026-12-31; "Press
+  MENU + L1" until then: L1 first is the game's own there, and SELECT held as
+  MENU is Quick Load until its hold is done)*; after
   **hold-rec-words** the words close in **quick** and the dot and the time
   stay. It is under On-Screen Stats where they are in that corner, and beside
   the low-battery disc while that is up.
@@ -11979,9 +11982,9 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   ten quiet seconds, or longer each time that was too soon. The picture's size
   is the recording's from its start to its end. A picture that stands still is
   given once a second. One that begins over a game with no room left is made at
-  half the size and 20 a second. Its pill says so once: as "Press MENU + L1 to
-  stop" closes it opens again, for as long, with "Fewer pictures, for a smooth
-  game". On the pill, since what is said of a recording is not in it.
+  half the size and 20 a second. Its pill says so once: as "Hold MENU, then
+  press L1 to stop" closes it opens again, for as long, with "Fewer pictures,
+  for a smooth game". On the pill, since what is said of a recording is not in it.
 - **A battery that runs out keeps the video** *(2026-12-24)*, as above, and the
   home says so once, for four seconds with a frame of it: "Your recording is in
   Album", and the game's name. A recording a crash cut short says the same.

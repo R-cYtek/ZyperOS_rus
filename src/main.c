@@ -8735,8 +8735,11 @@ static int port_menu_main(int argc, char **argv)
 		return PORT_MENU_CONTINUE;
 	}
 	a.r = plat_renderer();
+	/* The buttons as this handheld prints them, as the launcher's start has it */
+	ds_keys_set(plat_profile()->buttons, plat_profile()->n_buttons);
 	tour_hint_draw_set(keyhints_width, tour_hint);
 	plat_input_init();
+	mk_init_port();
 	/* Its own word to a capture: portkeys says the port may be seen, not a
 	 * menu with a network's name. Before its first frame, too. */
 	capjoin_poll();
