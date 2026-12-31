@@ -2074,7 +2074,8 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .rdhome .rdn { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 18px; margin-top: 8px; }
   .rdhome .rdn .k { flex-basis: 100%; }
 }
-@media (max-width: 379px) { :is(.rdway, .rdhome .rdway) b { font-size: 11px; } }
+@media (max-width: 379px) { :is(.rdway, .rdhome .rdway) b { font-size: 11px; } .rdway li { padding-right: 5px; } }
+@media (max-width: 345px) { .rdway li:not(.at) b { display: none; } }
 
 /* An item's one useful action (src/pages/parts.js): one shape for each state, so the
    left of every list is where you press. Lime once it is yours. A released item has
@@ -2142,7 +2143,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 @media (min-width: 1041px) {
   .bhroad .rdhome { grid-template-columns: minmax(0, 1fr); margin: 0; }
   .bhroad .rdhome .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; }
-  .bhroad .rdhome .rdway b { font-size: 12.5px; letter-spacing: -.01em; }
+  .bhroad .rdhome .rdway b { font-size: 12.5px; letter-spacing: -.01em; } .bhroad .rdhome .rdway li { padding-right: 5px; } .bhroad .rdhome .rdway li:last-child { padding-right: 0; }
   .bhroad .rdhome .rdn { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 18px; margin-top: 8px; }
   .bhroad .rdhome .rdn .k { flex-basis: 100%; }
 }
@@ -2151,15 +2152,19 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .bhroad .rdhome { grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin: 0; padding: 9px 14px; border-radius: 14px; }
   .bhroad .rdhome :is(.k, .zyside, .rdbig) { display: none; }
   .bhroad .rdhome .rdv b { font-size: 17px; letter-spacing: -.02em; }
-  .bhroad .rdhome .rdway { margin: 0; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+  .bhroad .rdhome .rdway { margin: 0; }
   .bhroad .rdhome .rdway i { margin: 0 0 2px; }
   .bhroad .rdhome .rdn { margin: 0; }
   .bhroad .rdhome .rdgo { margin: 0; }
 }
+/* In the one line all five names stand where they fit, and below that the present step's alone */
+@media (min-width: 760px) and (max-width: 1040px) { .bhroad .rdhome .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; } }
+@media (max-width: 759px) {
+  .bhroad .rdhome .rdway { align-items: start; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; } .bhroad .rdhome .rdway li:not(.at) b { display: none; }
+}
 @media (max-width: 559px) {
-  .boardhead { flex-wrap: nowrap; } .boardhead .btn { width: auto; min-height: 44px; }
+  .boardhead { flex-wrap: nowrap; } .boardhead .btn { flex: none; width: auto; min-height: 44px; white-space: nowrap; }
   .boardhead .btn .sh { display: inline; } .boardhead .btn .lg { display: none; }
-  .bhroad .rdhome .rdway { align-items: start; } .bhroad .rdhome .rdway li:not(.at) b { display: none; }
   .bhroad .rdhome .rdgo { font-size: 0; } .bhroad .rdhome .rdgo::after { content: "›"; font-size: 17px; }
   .finder > label:not(.searchin) { flex: 0 0 168px; }
   /* Three fields: the words on a line of their own */
@@ -2174,6 +2179,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .row .do.vote { max-width: none; }
   .row .do.out { min-width: 0; padding: 0; }
   .pmeta .tail { flex-wrap: wrap; row-gap: 2px; } .pmeta .tail > * { white-space: nowrap; }
+  .pmeta .tags { flex-wrap: wrap; gap: 4px 6px; } .pmeta .tags .chip { border-radius: 11px; white-space: normal; }
   /* Zyper beside the words, and the buttons under both: get it, then the two answers */
   .readybox .zy { grid-row: 1 / span 2; }
   .readybox > .btns { grid-column: 1 / -1; margin-top: 8px; }
