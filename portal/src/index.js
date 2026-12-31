@@ -67,7 +67,9 @@ import * as apps from "./apps.js";
 import * as appPages from "./pages/apps.js";
 import { appsHook } from "./apps-hook.js";
 import { reviewApps } from "./apps-bot.js";
+import { reviewReports } from "./reports-bot.js";
 import { answerPage, undoPage, dropOldDecisions } from "./decisions.js";
+import { pickLane } from "./for-you.js";
 import { holdPage, unholdPage, dropOldHolds } from "./pull-holds.js";
 import { eventDonePage } from "./event-ends.js";
 
@@ -132,6 +134,8 @@ export const ROUTES = [
   // A maintainer's answer to a decision, and taking it back (src/decisions.js)
   ["POST", /^\/board\/control-room\/decisions\/(\d+)$/, (req, env, ctx, m) => answerPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/control-room\/decisions\/(\d+)\/undo$/, (req, env, ctx, m) => undoPage(req, env, Number(m[0]))],
+  // Everything, or Only mine, in For you (src/for-you.js)
+  ["POST", /^\/board\/control-room\/lane$/, (req, env) => pickLane(req, env)],
   // "Not yet" on a contributor's pull request, and taking it back (src/pull-holds.js)
   ["POST", /^\/board\/control-room\/pulls\/(\d+)\/hold$/, (req, env, ctx, m) => holdPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/control-room\/pulls\/(\d+)\/hold\/undo$/, (req, env, ctx, m) => unholdPage(req, env, Number(m[0]))],
@@ -205,6 +209,7 @@ export const ROUTES = [
   ["GET", /^\/board\/t\/([\w.-]+)\/report\/(\d+)$/, (req, env, ctx, m) => runs.reportPage(req, env, m[0], Number(m[1]))],
   ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/count$/, (req, env, ctx, m) => runs.checkReport(req, env, ctx, m[0], Number(m[1]), true)],
   ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/reject$/, (req, env, ctx, m) => runs.checkReport(req, env, ctx, m[0], Number(m[1]), false)],
+  ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/undo$/, (req, env, ctx, m) => runs.undoCheck(req, env, ctx, m[0], Number(m[1]))],
   ["POST", /^\/board\/(\d+)\/crash$/, (req, env, ctx, m) => maint.markCrash(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/logs\/helped$/, (req, env, ctx, m) => media.logsHelped(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
@@ -378,7 +383,7 @@ const board = {
     // A language picked changes no page for anyone else, and neither does an
     // answer in the Control Room's own lane, a machine's report, which comes once a minute, or what GitHub tells for
     // the Control Room only (its checks come by the hundred).
-    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && !/^\/board\/control-room\/(decisions|pulls|events)\//.test(url.pathname)
+    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && url.pathname !== "/board/control-room/lane" && !/^\/board\/control-room\/(decisions|pulls|events)\//.test(url.pathname)
       && !(url.pathname === "/board/hooks/github" && !["pull_request", "release"].includes(req.headers.get("X-GitHub-Event")))
       && (person || /^\/board\/(hooks\/(github|apps)|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env, { adds });
     if (key) keepLast(req, env, ctx, url, lang, res, began);
@@ -399,6 +404,7 @@ const board = {
     try { await this.tick(event, env, ctx); } finally { await writeReads(env); }
   },
   async tick(event, env, ctx) {
+    const since = Date.now();
     // One small write first. When the database refuses it, the tick ends here:
     // a step that sends (to Discord, to Claude) and then cannot write that it
     // sent would send the same again at each tick
@@ -422,9 +428,11 @@ const board = {
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
+    // And the test reports that their logs do not prove (src/reports-bot.js)
+    await reviewReports(env, ctx, { since }).catch(e => console.error("zyperbot, test reports", e.message));
     // Apps (src/apps.js), when the setting is on: what a delivery that never
     // came would have told, the checks GitHub did not answer about, ZyperBot's
-    // read of a version, and the 48 hours that ended
+    // read of a version, and removal of old deadlines
     if (apps.appsOn(env)) {
       await apps.sweep(env, ctx).catch(e => console.error("apps, pull requests", e.message));
       await apps.readWaiting(env, ctx).catch(e => console.error("apps, reports", e.message));

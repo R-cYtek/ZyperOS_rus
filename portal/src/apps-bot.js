@@ -8,9 +8,7 @@
 // its whole answer is one of two words, clear or flag, with reasons from a
 // fixed list (apps.js REASONS) and one line for the maintainers; readVerdict
 // holds it to that, and anything else is a flag. Its answer approves
-// nothing: a clear only starts the 48 hours, and only when the Board's own
-// rules found nothing (apps.js decide). The internet for the first time, the
-// whole card and a process start are a maintainer's whatever it says.
+// nothing. Every version needs the owner's approval.
 import Anthropic from "@anthropic-ai/sdk";
 import { now, getSetting } from "./db.js";
 import { MODEL, LINKISH, effortOf, costOf, newClient, refused, stopped } from "./zyperbot.js";
@@ -40,10 +38,10 @@ ${Object.entries({
   maker_stopped: "the Board says an app of this maker was stopped before",
 }).map(([k, v]) => `- ${k}: ${v}`).join("\n")}
 
-- "clear" only when no reason applies and you would let it go out with no one to check it. Its "reasons" are empty.
+- "clear" only when no reason applies. Its "reasons" are empty.
 - When you are not sure, for any reason at all, answer "flag" with empty "reasons": a maintainer decides.
 - ${ALWAYS.join(", ")} are always a maintainer's. The Board sends them there whatever you answer; name them when you see them.
-- You cannot approve, publish, refuse or stop an app, and nothing you write does. Your answer only says whether a maintainer has to look.
+- You cannot approve, publish, refuse or stop an app. Every version needs the owner's approval.
 
 "why" is one line for the maintainers, at most 160 characters, in plain English, with no link, no address and no one's name: what you saw, or why you are not sure.`;
 

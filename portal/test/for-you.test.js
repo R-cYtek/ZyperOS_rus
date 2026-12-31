@@ -103,12 +103,12 @@ describe("the lane's rows", () => {
     expect(rows({ forYou: { drafts: [], closes: [c], decisions: [] } })).toEqual([{ id: "close-261", kind: "close", rank: 2, since: T - HOUR, ask: c, with: "you" }]);
   });
   it("an ask to work on an item and a pull request with no item wait for a contributor; a test report and the drafts to publish are the rest", () => {
-    const link = { number: 510, title: "Faster scraper", url: "https://github.com/x/510", author_login: "helper", state: "open", created_at: T - HOUR }, report = { id: 9, version: "1.1.3-rc.1", handheld: "R36S", board: null, name: "ana", sent_at: T - 9 * DAY };
+    const link = { number: 510, title: "Faster scraper", url: "https://github.com/x/510", author_login: "helper", state: "open", created_at: T - HOUR }, report = { id: 9, version: "1.1.3-rc.1", handheld: "R36S", board: null, name: "ana", sent_at: T - 10 * DAY, at: T - 9 * DAY };
     const r = rows({ items: [item(40, { status: "accepted", ask: { at: T - 2 * HOUR, names: "kai" } }), item(41, { status: "accepted" })], forYou: { links: [link], reports: [report], imports: { n: 2, since: T - DAY } } });
     expect(r).toEqual([{ id: "claim-40", kind: "claim", rank: 0, since: T - 2 * HOUR, claim: { id: 40, title: "Item 40", names: "kai" }, with: "you" }, { id: "prlink-510", kind: "prlink", rank: 0, since: T - HOUR, link, with: "you" },
-      { id: "report-9", kind: "report", rank: 2, since: T - 9 * DAY, report, with: "you" }, { id: "publish", kind: "publish", rank: 2, since: T - DAY, n: 2, with: "you" }]);
-    // All four are routine: they wait with a coordinator first
-    expect(rows({ machines: [withDuty(duty(MIN))], items: [item(40, { status: "accepted", ask: { at: T - HOUR, names: "kai" } })], forYou: { links: [link], reports: [{ ...report, sent_at: T - HOUR }], imports: { n: 1, since: T - HOUR } } }).map(x => x.with)).toEqual(Array(4).fill("coordinator"));
+      { id: "report-9", kind: "report", rank: 2, since: T - 9 * DAY, report, with: "coordinator" }, { id: "publish", kind: "publish", rank: 2, since: T - DAY, n: 2, with: "you" }]);
+    // The test report is the coordinator's, on duty or not, and never moves up. All four are routine: they wait with a coordinator first
+    expect(rows({ machines: [withDuty(duty(MIN))], items: [item(40, { status: "accepted", ask: { at: T - HOUR, names: "kai" } })], forYou: { links: [link], reports: [report], imports: { n: 1, since: T - HOUR } } }).map(x => [x.with, x.up])).toEqual(Array(4).fill(["coordinator", undefined]));
   });
   it("an alarm is a row while it is on and its last note asks this maintainer by name", () => {
     const conflicts = Array.from({ length: 5 }, (_, i) => pull(i + 1, [], { outside: false, mergeable: "CONFLICTING" }));
@@ -319,7 +319,7 @@ describe("the lane on the page", () => {
   });
   it("is one short row when nothing waits, and does not say so for a source that gave nothing", async () => {
     const [c, me] = await maint();
-    expect(laneOf(await pageOf(c))).toMatch(/For you <span class="cnt">0<\/span><\/h2><p> <span class="gap">GitHub did not answer yet\.<\/span><\/p><\/div>\s*$/);
+    expect(laneOf(await pageOf(c))).toMatch(/For you <span class="cnt">0<\/span><\/h2><p> <span class="gap">GitHub did not answer yet\.<\/span><\/p><form [^>]*class="showsw"[^>]*>(<button [^>]*>[^<]+<\/button>){2}<\/form><\/div>\s*$/);
     await github([]);
     expect(laneOf(await pageOf(c))).toContain("<p>Nothing waits for you.</p>");
     const { id } = await newMachine(env, me, "My <Mac>");
@@ -376,6 +376,8 @@ describe("the rows that the Board answers with an item's own forms", () => {
     await run("INSERT INTO reports (id, version, person_id, handheld, created_at, sent_at) VALUES (9, '1.1.3-rc.1', ?, 'R36S', 1, ?)", ana, Date.now() - HOUR);
     const r = rowOf(await pageOf(c), "report-9");
     expect(r).toContain("ana&#39;s 1.1.3-rc.1 report");
+    expect(r).toContain("check it, then count its bones");
+    expect(await pageOf(c)).toContain("With the coordinator, 1");
     expect(r).toContain('<a class="btn pri" href="/board/t/1.1.3-rc.1/report/9" target="_blank" rel="noopener">Open the report');
     expect(r).not.toContain("<form");
     expect((await call("/board/t/1.1.3-rc.1/report/9/count", { method: "POST", cookie: c })).headers.get("location")).toBe(CR);

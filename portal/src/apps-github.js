@@ -19,6 +19,8 @@ import { unzipFile } from "./apps-zip.js";
 export const STATUS = "board/decision";
 export const BRANCH = "main";
 export const repoOf = env => String(env.APPS_REPO || "tarikbc/ZyperOS-Apps");
+// Receiving a pull request does not enable publication.
+export const publishOn = env => env?.APPS === "on" && env.APPS_PUBLISH === "on";
 const API = "https://api.github.com";
 const TIMEOUT = 10000;
 // A run's artifact holds the report and three pictures; the report is small
@@ -233,7 +235,7 @@ export async function openPulls(env) {
     const head = p && p.head && String(p.head.sha || ""), id = p && p.user && String(p.user.id);
     if (Number.isInteger(p && p.number) && SHA.test(head) && /^\d{1,20}$/.test(id || "")) list.push({ number: p.number, head, author: { id, login: String(p.user.login || "").slice(0, 60) } });
   }
-  return { list, whole: rows.length < 50 };
+  return { list, whole: rows.length < 50 && rows.length === list.length };
 }
 // How a pull request ended: open still, merged (the commit on main, and when), or closed
 export async function pullEnd(env, number) {
@@ -249,13 +251,39 @@ export async function lastPublish(env) {
   return w && ["success", "failure", "timed_out"].includes(w.conclusion) && Number.isFinite(at) ? { ok: w.conclusion === "success", at } : null;
 }
 
+// The public release's build inventory: id, build, source commit, pack
+// digest and minimum API. No account or installation grant travels with it.
+export async function publishedBuilds(env) {
+  const url = `https://github.com/${repoOf(env)}/releases/latest/download/built.txt`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
+  if (!response.ok) throw new CatalogError("No published build inventory", response.status);
+  if (Number(response.headers.get("content-length")) > FILE_MAX) throw new CatalogError("Build inventory too large");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let bytes = 0, text = "";
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength;
+    if (bytes > FILE_MAX) throw new CatalogError("Build inventory too large");
+    text += decoder.decode(chunk, { stream: true });
+  }
+  const rows = new Set();
+  for (const line of (text + decoder.decode()).split(/\r?\n/)) {
+    if (!line || line.startsWith("#")) continue;
+    if (!/^[a-z][a-z0-9-]{2,31} [1-9]\d* (?:[a-f0-9]{40}|[a-f0-9]{64}) [a-f0-9]{64} [1-9]\d{0,2}$/.test(line))
+      throw new CatalogError("Unreadable build inventory");
+    rows.add(line);
+  }
+  return rows;
+}
+
 // The merge of a pull request the Board approved: by squash, and only when
 // its last commit is still `sha` (GitHub refuses a pull request that moved).
 // The commit on main carries `title` and no word of the pull request's.
 // Returns the commit's sha; throws with what GitHub said when it does not merge
-export async function mergePull(env, number, sha, title) {
+export async function mergePull(env, number, sha, title, guard) {
+  if (!publishOn(env) || !guard) throw new CatalogError("No merge decision");
   if (!SHA.test(sha)) throw new CatalogError("Not a commit");
   const tok = await token(env, { contents: "write", pull_requests: "write", metadata: "read" });
+  if (!(await guard())) throw new CatalogError("The decision changed");
   const r = await gh(env, tok, `/pulls/${Number(number)}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", sha, commit_title: String(title).slice(0, 200), commit_message: "" }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.merged !== true) throw new CatalogError(`${r.status}${j && typeof j.message === "string" ? `, ${j.message.replace(/\s+/g, " ").slice(0, 100)}` : ""}`, r.status);
@@ -264,9 +292,11 @@ export async function mergePull(env, number, sha, title) {
 
 // board/decision on a commit: pending, success or failure, with one line
 // (GitHub shows 140 characters) and the app's item as its link
-export async function setStatus(env, sha, state, description, link) {
+export async function setStatus(env, sha, state, description, link, guard) {
+  if (state === "success" && (!publishOn(env) || !guard)) throw new CatalogError("No approval");
   if (!SHA.test(sha) || !["pending", "success", "failure"].includes(state)) throw new CatalogError("Not a status");
   const tok = await token(env, { statuses: "write", metadata: "read" });
+  if (state === "success" && !(await guard())) throw new CatalogError("The decision changed");
   const r = await gh(env, tok, `/statuses/${sha}`, { method: "POST",
     body: JSON.stringify({ state, context: STATUS, description: String(description || "").replace(/\s+/g, " ").trim().slice(0, 140), ...(link ? { target_url: link } : {}) }) });
   if (!r.ok) throw new CatalogError(`GitHub did not take the status (${r.status})`);
@@ -277,6 +307,7 @@ export async function setStatus(env, sha, state, description, link) {
 // is still the one that was read (its blob's sha), so a change made
 // meanwhile is refused, not lost. Returns the new commit's sha, or null
 export async function editFile(env, path, message, change) {
+  if (!publishOn(env)) throw new CatalogError("Catalog changes are off");
   const tok = await token(env, { contents: "write", metadata: "read" });
   const had = await readFile(env, path, BRANCH, tok);
   if (!had) throw new CatalogError(`The catalog has no ${path}`);

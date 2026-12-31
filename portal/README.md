@@ -241,6 +241,45 @@ drafts). It sends only the post's title, text and fields, the reporter's own
 comments after its ask, and the Board's index and nearest items: never logs,
 pictures, videos or who posted (only that a maintainer did, when so).
 
+**Test reports.** ZyperBot also checks the test reports that wait for a check
+(`src/reports-bot.js`): the sent ones whose logs do not name the version, for the logs of
+the others prove them. The timer reads two of them a tick, the oldest first, each once and
+alone, after the posts. ZyperBot says `real`, `not_real` or `unsure`, how sure it is, and
+why in one line (`report_reviews`). A report with no note and no logs, from a tester with
+no proved report, is never counted, whatever the answer says: the code holds that.
+
+- **Real, and as sure as `ZYPERBOT_CONFIDENCE` asks**: ZyperBot counts the report itself,
+  in its own name, and its bones count at once, as from a maintainer's **Count its bones**.
+  They are not held for the Undo window, as a post's are: they would miss the season's end.
+  The open Triage station lists it for 7 days with an **Undo**, which puts the bones, the
+  rank and the report back as they were.
+- **It proves nothing for a rank.** A rank that asks for a test report with logs
+  (Tracker and up) waits for logs that name the version, a fixed bug, or a person: a
+  maintainer who agrees with ZyperBot presses **Undo**, then **Count its bones**. When its
+  bones raise somebody who had such a proof before, the rank and its Discord role come at
+  once, and the line in #general after the 7 days (`shouts.not_before`). An Undo before a
+  line went out takes the line away too, also after a person's count.
+- **Anything else** is a row for the coordinator, with ZyperBot's line. ZyperBot turns no
+  report down itself. It does not read a report again after an Undo, a person's or its own.
+
+The row in `report_reviews` is there before a call goes out, so two ticks at once ask once,
+and a call that was cut short counts for the day; it is asked again after 15 minutes, three
+times in all. The answer is kept before it is carried out, and the count of a report and of
+its bones is one transaction, so the next tick ends what a stop left open, with no new
+call. A call ends after 60 seconds, and none begins in a tick that is 5 minutes old (the
+posts got no answer then), so the timer's other jobs keep their time.
+
+A report is no row while it waits for ZyperBot, for `ZYPERBOT_WAIT_MAX` minutes at most;
+with ZyperBot off it is one at once. Reports count toward `ZYPERBOT_DAILY`, and take half
+of it at most. Claude gets the version, the handheld and its board, whether logs came with
+it, the minutes from the first answer to the sending, the tests with their answers and
+notes, and how many other reports of that tester were proved or turned down (without the
+ones that ZyperBot counted): never the logs, and never who the tester is.
+
+Who answered a report, with which tool and when is on its page for the maintainers, and in
+the MCP's `test_reports`. The tool `check_report` (maintainers) gives the same three
+answers as the page: `count`, `not_a_test` and `undo`. Nobody checks their own report.
+
 Use a key for the Board alone, in a Claude Console workspace of its own with
 a monthly spend limit, so a key that leaks costs no more than that limit and
 is revoked without touching anything else. The key lives only in the Worker's
@@ -256,8 +295,9 @@ stopped** says so, and it tries again each tick.
 
 - `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself
   (`high`; `medium` lets more through); below it, the post is a maintainer's.
-- `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
-  turns it off); a post stops being tried after 3 calls with no answer.
+- `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most, of posts and
+  test reports together (40; `"0"` turns it off); a post or a report stops
+  being tried after 3 calls with no answer.
 - `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a
   batch goes. At about 20 posts a day, about 4 batches, and a post reaches a
   maintainer about 2 hours 15 minutes after it came in, at most.
@@ -327,44 +367,32 @@ How one version of an app goes, with the setting on:
    are, whatever ZyperBot answers: words in a submission can talk it into a
    clear, and a clear alone approves none of those. With no key, every
    version is a maintainer's.
-5. **48 hours** (`WAIT_MS`) after a clear with no reason, in the open: anyone
-   can read the item and report the app. They are one commit's: a new commit
-   has no status, no clock and no review, and starts again. When they end
-   with no flag and no report, the Board asks GitHub again (the pull request
-   open, on `main`, its last commit still the one reviewed, one entry
-   changed, `checks` still green from the same run), and only then sets
-   `board/decision` to success. Then the Board merges the pull request
-   itself, by squash, naming that commit, so GitHub refuses one that moved;
-   the commit on `main` carries the Board's words, not the pull request's.
-   The commit merged is the one the yes was given for, as the record held
-   it then: the pull request is read again, and one that ends elsewhere, or
-   an app someone reported since the yes, is not merged. A merge that does
-   not happen is one row for a maintainer, tried again only when a
-   maintainer approves again. The catalog builds again, signs
-   and publishes; the entry gets its `board` line at the merge. The item
-   says In the store only when the catalog's publish run ended well.
-6. **A maintainer's row** in the Control Room for each flagged app, with ZyperBot's
-   line and the reasons: Approve (the same questions to GitHub, then green at
-   once, and the merge), Refuse with a reason (red, with the reason as the
-   status's line and a comment on the item), or, for what people left on
-   the app, set aside. A yes, a no and a set-aside are for what the page
-   showed: the commit, and the newest decision on the app. The form carries
-   both (a tool's draft too, in its words). When the app has another commit
-   by then, or a report came that the page did not show, the answer is that
-   it changed; and only the reports, holds and refusals the page showed are
-   answered. Undo takes back a
-   refusal, ZyperBot's clear while it waits, and an approval only until the
-   merge, which follows the yes at once: so only one GitHub did not merge.
-   What is undone is held for a maintainer, never sent on by itself.
-   **What a person left on an app stays on it:** a report, a maintainer's
-   hold and a refusal are rows of their own, the app's, and no new commit,
-   close or new pull request sheds them. While one is open, every version
-   of that app is a maintainer's and none reaches ZyperBot or the 48 hours.
-   A maintainer answers them: by approving a version, or by setting them
-   aside, which sends the version back to ZyperBot and a new 48 hours.
-7. **Report this app**, on its item, is the Board's own bug form, named for
-   the app (`/board/new?kind=bug&app=<id>`; a handheld's short link carries
-   it as `a=<id>`). It flags the app's record, which stops the 48 hours.
+5. **Owner approval.** The store owner approves each new app and each
+   update on the Board. A clear review has no deadline. Both clear and
+   flagged reviews appear in the Control Room. Old deadlines have no
+   effect. The next scheduled pass clears them.
+
+   The Board requires a signed-in maintainer with the linked GitHub
+   account number in `APPS_OWNER_GITHUB_ID`. Use the Approve button on
+   the item or in the Control Room. The browser must send
+   `Sec-Fetch-Mode: navigate` and `Sec-Fetch-User: ?1` with the form.
+   A tool cannot use this button through the Board API.
+
+   The decision names the app, pull request, sender, head, source commit,
+   build, report and latest decision on the page. The Board checks the
+   session, the report and the pull request again before success and
+   before merge. It sends GitHub the reviewed head for the squash merge.
+   A new report or hold stops the merge. A failed merge requires a new
+   decision. The Board requests a pending status on the original commit.
+   Confirm that GitHub took this change if the connection failed.
+
+6. **Moderation.** Maintainers can refuse a version with a reason, hold
+   it or set aside reports. A new commit, closure or new pull request
+   does not remove open reports, holds or refusals. Only a decision
+   that covers those entries can close them. Setting a flag aside gives
+   no approval.
+7. **Report this app** opens the bug form with the app ID. A new report
+   flags the app for review.
 8. **Stop**, on the item: a reason in one line and a build: the one typed,
    or the one in the store as the page showed it (a tool names it). A page
    that shows another build than the store has now is old, and is refused.
@@ -404,15 +432,10 @@ account, the merged pull request's row names the source that went out, and
 the account's next version from the same source finds both. Another
 repository from the same account is looked at again.
 
-**Two pull requests that end at the same commit.** The catalog sets no
-`checks` for such a commit, and the Board does not stay silent: the app is
-a maintainer's row that names each pull request and who sent it, and a
-clock that ran for the first one stops. A maintainer's Set aside starts it
-again; the same pull requests at that commit are flagged once. An app is
-marked only when one of them is the version being decided for it, or when
-it has none: pull requests that copy each other's commit beside an app's
-own version are held on their own rows, shown in the Control Room, and do not
-touch that app's state or its clock.
+**One head per pull request.** A commit status applies to the commit.
+The Board requires one open pull request to main for the reviewed head.
+A second pull request at that commit prevents approval. An incomplete
+list of open pull requests also prevents approval.
 
 **One step at a time.** The merge of what was approved, a stop, a leave and
 an Undo each take the app's record first, in one statement, and give it
@@ -431,10 +454,23 @@ run's end while a merged version waits for one: each the way its delivery
 would have gone, with the same questions to GitHub, and a bounded number of
 them a pass.
 
-A maintainer's assistant has `app_decisions` (what waits, with the reasons
-and the facts), `app_approve`, `app_refuse` and `app_stop`. The three that
-change something wait as drafts for the maintainer's OK in the browser, as
-every public change of a tool does.
+A trusted pending status stays in the review queue. The scheduled read also
+checks older open rows that recorded no result. A lost status response can
+leave a successful status on GitHub. For the same open head, the Board can
+withdraw a stale success or an unanswered status with a pending status.
+It never repeats the approval or merge.
+
+A successful publish run starts a check of the catalog release's public
+`built.txt`. The app ID, build, source commit, pack digest and API level
+must match the owner decision. A missing entry leaves the version waiting.
+This check concerns the Board's publication notice. The handheld still
+checks its signed list and the pack itself.
+
+Tools can list reviews with `app_decisions` and draft refusals with
+`app_refuse`. They cannot approve apps. With publication off, the Board
+hides Stop, removal of a published app, Undo of either step and `app_stop`.
+A maker can still close an open submission. Reviewers can still refuse
+an update or hold it.
 
 What a deploy with Apps on needs, once:
 
@@ -477,8 +513,15 @@ What a deploy with Apps on needs, once:
    (`gh api 'users/github-actions[bot]' --jq .id`). The status `checks`
    counts only from the account with that number, that login and the kind
    Bot. With none set, the Board decides nothing.
-6. `APPS_REPO` in `wrangler.toml` names the catalog (`tarikbc/ZyperOS-Apps`),
-   then `APPS = "on"`.
+6. Confirm the owner's GitHub account number in `APPS_OWNER_GITHUB_ID`.
+   Confirm the catalog repository in `APPS_REPO`.
+   Both `APPS` and `APPS_PUBLISH` start off.
+   `APPS = "on"` enables intake, review and pending or failure statuses.
+   Rehearse with an isolated Board and catalog first.
+   `APPS_PUBLISH = "on"` also allows successful statuses, merges and
+   changes to catalog files. These include stops and withdrawals.
+   To suspend all app changes, turn both settings off.
+   This does not reverse completed merges or published releases.
 
 ```sh
 npx wrangler secret put APPS_WEBHOOK_SECRET
@@ -1268,7 +1311,7 @@ for the lane:
 | `close-<id>` | a reporter who asks to close what others share | on the row, as on the item's page |
 | `claim-<id>` | somebody who asks to work on an item whose design is agreed | on the row, as on the item's page |
 | `prlink-<number>` | a contributor's pull request with no Board item (`unlinked_prs`) | on the row: Link, Make an item, Not needed |
-| `report-<id>` | a test report without logs of its build | on the report's own page |
+| `report-<id>` | a test report without logs of its build that ZyperBot did not count, with its line | on the report's own page, or with `check_report` |
 | `publish` | the posts moved from Discord and GitHub that are not published, with their count | at `/board/control-room/drafts` |
 | `alarm-<key>` | an alarm that is on and whose last note asks them by name | by its alarm |
 
@@ -1297,17 +1340,38 @@ row. As with a decision, only the person's own browser says it or takes it back;
 (`{ pr, author, title, said_at, note, until }`). A hold goes when its pull request is
 open no more, or after 90 days.
 
+**Only mine.** The kinds `pull`, `post`, `close`, `claim`, `prlink`, `report` and
+`publish` wait for any maintainer, so each maintainer's lane has them. At the top of the
+lane a maintainer picks Everything, which is how it starts, or Only mine
+(`people.only_mine`, `migrations/0051_only_mine.sql`; `POST /board/control-room/lane`,
+from their own browser only). With Only mine such a row is in their lane only when it is
+about them: a pull request, a close ask or an ask to work on an item that they work on or
+that a waiting draft of theirs is on, a pull request that such a draft would link, a new
+post that a draft of theirs is on, a pull request that they said "Not yet" to, which
+was promised to come back, and one that another maintainer's "Not yet" counts for, which
+waits in no list of that one. The lane says how many it leaves out, and they
+count in no number of that maintainer's lane or bar. No row may be in nobody's lane: the
+pick is refused while no other maintainer has Everything, and one that was made counts no
+more when the last of those leaves, is blocked or loses the role. A role is asked again
+once a day, as its person comes by or their machine reports; one that was not asked in the
+last day is no proof, so its person does not count as another maintainer until it is, and
+an open page turns to Everything as that day ends. The stations and
+the alarms are the same for everyone. `control_room` then has `only_mine: { left_out }`.
+The pick changes nothing in `coordinator_rows`: a coordinator hears of every row that
+waits for any maintainer, for a day as always, whatever its maintainer's page shows.
+
 **With the coordinator.** A maintainer may run one long session that coordinates
 their others. Its machine names it in each report (`coordinator: { session, host,
 beat }`, the part of the same name in the script's config), and the Board remembers
 the last one a machine named. While the newest beat from the maintainer's own machines
 is at most 90 minutes old, the coordinator is on duty, and the routine rows wait with
 it first, in a fold under the others that the count leaves out: `draft`, `post`,
-`close`, `pull`, `claim`, `prlink`, `report`, `publish`, and a session that waits for an answer or stopped after a refused
+`close`, `pull`, `claim`, `prlink`, `publish`, and a session that waits for an answer or stopped after a refused
 step. The maintainer may still answer one there. These are always the maintainer's own: a
 decision, an alarm that asks them, a session that asks for a permission or shows a
 form, and the coordinator's own session. A row that waited more than a day moves up,
-and says so. With no coordinator on duty there is one list, with everything.
+and says so. With no coordinator on duty there is one list, with everything but the test
+reports: a `report` row is the coordinator's, on duty or not, and never moves up.
 `control_room` says with whom each row is (`with`: `you` or `coordinator`) and when one
 moves up (`up_at`); the read tool `coordinator_rows` gives the coordinator's rows alone,
 with `on_duty` and `on_duty_until`.
@@ -1331,7 +1395,9 @@ link to a row that is gone (`?row=post-<id>`, `item-`, `close-`, `claim-` or
 leads here, and `/board/inbox/<id>` to that post's row (`test/old-addresses.test.js`); the addresses of its forms are the same.
 
 A moderator (the Moderator role on Discord) may close, merge and hide a post and ask
-its reporter, on the item's page, and does not see the Control Room. Nobody has that
+its reporter, on the item's page, and does not see the Control Room. A hidden item and
+a draft are not there for them: merging into one answers as for a number that nothing
+has (`mergeInto` in `src/maint.js`). Nobody has that
 role today: with the first one, this role needs a view of the posts alone.
 
 **Decisions** (`src/decisions.js`, `migrations/0039_decisions.sql`,

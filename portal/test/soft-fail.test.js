@@ -43,7 +43,7 @@ describe("a page", () => {
       const live = await (await call(path, { envOver: UP })).text();
       const r = await call(path, { envOver: DOWN }), t = await r.text();
       expect([r.status, r.headers.get("x-board-cache"), r.headers.get("cache-control")], path).toEqual([200, "last", "no-store"]);
-      expect(t).toMatch(/<main class="[^"]*"><div class="notice last" role="status">.*This page is not current: it is from <time datetime="[^"]+" data-clock>\d+ \w+, \d\d:\d\d UTC<\/time>\. The Board shows changes again after <time [^>]+>\d+ \w+, 00:00 UTC<\/time>/s);
+      expect(t).toMatch(/<main class="[^"]*"><div class="notice last" role="status">.*This page is not current: it is from <time datetime="[^"]+" data-clock>\d+ \w+(?: \d{4})?, \d\d:\d\d UTC<\/time>\. The Board shows changes again after <time [^>]+>\d+ \w+(?: \d{4})?, 00:00 UTC<\/time>/s);
       expect(t.replace(/<div class="notice last".*?<\/div><\/div>/s, "")).toBe(live);
     }
   });
@@ -60,7 +60,7 @@ describe("a page", () => {
       const r = await call(path, { envOver: DOWN }), t = await r.text(), wait = Number(r.headers.get("retry-after"));
       expect(r.status, path).toBe(503);
       expect(Math.abs(wait - (midnight(Date.now()) - Date.now()) / 1000)).toBeLessThan(5);
-      expect(t).toMatch(/cannot use its database until <time [^>]+>\d+ \w+, 00:00 UTC<\/time>/);
+      expect(t).toMatch(/cannot use its database until <time [^>]+>\d+ \w+(?: \d{4})?, 00:00 UTC<\/time>/);
       expect(t).toContain("Nothing was lost.");
       expect(t).not.toContain("handheld are kept");
     }
@@ -495,7 +495,7 @@ describe("a handheld's logs", () => {
     for (const [path, cookie] of [[link(t)], [link(t), c], [`/board/t?h=pixel2&v=1.1.2-rc.3&t=${t}`], [`/board/new?kind=bug&from=hh&t=${t}`, c], [`/board/signin/name?return=${encodeURIComponent(`/board/new?kind=bug&t=${t}`)}`, c]]) {
       const r = await call(path, { cookie, envOver: DOWN }), text = await r.text();
       expect(r.status, path).toBe(503);
-      expect(text, path).toMatch(/The logs from your handheld are kept for 2 days\. The link you opened works again after <time [^>]+>\d+ \w+, 00:00 UTC/);
+      expect(text, path).toMatch(/The logs from your handheld are kept for 2 days\. The link you opened works again after <time [^>]+>\d+ \w+(?: \d{4})?, 00:00 UTC/);
     }
     const sent = await call("/board/new", { method: "POST", cookie: c, form: { kind: "bug" }, headers: { Referer: `https://zyperos.com/board/new?kind=bug&t=${t}` }, envOver: DOWN });
     expect(await sent.text()).toMatch(/was not saved.*are kept for 2 days/s);
