@@ -86,14 +86,16 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   const joined = url && Number(url.searchParams.get("joined"));
   const from = url && Number(url.searchParams.get("merged"));
   if (from) sent = html`<p class="sentnote" role="status"><b>${tr("#{id} joined this request.", { id: from })}</b> ${tr("Its votes and followers are here now.")}</p>`;
-  if (joined) sent = html`<p class="sentnote" role="status"><b>${tr("Added.")}</b> ${tr("You vote for it and follow it. Your logs reach its developers now; your words show here once a maintainer looks at them.")}</p>`;
+  if (joined) sent = html`<p class="sentnote" role="status"><b>${tr("Added.")}</b> ${tr("You follow it now. Your logs reach its developers now; your words show here once a maintainer looks at them.")}</p>`;
   if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
     const way = await heardBy(env.DB, p.id);
     sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>${tr("Sent.")}</b> ${r.status !== "new" ? tr("Accepted. Your request is on the board now.") : way ? tr("It shows as New until a maintainer accepts it. You hear at each step by {way}, and on the board's Updates.", { way: tr(way) }) : tr("It shows as New until a maintainer accepts it. You hear at each step, and on the board's Updates.")}${open ? html` ${tr("You can share this link now.")}` : ""}</p></div>`;
   }
   // A public item's link picture is its own card (src/card.js)
   const card = PUBLIC.includes(r.status) ? { image: cardUrl(env, r), imageAlt: r.kind === "bug" ? tr("Bug #{id} on the ZyperOS Board: {title}", { id: r.id, title: r.title }) : tr("Idea #{id} on the ZyperOS Board: {title}", { id: r.id, title: r.title }) } : {};
-  const menu = html`${ask}${manageItems(r, p, choices)}`;
+  // After a "Still broken": the pull requests that a maintainer can give back in one press
+  const back = !!p && p.roles.has("maint") && r.status === "progress" && !!await env.DB.prepare("SELECT 1 FROM prs WHERE request_id = ? AND sent_back IS NOT NULL LIMIT 1").bind(r.id).first();
+  const menu = html`${ask}${manageItems(r, p, choices, back)}`;
   const comments = entries.filter(e => e.kind === "comment").map(e => e.comment);
   const top = topComment(comments), last = comments.length ? comments[comments.length - 1].id : 0;
   return page({ title: r.title, person: p || null, description: plain(r.body) || undefined, crumb: `#${r.id}`, ...card, body: html`${sent}

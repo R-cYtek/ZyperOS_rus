@@ -35,8 +35,8 @@ export function publicRoad(snap, room) {
   const tests = testsOf(gh, version), last = tests[0] || null, out = !!last && t - last.at < OUT_MS, v = out ? last.v : `${version}-rc.${(last ? last.n : 0) + 1}`;
   const stage = new Map(room.top.rel.map(x => [x.id, x.stage])), items = snap.items.filter(it => stage.has(it.id));
   // ---- the step. The version's own pull request closes its list: what is still in work then goes into the next one
-  // The version's pull request is called "1.1.3-rc.3: ...". A second one can come after the first is merged: then it is in its checks again
-  const mine = p => p.title.replace(/^ZyperOS /, "").startsWith(v + ":"), opened = gh.open.some(mine), merged = !opened && gh.merged.some(mine), work = items.some(it => it.status === "progress" && stage.get(it.id) !== "merged" && !it.asked);
+  // The version's pull request is called "1.1.3-rc.3: ...", and it is the repository's own. A second one can come after the first is merged: then it is in its checks again
+  const mine = p => !p.outside && p.title.replace(/^ZyperOS /, "").startsWith(v + ":"), opened = gh.open.some(mine), merged = !opened && gh.merged.some(mine), work = items.some(it => it.status === "progress" && stage.get(it.id) !== "merged" && !it.asked);
   const m = snap.machines.filter(m => m.state && m.state.release && m.state.release.version === v).sort((a, b) => b.seen_at - a.seen_at)[0] || null, said = m ? m.state.release : { done: [], tried: [] };
   const built = said.done.length >= RELEASE_IMAGES.length, hands = m ? m.state.lanes.filter(l => l.kind === "device" && l.connected != null).map(l => l.name) : [];
   const ran = hands.length > 0 && hands.every(name => said.tried.some(x => x.ok && HANDHELD_IDS[x.device] === name));
@@ -53,7 +53,7 @@ export function publicRoad(snap, room) {
   }
   const done = items.filter(it => ["merged", "ready"].includes(stage.get(it.id))).length;
   // blind: nobody says how far the build is, so the page names both of the steps that can be now
-  return { form: FORM, version, v, at, out, ...(at === "build" && !m ? { blind: true } : {}), ...(t - heard > OLD_MS ? { heard } : {}), done, total: items.length, lately: lately.sort((a, b) => b.at - a.at).slice(0, LATELY) };
+  return { form: FORM, version, v, at, out, ...(at === "build" && !m ? { blind: true } : {}), ...(t - heard > OLD_MS ? { heard: heard - heard % HOUR } : {}), done, total: items.length, lately: lately.sort((a, b) => b.at - a.at).slice(0, LATELY) };
 }
 
 export const keepRoad = (env, road) => env.DB.prepare("INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value != excluded.value").bind(KEY, JSON.stringify(road)).run();

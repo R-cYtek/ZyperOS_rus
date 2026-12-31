@@ -8,6 +8,9 @@ import { boardNow } from "../src/readme.js";
 import { cardSvg } from "../src/card.js";
 import { requestById } from "../src/db.js";
 import { notify } from "../src/notify.js";
+import { meter } from "./rows.js";
+import { mergePeople } from "../src/auth/oauth.js";
+import { countSeasoned } from "../src/trust.js";
 
 beforeEach(wipe);
 const text = async r => (await r).text();
@@ -31,16 +34,22 @@ describe("the rule", () => {
     expect(said(await press(id, c))).toBe("voted"); expect(await votes(id)).toBe(1);
     expect(said(await press(id, c))).toBe("unvoted"); expect(await votes(id)).toBe(0);
     for (const s of ["progress", "ready"]) { await setStatus(env.DB, id, s, "x"); expect(said(await press(id, c)), s).toBe("vote-closed"); expect(await votes(id)).toBe(0); }
-    await setStatus(env.DB, id, "released", "x"); expect(said(await press(id, c))).toBe("vote-out");
+    await setStatus(env.DB, id, "released", "x"); await env.DB.prepare("DELETE FROM follows").run(); expect(said(await press(id, c))).toBe("vote-out");
+    expect(await one("SELECT COUNT(*) AS n FROM follows")).toEqual({ n: 0 });
     await setStatus(env.DB, id, "accepted", "x"); await plan(id, "1.1.3"); expect(said(await press(id, c))).toBe("vote-closed");
     await plan(id, null); expect(said(await press(id, c))).toBe("voted"); expect(await votes(id)).toBe(1);
   });
   it("a vote that was given stays, and its person hears the next steps", async () => {
     const [c, p] = await signedIn("noor"), id = await request({ status: "accepted" });
     await press(id, c); await setStatus(env.DB, id, "progress", "x");
-    expect(said(await press(id, c))).toBe("vote-closed"); expect(await votes(id)).toBe(1);
+    expect(said(await press(id, c))).toBe("vote-stays"); expect(await votes(id)).toBe(1);
     await notify(env, { waitUntil() {} }, id, "Ready to test.");
     expect((await one("SELECT COUNT(*) AS n FROM updates WHERE person_id = ?", p)).n).toBe(1);
+  });
+  it("a late one follows the item, as its line says", async () => {
+    const [c, p] = await signedIn("noor"), id = await request({ status: "progress" });
+    expect(said(await press(id, c))).toBe("vote-closed");
+    expect(await one("SELECT 1 AS y FROM follows WHERE request_id = ? AND person_id = ?", id, p)).toEqual({ y: 1 });
   });
   it("an open page hears it too: this script by its word, the one from before by the page it then gets", async () => {
     const [c] = await signedIn("noor"), id = await request({ status: "progress" });
@@ -60,12 +69,49 @@ describe("a bug", () => {
     // Pressed again with another one: changed, not taken back
     await press(id, c, { handheld: "GKD Pixel 2" });
     expect(await votes(id)).toBe(1); expect((await one("SELECT handheld FROM votes WHERE request_id = ?", id)).handheld).toBe("GKD Pixel 2");
+    expect(await text(call(`/board/${id}`))).toContain("R36S, GKD Pixel 2</p>");
     // A handheld that is not on the list is not kept
     const [d] = await signedIn("mila"); await press(id, d, { handheld: "<b>x</b>" });
     expect((await one("SELECT COUNT(*) AS n FROM votes WHERE handheld LIKE '%<%'")).n).toBe(0);
     await setStatus(env.DB, id, "ready", "x"); const [e] = await signedIn("theo");
     expect(said(await press(id, e, { handheld: "R36S" }))).toBe("vote-closed");
     expect(await text(call(`/board/${id}`))).not.toContain('id="same"');
+  });
+});
+
+describe("the handhelds of a bug", () => {
+  const on = async id => (await one("SELECT same_on FROM requests WHERE id = ?", id)).same_on, say = (id, p, h) => env.DB.prepare("INSERT INTO votes (request_id, person_id, handheld) VALUES (?, ?, ?)").bind(id, p, h).run();
+  it("are kept on it by each write, so its page reads no vote however many there are", async () => {
+    const id = await request({ kind: "bug", status: "progress" }), m = meter(), cost = async () => { m.reset(); await (await call(`/board/${id}`, { envOver: { DB: m.DB } })).text(); return m.rows(); };
+    const none = await cost(); expect(await on(id)).toBe(null);
+    const all = []; for (let i = 0; i < 12; i++) { all.push(await person("p" + i)); await say(id, all[i], ["R36S", "TrimUI Brick", "GKD Pixel 2", null][i % 4]); }
+    expect((await on(id)).split(",").sort()).toEqual(["GKD Pixel 2", "R36S", "TrimUI Brick"]);
+    expect(await cost()).toBe(none);
+    await env.DB.prepare("DELETE FROM votes WHERE handheld = 'R36S'").run(); expect((await on(id)).split(",").sort()).toEqual(["GKD Pixel 2", "TrimUI Brick"]);
+    await env.DB.prepare("UPDATE votes SET handheld = 'R36H' WHERE handheld = 'TrimUI Brick'").run(); expect((await on(id)).split(",").sort()).toEqual(["GKD Pixel 2", "R36H"]);
+    await env.DB.prepare("DELETE FROM votes WHERE request_id = ?").bind(id).run(); expect(await on(id)).toBe(null);
+  });
+  it("are of the votes that count: not of a blocked person, and of a young account from the day its votes count", async () => {
+    const id = await request({ kind: "bug", status: "progress" }), a = await person("a"), b = await person("b", { young: true });
+    await say(id, a, "R36S"); await say(id, b, "R36H"); expect(await on(id)).toBe("R36S");
+    await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(a).run(); expect(await on(id)).toBe(null);
+    await env.DB.prepare("UPDATE people SET blocked = 0 WHERE id = ?").bind(a).run(); expect(await on(id)).toBe("R36S");
+    // Its day comes by the clock alone, and the timer counts it
+    await env.DB.prepare("UPDATE people SET seasoned_at = ? WHERE id = ?").bind(Date.now() + 700, b).run(); expect(await on(id)).toBe("R36S");
+    await new Promise(r => setTimeout(r, 2000)); await countSeasoned(env.DB); expect((await on(id)).split(",").sort()).toEqual(["R36H", "R36S"]);
+  });
+  it("stay with their person when two accounts become one, and go with a deleted account", async () => {
+    const id = await request({ kind: "bug", status: "progress" }), a = await person("a"), [c, b] = await signedIn("b", { github: "b" });
+    await say(id, a, "R36S"); await mergePeople(env.DB, b, a);
+    expect(await one("SELECT person_id, handheld FROM votes WHERE request_id = ?", id)).toEqual({ person_id: b, handheld: "R36S" }); expect(await on(id)).toBe("R36S");
+    await call("/board/me/delete", { method: "POST", cookie: c }); expect(await votes(id)).toBe(0); expect(await on(id)).toBe(null);
+  });
+  it("a new one ends the kept page, a vote for an idea writes nothing there", async () => {
+    const n = async () => (await one("SELECT n FROM changes WHERE id = 1")).n, id = await request({ kind: "bug", status: "progress" }), p = await person("noor");
+    await env.DB.prepare("INSERT INTO votes (request_id, person_id) VALUES (?, ?)").bind(id, p).run(); expect(await on(id)).toBe(null);
+    const a = await n(); await env.DB.prepare("UPDATE votes SET handheld = 'R36S' WHERE request_id = ?").bind(id).run(); expect(await n()).toBe(a + 1); expect(await on(id)).toBe("R36S");
+    const [c] = await signedIn("mila"), idea = await request({ status: "accepted" }); await press(idea, c, { handheld: "R36S" });
+    expect([await votes(idea), await on(idea), (await one("SELECT handheld FROM votes WHERE request_id = ?", idea)).handheld]).toEqual([1, null, null]);
   });
 });
 
@@ -101,6 +147,9 @@ describe("without an account", () => {
     expect(drops(await call("/board/signin?return=%2Fboard", { cookie }))).toBe(true);
     expect(drops(await call(`/board/signin?for=vote.${id + 1}`, { cookie }))).toBe(true);
     expect(drops(await call(`/board/signin?for=vote.${id}`, { cookie }))).toBe(false);
+    // The ways in on that page name it too; the address of one alone does not
+    expect(await text(call(`/board/signin?for=vote.${id}`, { cookie }))).toContain(`for=vote.${id}`);
+    expect(drops(await call(`/board/signin/github?for=vote.${id}`, { cookie }))).toBe(false); expect(drops(await call("/board/signin/github", { cookie }))).toBe(true);
   });
   it("Follow does the same", async () => {
     const id = await request({ status: "progress" }), r = await call(`/board/${id}/follow`, { method: "POST" }), [c, p] = await signedIn("noor");
@@ -150,5 +199,29 @@ describe("the pictures", () => {
     expect((await boardNow(env.DB)).wanted.map(r => r.id)).toEqual([a]);
     const svg = async id => cardSvg(await requestById(env.DB, id));
     expect(await svg(a)).toContain("translate(90 524)"); expect(await svg(b)).not.toContain("translate(90 524)"); expect(await svg(b)).toContain("0 votes");
+  });
+});
+
+describe("Still broken", () => {
+  const again = (id, c) => call(`/board/${id}/broken`, { method: "POST", cookie: c }), back = (id, c) => call(`/board/${id}/pr/back`, { method: "POST", cookie: c });
+  const step = async id => (await one("SELECT status FROM requests WHERE id = ?", id)).status, rel = async id => (await env.DB.prepare("SELECT number, rel FROM prs WHERE request_id = ? ORDER BY number").bind(id).all()).results.map(x => `${x.number} ${x.rel}`);
+  it("is five a day for a person, and has no count for a maintainer", async () => {
+    const [c] = await signedIn("noor"), [m] = await signedIn("boss", { github: "boss", maint: true }), ids = []; for (let i = 0; i < 7; i++) ids.push(await request({ status: "ready" }));
+    for (const id of ids.slice(0, 5)) expect(said(await again(id, c))).toBe("broken");
+    const r = await again(ids[5], c); expect(r.status).toBe(429); expect(await r.text()).toContain("5 times a day"); expect(await step(ids[5])).toBe("ready");
+    for (const id of ids.slice(5)) expect(said(await again(id, m))).toBe("broken");
+  });
+  it("a maintainer who looked gives the links back in one press, of the last time only", async () => {
+    const [c] = await signedIn("noor"), [m] = await signedIn("boss", { github: "boss", maint: true }), id = await request({ status: "ready" }), link = n => env.DB.prepare("INSERT INTO prs (number, request_id, rel, state) VALUES (?, ?, 'fixes', 'open')").bind(n, id).run();
+    await env.DB.prepare("INSERT INTO prs (number, request_id, rel, state) VALUES (1, ?, 'part', 'merged')").bind(id).run(); await link(2); await link(3);
+    await again(id, c); expect(await rel(id)).toEqual(["1 part", "2 part", "3 part"]);
+    expect(await text(call(`/board/${id}`, { cookie: m }))).toContain(`/board/${id}/pr/back`); expect(await text(call(`/board/${id}`, { cookie: c }))).not.toContain("/pr/back");
+    expect((await back(id, c)).status).toBe(404); expect(await rel(id)).toEqual(["1 part", "2 part", "3 part"]);
+    await back(id, m); expect(await rel(id)).toEqual(["1 part", "2 fixes", "3 fixes"]);
+    expect(await text(call(`/board/${id}`, { cookie: m }))).not.toContain("/pr/back");
+    await env.DB.prepare("UPDATE prs SET rel = 'part', sent_back = 5 WHERE number = 2").run(); await setStatus(env.DB, id, "ready", "x"); await again(id, c); await back(id, m);
+    expect(await rel(id)).toEqual(["1 part", "2 part", "3 fixes"]);
+    // A second press reaches no link of an earlier time
+    await back(id, m); expect(await rel(id)).toEqual(["1 part", "2 part", "3 fixes"]);
   });
 });

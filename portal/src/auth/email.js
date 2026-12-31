@@ -13,7 +13,7 @@ import { tr, lang } from "../i18n.js";
 import { letter } from "../letter.js";
 import { mailOn, sendMail } from "../mail.js";
 import { over } from "../limits.js";
-import { keptWish, dropWish } from "../requests.js";
+import { keptWish, dropWish, namesWish } from "../requests.js";
 
 const MINUTES_15 = 15 * 60 * 1000;
 const LINKS_EACH = 8, LINKS_A_DAY = 40;
@@ -231,13 +231,13 @@ const SSO = { discord: [DISCORD, "Discord"], github: [GITHUB, "GitHub"], google:
 export async function signinPage(req, env, url) {
   // Vote or Follow without an account: the page names the item that this browser pressed, so it is clear what the
   // sign-in is for. Any other way to this page ends what was pressed before: the next person here may be another one
-  const kept = keptWish(req), w = kept && url.searchParams.get("for") === `${kept.kind}.${kept.id}` ? kept : null, r = w && await env.DB.prepare("SELECT title, kind FROM requests WHERE id = ? AND status IN ('accepted', 'progress', 'ready', 'released')").bind(w.id).first();
+  const w = namesWish(req, url), r = w && await env.DB.prepare("SELECT title, kind FROM requests WHERE id = ? AND status IN ('accepted', 'progress', 'ready', 'released')").bind(w.id).first();
   const wish = r && { title: r.title, head: w.kind === "follow" ? tr("Sign in to follow it") : r.kind === "bug" ? tr("Sign in to say it") : tr("Sign in to vote"), says: w.kind === "follow" ? tr("You follow it as soon as you are in.") : tr("It is saved as soon as you are in.") };
-  return signinForm(env, safeReturn(url.searchParams.get("return") || ""), { wish, headers: kept && !r ? { "set-cookie": dropWish } : {} });
+  return signinForm(env, safeReturn(url.searchParams.get("return") || ""), { wish, w, headers: keptWish(req) && !w ? { "set-cookie": dropWish } : {} });
 }
 
-function signinForm(env, ret, { email = "", error = "", wish = null, headers = {} } = {}) {
-  const q = "?return=" + encodeURIComponent(ret);
+function signinForm(env, ret, { email = "", error = "", wish = null, w = null, headers = {} } = {}) {
+  const q = "?return=" + encodeURIComponent(ret) + (w ? `&for=${w.kind}.${w.id}` : "");
   const why = reason(ret);
   return page({ title: tr("Sign in"), status: error ? 400 : 200, headers, body: html`${gate(html`${zyper(error ? "tilt" : "")}<h1>${wish ? wish.head : tr("Sign in")}</h1>
 ${wish ? html`<p class="wish">${wish.title}</p><p class="lead">${wish.says}</p>` : html`<p class="lead">${why || tr("Vote, post and follow what you care about.")}</p>`}`, html`

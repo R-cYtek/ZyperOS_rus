@@ -11,6 +11,7 @@ import { claimTicket, TICKET } from "./tickets.js";
 import { BOARD_HANDHELDS, BOARD_GROUPS } from "./gen/boards.js";
 import { tr, en, tk } from "./i18n.js";
 import { canSame, TAKES } from "./vote-rule.js";
+import { waitWords, over, unlimited } from "./limits.js";
 import { hhName } from "./pages/parts.js";
 
 export { BOARD_HANDHELDS, BOARD_GROUPS };
@@ -89,10 +90,9 @@ export function dayLimit(p) {
 }
 // New posts in 24 hours: a new account (a day on the Board, or a Discord
 // account under 7 days) gets a few, enough for a tester's first bugs
-export const YOUNG_DAY = 3, DAY_POSTS = 10;
+export const YOUNG_DAY = 3, DAY_POSTS = 10, BROKEN_DAY = 5;
 // The words when the day's posts are used, with the real time to wait
 export async function dayFullWords(db, p, lim) {
-  const { waitWords } = await import("./limits.js");
   return tr("You posted {n} in the last 24 hours. Try again {when}.", { n: lim, when: waitWords(await freesAt(db, "requests", p.id, lim, DAY) - now()) });
 }
 
@@ -100,12 +100,13 @@ export async function dayFullWords(db, p, lim) {
 export const follow = (db, requestId, personId) => db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(requestId, personId);
 // A vote, with a follow, so its person hears each step. The database itself asks
 // the rule (src/vote-rule.js): an item that moved on a moment ago takes none, and
-// the follow stays. handheld: the one of a person who has the bug too
+// the follow stays, as the line then says; one that is out has no more steps to hear of.
+// handheld: the one of a person who has the bug too
 export async function addVote(db, requestId, personId, handheld = null) {
   const [r] = await db.batch([
-    db.prepare(`INSERT INTO votes (request_id, person_id, handheld) SELECT r.id, ?, ? FROM requests r WHERE r.id = ? AND ${TAKES}
+    db.prepare(`INSERT INTO votes (request_id, person_id, handheld) SELECT r.id, ?, CASE r.kind WHEN 'bug' THEN ? END FROM requests r WHERE r.id = ? AND ${TAKES}
       ON CONFLICT DO UPDATE SET handheld = COALESCE(excluded.handheld, handheld)`).bind(personId, handheld, requestId),
-    follow(db, requestId, personId),
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT id, ? FROM requests WHERE id = ? AND status <> 'released'").bind(personId, requestId),
   ]);
   return r.meta.changes > 0;
 }
@@ -115,9 +116,11 @@ export async function addVote(db, requestId, personId, handheld = null) {
 const WISH = "zb_want", KEEP = 30 * 60;
 function signFirst(id, f, wish) {
   const to = f.get("return") === "board" ? "/board" : `/board/${id}`;
-  return redirect(`/board/signin?return=${encodeURIComponent(to)}&for=${wish}.${id}`, { "set-cookie": `${WISH}=${wish}.${id}.${encodeURIComponent(String(f.get("handheld") || "").slice(0, 40))}; Path=/board; Max-Age=${KEEP}; HttpOnly; Secure; SameSite=Lax` });
+  return redirect(`/board/signin?return=${encodeURIComponent(to)}&for=${wish}.${id}`, { "set-cookie": `${WISH}=${wish}.${id}.${encodeURIComponent(haveHandheld(String(f.get("handheld") || "")) || "")}; Path=/board; Max-Age=${KEEP}; HttpOnly; Secure; SameSite=Lax` });
 }
 export const keptWish = req => wishOf(cookies(req)[WISH]);
+// The kept press, when this address names it
+export const namesWish = (req, url) => { const w = keptWish(req); return w && url.searchParams.get("for") === `${w.kind}.${w.id}` ? w : null; };
 export const dropWish = `${WISH}=; Path=/board; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 export const wishOf = value => { const m = String(value || "").match(/^(vote|follow)\.(\d{1,9})(?:\.(.*))?$/); return m && { kind: m[1], id: Number(m[2]), handheld: m[3] || "" }; };
 export async function giveWish(req, env, p) {
@@ -143,13 +146,13 @@ export async function toggleVote(req, env, id) {
   // Pressed again: the vote is taken back while the item takes votes. After that it stays
   if (r.voted && f.get("same") !== "1" && !hh) {
     const gone = await env.DB.prepare(`DELETE FROM votes WHERE request_id = ? AND person_id = ? AND EXISTS (SELECT 1 FROM requests r WHERE r.id = request_id AND ${TAKES})`).bind(id, p.id).run();
-    return gone.meta.changes ? done(to, "unvoted") : tooLate(req, r, to);
+    return gone.meta.changes ? done(to, "unvoted") : tooLate(req, r, to, "vote-stays");
   }
   return await addVote(env.DB, id, p.id, hh) ? done(to, bug ? "same" : "voted") : tooLate(req, r, to);
 }
 // A page from before this rule sends a vote in the background and does not read the
 // answer. Its script sends the form again as a page when it hears 503, and the person reads the line there
-const tooLate = (req, r, to) => (req.headers.get("sec-fetch-dest") === "empty" && req.headers.get("x-zb-async") !== "1" ? new Response(null, { status: 503 }) : done(to, closedWord(r)));
+const tooLate = (req, r, to, code = closedWord(r)) => (req.headers.get("sec-fetch-dest") === "empty" && req.headers.get("x-zb-async") !== "1" ? new Response(null, { status: 503 }) : done(to, code));
 
 export async function toggleFollow(req, env, id) {
   const p = await currentPerson(req, env);
@@ -226,12 +229,14 @@ export async function broken(req, env, ctx, id) {
   if (!(cared || p.roles.has("maint") || (p.seasoned_at !== null && p.seasoned_at <= now())) || p.blocked) {
     return page({ title: tr("Still broken"), status: 403, body: html`<h1>${tr("Only people who follow it can say that")}</h1><p class="sub">${tr("Follow it first, then try the test build.")}</p><p><a href="${`/board/${id}`}">${tr("Back")}</a></p>` });
   }
+  if (r.status === "ready" && !unlimited(p) && await over(env.DB, `broken:${p.id}`, BROKEN_DAY, DAY))
+    return page({ title: tr("Not now"), status: 429, body: html`<h1>${tr("Not now")}</h1><p class="sub">${tr("You can say Still broken {n} times a day. Try again {when}, or write a comment on the item.", { n: BROKEN_DAY, when: waitWords(DAY - now() % DAY) })}</p><p><a href="${`/board/${id}`}">${tr("Back")}</a></p>` });
   if (!cared) await follow(env.DB, id, p.id).run();
   if (r.status === "ready") {
     if (cared || p.roles.has("maint")) await award(env, p.id, "verify", `req:${id}`, 5, { held: true, ctx });
     await env.DB.prepare("DELETE FROM works WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
-    // The fix that was tried no longer finishes it: a new Fixes PR has to
-    await env.DB.prepare("UPDATE prs SET rel = 'part' WHERE request_id = ? AND rel = 'fixes'").bind(id).run();
+    // The fix that was tried no longer finishes it: a new Fixes PR has to, or a maintainer who looked gives these back (giveBack in src/maint.js)
+    await env.DB.prepare("UPDATE prs SET rel = 'part', sent_back = ? WHERE request_id = ? AND rel = 'fixes'").bind(now(), id).run();
     await setStatus(env.DB, id, "progress", en("Still broken on {v} ({name})", { v: r.ready_in, name: p.name }), {}, p.id);
     await notify(env, ctx, id, en("Still broken on {v}, says {name}.", { v: r.ready_in, name: p.name }), { to: "claimers", actor: p.id });
     return done(`/board/${id}`, "broken");
@@ -266,12 +271,11 @@ ${said ? html`<span class="said">${tr("You said it works")}</span>` : html`<form
 // bug, as the same trouble on another handheld is a fact for the repair
 export async function sameBlock(env, r, p) {
   if (!canSame(r)) return "";
-  const rows = (await env.DB.prepare("SELECT person_id, handheld FROM votes WHERE request_id = ?").bind(r.id).all()).results;
-  const mine = p && rows.find(x => x.person_id === p.id), own = p && r.person_id === p.id;
-  const on = [...new Set([r.handheld, ...rows.map(x => x.handheld)])].filter(h => haveHandheld(h) && h !== "Another handheld");
-  const last = !mine && p ? (await env.DB.prepare("SELECT handheld FROM votes WHERE person_id = ? AND handheld IS NOT NULL ORDER BY rowid DESC LIMIT 1").bind(p.id).first())?.handheld : mine && mine.handheld;
+  const own = p && r.person_id === p.id, mine = p && r.voted && !own ? await env.DB.prepare("SELECT handheld FROM votes WHERE request_id = ? AND person_id = ?").bind(r.id, p.id).first() : null;
+  // The others' handhelds are kept on the item (migration 0055)
+  const on = [...new Set([r.handheld, ...String(r.same_on || "").split(",")])].filter(h => haveHandheld(h) && h !== "Another handheld");
   const yes = own || (mine && mine.handheld);
   return html`<section class="samebox" id="same"><h2>${yes ? tr("You have this too") : tr("Do you have this too?")}</h2>
 <p>${r.votes ? tr("{n} people reported it", { n: r.votes }) : ""}${r.votes && on.length ? " · " : ""}${on.map(hhName).join(", ")}</p>
-${own ? "" : html`<form method="post" action="${`/board/${r.id}/vote`}"><label><span class="sr">${tr("Your handheld")}</span><select name="handheld" required><option value="">${tr("Your handheld")}</option>${handhelds().filter(h => h !== "Every handheld").map(h => html`<option value="${h}"${h === last ? " selected" : ""}>${hhName(h)}</option>`)}</select></label><button class="btn pri" type="submit">${mine && mine.handheld ? tr("Change it") : tr("Same here")}</button></form>`}</section>`;
+${own ? "" : html`<form method="post" action="${`/board/${r.id}/vote`}"><label><span class="sr">${tr("Your handheld")}</span><select name="handheld" required><option value="">${tr("Your handheld")}</option>${handhelds().filter(h => h !== "Every handheld").map(h => html`<option value="${h}"${mine && h === mine.handheld ? " selected" : ""}>${hhName(h)}</option>`)}</select></label><button class="btn pri" type="submit">${mine && mine.handheld ? tr("Change it") : tr("Same here")}</button></form>`}</section>`;
 }

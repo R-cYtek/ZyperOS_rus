@@ -338,10 +338,19 @@
     if (a.to.startsWith("/board/signin")) { location.href = a.to; return; }
     // It moved on while this page was open: nothing changed, and one line says why
     if (/^vote-/.test(a.ok)) { show(!on); b.disabled = true; }
+    if (a.ok === "vote-closed") document.querySelectorAll(`form[action="${f.getAttribute("action").replace(/vote$/, "follow")}"] .do`).forEach(x => { x.classList.add("on"); x.setAttribute("aria-pressed", "true"); });
     say(a.ok);
   });
   // The list's handheld and kind, at once
   document.querySelectorAll(".finder").forEach(f => f.addEventListener("change", e => { if (e.target.matches("select")) f.requestSubmit(); }));
+
+  // Same here: the handheld said the last time is there already, until the tab is closed
+  const mineOn = document.querySelector(".samebox select");
+  if (mineOn && flags) {
+    const last = flags.getItem("zb-hh");
+    if (!mineOn.value && [...mineOn.options].some(o => o.value === last)) mineOn.value = last;
+    mineOn.form.addEventListener("submit", () => { try { flags.setItem("zb-hh", mineOn.value); } catch { /* full or closed: asked again next time */ } });
+  }
 
   // Interested without a reload, as votes; the form still works on its own
   document.addEventListener("submit", async e => {
@@ -832,7 +841,7 @@
   // One-line messages (DESIGN.md 11.8): the action's word, held for
   // hold-short and gone in fade-out, while Zyper in the header hops
   const SAY = {
-    voted: T("Voted. You follow it now."), same: T("Thank you. You follow it now."), "vote-closed": T("This one is on its way already. Follow it to hear the news."), "vote-out": T("This one is out already."), unvoted: T("Vote taken back."), followed: T("Following. You hear when it moves."), unfollowed: T("Not following now."),
+    voted: T("Voted. You follow it now."), same: T("Thank you. You follow it now."), "vote-closed": T("This one is on its way already. You follow it now."), "vote-out": T("This one is out already."), "vote-stays": T("This one is on its way already. Your vote stays."), unvoted: T("Vote taken back."), followed: T("Following. You hear when it moves."), unfollowed: T("Not following now."),
     commented: T("Comment posted."), "commented-follows": `${T("Comment posted.")} ${T("Following. You hear when it moves.")}`, claimed: T("It's yours. Put the PR line in your PR."), asked: T("Asked. A maintainer OKs it once the design is agreed."),
     approved: T("Approved. The work can start."), joined: T("You joined the work."), interested: T("Saved to Picked. Others see you are interested."), uninterested: T("Unmarked."), still: T("Thanks. The 14 days start again."), letgo: T("It's open for others again."),
     ended: T("The claim ended."), declined: T("Not yet: the design comes first."), "turned-down": T("Declined. They hear it."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-logs": T("Commented. A log file did not save. Add it again under Logs."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), "linked-already": T("It was linked already."), "not-item": T("No item with that number on the board."), dismissed: T("Set aside."),

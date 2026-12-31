@@ -586,7 +586,7 @@ export async function recordAlarms(env, t = now(), old = 0) {
   const snap = await snapshot(env, null, t, old), room = line(snap);
   await writeAlarms(env.DB, room.alarms, snap.alarms, t);
   // What everyone may see of the next version's road, from this same read
-  await keepRoad(env, publicRoad(snap, room));
+  try { await keepRoad(env, publicRoad(snap, room)); } catch (e) { console.error("road:", e && e.message || e); }
   if (snap.over.length) await env.DB.batch(snap.over.map(key => env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(key)));
   const open = await openAlarms(env.DB);
   const alarms = room.alarms.map(a => { const k = open.get(a.key); return { key: a.key, level: a.level, on: !!k, since: k ? k.on_since : null, taken_client: (k && k.taken_client) || null }; });

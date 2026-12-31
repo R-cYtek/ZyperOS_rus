@@ -173,6 +173,7 @@ export const ROUTES = [
   ["POST", /^\/board\/(\d+)\/urgent$/, (req, env, ctx, m) => setUrgent(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/pr$/, (req, env, ctx, m) => maint.itemLink(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/pr\/back$/, (req, env, ctx, m) => maint.giveBack(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/pr\/remove$/, (req, env, ctx, m) => maint.itemUnlink(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],

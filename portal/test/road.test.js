@@ -42,6 +42,10 @@ describe("the road's row", () => {
     await told(); expect((await road()).at).toBe("work");
     await told({ open: [pull(10, "1.1.3-rc.3: all of it")] }); expect((await road()).at).toBe("main");
     const merged = [pull(10, "1.1.3-rc.3: all of it")];
+    // Only the repository's own: the same title from elsewhere, open or merged, moves nothing
+    const theirs = pull(12, "1.1.3-rc.3: mine", { author: "kofi", outside: true });
+    await told({ open: [theirs], merged: [theirs] }); expect((await road()).at).toBe("work");
+    await told({ merged, open: [theirs], done: IDS }); expect((await road()).at).toBe("hands");
     // A second one after the first: the version is in its checks again
     await told({ merged, open: [pull(11, "1.1.3-rc.3: one more repair")], done: IDS }); expect((await road()).at).toBe("main");
     await told({ merged, done: IDS.slice(1) }); expect((await road()).at).toBe("build");

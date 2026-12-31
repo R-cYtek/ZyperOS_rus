@@ -55,16 +55,20 @@ carries the tokens `make design` writes (`design/tools/designdef.py`), and
 database. A vote says what comes next, so an idea takes one while nobody has
 chosen it: no version has it and nobody works on it. After that its button is
 Follow, then Test this, and its votes stand in words. No vote is ever taken away.
-A late one, from a page that was open before, changes nothing and gets one line.
+A late one, from a page that was open before, does not count; its person follows the
+item while it is on its way, and one line says so.
 
 A bug is not voted on. "Same here" is a row of `votes` too, with the handheld its
 person has it on (`votes.handheld`, migration 0055; empty on the rows from before),
-and stays open while the bug is worked on.
+and stays open while the bug is worked on. `requests.same_on` has the handhelds of
+the votes that count, kept by a trigger, so the page reads no vote.
 
 Vote and Follow without an account go to the sign-in. What was pressed is in the
 cookie `zb_want` for half an hour: only the Board's own form sets it, only the
 sign-in page that names the item keeps it, and the next page after the sign-in does
 it. Anyone whose votes count can say "Still broken"; a young account follows first.
+Its pull requests are then a part of the item only. "The fix is good" in Manage gives
+the links of the last time back.
 
 ## The next test version's road
 
