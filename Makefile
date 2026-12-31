@@ -729,6 +729,7 @@ check-zyrec:
 	@if pkg-config --exists $(ZYREC_PKGS) zlib 2> /dev/null; then \
 		$(MAKE) -s build-native/zyrec-check build-native/zyrec-fault && rm -rf build-native/zyrec-files && mkdir -p build-native/zyrec-files && \
 		ZYREC_FAULT=$(CURDIR)/build-native/zyrec-fault ./build-native/zyrec-check ./build-native/zyrec build-native/zyrec-files 2> build-native/zyrec.log && \
+		./build-native/zyrec-check --trimmed ./build-native/zyrec build-native/zyrec-files 2>> build-native/zyrec.log && \
 		$(MAKE) -s build-native/recindex-check && ./build-native/recindex-check build-native/zyrec-files && \
 		$(MAKE) -s build-native/zycap-fake && \
 		./build-native/zyrec-check --capture ./build-native/zyrec build-native/zyrec-files ./build-native/zycap-fake 2>> build-native/zyrec.log && \

@@ -13,6 +13,7 @@
  *           [--ctl SOCKET] [--most MS]
  *     zyrec --finish .FILE.mp4.part     (one that was cut short, cut.h)
  *     zyrec --finish .FILE.mp4.part --as FILE.mp4     (and it gets its name, and SAVED is said)
+ *     zyrec --trim FILE.mp4 --from MS --to MS --out NEW.mp4     (a part of one, trim.h)
  *
  * With --capture it records the whole system instead: the picture and the
  * sound are zycap's (capture.h), --fps the most a second it asks for, and
@@ -62,6 +63,7 @@
 #include "h264.h"
 #include "mp4.h"
 #include "picture.h"
+#include "trim.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -1027,6 +1029,24 @@ static int finish_as(const char *part, const char *out, bool early)
 	return 0;
 }
 
+/* The part of the recording `in` from `from` to `to`, a recording of its own:
+ * 0, 1 for one that no part can be taken of, 2 for the card */
+static int trim(const char *in, int64_t from, int64_t to, const char *out)
+{
+	trim_is is;
+	int r;
+
+	if (from < 0 || to <= from || !(Z.out = strdup(out)) || !recp_part(out, Z.part, sizeof Z.part)) return 1;
+	if ((Z.lock = part_open()) < 0) return 2;
+	is = trim_into(in, from, to, Z.part, Z.lock, RECP_MIN_FREE);
+	/* cut_finish has a lock of its own */
+	if (is != TRIM_OK) unlink(Z.part);
+	close(Z.lock);
+	if (is != TRIM_OK) return is == TRIM_CARD ? 2 : 1;
+	r = finish_as(Z.part, Z.out, false);
+	return r ? 2 : 0;
+}
+
 int main(int argc, char **argv)
 {
 	struct stat st;
@@ -1050,6 +1070,8 @@ int main(int argc, char **argv)
 		return cut_finish_counted(argv[2]);
 	}
 	if (argc == 5 && !strcmp(argv[1], "--finish") && !strcmp(argv[3], "--as")) return finish_as(argv[2], argv[4], false);
+	if (argc == 9 && !strcmp(argv[1], "--trim") && !strcmp(argv[3], "--from") && !strcmp(argv[5], "--to") && !strcmp(argv[7], "--out"))
+		return trim(argv[2], atoll(argv[4]), atoll(argv[6]), argv[8]);
 	for (int i = 1; i + 1 < argc; i += 2) {
 		if (!strcmp(argv[i], "--out")) Z.out = argv[i + 1];
 		else if (!strcmp(argv[i], "--rate")) Z.rate = atof(argv[i + 1]);
