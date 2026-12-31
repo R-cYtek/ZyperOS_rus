@@ -1226,15 +1226,16 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .place { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--accent-ink); border-radius: 12px; background: var(--surface); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .place .pxm { color: var(--accent-ink); }
 
-/* ---- The board's pack card: the leader, your place, the way in ---- */
-.packcard { display: flex; align-items: center; gap: 14px; margin: 16px 0 4px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); color: var(--text); text-decoration: none; }
+/* ---- The board's pack card: the leader, your place, the way in. It stands beside the
+   lists or under them, so each line has all the width next to the bone, and a long
+   name goes on in the next line ---- */
+.packcard { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .packcard:hover { border-color: var(--accent-ink); }
 .packcard .pcart .pxm { color: #d4a017; display: block; }
-.packcard .pctx { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.packcard .pctx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .packcard .pctx span { font-size: 14px; color: var(--text-soft); }
-.packcard .pcyou { font-size: 14px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
-.packcard .pcgo { font-size: 14px; font-weight: 600; white-space: nowrap; }
-@media (max-width: 559px) { .packcard { flex-wrap: wrap; } .packcard .pcyou, .packcard .pcgo { flex-basis: 100%; padding-left: 66px; } }
+.packcard .pcyou { grid-column: 2; font-size: 14px; font-weight: 600; color: var(--accent-ink); }
+.packcard .pcgo { grid-column: 2; margin-top: 10px; font-size: 14px; font-weight: 600; }
 
 /* ---- Each rank's pixel mark beside its name ---- */
 .rkm { height: 20px; width: 24px; object-fit: contain; vertical-align: -5px; margin-right: 6px; }
@@ -2125,9 +2126,6 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .boardhead .btn .sh { display: none; }
 .bhome { display: grid; grid-template: "list road" auto "list side" 1fr / minmax(0, 1fr) 344px; gap: 12px 26px; margin-top: 18px; }
 .bhroad { grid-area: road; } .bhlist { grid-area: list; } .bhside { grid-area: side; }
-.bhome .packcard { margin: 0; flex-wrap: wrap; }
-.bhome .packcard .pctx { flex-basis: 180px; }
-.bhome .packcard :is(.pcyou, .pcgo) { flex-basis: 100%; padding-left: 66px; }
 .bhome .boardlinks { display: grid; gap: 8px; margin: 14px 4px 0; }
 .bhome .finder { margin: 0; flex-wrap: nowrap; }
 .finder .searchin { flex: 1 1 0; }
