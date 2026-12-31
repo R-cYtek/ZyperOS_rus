@@ -202,9 +202,9 @@ def cheevo_pages(tmp):
 
 
 def home_pages(tmp):
-    """The home's Grid on 24 systems, a game each"""
+    """The home's Grid on 24 shelves: 23 systems, a game each, and MP4"""
     base = tmp / 'home'
-    env = H.card(base, 24)
+    env = H.card(base, 23)      # and MP4, which stands there with no media too
     sock = Path(tempfile.gettempdir()) / f'zyperos-shelfkeys-{os.getpid()}-home.sock'
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(tmp / 'home-flags'),
