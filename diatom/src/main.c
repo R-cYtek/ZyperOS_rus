@@ -232,7 +232,6 @@ static void hotkeys_set(const char *spec, bool say);
 static void menu_button_live(const char *word, const char *mark);
 static void bg_report(bool wait, bool apply);
 static void levels_forget(void);
-static bool          g_display_set;
 static void apply_display(int mode, diatom_filter filter);
 static void load_refused(void);
 
@@ -2709,43 +2708,45 @@ static void hud_set(const diatom_msg *m)
 	diatom_port_hud_style(&m->hud);
 }
 
-static void display_set(const diatom_msg *m)
+/* mode=, filter= and strength=, SETDISPLAY's and RUN's: each into its place,
+ * one left out as it was there. NULL, or the word that is none of ours, and
+ * then nothing is changed: every field is validated before any is applied,
+ * for the same reason SETMAP is all-or-nothing: a half-applied setting is one
+ * nobody asked for and neither side believes in. */
+static const char *display_read(const diatom_msg *m, int *mode, diatom_filter *filter, int *strength)
 {
-	int mode = g_mode, i, strength = g_strength;
-	diatom_filter filter = g_filter;
+	int i = -1, k = -1;
+	long v = -1;
 
 	if (m->dmode[0]) {
 		for (i = 0; i < diatom_mode_count; i++)
 			if (!strcmp(diatom_modes[i].name, m->dmode)) break;
-		if (i == diatom_mode_count) {
-			diatom_proto_send("ERROR\tcode=bad_display\tmsg=%s", m->dmode);
-			return;
-		}
-		mode = i;
+		if (i == diatom_mode_count) return m->dmode;
 	}
-	if (m->dfilter[0]) {
-		int k = diatom_filter_index(m->dfilter);
-
-		if (k >= 0) filter = diatom_filters[k].filter;
-		else {
-			diatom_proto_send("ERROR\tcode=bad_display\tmsg=%s", m->dfilter);
-			return;
-		}
-	}
+	if (m->dfilter[0] && (k = diatom_filter_index(m->dfilter)) < 0) return m->dfilter;
 	/* A whole number of percent, 0 to 100, and nothing after it */
 	if (m->dstrength[0]) {
 		char *end;
-		long v = strtol(m->dstrength, &end, 10);
 
-		if (*end || end == m->dstrength || v < 0 || v > 100) {
-			diatom_proto_send("ERROR\tcode=bad_display\tmsg=%s", m->dstrength);
-			return;
-		}
-		strength = (int)v;
+		v = strtol(m->dstrength, &end, 10);
+		if (*end || end == m->dstrength || v < 0 || v > 100) return m->dstrength;
 	}
-	/* Every field validated before any is applied, for the same reason
-	 * SETMAP is all-or-nothing: a half-applied setting is one nobody asked
-	 * for and neither side believes in. */
+	if (i >= 0) *mode = i;
+	if (k >= 0) *filter = diatom_filters[k].filter;
+	if (v >= 0) *strength = (int)v;
+	return NULL;
+}
+
+static void display_set(const diatom_msg *m)
+{
+	int mode = g_mode, strength = g_strength;
+	diatom_filter filter = g_filter;
+	const char *bad = display_read(m, &mode, &filter, &strength);
+
+	if (bad) {
+		diatom_proto_send("ERROR\tcode=bad_display\tmsg=%s", bad);
+		return;
+	}
 	set_strength(strength);
 	apply_display(mode, filter);
 }
@@ -3200,7 +3201,7 @@ static bool state_plane_msg(const diatom_msg *m)
 		 * rather than growing a second path that could disagree with it. */
 		apply_display(g_mode, g_filter);
 		return true;
-	case DIATOM_MSG_SETDISPLAY: display_set(m); g_display_set = true; return true;
+	case DIATOM_MSG_SETDISPLAY: display_set(m); return true;
 	case DIATOM_MSG_SETHUD:     hud_set(m); return true;
 	case DIATOM_MSG_SETRUMBLE:  diatom_env_rumble_level(m->rumble); return true;
 	case DIATOM_MSG_SETEQ:
@@ -3421,12 +3422,12 @@ static bool game_msg(const diatom_msg *m)
 
 /* Poll once for a launcher message: 0 for empty or disconnect, -1 when stop or
  * pause stops draining further messages this turn, 1 otherwise. */
-static int step_proto_msg(bool *stop, int timeout_ms)
+static int step_proto_msg(bool *stop)
 {
 	diatom_msg m;
 
 	if (!diatom_proto_active()) return 0;
-	switch (diatom_proto_poll(&m, timeout_ms, true)) {
+	switch (diatom_proto_poll(&m, 0, true)) {
 	case DIATOM_MSG_NONE:
 	case DIATOM_MSG_HANGUP:
 		return 0;
@@ -3452,27 +3453,17 @@ static int step_proto_msg(bool *stop, int timeout_ms)
 	}
 }
 
-/* Wait briefly when a launcher is connected so SETDISPLAY and its companion
- * messages queued right after RUN apply before the first warmup frame. */
-static void wait_initial_display(bool *stop)
+/* The launcher's lines that wait already, before the first warmup frame and
+ * not one a frame behind it: the button map, the levels, the mute, the border,
+ * a DS game's layout. Never a wait for one: the display's mode, which the
+ * first frame must have, is RUN's own, and a line that comes later is the
+ * frame loop's. */
+static void take_waiting_lines(bool *stop)
 {
-	uint64_t deadline = diatom_port_now_us() + 15000;
-	int n, spins = 0;
+	int n;
 
-	for (n = 0; n < 64 && !*stop; n++) {
-		if (step_proto_msg(stop, 0) <= 0) break;
-	}
-	while (!*stop && !g_display_set && diatom_proto_connected() && spins++ < 16) {
-		uint64_t now = diatom_port_now_us();
-		int left_ms;
-
-		if (now >= deadline) break;
-		left_ms = (int)((deadline - now + 999) / 1000);
-		if (step_proto_msg(stop, left_ms) <= 0) return;
-		for (n = 0; n < 64 && !*stop; n++) {
-			if (step_proto_msg(stop, 0) <= 0) break;
-		}
-	}
+	for (n = 0; n < 64; n++)
+		if (step_proto_msg(stop) <= 0) break;
 }
 
 /* A recording's pill moves over a picture that does not: whether the same
@@ -5457,7 +5448,6 @@ static int run_session_inner(const diatom_session *sn)
 		printf("diatom: screens=2, but %dx%d does not cut in two; one picture\n",
 		       g_base_w, g_base_h);
 	}
-	g_display_set = false;
 	set_strength(sn->strength);
 	apply_display(sn->mode, sn->filter);
 	border_from_arg();
@@ -5487,7 +5477,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * by a reviewer before that. Off until SETIDLE turns it back on. */
 	g_idle_after_ms = g_idle_warn_ms = 0;
 	idle_restart();
-	if (!sn->paused) wait_initial_display(&stop);
+	if (!sn->paused) take_waiting_lines(&stop);
 
 	/* The display handover, and the reason the protocol separates ERROR from
 	 * EXIT: from here the launcher must stop drawing. Announced before the
@@ -6069,7 +6059,7 @@ static int run_session_inner(const diatom_session *sn)
 		 * thread: said, and a load handed to the core, between two frames */
 		bg_report(false, true);
 
-		step_proto_msg(&stop, 0);
+		step_proto_msg(&stop);
 
 		/* The level keys, stepped here from what the port reports, before the
 		 * tick that reports a move and the MENU chord check that reads one. */
@@ -7303,9 +7293,19 @@ int main(int argc, char **argv)
 			diatom_port_panel(m.panel_h_um);
 			sn.paused = m.paused != 0;
 			sn.no_vulkan = m.novulkan != 0;
+			/* The display mode, the shader and its strength, with RUN so
+			 * that the game's first frame has them however late the next
+			 * line comes. A RUN without them, an older launcher's, starts
+			 * as this Diatom does, and so does one with a word it does
+			 * not know: the SETDISPLAY behind RUN has the ERROR. */
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;
+			{
+				const char *bad = display_read(&m, &sn.mode, &sn.filter, &sn.strength);
+
+				if (bad) printf("diatom: RUN's display is left out, no \"%s\" here\n", bad);
+			}
 			run_session(&sn);   /* its own ERROR/EXIT is the report */
 			load_refused();     /* a return this did not see: nothing, normally */
 
