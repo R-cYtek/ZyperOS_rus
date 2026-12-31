@@ -147,9 +147,11 @@ check-devmode	1.8
 check-devtools	5.1
 check-devtools-shots	165.9
 check-dhcp-script	11.8
-check-diatom	1421.9
+check-diatom	715.0
 check-diatom-copies	0.6
 check-diatom-ports	4.0
+check-diatom-rec	287.0
+check-diatom-rewind	420.0
 check-discord-release	0.8
 check-displayback	1.0
 check-dl-count	5.9

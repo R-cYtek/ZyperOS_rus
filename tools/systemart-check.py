@@ -174,6 +174,9 @@ class BuildTests(unittest.TestCase):
         export(art, "MP4", moving, [(0, 400), (1, 400)])
         export(art, "FOLDER_SMALL", [pose()], [(0, 1000)])
         export(art, "ADD", [pose()], [(0, 1000)])
+        self.scene = art.parent / "pixel/ADD/scene.json"       # where its body stands
+        self.scene.parent.mkdir(parents=True)
+        self.scene.write_text(json.dumps({"key": "ADD", "body": [54, 116]}))
         for key in ("ROMS", "MUSIC", "BOOKS", "VIDEOS", "BIOS", "SAVES", "STATES", "BGM", "BORDERS"):
             export(art, key, [pose()], [(0, 1000)])
 
@@ -208,6 +211,8 @@ int main(void) {
     if (strcmp(SA_ASSETS[0].key, "ADD") || SA_ASSETS[0].rw || SA_ASSETS[0].nframes != 1) return 12;
     if (strcmp(SA_ASSETS[1].key, "ALLGAMES") || SA_ASSETS[1].nframes != 2) return 13;
     if (strcmp(SA_ASSETS[2].key, "APPS") || SA_ASSETS[2].nframes != 2) return 14;
+    /* the body's middle, a mark hanging out beside it; the cell's for the others */
+    for (unsigned i = 0; i < SA_ASSET_COUNT; i++) if (SA_ASSETS[i].mid != (i ? 128 : 112)) return 15;
     return 0;
 }
 '''
@@ -216,6 +221,12 @@ int main(void) {
                         "-I" + str(self.root / "src"), "-o", str(binary), "-"],
                        input=program, text=True, check=True, capture_output=True)
         subprocess.run([str(binary)], check=True)
+
+    def test_a_body_outside_the_cell_or_with_no_middle_fails(self):
+        for body in ([200, 100], [-2, 40], [54, 115], [54, 0], [54.0, 116]):
+            self.scene.write_text(json.dumps({"key": "ADD", "body": body}))
+            with self.assertRaises(sa.ArtError):
+                sa.compile_asset(self.root / sa.ART, "ADD")
 
     def test_output_limit_fails_before_writes(self):
         with patch.object(sa, "MAX_OUTPUT_BYTES", 100):

@@ -971,6 +971,10 @@ static void crash_where(siginfo_t *si, void *uc)
 #if defined(__linux__) && defined(__aarch64__)
 	crash_hex("diatom: pc ", (uintptr_t)((ucontext_t *)uc)->uc_mcontext.pc);
 	crash_hex("diatom: lr ", (uintptr_t)((ucontext_t *)uc)->uc_mcontext.regs[30]);
+#elif defined(__linux__) && defined(__x86_64__)
+	/* The desktop port, where the checks run: 16 is REG_RIP, a name glibc
+	 * keeps for _GNU_SOURCE */
+	crash_hex("diatom: pc ", (uintptr_t)((ucontext_t *)uc)->uc_mcontext.gregs[16]);
 #else
 	(void)uc;
 #endif

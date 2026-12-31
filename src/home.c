@@ -972,6 +972,24 @@ static unsigned frame_at(const sa_asset *a, uint32_t elapsed, uint32_t *wait)
     }
     return a->frames[0].tile;
 }
+/* A still's square over a name whose middle is at `mid`, moved sideways so
+ * that what stands there is the drawing's body (sa_asset's mid): Add your
+ * games' plus and sparks hang out at the right, and with its whole picture
+ * in the middle the cartridge stood left of its name. To the panel's nearest
+ * pixel, as many wide as it was. */
+static SDL_FRect on_body(const home_item *item, SDL_FRect st, float mid)
+{
+    const int id = asset_for(item->key);
+    const float k = ds_focus_k();
+    int l, wide;
+
+    if (!valid(id) || SA_ASSETS[id].mid * 2 == SA_ASSETS[id].cell) return st;
+    wide = fg_px(st.x + st.w, k) - fg_px(st.x, k);
+    l = fg_px(mid - st.w * SA_ASSETS[id].mid / SA_ASSETS[id].cell, k);
+    st.x = (float)fg_unit(l, k);
+    st.w = fg_unit(l + wide, k) - st.x;
+    return st;
+}
 static void sprite(home *h, SDL_Renderer *r, const home_item *item,
                    SDL_FRect dst, bool active, uint32_t phase, uint32_t *wait, float opacity)
 {
@@ -1341,6 +1359,8 @@ static void row_paint(home *h,SDL_Renderer *r,const home_item *items,const row_d
         float f=gallery?(d.w-208)/176.0f:(d.w-112)/16.0f, a=row[k].alpha;
         if(f<0) f=0;
         if(f>1) f=1;
+        /* the gallery's name is under the focused still, in its middle */
+        if(gallery) d=on_body(&items[row[k].item],d,d.x+d.w/2);
         if(marks.lift==DS_FOCUS_LIFT_HIGH) { d.y-=8*f; sprite_shade(h,r,&items[row[k].item],d,marks.lift,f); }
         if(marks.focus==LOOK_FOCUS_NONE) a*=.6f+.4f*f;
         sprite(h,r,&items[row[k].item],d,row[k].active,phase,wait,a);
@@ -1694,7 +1714,21 @@ static void hg_focus(home *h, SDL_Renderer *r, const SDL_FRect *cell, float stil
     }
 }
 
-/* One tile: its still `s` square in the middle of its cell, `cw` wide at
+/* The focus's growth of a still (ds_focus_tile), its body over the name's
+ * middle at `mid` at both ends of it and so all the way */
+static SDL_FRect hg_still(const home_item *item, SDL_FRect cell, float mid, const ds_focus_marks *m, float w)
+{
+    const SDL_FRect a = on_body(item, cell, mid);
+    SDL_FRect b;
+
+    if (w <= 0) return a;
+    b = on_body(item, ds_focus_tile(cell, m, 1), mid);
+    if (w >= 1) return b;
+    return (SDL_FRect){ a.x + (b.x - a.x) * w, a.y + (b.y - a.y) * w,
+                        a.w + (b.w - a.w) * w, a.h + (b.h - a.h) * w };
+}
+
+/* One tile: its still `s` square, its body in the middle of its cell, `cw` wide at
  * (x, y), and its name under it in `font`, `alpha` of it. `w` is its weight
  * in the focus's glide: the still grows to Highlight's size on whole pixels
  * and rises on its own shadow with it, the name follows the still's foot
@@ -1712,7 +1746,7 @@ static void hg_tile(home *h, SDL_Renderer *r, const home_item *item, const char 
 
     if (alpha <= 0) return;
     sm.ring = sm.bar = false;
-    st = ds_focus_tile((SDL_FRect){ roundf(cx - s / 2.0f), y, s, s }, &sm, w);
+    st = hg_still(item, (SDL_FRect){ roundf(cx - s / 2.0f), y, s, s }, cx, &sm, w);
     /* A name of words, Add your games, is longer than a console's: a type
      * down until it is whole */
     if (ui_text_width(font, name) > (int)cw + DS_GRID_GAP - 8 && font == ui_font(UI_F_META)) font = page_font(PAGE_META);

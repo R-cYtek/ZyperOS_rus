@@ -52,6 +52,9 @@ src/i18n_tables.c: res/strings $(wildcard res/strings/*.txt) tools/i18n.py
 # table, which each such PR added a line to the end of, conflicted every
 # time (2026-11-20: #421 twice, #422 and #428 once).
 CHECKS :=
+# Diatom's own checks that are one of these each, so that check-diatom leaves
+# them out: a name comes here in the file of the check that runs it
+DIATOM_APART :=
 # The handhelds in the tree with an image of their own, in their order
 # (config/handhelds): every list here that names each handheld is made from
 # it (DEVICE_PROFILES, DEVICE_BUILDS, check-device-compile's loops), and
@@ -156,7 +159,7 @@ check-prep: src/i18n_tables.c
 check-diatom:
 	@if pkg-config --exists sdl2 2>/dev/null || command -v sdl2-config > /dev/null; then \
 		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) all stub && \
-		$(MAKE) --no-print-directory -C diatom check && \
+		$(MAKE) --no-print-directory -C diatom APART="$(DIATOM_APART)" check && \
 		$(MAKE) --no-print-directory build-native/gamezone-check && \
 		./build-native/gamezone-check diatom/build/desktop/diatom; \
 	else \
