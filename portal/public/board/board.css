@@ -2075,7 +2075,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .rdhome .rdn .k { flex-basis: 100%; }
 }
 @media (max-width: 379px) { :is(.rdway, .rdhome .rdway) b { font-size: 11px; } .rdway li { padding-right: 5px; } }
-@media (max-width: 345px) { .rdway li:not(.at) b { display: none; } }
+@media (max-width: 345px) { .rdway li:not([aria-current]) b { display: none; } }
 
 /* An item's one useful action (src/pages/parts.js): one shape for each state, so the
    left of every list is where you press. Lime once it is yours. A released item has
@@ -2160,7 +2160,7 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 /* In the one line all five names stand where they fit, and below that the present step's alone */
 @media (min-width: 760px) and (max-width: 1040px) { .bhroad .rdhome .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; } }
 @media (max-width: 759px) {
-  .bhroad .rdhome .rdway { align-items: start; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; } .bhroad .rdhome .rdway li:not(.at) b { display: none; }
+  .bhroad .rdhome .rdway { align-items: start; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; } .bhroad .rdhome .rdway li:not([aria-current]) b { display: none; }
 }
 @media (max-width: 559px) {
   .boardhead { flex-wrap: nowrap; } .boardhead .btn { flex: none; width: auto; min-height: 44px; white-space: nowrap; }

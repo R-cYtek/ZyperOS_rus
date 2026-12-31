@@ -75,6 +75,19 @@ describe("a visitor's pages", () => {
     await run("UPDATE requests SET status = 'hidden' WHERE id = ?", id);
     expect(await page()).not.toContain("Gone soon");
   });
+  // On a phone only the present step has its name: never none, also when the version is out
+  it("mark one step as the present one in every state, and the styles go by that mark", async () => {
+    await item(); await told();
+    const row = await road(), css = await page("/board/board.css");
+    for (const at of ["work", "main", "build", "hands", "release"]) for (const out of [false, true]) {
+      await run("INSERT OR REPLACE INTO settings (key, value) VALUES ('road', ?)", JSON.stringify({ ...row, at, out }));
+      await run("DELETE FROM settings WHERE key LIKE 'page:%'");
+      for (const path of ["/board/v/1.1.3", "/board"]) expect(((await page(path)).match(/<li[^>]*aria-current="step"/g) || []).length, `${path} ${at} ${out}`).toBe(1);
+    }
+    const hides = css.match(/[^{}]*\.rdway li:not\([^{}]*\) b\s*\{\s*display:\s*none[^}]*\}/g);
+    expect(hides.length).toBe(2);
+    for (const rule of hides) expect(rule).toContain("li:not([aria-current]) b");
+  });
   it("invite a player to try only what waits for a try", async () => {
     const id = await item({ title: "Asked for a try" }), other = await item({ title: "Asked for logs" });
     await run("UPDATE requests SET handheld = 'TrimUI Brick', asked = 'retry' WHERE id = ?", id);
