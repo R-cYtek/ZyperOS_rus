@@ -56,8 +56,7 @@ static inline bool pic_find(const char *png, char *out, size_t n)
 		db = (long long)b.st_mtime - (long long)s.st_mtime;
 		if ((dp < 0 ? -dp : dp) <= (db < 0 ? -db : db)) return true;
 	}
-	snprintf(out, n, "%s", bmp);
-	return true;
+	return pic_end(png, ".bmp", out, n);   /* no name cut short is a picture's */
 }
 
 /* `png` is written, whole: the .bmp of before goes, or aside where a kept file
