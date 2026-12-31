@@ -1921,7 +1921,7 @@ void diatom_port_input_poll(void)
 
 uint32_t diatom_port_input_state(void) { return g_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
-uint64_t diatom_port_input_menu_up(void) { return g_menu_up; }
+uint64_t diatom_port_input_menu_up(void) { return g_menu_up ? g_menu_up : usbpad_menu_up(); }
 
 /* The force feedback's strength is the motor's: the scale multiplies it,
  * rounded, so Full (1) is the core's own number as it always was */

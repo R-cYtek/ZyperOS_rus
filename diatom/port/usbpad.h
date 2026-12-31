@@ -18,6 +18,8 @@ void usbpad_poll(bool menu, uint32_t also);
 void usbpad_reset(void);
 /* The buttons they hold (DIATOM_BIT) */
 uint32_t usbpad_held(void);
+/* When MENU came up on one in the last poll (diatom_port_input_menu_up) */
+uint64_t usbpad_menu_up(void);
 /* Their volume and brightness keys (DIATOM_LEVEL_KEY_*), held or pressed
  * since last asked: OR'd into diatom_port_level_keys */
 uint32_t usbpad_level_keys(void);

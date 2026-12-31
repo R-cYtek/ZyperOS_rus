@@ -189,9 +189,13 @@ static int w_ioctl(int fd, unsigned long req, ...)
 	return 0;
 }
 
+/* The kernel's time of what is put next, in microseconds */
+static uint64_t w_us;
+
 static void w_put(int dev, int type, int code, int value)
 {
-	w_q[dev][w_qn[dev]++] = (struct input_event){ .type = (uint16_t)type, .code = (uint16_t)code, .value = value };
+	w_q[dev][w_qn[dev]++] = (struct input_event){ .time = { (time_t)(w_us / 1000000), (suseconds_t)(w_us % 1000000) },
+	                                              .type = (uint16_t)type, .code = (uint16_t)code, .value = value };
 }
 
 /* The watch's queue: the nodes made since */

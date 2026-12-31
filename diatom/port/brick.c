@@ -3270,7 +3270,7 @@ void diatom_port_input_poll(void)
 
 uint32_t diatom_port_input_state(void) { return g_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
-uint64_t diatom_port_input_menu_up(void) { return g_menu_up; }
+uint64_t diatom_port_input_menu_up(void) { return g_menu_up ? g_menu_up : usbpad_menu_up(); }
 
 bool diatom_port_input_axes(int16_t axes[4])
 {

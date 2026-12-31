@@ -367,7 +367,7 @@ unsigned plat_presses(void);   /* shared: platform.c */
 void plat_input_flush(void);   /* required */
 /* Only what the kernel has from `us` (CLOCK_MONOTONIC, microseconds) or
  * before: what came after it stays for the next poll. All of it for 0, and
- * from a pad plugged in, or on a computer, where nobody says the time. */
+ * on a computer, where nobody says the time. */
 void plat_input_flush_to(uint64_t us);   /* required */
 /* A screen that MENU may open is about to read the pad, in place of the
  * flush: the presses that are not its own go, and one made since MENU was let

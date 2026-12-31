@@ -78,7 +78,7 @@ def between(path, first, last):
 
 
 # What each kept device is asked as it is opened (src/device/padq.h, diatom/port/padwait.h)
-PADQ = 'static bool padq_wall;\n' + function('src/device/padq.h', 'static void padq_open(int fd)\n{')
+PADQ = 'static bool padq_wall;\n' + function('src/device/padq.h', 'static inline void padq_open(int fd)\n{')
 PADCLOCK = 'static bool g_pad_mono;\n' + function('diatom/port/padwait.h', 'static inline bool diatom_pad_clock(int fd)\n{')
 
 CASES = {
@@ -244,7 +244,15 @@ static ssize_t w_plugs(void *to, size_t len)
 	w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
 	usbpad_poll(false, 0);
 	diatom_port_usb(&u);
-	CHECK(u.pressed == DIATOM_BIT(DIATOM_BTN_MENU), "the guide is MENU");
+	CHECK(u.pressed == DIATOM_BIT(DIATOM_BTN_MENU) && !usbpad_menu_up(), "the guide is MENU");
+	w_us = 7000000;
+	w_put(W_XBOX, EV_KEY, BTN_MODE, 0);
+	w_us = 7030000;
+	w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+	usbpad_poll(false, 0);
+	CHECK(usbpad_menu_up() == 7000000, "when it was let go, by the kernel's clock");
+	usbpad_poll(false, 0);
+	CHECK(!usbpad_menu_up(), "in that poll alone");
 
 	/* The menu's time over a pause, and an unplug */
 	usbpad_reset();
@@ -760,6 +768,42 @@ const usb_port *plat_usb_port(void) { return &w_port; }
 	outdev_poll(&st);
 	CHECK(st.edges == i && !st.held[IN_ACCEPT], "a press a flush threw away");
 
+	/* The menu over a game (plat_input_flush_to): what the pad had up to
+	 * the let-go of its MENU goes, and MENU again after it is the menu's,
+	 * one a poll, so the next is for the screen that the first opens */
+	w_there[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	outdev_poll(&st);
+	for (i = 0; i < 4; i++) {
+		w_us = 5000000 + (uint64_t)i * 30000;
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		w_us += 20000;
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 0);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+	}
+	outdev_flush_to(5050000);          /* the second one's let-go */
+	CHECK(padq_waits(), "what is kept needs no wait");
+	memset(&st, 0, sizeof st);
+	outdev_poll(&st);
+	CHECK(st.pressed[IN_MENU] && st.edges == 2, "MENU made since is read, that one alone");
+	memset(&st, 0, sizeof st);
+	outdev_poll(&st);
+	CHECK(st.pressed[IN_MENU] && st.edges == 2, "and the one after it by the next poll");
+	memset(&st, 0, sizeof st);
+	outdev_poll(&st);
+	CHECK(!st.edges && !padq_waits(), "and no more");
+	/* One kept and its pad pulled out: not the next one's */
+	w_us = 6000000;
+	w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+	outdev_flush_to(5000000);
+	CHECK(padq_waits(), "one is kept");
+	w_there[W_XBOX] = false;
+	outdev_poll(&st);
+	CHECK(!padq_waits(), "a pad that is gone keeps nothing");
+	for (i = 0; i < IN_COUNT; i++) CHECK(!st.held[i], "button %d held by a pad that is gone", i);
+	w_qn[W_XBOX] = 0;
+
 	/* Over a stopped port: held alone, one plugged in meanwhile too */
 	CHECK(plat_usb_pad() == 1, "a keyboard is something plugged in");
 	outdev_alone(1u << OUTPAD_PAD | 1u << OUTPAD_KEYS, false);
@@ -773,8 +817,9 @@ const usb_port *plat_usb_port(void) { return &w_port; }
 STUB = '''
 /* What outdev.c takes from the launcher: in_state's `held`, and sysfs's bus */
 #include <sys/inotify.h>
-typedef struct { bool held[IN_COUNT]; int edges; } in_state;
-static void plat_in_out(in_state *st, in_button b, bool down) { st->held[b] = down; st->edges++; }
+typedef struct { bool held[IN_COUNT], pressed[IN_COUNT]; int edges; } in_state;
+/* A press at the let-go, as MENU's is (src/inengine.h) */
+static void plat_in_out(in_state *st, in_button b, bool down) { st->pressed[b] |= st->held[b] && !down; st->held[b] = down; st->edges++; }
 static int inotify_init1(int f) { (void)f; return W_WATCH; }
 static int inotify_add_watch(int fd, const char *p, uint32_t m) { (void)fd; (void)p; (void)m; return 1; }
 static FILE *w_fopen(const char *path, const char *mode)

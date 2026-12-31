@@ -550,8 +550,8 @@ uint32_t diatom_port_input_pressed(void);
  * same. The host says it with PAUSED, and the launcher takes what the pad
  * said after it as the menu's own: a second MENU is Quick Settings however
  * long the menu took to come. 0 when it did not come up, and where the port
- * has no such time (the desktop, a pad plugged in): the launcher then starts
- * its menu with an empty queue. */
+ * has no such time (the desktop): the launcher then starts its menu with an
+ * empty queue. */
 uint64_t diatom_port_input_menu_up(void);
 
 /* The pads and keyboards plugged into the handheld (a USB pad), apart from

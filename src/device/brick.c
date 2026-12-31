@@ -805,7 +805,7 @@ void plat_input_flush_to(uint64_t us)
 	padq_drop(fd_power, us, flushed_up);
 	padq_drop(fd_keys, us, flushed_up);
 	padq_drop(fd_pad, us, flushed_up);
-	outdev_flush();
+	outdev_flush_to(us);
 #else
 	(void)us;
 #endif
