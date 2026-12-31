@@ -941,6 +941,20 @@ vi = Chơi từ đây
 ko = 여기부터 플레이
 ru = Играть отсюда
 
+[album.clip_back]
+note = The menu while a game is played on from a clip (album.clip_here), under Continue and Save: the game is left and the clip is shown again. Title Case in English.
+en = Back to Clip
+zh-Hans = 返回片段
+es = Volver al clip
+pt-BR = Voltar ao clipe
+fr = Retour au clip
+de = Zurück zum Clip
+ja = クリップに戻る
+it = Torna alla clip
+vi = Quay lại clip
+ko = 클립으로 돌아가기
+ru = Вернуться к клипу
+
 [album.clip_loop]
 note = The same menu's row: whether the clip starts again when it ends. Its values are Off, album.clip_whole and album.clip_part.
 en = Loop

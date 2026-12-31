@@ -73,7 +73,7 @@ bool tapewords_write(const char *path)
 		S_TAPE_NO_CLIP_CHEATS, S_TAPE_ONE_AT, S_TAPE_NO_MORE_CLIPS, S_TAPE_SET_START,
 		S_TAPE_SET_END, S_TAPE_A_SETS, S_TAPE_TOO_SHORT, S_TAPE_SAVING_VIDEO,
 		S_TAPE_B_CANCELS, S_TAPE_VIDEO_SAVED, S_TAPE_VIDEO_FAILED, S_TAPE_NO_VIDEO,
-		S_TAPE_PRACTICE, S_TAPE_MENU_BACK
+		S_TAPE_PRACTICE, S_TAPE_MENU_SAVE
 	};
 	/* With VHS Effect off a recorder's marks are words, and the numbers and
 	 * keys beside them are drawn too */

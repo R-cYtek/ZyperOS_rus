@@ -2277,7 +2277,7 @@ _ALBUM_CLIPS = dict(_ALBUM_VIDEOS)
 _ALBUM_CLIPS["Screenshots/SNES/Super Metroid (USA) %s 21.41.10.clip" % _today] = \
     clip_png(scene_png(256, 224, (60, 40, 80), (40, 80, 70), (240, 200, 90)), 30000)
 for _name, _arg in (("album-clips-library", "library"), ("album-clip", "viewer-clip"), ("album-clip-sheet", "sheet-clip"),
-                    ("album-clip-menu", "viewer-clip-menu")):
+                    ("album-clip-menu", "viewer-clip-menu"), ("album-clip-played", "viewer-clip-played")):
     EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
     SHOT_TEXT[_name] = _ALBUM_CLIPS
 # One that a cut left, the newest: being repaired, and given up. Its tile, its

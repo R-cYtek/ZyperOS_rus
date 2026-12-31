@@ -98,6 +98,22 @@ p = menu(b"SETCLIP\tdo=here\n", (lambda p, ran, out: max(ran or [0]) > frames + 
 check("Play from Here goes on past its end", max(p.ran) > frames + 150, max(p.ran))
 check("and none of that is the game's", own("a") == MINE and p.battery == [NOW], p.battery)
 
+# MENU there is a menu of its own: a state of it where the launcher says, the
+# game going on after, and the clip again when that is asked for
+kept = f"{TMP}/a/game.3.state"
+twice = lambda p, ran, out: p.heard.count(b"PAUSED\tfor=played") == 2
+p = menu(b"SETCLIP\tdo=here\n", (says(b"PAUSED\tfor=played"), f"SAVE\tpath={kept}\tpreview={kept[:-6]}.bmp\nRESUME\n".encode()),
+         (twice, b"SETCLIP\tdo=back\nRESUME\n"), (says(b"CLIP\tgo=back"), b""), (says(b"EXIT"), b""),
+         script="100:x;104:;300:menu;304:;500:menu;504:;620:b;624:;")
+check("MENU in it asks for its own menu", p.said.count("PAUSED\tfor=played") == 2, p.said[-400:])
+check("a state is saved there, with its picture", f"SAVED\tpath={kept}" in p.said and os.path.exists(kept) and os.path.exists(kept[:-6] + ".bmp"), p.said[-400:])
+check("the clip is back, and B leaves it", "CLIP\tgo=back" in p.said, p.said[-300:])
+check("the resume point and the save are the game's still", own("a") == MINE)
+q = Play("a", 60, words=f"resume={kept}")
+check("and the game loads it", (q.ran[5:] or [0])[0] > 60 and "state_rejected" not in q.said, (q.ran[:8], q.said[-300:]))
+older("a")
+for e, was_ in MINE.items(): open(f"{TMP}/a/game.{e}", "wb").write(was_)
+
 # A video of it, only when asked for
 enc = f"{ROOT}/build/desktop/fakerec"
 if os.path.exists(enc):

@@ -13,10 +13,11 @@ standing in for the NES's:
     the screenshots' own name and no video;
   - Album has it, the newest, and A in the viewer plays it in Diatom;
   - X there is its menu: Name (typed, and Album says it), Save This Frame,
-    Trim (two presses of A), Loop, and Play from Here, which MENU leaves;
+    Trim (two presses of A), Loop, and Play from Here, where MENU has
+    a menu: Save, in the game's first empty slot, and Back to Clip;
   - B is Album again, on that clip, with the frame and the part in its list;
   - the game's save, its state, its tape, its time played and Recents are
-    what they were before any of it;
+    what they were before any of it, but for the state saved;
   - and a clip whose game is not on the card, one of another version of its
     core, and one cut short are not shown, and Album says which.
 
@@ -185,7 +186,16 @@ def main():
 
         # From Album
         def to_album(v):
-            return v.up('systems') and v.to('right', 'SHOT', 'systems', most=30) and v.step('a', 'Album Library', rel)
+            # By name: with a game gone the home drops a row as it is read
+            # again, so a shelf's place in it is not the same for long
+            on = v.up('systems')
+            for _ in range(30):
+                name = v.state().get('focus')
+                if not on or name == 'SHOT':
+                    break
+                v.press('right')
+                on = until(lambda: v.state().get('focus') != name)
+            return on and v.at('systems', 'SHOT') and v.step('a', 'Album Library', rel)
         v = launcher('album')
         rel = str(clip.relative_to(card))
         here = lambda: v.state().get('screen') == 'Album Viewer' and v.state().get('focus')
@@ -217,12 +227,12 @@ def main():
         check(until(lambda: len(found('png')) == 1), 'Save This Frame saves a picture')
         check(menu('Trim'), 'X, Trim')
         v.press('a')
-        time.sleep(0.5)
+        check(until(lambda: "diatom: clip: a part's start is asked for" in text()), 'which asks for its start')
         v.press('a')
-        time.sleep(0.5)
-        v.press('left')           # it stands at its start: played on for the end below
+        check(until(lambda: 'diatom: clip: and its end' in text()), 'and with A for its end')
+        at = frames()             # wound on for it
         dw.ask(v.sock, 'press r2')
-        time.sleep(0.8)
+        until(lambda: frames() > at + 120)
         dw.ask(v.sock, 'release r2')
         v.press('a')
         check(until(lambda: len(found('clip')) == 2), 'A at its start and A at its end: a second clip')
@@ -236,10 +246,30 @@ def main():
         at = frames()
         check(until(lambda: frames() > at + 60), 'the game runs')
         v.press('menu')
-        time.sleep(0.5)
-        check(v.state().get('focus') != 'Continue', 'MENU there is not the game\'s menu')
-        v.press('b')              # a button of the game's, were it still played
-        check(until(lambda: here() == rel), f'but the clip again: B is Album, on that clip ({v.state().get("focus")})')
+        check(until(lambda: v.state().get('screen') == 'Played' and v.state().get('focus') == 'Continue'), 'MENU there is a menu of its own')
+        dw.ask(v.sock, f'shot {tmp / "played.png"}')
+        check(v.to('down', 'Save', 'Played'), 'with Save')
+        slots = lambda: v.state().get('screen') == 'Save to'
+        v.press('a')
+        check(until(slots), 'A on it is the game\'s slots')
+        dw.ask(v.sock, f'shot {tmp / "slots.png"}')
+        v.press('b')
+        check(until(lambda: v.state().get('screen') == 'Played' and v.state().get('focus') == 'Save'), 'B in them is the menu again')
+        v.press('a')
+        until(slots)
+        at = frames()
+        v.press('a')
+        new = lambda: sorted(set(theirs()) - set(was))
+        check(until(lambda: len(new()) == 3) and [k.rsplit('.nes.', 1)[-1] for k in new()] == ['1.bmp', '1.rew', '1.state'],
+              f'A in them saves a state in the first empty one, with its picture and its rewind ({new()})')
+        check(until(lambda: frames() > at + 60), 'and the game goes on')
+        v.press('menu')
+        check(until(lambda: v.state().get('screen') == 'Played') and v.to('up', 'Back to Clip', 'Played'), 'MENU, Back to Clip')
+        n = text().count('diatom: clip: shown from')
+        v.press('a')
+        check(until(lambda: text().count('diatom: clip: shown from') > n), 'is the clip')
+        v.press('b')
+        check(until(lambda: here() == rel), f'and B is Album, on that clip ({v.state().get("focus")})')
         names = {str(p.relative_to(card)) for p in found('png') + found('clip')} - {rel}
         seen = set()
         for _ in range(6):
@@ -248,7 +278,7 @@ def main():
             time.sleep(0.15)
         seen.add(v.state().get('focus'))
         check(names <= seen, f'with the picture and the part in its list ({names - seen or "both"})')
-        check(theirs() == was, f'the game\'s save, state, tape, time and Recents are as they were ({[k for k in was if theirs().get(k) != was[k]]})')
+        check({k: w for k, w in theirs().items() if k in was} == was, f'the game\'s save, resume point, tape, time and Recents are as they were ({[k for k in was if theirs().get(k) != was[k]]})')
         check('Best jump' in v.drawn(), 'and its name is on the screen')
 
         # Those that cannot be shown: the file is read at each A

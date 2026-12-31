@@ -61,6 +61,8 @@ typedef struct {
 	app *a;
 	album_state *st;
 	const alb_item *it;
+	int shelf;                 /* its game */
+	const game_entry *game;
 	char path[1536];
 	char name[192], facts[256];
 	SDL_Texture *bg;           /* the paused frame */
@@ -84,6 +86,25 @@ static void clip_menu_draw(clip_menu *m, unsigned now)
 
 	for (int k = 0; k < ROWS; k++)
 		row[k] = (ds_bottom_row){ row_word(k), k == ROW_VIDEO && !m->video, k == ROW_LOOP ? T(loops[m->loop]) : NULL };
+	ds_bottom_menu_draw(m->a->r, &b, now);
+}
+
+/* The menu while its game is played on from it */
+enum { PLAYED_GO, PLAYED_SAVE, PLAYED_BACK, PLAYED_ROWS };
+
+static const char *played_word(int row)
+{
+	static const str_id word[PLAYED_ROWS] = { S_GAMEMENU_CONTINUE, S_GAMEMENU_SAVE, S_ALBUM_CLIP_BACK };
+
+	return T(word[row]);
+}
+
+static void played_draw(clip_menu *m, unsigned now)
+{
+	ds_bottom_row row[PLAYED_ROWS];
+	const ds_bottom_menu b = { .title = m->name, .line = { m->facts }, .nlines = 1, .row = row, .nrows = PLAYED_ROWS, .sel = m->sel, .at = m->at };
+
+	for (int k = 0; k < PLAYED_ROWS; k++) row[k] = (ds_bottom_row){ played_word(k), false, NULL };
 	ds_bottom_menu_draw(m->a->r, &b, now);
 }
 
@@ -119,6 +140,77 @@ static void rename_clip(clip_menu *m)
 	album_words(m->st, m->it, m->name, sizeof m->name, m->facts, sizeof m->facts);
 }
 
+/* The game played on from the clip paused by MENU (PAUSED for=played). A state
+ * of it goes in the game's own slots, for its menu's Load from the shelf; all
+ * else of the game's stays as it was. */
+static void played_over(clip_menu *m)
+{
+	app *a = m->a;
+	const char *pv = plat_resident_last_preview();
+	bool on = true, back = false;
+
+	m->bg = pv && *pv ? IMG_LoadTexture(a->r, pv) : NULL;
+	m->sel = 0;
+	m->at = anim_now();
+	uisound_play(DS_SOUND_ACCEPT);
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	while (on && !want_quit && a->running) {
+		in_state *in = &a->in;
+		int ud;
+
+		plat_input_poll(in);
+		mp4_poll();
+		aout_apply(false);
+		if (in->quit_requested) { a->running = false; break; }
+		if (plat_display_changed()) break;
+		if (in->pressed[IN_POWER] || idle_due(a)) { game_power_off(a); break; }
+		levels_keys(in, BOOST_HIDE);
+		ud = in_repeat_axis(in, IN_UP, IN_DOWN);
+		if (ud) {
+			const int to = (m->sel + ud + PLAYED_ROWS) % PLAYED_ROWS;
+
+			step_sound(a, in->pressed[IN_UP] || in->held[IN_UP] ? IN_UP : IN_DOWN, m->sel, to);
+			m->sel = to;
+		} else if (in->pressed[IN_ACCEPT]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			if (m->sel == PLAYED_SAVE) {
+				/* B in the slots is this menu again */
+				on = !game_save_slot(a, m->bg, m->shelf, m->game);
+				plat_input_flush();
+				memset(&a->in, 0, sizeof a->in);
+			} else {
+				back = m->sel == PLAYED_BACK;
+				on = false;
+			}
+		} else if (in->pressed[IN_BACK] || in->pressed[IN_MENU]) {
+			uisound_play(DS_SOUND_BACK);
+			on = false;
+		}
+		if (plat_run_power_pressed()) break;
+		tick_theme(a);
+		paused_backdrop(a, m->bg, 0);
+		played_draw(m, anim_now());
+#ifdef ZYPEROS_DESK
+		desk_note_focus("Played", m->sel, played_word(m->sel));
+#endif
+		panel_leave_draw(a, 0);
+		plat_draw_osd(a->r);
+		plat_present();
+		ui_frame_rest(16);
+	}
+	if (plat_run_power_pressed()) {
+		/* STOP is said (game_power_off, the slots) */
+	} else if (want_quit || !a->running) {
+		plat_resident_line("STOP");
+	} else {
+		if (back) plat_resident_line("SETCLIP\tdo=back");
+		game_go_on(a, m->bg);
+	}
+	if (m->bg) SDL_DestroyTexture(m->bg);
+	m->bg = NULL;
+}
+
 /* Diatom paused the clip for it (PAUSED for=clip). What is picked is said
  * before the clip goes on, and done then. */
 static void menu_over(app *a, void *ctx)
@@ -129,6 +221,8 @@ static void menu_over(app *a, void *ctx)
 	void *was_ctx = g_base_ctx;
 	const char *ask = NULL;
 	bool loop_set = false, on = true;
+
+	if (!strcmp(plat_resident_paused_for(), "played")) { played_over(m); return; }
 
 	m->bg = pv && *pv ? IMG_LoadTexture(a->r, pv) : NULL;
 	m->loop = plat_resident_clip_loop();
@@ -245,7 +339,9 @@ int clip_open(album_state *st, int at)
 			snprintf(why, sizeof why, "%s", T(S_ALBUM_CLIP_BROKEN));
 			end = CLIP_END_NOT;
 		} else {
-			end = launch_clip(a, shelf, &sys_games(&a->view[shelf])->items[game], m.path, file,
+			m.shelf = shelf;
+			m.game = &sys_games(&a->view[shelf])->items[game];
+			end = launch_clip(a, shelf, m.game, m.path, file,
 			                  (prev >= 0 ? 1 : 0) | (next >= 0 ? 2 : 0), menu_over, &m, why, sizeof why);
 		}
 		redraw_now();
@@ -267,11 +363,12 @@ int clip_open(album_state *st, int at)
 	return at;
 }
 
-void clip_menu_shot(album_state *st, int at)
+void clip_menu_shot(album_state *st, int at, bool played)
 {
 	const alb_item *it = album_at(st, at);
 	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = 1 };
 
 	album_words(st, it, m.name, sizeof m.name, m.facts, sizeof m.facts);
-	clip_menu_draw(&m, anim_now());
+	if (played) played_draw(&m, anim_now());
+	else clip_menu_draw(&m, anim_now());
 }

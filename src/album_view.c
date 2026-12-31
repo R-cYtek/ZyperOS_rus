@@ -1190,5 +1190,6 @@ void album_view_shot(album_state *st, const char *name)
 	}
 	view_draw(&v);
 	/* Its menu, over the frame it is paused at: its own picture stands in */
-	if (!strcmp(name, "viewer-clip-menu")) clip_menu_shot(st, v.i);
+	if (!strcmp(name, "viewer-clip-menu") || !strcmp(name, "viewer-clip-played"))
+		clip_menu_shot(st, v.i, !strcmp(name, "viewer-clip-played"));
 }

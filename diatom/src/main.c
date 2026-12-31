@@ -5275,6 +5275,8 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 	pos = (double)g_clip.at;
 	still_ms = bar_ms = now_ms();
 	next = (double)diatom_port_now_us();
+	printf("diatom: clip: shown from %.1f s\n", (pos - (double)rw_first()) / fps);
+	fflush(stdout);
 	while (on && !going && !diatom_port_should_quit() && !g_terminate) {
 		const uint64_t now = diatom_port_now_us(), ms = now / 1000;
 		const long first = rw_first(), last = rw_last();
@@ -5313,6 +5315,8 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 				if (part == SET_A) {
 					part_a = lround(pos);
 					part = SET_B;
+					printf("diatom: clip: and its end\n");
+					fflush(stdout);
 				} else if (pos - (double)part_a < CLIP_LEAST * fps) {
 					pop_up("TOO SHORT", "", "", 0);
 				} else {
@@ -5577,6 +5581,8 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 				part = SET_A;
 				part_trims = what[0] == 't';
 				g_clip.play = false;
+				printf("diatom: clip: a part's start is asked for\n");
+				fflush(stdout);
 			} else if (!strcmp(what, "video")) {
 				on = clip_video(fps);
 				pos = (double)g_clip.at;
@@ -5641,7 +5647,7 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 		g_clip.playing_on = going;
 		g_clip.play = false;
 		if (!going) diatom_proto_send("ERROR\tcode=clip_refused\twhy=broken");
-		else pop_up("PRACTICE", "", "MENU GOES BACK", 1200);
+		else pop_up("PRACTICE", "", "MENU TO SAVE", 1200);
 		printf("diatom: clip: played on from %.1f s\n", (double)(g_clip.at) / fps);
 		fflush(stdout);
 	} else if (diatom_audio_tape_plays()) {
@@ -7213,10 +7219,20 @@ static int run_session_inner(const diatom_session *sn)
 						card_later = false;
 						card_frame(sn->card, false);
 					}
-					/* MENU in a clip played on from is back to the clip */
-					if (g_clip.playing_on && !g_pause_for[0]) resumed = clip_show(sn, av.timing.fps, frame_us, lock > 0, audio_cap);
-					else {
-						resumed = menu_pause(sn);
+					/* MENU in a clip played on from is a menu of its own:
+					 * the launcher saves a state from it (SAVE), or asks
+					 * for the clip again (SETCLIP do=back) */
+					const bool played = g_clip.playing_on && !g_pause_for[0];
+
+					if (played) {
+						g_clip.asked[0] = '\0';
+						snprintf(g_pause_for, sizeof g_pause_for, "played");
+					}
+					resumed = menu_pause(sn);
+					if (resumed && played && !strcmp(g_clip.asked, "back")) {
+						g_clip.asked[0] = '\0';
+						resumed = clip_show(sn, av.timing.fps, frame_us, lock > 0, audio_cap);
+					} else {
 						/* Whatever was done in it, the game did not run there */
 						rw_cut();
 					}

@@ -88,7 +88,7 @@
  * Diatom could not have drawn. Said before a STOP all the same (gm_after_say),
  * so a game stopped as its menu closes stops as it was asked to leave it. */
 #define GM_AFTER 3
-static char g_gm_after[GM_AFTER][LIB_PATH * 2 + 16];
+static char g_gm_after[GM_AFTER][LIB_PATH * 4 + 32];   /* a state and its picture */
 static int  g_gm_after_n;
 static loadstate_resume_kind g_gm_after_kind;
 
@@ -361,18 +361,13 @@ static bool port_work_do(port_work *w, int slot)
 }
 
 /* Returns the chosen slot (SLOT_AUTO, or 1..GM_SLOTS) or 0 for backed out.
- * Over a port, the slot once it is saved or loaded: 0 when it was not. */
-static int slot_strip(app *a, SDL_Texture *bg, int saving)
+ * Over a port, the slot once it is saved or loaded: 0 when it was not. The
+ * game is `g` of the shelf `o`, its own system and not Favorites, which has no
+ * folder; neither is read over a port, whose menu is a process of its own. */
+static int slot_strip(app *a, SDL_Texture *bg, int saving, int o, const game_entry *g)
 {
 	slot_view sv = { .aspect = 4.0f / 3.0f, .saving = saving };
 	const bool port = g_port_menu;
-	/* A port's menu is a process of its own, whose shelves are not read */
-	sysview *v = &a->view[a->sys_cursor];
-	game_entry *g = port ? NULL : sv_game(v, v->cursor);
-	/* The game's own system, not the shelf: from Favorites the shelf is
-	 * Favorites, which has no folder, and the slots came out loose in .zyperos/
-	 * - a second set the system's shelf never saw. Reported 2026-09-24. */
-	int o = port ? 0 : shelf_owner(a, a->sys_cursor, v->cursor);
 	int i, sel = -1, chosen = 0, done = 0;
 	bool   have_b[GM_SLOTS + 1] = { false };
 	char pth[LIB_PATH * 2];
@@ -472,6 +467,9 @@ static int slot_strip(app *a, SDL_Texture *bg, int saving)
 		tick_theme(a);
 		paused_backdrop(a, bg, 1.0f);
 		slot_draw(a, &sv, sel);
+#ifdef ZYPEROS_DESK
+		desk_note_focus(saving ? "Save to" : "Load from", sel, sv.have[sel] ? sv.when[sel] : "");
+#endif
 		plat_present();
 		ui_frame_rest(8);
 	}
@@ -2815,7 +2813,12 @@ static menu_result gm_key(app *a, void *ctx, in_button key, int sel)
 				return plat_run_power_pressed() ? MENU_DONE : MENU_STAY;
 			}
 		}
-		slot = slot_strip(a, c->bg, sel == GM_SAVE);
+		{
+			sysview *v = &a->view[a->sys_cursor];
+
+			slot = slot_strip(a, c->bg, sel == GM_SAVE, g_port_menu ? 0 : shelf_owner(a, a->sys_cursor, v->cursor),
+			                  g_port_menu ? NULL : sv_game(v, v->cursor));
+		}
 		/* A port's is done in the strip: it goes on, from there */
 		if (slot && g_port_menu) {
 			c->resume = true;
@@ -3309,6 +3312,19 @@ static void gm_resume(app *a, SDL_Texture *bg)
 
 void game_go_on(app *a, SDL_Texture *bg) { gm_resume(a, bg); }
 void game_power_off(app *a) { (void)gm_power(a, NULL); }
+
+bool game_save_slot(app *a, SDL_Texture *bg, int o, const game_entry *g)
+{
+	const int slot = slot_strip(a, bg, 1, o, g);
+	char sp[LIB_PATH * 2], pp[LIB_PATH * 2];
+
+	if (!slot) return false;
+	persist_dir_ensure(a, o, g);
+	slot_state_path(a, o, g, slot, sp, sizeof sp);
+	slot_preview_path(a, o, g, slot, pp, sizeof pp);
+	gm_after(LOADSTATE_CONTINUE, "SAVE\tpath=%s\tpreview=%s", sp, pp);
+	return true;
+}
 
 /* Reset Game's hotkey (src/hotkeys.h): Diatom paused the game for it
  * (PAUSED for=reset), and this asks, as Delete Game does, over the paused

@@ -22,7 +22,7 @@ static const char *const LINES[][3] = {
 	{ "SAVING", "0:30", "" }, { "CLIP", "SAVED", "" }, { "CLIP", "FAILED", "" }, { "NO CLIP", "HERE", "" }, { "NO CLIP", "WITH CHEATS", "" },
 	{ "ONE AT", "A TIME", "" }, { "NO MORE", "CLIPS", "" }, { "SET START", "0:12", "A SETS, B CANCELS" }, { "SET END", "0:15", "A SETS, B CANCELS" },
 	{ "TOO SHORT", "", "" }, { "SAVING", "VIDEO", "B CANCELS" }, { "VIDEO", "SAVED", "" }, { "VIDEO", "FAILED", "" }, { "NO VIDEO", "", "" },
-	{ "PRACTICE", "", "MENU GOES BACK" },
+	{ "PRACTICE", "", "MENU TO SAVE" },
 	{ "REW <<", "-0:12", "WARIO LAND 4" }, { "FF >>", "2X", "" }
 };
 #define N ((int)(sizeof LINES / sizeof *LINES))

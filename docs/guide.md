@@ -1564,11 +1564,14 @@ itself plays it, so it is sharp and small. **A** plays it, and then:
 | **B** | back to Album |
 
 The menu has **Play from Here**, which lets you play the game from that
-moment: nothing you do there is saved, and MENU goes back to the clip;
+moment. MENU there has **Continue**, **Save** and **Back to Clip**. Save puts
+a state in one of the game's own six slots, so the game's **Load** has it when
+you play it from its shelf; nothing else you do there is kept. The menu also has
 **Loop** (`Off`, `Whole Clip` or `Part`); **Save This Frame**, a screenshot
 of it; **Trim**, which saves a part as a new clip; **Name**; and **Export as
 Video**, which makes an MP4 to share and keeps the clip. Your save, your
-resume point and your play time are never touched. A clip needs its game on
+resume point and your play time are never touched. A state from a clip holds
+the game's own save of that moment too, as every state does. A clip needs its game on
 the card, and the emulator it was made with: after an update that changes
 that emulator, Album says so and the clip shows only its picture. Clips do
 not go to [Immich](#immich); export one as a video for that.

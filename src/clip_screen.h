@@ -5,7 +5,8 @@
 /* A clip of a rewind opened from Album (DESIGN.md 11.68): Diatom shows it
  * in the game's own core and has its keys (diatom/src/main.c, clip_show), and
  * X there pauses it for the menu here: Play from Here, Loop, Save This Frame,
- * Trim, Name and Export as Video. */
+ * Trim, Name and Export as Video. MENU while the game is played on from it
+ * has another: Continue, Save in the game's own slots, and Back to Clip. */
 #include "album_state.h"
 
 #include <stdbool.h>
@@ -19,7 +20,8 @@ int clip_open(album_state *st, int at);
  * on_hotkey (src/main.c), and nothing while a game is played */
 void clip_saved(const char *path);
 
-/* --album viewer-clip-menu: its menu over picture `at`, for a shot */
-void clip_menu_shot(album_state *st, int at);
+/* --album viewer-clip-menu, viewer-clip-played: its menu over picture `at`, or
+ * the one while its game is played on from it, for a shot */
+void clip_menu_shot(album_state *st, int at, bool played);
 
 #endif

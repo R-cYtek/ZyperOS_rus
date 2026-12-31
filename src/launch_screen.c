@@ -1876,7 +1876,9 @@ static bool game_resident(void)
 	return plat_resident_start();
 }
 
-/* The folder a clip's core writes its save in, emptied for each: nobody's */
+/* The folder a clip's core writes its save in, emptied for each: nobody's. A
+ * state the player saves while playing on from it is the game's (clip_screen.c),
+ * and Sync takes the states as it ends, whatever game they are of. */
 #define CLIP_SAVES "/tmp/zyperos-clip"
 
 static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,

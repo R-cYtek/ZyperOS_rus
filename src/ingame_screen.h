@@ -130,6 +130,9 @@ void game_reset_ask(app *a);
  * (src/clip_screen.c) */
 void game_go_on(app *a, SDL_Texture *bg);
 void game_power_off(app *a);
+/* Save's slots for the game `g` of the shelf `o`, over its paused frame: true
+ * once one is picked, and game_go_on has it saved, with its picture */
+bool game_save_slot(app *a, SDL_Texture *bg, int o, const game_entry *g);
 /* MENU's lock chord over a game Diatom paused for it (PAUSED for=lock):
  * the lock landscape while the game is paused,
  * then the game again (src/menukeys.h) */
