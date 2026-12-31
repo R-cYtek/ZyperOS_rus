@@ -9406,7 +9406,7 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 	mk_init(a);
 	lid_init(a);
 #ifdef ZYPEROS_DESK
-	desk_asks(quick_ask, mk_lock_now);
+	desk_asks(quick_ask, mk_lock_now, hare_pin);
 #endif
 	/* ...and a recording of the whole system, which can be older than this
 	 * launcher */

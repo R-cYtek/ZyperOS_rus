@@ -60,18 +60,18 @@ def module(name, file):
 class Page:
     """File Transfer's page, past its PIN"""
 
-    def __init__(self, walk, w):
+    def __init__(self, w):
         self.port, self.cookie = None, None
-        maybe = walk.pins(w)
+        if not dw.until(lambda: 'PIN' in w.drawn(), 10):
+            return
         for port in (80, 8080, 8081):
-            for pin in maybe:
-                try:
-                    r, _ = self.ask('POST', '/api/auth', pin, port)
-                except (OSError, http.client.HTTPException):
-                    break
-                if r.status == 200:
-                    self.port, self.cookie = port, r.getheader('Set-Cookie').split(';')[0]
-                    return
+            try:
+                r, _ = self.ask('POST', '/api/auth', dw.pin(w.sock), port)
+            except (OSError, http.client.HTTPException):
+                continue
+            if r.status == 200:
+                self.port, self.cookie = port, r.getheader('Set-Cookie').split(';')[0]
+                return
 
     def ask(self, method, path, body=None, port=None):
         h = http.client.HTTPConnection('127.0.0.1', port or self.port, timeout=dw.CEILING)
@@ -147,7 +147,7 @@ def main():
         if not check(dw.cable_told(w, most=10) and dw.cable_choose(w) and
                      dw.until(lambda: "xfer: the page's first frame" in w.text()), 'File Transfer is open'):
             return
-        page = Page(walk, w)
+        page = Page(w)
         if not check(page.cookie, 'past its PIN'):
             return
         check(b'"on":true' in page.ask('GET', '/api/report')[1].replace(b' ', b''), 'the page has the box')

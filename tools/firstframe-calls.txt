@@ -88,7 +88,7 @@ db_paths_ready
 db_set_str
 db_shutdown
 db_write_boot_env
-desk_asks two pointers kept, desk mode only
+desk_asks three pointers kept, desk mode only
 dev_ssh_tick
 dev_usb_on
 devmode_usb

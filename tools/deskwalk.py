@@ -105,6 +105,16 @@ def fresh(log):
     return log.split('fit: afresh\n')[-1]
 
 
+def pin(sock):
+    """File Transfer's PIN once its page shows one, '' before. Asked of the
+    launcher, not read off its log: the page draws the figures one by one and
+    the log says a string once, so a PIN with a figure twice can be one of
+    seven there, and File Transfer takes five wrong ones and then none for half
+    a minute (check-report-walk, 2026-12-30: 1, 3 and 7 drawn, and none of the
+    first five was it)"""
+    return ask(sock, 'pin').get('pin', '')
+
+
 SHEET = 'Quick Settings'        # the sheet's name on the desk (src/quick.c)
 
 
