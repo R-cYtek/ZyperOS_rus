@@ -121,13 +121,14 @@
     const dated = days.length && today - Date.parse(days[days.length - 1]) <= 30 * DAY;
     const row = document.createElement('ul');
     tips.forEach((tip, i) => {
-      const li = add(row, 'li'), icon = add(li, 'img'), who = add(li, 'div');
+      const li = add(row, 'li'), icon = add(li, 'img'), info = add(li, 'div'), who = add(info, 'div');
+      info.className = 'tip-info';
       icon.src = `/pixel/icons/${ICONS[i % ICONS.length]}.png`;
       icon.alt = '';
       add(who, 'b', tip.anonymous ? t('Anonymous') : tip.name);
       const small = [tip.monthly && t('each month'), dated && tip.day && when(tip.day, now)].filter(Boolean).join(', ');
       if (small) add(who, 'small', small);
-      add(li, 'strong', (SIGNS[tip.currency] || tip.currency + ' ') + (Number.isInteger(tip.amount) ? tip.amount : tip.amount.toFixed(2)));
+      add(info, 'strong', (SIGNS[tip.currency] || tip.currency + ' ') + (Number.isInteger(tip.amount) ? tip.amount : tip.amount.toFixed(2)));
       if (tip.words) add(li, 'q', tip.words);
     });
     if (count) {
@@ -139,13 +140,13 @@
     track.append(row);
     belt.replaceChildren(track);
     wall.hidden = false;
-    treadmill(belt, track, row, tips.length);
+    treadmill(belt, track, row);
   };
 
   // The row is a belt that goes round, by itself or by hand, and Zyper walks on
   // it. One number moves both, the px the belt goes in a frame (to the left is
   // more), so his paws stay where they are on the cards
-  const treadmill = (belt, track, row, cards) => {
+  const treadmill = (belt, track, row) => {
     const zyper = wall.querySelector('.tip-wall-head .zyper-side'), strip = add(zyper, 'i');
     const hold = wall.querySelector('.tip-hold');
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -158,6 +159,7 @@
     const GAITS = [['stands', 8, 2], ['walks', 12, 45, 1, 45, 54], ['runs', 26, Infinity, 32, 50, 60]];
     for (const name of ['stand', 'run']) new Image().src = `/pixel/zyper-side/${name}.png`; // there before he needs them
     let turn = 0, at = 0, cell = 3;     // one row's width, where the belt is in it, px in a cell
+    let starts = [];
     let speed = OWN, pace = OWN;        // px a second: let go, and as it really moves
     let pull = 0, push = 0, soft = .08; // px still to go from a wheel or a key, how fast, over how long
     let grip = null, over = false, keyed = false, held = false;
@@ -242,8 +244,23 @@
     // The row again until a window's width of it is left at the end of the
     // first: there the belt starts over, with no gap
     const measure = () => {
-      const before = turn;
-      turn = row.getBoundingClientRect().width || 1;
+      const before = turn, bounds = row.getBoundingClientRect();
+      const first = row.firstElementChild.getBoundingClientRect().left;
+      const room = belt.clientWidth - 2 * (first - bounds.left);
+      if (!bounds.width || room <= 0) return;
+      turn = bounds.width;
+      // Each press reaches a card edge. If one name needs more than
+      // the screen, include its far edge and leave no part out between.
+      starts = [];
+      for (const card of row.children) {
+        const box = card.getBoundingClientRect(), start = box.left - first;
+        starts.push(start);
+        const extra = box.width - room;
+        // A fraction of a pixel can fall inside the motion's stopping distance.
+        if (extra < 1) continue;
+        const steps = Math.ceil(extra / room);
+        for (let i = 1; i <= steps; i++) starts.push(start + extra * i / steps);
+      }
       at = before ? at / before * turn : 0;
       while ((track.children.length - 1) * turn < innerWidth) {
         const copy = row.cloneNode(true);
@@ -262,6 +279,8 @@
     measure();
     settle();
     addEventListener('resize', measure);
+    // A late font can change the length of one turn without a window resize.
+    if (window.ResizeObserver) new ResizeObserver(measure).observe(row);
     calm.addEventListener('change', settle);
     new IntersectionObserver(seens => { seen = seens[seens.length - 1].isIntersecting; run(); }).observe(wall);
 
@@ -313,12 +332,22 @@
       soft = .08;
       run();
     }, { passive: false });
-    // A card for each press, and on and on while the key is down
+    // One stop per press, and on and on while the key is down
     belt.addEventListener('keydown', e => {
       const to = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!to || calm.matches || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!to || !starts.length || calm.matches || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
-      pull = (e.repeat ? 0 : pull) + to * turn / cards;
+      // A tap steps from the requested card. A hold steps from the
+      // nearest visible one. The last interval ends at the next copy.
+      const left = e.repeat ? 0 : pull;
+      const pos = ((at + left) % turn + turn) % turn;
+      const n = starts.length;
+      let i = 0;
+      while (i < n && pos >= (starts[i] + (starts[i + 1] ?? turn)) / 2) i++;
+      const next = i + to;
+      const target = starts[(next + n) % n] + Math.floor(next / n) * turn;
+      speed = 0;
+      pull = left + target - pos;
       soft = .25;
       run();
     });
