@@ -13,7 +13,8 @@ the payload and the File Transfer page read:
   design/systems/system-icons/<KEY>-still.png  the design's still, 128 square: the home's
                                     row, the Storage page and the File
                                     Transfer page
-  src/systemart_data.h              the frame tables and each moving region
+  src/systemart_data.h              the frame tables, each moving region and the
+                                    middle of each design's body
 
 A design moves only inside its region (the export's motion_bounds), so the
 launcher keeps the first pose as a texture and writes the region of the pose
@@ -74,6 +75,7 @@ class Compiled:
     duration_ms: int
     atlas: bytes
     still: bytes
+    mid: int               # its body's middle across the cell
 
 
 def png(image):
@@ -100,6 +102,21 @@ def layout(unique, width, height):
         if best is None or w * h < best[0]:
             best = (w * h, cols, rows, w, h)
     return best[1:]
+
+
+def body_middle(directory, key):
+    """Across the cell: the cell's own, or that of the body a design drawn as
+    cells names (pixel/<KEY>/scene.json), a mark hanging out at its side."""
+    try:
+        scene = json.loads((directory.parent / "pixel" / key / "scene.json").read_text())
+    except FileNotFoundError:
+        return CELL // 2
+    if "body" not in scene:
+        return CELL // 2
+    x, w = scene["body"]
+    if type(x) is not int or type(w) is not int or x < 0 or w < 1 or x + w > CELL or w % 2:
+        raise ArtError(f"{key}: its body {scene['body']} is outside the cell, or has no middle")
+    return x + w // 2
 
 
 def compile_asset(directory, key):
@@ -191,7 +208,7 @@ def compile_asset(directory, key):
     if not box:      # a design that does not move: one pose, shown for good
         frames, duration = [(0, 0)], 0
     return Compiled(unique if box else 1, rcols, rrows, region, tuple(frames), duration,
-                    png(out), png(small))
+                    png(out), png(small), body_middle(directory, key))
 
 
 def catalogue(root):
@@ -227,13 +244,15 @@ def c_header(assets):
         " * (rw x rh) packed under it: tile t at ((t % cols) * rw, cell + (t / cols) * rh). A design",
         " * that does not move has no region (rw 0) and one frame. Preserve each ms value.",
         " * The still is SA_STILL square. Only load the selected atlas; neighbors use stills.",
+        " * mid is the middle of the design's body across the cell: the cell's own but where a",
+        " * mark hangs out at one side (Add your games' plus and sparks).",
         " */", "#ifndef ZYPEROS_SYSTEMART_DATA_H", "#define ZYPEROS_SYSTEMART_DATA_H",
         "#include <stdint.h>", "",
         "typedef struct { uint16_t tile, ms; } sa_frame;",
         "typedef struct {",
         "    const char *key, *atlas, *still;",
         "    uint16_t cell, cols, rows, nframes;",
-        "    uint16_t rx, ry, rw, rh;",
+        "    uint16_t rx, ry, rw, rh, mid;",
         "    uint32_t duration_ms;",
         "    const sa_frame *frames;",
         "} sa_asset;", "",
@@ -249,7 +268,7 @@ def c_header(assets):
     for key, asset in assets:
         rx, ry, rw, rh = asset.region
         lines.append(f'    {{ "{key}", "system-icons/{key}.png", "system-icons/{key}-still.png", '
-                     f'{CELL}, {asset.cols}, {asset.rows}, {len(asset.frames)}, {rx}, {ry}, {rw}, {rh}, '
+                     f'{CELL}, {asset.cols}, {asset.rows}, {len(asset.frames)}, {rx}, {ry}, {rw}, {rh}, {asset.mid}, '
                      f'{asset.duration_ms}, SA_FRAMES_{key} }},')
     lines.extend(["};", "#define SA_ASSET_COUNT (sizeof SA_ASSETS / sizeof SA_ASSETS[0])", "", "#endif", ""])
     return "\n".join(lines).encode()

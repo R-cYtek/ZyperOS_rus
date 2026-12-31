@@ -63,7 +63,7 @@
   "input_sha256": {
     "pixel/ADD/palette.txt": "b272f9c85e23daa964324f202d9eca3a13e30360548b883bed18f40da622323b",
     "pixel/ADD/case.txt": "53f918f80960386a0ba9544587f653372601cebe8f86758e1d4732de2d708906",
-    "pixel/ADD/scene.json": "27f63022f74ca8adf964f717f85fa960390d4ca68326c92edd9b84dd8260ff62",
+    "pixel/ADD/scene.json": "62ca07d536277b2bf65553520324ff0334a5cc8761c5213c886a4701ddad3c8c",
     "pixel/ADD/poses/down.txt": "2a9919c020dfffd8e0e4eecb7daebf49a53a797afbb3c73dd97e79259b3e41fc",
     "pixel/ADD/poses/land.txt": "37c5b5197bd09c2ef98829b5937c4aed783784d57dfd2ce742904492d0ccc4f2",
     "pixel/ADD/poses/pop.txt": "2e250c69e63dfa9caaaf55edecb3949cb726f7d23774e377b9f8fdda297bd811",

@@ -17555,7 +17555,12 @@ Right from there goes round to the first console.
 
 - Its picture is the art's own `ADD` (design/systems/original/pixel): a blank
   cartridge with an **accent** plus. It hops and lands, the plus swells, and
-  two sparks flash.
+  two sparks flash. Over a name in its middle, on the Grid and in the Gallery,
+  the cartridge is what stands in the middle, in every size and still or
+  moving: the plus and the sparks hang out at its right, and the whole
+  picture in the middle put the cartridge left of its name. The drawing says
+  where its body is (`body` in its `scene.json`); Spotlight has no name under
+  a still, so its picture is where every other is.
 - The name is **Add your games**, and "From a computer or a phone" is where
   a system has its count. A's hint is **Show me how**.
 - Words are wider than a console's name, so the name takes the size below

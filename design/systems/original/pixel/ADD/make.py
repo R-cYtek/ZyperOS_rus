@@ -43,5 +43,6 @@ loop = [('rest', (0, 0, 1), 1400), ('up', (3, 0, 1), 70), ('top', (5, 0, 0), 100
 poses = {n: scene(*st) for n, st, _ in loop}
 box = (24, 13, 114, 112)
 draw.write(os.path.dirname(os.path.abspath(__file__)), 'ADD', 'Add your games', 'A blank cartridge hops and lands; its lime plus swells and two sparks flash',
-           C, poses['rest'], poses, box, 'rest', [(n, ms) for n, _, ms in loop])
+           C, poses['rest'], poses, box, 'rest', [(n, ms) for n, _, ms in loop],
+           body=(X - 1, X + W))      # the cartridge in its outline: the plus and the sparks hang out at its right
 print('ADD', len(poses), 'poses', sum(ms for _, _, ms in loop), 'ms')
