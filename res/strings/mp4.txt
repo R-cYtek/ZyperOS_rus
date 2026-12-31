@@ -2257,3 +2257,101 @@ it = Capitoli
 vi = Chương
 ko = 챕터
 ru = Главы
+
+[mp4.hint_help]
+note = The word by MENU on the media app's bottom line: its menu, where this part's Help is. As short as it can be
+en = Help
+zh-Hans = 帮助
+es = Ayuda
+pt-BR = Ajuda
+fr = Aide
+de = Hilfe
+ja = ヘルプ
+it = Aiuto
+vi = Trợ giúp
+ko = 도움말
+ru = Справка
+
+[mp4.hint_slow]
+note = Y's word on a clip's player: it plays at half speed. As short as it can be
+en = Slow
+zh-Hans = 慢放
+es = Lento
+pt-BR = Lento
+fr = Ralenti
+de = Langsam
+ja = スロー
+it = Lento
+vi = Chậm
+ko = 느리게
+ru = Медленно
+
+[mp4.hint_normal]
+note = Y's word on a clip that plays slowly: it plays at its own speed again. As short as it can be
+en = Normal
+zh-Hans = 正常
+es = Normal
+pt-BR = Normal
+fr = Normal
+de = Normal
+ja = 標準
+it = Normale
+vi = Thường
+ko = 보통
+ru = Обычно
+
+[mp4.whole_video]
+note = A value of a video's Loop row (album.clip_loop): all of the video plays again when it ends
+en = Whole Video
+zh-Hans = 整个视频
+es = Todo el video
+pt-BR = Vídeo inteiro
+fr = Toute la vidéo
+de = Ganzes Video
+ja = 動画全体
+it = Tutto il video
+vi = Cả video
+ko = 전체 동영상
+ru = Всё видео
+
+[mp4.set_start]
+note = A's word as the part of a video that loops is chosen, and the title over it: the part starts at this second
+en = Set Start
+zh-Hans = 设为起点
+es = Fijar inicio
+pt-BR = Marcar início
+fr = Placer le début
+de = Anfang setzen
+ja = 始まりを決定
+it = Imposta inizio
+vi = Đặt điểm đầu
+ko = 시작 지정
+ru = Начало
+
+[mp4.set_end]
+note = The same for where the part ends
+en = Set End
+zh-Hans = 设为终点
+es = Fijar fin
+pt-BR = Marcar fim
+fr = Placer la fin
+de = Ende setzen
+ja = 終わりを決定
+it = Imposta fine
+vi = Đặt điểm cuối
+ko = 끝 지정
+ru = Конец
+
+[mp4.part_short]
+note = Said when the end of the part that loops is less than a second after its start
+en = A part is at least 1 second long.
+zh-Hans = 片段至少要有 1 秒。
+es = Una parte dura al menos 1 segundo.
+pt-BR = Uma parte tem pelo menos 1 segundo.
+fr = Une partie dure au moins 1 seconde.
+de = Ein Teil ist mindestens 1 Sekunde lang.
+ja = 1 秒以上の長さが必要です。
+it = Una parte dura almeno 1 secondo.
+vi = Một phần phải dài ít nhất 1 giây.
+ko = 구간은 1초 이상이어야 해요.
+ru = Часть длится не меньше 1 секунды.

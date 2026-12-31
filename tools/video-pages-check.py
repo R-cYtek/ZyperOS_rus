@@ -338,16 +338,18 @@ def run(desk, tmp, card):
             keep('from')
             if ok:
                 key('x')
-                ok = waited(lambda: drawn('Sleep Timer') and drawn('Lock Screen'), 'X: Details')
-                for k in ('down', 'down', 'down', 'down', 'a', 'a', 'a', 'a'):
+                ok = waited(lambda: drawn('Loop') and drawn('VHS Effect'), 'X: Details')
+                for k in ('down', 'down', 'down', 'down', 'down', 'down', 'a', 'a', 'a', 'a'):
                     key(k)
                 ok = ok and waited(lambda: drawn('End of Episode'), 'A turns the Sleep Timer')
             check(ok, 'X on a video is Details, its Sleep Timer to the end of the episode')
             if ok:
-                # Up from the Sleep Timer: Picture, Speed, and Audio, the file's second sound
+                # Up from the Sleep Timer, past VHS Effect: Picture, past Loop: Speed, and Audio, the file's second sound
+                key('up')
                 key('up')
                 key('a')
                 ok = waited(lambda: drawn('Fill') and seen('videofill') == '1', 'Picture: Fill')
+                key('up')
                 key('up')
                 key('right')
                 ok = ok and waited(lambda: 'SPEED\tx=1.25' in list(daemon.got) and drawn('1.25x'), 'Speed: 1.25x')

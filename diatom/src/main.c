@@ -4625,7 +4625,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 	char name[64], ago[16];
 	bool stop = false, undo = false, owed = false, forward = false, used = false, ended = false, ok;
 	/* Standing still at `pos`; and the moment whose picture the frame's place has */
-	bool still = false, marked = false, to_mark = false;
+	bool still = false, marked = false, to_mark = false, jog = false;   /* `jog`: a picture at a time */
 	long run_for = -1, seek = -1;
 	diatom_msg m;
 	rw_pic pic;
@@ -4693,14 +4693,14 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 				g_tries = 1;
 				pop_up("MARK", "SET", "", 0);
 				if (!g_ff_mute) diatom_audio_tape_clunk();
-				if (!still) still_ms = ms;
+				if (!still) still_ms = ms, jog = false;
 				still = true;
 			}
 		}
 		if (step) {
 			pos = fmax((double)rw_first(), fmin((double)rw_last(), round(still ? pos : at) + step));
 			if (!still || (down & (left | right))) still_y = .2 + (double)(ms % 100) / 200.0;
-			still = used = true;
+			still = used = jog = true;
 			still_ms = ms;
 		}
 		if (step || (down & mark)) {
@@ -4746,6 +4746,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			pos = pos > (double)seek ? fmax((double)seek, pos - SEEK_BY) : fmin((double)seek, pos + SEEK_BY);
 			if (pos == (double)seek) {
 				seek = -1;
+				jog = false;
 				still = stands = true;
 				still_ms = ms;
 			}
@@ -4828,7 +4829,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			                 .top = start ? "START" : forward ? "FF >>" : "REW <<", .under = ago,
 			                 .foot = here ? place_name(here) : after ? place_name(after) : name };
 			if (stands) {
-				l.top = here ? "INDEX" : "STILL";
+				l.top = here ? "INDEX" : jog ? "JOG" : "STILL";
 				l.slow = true;
 				l.slow_ms = ms - still_ms;
 				l.still = STILL_MS;
@@ -5500,7 +5501,7 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 				l.top = wind_back || (through && (pad & left)) ? "REW <<" : "FF >>";
 				l.gone = 0.0;
 			} else if (stands && part == WHOLE) {
-				l.top = "STILL";
+				l.top = stepped ? "JOG" : "STILL";
 				l.k = g_vhs && !stepped ? 1.0 : 0.0;
 				l.slow = true;
 				l.slow_ms = ms - still_ms;

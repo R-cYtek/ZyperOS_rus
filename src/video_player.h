@@ -7,6 +7,7 @@
 #define ZYPEROS_VIDEO_PLAYER_H
 
 #include "app.h"
+#include "mp4c.h"
 
 /* A queue of videos started, its first at second `at` */
 void vplay_from(double at);
@@ -44,6 +45,28 @@ float vplay_fill(void);
 /* How fast video `track` plays: kept for its show, or for the film, as a
  * book's is */
 double vplay_speed_of(const char *track);
+/* The video that plays is a clip of a game: Left and Right step a picture when
+ * it stands, Y is slow motion, and L2 and R2 stay at 4x */
+bool vplay_clip(void);
+/* Y on a clip: half its speed, or its own again */
+void vplay_slow_turn(void);
+/* L2 or R2 held (`d` below 0 back), 0 for neither: how fast it winds at `now`.
+ * 4x, and on a film twice that every second and a half, to 32x. */
+double vplay_wind(int d, unsigned now);
+/* A picture was stepped to: until the next key, or it plays */
+void vplay_stepped(bool on);
+bool vplay_is_stepped(void);
+/* The part that loops. While one is being chosen A sets each end, B leaves it,
+ * and the rest of the keys but those that move are nobody's: true for one it took. */
+bool vplay_choosing(void);
+bool vplay_choosing_end(void);
+bool vplay_choose_key(in_button key);
+/* One frame of the player with VHS Effect on, over the whole screen, `k` of
+ * its controls, the picture's part `src` at `pic`; false with it off */
+bool vplay_tape(SDL_Renderer *r, const mu_now *mn, float k, const SDL_Rect *pic, const SDL_Rect *src);
+/* How fast it winds, in a pill at the picture's top, without the effect */
+void vplay_wind_said(SDL_Renderer *r, int top);
+
 /* X: the video's Details over `under`, which draws the player. True to lock. */
 bool vplay_more(app *a, void (*under)(app *a, void *ctx));
 
@@ -53,7 +76,9 @@ bool vplay_more(app *a, void (*under)(app *a, void *ctx));
  * Subtitles panel, 6 to 8 the subtitles in each size, the controls away, 9
  * with them, 10 under the next card, 11 to 14 in Japanese, Korean, Chinese
  * and Russian, 15 with no subtitles, 16 the season's episodes, 17 and 18 the
- * picture filling the screen at 1.5x, with the controls and without */
+ * picture filling the screen at 1.5x, with the controls and without; with VHS
+ * Effect, 19 playing, 20 its Details, 21 rewound, 22 held, 23 the start of a
+ * part chosen; and without it 24 run forward, 25 that start */
 void vplay_shot(app *a, int al, int ep, int what);
 
 #endif

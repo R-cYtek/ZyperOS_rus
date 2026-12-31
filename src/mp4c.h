@@ -228,6 +228,13 @@ void mp4c_toggle(void);       /* pause or resume */
 void mp4c_next(void);
 void mp4c_prev(void);
 void mp4c_seek_by(double delta);
+/* A video rewound (below 0) or run forward at `x` of its seconds a second,
+ * silent, until 0: it plays, or stands, on from the picture that is out.
+ * Asked every pass, sent as it changes. And, paused, the picture after the
+ * one shown (1) or before it (-1). */
+void mp4c_wind(double x);
+double mp4c_winding(void);
+void mp4c_step(int by);
 void mp4c_stop(void);
 /* A change of folder type invalidates any video queue containing files
  * under it. Check every member, including files after the current one. */

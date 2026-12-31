@@ -104,6 +104,7 @@ static int     g_nch;
 /* A seek on its way: where to, and when it was asked for. See seek_to. */
 static bool    g_seeking;
 static double  g_seek_to;
+static double  g_wind;              /* the rate a video winds at, 0 none */
 static unsigned g_seek_ms;
 /* When g_now.at was last said, for mp4c_at_live */
 static unsigned g_at_ms;
@@ -198,6 +199,7 @@ static void drop(const char *why, int err)
 	/* Nor what it plays: its first word says */
 	g_unnamed = false;
 	g_snap_sent[0] = '\0';
+	g_wind = 0;
 	/* And it starts in stereo, so whatever was asked of the old one has to
 	 * be asked again. */
 	g_chan_sent[0] = '\0';
@@ -372,6 +374,7 @@ static void play_current(void)
 	if (g_videos && g_tracks_fn) g_tracks_fn(q, &sound, &subs);
 	if (sound >= 0 || subs >= 0) snprintf(tracks, sizeof tracks, "\tsound=%d\tsubs=%d", sound, subs);
 	g_play_id = run_new();
+	g_wind = 0;                    /* a new file begins at its own pace */
 	sendf("PLAY\tpath=%s/%s\tat=%.1f\tspeed=%.2f%s%s\tplay=%u", g_root, q, g_start_at, g_speed,
 	      g_start_held ? "\tpaused=1" : "", tracks, g_play_id);
 	snprintf(g_before, sizeof g_before, "%s", g_played);
@@ -1333,6 +1336,7 @@ static void seek_to(double t)
 	g_now.at = t;                  /* shown at once, confirmed by a POS */
 	g_at_ms = plat_now_ms();
 	g_seeking = true;
+	g_wind = 0;                    /* the daemon ends one for a seek */
 	g_seek_to = t;
 	g_seek_ms = plat_now_ms();
 	sendf("SEEK\tat=%.1f", t);
@@ -1364,6 +1368,22 @@ void mp4c_seek_by(double delta)
 	if (t < 0) t = 0;
 	if (g_now.len > 0 && t > g_now.len - 1) t = g_now.len - 1;
 	seek_to(t);
+}
+
+void mp4c_wind(double x)
+{
+	if (x == g_wind || (g_now.state != MU_PLAYING && g_now.state != MU_PAUSED)) return;
+	/* A seek on its way is over: the picture is what counts now */
+	g_seeking = false;
+	g_wind = x;
+	sendf("WIND\tx=%g", x);
+}
+
+double mp4c_winding(void) { return g_wind; }
+
+void mp4c_step(int by)
+{
+	if (g_now.state == MU_PAUSED && g_wind == 0) sendf("STEP\tby=%d", by);
 }
 
 void mp4c_stop(void)
@@ -1736,7 +1756,7 @@ double mp4c_at_live(void)
 {
 	double at = g_now.at, since;
 
-	if (g_now.state != MU_PLAYING || !g_at_ms) return at;
+	if (g_now.state != MU_PLAYING || g_wind != 0 || !g_at_ms) return at;
 	/* On from the last report at the speed it plays, but never more than
 	 * a report and a half past it: a daemon that has stopped saying is not
 	 * run away from */
