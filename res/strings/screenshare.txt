@@ -792,7 +792,7 @@ ja = 今見ている人にも後から参加する人にも、パスワード、
 it = Chi guarda ora o si unisce dopo può vedere password, PIN e codici di accesso.
 vi = Người đang xem hoặc tham gia sau đều có thể thấy mật khẩu, mã PIN và mã đăng nhập.
 ko = 지금 보는 사람과 나중에 참여하는 사람 모두 비밀번호, PIN, 로그인 코드를 볼 수 있습니다.
-ru = Все зрители, даже те, кто подключится позже, смогут видеть пароли, ПИН-коды и коды входа.
+ru = Все зрители, даже те, кто подключится позже, смогут видеть пароли, PIN-коды и коды входа.
 
 [screenshare.show_record]
 note = Last sentence of the warning. The viewer can make a copy.

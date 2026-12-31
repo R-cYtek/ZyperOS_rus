@@ -196,7 +196,7 @@ ja = このまま遊ぶ
 it = Continua
 vi = Chơi tiếp
 ko = 계속하기
-ru = Продолжить игру
+ru = Продолжить
 
 [portsave.turn_off]
 note = The right answer when POWER is pressed over a port that cannot be saved now: turns the handheld off (a button, so a verb)

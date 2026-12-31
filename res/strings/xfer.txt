@@ -918,7 +918,7 @@ ja = この転送の\n後に停止
 it = Ferma dopo\nquesto file
 vi = Dừng sau\ntệp này
 ko = 이 파일 후\n중단
-ru = Стоп после\nэтого файла
+ru = Остановить\nпосле этого
 
 [xfer.stop_after_says]
 note = Under the tiles while Stop After This File is focused: then File Transfer closes.

@@ -723,7 +723,7 @@ ja = 動画が停止しました
 it = Video bloccato
 vi = Video bị dừng
 ko = 동영상 멈춤
-ru = Видео остановлено
+ru = Видео зависло
 
 [immich.no_reply]
 note = Album. The route is available but this request timed out.

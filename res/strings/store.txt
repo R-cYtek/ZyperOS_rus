@@ -730,7 +730,7 @@ ja = %s %s は追加の使用を求めています。断った場合はバージ
 it = %s %s chiede di più. La versione %s resta se dici di no.
 vi = %s %s yêu cầu thêm. Phiên bản %s được giữ nếu bạn từ chối.
 ko = %s %s에서 더 많은 항목을 요청합니다. 거절하면 버전 %s이(가) 유지됩니다.
-ru = %s %s запрашивает дополнительные разрешения. Если отказаться, останется версия %s.
+ru = %s %s просит новые разрешения. Если отказаться, останется версия %s.
 
 [store.ask_next]
 note = The right answer of the Install App and Update App questions while rows of what the app asks for are still hidden under the ones shown: A on it shows the next row, and the answer says Install or Update once the last was shown. One short word, Title Case, with the list's small triangle after it. Not "More": on the handheld that was X's word once, and X is Details.

@@ -353,7 +353,7 @@ ja = SELECT を押したまま、ボタンを押す。
 it = Tieni SELECT e premi un tasto.
 vi = Giữ SELECT, rồi nhấn một nút.
 ko = SELECT를 누른 채 버튼을 누르세요.
-ru = Держите SELECT и нажмите кнопку.
+ru = Держите SELECT, нажмите кнопку.
 
 [hotkeys.capture_keep]
 note = The capture screen's second line once SELECT and a button are down: letting go keeps them as the hotkey's keys.
@@ -633,7 +633,7 @@ ja = %s を押したまま、ボタンを押す。
 it = Tieni %s e premi un tasto.
 vi = Giữ %s, rồi nhấn một nút.
 ko = %s와 함께 버튼을 누르세요.
-ru = Держите %s и нажмите кнопку.
+ru = Держите %s, нажмите кнопку.
 
 [hotkeys.rec_stop]
 note = The pill at the top right of the screen as a recording of a game begins, after a red dot and the time, for three seconds: %s is the chord (MENU + L1), drawn as two button glyphs with a + between; pressed, not held, it ends the recording. Keep it short.

@@ -56,7 +56,7 @@ ja = 追加順
 it = Ordine di aggiunta
 vi = Thứ tự thêm
 ko = 추가일
-ru = По добавлению
+ru = По дате добавления
 
 [sort.system]
 note = Sort By's value on the Collections shelf: the games by their system, in the home's order of the systems, A to Z in each

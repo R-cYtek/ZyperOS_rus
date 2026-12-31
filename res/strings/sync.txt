@@ -60,7 +60,7 @@ ja = 未同期
 it = Non ancora
 vi = Chưa đồng bộ
 ko = 아직 동기화 안 됨
-ru = Пока нет
+ru = Ещё ни разу
 
 [sync.value_now]
 note = Sync's row value: the last sync finished under a minute ago. Short: it shares the row with the row's name.
@@ -1117,7 +1117,7 @@ ja = 起動できません
 it = Non si avvia
 vi = Không khởi động được
 ko = 시작하지 못함
-ru = Не запустилось
+ru = Ошибка запуска
 
 [sync.did_not_answer]
 note = A one-line message when Syncthing did not take a change the player asked for (a device added or taken out).
@@ -1284,8 +1284,8 @@ it.one = %d file da ricevere
 it.other = %d file da ricevere
 vi = Còn %d tệp cần nhận
 ko = 받을 파일 %d개
-ru.one = Получить файлов: %d
-ru.other = Получить файлов: %d
+ru.one = %d файл к получению
+ru.other = Осталось файлов: %d
 
 [sync.server_add]
 note = The large line after the player picked a computer or a phone on Add a Phone or Computer: accept this handheld on that device's Syncthing page. %s is this handheld's name ("Pixel 2 A3F6"), which that page shows.

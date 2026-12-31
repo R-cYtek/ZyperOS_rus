@@ -573,7 +573,7 @@ ja = ログなしで送る
 it = Invia senza
 vi = Gửi không kèm
 ko = 없이 보내기
-ru = Отправить без логов
+ru = Без логов
 
 [report.idea_row]
 note = MENU's Help tab: the row right after Report a Bug, and the screen's name beside its QR code (label size, two lines at most). A named row: Title Case in English, as the language writes a row.

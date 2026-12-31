@@ -252,7 +252,7 @@ ja = 設計容量
 it = Capacità nominale
 vi = Dung lượng thiết kế
 ko = 설계 용량
-ru = Номинальная ёмкость
+ru = Заводская ёмкость
 
 [about.panel]
 note = About, page 2: which screen panel the handheld was built with, as its system found it at the start; its value is the panel's chip, "jd9168", or about.unknown. Only on handhelds built with more than one panel.

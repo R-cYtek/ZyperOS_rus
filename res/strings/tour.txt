@@ -239,7 +239,7 @@ ja = %s 長押しでどこでも設定を開けます。
 it = Tieni %s per le impostazioni, ovunque.
 vi = Giữ %s để mở cài đặt, ở bất cứ đâu.
 ko = 어디서든 %s를 길게 누르면 설정이 열려요.
-ru = Держите %s — настройки на любом экране.
+ru = Удерживайте %s: настройки на любом экране.
 
 [tour.menu.other]
 note = The MENU lesson's note after five seconds with no MENU pressed, or a wrong press, for a handheld that has no MENU key although others like it do. The first %s is that key as printed (FN), the second a stick's press (R3 or L3); SELECT is as printed. Keep it about as long as English's.
@@ -477,7 +477,7 @@ ja = %s を押しながら %s でロック。
 it = Tieni %s, poi premi %s per bloccare.
 vi = Giữ %s, rồi nhấn %s để khóa.
 ko = %s를 누른 채 %s를 누르면 잠겨요.
-ru = Держите %s и нажмите %s для блокировки.
+ru = Удерживайте %s, затем %s для блокировки.
 
 [tour.lock.note]
 note = The second line of two lessons, Take a Screenshot and Lock the Screen: MENU held with its button works on every screen of the launcher, and in a game too. Keep it about as long as English's.
@@ -785,7 +785,7 @@ ja = 保存しました。どの方向も端まで届きます。
 it = Salvato. Ora arriva fino in fondo.
 vi = Đã lưu. Giờ mỗi lần đẩy đều tới tận cùng.
 ko = 저장했어요. 이제 끝까지 정확히 움직여요.
-ru = Сохранено. Теперь каждое отклонение доходит до края.
+ru = Сохранено. Теперь стик доходит до края.
 
 # The choices: each a MENU setting, its choices side by side
 

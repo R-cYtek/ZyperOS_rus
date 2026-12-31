@@ -635,7 +635,7 @@ ja = ケーブルで通信できません。こちらで参加を選び、もう
 it = Nessun collegamento sul cavo. Scegli Unisciti qui, poi Ospita sull'altro Pixel 2.
 vi = Cáp chưa nối được. Chọn Vào phòng ở đây, rồi Tạo phòng trên Pixel 2 kia.
 ko = 케이블 연결이 없습니다. 여기서 참여한 뒤 상대 Pixel 2에서 방을 만드세요.
-ru = Нет связи по кабелю. Выберите «Присоединиться» здесь, затем «Хост» на другом Pixel 2.
+ru = Нет связи. Здесь — «Присоединиться», на втором Pixel 2 — «Хост».
 
 [link.gambatte_heading]
 note = The heading of the question the Link Cable row asks on a Game Boy or Game Boy Color game running on mGBA (my decision, 2026-11-27): the link runs on Gambatte, so the game starts again on it. A heading in Title Case, the action, never a question. Gambatte is a core's name, never translated.
