@@ -2446,7 +2446,9 @@ build-native/linksteps-check: tools/linksteps-check.c src/linksteps.c src/linkst
 # (src/luns.c, configfs's mkdir, rmdir, symlink and unlink faked), the end
 # once both drives are ejected, B taking both, and the card borrowed from
 # cardslot on a stand-in FIFO and state file (src/second.c), in the same
-# states the launcher draws its page for two drives in (tests/lend-check.sh).
+# states the launcher draws its page for two drives in (tests/lend-check.sh);
+# and an eject on the handheld shows the waiting picture before the call that
+# waits for the card (tests/eject-check.py, src/usbdrive.c's own branch).
 # Host compiler only, no device.
 check-usbdrive:
 	@CC="$(CC)" sh tools/usbdrive-keys-check.sh
@@ -2484,6 +2486,7 @@ check-usbdrive:
 		-o build-native/second-check/check plastron/buildroot/package/usbdrive/tests/second-check.c \
 		plastron/buildroot/package/usbdrive/src/second.c && \
 		build-native/second-check/check "$(CURDIR)/build-native/second-check/cardslot"
+	@CC="$(CC)" python3 plastron/buildroot/package/usbdrive/tests/eject-check.py
 	@sh plastron/buildroot/package/usbdrive/tests/lend-check.sh
 	@sh plastron/buildroot/package/usbdrive/tests/home-check.sh
 
