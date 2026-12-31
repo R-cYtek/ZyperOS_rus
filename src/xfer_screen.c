@@ -635,7 +635,8 @@ struct xfer_logs_kit {
 	syncd_device sd[SYNCD_DEVICES];
 	mesh_status  mesh;
 	char         now_ssid[WIFI_SSID_MAX];
-	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES + MESH_PRIVATE];
+	char         said[WIFI_MAX_NETS + 1][WIFI_SSID_SAID];   /* each network's name as a log has it, the joined one's last */
+	const char  *secrets[2 * (WIFI_MAX_NETS + 1) + BT_MAX + 4 + 2 * SYNCD_DEVICES + MESH_PRIVATE];
 	int          n;
 	char         logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2];
 	char         folder[64], name[96];
@@ -681,11 +682,19 @@ xfer_logs_kit *xfer_logs_gather(bool with_saved)
 	folder = k->folder;
 	about = k->about;
 	saved = wifi_known(nets, WIFI_MAX_NETS);
-	for (i = 0; i < saved; i++) secrets[n++] = nets[i].ssid;
+	/* As it is, a driver's line in the kernel's log, and as the supplicant writes it */
+	for (i = 0; i < saved; i++) {
+		secrets[n++] = nets[i].ssid;
+		secrets[n++] = wifi_ssid_said(nets[i].ssid, k->said[i]);
+	}
 	/* The one joined is in the list above from its join on; the look's too,
 	 * for a list that did not come */
 	snprintf(now_ssid, sizeof k->now_ssid, "%s", wifi_look()->ssid);
-	if (now_ssid[0]) secrets[n++] = now_ssid;
+	wifi_ssid_said(now_ssid, k->said[WIFI_MAX_NETS]);
+	if (now_ssid[0]) {
+		secrets[n++] = now_ssid;
+		secrets[n++] = k->said[WIFI_MAX_NETS];
+	}
 	nb = bt_bonded(bt, BT_MAX);
 	for (i = 0; i < nb; i++) secrets[n++] = bt[i].name;
 	if (ra_signed_in() && ra_user()) secrets[n++] = ra_user();
@@ -729,7 +738,7 @@ xfer_logs_kit *xfer_logs_gather(bool with_saved)
 		ABOUT("Card: %.1f GB free of %.1f GB\n",
 		      (double)vf.f_bavail * vf.f_frsize / 1e9, (double)vf.f_blocks * vf.f_frsize / 1e9);
 	ABOUT("Auto Off: %d s\n", g_logs_app ? g_logs_app->auto_off : -1);
-	ABOUT("Wi-Fi: %s\n", now_ssid[0] ? now_ssid : "not connected");
+	ABOUT("Wi-Fi: %s\n", now_ssid[0] ? k->said[WIFI_MAX_NETS] : "not connected");
 	ABOUT("Paired headsets: %d\n", nb);
 	/* What the handheld has (src/hwreport.h): its panel, inputs, GPU, Wi-Fi
 	 * chip, closed files, and the start's marks */

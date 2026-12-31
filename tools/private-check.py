@@ -443,7 +443,7 @@ FETCHES = {
     "main.c:main": 10,
     "syncgroups.c:syncgroups_merge": 2,
     "sync_screen.c:sync_shot": 13,
-    "xfer_screen.c:xfer_logs_gather": 11,
+    "xfer_screen.c:xfer_logs_gather": 12,
     "xfer_screen.c:xs_cable_services": 2,
     "xfer_screen.c:xs_open": 3,
     "xfer_screen.c:xs_tick": 3,
