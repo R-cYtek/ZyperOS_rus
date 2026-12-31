@@ -1567,7 +1567,7 @@ The menu has **Play from Here**, which lets you play the game from that
 moment. MENU there has **Continue**, **Save** and **Back to Clip**. Save puts
 a state in one of the game's own six slots, so the game's **Load** has it when
 you play it from its shelf; nothing else you do there is kept. The menu also has
-**Loop** (`Off`, `Whole Clip` or `Part`); **Save This Frame**, a screenshot
+**Loop** (`Off`, `Whole Clip` or `Section`); **Save This Frame**, a screenshot
 of it; **Trim**, which saves a part as a new clip; **Name**; and **Export as
 Video**, which makes an MP4 to share and keeps the clip. Your save, your
 resume point and your play time are never touched. A state from a clip holds

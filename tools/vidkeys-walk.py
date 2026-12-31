@@ -7,7 +7,7 @@ socket (ZYPEROS_MP4_SOCKET), so no window opens and no sound plays:
     on; L2 rewinds, the same;
   - a film that ran out under R2 does not run the next one forward;
   - on a film that stands Left and Right are seconds, never a single picture;
-  - Loop's Part in Details: L2 and R2 find a place too, A sets its start and
+  - Loop's Section in Details: L2 and R2 find a place too, A sets its start and
     its end, an end less than a second on is refused, and it goes round;
   - VHS Effect turned on and off changes none of it.
 Every wait is for an event, never a time."""

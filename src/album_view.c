@@ -164,15 +164,18 @@ static const album_tex *picture(viewer *v, SDL_FRect *at)
 
 /* ---- a recording -------------------------------------------------------- */
 
-/* A clip that A plays: on the card, not among the deleted */
+/* A clip that A plays on the clips' player: on the card, not among the deleted. A
+ * recording of the server's or a deleted one plays in its place here (is_video). */
 static bool is_clip(const viewer *v)
 {
-	return album_at(v->st, v->i)->kind == ALB_CLIP && !v->st->list_del && !v->st->list_imm;
+	const alb_item *it = album_at(v->st, v->i);
+
+	return (it->kind == ALB_CLIP || (it->kind == ALB_VIDEO && !it->lost)) && !v->st->list_del && !v->st->list_imm;
 }
 
 static bool is_video(const viewer *v)
 {
-	return album_at(v->st, v->i)->kind == ALB_VIDEO;
+	return album_at(v->st, v->i)->kind == ALB_VIDEO && !is_clip(v);
 }
 
 /* Playing now, or asked to */

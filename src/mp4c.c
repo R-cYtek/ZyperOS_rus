@@ -1103,17 +1103,20 @@ static mp4hand g_aside_queue;
 bool mp4c_aside_on(void) { return g_aside; }
 bool mp4c_waiting(void) { return g_pending || g_asked; }
 
-void mp4c_aside(const char *path)
+static void aside(const char *path, double at, bool held)
 {
 	const muq_mode was = g_video_mode;
 
 	if (!g_aside) g_aside_had = mp4c_hand_out(&g_aside_queue);
 	g_aside = true;
 	g_video_mode = MUQ_IN_ORDER;
-	g_start_held = false;
-	mp4c_play_videos(&path, 1, 0, 0, 1.0, "", "");
+	g_start_held = held;
+	mp4c_play_videos(&path, 1, 0, at, 1.0, "", "");
 	g_video_mode = was;
 }
+
+void mp4c_aside(const char *path) { aside(path, 0, false); }
+void mp4c_aside_held(const char *path, double at) { aside(path, at, true); }
 
 void mp4c_aside_end(void)
 {

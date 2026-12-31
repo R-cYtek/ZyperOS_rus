@@ -13,19 +13,25 @@
 #include "launch_screen.h"
 #include "levels.h"
 #include "mp4c.h"
+#include "menukeys_screen.h"
+#include "mp4video.h"
+#include "safemove.h"
 #include "panel.h"
 #include "platform.h"
 #include "private.h"
 #include "theme.h"
 #include "share_screen.h"
+#include "shotname.h"
 #include "ui.h"
 #include "uisound.h"
+#include "video_player.h"
 #include "zyperdraw.h"
 
 #include <SDL_image.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #define CLIP_NAME_MOST 64
@@ -308,8 +314,48 @@ static void menu_over(app *a, void *ctx)
 static int beside(const album_state *st, int at, int d)
 {
 	for (int i = at + d; i >= 0 && i < st->nlist; i += d)
-		if (album_at(st, i)->kind == ALB_CLIP) return i;
+		if (album_at(st, i)->kind == ALB_CLIP || (album_at(st, i)->kind == ALB_VIDEO && !album_at(st, i)->lost)) return i;
 	return -1;
+}
+
+/* Save This Frame of a recording: the picture that is out, as a screenshot of
+ * its game beside it, of this moment */
+static void frame_saved(void *ctx)
+{
+	const alb_item *it = ctx;
+	const mu_now *mn = mp4c_now();
+	const int w = mn->vw, h = mn->vh;
+	const char *base = strrchr(it->path, '/');
+	const time_t t = time(NULL);
+	struct tm tm;
+	char game[256], name[320], rel[600], path[1536], tmp[1600];
+	SDL_Surface *s;
+	long was, when;
+	bool ok = false;
+
+	localtime_r(&t, &tm);
+	when = shot_secs(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+	if (w > 0 && h > 0 && base && when >= 0 && shot_parse(base + 1, game, sizeof game, &was) &&
+	    (s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_XRGB8888))) {
+		/* The first second from now that no other has */
+		do {
+			ok = shot_file_name(game, when++, name, sizeof name);
+			snprintf(rel, sizeof rel, "%.*s/%s", (int)(base - it->path), it->path, name);
+			snprintf(path, sizeof path, "%s/%s", P_CARD, rel);
+		} while (ok && access(path, F_OK) == 0);
+		if (ok) {
+			mp4v_pixels(s->pixels, w, h, &(SDL_Rect){ 0, 0, w, h }, &(SDL_Rect){ 0, 0, w, h });
+			snprintf(tmp, sizeof tmp, "%s.tmp", path);
+			ok = IMG_SavePNG(s, tmp) == 0 && safe_rename(tmp, path) != SAFEMOVE_NOT;
+			if (!ok) unlink(tmp);
+		}
+		SDL_FreeSurface(s);
+	}
+	if (ok) clip_saved(path);
+	else uisound_play(DS_SOUND_DENY);
+	/* The folder's name under it, as for one the hotkey takes */
+	snprintf(name, sizeof name, "%.*s", (int)(base ? base - it->path : 0), it->path);
+	mk_note(ok ? TOAST_PLAIN : TOAST_FAILED, T(ok ? S_HOTKEYS_SHOT_SAVED : S_ALBUM_NOT_MOVED), ok ? name : NULL, ok ? path : NULL);
 }
 
 int clip_open(album_state *st, int at)
@@ -318,8 +364,6 @@ int clip_open(album_state *st, int at)
 	char here[256], bin[1024];
 	clip_end end = CLIP_END_NOT;
 
-	/* As a game's start: File Transfer and Share Games' games first */
-	if (!xs_before_game(a) || !share_before_game(a)) return at;
 	g_saved.open = true;
 	g_saved.n = 0;
 	snprintf(bin, sizeof bin, "%s/zyrec", P_ROOT);
@@ -332,7 +376,17 @@ int clip_open(album_state *st, int at)
 
 		album_path(&one, m.path, sizeof m.path);
 		album_words(st, &one, m.name, sizeof m.name, m.facts, sizeof m.facts);
-		if (!album_game_of(st, &one, &shelf, &game)) {
+		if (one.kind == ALB_VIDEO) {
+			const vplay_side s = { .path = one.path, .name = m.name, .facts = m.facts, .prev = prev >= 0,
+			                       .next = next >= 0, .frame = frame_saved, .ctx = (void *)&one };
+			static const clip_end ENDS[] = { [VSIDE_BACK] = CLIP_END_BACK, [VSIDE_PREV] = CLIP_END_PREV,
+			                                 [VSIDE_NEXT] = CLIP_END_NEXT, [VSIDE_AWAY] = CLIP_END_AWAY };
+
+			end = ENDS[vplay_side_open(a, &s)];
+		/* As a game's start: File Transfer and Share Games' games first */
+		} else if (!xs_before_game(a) || !share_before_game(a)) {
+			end = CLIP_END_BACK;
+		} else if (!album_game_of(st, &one, &shelf, &game)) {
 			snprintf(why, sizeof why, "%s", T(S_ALBUM_CLIP_NO_GAME));
 			end = CLIP_END_NOT;
 		} else if (!clip_meta(m.path, meta, sizeof meta) || !clip_said(meta, "file", file, sizeof file) || strchr(file, '/')) {

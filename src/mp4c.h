@@ -112,6 +112,8 @@ void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, co
  * whatever Repeat says, and nothing keeps its place or MP4's (book_keep). A
  * second one takes the first one's place. */
 void mp4c_aside(const char *path);
+/* The same, standing at second `at` of it */
+void mp4c_aside_held(const char *path, double at);
 void mp4c_aside_end(void);
 bool mp4c_aside_on(void);
 /* A PLAY or a RESUME on its way: asked for, and MP4 has not said yet what

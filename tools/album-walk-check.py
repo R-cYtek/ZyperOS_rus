@@ -446,7 +446,7 @@ def mp4(ms, still):
 class Daemon:
     """A stand-in mp4d (src/mp4d/mp4d.c's protocol): what it is asked, in order"""
     def __init__(self, path):
-        self.got, self.file, self.conn = [], '', None
+        self.got, self.file, self.conn, self.at = [], '', None, 0.0
         self.mute = ()               # hears these, and says nothing: a file still opening
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.bind(str(path))
@@ -460,7 +460,7 @@ class Daemon:
             pass
 
     def state(self, word):
-        self.say(f'STATE\tstate={word}\tpath={self.file}', 'POS\tat=0.0\tlen=34.2')
+        self.say(f'STATE\tstate={word}\tpath={self.file}', f'POS\tat={self.at:.1f}\tlen=34.2')
 
     def end(self):
         self.say(f'END\tpath={self.file}')
@@ -472,18 +472,23 @@ class Daemon:
                 self.conn, _ = self.sock.accept()
             except OSError:
                 return
-            self.say('READY\tproto=7')
+            self.say('READY\tproto=11')
             self.state('stopped')
             self.say('SINK\tdevice=default')
             for line in self.conn.makefile():
                 verb, *rest = line.rstrip('\n').split('\t')
                 arg = dict(x.split('=', 1) for x in rest if '=' in x)
                 if verb == 'PLAY':
-                    self.file = arg['path']
+                    self.file, self.at = arg['path'], float(arg.get('at', 0))
+                    self.say('META\ttitle=x\tartist=\talbum=\tlen=34.2\tchapters=0\tvideo=299x224')
+                if verb == 'SEEK':
+                    self.at = float(arg['at'])
+                    self.got.append(f'SEEK {self.at:.1f}')
+                    self.say(f'POS\tat={self.at:.1f}\tlen=34.2')
                 if verb in ('PLAY', 'PAUSE', 'RESUME', 'STOP'):
                     if verb not in self.mute:
-                        self.state({'PLAY': 'playing', 'PAUSE': 'paused', 'RESUME': 'playing', 'STOP': 'stopped'}[verb])
-                    self.got.append(verb if verb != 'PLAY' else 'PLAY ' + arg['path'])
+                        self.state('paused' if arg.get('paused') == '1' else {'PLAY': 'playing', 'PAUSE': 'paused', 'RESUME': 'playing', 'STOP': 'stopped'}[verb])
+                    self.got.append(verb if verb != 'PLAY' else 'PLAY ' + arg['path'] + (' held' if arg.get('paused') == '1' else ''))
 
 
 def recording(binary, desk, rs, dw, tmp):
@@ -513,32 +518,34 @@ def recording(binary, desk, rs, dw, tmp):
         check(w.up('systems'), 'a recording: the home is up, on Album')
         check(w.step('a', 'Album Library', names[0]), 'A opens its page, on the recording')
         check(w.step('a', 'Album Viewer', names[0]) and not d.got, 'A opens it in the viewer, and it waits')
-        w.press('r2')
         w.press('a')
-        check(asked([play]) and 'album: picture at' not in w.text(), 'A plays it, and R2 before it did nothing')
+        check(asked([play]), 'A plays it')
+        check(dw.until(lambda: w.at('Now Playing')), 'on the player films have')
         w.press('a')
         check(asked([play, 'PAUSE']), 'A pauses it')
         w.press('a')
         check(asked([play, 'PAUSE', 'RESUME']), 'A goes on')
+        d.got.clear()
+        d.at = 34.2
         d.end()
-        check(dw.until(lambda: proc.poll() is not None or 'album: video ended' in w.text()) and len(d.got) == 3, 'it plays to its end, once')
+        check(asked([play + ' held']), 'it plays to its end, and stands there')
         d.got.clear()
         w.press('a')
-        check(asked([play]), 'A: from the start')
-        check(w.step('right', 'Album Viewer', names[1]) and asked([play, 'STOP']), 'Right: the next picture, and it stops')
+        check(asked(['SEEK 0.0', 'RESUME']), 'A: from the start')
+        w.press('r1')
+        check(w.at('Now Playing') and asked(['SEEK 0.0', 'RESUME']), 'R1: no clip after it')
+        # Details, and the picture that is out as a screenshot beside it
+        w.press('x')
+        check(dw.until(lambda: w.state().get('focus') == 'Speed'), 'X: Details, a clip\'s')
+        check(w.to('down', 'Save This Frame', w.state().get('screen')), 'with Save This Frame')
         w.press('a')
-        check(w.step('left', 'Album Viewer', names[0]), 'A hides the bars, and Left: the recording')
-        w.press('r2')
-        check(dw.until(lambda: 'album: bars hidden' in w.text()) and 'album: bars back' not in w.text(), 'whose bars are hidden too')
+        shots = lambda: [p for p in (card / 'Screenshots/SNES').glob('Super Metroid (USA) *.png') if p.stat().st_size and str(p.relative_to(card)) not in names]
+        check(dw.until(lambda: len(shots()) == 1) and struct.unpack('>II', shots()[0].read_bytes()[16:24]) == (299, 224),
+              'which is a screenshot of its game, at its own size')
         d.got.clear()
-        w.press('a')
-        check(asked([play]) and dw.until(lambda: 'album: bars back' in w.text()), 'A plays it, with its bars')
-        check(w.step('start', 'Album Slideshow') and asked([play, 'STOP']), 'START: the slideshow, and it stops')
-        check(w.step('b', 'Album Viewer') and w.to('left', names[0], 'Album Viewer'), 'B: the viewer, and back to it')
-        d.got.clear()
-        w.press('a')
-        check(asked([play]), 'A plays it')
-        check(w.step('b', 'Album Library', names[0]) and asked([play, 'STOP']), 'B: the page, and it stops')
+        w.press('b')
+        check(dw.until(lambda: w.at('Album Viewer', names[0])) and asked(['STOP']), 'B: its picture, and it stops')
+        check(w.step('b', 'Album Library', names[0]), 'B: the page, on it')
         check(w.step('b', 'systems'), 'B: the home')
     finally:
         if proc.poll() is None:

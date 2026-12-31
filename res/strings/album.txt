@@ -984,18 +984,18 @@ ko = 전체 클립
 ru = Весь клип
 
 [album.clip_part]
-note = A value of album.clip_loop: only a part of the clip goes round, which the player sets next.
-en = Part
-zh-Hans = 一段
-es = Una parte
-pt-BR = Uma parte
-fr = Une partie
-de = Ein Teil
-ja = 一部分
-it = Una parte
-vi = Một phần
-ko = 일부
-ru = Часть
+note = A value of album.clip_loop: only a section of the clip or the video goes round, which the player sets next. Title Case in English, as the row's other values
+en = Section
+zh-Hans = 选段
+es = Sección
+pt-BR = Trecho
+fr = Passage
+de = Abschnitt
+ja = 区間
+it = Sezione
+vi = Đoạn
+ko = 구간
+ru = Фрагмент
 
 [album.clip_frame]
 note = The same menu's row: the picture on the screen is saved as a screenshot. Title Case in English.

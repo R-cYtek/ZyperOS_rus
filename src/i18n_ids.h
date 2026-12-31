@@ -1805,6 +1805,7 @@ typedef enum {
 	S_MP4_SET_START,
 	S_MP4_SET_END,
 	S_MP4_PART_SHORT,
+	S_MP4_HINT_CLIP,
 	/* res/strings/music.txt */
 	S_MUSIC_MUSIC,
 	S_MUSIC_VOLUME,

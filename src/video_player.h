@@ -67,6 +67,29 @@ bool vplay_tape(SDL_Renderer *r, const mu_now *mn, float k, const SDL_Rect *pic,
 /* How fast it winds, in a pill at the picture's top, without the effect */
 void vplay_wind_said(SDL_Renderer *r, int top);
 
+/* ---- a game's recording, from Captures ----
+ * It plays beside MP4's queue (mp4c_aside), on the player films have, with a
+ * clip's keys: L1 and R1 are the clips beside it, and it stays at its end. */
+typedef enum { VSIDE_BACK, VSIDE_PREV, VSIDE_NEXT, VSIDE_AWAY } vplay_side_end;
+typedef struct {
+	const char *path;           /* from the card's root */
+	const char *name, *facts;   /* its words in Captures */
+	bool prev, next;            /* clips there are before it and after */
+	void (*frame)(void *ctx);   /* Save This Frame */
+	void *ctx;
+} vplay_side;
+vplay_side_end vplay_side_open(app *a, const vplay_side *s);
+/* One is open */
+bool vplay_side_on(void);
+/* L1 or R1 on it: true when the player closes for another */
+bool vplay_side_step(int d);
+/* It played out: it stands at its end */
+void vplay_side_ended(void);
+/* A: from the start again when it stands at its end */
+void vplay_side_press(void);
+/* What the player calls the video */
+const char *vplay_title(const mu_now *mn);
+
 /* X: the video's Details over `under`, which draws the player. True to lock. */
 bool vplay_more(app *a, void (*under)(app *a, void *ctx));
 

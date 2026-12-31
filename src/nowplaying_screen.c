@@ -362,7 +362,8 @@ bool mp4_select(void) { return g_mp4_said == MP4C_SELECT && !sheet_opens(sheet_p
 mp4_quicked mp4_quick(app *a, mp4_exit *how)
 {
 	const unsigned gen = g_mp4_gen;
-	const select_end end = page_select(a, NULL);
+	/* A game's recording is on MP4's own player, which MP4 would take from it */
+	const select_end end = page_select(a, &(select_page){ .stay = vplay_side_on() });
 	const sheet_asks asks = sheet_mp4_asks();
 	const mu_state st = mp4c_now()->state;
 
@@ -1264,7 +1265,7 @@ static unsigned filled_header(SDL_Renderer *r, const mu_now *mn, float k, float 
 	ui_round_rect(r, &(SDL_Rect){ 0, 0, ZYPEROS_SCREEN_W, NPV_Y }, 0,
 	              ui_col(theme()->surface, (Uint8)(255 * fill * 0.92f)));
 	draw_topbar(r, theme_index(), UI_TEXT_SOFT, true);
-	wait = np_video_title(r, mn->title, mn->index);
+	wait = np_video_title(r, vplay_title(mn), mn->index);
 	SDL_RenderSetViewport(r, NULL);
 	return wait;
 }
@@ -1408,7 +1409,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 		wait = filled_header(r, mn, k, fill);
 	} else if (al > 0) {
 		draw_topbar(r, theme_index(), UI_TEXT_SOFT, true);
-		wait = np_video_title(r, mn->title, mn->index);
+		wait = np_video_title(r, vplay_title(mn), mn->index);
 		if (al < 255)
 			ui_round_rect(r, &(SDL_Rect){ 0, 0, ZYPEROS_SCREEN_W, L.pic.y }, 0,
 			              (SDL_Color){ bg.r, bg.g, bg.b, (Uint8)(255 - al) });
@@ -1513,7 +1514,10 @@ static mp4_exit mp4_now_screen_run(app *a)
 		video = mp4c_video();
 		/* A queue of videos played to its end, or stopped there: back to
 		 * what is under this, which says what is next */
-		if (mp4c_take_over()) { vplay_ended(); break; }
+		if (mp4c_take_over()) {
+			if (!vplay_side_on()) { vplay_ended(); break; }
+			vplay_side_ended();
+		}
 		over = video && vplay_step(plat_now_ms());
 		/* Pictures are decoded only while somebody looks at them. A video
 		 * that is not open yet has none said, and its sound waits for them. */
@@ -1571,7 +1575,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		if (a->in.pressed[IN_BACK] && video && vplay_card()) vplay_card_hide();
 		else if (a->in.pressed[IN_BACK]) break;
 		if (mp4_select()) { how = g_mp4_paged ? MP4_BACK : MP4_CLOSE; break; }
-		if (a->in.pressed[IN_MENU]) {
+		if (a->in.pressed[IN_MENU] && !vplay_side_on()) {
 			mp4c_video_show(false);
 			how = mp4_menu(a, SMP_NOW);
 			if (how != MP4_BACK) break;
@@ -1583,7 +1587,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		 * which made one button mean two things a screen apart; X is Details
 		 * now, on every MP4 screen (2026-12-23). */
 		if (a->in.pressed[IN_ACCEPT] && video && vplay_card()) { uisound_play(DS_SOUND_ACCEPT); mp4c_next(); }
-		else if (a->in.pressed[IN_ACCEPT])  { uisound_play(DS_SOUND_ACCEPT); tape_click(DS_SOUND_TAPE_KEY, video); mp4c_toggle(); }
+		else if (a->in.pressed[IN_ACCEPT])  { uisound_play(DS_SOUND_ACCEPT); tape_click(DS_SOUND_TAPE_KEY, video); if (vplay_side_on()) vplay_side_press(); else mp4c_toggle(); }
 		/* The mode, on music; on a book, which plays in order whatever the
 		 * mode says, its speed; on a video, Fit and Fill (DESIGN.md 11.93),
 		 * kept; its Repeat is MENU's */
@@ -1645,7 +1649,9 @@ static mp4_exit mp4_now_screen_run(app *a)
 		}
 		/* Up on a video is its subtitles (DESIGN.md 11.93), as it is a
 		 * song's words */
-		if (video && a->in.pressed[IN_UP]) {
+		if (vplay_side_on() && (a->in.pressed[IN_UP] || a->in.pressed[IN_DOWN])) {
+			uisound_play(DS_SOUND_EDGE);
+		} else if (video && a->in.pressed[IN_UP]) {
 			uisound_play(vidsubs_n() ? DS_SOUND_MOVE : DS_SOUND_DENY);
 			mp4c_video_show(false);
 			vplay_subs(a, np_video_under);
@@ -1658,7 +1664,9 @@ static mp4_exit mp4_now_screen_run(app *a)
 		}
 		/* Down is the season's episodes, as it is what plays next on a
 		 * song; a film has none */
-		if (video && a->in.pressed[IN_DOWN] && !video_is_episode(mp4c_track(mn->index))) {
+		if (vplay_side_on()) {
+			/* said above */
+		} else if (video && a->in.pressed[IN_DOWN] && !video_is_episode(mp4c_track(mn->index))) {
 			uisound_play(DS_SOUND_EDGE);
 		} else if (video && a->in.pressed[IN_DOWN]) {
 			uisound_play(DS_SOUND_MOVE);
@@ -1673,7 +1681,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		}
 		/* A video's X is its Details (DESIGN.md 11.93), the picture still
 		 * under it and its sound going on, as under MENU */
-		if (video && a->in.pressed[IN_X]) {
+		if (video && (a->in.pressed[IN_X] || (a->in.pressed[IN_MENU] && vplay_side_on()))) {
 			uisound_play(DS_SOUND_ACCEPT);
 			mp4c_video_show(false);
 			lock = vplay_more(a, np_video_under);
@@ -1684,8 +1692,12 @@ static mp4_exit mp4_now_screen_run(app *a)
 			memset(&drawn, 0, sizeof drawn);
 			ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
 		}
+		if (vplay_side_on()) {
+			if ((a->in.pressed[IN_L1] || a->in.pressed[IN_R1]) && vplay_side_step(a->in.pressed[IN_L1] ? -1 : 1)) break;
+		} else {
 		if (in_repeat(&a->in, IN_L1))       { moved_sound(a, IN_L1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_prev(); }
 		if (in_repeat(&a->in, IN_R1))       { moved_sound(a, IN_R1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_next(); }
+		}
 		/* A clip that stands: a picture at a time */
 		if (video && vplay_clip() && mn->state == MU_PAUSED && !vplay_choosing()) {
 			const int by = (in_repeat(&a->in, IN_RIGHT) ? 1 : 0) - (in_repeat(&a->in, IN_LEFT) ? 1 : 0);
