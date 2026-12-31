@@ -1,6 +1,6 @@
 {
  "Terminal": "Terminal",
- "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that...": "Une application qui demande Internet obtient le réseau : des sockets, libcurl pour HTTP et HTTPS, la liste des certificats de confiance du système, une résolution de noms que...",
+ "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that...": "Une application qui demande Internet obtient le réseau : sockets, libcurl pour HTTP et HTTPS, certificats de confiance et résolution de noms.",
  "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that no frame waits for, and the network's state. This page says what works, the pattern that does it safely, and what is not there, so that you can decide if your app can be made today.": "Une application qui demande Internet obtient le réseau : des sockets, libcurl pour HTTP et HTTPS, la liste des certificats de confiance du système, une résolution de noms qu’aucune trame n’attend, et l’état du réseau. Cette page indique ce qui fonctionne, la méthode qui le fait sans risque et ce qui n’existe pas, pour que vous puissiez décider si votre application peut être faite aujourd’hui.",
  "Ask first": "Demander d’abord",
  "What works today": "Ce qui fonctionne aujourd’hui",

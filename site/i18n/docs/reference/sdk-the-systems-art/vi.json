@@ -1,6 +1,6 @@
 {
  "What it does": "Tác dụng",
- "The pixel pictures ZyperOS draws its systems and its card's folders with, for an app whose lists are to wear them: a file manager's row for Roms/Game...": "Các ảnh pixel mà ZyperOS dùng để vẽ các hệ máy và thư mục trên thẻ của nó, dành cho ứng dụng muốn danh sách của mình mang các ảnh đó: một hàng của trình quản lý tệp cho Roms/Game...",
+ "The pixel pictures ZyperOS draws its systems and its card's folders with, for an app whose lists are to wear them: a file manager's row for Roms/Game...": "Các ảnh pixel ZyperOS dùng vẽ hệ máy và thư mục trên thẻ của nó, cho ứng dụng muốn danh sách của mình mang các ảnh đó.",
  "The pixel pictures ZyperOS draws its systems and its card's folders with, for an app whose lists are to wear them: a file manager's row for Roms/Game Boy shows the Game Boy the home screen shows. They are the system's own files and are opened from the system, read only: an app carries no copy of them in its pack, and one that draws them through these calls needs no notice for them.": "Các ảnh pixel mà ZyperOS dùng để vẽ các hệ máy và thư mục trên thẻ của nó, dành cho ứng dụng muốn danh sách của mình mang các ảnh đó: hàng Roms/Game Boy của trình quản lý tệp hiện đúng chiếc Game Boy mà màn hình chính hiện. Chúng là tệp của chính hệ thống và được mở từ hệ thống, chỉ đọc: ứng dụng không mang bản sao nào trong gói, và ứng dụng vẽ chúng qua các lệnh gọi này không cần ghi chú gì về chúng.",
  "Header": "Header",
  "2 functions, 0 types": "2 hàm, 0 kiểu",

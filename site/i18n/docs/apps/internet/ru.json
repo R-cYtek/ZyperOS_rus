@@ -1,6 +1,6 @@
 {
  "Terminal": "Терминал",
- "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that...": "Приложение, которое просит доступ к интернету, получает сеть: сокеты, libcurl для HTTP и HTTPS, системный список доверенных сертификатов, поиск имён, которого не ждёт ни один кадр, и состояние сети.",
+ "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that...": "Приложение, которое просит доступ к интернету, получает сеть: сокеты, libcurl для HTTP и HTTPS, доверенные сертификаты системы и поиск имён.",
  "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that no frame waits for, and the network's state. This page says what works, the pattern that does it safely, and what is not there, so that you can decide if your app can be made today.": "Приложение, которое просит доступ к интернету, получает сеть: сокеты, libcurl для HTTP и HTTPS, системный список доверенных сертификатов, поиск имён, которого не ждёт ни один кадр, и состояние сети. На этой странице сказано, что работает, как делать это безопасно и чего пока нет, чтобы вы могли решить, можно ли сделать ваше приложение уже сегодня.",
  "Ask first": "Сначала спросите",
  "What works today": "Что работает сегодня",

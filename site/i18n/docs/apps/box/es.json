@@ -1,5 +1,5 @@
 {
- "Every app runs in a box that the system makes. The box is the same for an app from the store and for an app that you push over a cable.": "Cada aplicación se ejecuta en un entorno aislado que crea el sistema. El entorno es el mismo para una aplicación de la tienda y para una que envías por cable.",
+ "Every app runs in a box that the system makes. The box is the same for an app from the store and for an app that you push over a cable.": "Cada aplicación se ejecuta en un entorno aislado que crea el sistema. El entorno es igual para una aplicación de la tienda y una que envías por cable.",
  "Every app runs in a box that the system makes. The box is the same for an app from the store and for an app that you push over a cable. This page says what your app has in the box, what it must ask the player for, and what no app can do.": "Cada aplicación se ejecuta en un entorno aislado que crea el sistema. El entorno es el mismo para una aplicación de la tienda y para una que envías por cable. Esta página explica qué tiene tu aplicación en ese entorno, qué debe pedirle al jugador y qué no puede hacer ninguna aplicación.",
  "What every app has": "Qué tiene cada aplicación",
  "What an app asks for": "Qué pide una aplicación",

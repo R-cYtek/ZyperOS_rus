@@ -1,6 +1,6 @@
 {
  "What it does": "Son rôle",
- "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to...": "Pour une vérification, pour des images des écrans d’une application et pour qui essaie une application avant qu’elle soit publiée, une application est pilotée sans que personne y touche et sans changement à...",
+ "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to...": "Pour vérifier une application, capturer ses écrans ou l’essayer avant sa publication, on la pilote sans la toucher.",
  "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to its code: the env <code>ZY_KEYS</code> names a file of steps, a line each.": "Pour une vérification, pour des images des écrans d’une application et pour qui essaie une application avant qu’elle soit publiée, une application est pilotée sans que personne y touche et sans changement à son code : la variable d’environnement <code>ZY_KEYS</code> nomme un fichier d’étapes, une par ligne.",
  "Header": "En-tête",
  "1 function, 0 types": "1 fonction, 0 types",

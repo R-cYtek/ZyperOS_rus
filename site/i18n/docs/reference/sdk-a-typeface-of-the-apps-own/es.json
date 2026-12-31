@@ -1,6 +1,6 @@
 {
  "What it does": "Qué hace",
- "For a page of a book, a file's name in a face of its own, a line in italics: a face the app opens at a size, measures with and draws in.": "Para una página de un libro, el nombre de un archivo en una letra propia, una línea en cursiva: una tipografía que la aplicación abre a un tamaño, con la que mide y en la que dibuja.",
+ "For a page of a book, a file's name in a face of its own, a line in italics: a face the app opens at a size, measures with and draws in.": "Para una página de libro, un nombre de archivo en letra propia o una línea en cursiva: una tipografía que la aplicación abre para medir y dibujar.",
  "For a page of a book, a file's name in a face of its own, a line in italics: a face the app opens at a size, measures with and draws in. The glyphs are drawn once each into one texture a face and put from there, so a whole page of text is one draw.": "Para una página de un libro, el nombre de un archivo en una letra propia, una línea en cursiva: una tipografía que la aplicación abre a un tamaño, con la que mide y en la que dibuja. Los glifos se dibujan una vez cada uno en una textura por tipografía y se colocan desde allí, así que una página entera de texto es un solo dibujo.",
  "Header": "Encabezado",
  "9 functions, 2 types": "9 funciones, 2 tipos",

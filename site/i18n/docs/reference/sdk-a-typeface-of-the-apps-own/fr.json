@@ -1,6 +1,6 @@
 {
  "What it does": "Son rôle",
- "For a page of a book, a file's name in a face of its own, a line in italics: a face the app opens at a size, measures with and draws in.": "Pour une page de livre, le nom d’un fichier dans une police à lui, une ligne en italique : une police que l’application ouvre à une taille, avec laquelle elle mesure et dessine.",
+ "For a page of a book, a file's name in a face of its own, a line in italics: a face the app opens at a size, measures with and draws in.": "Pour une page de livre, un nom de fichier ou une ligne en italique : une police ouverte à une taille, pour mesurer et dessiner.",
  "For a page of a book, a file's name in a face of its own, a line in italics: a face the app opens at a size, measures with and draws in. The glyphs are drawn once each into one texture a face and put from there, so a whole page of text is one draw.": "Pour une page de livre, le nom d’un fichier dans une police à lui, une ligne en italique : une police que l’application ouvre à une taille, avec laquelle elle mesure et dessine. Les glyphes sont dessinés une fois chacun dans une texture par police puis placés depuis celle-ci, de sorte qu’une page entière de texte est un seul tracé.",
  "Header": "En-tête",
  "9 functions, 2 types": "9 fonctions, 2 types",

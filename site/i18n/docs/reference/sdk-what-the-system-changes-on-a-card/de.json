@@ -1,6 +1,6 @@
 {
  "What it does": "Was es tut",
- "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some...": "Die oberste Ebene einer Karte und ihr Bios-Ordner sind für eine App nur lesbar und bleiben so: Ein auf oberster Ebene frei angelegter Name könnte einer sein, den das System ausführt oder liest, und manche...",
+ "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some...": "Oberste Ebene und Bios-Ordner einer Karte bleiben für Apps nur lesbar: Ein dort frei angelegter Name könnte vom System ausgeführt oder gelesen werden.",
  "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some files in Bios are programs. An app with the card permission asks, and the system does the change from outside the app, after it has held the name to its own rules:": "Die oberste Ebene einer Karte und ihr Bios-Ordner sind für eine App nur lesbar und bleiben so: Ein auf oberster Ebene frei angelegter Name könnte einer sein, den das System ausführt oder liest, und manche Dateien in Bios sind Programme. Eine App mit der Karten-Berechtigung fragt, und das System macht die Änderung von außerhalb der App, nachdem es den Namen nach seinen eigenen Regeln geprüft hat:",
  "Header": "Header",
  "16 functions, 2 types": "16 Funktionen, 2 Typen",

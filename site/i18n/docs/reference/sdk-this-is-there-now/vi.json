@@ -1,6 +1,6 @@
 {
  "What it does": "Tác dụng",
- "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a...": "Hệ thống nhận biết một thứ trên thẻ qua đường dẫn của nó: dòng của một bài hát trong danh sách phát hoặc trong yêu thích, số lần phát, ảnh của album, một cuốn sách hay...",
+ "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a...": "Hệ thống nhận biết một thứ trên thẻ qua đường dẫn: dòng bài hát trong danh sách phát hay yêu thích, số lần phát, ảnh album.",
  "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a video was played. An app that moves or renames a file or a folder says so, and those follow it. An app that moves things and does not say so leaves each of them naming a place that is empty.": "Hệ thống nhận biết một thứ trên thẻ qua đường dẫn của nó: dòng của một bài hát trong danh sách phát hoặc trong yêu thích, số lần phát, ảnh của album, một cuốn sách hay video đã xem đến đâu. Ứng dụng di chuyển hoặc đổi tên tệp hay thư mục thì báo, và những thứ đó đi theo. Ứng dụng di chuyển mà không báo thì để mỗi thứ đó trỏ đến một chỗ trống.",
  "Header": "Header",
  "1 function, 0 types": "1 hàm, 0 kiểu",

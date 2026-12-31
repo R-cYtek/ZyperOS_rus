@@ -1,6 +1,6 @@
 {
  "What it does": "Что делает",
- "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a...": "Система знает вещь на карте по её пути: строку песни в плейлисте или в избранном, число проигрываний, картинку альбома, насколько далеко прочитана книга или...",
+ "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a...": "Система знает вещь на карте по её пути: строку песни в плейлисте или в избранном, число проигрываний, картинку альбома.",
  "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a video was played. An app that moves or renames a file or a folder says so, and those follow it. An app that moves things and does not say so leaves each of them naming a place that is empty.": "Система знает вещь на карте по её пути: строку песни в плейлисте или в избранном, число проигрываний, картинку альбома, насколько далеко прочитана книга или просмотрено видео. Приложение, которое перемещает или переименовывает файл или папку, сообщает об этом, и всё это следует за ними. Приложение, которое перемещает вещи и не сообщает, оставляет каждую из этих записей указывающей на пустое место.",
  "Header": "Header",
  "1 function, 0 types": "1 функция, 0 типов",

@@ -1,6 +1,6 @@
 {
  "What it does": "Tác dụng",
- "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then...": "Dành cho các tệp nằm trên thẻ ở chỗ khác ngoài các nơi riêng của ứng dụng: người chơi chọn một thư mục trong danh sách của hệ thống, và từ đó ứng dụng có nó...",
+ "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then...": "Với tệp trên thẻ nằm ngoài các nơi riêng của ứng dụng: người chơi chọn thư mục trong danh sách của hệ thống để ứng dụng dùng.",
  "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then on, at every start, until Remove App. Four at most; a fifth takes the oldest one's place. The system's own folders are not in the list.": "Dành cho các tệp nằm trên thẻ ở chỗ khác ngoài các nơi riêng của ứng dụng: người chơi chọn một thư mục trong danh sách của hệ thống, và từ đó ứng dụng có nó, ở mọi lần khởi động, cho đến khi người chơi chọn Gỡ ứng dụng. Nhiều nhất bốn; thư mục thứ năm thay chỗ thư mục cũ nhất. Các thư mục riêng của hệ thống không có trong danh sách.",
  "Header": "Header",
  "3 functions, 0 types": "3 hàm, 0 kiểu",

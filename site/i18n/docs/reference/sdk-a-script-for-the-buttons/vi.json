@@ -1,6 +1,6 @@
 {
  "What it does": "Tác dụng",
- "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to...": "Để kiểm tra, để chụp ảnh các màn hình của ứng dụng và cho người muốn thử ứng dụng trước khi nó được đưa vào danh sách, ứng dụng được điều khiển mà không cần tay người và không phải đổi gì ở...",
+ "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to...": "Để kiểm tra, chụp màn hình hoặc thử ứng dụng trước khi vào danh sách, ứng dụng được điều khiển mà không cần tay người.",
  "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to its code: the env <code>ZY_KEYS</code> names a file of steps, a line each.": "Để kiểm tra, để chụp ảnh các màn hình của ứng dụng và cho người muốn thử ứng dụng trước khi nó được đưa vào danh sách, ứng dụng được điều khiển mà không cần tay người và không phải đổi mã của nó: biến môi trường <code>ZY_KEYS</code> chỉ tên một tệp các bước, mỗi bước một dòng.",
  "Header": "Header",
  "1 function, 0 types": "1 hàm, 0 kiểu",

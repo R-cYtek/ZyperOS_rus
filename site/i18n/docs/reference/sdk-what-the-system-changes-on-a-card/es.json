@@ -1,6 +1,6 @@
 {
  "What it does": "Qué hace",
- "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some...": "La raíz de una tarjeta y su carpeta Bios son de solo lectura para una aplicación, y siguen así: un nombre creado libremente en la raíz podría ser uno que el sistema ejecute o lea, y algunos...",
+ "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some...": "La raíz de una tarjeta y su carpeta Bios son de solo lectura para una aplicación: el sistema podría ejecutar o leer un nombre creado en la raíz.",
  "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some files in Bios are programs. An app with the card permission asks, and the system does the change from outside the app, after it has held the name to its own rules:": "La raíz de una tarjeta y su carpeta Bios son de solo lectura para una aplicación, y siguen así: un nombre creado libremente en la raíz podría ser uno que el sistema ejecute o lea, y algunos archivos de Bios son programas. Una aplicación con el permiso de la tarjeta pide, y el sistema hace el cambio desde fuera de la aplicación, después de haber sometido el nombre a sus propias reglas:",
  "Header": "Encabezado",
  "16 functions, 2 types": "16 funciones, 2 tipos",

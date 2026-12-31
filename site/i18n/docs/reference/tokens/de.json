@@ -1,5 +1,5 @@
 {
- "The numbers that ZyperOS's own screens are made of: each color, type size, space, corner and time, as an app has them in zyper/tokens.h.": "Die Zahlen, aus denen die eigenen Bildschirme von ZyperOS bestehen: jede Farbe, Schriftgröße, jeder Abstand, jede Ecke und Zeit, so wie eine App sie in zyper/tokens.h hat.",
+ "The numbers that ZyperOS's own screens are made of: each color, type size, space, corner and time, as an app has them in zyper/tokens.h.": "Die Zahlen, aus denen die Bildschirme von ZyperOS bestehen: jede Farbe, Schriftgröße, Abstand, Ecke und Zeit, wie eine App sie in zyper/tokens.h hat.",
  "The numbers that ZyperOS's own screens are made of: each color, type size, space, corner and time, as an app has them in <code class=\"nb\">zyper/tokens.h</code>. This page is made from that header.": "Die Zahlen, aus denen die eigenen Bildschirme von ZyperOS bestehen: jede Farbe, Schriftgröße, jeder Abstand, jede Ecke und Zeit, so wie eine App sie in <code class=\"nb\">zyper/tokens.h</code> hat. Diese Seite wird aus diesem Header erzeugt.",
  "How to use them": "So verwendest du sie",
  "Color": "Farbe",

@@ -14,7 +14,7 @@
  "<kbd class=\"key round\">A</kbd> and <kbd class=\"key round\">B</kbd>": "<kbd class=\"key round\">A</kbd> et <kbd class=\"key round\">B</kbd>",
  "<kbd>S</kbd> and <kbd>A</kbd>": "<kbd>S</kbd> et <kbd>A</kbd>",
  "<kbd class=\"key round\">X</kbd> and <kbd class=\"key round\">Y</kbd>": "<kbd class=\"key round\">X</kbd> et <kbd class=\"key round\">Y</kbd>",
- "Build a small C app on your computer. Try it on three screen shapes. The last step is optional and needs a handheld that can start your own apps.": "Créez une petite application en C sur votre ordinateur. Essayez-la sur trois formes d’écran. La dernière étape est facultative et nécessite une console capable de lancer vos propres applications.",
+ "Build a small C app on your computer. Try it on three screen shapes. The last step is optional and needs a handheld that can start your own apps.": "Créez une petite application C sur votre ordinateur et testez trois formes d’écran. La dernière étape, facultative, exige une console qui la lance.",
  "Only for the optional step 8": "Uniquement pour l’étape facultative 8",
  "You write": "Vous écrivez",
  "C, about 20 lines": "Du C, environ 20 lignes",

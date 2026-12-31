@@ -1,6 +1,6 @@
 {
  "What it does": "Qué hace",
- "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then...": "Para archivos guardados en otra parte de la tarjeta que no sean los lugares propios de la aplicación: el jugador elige una carpeta en la lista del propio sistema, y la aplicación la tiene desde entonces...",
+ "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then...": "Para archivos fuera de los lugares propios de la aplicación: el jugador elige una carpeta en la lista del sistema y la aplicación la conserva.",
  "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then on, at every start, until Remove App. Four at most; a fifth takes the oldest one's place. The system's own folders are not in the list.": "Para archivos guardados en otra parte de la tarjeta que no sean los lugares propios de la aplicación: el jugador elige una carpeta en la lista del propio sistema, y la aplicación la tiene desde entonces, en cada arranque, hasta Quitar app. Cuatro como máximo; una quinta ocupa el lugar de la más antigua. Las carpetas propias del sistema no están en la lista.",
  "Header": "Encabezado",
  "3 functions, 0 types": "3 funciones, 0 tipos",

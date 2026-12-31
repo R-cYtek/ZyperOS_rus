@@ -1,6 +1,6 @@
 {
  "Terminal": "Terminal",
- "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that...": "Ứng dụng xin quyền internet sẽ có mạng: socket, libcurl cho HTTP và HTTPS, danh sách chứng chỉ tin cậy của hệ thống, tra cứu tên miền mà không khung hình nào phải chờ, và trạng thái mạng.",
+ "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that...": "Ứng dụng xin quyền internet sẽ có mạng: socket, libcurl cho HTTP và HTTPS, chứng chỉ tin cậy của hệ thống và tra cứu tên miền.",
  "An app that asks for the internet gets the network: sockets, libcurl for HTTP and HTTPS, the system's list of trusted certificates, a name lookup that no frame waits for, and the network's state. This page says what works, the pattern that does it safely, and what is not there, so that you can decide if your app can be made today.": "Ứng dụng xin quyền internet sẽ có mạng: socket, libcurl cho HTTP và HTTPS, danh sách chứng chỉ tin cậy của hệ thống, tra cứu tên miền mà không khung hình nào phải chờ, và trạng thái mạng. Trang này nói cái gì chạy được, mẫu làm an toàn, và còn thiếu gì, để bạn quyết định liệu ứng dụng của mình có làm được ngay hôm nay không.",
  "Ask first": "Hỏi trước",
  "What works today": "Những gì dùng được hôm nay",

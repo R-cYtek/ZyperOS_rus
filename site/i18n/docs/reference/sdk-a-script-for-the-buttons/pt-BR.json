@@ -1,6 +1,6 @@
 {
  "What it does": "O que faz",
- "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to...": "Para uma verificação, para imagens das telas de um app e para quem testa um app antes de ele ser listado, um app é conduzido sem nenhuma mão nele e sem mudança...",
+ "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to...": "Para verificar, capturar telas ou testar um app antes de ele ser listado, o app é conduzido sem nenhuma mão nele e sem mudança no código.",
  "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to its code: the env <code>ZY_KEYS</code> names a file of steps, a line each.": "Para uma verificação, para imagens das telas de um app e para quem testa um app antes de ele ser listado, um app é conduzido sem nenhuma mão nele e sem mudança no código: a variável de ambiente <code>ZY_KEYS</code> cita um arquivo de passos, um por linha.",
  "Header": "Cabeçalho",
  "1 function, 0 types": "1 função, 0 tipos",

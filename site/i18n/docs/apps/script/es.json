@@ -1,6 +1,6 @@
 {
  "Terminal": "Terminal",
- "An app is driven with no hand on it and no change to its code: a text file says which button goes down at which frame, and the library gives those...": "Una aplicación se maneja sin ninguna mano encima y sin cambiar su código: un archivo de texto dice qué botón baja en qué fotograma, y la biblioteca entrega esas...",
+ "An app is driven with no hand on it and no change to its code: a text file says which button goes down at which frame, and the library gives those...": "Una aplicación se maneja sin manos ni cambios en su código: un archivo de texto dice qué botón baja en cada fotograma y la biblioteca los entrega.",
  "An app is driven with no hand on it and no change to its code: a text file says which button goes down at which frame, and the library gives those presses to the app as a player's. It is how a maker takes the same pictures of an app every time, how a check holds a screen to what it showed yesterday, and how the catalog tries an app before it is listed.": "Una aplicación se maneja sin ninguna mano encima y sin cambiar su código: un archivo de texto dice qué botón baja en qué fotograma, y la biblioteca entrega esas pulsaciones a la aplicación como si fueran de un jugador. Así es como un autor toma siempre las mismas imágenes de una aplicación, como una comprobación exige que una pantalla sea igual a la de ayer y como el catálogo prueba una aplicación antes de listarla.",
  "The file": "El archivo",
  "Waiting for the app": "Esperar a la aplicación",

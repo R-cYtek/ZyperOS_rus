@@ -1,6 +1,6 @@
 {
  "What it does": "Что делает",
- "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some...": "Корень карты и её папка Bios доступны приложению только для чтения и такими остаются: имя, свободно созданное в корне, могло бы оказаться тем, что система запускает или читает, а некоторые...",
+ "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some...": "Корень карты и её папка Bios доступны приложению только для чтения и такими остаются.",
  "A card's top and its Bios folder are read only to an app, and stay so: a name made freely at the top could be one the system runs or reads, and some files in Bios are programs. An app with the card permission asks, and the system does the change from outside the app, after it has held the name to its own rules:": "Корень карты и её папка Bios доступны приложению только для чтения и такими остаются: имя, свободно созданное в корне, могло бы оказаться тем, что система запускает или читает, а некоторые файлы в Bios — программы. Приложение с разрешением на карту просит, а система делает изменение снаружи приложения, предварительно проверив имя по своим правилам:",
  "Header": "Header",
  "16 functions, 2 types": "16 функций, 2 типа",

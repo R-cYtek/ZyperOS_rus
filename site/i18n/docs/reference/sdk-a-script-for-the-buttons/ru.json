@@ -1,6 +1,6 @@
 {
  "What it does": "Что делает",
- "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to...": "Для проверки, для картинок экранов приложения и для тех, кто пробует приложение до того, как оно попало в список, приложением управляют без участия рук и без изменений в...",
+ "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to...": "Для проверки, для картинок экранов и для тех, кто пробует приложение до его появления в списке, приложением управляют без участия рук.",
  "For a check, for pictures of an app's screens and for whoever tries an app before it is listed, an app is driven with no hand on it and no change to its code: the env <code>ZY_KEYS</code> names a file of steps, a line each.": "Для проверки, для картинок экранов приложения и для тех, кто пробует приложение до того, как оно попало в список, приложением управляют без участия рук и без изменений в его коде: переменная окружения <code>ZY_KEYS</code> называет файл с шагами, по строке на каждый.",
  "Header": "Header",
  "1 function, 0 types": "1 функция, 0 типов",

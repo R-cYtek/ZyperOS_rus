@@ -1,6 +1,6 @@
 {
  "What it does": "Was es tut",
- "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a...": "Das System erkennt etwas auf einer Karte an seinem Pfad: die Zeile eines Lieds in einer Playlist oder in den Favoriten, wie oft es gespielt wurde, das Bild eines Albums, wie weit ein Buch oder ein...",
+ "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a...": "Das System erkennt etwas auf einer Karte am Pfad: ein Lied in Playlist oder Favoriten, wie oft es gespielt wurde oder das Bild eines Albums.",
  "The system knows a thing on a card by its path: a song's line in a playlist or in the favorites, its plays, an album's picture, how far a book or a video was played. An app that moves or renames a file or a folder says so, and those follow it. An app that moves things and does not say so leaves each of them naming a place that is empty.": "Das System erkennt etwas auf einer Karte an seinem Pfad: die Zeile eines Lieds in einer Playlist oder in den Favoriten, wie oft es gespielt wurde, das Bild eines Albums, wie weit ein Buch oder ein Video gespielt wurde. Eine App, die eine Datei oder einen Ordner verschiebt oder umbenennt, meldet es, und diese Angaben folgen. Eine App, die etwas verschiebt und das nicht meldet, lässt alle diese Angaben auf einen leeren Ort zeigen.",
  "Header": "Header",
  "1 function, 0 types": "1 Funktion, 0 Typen",
