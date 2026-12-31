@@ -338,8 +338,10 @@ and `ZYPEROS_SDL_PAD` where they are needed. Copy the closest one and turn
 off what is not tried. `HAS_APPS=1` says the image carries the tools for
 apps and the handheld has portkeys; whether its kernel can hold an app's
 box is asked of the kernel when the first app is started. Leave
-`APPS_KERNEL` and `APPS_TRIED` out of a new port: with no line there are no
-apps and Apps on the home says that they are not ready there, and both come with the handheld's first app (docs/apps.md, "Which
+`APPS_KERNEL` and `APPS_OPEN` out of a new port: with no line there are no
+apps, and Apps on the home says that they are not ready there. `APPS_KERNEL`
+comes with the kernel's level, and a test card's build then starts the first
+app. `APPS_OPEN=1` opens every app in a release (docs/apps.md, "Which
 handhelds start apps").
 
 **Flash Drive** (the image's `usbdrive`, `HAS_USBDRIVE=1`) has the Pixel 2's
@@ -1221,7 +1223,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor where its GPU's driver has a 32-bit build, `zyperos/ports-lib32gl.config` where it has none. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **Desktop OpenGL for ports.** Add `BR2_PACKAGE_LIBGLVND=y` in its defconfig, on a Mesa driver. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **Vulkan for ports.** Add `BR2_PACKAGE_FNA3D=y` in its defconfig, on a Mesa Vulkan driver, and a port seen with it on a real one. Check: `make check-portgfx`, `make check-pico8-display`. Say it in [the guide](guide.md#portmaster).
-- **App store.** Add `DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's level (`docs/apps.md`), and `APPS_TRIED` once Limit Test ran on one. Check: `make check-zyapp`, `make check-appslevel`, `make check-app-run`. Say it in [the guide](guide.md#apps).
+- **App store.** Add `DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's level (`docs/apps.md`), `APPS_OPEN=1` to open it in a release, and Limit Test passed on one. Check: `make check-zyapp`, `make check-appslevel`, `make check-app-run`. Say it in [the guide](guide.md#apps).
 - **Files, with its text editor.** Add nothing of its own, where it starts apps. Check: `make check-zyapp`. Say it in [the guide](guide.md#files).
 - **Book reader.** Add nothing of its own, where it starts apps. Check: `make check-zyapp`. Say it in [the guide](guide.md#books).
 - **Video in apps.** Add the profile's `video`, from `tools/zyvideo-bench.c` run on one, and its `video_memory` where boards of it differ in their memory. Check: `make check-zyvideo`, `make check-devices`.

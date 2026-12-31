@@ -623,8 +623,8 @@ static bool manifest_in(const char *dir, zypack_manifest *m, char *why, size_t w
 }
 
 /* Whether a pack of the card may be opened at all. Where launch.sh starts
- * the first packs alone (a release candidate on a handheld that no app was
- * tried on), it names them in ZYPEROS_APPS_FIRST, "id=SHA-256" with spaces
+ * the first packs alone (a release candidate on a handheld that is not
+ * open yet), it names them in ZYPEROS_APPS_FIRST, "id=SHA-256" with spaces
  * between, and no other pack is mounted, here as there. The name only takes
  * away: without it every pack may, as in a release. */
 static bool pack_may_open(const char *id, const char *pack)

@@ -29,15 +29,16 @@ An app does not start from an empty screen. The library draws and sounds as the 
 
 Use `zy_screen_of` for the screen layout. Use `zy_has` for features such as a second stick or a motor.
 
-The system image also determines which packs the launcher can start. These limits apply to the **release candidates of ZyperOS 1.1.3**.
+From **ZyperOS 1.1.3-rc.3**, every handheld whose image supports apps opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does.
 
-| Image | Can I try my own app? |
-|---|---|
-| R36S and models that use the R36S image | The launcher permits other packs if the system and app checks pass. |
-| GKD Pixel 2, BatleXP G350, TrimUI Brick and Brick Pro, Smart Pro and Smart Pro S | The launcher accepts only specific builds of Books, Files and Limit Test. |
-| Anbernic RG35XX SP | This image does not support apps. |
+| Handheld | Can I try my own app? | Limit Test on a real one |
+|---|---|---|
+| R36S and models that use the R36S image | Yes | Passed |
+| TrimUI Brick Pro | Yes | Passed |
+| GKD Pixel 2, BatleXP G350, TrimUI Brick, Smart Pro and Smart Pro S | Yes | Not run yet |
+| Anbernic RG35XX SP | This image does not support apps. | Not run yet |
 
-A different build of an app with the same name does not qualify. Developer Mode does not change these limits.
+Limit Test is a small app of ours. It starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.
 
 `zyper run --as` uses the handheld's screen and input settings on your computer. It cannot confirm launch support on the handheld.
 

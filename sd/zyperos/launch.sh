@@ -36,9 +36,11 @@ SDCARD=/mnt/SDCARD
 #   APPS_KERNEL      not 1 or 0: the level this handheld's apps need its
 #                    kernel to state (src/zyrun.h, "What a kernel states about
 #                    apps"), 1 to 9999. Unset, or anything else, no apps
-#   APPS_TRIED       the Board item of the first app that was started on this
-#                    handheld. Empty: none was yet, and a release has no apps
-#                    there (apps_open)
+#   APPS_OPEN        1: every app of the store opens on this handheld, in a
+#                    release as in a release candidate. Anything else, or no
+#                    line: a new handheld, where a release has no apps
+#                    (apps_open). It says nothing of what was tried on a real
+#                    one: config/feature-gaps does
 #   HAS_ZYHOME       MENU+START held, back to the home (ZyperOS/zyhome in the
 #                    payload)
 #   HAS_USBDRIVE     Computer Connected > USB Drive (the image's usbdrive)
@@ -74,7 +76,7 @@ device_radios() { :; }     # in the background, once Diatom has started
 BACKLIGHT=
 WIFI_DOWN="it did not come up"
 APPS_KERNEL=
-APPS_TRIED=
+APPS_OPEN=
 
 # The handheld's part. Tested first: `.` on a missing file ends a
 # non-interactive shell, and this one ending would leave no ZyperOS, the boot
@@ -1618,7 +1620,7 @@ APP_CARD2=/run/cardslot/state
 # read with the shell's own words. A start reads that file and asks nobody.
 # Two lines of device.sh come before that answer, read at each start: the
 # level this handheld's apps need of its kernel, handed to zyrun as it is
-# written, and the first app that was started on it (apps_open).
+# written, and whether apps are open on it (apps_open).
 # With no answer for this system yet (a first start, or a system that
 # changed), the launcher shows what the image says, and the first request to
 # start an app asks; a no then hides Apps from the launcher that comes back.
@@ -1664,10 +1666,15 @@ apps_gone() {
 # system's version: APPS_WHY where not. No program.
 #
 # A level its apps need of a kernel must be named: with none, or with
-# something that is no level, nobody could say what its kernel lacks. And an
-# app must have been started on it once, by hand (APPS_TRIED). Until then a
-# release has no Apps there, and a test build can, which is how the first one
-# gets started. A test build is what the launcher calls one, by the version
+# something that is no level, nobody could say what its kernel lacks. And the
+# handheld must be open (APPS_OPEN=1). There the version is not looked at, so
+# what a release candidate opens, the release after it opens too. The kernel
+# is asked on an open handheld as on any other (apps_probe), and its no
+# closes Apps there.
+#
+# The rest is for a new handheld, whose device.sh is not open yet. A release
+# has no Apps there, and a test build can, which is how the first app gets
+# started. A test build is what the launcher calls one, by the version
 # alone (src/reportlink.c's report_test_build): a release candidate, rc.N, or
 # a test card's build, test.N at its end. The kernel's level holds in a test
 # build as in any other.
@@ -1709,11 +1716,8 @@ apps_open() {
 		APPS_WHY="its device.sh names no level its apps need of a kernel (APPS_KERNEL)"
 		return 1 ;;
 	esac
-	case $APPS_TRIED in
-	'' | 0* | *[!0-9]*) ;;
-	*) return 0 ;;
-	esac
-	APPS_WHY="no app was started on this handheld yet (device.sh's APPS_TRIED)"
+	[ "$APPS_OPEN" != 1 ] || return 0
+	APPS_WHY="apps are not open on this handheld yet (device.sh's APPS_OPEN)"
 	case $APPS_VERSION in *-*) pre=${APPS_VERSION#*-} ;; esac
 	case $pre in rc.*) ;; *) case ${pre##*-} in test.*) ;; *) return 1 ;; esac ;; esac
 	case $pre in *[0-9]) ;; *) return 1 ;; esac
@@ -1723,10 +1727,10 @@ apps_open() {
 		APPS_FIRST_ONLY=1
 		# For zystore too, which mounts no other pack to read its name
 		export ZYPEROS_APPS_FIRST="$APPS_FIRST_PACKS"
-		echo "apps: open here for the first packs alone, in a release candidate; no app was started on this handheld yet" >> "$LOG"
+		echo "apps: open here for the first packs alone, in a release candidate; a release has no apps on this handheld yet" >> "$LOG"
 		return 0 ;;
 	esac
-	echo "apps: open here because this is a test build; no app was started on this handheld yet" >> "$LOG"
+	echo "apps: open here because this is a test build; a release has no apps on this handheld yet" >> "$LOG"
 	return 0
 }
 # The system an answer is for, into APPS_KEY: the running kernel's own line,
@@ -2029,7 +2033,7 @@ run_app() {
 		echo "app: $id not started: no $dir/app.zyper" >> "$LOG"
 		return
 	fi
-	# A release candidate before the first app here (apps_open)
+	# A release candidate on a handheld that is not open (apps_open)
 	if [ -n "$APPS_FIRST_ONLY" ] && ! apps_first "$id"; then
 		echo "app: $id not started: on this handheld a release candidate starts only the first packs (APPS_FIRST_PACKS)" >> "$LOG"
 		app_no newer "$id"

@@ -21,8 +21,11 @@ CHECKS += check-app-run
 #| again, and a no of one start alone (the question not asked, no cgroup2 mounted, zyrun killed) is
 #| not kept; on each handheld that has the tools, with its own device.sh and zyrun's own reader
 #| (`tools/zyrun-level.c`), nothing starts and there are no Apps on a kernel that states no level,
-#| on one that states less than `APPS_KERNEL`, and with no such line, nor in a release with
-#| `APPS_TRIED` empty, where a test build (the versions `src/reportlink.c` calls one) can have them
+#| on one that states less than `APPS_KERNEL`, and with no such line; with each handheld's own
+#| `APPS_OPEN` as its device.sh has it, a release, a release candidate and a test card's build each
+#| start any app of the store on the images of the check's own list, and none of them on a kernel
+#| with no word; and with `APPS_OPEN` not 1, a new handheld, a release has no Apps, where a test
+#| build (the versions `src/reportlink.c` calls one) can have them
 #| on a kernel that states the level alone, a test card's with every app and a release candidate
 #| with the store and with no app started but Books, Files and Limit Test, each known by the sum of
 #| its one pack: yes, the launcher

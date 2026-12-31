@@ -37,9 +37,9 @@ APPS_KERNEL=1
 HAS_APPS=1
 ZYRUN=/bin/sh
 ZYAPP=/bin/sh
-APPS_TRIED=
+APPS_OPEN=
 case "$2" in
-    open) APPS_TRIED=124 ;;
+    open) APPS_OPEN=1 ;;
     hidden) ZYAPP=$PWD/missing ;;
     disabled) HAS_APPS=0; APPS_KERNEL= ;;
 esac

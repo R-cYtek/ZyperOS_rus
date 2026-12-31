@@ -1251,13 +1251,10 @@ def ports32(h):
     return no(h.img.why_off("BR2_PACKAGE_LIB32", "the 32-bit libraries"))
 
 
-def first_app(h):
-    """The Board item of the first app that was started on this handheld, by
-    hand: APPS_TRIED of its card's start script, where a script two handhelds
-    share has a line for each (`smartpro) APPS_TRIED=...`). Empty: none yet"""
+def apps_open(h):
+    """Whether its card's start script opens every app in a release (APPS_OPEN=1)"""
     text = (ROOT / "sd" / h.image_id / "device.sh").read_text()
-    tried = dict(re.findall(r"^(?:(\S+)\) *)?APPS_TRIED=(\d*)", text, re.M))
-    return tried.get(h.id, tried.get("*", tried.get("", "")))
+    return re.findall(r"^APPS_OPEN=(\S*)", text, re.M) == ["1"]
 
 
 def apps(h, helper="DEV_HELPER_APPS"):
@@ -1267,9 +1264,8 @@ def apps(h, helper="DEV_HELPER_APPS"):
         return no(f"`HAS_APPS=0` in `sd/{h.image_id}/device.sh`" + (f": {words}" if words else ""))
     if not h.helper(helper):
         return unhelped(h, helper, "app store" if helper == "DEV_HELPER_STORE" else "tools for apps")
-    if not first_app(h):
-        return no(f"a release has it once a first app was started on one, by hand (`APPS_TRIED` in "
-                  f"`sd/{h.image_id}/device.sh`)")
+    if not apps_open(h):
+        return no(f"it is not open in a release yet (`APPS_OPEN` in `sd/{h.image_id}/device.sh`)")
     return yes()
 
 
@@ -2140,10 +2136,10 @@ ROWS = [
         check="`make check-portgfx`, `make check-pico8-display`", guide="portmaster", since="1.1.3"),
     row("Games and ports", "App store",
         "Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_APPS=1` in its device.sh, "
-        "and a first app started on one, by hand (`APPS_TRIED`)",
+        "and `APPS_OPEN=1`, which opens every app in a release too. Not tried yet until Limit Test passed on one",
         lambda h: apps(h, "DEV_HELPER_STORE"), ["DEV_HELPER_STORE", "DEV_HELPER_APPS", "sh:HAS_APPS"],
         add="`DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's "
-            "level (`docs/apps.md`), and `APPS_TRIED` once Limit Test ran on one",
+            "level (`docs/apps.md`), `APPS_OPEN=1` to open it in a release, and Limit Test passed on one",
         check="`make check-zyapp`, `make check-appslevel`, `make check-app-run`", guide="apps", since="1.1.3",
         needs=[(None, lambda h: h.helper("DEV_HELPER_APPS") == h.img.sh("HAS_APPS")[0],
                 "one of `DEV_HELPER_APPS` (its image's build) and `HAS_APPS=1` (its device.sh) without the other")]),
@@ -2712,7 +2708,10 @@ def matrix(hs):
             ") has a column of its own: its profile is its own, its image's build and config the other's.", ""]
     clones = clone_boards()
     if clones:
-        out += [f"The R36S's column holds for its clone boards too, which wear its profile: {clones}.", ""]
+        # The profile's video is for the memory it was measured with (dev_plays_video), and theirs is slower
+        but = " In one row it does not: Video in apps is for the R36S's own board, as no clone board was measured." if \
+            next(h for h in every if h.id == "r36s").v("video") else ""
+        out += [f"The R36S's column holds for its clone boards too, which wear its profile: {clones}.{but}", ""]
     groups = []
     for r in ROWS:
         if r["group"] not in groups:
