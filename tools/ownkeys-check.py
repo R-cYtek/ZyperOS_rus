@@ -125,7 +125,7 @@ static int g_pad_fd, g_keys_fd, g_jack_fd;
 static char g_pad_path[32], g_motor_path[32];
 ''' + function('diatom/port/pixel2.c', 'static void input_scan(void)\n{')
     + function('diatom/port/pixel2.c', 'static int jack_state(void)\n{')
-    + function('diatom/port/pixel2.c', 'static int jack_present(void)\n{'), '''
+    + '#define jack_present gain_jack_route\n' + function('diatom/port/pixel2.c', 'static int gain_jack_route(void)\n{'), '''
 	char own[32];
 
 	g_pad_fd = g_keys_fd = g_jack_fd = -1;
