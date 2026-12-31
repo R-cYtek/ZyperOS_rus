@@ -425,6 +425,8 @@ static void slowed(int w, int h, const tape_look *l, uint64_t ms)
 	const int tick = (int)(ms % 3600000u / 33), vy = k < .05 ? 0 : shakes[(tick >> 1) & 7];
 	const double by = l->still ? h * l->still_y + pow(fmin(1.0, t / l->still), 1.6) * h * (1.15 - l->still_y)
 	                           : h * .45 + pow(fmin(1.0, t / 1700.0), 1.6) * h * .75;
+	/* A still picture's colors come back together as its noise goes */
+	const int slip = l->still ? (int)(256.0 * (1.0 - past)) : 256;
 	int x, y;
 
 	for (y = 0; y < h; y++) {
@@ -438,7 +440,9 @@ static void slowed(int w, int h, const tape_look *l, uint64_t ms)
 
 		for (x = 0; x < w; x++) {
 			const int p = x + dx < w ? x + dx : w - 1, hi = p + 1 < w ? p + 1 : p, lo = p ? p - 1 : 0;
-			int r = (int)(src[hi] >> 16) & 255, g = (int)(src[p] >> 8) & 255, b = (int)src[lo] & 255;
+			const int r0 = (int)(src[p] >> 16) & 255, b0 = (int)src[p] & 255;
+			int r = r0 + ((((int)(src[hi] >> 16) & 255) - r0) * slip) / 256, g = (int)(src[p] >> 8) & 255;
+			int b = b0 + ((((int)src[lo] & 255) - b0) * slip) / 256;
 			const int even = (r + 2 * g + b) >> 2;
 
 			r += ((even - r) * drain) >> 8;

@@ -47,6 +47,29 @@ int main(void)
 			ck(all, "a picture of every size, look and moment");
 			free(px);
 		}
+	/* A picture that stands still is the game's own once its noise has gone,
+	 * colors in place, and with no tape at all (a clip a picture at a time) */
+	{
+		uint32_t px[256 * 224];
+		tape_look l = { .k = 1.0, .forward = true, .slow = true, .still = 1000, .still_y = .5, .gone = 1.0, .foot_gone = 1.0, .top = "STILL", .under = "0:01" };
+		bool same[3] = { true, true, true };
+
+		for (i = 0; i < 256 * 224; i++) px[i] = (i * 2654435761u >> 7) & 0xffffff;
+		for (w = 0; w < 3; w++) {
+			static const uint64_t since[3] = { 200, 1400, 0 };
+			const uint32_t *o;
+
+			l.slow_ms = since[w];
+			l.k = w == 2 ? 0.0 : 1.0;
+			o = tape_draw(px, 256, 224, 256 * 4, 4, &l, 5000, &ow, &oh);
+			for (i = 0; o && i < (unsigned)(ow * oh); i++)
+				same[w] = same[w] && o[i] == px[(i / (unsigned)ow) / (unsigned)(ow / 256) * 256 + (i % (unsigned)ow) / (unsigned)(ow / 256)];
+			same[w] = same[w] && o;
+		}
+		ck(!same[0], "a tape held still has its noise at first");
+		ck(same[1], "and then every pixel is the game's");
+		ck(same[2], "with no tape on it, from the first");
+	}
 	tape_free();
 
 	ck(tape_speed(0) == 1.5 && tape_speed(1000) == 1.5, "1.5x for a second");

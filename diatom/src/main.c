@@ -5225,6 +5225,7 @@ static bool clip_show(const diatom_session *sn, double fps)
 	const double slow = g_slow > 0 ? g_slow : .5;
 	enum { WHOLE, SET_A, SET_B } part = WHOLE;      /* A sets a part's start, then its end */
 	bool part_trims = false, slowly = false, going = false, on = true, menu = false;
+	bool stepped = false;           /* a picture at a time: each one as the game drew it */
 	double pos, owed = 0, lead = 0, heard = 0, wound = 1.0;
 	uint64_t side_ms = 0, still_ms, bar_ms;
 	long part_a = 0, stood = -1;
@@ -5326,6 +5327,7 @@ static bool clip_show(const diatom_session *sn, double fps)
 				g_clip.play = !g_clip.play;
 				if (g_clip.play && pos >= (double)last) pos = (double)(g_clip.loop == CLIP_LOOP_PART ? g_clip.a : first);
 				still_ms = ms;
+				stepped = false;
 			}
 			if (down & Y) {
 				slowly = !slowly;
@@ -5351,6 +5353,7 @@ static bool clip_show(const diatom_session *sn, double fps)
 		} else if ((up & (left | right)) && side_ms && ms - side_ms < STEP_FIRST_MS) {
 			pos = round(pos) + (up & left ? -1.0 : 1.0) * (g_clip.play ? CLIP_JUMP * fps : 1.0);
 			still_ms = ms;
+			stepped = !g_clip.play;
 		}
 		if (!(pad & (left | right))) side_ms = 0;
 		wind_back = (pad & L2) && !through;
@@ -5462,7 +5465,7 @@ static bool clip_show(const diatom_session *sn, double fps)
 				l.gone = 0.0;
 			} else if (stands && part == WHOLE) {
 				l.top = "STILL";
-				l.k = g_vhs ? 1.0 : 0.0;
+				l.k = g_vhs && !stepped ? 1.0 : 0.0;
 				l.slow = true;
 				l.slow_ms = ms - still_ms;
 				l.still = STILL_MS;
