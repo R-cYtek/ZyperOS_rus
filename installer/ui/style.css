@@ -2179,7 +2179,7 @@ section[data-step=compress] #quality-card { margin: 0 0 10px; }
 .tile-scene { display: grid; place-items: center; height: 150px; margin: 0 0 14px; align-self: stretch; }
 .tile-scene img.zy { height: 84px; width: auto; image-rendering: pixelated; }
 .scene { position: relative; overflow: hidden; }
-.scene img { position: absolute; image-rendering: pixelated; max-width: none; pointer-events: none; }
+.scene canvas { display: block; max-width: none; pointer-events: none; }
 [data-group=setup] .tile { min-height: 300px; justify-content: flex-start; padding: 16px 18px 18px; }
 [data-group=setup] .tile > span:not(.tag):not(.tile-scene) { line-height: 1.45; }
 [data-group=setup].tiles { gap: 16px; }

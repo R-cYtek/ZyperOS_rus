@@ -37,6 +37,6 @@
 	window.zIntroSound = (t, T, n) => {
 		if (!list) list = score(T);
 		if (!had && n) { had = true; list = [...list, ...pops(T, n)].sort(byTime); } // (counted once the scene has them, just before they come out)
-		while (list.length && list[0][0] <= t) { const [at, go] = list.shift(); if (!settings.sfx || t - at > .1) continue; const c = musicAudio(); if (c.state === "running") go(c); }
+		while (list.length && list[0][0] <= t) { const [at, go] = list.shift(); if (!settings.sfx || t - at > .1) continue; const c = musicAudio(); if (musicReady()) go(c); }
 	};
 })();
