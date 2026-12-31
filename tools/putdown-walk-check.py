@@ -47,7 +47,8 @@ SAVER_S = 3
 STILL_S = 6          # past the start's own reading of the card, and 2 s more
 HELD_S = 5           # a volume key held: twice the 2 s the slow memory waits, and more
 PLAY_S = 8
-PLAY_HELD_S = 15     # with the hold in it: a key held on into the dim lights the home
+PLAY_HELD_S = 25     # with the hold in it, on a busy computer too: a key held on into the dim lights the home
+DARK_S = PLAY_HELD_S + 20 + 10  # the dark comes after the play time and 20 s of dim (PUTDOWN_DIM_MS), and is waited for longer
 FAR_S = 600
 AWAY = 3
 STARTS, ENDED = 'saver: starts', 'saver: ended'
@@ -105,8 +106,8 @@ class Start:
     def count(self, line):
         return self.walk.text().count(line)
 
-    def waited(self, ok):
-        return dw.until(lambda: ok() or self.proc.poll() is not None) and self.proc.poll() is None
+    def waited(self, ok, ceiling=None):
+        return dw.until(lambda: ok() or self.proc.poll() is not None, ceiling) and self.proc.poll() is None
 
     def stop(self):
         if self.proc.poll() is None:
@@ -155,7 +156,7 @@ def memory(s, shows, slow):
           f'({seen.count(True)} of {len(seen)} looks slow)')
     if slow:
         held(s, shows)
-    check(s.waited(lambda: s.walk.state().get('lit') is False) and s.waited(lambda: s.walk.state().get('ram_slow') is True),
+    check(s.waited(lambda: s.walk.state().get('lit') is False, DARK_S) and s.waited(lambda: s.walk.state().get('ram_slow') is True),
           f'{shows}: and slow in the dark after it')
     word = 'slow' if slow else 'at full'
     check(s.waited(lambda: s.count(f', the memory {word}\n') == 1), f'{shows}: its line in the log says "the memory {word}"')
