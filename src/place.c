@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "place.h"
+#include "appshelf.h"
 
 #include "atomic.h"
 #include "config.h"
@@ -463,14 +464,27 @@ void keep_first_place(app *a)
 	if (!place_read(tag, file, dir)) remember_place(a);
 }
 
+static bool place_restore_waiting(app *a);
+
 bool place_restore_pending(app *a)
+{
+	if (g_pending.on && !strcmp(g_pending.tag, APPS_TAG)) return false;
+	return place_restore_waiting(a);
+}
+
+bool place_restore_apps(app *a)
+{
+	return g_pending.on && !strcmp(g_pending.tag, APPS_TAG) && place_restore_waiting(a);
+}
+
+static bool place_restore_waiting(app *a)
 {
 	if (!g_pending.on) return false;
 	g_pending.on = false;
 	/* Only on the home, on the shelf the start stood on: the player has not
 	 * moved since */
 	if (moved_since(a, g_pending.stood) || !place_apply(a, g_pending.tag, g_pending.file, g_pending.dir)) return false;
-	fprintf(stderr, "place: back on %s, its shelf in from the second card\n", g_pending.tag);
+	fprintf(stderr, "place: back on %s, its shelf arrived\n", g_pending.tag);
 	return true;
 }
 

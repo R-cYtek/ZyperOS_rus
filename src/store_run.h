@@ -140,6 +140,8 @@ typedef struct {
 	/* STW_CONSENT (src/store_run.c's own): a consent held to the kept
 	 * list's record of the app, as the card has it now */
 	stm_consent consent;
+	bool stick;
+	const char *first; /* immutable for this launcher */
 	bool holds;
 } stw_req;
 

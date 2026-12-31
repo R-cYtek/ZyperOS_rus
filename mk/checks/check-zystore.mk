@@ -58,7 +58,7 @@ check-zystore: build-native/zystore-check build-native/zystore.check build-nativ
 # so and passes, as check-update does
 STORE_SRC := store/main.c store/rules.c store/status.c src/appcat.c src/signed/appcat_kept.c \
              src/signed/listsign.c src/zypack.c src/zyapp.c src/atomic.c
-STORE_HDR := store/store.h src/appcat.h src/signed/listsign.h src/zypack.h src/zyapp.h src/atomic.h
+STORE_HDR := store/store.h src/appcat.h src/appfirst.h src/signed/listsign.h src/zypack.h src/zyapp.h src/atomic.h
 STORE_CC = $(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' -Isrc -Istore
 build-native/zystore: $(STORE_SRC) $(STORE_HDR) FORCE
 	@mkdir -p build-native

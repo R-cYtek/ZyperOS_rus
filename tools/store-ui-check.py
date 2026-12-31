@@ -332,6 +332,8 @@ allow = args[args.index('--allow') + 1] if '--allow' in args else None
 words = [a for i, a in enumerate(args)
          if not a.startswith('--') and (i == 0 or args[i - 1] not in ('--card', '--allow', '--build', '--folder'))]
 cmd, aid = words[0], (words[1] if len(words) > 1 else '')
+with open(os.path.join(here, 'worker-profile'), 'a') as p:
+    print(cmd, os.environ.get('ZYPEROS_STORE_STICK', '?'), os.environ.get('ZYPEROS_STORE_PIN', ''), file=p)
 with open(os.path.join(here, 'zystore.calls'), 'a') as f:
     f.write(' '.join(args[:args.index('--card')] if '--card' in args else args) + '\n')
 plan = json.load(open(os.path.join(here, 'plan.json')))
@@ -774,6 +776,9 @@ def part_sticks(tmp):
         if d.up:
             open_store(d)
             check('Night Drive' in rows(d), 'a handheld with sticks is offered the app that needs one')
+            profile = base / 'worker-profile'
+            check(until(lambda: profile.exists() and 'refresh 1 ' in profile.read_text(), bool, WAIT),
+                  'the R36S refresh worker gets the stick capability')
         d.end()
 
 
@@ -805,6 +810,9 @@ def part_get(tmp):
         d.tap('right')
         d.tap('a')
         got = until(lambda: calls(base), lambda c: any(x.startswith('install') for x in c), WAIT)
+        expected = 'install 0 ' + hashlib.sha256(b'block-drop').hexdigest()
+        check(expected in (base / 'worker-profile').read_text().splitlines(),
+              'the Pixel 2 install worker gets no stick and the digest the player saw')
         check('install block-drop --allow rumble lights --build 32' in got,
               f'Install passes exactly the rows it showed, and the build they were for '
               f'({[c for c in got if c.startswith("install")]})')
@@ -947,6 +955,10 @@ def part_states(tmp):
         st = d.state()
         check(asked and st.get('screen') == 'store Games',
               f'a kept list and a catalog that then has none: the kept list is shown, not "Nothing here yet" ({st.get("screen")}, asked: {asked})')
+        # The stand-in records a call before it writes the result. Both
+        # refresh and the queued artwork lookup can still change the frame.
+        check(ended(d, 'refresh', 'said by the check'), 'the empty refresh ended')
+        check(ended(d, 'art block-drop', 'done'), 'the first row artwork lookup ended')
         # The list with nothing moving on it, and then an app's page: a frame
         # a second (src/pace.h's heartbeat) and no more, so three take over a
         # second. Every pass drew before, three in 0.05 s. A slow computer

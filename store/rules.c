@@ -79,6 +79,17 @@ bool store_match(const appcat_app *rec, const zypack_manifest *m, char *why, siz
 	}
 	if (strcmp(rec->runtime, m->runtime)) return no(why, why_len, "runtime", rec->runtime, m->runtime);
 	if (strcmp(rec->folder, m->folder)) return no(why, why_len, "card folder", rec->folder, m->folder);
+	/* Neither parser permits duplicate needs. Compare sets, not their order. */
+	if (rec->nneeds != m->nneeds) {
+		snprintf(a, sizeof a, "%d", rec->nneeds);
+		snprintf(b, sizeof b, "%d", m->nneeds);
+		return no(why, why_len, "number of device requirements", a, b);
+	}
+	for (i = 0; i < rec->nneeds; i++) {
+		for (j = 0; j < m->nneeds; j++)
+			if (!strcmp(rec->needs[i], m->needs[j])) break;
+		if (j == m->nneeds) return no(why, why_len, "device requirement", rec->needs[i], "missing");
+	}
 	/* What it asks for: the same things, each for the same reason, in any
 	 * order. Neither has one twice (src/zypack.h, src/appcat.h), so the
 	 * same count and every one of the list's found is the same set. */
@@ -117,7 +128,10 @@ unsigned store_more(const zypack_manifest *on_card, unsigned allowed, const appc
 
 bool store_starts(const appcat_app *rec, int level)
 {
-	return rec && rec->api <= level && !strcmp(rec->runtime, "native");
+	static const char *const has[] = { "stick" };
+	const char *stick = getenv("ZYPEROS_STORE_STICK");
+
+	return appfirst_offers(getenv("ZYPEROS_APPS_FIRST"), rec, level, has, stick && !strcmp(stick, "1"));
 }
 
 void store_state_line(const appcat *cat, int level, const char *id, long build, bool from_card,

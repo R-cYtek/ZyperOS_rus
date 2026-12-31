@@ -812,6 +812,7 @@ bool launch_app(app *a, const char *id, const char *display)
 	FILE *f;
 
 	/* The cursor is on this app, on a shelf */
+	if (!apps_has()) return false;
 	if (v && a->screen == SCREEN_GAMES && v->cursor >= 0 && v->cursor < v->list.count && id &&
 	    !strcmp(sv_game(v, v->cursor)->file, id) &&
 	    is_apps(&a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)]))

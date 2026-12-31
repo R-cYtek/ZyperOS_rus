@@ -12228,6 +12228,7 @@ int main(int argc, char *argv[])
 		shelf_album_pass(&a);
 		/* An app's files from zyapp, and its icons after a change of
 		 * look (src/apps_screen.h) */
+		if (last_render) apps_receive(&a);
 		apps_tick(&a);
 
 		/* Back on the shelf, so any menu MENU closed is closed: put the flag

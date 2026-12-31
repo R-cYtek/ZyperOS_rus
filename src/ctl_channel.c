@@ -9,6 +9,7 @@
 #include "panel.h"
 #include "menukeys_screen.h"
 #include "platform.h"
+#include "apps_screen.h"
 #include "putdown_home.h"
 #include "shelfbuild.h"
 #include "launch_screen.h"
@@ -218,6 +219,11 @@ static int ctl_app(const ctl_cmd *c, char *id, size_t n, const char **code, char
 
 	snprintf(apps, sizeof apps, "%s/Apps", P_CARD);
 	if (!ctl_path_app(apps, c->path, name, sizeof name)) return 0;
+	if (!apps_has()) {
+		*code = "not-ready";
+		snprintf(msg, mn, "Apps unavailable");
+		return -1;
+	}
 	if (!zypack_id_ok(name)) {
 		*code = "bad-path";
 		snprintf(msg, mn, "%s: %s is not an app's id", c->path, name);

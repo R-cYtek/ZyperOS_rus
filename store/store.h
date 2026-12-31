@@ -39,6 +39,9 @@
  *                            --build and --folder say which record that yes
  *                            was for: the build the question was made from,
  *                            and its card folder's name where it has one.
+ *                            The launcher also passes the digest of that
+ *                            build in ZYPEROS_STORE_PIN. Other bytes under
+ *                            the same build cannot use the old answer.
  *                            Where the list's record is another by now (a
  *                            newer build, a folder of another name), the yes
  *                            does not stand: ZYSTORE_ASKS, nothing fetched,
@@ -62,6 +65,11 @@
  *                            most, then every update that asks for nothing
  *                            new, one at a time, never a running app's
  *   zystore status           print the status file
+ *
+ * The launcher's device profile supplies ZYPEROS_STORE_STICK=1 for a
+ * stick on either side. No other value grants the capability. Where
+ * ZYPEROS_APPS_FIRST is set, only the exact listed id=digest pairs
+ * are eligible. These constraints also apply to state and auto.
  *
  * Options, before or after the command: --card DIR (/mnt/SDCARD), --cacert
  * FILE (<card>/ZyperOS/cacert.pem). Neither the keys nor the catalog's
@@ -211,7 +219,8 @@
 
 /* No first pack (ZYPEROS_APPS_FIRST, store/main.c) is larger: launch.sh's
  * APPS_FIRST_MOST */
-#define STORE_FIRST_MAX (16 << 20)
+#include "appfirst.h"
+#define STORE_FIRST_MAX APPFIRST_MAX
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -276,7 +285,7 @@ unsigned store_record_asks(const appcat_app *rec);
 unsigned store_manifest_asks(const zypack_manifest *m);
 
 /* Whether the manifest found inside a downloaded pack is the list's record:
- * the id, the build, the lowest API level, the runtime, the card folder, and
+ * the id, the build, the lowest API level, the runtime, device needs, the card folder, and
  * what it asks for with each reason, since the reasons are what the player
  * read before saying yes. False with one sentence in `why` (STORE_WHY bytes
  * hold any). The pack's bytes were checked against the record's SHA-256
@@ -291,7 +300,7 @@ bool store_match(const appcat_app *rec, const zypack_manifest *m, char *why, siz
 unsigned store_more(const zypack_manifest *on_card, unsigned allowed, const appcat_app *rec);
 
 /* Whether this system starts the record's app at all: its level at or
- * under `level` and its runtime native (src/zyapp.h starts no other yet) */
+ * under `level`, native runtime, device needs and release restrictions. */
 bool store_starts(const appcat_app *rec, int level);
 
 /* state.txt's line for one installed app, with its newline, by the rule at

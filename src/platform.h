@@ -474,7 +474,8 @@ void plat_terminate(void);   /* shared: platform.c */
 
 /* Run a child to completion, watching the power button while it runs.
  * envkv is a NULL-terminated array of "KEY=value" strings added to this
- * process's own environment, or NULL for that environment alone. */
+ * process's own environment, or NULL for that environment alone. A bare
+ * key omits that variable from the child. */
 int  plat_run(char *const argv[], const char *const envkv[], const char *workdir);   /* shared: platform.c */
 bool plat_run_power_pressed(void);   /* shared: platform.c */
 /* Say that something equivalent to a power press has happened, for the paths
