@@ -70,10 +70,12 @@ static int slow_open(AVFormatContext *f, AVDictionary **o)
 	usleep(300000);
 	return avformat_find_stream_info(f, o);
 }
+static atomic_int received;                /* frames the picture thread has decoded */
 static int slow_receive(AVCodecContext *c, AVFrame *f)
 {
 	const int r = avcodec_receive_frame(c, f);
 
+	if (r == 0) atomic_fetch_add(&received, 1);
 	if (r == 0 && !atomic_load(&restart_probe)) usleep(26000);
 	return r;
 }
@@ -356,6 +358,28 @@ int main(int argc, char **argv)
 	CHECK(ok && atomic_load(&landed_early), "a visible PLAY seeks to a keyframe before its target");
 	CHECK(abs(atomic_load(&ready_ms) - 13500) <= 17,
 	      "the picture at sound release must reach 13.5 s, got %d ms", atomic_load(&ready_ms));
+	/* Nor is it shown: a film that opens a second before its place, and
+	 * then goes on from it, looks like a skip */
+	CHECK(g_at_first - g_was == 1,
+	      "and it is the first one shown: %d on the way there", (int)(g_at_first - g_was) - 1);
+
+	/* The same film asked for again: its decoder is kept. Held first, so
+	 * that every picture from here on is the second PLAY's. */
+	send_cmd(&(qcmd){ .c = C_PAUSE });
+	usleep(300000);
+	atomic_store(&g_given, 0);
+	g_was = __atomic_load_n(&g_shm->serial, __ATOMIC_ACQUIRE);
+	{
+		qcmd q = { .c = C_PLAY, .at = 13.5, .speed = 1, .sound = -1, .subs = -1, .play = 41 };
+
+		atomic_store(&resume_probe, 1);
+		snprintf(q.path, sizeof q.path, "%s", argv[1]);
+		send_cmd(&q);
+	}
+	ok = sound(60);
+	atomic_store(&resume_probe, 0);
+	CHECK(ok && g_at_first - g_was == 1,
+	      "nor when the same film is asked for again: %d on the way there", (int)(g_at_first - g_was) - 1);
 
 	begin(argv[1], 5, true);
 	usleep(1500000);

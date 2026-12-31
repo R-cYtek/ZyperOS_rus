@@ -53,15 +53,17 @@ static void interrupt_play(const char *film, const char *song, bool stall, bool 
 {
 	atomic_store(&blocked, stall);
 	begin(film, 13.5, false);
+	/* On its way from the keyframe to its place: pictures decoded, and
+	 * none of them out */
+	const int from = atomic_load(&received);
 	const double deadline = mono() + 3;
-	while (mono() < deadline && !(stall ? far_waits() :
-	       __atomic_load_n(&g_shm->serial, __ATOMIC_ACQUIRE) != g_was)) {
+	while (mono() < deadline && !(stall ? far_waits() : atomic_load(&received) > from + 2)) {
 		struct pollfd fd = { .fd = g_wake[0], .events = POLLIN };
 		unsigned char buf[128];
 		if (poll(&fd, 1, 10) > 0) (void)read(fd.fd, buf, sizeof buf);
 	}
-	CHECK(!atomic_load(&g_given) && (stall ? far_waits() :
-	      __atomic_load_n(&g_shm->serial, __ATOMIC_ACQUIRE) != g_was),
+	CHECK(!atomic_load(&g_given) && __atomic_load_n(&g_shm->serial, __ATOMIC_ACQUIRE) == g_was &&
+	      (stall ? far_waits() : atomic_load(&received) > from + 2),
 	      "still waiting for picture during %s", stall ? "blocked read" : "preroll");
 	if (replace) {
 		qcmd q = { .c = C_PLAY, .speed = 1, .sound = -1, .subs = -1, .play = 42 };

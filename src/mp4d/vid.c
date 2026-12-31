@@ -622,6 +622,7 @@ static void *vthread(void *arg)
 	vdec *d = NULL;
 	unsigned seen = 0, sub_seen = 0;
 	bool have = false, preroll = false;
+	bool opening = false;           /* no picture of this PLAY is out yet */
 	double pts = 0, shown_at = 0, asked_at = 0, speed, late;
 	long dropped = 0, shown = 0;
 
@@ -670,13 +671,14 @@ static void *vthread(void *arg)
 				__atomic_store_n(&g_shm->active, d ? 1u : 0u, __ATOMIC_RELEASE);
 				if (d) { d->play = play; vdec_subs(d, sub); vdec_seek(d, at); }
 				have = false;
-				preroll = true;
+				preroll = opening = true;
 				shown = dropped = 0;
 			} else if (new_play || fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub || d->cut || d->skip_before >= 0) {
 				if (d->sub_asked != sub) vdec_subs(d, sub);
 				vdec_seek(d, at);
 				have = false;
 				preroll = true;
+				if (new_play) opening = true;
 			}
 			pthread_mutex_lock(&V.mu);
 			/* No picture of it, or the one it has is the one asked for */
@@ -718,8 +720,11 @@ static void *vthread(void *arg)
 		}
 		if (!have) {
 			const unsigned waited = far_waited();
-			/* Paused, a jump shows where it lands and nothing before */
-			const double by = V.playing ? fmax(shown_at, asked_at) + STILL : INFINITY;
+			/* Paused, a jump shows where it lands and nothing before.
+			 * So does a PLAY from a saved place: its sound waits for
+			 * the picture of that place, and one from before it
+			 * would stand still and then skip. */
+			const double by = V.playing && !opening ? fmax(shown_at, asked_at) + STILL : INFINITY;
 			int r;
 
 			pthread_mutex_unlock(&V.mu);
@@ -731,7 +736,7 @@ static void *vthread(void *arg)
 				/* A long way there, or jumps faster than the
 				 * decoder: the picture still moves, as with a file
 				 * too heavy for the CPU */
-				if (mono() - shown_at >= STILL) {
+				if (!opening && mono() - shown_at >= STILL) {
 					pthread_mutex_unlock(&V.mu);
 					publish(d, pts);
 					pthread_mutex_lock(&V.mu);
@@ -762,7 +767,7 @@ static void *vthread(void *arg)
 			publish(d, pts);
 			av_frame_unref(d->fr);
 			pthread_mutex_lock(&V.mu);
-			have = preroll = false;
+			have = preroll = opening = false;
 			V.there = seen;
 			shown_at = mono();
 			continue;
