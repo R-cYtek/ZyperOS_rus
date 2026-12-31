@@ -8,9 +8,16 @@ The [public catalog](https://github.com/tarikbc/ZyperOS-Apps) builds each app of
 2. Test your app on a [compatible handheld](handheld.md).
 3. Enter your name in `LICENSE` and the manifest's `by` field.
 4. Enter your repository address in `source`.
-5. Add one to five pictures in `shots/`. [A button script](script.md) can capture them.
+5. Add one to five pictures in `shots/`. [The pictures](rules.md#the-pictures) shows how to take them.
 6. Run `zyper check --strict` from the app folder.
 7. Correct each warning before submission.
+8. Publish the source, then push a tag for the version. The last command below prints the commit for your entry.
+
+```sh title="Terminal"
+git tag v1.0.0
+git push origin HEAD v1.0.0
+git rev-parse "v1.0.0^{commit}"
+```
 
 Use the account that owns the source repository when possible. A different sender needs an ownership review.
 
@@ -42,11 +49,11 @@ tested    r36s
 | Line | What you write |
 |---|---|
 | `id` | The id in your `zyper.manifest`. It is also the folder's name. |
-| `source` | Your repository: an `https://` address that anyone can clone. |
+| `source` | Your repository: an `https://` address that anyone can clone, the same as in your manifest. |
 | `tag` | The version's tag. |
 | `commit` | The commit that the tag points at, its full hash. |
 | `subdir` | The folder of the repository that has `zyper.manifest`. `.` for its top. |
-| `tested` | The handhelds you ran it on, by their ids. |
+| `tested` | The handhelds you ran it on, by [their ids](handhelds.md), with a space between them. Name at least one. |
 
 The name, the version, the build number, the license and what the app asks for are read from your manifest at that commit. You do not write them again.
 
@@ -60,7 +67,7 @@ List only the handhelds you tested. Explain why the app needs each permission. C
 4. After the checks pass, the [ZyperOS Board](https://zyperos.com/board) shows the app, its source and its permissions.
 5. The store owner must approve every new app and every update. A clear report gives no automatic approval.
 6. The Board checks the exact commit and report again before the merge. A changed commit requires a new decision.
-7. After the merge, the catalog builds and signs the release. The store lists it on compatible handhelds.
+7. After the merge, the catalog builds and signs the release, and the store lists the app. [Some images](what-an-app-is.md#an-app-never-asks-which-handheld-it-is-on) do not start it yet.
 
 ## A new version
 
