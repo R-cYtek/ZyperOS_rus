@@ -17618,8 +17618,11 @@ to the sheet. A tile's page opens there once it says that it does
 **Where it opens.** A second MENU release on the first menu opens the
 sheet. There is no double-tap timer. A chord consumes its own release.
 The top hint names the selected key beside a down arrow. With a full
-status row the compact hint sits above the clock. B leaves one screen.
-MENU on a child page retains the stack's exit.
+status row the compact hint sits above the clock. **B Back** sits below
+the panel at the same left margin as Back in Quick Settings.
+It replaces the shelf or player's hints. The panel still fits six full
+rows on a 4:3 screen. B leaves one screen. MENU on a child page retains
+the stack's exit.
 
 SELECT still opens the sheet on the home, a
 shelf, every page and menu, and the in-game menu; and MENU held with SELECT

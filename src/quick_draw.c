@@ -958,7 +958,7 @@ static unsigned body_key_of(const quick_view *v)
 /* The middle of the header belongs to the menu while it is up. Keep the
  * clock and the measured status marks clear. A full status line still has
  * the strip above it, without changing the menu's row count. */
-void quick_menu_hint(app *a, float alpha)
+void quick_menu_hint(app *a, float alpha, bool paused)
 {
 	SDL_Renderer *r = a->r;
 	const ds_theme *th = theme();
@@ -968,7 +968,6 @@ void quick_menu_hint(app *a, float alpha)
 	TTF_Font *font = ui_font(UI_F_META);
 	const Uint8 al = (Uint8)(255 * alpha);
 	const int pad = DS_HINTS_GAP_SPREAD, gap = DS_HINT_GAP;
-	const int bw = page_hint_width("B", T(S_GAMES_BACK), false);
 	int left, right, x, cy, w, size = DS_TOPBAR_PILL;
 	int kw = ui_button_width(key, size);
 	SDL_Rect q;
@@ -1004,10 +1003,14 @@ void quick_menu_hint(app *a, float alpha)
 	x += ui_text(r, font, text, x, ui_cap_y(font, cy), -1, ui_col(th->text, al));
 	ds_more(r, x + gap + DS_MORE_W / 2, cy - DS_MORE_H / 2, false, ui_col(th->accent_ink, al));
 
-	/* Keep Back inside the lower padding, clear of the list's centered
-	 * triangle and of the strip that stays visible below the sheet. */
-	cy = (g_menu_body.y + g_menu_body.h + g_menu_panel.y + g_menu_panel.h) / 2;
-	page_hint_fade(r, "B", T(S_GAMES_BACK), g_menu_body.x + g_menu_body.w - bw, cy, false, false, al);
+	/* The same left edge as Quick Settings. The paused game's scrim is
+	 * dark in either theme. */
+	cy = canvas_foot_y();
+	font = page_font(PAGE_ACTION);
+	ui_button_pressed(r, "B", DS_TOPBAR_IN + DS_HINT_GLYPH / 2, cy, DS_HINT_GLYPH,
+	                  UI_BUTTON_PLAIN, 0.0f, 1.0f, alpha);
+	ui_text(r, font, T(S_GAMES_BACK), DS_TOPBAR_IN + DS_HINT_GLYPH + DS_HINT_GAP,
+	        ui_cap_y(font, cy), -1, ui_col(paused ? theme_at(DS_DARK)->text : th->text, al));
 }
 
 /* The sheet's ground, its edge and its handle, the top line, and the keys

@@ -69,6 +69,6 @@ void tabs_turn(menu_tabs *t, int dir);
 void menu_panel(app *a, const char *heading, const menu_row *rows,
                 int n, int sel, int fixed_w, unsigned accent,
                 const unsigned *vcolors, bool visits_all, int loop_at,
-                const char *heading_note, mm_pose pose);
+                const char *heading_note, mm_pose pose, int kind);
 
 #endif

@@ -65,10 +65,10 @@ def fixture(name, music, games=True):
     return base, env
 
 
-def shot(base, env, name, layout, theme, lang='en'):
+def shot(base, env, name, layout, theme, lang='en', extra=()):
     file = base / f'{name}.png'
     r = subprocess.run([str(BIN), '--shot', str(file), '--screen', 'systems', '--status', STATUS,
-                        '--home', layout, '--theme', theme, '--lang', lang], env=env, cwd=ROOT,
+                        '--home', layout, '--theme', theme, '--lang', lang, *extra], env=env, cwd=ROOT,
                        capture_output=True, text=True)
     assert r.returncode == 0, (name, r.stderr[-2000:])
     return Image.open(file).convert('RGB'), r.stderr
@@ -142,6 +142,31 @@ def look(what, base, env, layout, theme, lang='en', home=True):
         fails.append(f'{what}: {bad}')
     return img, said
 
+
+# A menu replaces the Home legend. B stands on the same baseline as
+# Home's first key, outside the panel, with its word to the right.
+for theme in ('light', 'dark'):
+    menu, said = shot(none, env_none, 'menu-' + theme, 'spotlight', theme, extra=('--menu',))
+    k = keys(menu)
+    if len(k) != 1 or abs(k[0][0] - MARGIN) > 2 or abs(k[0][1] - MARGIN - KEY) > 3:
+        fails.append(f'{theme}: Back is not alone at the left of the menu foot: {k}')
+    if 'fit: drawn: Back' not in said:
+        fails.append(f'{theme}: no Back caption')
+
+    # The paused picture stays dark in either theme. Check the caption
+    # itself, clear of the circle, and the last row above it.
+    game, said = shot(none, env_none, 'paused-' + theme, 'spotlight', theme,
+                      extra=('--screen', 'games', '--gamemenu', '0'))
+    # The renderer can log a clipped seventh row too. Check the ink
+    # inside the sixth row, centered at y=631 on a 1024x768 canvas.
+    row = game.crop((MARGIN + KEY, 611, EDGE // 2, 651)).convert('L')
+    low, high = row.getextrema()
+    if 'fit: drawn: Core Settings' not in said or high - low < 100:
+        fails.append(f'{theme}: missing sixth game row')
+    caption = game.crop((MARGIN + KEY + 8, FOOT[1], MARGIN + 4 * KEY, FOOT[3]))
+    low, high = caption.convert('L').getextrema()
+    if high - low < 100:
+        fails.append(f'{theme}: Back is missing or too dark over a paused game')
 
 for layout in ('spotlight', 'grid'):
     for theme in ('light', 'dark'):

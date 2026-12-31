@@ -984,6 +984,7 @@ static void shot_draw_ctltab(app *a, menu_tabs *tabs)
 	}
 	st.tabs = tabs;
 	st.quick_menu = true;
+	st.backdrop = gm_backdrop;
 	st.side = ctlscr_side;
 	st.side_w = CTLSCR_SIDE_W;
 	st.vcolors = vcol;
@@ -1226,6 +1227,7 @@ static void shot_draw_gamemenu(app *a)
 		st.follow_tint = true;
 		st.tabs = &tabs;
 		st.quick_menu = true;
+		st.backdrop = gm_backdrop;
 		an = achtab_rows(a, &f, gm_at_source(), &ab, arows, MENU_RUN_ROWS, st.fixed_w, &st);
 		asel = shot_gamemenu_sel < an ? shot_gamemenu_sel : an - 1;
 		/* Where the runner puts the cursor (menu_run_body): off a dead row
@@ -1295,7 +1297,7 @@ static void shot_draw_gamemenu(app *a)
 		if (bg) SDL_DestroyTexture(bg);
 		return;
 	}
-	menu_draw_styled(a, &(menu_style){ .tabs = &tabs, .quick_menu = true, .side = g_menu_side,
+	menu_draw_styled(a, &(menu_style){ .tabs = &tabs, .quick_menu = true, .backdrop = gm_backdrop, .side = g_menu_side,
 	                                  .fixed_w = gm_width(a), .follow_tint = true },
 	                 gm_tab_name(tabs.at), rows, n, shot_gamemenu_sel < n ? shot_gamemenu_sel : n - 1);
 	g_menu_side = NULL;
@@ -2418,7 +2420,14 @@ static void shot_compose_once(app *a)
 			g_tabs.t0 = 0;
 		}
 	}
-	draw_shelf(a);
+	/* A still of Controls covers the shelf's keys just like the last
+	 * frame of opening it from the menu. */
+	if (shot_controls >= 0 && !mm_depth()) {
+		const int lv = mm_open(anim_now(), false);
+
+		draw_shelf(a);
+		mm_close(lv, anim_now(), 0, false);
+	} else draw_shelf(a);
 	if (shot_wifi_page) {
 		wifi_ui w = { .n = 2, .on = true, .scanned = true, .connected = true, .via_phone = net_via_phone };
 		menu_row rows[12];

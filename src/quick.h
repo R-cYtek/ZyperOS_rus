@@ -211,8 +211,8 @@ extern const quick_tile quick_tile_wifi, quick_tile_bluetooth, quick_tile_transf
 bool quick_open(app *a, quick_where where);
 /* Whether the sheet is on the screen: a hotkey's and the screenshot's ask */
 bool quick_is_open(void);
-/* The opening key above the first menu and B at its foot. */
-void quick_menu_hint(app *a, float alpha);
+/* The opening key above the first menu and B below its panel. */
+void quick_menu_hint(app *a, float alpha, bool paused);
 /* The sheet as what stands behind a question a tile asks over it
  * (power_ask's `over`): the sheet at rest under the question's scrim. NULL
  * while the sheet is not open. */
