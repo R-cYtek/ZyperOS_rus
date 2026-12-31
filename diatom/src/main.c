@@ -5477,7 +5477,6 @@ static int run_session_inner(const diatom_session *sn)
 	 * by a reviewer before that. Off until SETIDLE turns it back on. */
 	g_idle_after_ms = g_idle_warn_ms = 0;
 	idle_restart();
-	if (!sn->paused) take_waiting_lines(&stop);
 
 	/* The display handover, and the reason the protocol separates ERROR from
 	 * EXIT: from here the launcher must stop drawing. Announced before the
@@ -5485,14 +5484,19 @@ static int run_session_inner(const diatom_session *sn)
 	/* The loading picture, if the load came to one, stops here: the warmup's
 	 * frames are the game's */
 	diatom_loading_end();
+	/* A set sent with RUN is watched from the first frame. A launcher that is
+	 * still fetching one sends SETCHEEVOS when it arrives; both paths run the
+	 * same loader. RUN's before the lines that wait: a set sent while the
+	 * game loaded is the newer one, and stands. */
+	if (sn->cheevos) diatom_cheevos_load(sn->cheevos);
+	/* Not before the loading picture's end: its thread draws until then, and
+	 * a border or a layout goes to the same display. A game that starts
+	 * paused takes its lines up to its PAUSE (start_paused). */
+	if (!sn->paused) take_waiting_lines(&stop);
 	diatom_proto_send("RUNNING");
 	g_shown_owed = true;
 	g_phase = PHASE_RUNNING;   /* a crash from here on is EXIT, not ERROR */
 
-	/* A set sent with RUN is watched from the first frame. A launcher that is
-	 * still fetching one sends SETCHEEVOS when it arrives; both paths run the
-	 * same loader. */
-	if (sn->cheevos) diatom_cheevos_load(sn->cheevos);
 	/* The cheats that are on, handed to the core now the game and its state
 	 * are in (a GPU core's state comes after the warmup, and they are handed
 	 * again then). A core that holds the last game's is reset, and while one
