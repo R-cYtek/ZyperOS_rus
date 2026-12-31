@@ -463,6 +463,11 @@ the kernel's line) before its slot script. A port decides each of these:
   charging screen read (`src/powerscreens.c`, `charge_boot`). For a charger
   that comes during a power-off, plastron's `lastoff` restarts the handheld
   (`etc/default/lastoff`'s `ONLINE`) and `device.sh` says `HAS_OFF_PENDING=1`.
+- **A first start before anybody gets it.** `make check-spl-start` starts the
+  committed file's first stage on this computer, for the A133 and the H700 so
+  far (a new board is a row in `tools/spl-start.c`). It cannot say that a real
+  unit starts: no image goes out with a boot loader that no unit of that
+  handheld has started from a freshly written card.
 
 ### The start's time
 
