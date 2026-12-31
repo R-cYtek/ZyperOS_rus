@@ -71,7 +71,7 @@ function endOf(say, f, job, sent, mig) {
 		return end;
 	}
 	// ---- it stopped before the end
-	const p = say.problem || {}, names = (l) => { const a = l.map((i) => (job.picksOf ? job.picksOf(i) : (games[i] || {}).name)).filter(Boolean); return a.length > 2 ? tr("{names} and {n} more", { names: a.slice(0, 2).join(", "), n: (a.length - 2).toLocaleString() }) : trAnd(a); };
+	const p = say.problem || {}, names = (l) => { const a = l.map((i) => (job.picksOf ? job.picksOf(i) : (games[i] || {}).name)).filter(Boolean); return a.length > 2 ? tr("{names} and {n} more", { names: trList(a.slice(0, 2)), n: (a.length - 2).toLocaleString() }) : trAnd(a); };
 	const gone = s.cardRemoved, full = s.cardFull, stop = s.left || [], rest = gone || full || stop, all = games.length;
 	end.sub = [all && sent ? (all === 1 ? trn(s.copied || 0, "{n0} of {all} game was copied", "{n0} of {all} game were copied", { n0: n0(s.copied || 0), all: all.toLocaleString() }) : trn(s.copied || 0, "{n0} of {all} games was copied", "{n0} of {all} games were copied", { n0: n0(s.copied || 0), all: all.toLocaleString() })) : f.cancelled ? tr("You stopped it") : "", time && tr("after {time}", { time })].filter(Boolean).join(" · ");
 	if (rest.length && end.tiles.length < 6) end.tiles.push([n0(rest.length), trn(rest.length, "game not copied", "games not copied"), size(rest.reduce((n, i) => n + (games[i] ? games[i].bytes : 0), 0)), f.cancelled ? "" : "warn"]);

@@ -103,7 +103,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	$("basic-tiles").after(sx);
 
 	const SN = (t) => zApp.SHELF_NAME[t] || t;
-	const names = (list, n = 3) => list.length <= n ? list.join(", ") : tr("{list} and {list2} more", { list: list.slice(0, n).join(", "), list2: list.length - n });
+	const names = (list, n = 3) => list.length <= n ? trList(list) : tr("{list} and {list2} more", { list: trList(list.slice(0, n)), list2: list.length - n });
 	const sys = (list) => (list.length > 1 ? tr("{list} systems: {names}", { list: list.length, names: names(list) }) : names(list));
 	const size = (b) => zApp.size(b);
 	const btns = "<div class=\"sx-btns\"><button type=\"button\" class=\"go\" data-sx-add=\"folders\">" + tr("Add Folders…") + "</button><button type=\"button\" data-sx-add>" + tr("Add Files…") + "</button></div>";
@@ -1046,7 +1046,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		return L;
 	};
 	const tabKey = (t) => ({ "src-files": "games", "src-av": "av", "src-bios": "bios", "src-media": "media" })[t.id] || null;
-	const markTip = (list) => trn(list.length, "{list}\nClick to fix", "{list}\nClick for options", { list: list.map((x) => x[1]).join("\n") });
+	const markTip = (l) => { const list = l.map((x) => x[1]).join("\n"); return l.length === 1 ? tr("{list}\nClick to fix", { list }) : tr("{list}\nClick for options", { list }); };
 	// a mark comes in: the tab widens to make room, then the mark grows in; it goes: it shrinks out, then the tab narrows
 	const stillMo = () => w.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	// one spring for every small motion: a little inertia, about 9% past the mark, then settling (none with reduced motion)
@@ -1533,7 +1533,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const n = on.length + (hid ? 1 : 0);
 		const label = n === 0 ? tr("Filter") : n === 1 && on.length === 1 ? on[0][1] + " " + on[0][2] : n === 1 ? tr("Not on the card") : tr("Filter") + " · " + n;
 		const l = chipBar.querySelector(".mk-flabel"); if (l.textContent !== label) l.textContent = label;
-		{ const b = chipBar.querySelector(".mk-fbtn"), f = chipBar.querySelector(".mk-fn"); const tip = n ? tr("Filter: {label}", { label: n === 1 ? label : on.map((c) => c[2]).concat(hid ? [tr("Not on the card")] : []).join(", ") }) : tr("Filter"); if (b.dataset.tip !== tip) { b.dataset.tip = tip; b.title = tip; } b.setAttribute("aria-label", tip); f.hidden = !n; if (f.textContent !== String(n)) f.textContent = n; }
+		{ const b = chipBar.querySelector(".mk-fbtn"), f = chipBar.querySelector(".mk-fn"); const tip = n ? tr("Filter: {label}", { label: n === 1 ? label : trList(on.map((c) => c[2]).concat(hid ? [tr("Not on the card")] : [])) }) : tr("Filter"); if (b.dataset.tip !== tip) { b.dataset.tip = tip; b.title = tip; } b.setAttribute("aria-label", tip); f.hidden = !n; if (f.textContent !== String(n)) f.textContent = n; }
 		chipBar.querySelector(".mk-fbtn").classList.toggle("on", n > 0);
 		chipBar.querySelector(".mk-fbtn").style.display = migPick() && view.endsWith("-av") ? "none" : "";
 		chipBar.querySelector(".mk-fclear").hidden = !n;
@@ -3110,7 +3110,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// with no boxes on the card, a system's "0 of 2" (how many ticked) is just how many
 	const cardCounts = () => {
 		if (zApp.state.games.view !== "card") return;
-		for (const c of d.querySelectorAll("#ct-body .gt-group .gt-count, #av-body .gt-group .gt-count")) { const t = c.textContent.replace(new RegExp("^\\s*" + tr("{n} of {all}", { n: "[\\d.,\\s]+", all: "([\\d.,]+)" })), (_, n) => c.closest("#ct-body") ? trn(n === "1" ? 1 : 2, "{n} game", "{n} games", { n }) : n); if (t !== c.textContent) c.textContent = t; }
+		for (const c of d.querySelectorAll("#ct-body .gt-group .gt-count, #av-body .gt-group .gt-count")) { const t = c.textContent.replace(new RegExp("^\\s*" + tr("{n} of {all}", { n: "[\\d.,\\s]+", all: "([\\d.,]+)" })), (_, n) => c.closest("#ct-body") ? trn(+n.replace(/\D/g, ""), "{n} game", "{n} games", { n }) : n); if (t !== c.textContent) c.textContent = t; }
 	};
 	setInterval(onChange(cardCounts), 300);
 	for (const id of ["ct-body", "av-body"]) new w.MutationObserver(cardCounts).observe(d.getElementById(id), { childList: true, subtree: true, characterData: true });
@@ -3607,7 +3607,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const freed = cardOps.reduce((m, x) => m + (x.b || 0), 0) + (zApp.cardStage.reduce((n, x) => n + (x.bytes || 0), 0));
 		// (an album or a show is the files in it)
 		const songs = cardOps.reduce((m, x) => m + (x.op === "delete" && x.n > 1 ? x.n : 0), 0);
-		const dlSaid = (k) => (k === 1 ? (songs ? trn(k, "1 item, {songs} files in it", "1 item, {songs} files in them", { songs: songs.toLocaleString("en-US") }) : tr("1 item")) : (songs ? trn(k, "{k} items, {songs} files in it", "{k} items, {songs} files in them", { k, songs: songs.toLocaleString("en-US") }) : tr("{k} items", { k })));
+		const dlSaid = (k) => (k === 1 ? (songs ? tr("1 item, {songs} files in it", { songs: songs.toLocaleString("en-US") }) : tr("1 item")) : (songs ? trn(k, "{k} item, {songs} files in it", "{k} items, {songs} files in them", { k, songs: songs.toLocaleString("en-US") }) : trn(k, "{k} item", "{k} items", { k })));
 		const head = [dl && tr("Deletes {dlSaid}", { dlSaid: dlSaid(dl) }) + (freed ? " · " + tr("frees {size}", { size: size(freed) }) : ""), rn && (trn(rn, "1 rename", "{rn} renames", { rn })), nf && (trn(nf, "1 new folder", "{nf} new folders", { nf })),
 			other && (trn(other, "1 other change", "{other} other changes", { other }))].filter(Boolean).join(" · ");
 		const line = (x) => x.op === "delete" ? tr("Delete “{from}”", { from: esc(x.from) }) + " · " + size(x.b) : x.op === "rename" ? tr("Rename “{from}”", { from: esc(x.from) }) + " → “" + esc(x.to) + "”" : tr("New folder “{to}” in {in}", { to: esc(x.to), in: esc(x.in) });
@@ -4558,7 +4558,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				}
 				const full = e.querySelector(".st-label").textContent;
 				let sh = e.querySelector(".mk-sts"); if (!sh) { sh = d.createElement("span"); sh.className = "mk-sts"; e.querySelector(".st-label").after(sh); }
-				if (sh.textContent !== shortOf(full)) sh.textContent = shortOf(full);
+				const say = I18N.words ? e.dataset.short || full.split(" · ")[0].replace(/[·:]\s*$/, "").trim() : shortOf(full);
+				if (sh.textContent !== say) sh.textContent = say;
 				compose(e);
 			}
 		}, 200);
@@ -4731,7 +4732,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			cols.querySelector(".media-what").textContent = tr("On your computer");
 			const dh = d.createElement("span"); dh.className = "mk-dlc"; dh.textContent = tr("Download missing||column");
 			const oh = d.createElement("span"); oh.className = "mk-onc"; oh.textContent = tr("On the card");
-			const ch = d.createElement("span"); ch.className = "mk-cpc"; ch.textContent = tr("Copy");
+			const ch = d.createElement("span"); ch.className = "mk-cpc"; ch.textContent = tr("Copy||column");
 			cols.querySelector(".media-what").before(ch); cols.querySelector(".mk-miss").after(dh); dh.after(oh);
 			const DL = { covers: ["covers", tr("Box art: free box art library. No account needed.")], album: ["album", tr("Album art: MusicBrainz and Cover Art Archive; audiobooks: Open Library. No account needed.")], posters: ["posters", tr("Posters and details: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.")], details: ["details", ""], videos: ["videos", ""] };
 			for (const r of mp.querySelectorAll(".media-row:not(.media-cols)")) {

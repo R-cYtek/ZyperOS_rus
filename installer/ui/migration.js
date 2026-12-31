@@ -1014,7 +1014,7 @@
 	const viewTo = (v) => { const b = document.querySelector(`.gt-view [data-view="${v}"]`); if (b && state.games.view !== v) b.click(); };
 	const toFiles = () => { if (state.step !== "games") go("games"); setTimeout(() => viewTo("add"), 0); };
 	const toManage = () => { if (state.basic) { state.basic = false; render(); } if (state.step !== "games") go("games"); setTimeout(() => viewTo("card"), 0); };
-	const oneOf = (w) => w.map((x, i) => i && x !== "bios" ? PL_SAY[x].toLowerCase() : PL_SAY[x]).join(", ");
+	const oneOf = (w) => trList(w.map((x, i) => i && x !== "bios" ? trLow(PL_SAY[x]) : PL_SAY[x]));
 	function epFrom() {
 		const busy = state.screen !== "main";
 		if (M.picked) {
@@ -1195,7 +1195,7 @@
 	const wfHint = () => { const k = wfFrom().filter((s) => s.os && s.os !== "ZyperOS"); return k.length === 1 ? k[0] : null; };
 	// the two cards, picked by the user and never by the app (the user, 2026-12-22): a click, or a card put in when its
 	// step asked for it. One without ZyperOS will be erased, so it's always a click
-	const erases = (c) => { const l = c && c.os ? contents(c) : []; return (l.length ? (l.length > 1 ? tr("Erases everything on the card, including its {l} and {l2}, then installs ZyperOS for {THE} and copies your games, saves and settings.", { l: l.slice(0, -1).join(", "), l2: l[l.length - 1], THE: THE[state.device] }) : tr("Erases everything on the card, including its {l}, then installs ZyperOS for {THE} and copies your games, saves and settings.", { l: l[0], THE: THE[state.device] })) : tr("Erases everything on the card, then installs ZyperOS for {THE} and copies your games, saves and settings.", { THE: THE[state.device] })); };
+	const erases = (c) => { const l = c && c.os ? contents(c) : []; return (l.length ? (l.length > 1 ? tr("Erases everything on the card, including its {l} and {l2}, then installs ZyperOS for {THE} and copies your games, saves and settings.", { l: trList(l.slice(0, -1)), l2: l[l.length - 1], THE: THE[state.device] }) : tr("Erases everything on the card, including its {l}, then installs ZyperOS for {THE} and copies your games, saves and settings.", { l: l[0], THE: THE[state.device] })) : tr("Erases everything on the card, then installs ZyperOS for {THE} and copies your games, saves and settings.", { THE: THE[state.device] })); };
 	const noKeepSay = () => (/^([AEIOU]|[FHLMNRSX][A-Z0-9])/.test(DEVICE[state.device]) ? tr("Not available. This card has ZyperOS for {THE}, which will not start an {DEVICE}.", { THE: THE[noKeep()], DEVICE: DEVICE[state.device] }) : tr("Not available. This card has ZyperOS for {THE}, which will not start a {DEVICE}.", { THE: THE[noKeep()], DEVICE: DEVICE[state.device] }));
 	const KEEPS = tr("Keeps everything on the card, then copies your games, saves and settings.");
 	const wfOk = { from: "", to: "", board: "" };
@@ -1439,7 +1439,7 @@
 			const held = wfHold && wfHold.k === "from" ? wfHold : null, wait = !l.length;
 			fromSlot.el.hidden = !held && !wait; fromList.hidden = !fromSlot.el.hidden;
 			if (held) fromSlot.set(held.key, () => picFor(held.os, held.c), held.text);
-			else if (wait) fromSlot.set(tr("From"), () => sdPic(tr("From")), looking.size ? tr("Reading the card…") : trn(M.readers, "Remove any other card first.", "Either card reader works."), true, open !== "from");
+			else if (wait) fromSlot.set(tr("From"), () => sdPic(tr("From")), looking.size ? tr("Reading the card…") : (M.readers === 1 ? tr("Remove any other card first.") : tr("Either card reader works.")), true, open !== "from");
 			// (the card shown below is the one in the reader, should it be taken out)
 			else fromSlot.set("from " + l[0].key, () => picFor(l[0].os, l[0].card), "", false, true);
 			wfList.set = JSON.stringify([alone, l.map((s) => s.key)]);
@@ -1451,7 +1451,7 @@
 						s.backedUp ? pc() : h("span", { class: "imp-way-pic", "aria-hidden": "true" }, sdPic(s.os || tr("From"), "", s.os === "ZyperOS" ? shortOf(handheldOf(s.card)) : "")),
 						h("b", {}, s.backedUp ? (s.os ? tr("{os} backup", { os: s.os }) : tr("Backup")) : s.os ? tr("{os} card", { os: s.os }) : s.card.name || "SD card", s === hint && l.length > 1 ? h("span", { class: "badge", text: tr("Suggested") }) : null),
 						h("span", { text: s.backedUp ? gb(s.backedUp.bytes) + " " + onPlace(s.backedUp.path) : [s.os === "ZyperOS" ? handheldOf(s.card) : s.os && s.card.name, srcSize(s), s.os ? "" : tr("System not recognized")].filter(Boolean).join(" · ") }),
-						!s.backedUp && s.os === "ZyperOS" && contents(s.card).length ? h("span", { text: contents(s.card).join(", ") }) : null));
+						!s.backedUp && s.os === "ZyperOS" && contents(s.card).length ? h("span", { text: trList(contents(s.card)) }) : null));
 					if (made) return cards;
 					const more = alone ? h("div", { class: "tile imp-way wf-more" }, h("span", { class: "rd-pic" }, h("span", { class: "rd-bay" }, sdPic(tr("From"), "going-in"), slot())), h("b", { text: one && zy ? tr("Insert a card") : tr("Use a different card") }),
 						h("span", { text: one ? (l[0].os ? tr("Remove the {os} card, then insert the card you're migrating from.", { os: l[0].os }) : tr("Remove the card, then insert the card you're migrating from.")) : tr("Insert the card you're migrating from in your other card reader.") })) : null;
@@ -1577,7 +1577,7 @@
 		const k = wfNext();
 		// (its question open again: what comes after it is not what's asked)
 		if (k === "readers" || wfUp === "readers" && !wfDone(k)) return { text: tr("Choose how many card readers you have.") };
-		if (k === "from") return looking.size ? { text: tr("Reading the card…"), wait: true } : { text: wfFrom().length ? trn(M.readers, "Choose the card, or use a backup.", "Choose the card you're migrating from.") : trn(M.readers, "Insert the card, or use a backup.", "Waiting for the card you're migrating from…") };
+		if (k === "from") return looking.size ? { text: tr("Reading the card…"), wait: true } : { text: wfFrom().length ? (M.readers === 1 ? tr("Choose the card, or use a backup.") : tr("Choose the card you're migrating from.")) : (M.readers === 1 ? tr("Insert the card, or use a backup.") : tr("Waiting for the card you're migrating from…")) };
 		if (k === "size") return { text: tr("Choose the card's size.") };
 		if (k === "backup" && wfDone("backup")) return null;
 		if (k === "backup" && tight(M.from)) return { text: tr("Not enough space {onPlace}.", { onPlace: onPlace(parent[0]) }), warn: true };
@@ -1976,7 +1976,7 @@
 	}
 
 	const compWhat = (video = !state.av.cz.copy) => { const m = state.games.media;
-		return [state.games.compress && tr("Games"), !state.av.cz.copy && tr("Audio"), video && tr("Video"), (m.coverShrink || m.videoShrink) && tr("Artwork")].filter(Boolean).map((w, i) => i ? trLow(w) : w).join(", "); };
+		return trList([state.games.compress && tr("Games"), !state.av.cz.copy && tr("Audio"), video && tr("Video"), (m.coverShrink || m.videoShrink) && tr("Artwork")].filter(Boolean).map((w, i) => i ? trLow(w) : w)); };
 	// (the art and videos sent with their games counted with them, never twice)
 	const compSaved = () => picked().reduce((t, x) => t + x.game.bytes - x.bytes, 0) + avPicks().reduce((t, x) => t + x.bytes - x.after, 0)
 			+ (M.adv ? mediaBytesFull() - mediaBytes() : 0) + artOwn((b) => whole(b) - est(b));
@@ -2096,7 +2096,7 @@
 	function revShut() { sfx("back"); go(revBack()); $("next").focus({ preventScroll: true }); }
 	function revBody() {
 		const card = selected(), nx = $("next"), note = $("note").textContent, lbl = nx.firstChild ? nx.firstChild.textContent : "";
-		const on = kinds().filter(([k, , , n]) => M.on[k] !== false && n !== tr("None||on the card")), off = kinds().filter(([k]) => M.on[k] === false), low = (l) => l.map((w, i) => i && w !== tr("BIOS") && w !== tr("Wi-Fi networks") ? trLow(w) : w).join(", ");
+		const on = kinds().filter(([k, , , n]) => M.on[k] !== false && n !== tr("None||on the card")), off = kinds().filter(([k]) => M.on[k] === false), low = (l) => trList(l.map((w, i) => i && w !== tr("BIOS") && w !== tr("Wi-Fi networks") ? trLow(w) : w));
 		const some = on.filter((x) => x[4] > 0).map((x) => tr("{x} of the {x2}", { x: x[4].toLocaleString(), x2: trLow(x[1]) }));
 		const line = (k, v, cls) => v ? h("tr", cls ? { class: cls } : {}, h("th", { text: k }), h("td", { text: v })) : null;
 		const box = (to, label, name, what) => h("div", { class: "imp-ft-card imp-end" + (to ? " to" : "") }, !to ? fromPic() : sdPic("ZyperOS"), h("span", { class: "imp-end-t" }, h("small", { text: label }), h("b", { text: name }), h("span", { text: what, title: what })));
@@ -2118,7 +2118,7 @@
 				goDots(), goInto(box(true, tr("To"), M.dest && M.dest.os ? tr("ZyperOS card") : tr("New ZyperOS card"), card ? [cardFull(card), printedSize(card.size_bytes)].filter(Boolean).join(" · ") : ""))),
 			h("table", { class: "s-facts sa-table imp-rev-t" }, h("tbody", {}, ...[
 				M.install ? line(tr("Installs"), state.source === "file" && state.image ? state.image.name : tr("ZyperOS {release}", { release: state.release || "" })) : null,
-				holds.length ? line(M.install ? tr("Erases") : tr("Keeps"), (M.dest && M.dest.os ? tr("Everything on the ZyperOS card: {holds}", { holds: holds.join(", ") }) : tr("Everything on the card: {holds}", { holds: holds.join(", ") })), M.install ? "imp-erases" : "") : null,
+				holds.length ? line(M.install ? tr("Erases") : tr("Keeps"), (M.dest && M.dest.os ? tr("Everything on the ZyperOS card: {holds}", { holds: trList(holds) }) : tr("Everything on the card: {holds}", { holds: trList(holds) })), M.install ? "imp-erases" : "") : null,
 				line(tr("Copies"), low(on.map((x) => x[1]))), line(tr("Leaves out"), low([...off.map((x) => x[1]), ...some])),
 				line(tr("Replaces"), M.adv ? biosFiles().filter((r) => r.on && trHas(r.note, "Replaces the card's copy, which is the wrong size")).map((r) => tr("{name}, {split} BIOS. The card's copy is the wrong size.", { name: r.name, split: r.say.split(" · ")[0] })).join(" ") : ""),
 				saved > 5e5 ? line(tr("Compresses"), compWhat(!state.av.cz.copy && state.av.cz.video !== "keep") + " · ↓ " + gb(saved)) : null].filter(Boolean))),
@@ -2342,7 +2342,7 @@
 		}
 		hoardDraw(on);
 		if (!on) return;
-		const nm = M.from.os ? tr("{os} card", { os: M.from.os }) : "card", key = JSON.stringify([run, bkAsk, nm]);
+		const nm = M.from.os ? tr("{os} card", { os: M.from.os }) : tr("card"), key = JSON.stringify([run, bkAsk, nm]);
 		if (key !== bkKey) { bkKey = key;
 			bkf.replaceChildren(...(bkAsk ? [h("b", { text: tr("Stop the backup?") }), h("span", { class: "bkf-t", text: tr("What's been copied is deleted.") }), h("button", { type: "button", id: "bkf-no", text: tr("Keep Going") }), h("button", { type: "button", id: "bkf-yes", text: tr("Stop") })]
 				: [h("b", { text: tr("Backing up the {nm}", { nm }) }), h("span", { class: "imp-bar bkf-bar" }, h("i")), h("span", { class: "bkf-t", id: "bkf-left" }), h("button", { type: "button", id: "bkf-stop", text: tr("Stop") })]));

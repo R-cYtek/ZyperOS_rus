@@ -23,7 +23,7 @@ function trn(n, one, many, v) {
 }
 // The languages there are (ui/lang/), as the handheld has them; the page's is the one chosen in Settings, or this computer's.
 // Its file, no other, is read here, before every other script: lang/es.js calls trLoad. English reads none
-const TR_NAMES = { en: "English", es: "Español" }, TR_LANGS = Object.keys(TR_NAMES);
+const TR_NAMES = { en: "English", "zh-Hans": "简体中文", es: "Español", "pt-BR": "Português (Brasil)", fr: "Français", de: "Deutsch", ja: "日本語", it: "Italiano", vi: "Tiếng Việt", ko: "한국어", ru: "Русский" }, TR_LANGS = Object.keys(TR_NAMES);
 const trPick = (wanted) => {
 	for (const w of wanted) {
 		const l = String(w || "").toLowerCase(), all = TR_LANGS.map((x) => x.toLowerCase());
@@ -59,10 +59,12 @@ function trKids(key, kids) {
 }
 // A name inside a sentence: small letters, but a German noun keeps its capital
 const trLow = (t) => (I18N.lang === "de" ? t : t.toLowerCase());
+// "a, b, c", as the language separates a list
+const trList = (l) => l.join(/^(zh|ja)/.test(I18N.lang) ? "、" : ", ");
 // "PICO-8 and PortMaster", "a, b and c"
 function trAnd(l) {
 	if (l.length < 2) return l.join("");
-	const last = String(l[l.length - 1]), s = tr("{list} and {last}", { list: l.slice(0, -1).join(/^(zh|ja)/.test(I18N.lang) ? "、" : ", "), last });
+	const last = String(l[l.length - 1]), s = tr("{list} and {last}", { list: trList(l.slice(0, -1)), last });
 	// (Spanish's "y" is "e" before the sound i: "videos e imágenes", but "y hielo")
 	return I18N.lang === "es" && /^h?[ií](?![aeo])/i.test(last) ? s.slice(0, -last.length - 2) + "e " + last : s;
 }
@@ -71,6 +73,13 @@ const trHas = (text, key) => { const part = tr(key).split(/\{\w+\}/).sort((a, b)
 // What the app's own side (src-tauri) says: written in English there, and read back here by its key, as the Board does with the words it stores.
 // I18N.said lists those keys; each is a pattern, the one with the most fixed words tried first. Anything else stays as it came
 let trPatterns = null;
+// "the R36S", as the app's side puts a handheld in a sentence: only a handheld's own name, never a game's ("The Legend of ...")
+function trDevice(said) {
+	const [, the, name] = said.match(/^([Tt]he) (.+)$/) || [];
+	if (!name || typeof DEVICES === "undefined" || !DEVICES.some((d) => d.name === name)) return "";
+	const t = tr("the {device}", { device: name });
+	return the === "The" ? t[0].toUpperCase() + t.slice(1) : t;
+}
 function trSaid(text) {
 	if (!I18N.words || !text) return text;
 	if (typeof I18N.words[text] === "string") return I18N.words[text];
@@ -81,7 +90,7 @@ function trSaid(text) {
 	}).sort((a, b) => b.fixed - a.fixed);
 	for (const p of trPatterns) {
 		const m = text.match(p.re);
-		if (m) return tr(p.key, Object.fromEntries(p.names.map((n, i) => [n, n === "the" ? tr("the {device}", { device: m[i + 1].replace(/^the /, "") }) : trSaid(m[i + 1])])));
+		if (m) return tr(p.key, Object.fromEntries(p.names.map((n, i) => [n, trDevice(m[i + 1]) || trSaid(m[i + 1])])));
 	}
 	return text;
 }

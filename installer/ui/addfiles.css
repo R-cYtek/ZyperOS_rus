@@ -622,6 +622,11 @@ section[data-step="compress"] .sec-head .sec-sw { margin-left: auto; }
 #mk-mstrip .media-row.mk-nohere { opacity: 1; }
 #mk-mstrip .media-cols :is(.mk-dlc, .mk-onc, .mk-cpc) { font: inherit; color: inherit; }
 #mk-mstrip .media-row .media-name { margin-left: 0 !important; flex: none; width: 100px; }
+/* longer words than English */
+html:not([lang=en]) #mk-mstrip .media-row .media-name { width: 120px; }
+html:not([lang=en]) #mk-mstrip .media-row .mk-cpc { width: 52px; }
+html:not([lang=en]) #mk-mstrip .media-row .mk-miss { width: 72px; }
+html:not([lang=en]) #mk-mstrip .media-row .mk-dlc { width: 144px; }
 #mk-mstrip .mk-mfoot { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 18px; }
 #mk-mstrip .mk-mfoot > #mk-dlsay { grid-column: 1; grid-row: 1; font-size: var(--meta); color: var(--text); }
 #mk-mstrip .mk-mfoot > .dl-keep { grid-column: 1; grid-row: 2; }

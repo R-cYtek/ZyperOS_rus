@@ -503,13 +503,13 @@ function describe(c) {
 		if (!c.started) parts.push(tr("not started yet"));
 		else if (!c.volume) parts.push(tr("games partition not mounted"));
 		else if (c.blocked) parts.push(tr("cannot be read"));
-		else parts.push(contents(c).join(", ") || tr("no games yet"));
+		else parts.push(trList(contents(c)) || tr("no games yet"));
 		if (typeof c.pico8 === "string") parts.push(p8(c.pico8));
 		if (c.portmaster) parts.push(tr("PortMaster file"));
 	} else {
 		parts.push(tr("No ZyperOS on it"));
 		const has = contents(c);
-		if (has.length) parts.push(has.join(", "));
+		if (has.length) parts.push(trList(has));
 	}
 	if (c.size_bytes > LARGE) return [tr("Large disk: make sure it is your card") + " · " + parts.join(" · "), true];
 	return [parts.join(" · "), false];
@@ -1976,7 +1976,7 @@ function pickSaid(card, step = state.step, bare = false) {
 		if (window.zMigPick) return window.zMigFoot();
 		const n = picked().length, an = avPicks().length;
 		// (and, when none of it can be compressed, that the Compress page is skipped for it)
-		return n || an ? trn(trAnd([n && (trn(n, "{n} game", "{n} games", { n: n.toLocaleString() })), an && (trn(an, "{an} audio or video file", "{an} audio and video files", { an: an.toLocaleString() }))].filter(Boolean)), "{n} selected", "{n} selected", { n: trAnd([n && (trn(n, "{n} game", "{n} games", { n: n.toLocaleString() })), an && (trn(an, "{an} audio or video file", "{an} audio and video files", { an: an.toLocaleString() }))].filter(Boolean)) }) + (applies("compress", card) ? "" : " · " + tr("nothing to compress")) + " · " + (state.action === "games" || state.install && state.install.how === "done" ? tr("copied after Review") : tr("copied once ZyperOS is installed")) : "";
+		return n || an ? tr("{x} selected", { x: trAnd([n && (trn(n, "{n} game", "{n} games", { n: n.toLocaleString() })), an && (trn(an, "{an} audio or video file", "{an} audio and video files", { an: an.toLocaleString() }))].filter(Boolean)) }) + (applies("compress", card) ? "" : " · " + tr("nothing to compress")) + " · " + (state.action === "games" || state.install && state.install.how === "done" ? tr("copied after Review") : tr("copied once ZyperOS is installed")) : "";
 	}
 	// What goes to the card, and its room
 	case "compress": {
@@ -2298,7 +2298,7 @@ function statusJobs() {
 		jobs.push({ key: "index", ...(at && !at.known
 			? { state: "down is-turn", label: tr("Finding files in {name}", { name }) + " · " + (g.indexFiles || 0).toLocaleString(), pct: "", frac: 0.25, title }
 			: at ? { state: "down", label: tr("Indexing {name} ·", { name }), /* (a part of the whole look, never back: each of its stages counts other things) */ pct: Math.floor(100 * at.frac) + "%" + eta(at.left), frac: at.frac, title: title + (at.long ? " " + INDEX_LONG : "") }
-			: { state: "done", label: tr("Indexed {name}", { name }) + " · " + trn(g.scan.games.length, "{games} game", "{games} games", { games: g.scan.games.length.toLocaleString() }), pct: "", frac: 1, title: tr("Indexed: {paths}", { paths: g.paths.join(", ") }) }) });
+			: { state: "done", short: g.paths.length > 1 ? tr("Files indexed") : "", label: tr("Indexed {name}", { name }) + " · " + trn(g.scan.games.length, "{games} game", "{games} games", { games: g.scan.games.length.toLocaleString() }), pct: "", frac: 1, title: tr("Indexed: {paths}", { paths: g.paths.join(", ") }) }) });
 	}
 	// The card's videos' sound fixed (soundfix.rs): MP3 sound labeled as MP4 audio, which the handheld plays silent
 	const sf = state.soundFix;
@@ -2312,7 +2312,7 @@ function statusJobs() {
 	const ga = a && !a.error && a.total ? a : { done: 0, total: 0 }, va = v && !v.error && v.total ? v : { done: 0, total: 0 };
 	if (!page && (err || ga.total || va.total)) {
 		const total = ga.total + va.total, done = ga.done + va.done, name = ga.name || va.name;
-		const made = [ga.total && (trn(ga.done, "{done} game", "{done} games", { done: ga.done.toLocaleString() })), va.total && (trn(va.done, "{done} audio or video file", "{done} audio and video files", { done: va.done.toLocaleString() }))].filter(Boolean).join(", ");
+		const made = trList([ga.total && (trn(ga.done, "{done} game", "{done} games", { done: ga.done.toLocaleString() })), va.total && (trn(va.done, "{done} audio or video file", "{done} audio and video files", { done: va.done.toLocaleString() }))].filter(Boolean));
 		jobs.push({ key: "compress", ...(err ? { state: "failed", label: tr("Compressing stopped"), pct: "", frac: 0, title: sentence(err) }
 			: name ? { state: "down", label: tr("Compressing ·"), pct: tr("{min} of {total}", { min: Math.min(done + 1, total), total }), frac: ga.name ? ga.part : done / total,
 				title: tr("Compressing {name}. Kept for the copy.", { name: name + (ga.name ? " · " + Math.round(ga.part * 100) + "%" : "") }) }
@@ -2333,7 +2333,7 @@ function renderStatus() {
 	// (three at once, a backup's: each keeps its name and how far it is, and the rest is on hover. All of it ran off the window)
 	if (jobs.length > 2) for (const j of jobs) {
 		if (j.key === "index") j.pct = j.pct.replace(/ · .*/, "");
-		if (j.key === "image") j.label = j.label.replace(/ZyperOS \S+ ·$/, "ZyperOS ·");
+		if (j.key === "image") j.label = j.label.replace(/ZyperOS \S+ ·$/, "ZyperOS ·").replace(/ZyperOS v?\d\S* /, "ZyperOS ");
 	}
 	for (const e of line.querySelectorAll(".st-job")) if (!jobs.some((j) => j.key === e.dataset.key)) e.remove();
 	for (const j of jobs) {
@@ -2357,6 +2357,7 @@ function renderStatus() {
 		}
 		const set = (sel, text) => { const x = e.querySelector(sel); if (x.dataset.t !== text) { x.dataset.t = text; sayText(x, text); } };
 		set(".st-label", j.label);
+		e.dataset.short = j.short || "";
 		set(".pct", j.pct);
 		// ("9 of 276" in a slot as wide as "276 of 276": the count moves nothing after it, and never runs into the next ring)
 		// (and so for one that says how long is left)
@@ -3297,7 +3298,7 @@ function renderReview(card) {
 		? [[tr("Copies the {x} update to the handheld.", { x: ["ZyperOS", driveVersion(card)].filter(Boolean).join(" ") }), tr("Keeps the games, music and saves on the card.")]]
 		: fresh
 			// The warning alone, with its checkbox
-			? [[{ warn: (has.length ? tr("Erases everything on the card, including {has}.", { has: has.join(", ") }) : tr("Erases everything on the card.")) }]]
+			? [[{ warn: (has.length ? tr("Erases everything on the card, including {has}.", { has: trList(has) }) : tr("Erases everything on the card.")) }]]
 			: [[tr("Keeps the games, music and saves on the card.")]];
 	// What was chosen that can't go on this card, and why: above the box,
 	// which says only what happens
@@ -4155,7 +4156,7 @@ function czToolsDraw() {
 	const n = F.want.size, b = czTools.querySelector(".mk-fbtn"), f = b.querySelector(".mk-fn");
 	b.classList.toggle("on", n > 0);
 	f.hidden = !n; f.textContent = n || "";
-	b.dataset.tip = n ? tr("Filter: {label}", { label: czChips().filter(([k]) => F.want.has(k)).map((c) => c[2]).join(", ") }) : tr("Filter");
+	b.dataset.tip = n ? tr("Filter: {label}", { label: trList(czChips().filter(([k]) => F.want.has(k)).map((c) => c[2])) }) : tr("Filter");
 }
 function czMenu(b) {
 	const F = czNow(), av = czIsAv(), chips = czChips(), all = czAll(), pick = new Set(F.want), menu = document.createElement("div");
@@ -4714,7 +4715,7 @@ function basicIcon(k) {
 	return svg;
 }
 const lastPart = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
-const namesOf = (l, n = 3) => l.length <= n ? l.join(", ") : tr("{l} and {l2} more", { l: l.slice(0, n).join(", "), l2: l.length - n });
+const namesOf = (l, n = 3) => l.length <= n ? trList(l) : tr("{l} and {l2} more", { l: trList(l.slice(0, n)), l2: l.length - n });
 const dirOf = (p) => p.replace(/[\\/][^\\/]*$/, "");
 
 // The games copied from one added folder or file, and their bytes
@@ -4794,7 +4795,7 @@ function renderBasic(card) {
 	const tiles = [
 		{ k: "games", name: tr("Games"), what: tr("Folders with your games. Each game goes to its system."), add: tr("Add game folders"),
 			items: g.paths.map((p) => { const [n, b] = basicGamesIn(p); return [pathShown(p), looking ? tr("Looking…") : trn(n, "{n} game", "{n} games", { n: n.toLocaleString() }) + " · " + size(b)]; }),
-			left: looking || !left.length ? "" : (left.length === 1 ? (untagged === left.length ? trn(left.length, "{left} file left out: no system found for it", "{left} file left out: no system found for them", { left: left.length.toLocaleString() }) : tr("{left} file left out", { left: left.length.toLocaleString() })) : (untagged === left.length ? trn(left.length, "{left} files left out: no system found for it", "{left} files left out: no system found for them", { left: left.length.toLocaleString() }) : tr("{left} files left out", { left: left.length.toLocaleString() }))),
+			left: looking || !left.length ? "" : (untagged === left.length ? trn(left.length, "{left} file left out: no system found for it", "{left} files left out: no system found for them", { left: left.length.toLocaleString() }) : trn(left.length, "{left} file left out", "{left} files left out", { left: left.length.toLocaleString() })),
 			warn: false },
 		{ k: "bios", name: "BIOS", what: tr("Files some systems need to start games."), add: tr("Add BIOS files"),
 			items: basicBiosFolders().map(([d, fs]) => [d, trn(fs.length, "{fs} file", "{fs} files", { fs: fs.length.toLocaleString() }) + " · " + size(fs.reduce((n, f) => n + f.bytes, 0))]),
@@ -8107,7 +8108,7 @@ function sheetScummCard(x, body, cardId) {
 // " with its box art, video and saves": what of those there is, or nothing
 function withIts(parts) {
 	const p = parts.filter(Boolean);
-	return p.length ? " " + (p.length > 1 ? tr("with its {p} and {p2}", { p: p.slice(0, -1).join(", "), p2: p[p.length - 1] }) : tr("with its {p}", { p: p[0] })) : "";
+	return p.length ? " " + (p.length > 1 ? tr("with its {p} and {p2}", { p: trList(p.slice(0, -1)), p2: p[p.length - 1] }) : tr("with its {p}", { p: p[0] })) : "";
 }
 
 // What it takes on the card, as it'll be copied: the game (compressed, if
@@ -8854,7 +8855,7 @@ function cantAdd() {
 	for (const x of scan.games) {
 		if (!inPaths(x.path)) continue;
 		if (!x.tag) out.push({ path: x.path, name: x.name, noShelf: true, why: x.choices.length
-			? tr("could be for {choices}: move it to a folder named for its system, then add the folder again", { choices: x.choices.map((t) => SHELF_NAME[t]).join(", ") })
+			? tr("could be for {choices}: move it to a folder named for its system, then add the folder again", { choices: trList(x.choices.map((t) => SHELF_NAME[t])) })
 			: tr("is for no shelf the card has") });
 		else if (g.refused.has(x.id)) out.push({ path: x.path, name: x.name, tag: x.tag, why: g.refused.get(x.id) });
 	}
@@ -11587,7 +11588,7 @@ function finish(f) {
 		const mig = state.migrated;
 		if (mig && mig.copied) {
 			const more = mig.copied - (mig.saves || 0) - (mig.bios || []).length;
-			parts.push(tr("{saves} from {zFrom}", { saves: [mig.saves && (trn(mig.saves, "{saves} save", "{saves} saves", { saves: mig.saves.toLocaleString() })), mig.bios && mig.bios.length && (trn(mig.bios.length, "{bios} BIOS file", "{bios} BIOS files", { bios: mig.bios.length.toLocaleString() })), more > 0 && trn(more, "{more} file of settings and collections", "{more} files of settings and collections", { more: more.toLocaleString() })].filter(Boolean).join(", "), zFrom: window.zFrom() }));
+			parts.push(tr("{saves} from {zFrom}", { saves: trList([mig.saves && (trn(mig.saves, "{saves} save", "{saves} saves", { saves: mig.saves.toLocaleString() })), mig.bios && mig.bios.length && (trn(mig.bios.length, "{bios} BIOS file", "{bios} BIOS files", { bios: mig.bios.length.toLocaleString() })), more > 0 && trn(more, "{more} file of settings and collections", "{more} files of settings and collections", { more: more.toLocaleString() })].filter(Boolean)), zFrom: window.zFrom() }));
 		}
 		if (mig && mig.favorites) parts.push(trn(mig.favorites, "{favorites} game made favorites", "{favorites} games made favorites", { favorites: mig.favorites.toLocaleString() }));
 		if (mig && mig.backups) parts.push(trn(mig.backups, "{backups} older save kept as .bak", "{backups} older saves kept as .bak", { backups: mig.backups.toLocaleString() }));
