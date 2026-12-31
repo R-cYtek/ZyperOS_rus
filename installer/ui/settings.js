@@ -33,14 +33,20 @@
 	// ---- light or dark: the window's own theme, which its page is drawn in (appset.rs)
 	const theme = (t) => { kept.theme = t; return invoke("settings_theme", { theme: t }).catch(fail); };
 
-	// ---- the installer's language (i18n.js), read as the page opens: at once where nothing is chosen yet, else the next time
+	// ---- the installer's language (i18n.js), read as the page opens: at once on the first page, else the next time. A handheld
+	// alone keeps nothing back: the last one is chosen as the installer opens, and again by the page opened anew. Files
+	// added, a job or a card's backup under way do: they would be lost
+	const nothingYet = () => state.screen === "main" && state.step === "action" && !state.job && !state.install
+		&& !state.games.paths.length && !AV_KINDS.some((k) => state.av.paths[k].length) && !(window.zMig && window.zMig.M.backup === "running");
+	// (the downloads begun for the choices so far stop: what came is kept)
+	const openAnew = () => Promise.all([invoke("prefetch_stop"), invoke("pm_prefetch_stop")]).then(() => location.reload(), fail);
 	const langSel = () => {
 		let now = "auto";
 		try { now = localStorage.getItem("zyperos-installer.lang") || "auto"; } catch { /* (no storage: Automatic) */ }
 		return h("select", { class: "st-sel", id: "st-lang", "aria-label": tr("Installer language"), onchange: (e) => {
 			const v = e.target.value;
 			try { if (v === "auto") localStorage.removeItem("zyperos-installer.lang"); else localStorage.setItem("zyperos-installer.lang", v); } catch (x) { fail(x); return; }
-			if (state.screen === "main" && !state.device && !state.games.paths.length) location.reload();
+			if (nothingYet()) openAnew();
 			else window.zToast(tr("The language changes the next time the installer opens."));
 		} }, ...[["auto", tr("Automatic")], ...TR_LANGS.map((l) => [l, TR_NAMES[l]])].map(([k, n]) => h("option", { value: k, text: n, selected: now === k })));
 	};
