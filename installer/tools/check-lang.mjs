@@ -44,5 +44,13 @@ for (const l of files) {
 		}
 	}
 }
+// The screen of a TrimUI card without its closed files sends people to a button here, by the name it has in their language (res/strings,
+// boot.closed_step2). It is a picture: design/tools/genclosed.py draws it, and is run again after a change of either
+const step2 = Object.fromEntries((/^\[boot\.closed_step2\]\n([^[]*)/m.exec(readFileSync(new URL("../../res/strings/boot.txt", import.meta.url), "utf8")) || ["", ""])[1]
+	.split("\n").map((x) => x.split(" = ")).filter((x) => x.length === 2));
+for (const l of files) {
+	const name = (/^\t"Update ZyperOS": (".*"),?$/m.exec(readFileSync(new URL("lang/" + l + ".js", UI), "utf8")) || [])[1];
+	if (!name || !(step2[l] || "").includes(JSON.parse(name))) bad.push(l + ": the missing-files screen (res/strings/boot.txt, boot.closed_step2) has not the button's name " + name + ": change it there, then run make genclosed");
+}
 if (bad.length) { console.error(bad.slice(0, 60).join("\n") + (bad.length > 60 ? "\n… " + (bad.length - 60) + " more" : "")); process.exit(1); }
 console.log("check-lang: " + words.size + " texts of the pages and " + said.size + " of the app's own are in " + files.join(", "));

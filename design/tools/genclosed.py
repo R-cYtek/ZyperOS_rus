@@ -113,7 +113,7 @@ ZYPER_CELL = 4.8                 # DESIGN.md 10.1: three of the Pixel 2's pixels
 CHECK = ((0.30, 0.52), (0.44, 0.66), (0.71, 0.36))   # src/ds/glyph.c's check, in its box
 CHECK_PEN = 0.055
 SMOOTH = 4                       # shapes are drawn this many times over and smoothed down
-NAMES = ("ZyperOS Installer", "Update ZyperOS")         # SemiBold in the steps, and kept on one line
+UPDATE = "Update ZyperOS"        # ZyperOS Installer's button, which it has in the language too (said_names)
 QRTEXT = os.environ.get("QRTEXT") or os.path.join(ROOT, "build-native", "qrtext")
 LANGUAGES = os.path.join(ROOT, "site", "i18n", "languages.json")
 
@@ -149,6 +149,19 @@ def words(code, device="brick"):
         "steps": [say("boot.closed_step%d" % n) for n in (1, 2, 3)],
         "power": say("boot.closed_power_" + device),
     }
+
+
+@functools.lru_cache(maxsize=None)
+def said_names(code):
+    """SemiBold in the steps, and kept on one line where it fits: the app, and
+    its button as it prints it in the language (installer/ui/lang/CODE.js)"""
+    if code == "en":
+        return "ZyperOS Installer", UPDATE
+    with open(os.path.join(ROOT, "installer", "ui", "lang", code + ".js"), encoding="utf-8") as f:
+        m = re.search(r'^\t"%s": ("(?:[^"\\]|\\.)*"),?$' % UPDATE, f.read(), re.M)
+    if not m:
+        sys.exit("genclosed: installer/ui/lang/%s.js has no %s" % (code, UPDATE))
+    return "ZyperOS Installer", json.loads(m[1])
 
 
 def qr_url(code):
@@ -203,14 +216,14 @@ def _stays(before, word, space):
     return space or not re.match(HIRAGANA, before[-1]) and (before[-1] not in NO_START or before[-1] in "」”ー")
 
 
-def _words(text, cjk, whole=True):
+def _words(text, cjk, names, whole=True):
     """text as [(piece, SemiBold, a space before it)], a line may break before
-    each: NAMES in SemiBold, whole or a word at a time, the rest at spaces or
+    each: names in SemiBold, whole or a word at a time, the rest at spaces or
     between Chinese and Japanese characters (_pieces)"""
     out, space = [], False
-    for part in re.split("(%s)" % "|".join(NAMES), text):
-        name = part in NAMES
-        for p in ([part] if name and whole else _pieces(part) if cjk and not name else re.findall(r"\s*\S+\s*|\s+", part)):
+    for part in re.split("(%s)" % "|".join(map(re.escape, names)), text):
+        name = part in names
+        for p in ([part] if name and whole else _pieces(part) if cjk else re.findall(r"\s*\S+\s*|\s+", part)):
             word = p.strip()
             if word:
                 out.append((word, name, space or p[0] == " "))
@@ -303,10 +316,10 @@ class Screen:
 
         def fits(lines):
             return max(w for w, _ in lines) <= limit
-        words = _words(text, self.cjk)
+        words = _words(text, self.cjk, said_names(self.code))
         best = self._fill(words, role, bold, limit)
         if len(best) > 2 or not fits(best):
-            apart = _words(text, self.cjk, False)
+            apart = _words(text, self.cjk, said_names(self.code), False)
             other = self._fill(apart, role, bold, limit)
             if fits(other) and (not fits(best) or len(other) < len(best)):
                 words, best = apart, other
@@ -564,6 +577,12 @@ def main():
         for code in i18n.CODES:
             print(qr_url(code))
         return 0
+    # ZyperOS Installer's button as its window prints it in the language: asked before a picture is drawn or compared
+    unprinted = [c for c in i18n.CODES if said_names(c)[1] not in words(c)["steps"][1]]
+    if unprinted:
+        print("%sgenclosed: boot.closed_step2 must say %s as ZyperOS Installer has it: %s" % (
+            "check-" if "--check" in sys.argv else "", UPDATE, ", ".join("%s %s" % (c, said_names(c)[1]) for c in unprinted)))
+        return 1
     if len(sys.argv) > 1 and sys.argv[1] == "--check":
         why = drawnwith.other("genclosed", DRAWN_WITH, "not compared")
         if why:
@@ -576,12 +595,6 @@ def main():
                    open(os.path.join(tmp, n), "rb").read() != open(os.path.join(OUT, n), "rb").read()]
         if bad:
             print("check-genclosed: not what design/tools/genclosed.py draws: %s (run it)" % ", ".join(bad))
-            return 1
-        # ZyperOS Installer's button as its desktop window prints it, in
-        # English, in every language (as POWER is)
-        unprinted = [c for c in i18n.CODES if "Update ZyperOS" not in words(c)["steps"][1]]
-        if unprinted:
-            print("check-genclosed: boot.closed_step2 must say Update ZyperOS as printed: %s" % ", ".join(unprinted))
             return 1
         # Each code says its language's help page, as a camera reads it
         unread = []

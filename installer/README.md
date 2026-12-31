@@ -534,6 +534,11 @@ is its key. Three steps for a new or changed one:
    each one left over, and each one the page shows without `tr()`. A sample's
    name or a joke that stays in English is in its list, `ENGLISH`.
 
+"Update ZyperOS" is also in a picture on the handheld: the screen of a TrimUI
+card without the maker's files names the button. After a change of its
+translation, change `boot.closed_step2` in `res/strings/boot.txt` and run
+`make genclosed`. `check-lang.mjs` is red until the two have the same word.
+
 ### The installer's own updates
 
 Tauri's updater ([tauri-plugin-updater](https://v2.tauri.app/plugin/updater/))
