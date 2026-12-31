@@ -687,7 +687,7 @@ charger-input-check:
 # what comes out run on this computer on a chip of registers, with the numbers of
 # the board's own device tree. No Docker, no kernel, no device. Into out/.
 MEASURE_START_BOARD := buildroot/board/smartpros
-MEASURE_START_NUMBERS := 0013 0014
+MEASURE_START_NUMBERS := 0013 0014 0015
 MEASURE_START_PATCHES := $(sort $(wildcard $(patsubst %,$(MEASURE_START_BOARD)/linux/patches/%-AXP2202-*.patch,$(MEASURE_START_NUMBERS))))
 MEASURE_START_DTS := $(MEASURE_START_BOARD)/dts/sun55iw3p1-trimui-smartpros.dts
 MEASURE_START_OUT := out/measure-start-check
@@ -697,7 +697,7 @@ measure-start-check:
 		echo "not one kernel patch for each of $(MEASURE_START_NUMBERS), the Smart Pro S's power chip at a start" >&2; exit 1; }
 	@mkdir -p $(addprefix $(MEASURE_START_OUT)/bsp/drivers/power/,include mfd supply) && \
 		awk '/x-powers,axp2202-bat-power-supply/ { p = 1 } p && /^\t\t};/ { exit } p' $(MEASURE_START_DTS) | \
-			sed -n 's/^[[:space:]]*\(pmu_[a-z0-9_]*\) = <\([0-9]*\)>;$$/{ "\1", \2 },/p' > $(MEASURE_START_OUT)/tree.h && \
+			sed -n 's/^[[:space:]]*\([a-z][a-z0-9_]*\) = <\([0-9]*\)>;$$/{ "\1", \2 },/p' > $(MEASURE_START_OUT)/tree.h && \
 		cp $(MEASURE_START_BOARD)/measure-start-driver.c $(MEASURE_START_OUT)/bsp/drivers/power/supply/axp2202_battery.c && \
 		awk -v out=$(MEASURE_START_OUT)/ '/^\/\* FILE / { f = out $$3; next } f { print > f }' $(MEASURE_START_BOARD)/measure-start-shared.c && \
 		for p in $(MEASURE_START_PATCHES); do patch -s -p1 -F0 -d $(MEASURE_START_OUT) < "$$p" || exit 1; done && \

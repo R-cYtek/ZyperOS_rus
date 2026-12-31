@@ -3,24 +3,33 @@
  * Host checks for the Smart Pro S's power chip at a start: the BSP driver's
  * whole set-up of it (measure-start-driver.c) and the parts of three files that
  * share the chip with it (measure-start-shared.c), with the kernel patches on them
- * (linux/patches/0013 and 0014), run on a chip of 256 registers with the numbers
+ * (linux/patches/0013 to 0015), run on a chip of 256 registers with the numbers
  * of the board's own device tree (tree.h).
  *
- * The first patch turns two of the chip's measurements on. That is all it may do:
- * each register after a start is held to its number here, the charge's voltage and
- * currents and the thermistor's limits among them, and every other register to
- * what it was, the thermistor's own measurement too. The driver has a branch of its
- * own for a gauge over 60%, which starts the gauge afresh or clears a mark (register
- * 0Ch), so a start is run on both sides of it.
+ * The first patch turns two of the chip's measurements on. The third looks at the
+ * pin of the battery's thermistor where the start finds it measured, as a chip that
+ * lost all its power has it, and the tree has ntc_status 0, as this board's has: an
+ * open pin and one on ground get the state TrimUI's U-Boot leaves, thermistor off
+ * and a fixed 25.4 C for the limits. Every other pin, a chip with no battery, a
+ * converter that has not run yet, two readings that do not agree, a failed read and
+ * TrimUI's own state change nothing.
+ * That is all they may do: each register after a start is held to its number here,
+ * the charge's voltage and currents and the thermistor's limits among them, and
+ * every other register to what it was. A tree without ntc_status 0 keeps the
+ * thermistor as the start found it. The driver has a branch of its own for a gauge
+ * over 60%, which starts the gauge afresh or clears a mark (register 0Ch), so a
+ * start is run on both sides of it.
  *
  * The second patch puts one lock around a channel's select and the reads of its
  * data. The battery's and the USB driver's temperature share both, and either can be
- * read while the other is: here the one runs at each moment of the other's.
+ * read while the other is, the USB driver's while the battery's set-up runs too: here
+ * the one runs at each moment of the other's.
  *
  * plastron's `make measure-start-check` builds the parts and runs this; no
  * Docker, no kernel, no device. Every check states the rule it holds.
  */
 #include <errno.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -40,7 +49,7 @@ typedef struct { int counter; } atomic_t;
 #define IRQF_SHARED                 0
 #define PMIC_DEBUG(...)             ((void)0)
 #define PMIC_ERR(...)               ((void)0)
-#define PMIC_INFO(...)              ((void)0)
+#define PMIC_INFO(...)              say(__VA_ARGS__)
 #define PMIC_WARN(...)              ((void)0)
 #define PMIC_DEV_ERR(...)           ((void)0)
 #define PMIC_DEV_INFO(...)          ((void)0)
@@ -85,6 +94,9 @@ struct regmap {
 	unsigned int die;	/* the data of the chip's own temperature, 0 where that channel has never run */
 	int pins;		/* the pin's conversions until now */
 	int reads, fail;	/* the reads until now, and the one of them that fails, 0 for none */
+	int set_up;		/* the reads before the battery's model is looked at */
+	int vbat_at, pin_at;	/* the first reads of the battery's voltage and of the data */
+	bool failed_on;		/* the failed read came with the thermistor still measured */
 };
 static struct regmap *bus;
 
@@ -146,6 +158,9 @@ static bool read_fails(struct regmap *map, unsigned int reg)
 	moment(NULL);
 	if (inside) return false;
 	map->reads++;
+	if (reg == AXP2202_VBAT_H && !map->vbat_at) map->vbat_at = map->reads;
+	if (reg == AXP2202_ADC_DATA_H && !map->pin_at) map->pin_at = map->reads;
+	if (map->reads == map->fail) map->failed_on = map->regs[0xc0] & 0x02;
 	(void)reg;
 	return map->reads == map->fail;
 }
@@ -162,6 +177,11 @@ static int regmap_write(struct regmap *map, unsigned int reg, unsigned int val)
 	return 0;
 }
 /* The kernel's: update_bits writes nothing where nothing would change, write_bits writes */
+static int regmap_write_bits(struct regmap *map, unsigned int reg, unsigned int mask, unsigned int val)
+{
+	if (read_fails(map, reg)) return -EIO;
+	return regmap_write(map, reg, (map->regs[reg] & ~mask) | (val & mask));
+}
 static int regmap_update_bits(struct regmap *map, unsigned int reg, unsigned int mask, unsigned int val)
 {
 	if (read_fails(map, reg)) return -EIO;
@@ -174,6 +194,20 @@ static int regmap_bulk_read(struct regmap *map, unsigned int reg, uint8_t *data,
 	return 0;
 }
 
+/* What the kernel's log has of the thermistor: the last line and how many */
+static char said[200];
+static int lines;
+__attribute__((format(printf, 1, 2))) static void say(const char *fmt, ...)
+{
+	va_list ap;
+
+	if (strncmp(fmt, "battery thermistor: ", 20)) return;
+	va_start(ap, fmt);
+	vsnprintf(said, sizeof said, fmt, ap);
+	va_end(ap);
+	lines++;
+}
+
 /* The board's device tree: its battery node's numbers, by name (tree.h) */
 struct device_node { const char *unused; };
 struct device { struct device_node *of_node; struct device *parent; void *drvdata; };
@@ -181,6 +215,7 @@ static void *dev_get_drvdata(const struct device *dev) { return dev->drvdata; }
 static const struct { const char *name; u32 value; } tree[] = {
 #include "tree.h"
 };
+static int ntc_status; /* the tree's line of that name: 0, 1, or -1 for none */
 static bool of_device_is_available(const struct device_node *np) { return np != NULL; }
 static bool of_find_property(const struct device_node *np, const char *name, int *len)
 {
@@ -196,6 +231,13 @@ static u32 tree_u32(const char *name, u32 none)
 }
 #define AXP_OF_PROP_READ(name, none) (axp_config->name = tree_u32(#name, none)) /* axp2202_charger.h's, on tree.h */
 
+static int of_property_read_u32(const struct device_node *np, const char *name, u32 *out)
+{
+	(void)np;
+	if (strcmp(name, "ntc_status") || ntc_status < 0) return -EINVAL;
+	*out = (u32)ntc_status;
+	return 0;
+}
 static bool of_property_read_bool(const struct device_node *np, const char *name)
 {
 	(void)np;
@@ -204,7 +246,8 @@ static bool of_property_read_bool(const struct device_node *np, const char *name
 }
 
 /* The drivers' parts that are not run here: the battery's model is in the chip
- * already */
+ * already, or, where model_fails, the chip has lost it and takes no new one */
+static bool model_fails;
 struct delayed_work { int unused; };
 struct extcon_dev;
 struct axp_gpio_para { int unused; };
@@ -215,8 +258,8 @@ struct axp2202_bat_power;
 struct axp_config_info;
 static void *power_supply_get_drvdata(const struct power_supply *ps) { return ps->drvdata; }
 static int axp_vts_to_temp(int mv, const struct axp_config_info *c) { (void)c; return mv; } /* mV as they are: the table is not run here */
-static int axp2202_model_update_check(struct regmap *map) { (void)map; return 1; }
-static int axp2202_model_update(struct axp2202_bat_power *p) { (void)p; return 0; }
+static int axp2202_model_update_check(struct regmap *map) { map->set_up = map->reads; return !model_fails; }
+static int axp2202_model_update(struct axp2202_bat_power *p) { (void)p; return -EIO; }
 static int bat_status, gauge_resets; /* what the battery is said to do, and the times the gauge was started afresh */
 static int axp2202_reset_mcu(struct axp2202_bat_power *p) { (void)p; gauge_resets++; return 0; }
 static int _axp2202_get_bat_status(struct axp2202_bat_power *p, union power_supply_propval *v)
@@ -329,6 +372,63 @@ static const after start[] = {
 	{ 0xc0, 0x20, 0x20, "the charge current is measured, as TrimUI's boot0 has it" },
 };
 
+/* And where nothing is at a measured pin, what TrimUI's U-Boot and then its
+ * kernel leave: no thermistor measured, a fixed 25.4 C for the limits */
+static const after off[] = {
+	{ 0xc0, 0x02, 0x00, "the thermistor is not measured" },
+	{ 0x50, 0x1c, 0x00, "it gets no current, and the limits are watched" },
+	{ 0x08, 0xff, 0x00, "an open thermistor's faults are cleared" },
+	{ 0x5c, 0xff, 0x03, "the limits watch a fixed 501.5 mV, 25.4 C" },
+	{ 0x5d, 0xff, 0xeb, "the limits watch a fixed 501.5 mV, 25.4 C" },
+};
+
+/* The pin at a start, two readings in half millivolts, and whether it is open or
+ * on ground. From the tree's table: 80 C is 83 mV, -15 C 2781 mV. The data sheet's
+ * own table goes to 3150 mV, so the 50 uA bring an open pin at least that high */
+static const struct { unsigned int first, then; bool none; const char *what; } pins[] = {
+	{ 0, 0, true, "a pin on ground is turned off" },
+	{ 39, 39, true, "a pin on ground through a little is turned off" },
+	{ 40, 40, false, "a thermistor at the limit, about 140 C, stays on" },
+	{ 166, 166, false, "a thermistor at 80 C stays on" },
+	{ 412, 412, false, "a thermistor at 50 C stays on" },
+	{ 856, 856, false, "a thermistor at 29.3 C, as a unit's log had it, stays on" },
+	{ 2236, 2236, false, "a thermistor at 5 C stays on" },
+	{ 4380, 4380, false, "a thermistor at -10 C stays on" },
+	{ 5562, 5562, false, "a thermistor at -15 C stays on" },
+	{ 5564, 5564, true, "an open pin just over the limit is turned off" },
+	{ 6300, 6350, true, "an open pin at the data sheet's highest is turned off" },
+	{ 0x3fff, 0x3fff, true, "an open pin at the data's end is turned off" },
+	{ 0, 856, false, "a 0 and then a thermistor stays on" },
+	{ 6300, 856, false, "an open pin and then a thermistor stays on" },
+	{ 856, 6300, false, "a thermistor and then an open pin stays on" },
+	{ 5600, 8000, false, "two readings far from each other stay on" },
+	{ 0, 60, false, "one reading of two on ground stays on" },
+	{ 5564, 5540, false, "one reading of two open stays on" },
+	{ 5540, 5564, false, "one reading of two open stays on" },
+};
+static bool pin_is_left(const struct regmap *was, const struct regmap *is)
+{
+	static const struct { unsigned int reg, mask; } ts[] = { { 0xc0, 0x02 }, { 0x50, 0x0c }, { 0x08, 0xff }, { 0x5c, 0xff }, { 0x5d, 0xff } };
+	size_t n;
+
+	for (n = 0; n < sizeof ts / sizeof *ts; n++)
+		if ((was->regs[ts[n].reg] ^ is->regs[ts[n].reg]) & ts[n].mask) return false;
+	return true;
+}
+static bool pin_is_off(const struct regmap *is)
+{
+	return !(is->regs[0xc0] & 0x02) && is->regs[0x5c] == 0x03 && is->regs[0x5d] == 0xeb;
+}
+/* The log's line on a pin that was read */
+static bool pin_is_said(size_t p, unsigned int vbat, bool off_now)
+{
+	char line[120];
+
+	snprintf(line, sizeof line, "battery thermistor: battery %u mV, pin %u and %u mV, %s\n", vbat, pins[p].first / 2, pins[p].then / 2,
+		 off_now ? "turned off" : "left on");
+	return lines == 1 && !strcmp(said, line);
+}
+
 /* The battery at a start: the driver believes a gauge over 60% only from
  * 3500 mV up. curve is what that leaves in register 0Ch, -1 for as it was */
 static const struct { unsigned int gauge, mv; int status, curve, resets; } battery[] = {
@@ -351,18 +451,23 @@ static unsigned int held(const after *rules, size_t count, unsigned int reg, con
 	return mask;
 }
 
-static void starts(void)
+static void starts(const int trees[3])
 {
 	/* The measurements a start can find: none, the data sheet's default,
 	 * TrimUI's on this handheld, TrimUI's boot0's, all */
 	static const unsigned int found[] = { 0x00, 0x03, 0x31, 0x33, 0xff };
 	static const unsigned int others[] = { 0x00, 0xff, 0x5a };
-	size_t i, k, l;
+	size_t t, i, k, l, p;
 
+	for (t = 0; t < 3; t++)
 	for (i = 0; i < sizeof found / sizeof *found; i++)
 	for (k = 0; k < sizeof others / sizeof *others; k++)
-	for (l = 0; l < sizeof battery / sizeof *battery; l++) {
-		struct regmap was = { .pin = 0 }, chip;
+	for (l = 0; l < sizeof battery / sizeof *battery; l++)
+	for (p = 0; p < sizeof pins / sizeof *pins; p++) {
+		/* the pin is measured: its channel is on, and its current */
+		const bool looked = t == 0 && (found[i] & 0x02) && (others[k] & 0x0c);
+		const bool off_now = looked && pins[p].none;
+		struct regmap was = { .pin = pins[p].first, .then = pins[p].then }, chip;
 		unsigned int reg;
 
 		for (reg = 0; reg < 256; reg++) was.regs[reg] = others[k];
@@ -375,31 +480,156 @@ static void starts(void)
 		on_chip(&chip);
 		bat_status = battery[l].status;
 		gauge_resets = 0;
+		ntc_status = trees[t];
+		lines = 0;
 		check(!axp2202_bat_dt_parse(&node, &bat.dts_info) && !axp2202_init_chip(&bat), "the chip is set up", 0, 0, 0);
 		check(gauge_resets == battery[l].resets, "the gauge starts afresh only over 60% under 3500 mV on a charger",
 		      0xa4, battery[l].gauge, chip.regs[0xa4]);
 
+		/* The log says once what the battery and the pin have and what was done */
+		if (t == 0) {
+			char line[120];
+
+			snprintf(line, sizeof line, "battery thermistor: battery %u mV, pin not measured, left so\n", battery[l].mv);
+			check(looked ? pin_is_said(p, battery[l].mv, off_now) : lines == 1 && !strcmp(said, line),
+			      "the log has one line with the numbers and what was done", 0xc0, was.regs[0xc0], chip.regs[0xc0]);
+		} else {
+			check(!lines, "a board without the tree's line has none in its log", 0, 0, 0);
+		}
+
 		for (reg = 0; reg < 256; reg++) {
 			unsigned int mask = held(start, sizeof start / sizeof *start, reg, &was, &chip);
 
+			if (off_now) mask |= held(off, sizeof off / sizeof *off, reg, &was, &chip);
+			if (looked && reg == 0xcd) mask |= 0x03; /* the thermistor's channel is selected */
+			if (looked && (reg == 0xce || reg == 0xcf)) continue; /* the chip's own numbers */
 			if (reg == 0x0c && battery[l].curve >= 0) {
 				mask = 0xff;
 				check((int)chip.regs[reg] == battery[l].curve, "the gauge's mark is the driver's own", reg,
 				      was.regs[reg], chip.regs[reg]);
 			}
 			check(!((chip.regs[reg] ^ was.regs[reg]) & ~mask),
-			      reg == 0xc0 ? "every other measurement stays as it is, the thermistor's too" : "a start changes nothing else in the chip",
+			      reg == 0xc0 ? "every other measurement stays as it is, and a thermistor's" : "a start changes nothing else in the chip",
 			      reg, was.regs[reg], chip.regs[reg]);
 		}
 	}
 }
 
+/* A chip that lost all its power, by the data sheet: only the battery's voltage
+ * and the thermistor are measured, so the chip's own temperature has no number */
+static struct regmap lost_power(size_t p, unsigned int status, unsigned int vbat)
+{
+	return (struct regmap) {
+		.regs = { [0x00] = status, [0x08] = 0x01, [0x50] = 0x06, [0x5c] = 0x02, [0x5d] = 0x58, [0xc0] = 0x03, [0xc4] = vbat >> 8, [0xc5] = vbat & 0xff },
+		.pin = pins[p].first, .then = pins[p].then,
+	};
+}
+static int set_up(struct regmap *chip)
+{
+	on_chip(chip);
+	lines = 0;
+	return axp2202_bat_dt_parse(&node, &bat.dts_info) ? -EINVAL : axp2202_init_chip(&bat);
+}
+
+/* That chip with each pin: one that takes its battery's model again, one that does
+ * not, where the set-up ends, one whose converter has not run yet, by a battery of
+ * 0 mV, and one with no battery. Then each read up to the end of the thermistor's
+ * part fails once: until the thermistor is off, that leaves it as it is, and later
+ * it is off with the fixed number in its place */
+static void power_lost(void)
+{
+	enum { TAKES, NO_MODEL, NOT_RUN, NO_BATTERY, KINDS };
+
+	for (size_t p = 0; p < sizeof pins / sizeof *pins; p++)
+	for (int i = 0; i < KINDS; i++) {
+		const struct regmap lost = lost_power(p, i == NO_BATTERY ? 0x20 : 0x28, i == NOT_RUN ? 0 : 3900);
+		int fail = 0, last = 0;
+
+		model_fails = i == NO_MODEL;
+		do {
+			struct regmap chip = lost;
+
+			chip.fail = fail;
+			check(set_up(&chip) == (i == NO_MODEL ? -EIO : 0), "a chip that lost its power is set up as far as its model goes", 0, 0, 0);
+			if (!fail) last = chip.set_up;
+			if (!fail && i != NO_BATTERY)
+				check(chip.vbat_at && chip.vbat_at < chip.pin_at, "the battery's voltage is read before the pin", 0, 0, 0);
+			if (i == NO_BATTERY)
+				check(!!(chip.regs[0x50] & AXP2202_TS_ENABLE_MARK), "with no battery the driver keeps the pin out of the charger", 0x50, 0x06, chip.regs[0x50]);
+			if (i == NOT_RUN)
+				check(pin_is_left(&lost, &chip), "a converter that has not run yet turns no thermistor off", 0xc0, 0x03, chip.regs[0xc0]);
+			else if (i == NO_BATTERY)
+				check(pin_is_left(&lost, &chip) && !chip.pins && !strcmp(said, "battery thermistor: no battery, left as it is\n"),
+				      "a chip with no battery keeps its thermistor, and the pin is not looked at", 0xc0, 0x03, chip.regs[0xc0]);
+			else if (!fail)
+				check(pins[p].none ? pin_is_off(&chip) : pin_is_left(&lost, &chip), pins[p].what, 0xc0, 0x03, chip.regs[0xc0]);
+			else if (chip.failed_on || !pins[p].none)
+				check(pin_is_left(&lost, &chip), "a failed read turns no thermistor off", 0xc0, 0x03, chip.regs[0xc0]);
+			else
+				check(pin_is_off(&chip), "a read that fails later leaves the fixed number", 0x5c, 0x02, chip.regs[0x5c]);
+			check(lines == 1 && !!strstr(said, ", turned off\n") == !(chip.regs[0xc0] & 0x02), "the log says off only where it is off",
+			      0xc0, 0x03, chip.regs[0xc0]);
+		} while (++fail < last);
+		check(i == NO_BATTERY || last > 1, "the thermistor is looked at before the battery's model", 0, 0, 0);
+	}
+	model_fails = false;
+}
+
+/* And the USB driver's file, which the kernel reads by itself 10 ms after that driver
+ * has started, at each moment of the set-up: between the select and the first reading
+ * and between the two as well. The chip's own temperature has no number yet, or 34.6 C */
+static void usb_in_between(void)
+{
+	static const unsigned int dies[] = { 0, 693 };
+
+	for (size_t p = 0; p < sizeof pins / sizeof *pins; p++)
+	for (size_t d = 0; d < 2; d++) {
+		const struct regmap lost = lost_power(p, 0x28, 3900);
+		int all = 0;
+
+		cut = 0;
+		do {
+			struct regmap chip = lost;
+
+			chip.die = dies[d];
+			moments = others_run = 0;
+			other = read_usb;
+			check(!set_up(&chip) && others_run == !!cut && !waits, "the set-up and the USB driver's reading both end", 0, 0, 0);
+			other = NULL;
+			if (!cut) all = moments;
+			check(pins[p].none ? pin_is_off(&chip) : pin_is_left(&lost, &chip), "the USB driver's reading turns no thermistor off, and keeps none on",
+			      0xc0, 0x03, chip.regs[0xc0]);
+			check(pin_is_said(p, 3900, pins[p].none), "the log has the pin's numbers, not the chip's own", 0xcd, 0x00, chip.regs[0xcd]);
+			check(!cut || usb_temp.intval == die_tenths(&chip), "the USB driver has the chip's number", 0xcd, 0x01, chip.regs[0xcd]);
+		} while (++cut <= all);
+	}
+	cut = 0;
+}
+
 int main(void)
 {
+	/* ntc_status in the tree: the board's own, none, and a board that has a thermistor */
+	const int trees[] = { (int)tree_u32("ntc_status", (u32)-1), -1, 1 };
+
+	check(trees[0] == 0, "the board's tree has ntc_status 0, as TrimUI's", 0, 0, 0);
 	shared.irq = 1;
 	check(!axp20x_device_probe(&shared), "the chip's core starts", 0, 0, 0);
 	one_at_a_time();
-	starts();
+	starts(trees);
+	ntc_status = trees[0];
+	power_lost();
+	usb_in_between();
+
+	/* A tree without the thermistor's table has no limit for an open pin */
+	{
+		struct regmap chip = lost_power(5, 0x28, 3900);
+		const struct regmap was = chip;
+
+		on_chip(&chip);
+		check(!axp2202_bat_dt_parse(&node, &bat.dts_info), "the tree is read", 0, 0, 0);
+		bat.dts_info.pmu_bat_temp_para2 = 0;
+		check(!axp2202_init_chip(&bat) && pin_is_left(&was, &chip), "no table, no thermistor turned off", 0xc0, 0x03, chip.regs[0xc0]);
+	}
 
 	printf("smartpros measure-start-check: %d checks, %d failed\n", checks, failed);
 	return failed != 0;
