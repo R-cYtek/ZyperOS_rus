@@ -2,7 +2,7 @@
 // each tester writes one report for each handheld they test on, answering
 // as they go, and sends it with logs from the handheld after testing. Each
 // Problem becomes a New bug (or joins one), and the answers earn bones once
-// the logs (or a maintainer) confirm the build ran on that handheld.
+// the logs confirm the build ran on that handheld, or ZyperBot or a maintainer does.
 import { findSimilar } from "./meaning.js";
 import { html, redirect, done } from "./http.js";
 import { now, createRequest, firstStatus, addEvent, countSince } from "./db.js";
@@ -12,10 +12,13 @@ import { HANDHELD_IDS } from "./gen/devices.js";
 import { BOARD_IDS } from "./gen/boards.js";
 import { TICKET, takeHeld, askTicket } from "./tickets.js";
 import { handhelds, cutTitle, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
-import { award, release, giveToy, takeBack } from "./bones.js";
+import { award, release, letGo, giveToy, checkRank } from "./bones.js";
 import { linkPerson } from "./media.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
+import { context } from "./ctx.js";
+import { reportSays, DID_DAYS } from "./zyperbot-queue.js";
+import { dayTag } from "./when.js";
 import { unlimited } from "./limits.js";
 
 const HOUR = 3600000;
@@ -102,7 +105,7 @@ export async function namesVersion(bytes, v, also = []) {
   } catch { return false; }
 }
 const runOf = (db, v) => TEST_VERSION.test(v) ? db.prepare("SELECT version FROM runs WHERE version = ?").bind(v).first() : null;
-const testsOf = async (db, v) => (await db.prepare("SELECT id, n, title, body, handhelds FROM tests WHERE version = ? ORDER BY n").bind(v).all()).results;
+export const testsOf = async (db, v) => (await db.prepare("SELECT id, n, title, body, handhelds FROM tests WHERE version = ? ORDER BY n").bind(v).all()).results;
 const reportOf = (db, v, pid, hh) => db.prepare("SELECT * FROM reports WHERE version = ? AND person_id = ? AND handheld = ?").bind(v, pid, hh).first();
 async function ensureReport(db, v, pid, hh, board) {
   await db.prepare("INSERT OR IGNORE INTO reports (version, person_id, handheld, board, created_at) VALUES (?, ?, ?, ?, ?)").bind(v, pid, hh, board || null, now()).run();
@@ -132,6 +135,8 @@ async function claimForReport(env, ctx, ticket, rep) {
   await env.DB.prepare("UPDATE reports SET logs_key = ?, logs_size = ?, logs_at = ?, logs_ok = ? WHERE id = ?").bind(key, row.size, now(), ok, rep.id).run();
   // Logs of this rc after the report was sent: its held bones count now
   if (rep.sent_at && ok) await release(env, ctx, "answer", `report:${rep.id}:%`);
+  // Counted before them by ZyperBot, which is no proof for a rank; its logs are (src/bones.js)
+  if (rep.checked === 1 && ok) await checkRank(env, ctx, rep.person_id);
   return true;
 }
 
@@ -245,8 +250,8 @@ export async function reviewPage(req, env, v, url) {
 <p class="sub">${tr("Your {v} report for the {where}.", { v, where: rep.board || hh })}</p>
 <section class="box logsstep${rep.logs_ok ? " got" : ""}"><h2>${rep.logs_key ? tr("Logs added") : tr("No logs")}</h2><p class="small">${rep.logs_ok
   ? tr("Logs from this handheld on this build, sent after you started testing.")
-  : rep.logs_key ? tr("These logs do not name {v}, so a maintainer checks the report before its bones count.", { v })
-  : tr("Without logs your report goes too, and a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.")}</p></section>
+  : rep.logs_key ? tr("These logs do not name {v}, so ZyperBot or a maintainer checks the report before its bones count.", { v })
+  : tr("Without logs your report goes too, and ZyperBot or a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code.")}</p></section>
 <div class="counts"><div><b>${ans.filter(a => a.answer !== "skip").length}</b><span>${tr("of {total} tested", { total: list.length })}</span></div><div><b>${bad}</b><span>${tr("problems: each becomes a bug", { n: bad })}</span></div></div>
 ${left.length ? html`<p class="small">${tr("Not answered: {list}. They go as Did not test.", { list: left.map(t => t.n).join(", ") })} <a href="${hhLink(v, hh, "")}">${tr("Answer them")}</a></p>` : ""}
 ${rep.sent_at ? html`<p class="sentok"><b>${tr("Sent.")}</b></p>` : html`<form method="post" action="${`/board/t/${v}/send`}"><input type="hidden" name="hh" value="${hh}"><button class="btn pri full">${tr("Send the report")}</button></form>`}` });
@@ -388,27 +393,87 @@ export async function saveEdit(req, env, v) {
 // One report, for its tester and maintainers; a maintainer counts its bones
 export async function reportPage(req, env, v, id) {
   const p = await currentPerson(req, env);
-  const rep = await env.DB.prepare("SELECT r.*, pe.name FROM reports r JOIN people pe ON pe.id = r.person_id WHERE r.id = ? AND r.version = ?").bind(id, v).first();
-  if (!p || !rep || !(p.id === rep.person_id || p.roles.has("mod"))) return notFound();
+  const rep = await env.DB.prepare("SELECT r.*, pe.name, c.name AS checker, b.verdict, b.why, b.error FROM reports r JOIN people pe ON pe.id = r.person_id LEFT JOIN people c ON c.id = r.checked_by LEFT JOIN report_reviews b ON b.report_id = r.id WHERE r.id = ? AND r.version = ?").bind(id, v).first();
+  // One that was not sent is its tester's, and no moderator knows of it
+  if (!p || !rep || !(p.id === rep.person_id || p.roles.has(rep.sent_at ? "mod" : "maint"))) return notFound();
   const ans = (await env.DB.prepare("SELECT a.answer, a.note, a.request_id, t.n, t.title FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ? ORDER BY t.n").bind(id).all()).results;
-  const maint = p.roles.has("mod");
+  const maint = p.roles.has("mod"), at = `/board/t/${v}/report/${id}`, press = (what, words, cls) => html`<form method="post" action="${`${at}/${what}`}"><button class="${cls}">${words}</button></form>`;
   return page({ title: tr("{name}'s {v} report", { name: rep.name, v }), person: p, crumb: tr("Test {v}", { v }), body: html`<a class="back" href="${`/board/t/${v}/grid`}">‹ ${tr("The grid")}</a>
 <h1>${tr("{name}'s {v} report", { name: rep.name, v })}</h1><p class="sub">${rep.board || rep.handheld}${rep.sent_at ? "" : " · " + tr("not sent yet")}</p>
 ${rep.logs_key && (p.id === rep.person_id || p.roles.has("maint")) ? html`<p><a class="btn" href="${`/board/t/logs/${rep.id}`}" download>${tr("Download the logs")}</a></p>` : rep.logs_key ? html`<p class="small">${tr("It has logs; maintainers read them.")}</p>` : html`<p class="small">${tr("No logs.")}</p>`}
 <ul class="tl">${ans.map(a => html`<li><b>${a.n} ${a.title}:</b> ${tr(ANSWERS[a.answer])}${a.note ? html`. ${a.note}` : ""}${a.request_id ? html` · <a href="${`/board/${a.request_id}`}">#${a.request_id}</a>` : ""}</li>`)}</ul>
 ${rep.logs_key && !rep.logs_ok ? html`<p class="small">${tr("These logs do not name {v}: check them before counting.", { v })}</p>` : ""}
-${maint && rep.person_id !== p.id && rep.sent_at && !rep.logs_ok && !rep.checked ? html`<div class="btns"><form method="post" action="${`/board/t/${v}/report/${id}/count`}"><button class="btn pri">${tr("Count its bones")}</button></form>
-<form method="post" action="${`/board/t/${v}/report/${id}/reject`}"><button class="btn quiet">${tr("Not a real test")}</button></form></div>` : ""}` });
+${maint && (rep.verdict || rep.error) ? html`<p><b>${reportSays(rep)}</b> ${rep.why || rep.error || ""}</p>` : ""}
+${maint && rep.checker ? html`<p class="small">${tr(CHECK[rep.checked], { name: rep.checker })} · ${dayTag(rep.checked_at)}</p>` : ""}
+${!maint || rep.person_id === p.id || !rep.sent_at ? "" : waits(rep) ? html`<div class="btns">${press("count", tr("Count its bones"), "btn pri")}${press("reject", tr("Not a real test"), "btn quiet")}</div>` : canUndo(rep) ? html`<div class="btns">${press("undo", tr("Undo"), "btn quiet")}</div>` : ""}` });
 }
-export async function checkReport(req, env, ctx, v, id, ok) {
+// A sent report that its logs do not prove waits for a check: checked is 1 when it was
+// counted, 2 when it is not a real test, and 0 again when that was taken back. One
+// that its logs prove has nothing to take back, but for a "not a real test" from before them
+const waits = r => !r.checked && !r.logs_ok;
+const canUndo = r => r.checked === 2 || (r.checked === 1 && !r.logs_ok);
+const CHECK = [tk("{name} took the check back"), tk("{name} counted its bones"), tk("{name} said it is not a real test")];
+const NOT_REAL = tk("Not a real test");
+// Where a report's bones are, for the maintainers' tools
+export const bonesOf = r => r.checked === 2 ? "not a real test" : r.checked === 1 || r.logs_ok ? "counted" : r.sent_at ? "waiting for a check" : "not counted";
+
+// The answer on a report, by a person here or by ZyperBot (src/reports-bot.js): it counts
+// (ok) or is not a real test. Kept with who, with which tool, and when. Nobody answers on
+// their own. The report, its bones and that ZyperBot did it are one transaction: cut short,
+// none of it is there. False: it waits for no check now.
+// A rank that ZyperBot's count gives has no line in #general while its Undo is offered
+export async function settleReport(env, ctx, by, id, ok, { bot = false } = {}) {
+  const db = env.DB, t = now(), ref = `report:${id}:%`;
+  const mine = " AND EXISTS (SELECT 1 FROM reports WHERE id = ? AND checked = ? AND checked_by = ? AND checked_at = ?)", its = [id, ok ? 1 : 2, by.id, t];
+  const [r] = await db.batch([
+    db.prepare(`UPDATE reports SET checked = ?, checked_by = ?, checked_via = ?, checked_at = ? WHERE id = ? AND sent_at IS NOT NULL AND person_id != ? AND checked = 0 AND logs_ok = 0
+      RETURNING person_id`).bind(ok ? 1 : 2, by.id, context().via || null, t, id, by.id),
+    ...(ok ? letGo(db, "answer", ref, mine, its) : [db.prepare(`UPDATE bones SET status = 'revoked', reason = ? WHERE kind = 'answer' AND ref LIKE ? AND status != 'revoked'${mine}`).bind(en(NOT_REAL), ref, ...its)]),
+    ...(bot ? [db.prepare(`UPDATE report_reviews SET acted_at = ? WHERE report_id = ?${mine}`).bind(t, id, ...its)] : []),
+  ]);
+  if (!r.results.length) return false;
+  await checkRank(env, ctx, r.results[0].person_id, bot ? DID_DAYS * 86400000 : 0);
+  return true;
+}
+// That answer taken back: the report waits again, and its bones are as they were when it
+// was sent. A bone that something else took stays away. ZyperBot does not read it again
+export async function reopenReport(env, ctx, by, id) {
+  const db = env.DB, t = now();
+  const mine = " AND EXISTS (SELECT 1 FROM reports WHERE id = ? AND checked = 0 AND checked_by = ? AND checked_at = ?)", its = [id, by.id, t];
+  const [r] = await db.batch([
+    db.prepare(`UPDATE reports SET checked = 0, checked_by = ?, checked_via = ?, checked_at = ? WHERE id = ? AND person_id != ? AND (checked = 2 OR (checked = 1 AND logs_ok = 0))
+      RETURNING person_id, logs_ok`).bind(by.id, context().via || null, t, id, by.id),
+    db.prepare(`UPDATE bones SET status = 'held', reason = 'proof' WHERE kind = 'answer' AND ref LIKE ?
+      AND ((status = 'revoked' AND reason = ?) OR status = 'ok' OR (status = 'held' AND reason = 'young'))${mine}`).bind(`report:${id}:%`, en(NOT_REAL), ...its),
+    db.prepare(`UPDATE report_reviews SET undone_at = ? WHERE report_id = ? AND acted_at IS NOT NULL AND undone_at IS NULL${mine}`).bind(t, id, ...its),
+  ]);
+  if (!r.results.length) return false;
+  const { person_id, logs_ok } = r.results[0];
+  // Logs that name the build came since: they prove it
+  if (logs_ok) await release(env, ctx, "answer", `report:${id}:%`);
+  await checkRank(env, ctx, person_id);
+  return true;
+}
+// Its buttons, and the maintainers' tool check_report (src/mcp/writes.js): a moderator or a
+// maintainer, never the report's own tester
+async function checks(req, env, v, id) {
   const p = await currentPerson(req, env);
-  if (!p || !p.roles.has("mod")) return notFound();
-  // checked: 1 counted, 2 not a real test; nobody checks their own
-  const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL AND person_id != ? AND checked = 0 AND logs_ok = 0 RETURNING id").bind(ok ? 1 : 2, id, v, p.id).first();
-  if (!r) return notFound();
-  if (ok) await release(env, ctx, "answer", `report:${id}:%`);
-  else for (const b of (await env.DB.prepare("SELECT id FROM bones WHERE kind = 'answer' AND ref LIKE ?").bind(`report:${id}:%`).all()).results) await takeBack(env, b.id, en("Not a real test"), ctx);
+  const r = p && p.roles.has("mod") && await env.DB.prepare("SELECT sent_at FROM reports WHERE id = ? AND version = ? AND person_id != ?").bind(id, v, p.id).first();
+  return r && (r.sent_at || p.roles.has("maint")) ? p : null;
+}
+const unchanged = (v, id, words) => page({ title: words, status: 409, body: html`<h1>${words}</h1><p><a href="${`/board/t/${v}/report/${id}`}">${tr("Back")}</a></p>` });
+export async function checkReport(req, env, ctx, v, id, ok) {
+  const p = await checks(req, env, v, id);
+  if (!p) return notFound();
+  if (!(await settleReport(env, ctx, p, id, ok))) return unchanged(v, id, tr("This report waits for no check: somebody checked it, or its logs prove it."));
   return done("/board/control-room", "saved");
+}
+export async function undoCheck(req, env, ctx, v, id) {
+  const p = await checks(req, env, v, id);
+  if (!p) return notFound();
+  if (!(await reopenReport(env, ctx, p, id))) return unchanged(v, id, tr("There is no check to take back on this report."));
+  // From the list of what ZyperBot did, back there
+  return done((await req.formData().catch(() => new FormData())).get("back") === "triage" ? "/board/control-room?open=triage" : `/board/t/${v}/report/${id}`, "saved");
 }
 export async function reportLogs(req, env, id) {
   const rep = await env.DB.prepare("SELECT person_id, logs_key FROM reports WHERE id = ?").bind(id).first();
@@ -418,10 +483,4 @@ export async function reportLogs(req, env, id) {
   const o = await env.MEDIA.get(rep.logs_key);
   if (!o) return notFound();
   return new Response(o.body, { headers: { "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="zyperos-logs.tar.gz"', "cache-control": "private, no-store", "x-content-type-options": "nosniff" } });
-}
-// Sent reports with no logs that name their build, which wait for a check: rows
-// of the Control Room's For you lane, the oldest first
-export async function waitingReports(db) {
-  return (await db.prepare(`SELECT r.id, r.version, r.handheld, r.board, r.sent_at, pe.name FROM reports r JOIN people pe ON pe.id = r.person_id
-    WHERE r.sent_at IS NOT NULL AND r.logs_ok = 0 AND r.checked = 0 AND pe.blocked = 0 ORDER BY r.sent_at`).all()).results;
 }

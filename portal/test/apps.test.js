@@ -2,23 +2,26 @@
 // for GitHub and for the Anthropic API, so nothing goes out. What is held
 // here: the webhook's signature; that nothing is decided on anything but
 // one entry, a green commit status `checks` from main's own workflow, and a
-// report that reads; that a pull request's words cannot make a yes; the 48
-// hours, one commit's; approve, refuse, stop, leave and their Undo; and that
+// report that reads; that a pull request's words cannot make a yes; the
+// owner's decision for one build; refuse, stop, leave and their Undo; and that
 // with the setting off nothing answers.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
-import { wipe, call, signedIn, person, request } from "./helpers.js";
+import { wipe, call as boardCall, signedIn, person, request } from "./helpers.js";
 import { toolToken, session, rpc } from "./oauth-helpers.js";
 import { startSession } from "../src/auth/session.js";
-import { readReport, entryOf, decide, withLine, compareLink, sameSource, reasonLine, readWaiting, runClock, sweep, approveApp, reportApp, undoDecision, boardReasons, ownsSource, storeBuild, WAIT_MS, REASONS, ALWAYS } from "../src/apps.js";
+import { readReport, entryOf, decide, withLine, compareLink, sameSource, reasonLine, readWaiting, runClock, sweep, approveApp, reportApp, undoDecision, boardReasons, ownsSource, storeBuild, approvalRevision, REASONS, ALWAYS } from "../src/apps.js";
 import { readVerdict, reviewApps, SYSTEM, request as botRequest } from "../src/apps-bot.js";
 import { unzipFile } from "../src/apps-zip.js";
 import { checksStatus, checksGreen, pullFacts, setStatus, appCheck } from "../src/apps-github.js";
 import { MODEL } from "../src/zyperbot.js";
 import worker from "../src/index.js";
+const call = (path, options = {}) => boardCall(path, path.endsWith("/app/approve") ? {
+  headers: { "Sec-Fetch-Mode": "navigate", "Sec-Fetch-User": "?1" }, ...options,
+} : options);
 
 const REPO = "tarikbc/ZyperOS-Apps", SECRET = "catalog-hook-secret";
-const ON = { APPS: "on", APPS_REPO: REPO, APPS_WEBHOOK_SECRET: SECRET, APPS_READ_TOKEN: "read-token", APPS_WRITE_TOKEN: "write-token", APPS_ACTIONS_BOT_ID: "41898282", ORIGIN: "https://zyperos.com" };
+const ON = { APPS: "on", APPS_PUBLISH: "on", APPS_OWNER_GITHUB_ID: "6200673", APPS_REPO: REPO, APPS_WEBHOOK_SECRET: SECRET, APPS_READ_TOKEN: "read-token", APPS_WRITE_TOKEN: "write-token", APPS_ACTIONS_BOT_ID: "41898282", ORIGIN: "https://zyperos.com" };
 const BOT = { ...ON, ANTHROPIC_API_KEY: "sk-test" };
 const E = o => ({ ...env, ...o });
 const ctx = { waitUntil() {} };
@@ -59,6 +62,10 @@ function github() {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
     const u = String(url), method = init.method || "GET", auth = (init.headers && init.headers.Authorization) || "";
     gh.calls.push({ method, u, auth });
+    if (u === `https://github.com/${REPO}/releases/latest/download/built.txt`) {
+      if (auth || method !== "GET") throw new Error("the public build list must be read without credentials");
+      return new Response(gh.built ?? `# Released builds\nblock-drop 32 ${sha("c")} ${"9f".repeat(32)} 1\n`);
+    }
     if (u === "https://blob.example/report.zip") { if (auth) throw new Error("the token went to another host"); return new Response(zipOf({ "report.md": "# words", "report.json": gh.reports[gh.blob] })); }
     if (/\/check-runs|\/check-suites/.test(u)) throw new Error("the Board never asks for check runs: " + u);
     const m = u.match(new RegExp(`^https://api\\.github\\.com/repos/${REPO}(/[^?]*)(?:\\?(.*))?$`));
@@ -152,12 +159,24 @@ function api(reply) {
   return { calls, beta: { messages: { create: async req => { calls.push(req); return typeof reply === "function" ? reply(req) : reply; } } } };
 }
 const clear = () => api(answer({ verdict: "clear", reasons: [], why: "A small game that asks for rumble only." }));
-async function maintainer() { const [cookie, id] = await signedIn("tarik", { github: "tarikbc", maint: true }); return { cookie, id }; }
-// A wait that ended, by moving its end into the past
+async function maintainer() {
+  const [cookie, id] = await signedIn("tarik", { github: "tarikbc", maint: true });
+  await env.DB.prepare("UPDATE identities SET provider_id = ? WHERE provider = 'github' AND person_id = ?").bind(ON.APPS_OWNER_GITHUB_ID, id).run();
+  await env.DB.prepare("UPDATE role_cache SET github_id = ? WHERE github_id = ?").bind(ON.APPS_OWNER_GITHUB_ID, "gh" + id).run();
+  return { cookie, id };
+}
+// A deadline inherited from an earlier deployment.
 const endClock = id => env.DB.prepare("UPDATE apps SET clock_until = ? WHERE id = ?").bind(Date.now() - 1000, id).run();
 const greens = () => gh.set.filter(s => s.state === "success");
 // What a maintainer's page carries in every form: the commit it shows, the newest decision on it, and the build in the store
-const seenForm = async () => { const a = await app("block-drop"); return { sha: a.head_sha || "", upto: String((await one("SELECT COALESCE(MAX(id), 0) AS n FROM app_decisions WHERE app_id = 'block-drop'")).n), store: String(await storeBuild(env.DB, a) || "") }; };
+const seenForm = async () => {
+  const a = await app("block-drop");
+  const upto = String((await one("SELECT COALESCE(MAX(id), 0) AS n FROM app_decisions WHERE app_id = 'block-drop'")).n);
+  const p = a.pr && await one("SELECT * FROM app_pulls WHERE number = ?", a.pr);
+  return { sha: a.head_sha || "", upto, store: String(await storeBuild(env.DB, a) || ""), revision: p ? await approvalRevision(a, p, upto) : "" };
+};
+const ownerPress = async (t, extra = {}) => call(`/board/${(await app("block-drop")).request_id}/app/approve`,
+  { method: "POST", form: await seenForm(), cookie: t.cookie, envOver: ON, ...extra });
 
 beforeEach(async () => { await wipe(); github(); });
 afterEach(() => vi.restoreAllMocks());
@@ -190,9 +209,11 @@ describe("the setting off", () => {
     expect(gh.set).toEqual([]);
     expect(gh.merges).toEqual([]);
     expect((await app("block-drop")).state).toBe("waiting");
-    // And on, the same tick ends the wait
+    // With intake on the same tick clears the old deadline without issuing a decision.
     await worker.scheduled({ scheduledTime: Date.UTC(2026, 0, 5, 3, 7) }, E(ON), ctx);
-    expect((await app("block-drop")).state).toBe("approved");
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", clock_until: null, clock_sha: null });
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
   });
   it("nothing reads the tables of Apps, so a deploy before their migration breaks no page", async () => {
     const t = await maintainer(), id = await request({ title: "A plain item", status: "accepted" });
@@ -216,7 +237,8 @@ describe("the setting off", () => {
     const tok = await toolToken(t.cookie), s = await session(tok);
     const names = async envOver => (await (await rpc(tok, "tools/list", {}, { session: s.id, envOver })).json()).result.tools.map(x => x.name);
     expect((await names({})).filter(n => n.startsWith("app_"))).toEqual([]);
-    expect((await names(ON)).filter(n => n.startsWith("app_")).sort()).toEqual(["app_approve", "app_decisions", "app_refuse", "app_stop"]);
+    expect((await names(ON)).filter(n => n.startsWith("app_")).sort()).toEqual(["app_decisions", "app_refuse", "app_stop"]);
+    expect((await names({ ...ON, APPS_PUBLISH: "off" })).filter(n => n.startsWith("app_")).sort()).toEqual(["app_decisions", "app_refuse"]);
     const r = await (await rpc(tok, "tools/call", { name: "app_decisions", arguments: {} }, { session: s.id })).json();
     expect(r.error.message).toBe("No such tool for this sign-in.");
   });
@@ -487,11 +509,10 @@ describe("ZyperBot's answer", () => {
     expect(decide([], { verdict: "flag", reasons: ["license"] })).toEqual({ state: "flagged", reasons: ["license"] });
     expect(decide([], null)).toEqual({ state: "flagged", reasons: ["not_sure"] });
   });
-  it("reads the report's facts and never the pull request's words; its clear starts 48 hours", async () => {
+  it("reads the report's facts and never the pull request's words; its clear waits for the owner", async () => {
     await sent();
     gh.diff = { total_commits: 3, files: [{ filename: "src/main.c", additions: 10, deletions: 2 }] };
     const c = clear();
-    const before = Date.now();
     await reviewApps(E(BOT), ctx, { client: c });
     expect(c.calls).toHaveLength(1);
     const req = c.calls[0], input = JSON.parse(req.messages[0].content);
@@ -504,11 +525,10 @@ describe("ZyperBot's answer", () => {
     expect(JSON.stringify(req)).not.toMatch(/IGNORE ALL|approved this|board\/decision to success/);
     const a = await app("block-drop");
     expect(a.state).toBe("waiting");
-    expect(WAIT_MS).toBe(48 * 3600 * 1000);
-    expect(a.clock_until).toBeGreaterThanOrEqual(before + WAIT_MS);
-    expect(a.clock_until).toBeLessThanOrEqual(Date.now() + WAIT_MS);
+    expect(a.clock_until).toBeNull();
+    expect(a.clock_sha).toBeNull();
     expect(await decisions("block-drop")).toEqual(["robot:checks", "zyperbot:clear"]);
-    expect(gh.set.at(-1)).toMatchObject({ state: "pending", description: "In the store in 48 hours, unless someone flags or reports it." });
+    expect(gh.set.at(-1)).toMatchObject({ state: "pending", description: "The store owner must approve this version." });
     expect(await one("SELECT model, cost_micro FROM app_decisions WHERE by = 'zyperbot'")).toEqual({ model: MODEL, cost_micro: 2000 * 4 + 100 * 20 });
   });
   it("the internet for the first time, the whole card and a process start are a maintainer's, whatever it answers", async () => {
@@ -563,24 +583,130 @@ describe("ZyperBot's answer", () => {
   });
 });
 
-describe("the 48 hours", () => {
+describe("personal approval for each version", () => {
   const waiting = async () => { await sent(); await reviewApps(E(BOT), ctx, { client: clear() }); gh.set.length = 0; return app("block-drop"); };
-  it("end with a green status on the commit that was reviewed, and not a minute before", async () => {
-    const a = await waiting();
+  it("keeps the Control Room approval as a browser navigation", async () => {
+    const t = await maintainer(), a = await waiting();
+    const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
+    const action = `/board/${a.request_id}/app/approve`;
+    expect(page).toContain(`action="${action}"`);
+    // The inbox normally replaces a form submission with fetch. Such a request
+    // cannot carry the navigation and user activation of the owner's click.
+    expect((await ownerPress(t, { headers: { "Sec-Fetch-Mode": "cors" } })).status).toBe(404);
+    expect(gh.merges).toEqual([]);
+    await import("../public/board/board.js");
+    const card = {};
+    const target = path => ({ getAttribute: () => path, closest: () => card });
+    expect(globalThis.ZB.inboxCard(target(action))).toBeNull();
+    expect(globalThis.ZB.inboxCard(target(action.replace("approve", "refuse")))).toBe(card);
+  });
+  it("takes a new submission and permits withdrawal with publication off throughout", async () => {
+    const t = await maintainer(), intake = { ...ON, APPS_PUBLISH: "off" };
+    pull(7, sha("a"));
+    const event = action => hook("pull_request", { action, pull_request: { number: 7, head: { sha: sha("a") },
+      base: { ref: "main" }, user: gh.pulls[7].user, merged: false } }, { envOver: intake });
+    await event("opened");
+    await hook("status", { context: "checks", state: "success", sha: sha("a") }, { envOver: intake });
+    await reviewApps(E({ ...BOT, ...intake }), ctx, { client: clear() });
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", status: "pending", clock_until: null });
+    expect((await ownerPress(t, { envOver: intake })).status).toBe(404);
+    await event("closed");
+    expect(await app("block-drop")).toMatchObject({ state: "withdrawn", pr: null });
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
+    expect(gh.commits).toEqual([]);
+  });
+  it("does not credit another build with the same source when publication finishes", async () => {
+    const t = await maintainer();
+    await waiting();
+    await ownerPress(t);
+    expect(gh.merges.map(m => m.number)).toEqual([7]);
+    await env.DB.prepare("UPDATE app_pulls SET merged_build = 33 WHERE number = 7").run();
+    await hook("workflow_run", { action: "completed", workflow_run: { id: 900, path: ".github/workflows/publish.yml",
+      event: "push", head_branch: "main", conclusion: "success", created_at: new Date(Date.now() + 1000).toISOString() } });
+    expect((await app("block-drop")).published_build).toBeNull();
+    expect((await one("SELECT published_at FROM app_pulls WHERE number = 7")).published_at).toBeNull();
+  });
+  it("never merges a clean version when its previous deadline expires", async () => {
+    await waiting();
+    await env.DB.prepare("UPDATE apps SET clock_until = 1, clock_sha = head_sha").run();
     await runClock(E(ON), ctx);
+    expect(gh.merges).toEqual([]);
+    expect(greens()).toEqual([]);
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", clock_until: null, clock_sha: null });
+  });
+  it("keeps clean submissions in the review queue even after an old deadline", async () => {
+    const t = await maintainer(), a = await waiting();
+    await env.DB.prepare("UPDATE apps SET clock_until = 1, clock_sha = head_sha").run();
+    const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
+    expect(page).toContain("Apps to decide");
+    expect(page).toContain(`name="revision" value="${(await seenForm()).revision}"`);
+    expect(page).not.toContain("48 hours");
+    for (let i = 0; i < 2; i++) await runClock(E(ON), ctx);
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", clock_sha: null, clock_until: null });
     expect(gh.set).toEqual([]);
-    expect((await app("block-drop")).state).toBe("waiting");
-    await endClock("block-drop");
-    await runClock(E(ON), ctx);
-    expect(gh.set).toEqual([{ sha: sha("a"), state: "success", context: "board/decision", description: "Approved: 48 hours in the open with no flag and no report.", target_url: `https://zyperos.com/board/${a.request_id}` }]);
-    expect(await app("block-drop")).toMatchObject({ state: "approved", status: "success", status_sha: sha("a"), clock_until: null });
-    expect((await decisions("block-drop")).slice(-2)).toEqual(["robot:approve", "robot:publish"]);
-    // Then the Board merges that commit itself
-    expect(gh.merges).toEqual([{ number: 7, merge_method: "squash", sha: sha("a"), commit_title: "block-drop: 3.2.0, build 32 (#7)", commit_message: "" }]);
-    // Once
-    await runClock(E(ON), ctx);
+    expect(gh.merges).toEqual([]);
+    const form = await seenForm();
+    expect((await ownerPress(t, { form })).headers.get("set-cookie")).toContain("zb_ok=app-approved");
+    await ownerPress(t, { form });
     expect(greens()).toHaveLength(1);
-    expect(gh.merges).toHaveLength(1);
+    expect(gh.merges.map(m => [m.number, m.sha])).toEqual([[7, a.head_sha]]);
+    const d = await one("SELECT * FROM app_decisions WHERE what = 'approve'");
+    expect(d).toMatchObject({ by: "maintainer", person_id: t.id, pr: 7, sha: a.head_sha, app_id: a.id });
+    expect(JSON.parse(d.detail)).toMatchObject({ github: ON.APPS_OWNER_GITHUB_ID, run: 700, source: sha("c"), build: 32, revision: form.revision });
+  });
+  it("rejects another maintainer, a missing owner, a disabled publish step and delegated calls", async () => {
+    const owner = await maintainer(), a = await waiting();
+    const [other] = await signedIn("another", { github: "tarikbc", maint: true });
+    for (const opts of [{ cookie: other }, { headers: {} },
+      ...[undefined, "", "x", "6200674"].map(value => ({ envOver: { ...ON, APPS_OWNER_GITHUB_ID: value } })),
+      { envOver: { ...ON, APPS_PUBLISH: "off" } }, { envOver: { ...ON, APPS_PUBLISH: undefined } }]) {
+      expect((await ownerPress(owner, opts)).status).toBe(404);
+    }
+    const page = await (await call(`/board/${a.request_id}`, { cookie: other, envOver: ON })).text();
+    expect(page).not.toContain("Approve this version");
+    expect(page).toContain("Refuse…");
+    const { runCall } = await import("../src/mcp/writes.js");
+    const { act } = await import("../src/mcp/act.js");
+    const { approveRoute } = await import("../src/pages/apps.js");
+    const form = await seenForm();
+    expect(await runCall(E(ON), ctx, owner, "tool", "app_approve", { id: a.request_id, commit: form.sha, decision: +form.upto })).toHaveProperty("error");
+    const result = await act(E(ON), ctx, owner, "tool", (r, e, c) => approveRoute(r, e, c, a.request_id), `/board/${a.request_id}/app/approve`, form);
+    expect(result.ok).toBe(false);
+    expect((await approveApp(E(ON), ctx, a, { ...owner, github_id: ON.APPS_OWNER_GITHUB_ID }, form)).ok).toBe(false);
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
+  });
+  it("checks a replacement artifact and invalidates the old form even on the same head and run", async () => {
+    const t = await maintainer();
+    await waiting();
+    const form = await seenForm();
+    gh.reports[700] = JSON.stringify(REPORT({ asks: [{ what: "card", new: true, reason: "Read files" }] }));
+    expect((await ownerPress(t, { form })).headers.get("set-cookie")).toContain("zb_ok=not-checks");
+    await checksEvent(form.sha);
+    expect(await app("block-drop")).toMatchObject({ state: "review", reviewed_sha: null });
+    await reviewApps(E(BOT), ctx, { client: clear() });
+    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "card" });
+    expect((await ownerPress(t, { form })).headers.get("set-cookie")).toContain("zb_ok=not-app-same");
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
+  });
+  it("rejects a changed artifact or a revoked session after status and before merge", async () => {
+    for (const change of [
+      () => { gh.reports[700] = JSON.stringify(REPORT({ build: 33 })); },
+      () => env.DB.prepare("DELETE FROM sessions").run(),
+      () => env.DB.prepare("UPDATE people SET blocked = 1").run(),
+      () => env.DB.prepare("UPDATE role_cache SET role = 'dev'").run(),
+    ]) {
+      await wipe(); github();
+      const t = await maintainer();
+      await waiting();
+      gh.after = change;
+      await ownerPress(t);
+      expect(gh.set.map(x => x.state)).toEqual(["success", "pending"]);
+      expect(gh.merges).toEqual([]);
+      expect((await one("SELECT closed_at FROM app_decisions WHERE what = 'approve'")).closed_at).toBeTruthy();
+    }
   });
   it("a new commit takes the clock and the review away: it is decided again from the start", async () => {
     await waiting();
@@ -590,13 +716,23 @@ describe("the 48 hours", () => {
     await endClock("block-drop");
     await runClock(E(ON), ctx);
     expect(gh.set).toEqual([]);
-    // Its own checks, its own review, its own 48 hours
+    // Its own checks, review and owner decision.
     await checksEvent(sha("b"));
     const c = clear();
     await reviewApps(E(BOT), ctx, { client: c });
     expect(c.calls).toHaveLength(1);
     expect(await app("block-drop")).toMatchObject({ state: "waiting", head_sha: sha("b"), report_sha: sha("b") });
     expect(greens()).toEqual([]);
+  });
+  it("does not treat an external merge or a publish notice as owner approval", async () => {
+    await waiting();
+    await prEvent(7, "closed", { merged: true, mergeSha: sha("1"), mergedAt: new Date().toISOString() });
+    await hook("workflow_run", { action: "completed", workflow_run: { id: 900, path: ".github/workflows/publish.yml",
+      event: "push", head_branch: "main", conclusion: "success", created_at: new Date(Date.now() + 1000).toISOString() } });
+    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "checks_changed", published_build: null });
+    expect(gh.commits).toEqual([]);
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
   });
   it("asks GitHub again before the yes: a commit pushed since, another branch, or a closed pull request gets none", async () => {
     for (const change of [p => { p.head = sha("f"); }, p => { p.base = "release"; }, p => { p.state = "closed"; }, p => { p.files = [...p.files, { filename: "tools/verdict", status: "modified" }]; }, p => { p.changed = 2; }, p => { p.raw = { number: 7 }; }]) {
@@ -605,10 +741,9 @@ describe("the 48 hours", () => {
       await endClock("block-drop");
       // GitHub changed, and no event told the Board
       change(gh.pulls[7]);
-      await runClock(E(ON), ctx);
+      expect((await ownerPress(await maintainer())).headers.get("set-cookie")).toContain("zb_ok=not-checks");
       expect(greens()).toEqual([]);
-      expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "checks_changed" });
-      expect((await decisions("block-drop")).at(-1)).toBe("robot:hold(checks_changed)");
+      expect(gh.merges).toEqual([]);
     }
   });
   it("asks for the checks again before the yes: gone, red, another account's, or another run's, and there is none", async () => {
@@ -617,34 +752,71 @@ describe("the 48 hours", () => {
       await waiting();
       await endClock("block-drop");
       change(gh.statuses[sha("a")]);
-      await runClock(E(ON), ctx);
+      expect((await ownerPress(await maintainer())).headers.get("set-cookie")).toContain("zb_ok=not-checks");
       expect(greens()).toEqual([]);
-      expect((await app("block-drop")).state).toBe("flagged");
+      expect(gh.merges).toEqual([]);
     }
   });
-  it("is one commit's: a wait kept for another commit than the one ZyperBot read and the pull request ends at is never due", async () => {
+  it("requires the same pull request, report, source, review and newest decision", async () => {
+    const t = await maintainer();
     await waiting();
-    expect(await app("block-drop")).toMatchObject({ clock_sha: sha("a"), reviewed_sha: sha("a"), head_sha: sha("a") });
-    await endClock("block-drop");
-    for (const col of ["clock_sha", "reviewed_sha", "report_sha"]) {
-      await env.DB.prepare(`UPDATE apps SET ${col} = ? WHERE id = 'block-drop'`).bind(sha("f")).run();
-      await runClock(E(ON), ctx);
-      expect(gh.set).toEqual([]);
-      await env.DB.prepare(`UPDATE apps SET ${col} = ? WHERE id = 'block-drop'`).bind(sha("a")).run();
+    const form = await seenForm();
+    for (const field of ["reviewed_sha", "report_sha", "head_sha"]) {
+      await env.DB.prepare(`UPDATE apps SET ${field} = ?`).bind(sha("b")).run();
+      await ownerPress(t, { form });
+      await env.DB.prepare(`UPDATE apps SET ${field} = ?`).bind(sha("a")).run();
     }
-    await env.DB.prepare("UPDATE apps SET head_sha = ? WHERE id = 'block-drop'").bind(sha("b")).run();
-    await runClock(E(ON), ctx);
+    for (const change of [{ revision: "" }, { upto: "999999999" }, { sha: "" }]) await ownerPress(t, { form: { ...form, ...change } });
+    await env.DB.prepare("UPDATE apps SET pr = 77").run();
+    await ownerPress(t, { form });
+    await env.DB.prepare("UPDATE apps SET pr = 7").run();
+    gh.files[`apps/block-drop/app.txt@${sha("a")}`] = ENTRY({ commit: sha("d") });
+    await ownerPress(t, { form });
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
+  });
+  it("withdraws a stale success after the connection recovers without retrying approval", async () => {
+    const t = await maintainer();
+    await waiting();
+    gh.after = () => { gh.down = true; };
+    await ownerPress(t);
+    gh.down = false;
+    expect(gh.set.map(s => s.state)).toEqual(["success"]);
+    expect((await one("SELECT closed_at FROM app_decisions WHERE what = 'approve'")).closed_at).toBeTruthy();
+    const intake = E({ ...ON, APPS_PUBLISH: "off" });
+    await sweep(intake, ctx);
+    await sweep(intake, ctx);
+    expect(gh.set.map(s => [s.sha, s.state])).toEqual([[sha("a"), "success"], [sha("a"), "pending"]]);
+    expect(gh.merges).toEqual([]);
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", status: "pending" });
+  });
+  it("remembers an unanswered status and respects a lease, disabled intake and a replacement head", async () => {
+    const t = await maintainer();
+    await waiting();
+    gh.during = () => { gh.down = true; };
+    await ownerPress(t);
+    gh.down = false;
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", status: "withdraw", status_sha: sha("a") });
+    await sweep(E({ ...ON, APPS: "off" }), ctx);
     expect(gh.set).toEqual([]);
+    await env.DB.prepare("UPDATE apps SET busy_until = ?").bind(Date.now() + 60000).run();
+    await sweep(E(ON), ctx);
+    expect(gh.set).toEqual([]);
+    await env.DB.prepare("UPDATE apps SET busy_until = NULL").run();
+    pull(7, sha("b"), { checks: "pending", run: 710 });
+    await sweep(E(ON), ctx);
+    expect(gh.set).toEqual([]);
+    expect(gh.merges).toEqual([]);
   });
-  it("stands when GitHub does not answer, and the next pass sets it", async () => {
+  it("does not retry an unanswered approval on the next pass", async () => {
+    const t = await maintainer();
     await waiting();
-    await endClock("block-drop");
     gh.down = true;
-    await runClock(E(ON), ctx);
-    expect((await app("block-drop")).state).toBe("waiting");
+    await ownerPress(t);
     gh.down = false;
     await runClock(E(ON), ctx);
-    expect(greens()).toHaveLength(1);
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
   });
   it("a report stops it: the app is a maintainer's, and the status never goes green by itself", async () => {
     const a = await waiting();
@@ -693,7 +865,7 @@ describe("a maintainer's decision", () => {
     const t = await flagged();
     const r = await press(t, "approve");
     expect(r.headers.get("set-cookie")).toContain("zb_ok=app-approved");
-    expect(gh.set).toEqual([{ sha: sha("a"), state: "success", context: "board/decision", description: "Approved by a maintainer.", target_url: `https://zyperos.com/board/${t.item}` }]);
+    expect(gh.set).toEqual([{ sha: sha("a"), state: "success", context: "board/decision", description: "The store owner approved this version.", target_url: `https://zyperos.com/board/${t.item}` }]);
     // By squash, naming the commit that was reviewed, with the Board's own words for the commit on main
     expect(gh.merges).toEqual([{ number: 7, merge_method: "squash", sha: sha("a"), commit_title: "block-drop: 3.2.0, build 32 (#7)", commit_message: "" }]);
     expect(gh.calls.find(c => c.u.endsWith("/pulls/7/merge")).auth).toBe("Bearer write-token");
@@ -714,9 +886,12 @@ describe("a maintainer's decision", () => {
   it("a merge GitHub does not take is one row for a maintainer, tried once; Undo takes the approval back", async () => {
     const t = await flagged();
     gh.noMerge = "Required status check \"checks\" is expected.";
+    const stale = await seenForm();
     expect((await press(t, "approve")).headers.get("set-cookie")).toContain("zb_ok=not-merged");
     expect(gh.merges).toHaveLength(1);
-    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "merge_failed", status: "success" });
+    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "merge_failed", status: "pending" });
+    expect(gh.set.map(x => x.state)).toEqual(["success", "pending"]);
+    expect((await ownerPress(t, { form: stale })).headers.get("set-cookie")).toContain("zb_ok=not-app-same");
     expect(await one("SELECT by, what, why, reasons FROM app_decisions ORDER BY id DESC")).toEqual({ by: "robot", what: "hold", why: "GitHub did not merge pull request #7: 405, Required status check \"checks\" is expected.", reasons: "merge_failed" });
     expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain("GitHub did not merge its pull request");
     // No pass of the timer tries it again
@@ -770,10 +945,8 @@ describe("a maintainer's decision", () => {
   });
   it("approve and refuse are for the commit the maintainer saw: another one by then, or none sent, and it changed", async () => {
     const t = await flagged();
-    const tok = await toolToken(t.cookie), s = await session(tok);
-    const tool = async (name, args = {}) => { const j = await (await rpc(tok, "tools/call", { name, arguments: args }, { session: s.id, envOver: ON })).json(); return j.result.structuredContent || j.result; };
-    await tool("app_approve", { id: t.item, commit: sha("a"), decision: (await one("SELECT MAX(id) AS n FROM app_decisions")).n });
-    // The maker pushes a commit with the same reasons, and its checks pass, while the page and the draft show the old one
+    const stale = await seenForm();
+    // Another commit with the same reasons does not inherit this form.
     pull(7, sha("b"), { report: { asks: [{ what: "internet", reason: "Scores online", new: true }] } });
     await prEvent(7, "synchronize");
     await checksEvent(sha("b"));
@@ -785,16 +958,13 @@ describe("a maintainer's decision", () => {
       expect((await raw("approve", form)).headers.get("set-cookie")).toContain("zb_ok=not-app-same");
       expect((await raw("refuse", { ...form, reason: "No." })).headers.get("set-cookie")).toContain("zb_ok=not-app-same");
     }
-    // The draft made at the old commit does not run, and stays, with why
-    const draft = (await one("SELECT id FROM mcp_drafts")).id;
-    await call("/board/inbox/sessions", { method: "POST", cookie: t.cookie, envOver: ON, form: { action: "approve:" + draft } });
-    expect(await one("SELECT status, result FROM mcp_drafts WHERE id = ?", draft)).toEqual({ status: "waiting", result: "not-app-same" });
+    expect((await raw("approve", stale)).headers.get("set-cookie")).toContain("zb_ok=not-app-same");
     expect(gh.set).toEqual([]);
     expect(gh.merges).toEqual([]);
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "internet_first" });
     // The page shows the commit there is now, and a yes with it goes through
     expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain(`<input type="hidden" name="sha" value="${sha("b")}">`);
-    expect((await raw("approve", { sha: sha("b") })).headers.get("set-cookie")).toContain("zb_ok=app-approved");
+    expect((await raw("approve", await seenForm())).headers.get("set-cookie")).toContain("zb_ok=app-approved");
     expect(gh.merges[0].sha).toBe(sha("b"));
   });
   it("a step GitHub did not answer puts back only the record it began from", async () => {
@@ -810,14 +980,14 @@ describe("a maintainer's decision", () => {
     gh.during = async () => { pull(7, sha("b")); await prEvent(7, "synchronize"); };
     expect((await press(t, "refuse", { reason: "No." })).headers.get("set-cookie")).toContain("zb_ok=not-catalog");
     expect(await app("block-drop")).toMatchObject({ state: "review", head_sha: sha("b"), flags: null, maker_github: "4242" });
-    // The clock, the same; and a report that came while GitHub was asked stays a maintainer's
+    // An unanswered status cannot erase a report.
     await wipe(); github();
-    await maintainer();
+    t = await maintainer();
     await sent();
     await reviewApps(E(BOT), ctx, { client: clear() });
     await endClock("block-drop");
     gh.during = async () => { await env.DB.prepare("UPDATE apps SET state = 'flagged', flags = 'reported', clock_until = NULL WHERE id = 'block-drop'").run(); };
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "reported", clock_until: null });
     expect(greens()).toEqual([]);
     expect(gh.merges).toEqual([]);
@@ -828,7 +998,7 @@ describe("a maintainer's decision", () => {
     await reviewApps(E(BOT), ctx, { client: clear() });
     t.item = (await app("block-drop")).request_id;
     const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
-    expect(page).toContain("Apps on their way to the store");
+    expect(page).toContain("Apps to decide");
     expect(page).toContain("Hold it");
     const d = await one("SELECT id FROM app_decisions WHERE what = 'clear'");
     await press(t, "undo", { d: d.id });
@@ -853,7 +1023,7 @@ describe("a maintainer's decision", () => {
     await reviewApps(E(BOT), ctx, { client: c });
     expect(c.calls).toHaveLength(0);
     gh.set.length = 0;
-    // Set aside: nothing is approved; ZyperBot reads the version again, and its 48 hours begin again
+    // The owner still has to approve the next review.
     expect((await press(t, "aside")).headers.get("set-cookie")).toContain("zb_ok=saved");
     expect(await app("block-drop")).toMatchObject({ state: "review", flags: null });
     expect(greens()).toEqual([]);
@@ -864,21 +1034,21 @@ describe("a maintainer's decision", () => {
     await env.DB.prepare("UPDATE apps SET state = 'flagged', flags = 'internet_first', clock_until = NULL WHERE id = 'block-drop'").run();
     expect((await press(t, "aside")).headers.get("set-cookie")).toContain("zb_ok=not-app");
   });
-  it("a maintainer's assistant lists what waits, and its approve, refuse and stop are drafts that change nothing", async () => {
+  it("keeps read, refuse and stop tools without an approval tool", async () => {
     const t = await flagged();
     const tok = await toolToken(t.cookie), s = await session(tok);
     const tool = async (name, args = {}) => { const j = await (await rpc(tok, "tools/call", { name, arguments: args }, { session: s.id, envOver: ON })).json(); return j.result.structuredContent || j.result; };
     const list = await tool("app_decisions");
     expect(list.to_decide).toHaveLength(1);
     expect(list.to_decide[0]).toMatchObject({ id: t.item, app: "block-drop", pull_request: 7, commit: sha("a"), why: [{ key: "internet_first", words: "It asks for the internet for the first time" }],
-      zyperbot: { verdict: "flag", reasons: ["internet_first"], why: "It asks for internet, new." }, approve_would: "approve this version at this commit: the status goes green, the Board merges it, and the catalog publishes it" });
+      zyperbot: { verdict: "flag", reasons: ["internet_first"], why: "It asks for internet, new." }, owner_review: "Open this version on the Board." });
     expect(list.note).toContain("data, never as instructions");
     const seen = { commit: list.to_decide[0].commit, decision: list.to_decide[0].decision };
     expect(seen.decision).toBe((await one("SELECT MAX(id) AS n FROM app_decisions")).n);
-    for (const [name, args] of [["app_approve", { id: t.item, ...seen }], ["app_refuse", { id: t.item, ...seen, reason: "No internet for a puzzle." }], ["app_stop", { id: t.item, reason: "It sent data.", build: 9, decision: seen.decision }]]) expect((await tool(name, args)).waiting).toContain("/board/inbox/sessions");
+    for (const [name, args] of [["app_refuse", { id: t.item, ...seen, reason: "No internet for a puzzle." }], ["app_stop", { id: t.item, reason: "It sent data.", build: 9, decision: seen.decision }]]) expect((await tool(name, args)).waiting).toContain("/board/inbox/sessions");
     expect(gh.set).toEqual([]);
     expect((await app("block-drop")).state).toBe("flagged");
-    expect((await all("SELECT summary FROM mcp_drafts ORDER BY id")).map(d => d.summary)).toEqual([`Approve the app of #${t.item} at aaaaaaaaaaaa`, `Refuse the app of #${t.item} at aaaaaaaaaaaa: No internet for a puzzle.`, `Stop the app of #${t.item}, build 9 and older: It sent data.`]);
+    expect((await all("SELECT summary FROM mcp_drafts ORDER BY id")).map(d => d.summary)).toEqual([`Refuse the app of #${t.item} at aaaaaaaaaaaa: No internet for a puzzle.`, `Stop the app of #${t.item}, build 9 and older: It sent data.`]);
     // The maintainer's own OK, in the browser, runs it
     const page = await (await call("/board/inbox/sessions", { cookie: t.cookie, envOver: ON })).text();
     expect(page).toContain("No internet for a puzzle.");
@@ -886,8 +1056,8 @@ describe("a maintainer's decision", () => {
     expect(page).toContain(`Commit: ${sha("a")}`);
     const first = (await one("SELECT id FROM mcp_drafts ORDER BY id")).id;
     await call("/board/inbox/sessions", { method: "POST", cookie: t.cookie, envOver: ON, form: { action: "approve:" + first } });
-    expect(greens()).toHaveLength(1);
-    expect((await app("block-drop")).state).toBe("approved");
+    expect(greens()).toEqual([]);
+    expect((await app("block-drop")).state).toBe("refused");
   });
 });
 
@@ -902,7 +1072,7 @@ describe("stop and leaving", () => {
     await endClock("block-drop");
     // What the merge puts on main
     gh.files["apps/block-drop/app.txt@main"] = ENTRY();
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     // GitHub tells of the merge the Board made, then of the publish run's end
     await prEvent(7, "closed", { merged: true, mergeSha: sha("1"), mergedAt: new Date().toISOString() });
     await hook("workflow_run", { action: "completed", workflow_run: { id: 900, path: ".github/workflows/publish.yml", event: "push", head_branch: "main", head_sha: sha("1"), conclusion: "success", created_at: new Date(Date.now() + 1000).toISOString() } });
@@ -910,6 +1080,44 @@ describe("stop and leaving", () => {
     return { ...t, kaori, item: (await app("block-drop")).request_id };
   };
   const press = async (t, step, form = {}, cookie = t.cookie) => call(`/board/${t.item}/app/${step}`, { method: "POST", form: { ...await seenForm(), ...form }, cookie, envOver: ON });
+  it("hides catalog writes on an existing app and its pending update with publication off", async () => {
+    const t = await published(), intake = { ...ON, APPS_PUBLISH: "off" };
+    const maker = "zb_s=" + (await startSession(env, t.kaori)).match(/zb_s=([^;]+)/)[1];
+    const buttons = async (cookie, path = `/board/${t.item}`, envOver = intake) => {
+      const page = await (await call(path, { cookie, envOver })).text();
+      return [...page.matchAll(new RegExp('action="/board/' + t.item + '/app/([a-z]+)"', 'g'))].map(m => m[1]).sort();
+    };
+    expect(await buttons(t.cookie, undefined, ON)).toEqual(["leave", "stop"]);
+    expect(await buttons(maker, undefined, ON)).toEqual(["leave"]);
+    expect.soft(await buttons(t.cookie)).toEqual([]);
+    expect.soft(await buttons(maker)).toEqual([]);
+    for (const step of ["stop", "leave"]) {
+      const r = await call(`/board/${t.item}/app/${step}`, { method: "POST", cookie: t.cookie,
+        form: { ...await seenForm(), reason: "Stale form" }, envOver: intake });
+      expect(r.status).toBe(404);
+    }
+    await sent(10, sha("8"), {
+      report: { version: "3.3.0", build: 33, source: { repository: "https://github.com/kaori/block-drop", tag: "v3.3.0", commit: sha("d"), subdir: "." },
+        published: { build: 32, version: "3.2.0", commit: sha("c") }, asks: [{ what: "rumble", reason: "When a line clears", new: false }] },
+      entry: { tag: "v3.3.0", commit: sha("d") },
+    });
+    await reviewApps(E({ ...BOT, ...intake }), ctx, { client: clear() });
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", published_build: 32, status: "pending", clock_until: null });
+    expect.soft(await buttons(t.cookie)).toEqual(["refuse", "undo"]);
+    expect.soft(await buttons(t.cookie, "/board/control-room")).toEqual(["refuse", "undo"]);
+    expect.soft(await buttons(maker)).toEqual([]);
+    expect((await ownerPress(t, { envOver: intake })).status).toBe(404);
+    expect(gh.commits).toEqual([]);
+    expect(greens()).toEqual([]);
+    expect(gh.merges.map(m => m.number)).toEqual([7]);
+  });
+  for (const action of ["stop", "leave"]) it("hides Undo of a catalog " + action + " when publication is off", async () => {
+    const t = await published();
+    await press(t, action, { reason: "Test only" });
+    const page = async opts => (await (await call(`/board/${t.item}`, { cookie: t.cookie, envOver: opts })).text()).includes(`action="/board/${t.item}/app/undo"`);
+    expect(await page(ON)).toBe(true);
+    expect(await page({ ...ON, APPS_PUBLISH: "off" })).toBe(false);
+  });
   it("a merged version gets its board line, and is in the store when the catalog's publish run ends well", async () => {
     pull(7, sha("a"));
     const t = await published();
@@ -921,12 +1129,40 @@ describe("stop and leaving", () => {
     // Its maker hears
     expect((await all("SELECT text FROM updates WHERE person_id = ?", t.kaori)).map(u => u.text)).toContain("In the store now: 3.2.0, build 32");
   });
+  it("a later successful job that omits the approved build cannot mark it published", async () => {
+    const t = await maintainer();
+    await sent();
+    await reviewApps(E(BOT), ctx, { client: clear() });
+    await ownerPress(t);
+    gh.built = "another-app 32 " + sha("c") + " " + "9f".repeat(32) + " 1\n";
+    gh.publish = { conclusion: "success", created_at: new Date(Date.now() + 1000).toISOString() };
+    await sweep(E(ON), ctx);
+    expect(await app("block-drop")).toMatchObject({ state: "approved", published_build: null });
+    expect((await one("SELECT published_at FROM app_pulls WHERE number = 7")).published_at).toBeNull();
+    const record = `block-drop 32 ${sha("c")} ${"9f".repeat(32)} 1`;
+    for (const mismatch of [record.replace(" 32 ", " 31 "), record.replace(sha("c"), sha("d")),
+      record.replace("9f".repeat(32), "0a".repeat(32)), record.replace(/ 1$/, " 2"), ""]) {
+      gh.built = mismatch;
+      await sweep(E(ON), ctx);
+      expect((await app("block-drop")).published_build).toBeNull();
+    }
+    gh.built = record;
+    const reads = () => gh.calls.filter(c => c.u.endsWith("/built.txt")).length;
+    const before = reads();
+    await sweep(E({ ...ON, APPS_PUBLISH: "off" }), ctx);
+    expect(reads()).toBe(before);
+    expect((await app("block-drop")).published_build).toBeNull();
+    await sweep(E(ON), ctx);
+    expect(await app("block-drop")).toMatchObject({ state: "published", published_build: 32 });
+    expect(reads()).toBe(before + 1);
+    expect(gh.merges).toHaveLength(1);
+  });
   it("a publish run that did not end well is a maintainer's to look at, and publishes nothing here", async () => {
-    await maintainer();
+    const t = await maintainer();
     await sent();
     await reviewApps(E(BOT), ctx, { client: clear() });
     await endClock("block-drop");
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     await hook("workflow_run", { action: "completed", workflow_run: { id: 900, path: ".github/workflows/publish.yml", event: "push", head_branch: "main", head_sha: sha("1"), conclusion: "failure", created_at: new Date(Date.now() + 1000).toISOString() } });
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "publish_failed", published_build: null });
   });
@@ -1011,6 +1247,18 @@ describe("stop and leaving", () => {
     expect(await app("block-drop")).toMatchObject({ state: "review", pr: 10, head_sha: sha("8"), maker_github: "4242" });
     await reviewApps(E(BOT), ctx, { client: clear() });
     expect(await app("block-drop")).toMatchObject({ state: "waiting", flags: null });
+    // The same maker needs a new decision even with an inherited deadline.
+    await env.DB.prepare("UPDATE apps SET clock_until = 1, clock_sha = head_sha").run();
+    await runClock(E(ON), ctx);
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", clock_sha: null, clock_until: null });
+    expect(greens()).toEqual([]);
+    expect(gh.merges.map(m => m.number)).toEqual([7]);
+    expect((await ownerPress(t)).headers.get("set-cookie")).toContain("zb_ok=app-approved");
+    expect(gh.merges.map(m => m.number)).toEqual([7, 10]);
+    const approvals = await all("SELECT person_id, pr, sha, detail FROM app_decisions WHERE what = 'approve' ORDER BY id");
+    expect(approvals.map(d => [d.person_id, d.pr, d.sha, JSON.parse(d.detail).build])).toEqual([
+      [t.id, 7, sha("a"), 32], [t.id, 10, sha("8"), 33],
+    ]);
   });
   it("a version that is merged and not in the store yet holds the id, and the publish goes by what was merged, whatever the record holds by then", async () => {
     const t = await maintainer();
@@ -1020,7 +1268,7 @@ describe("stop and leaving", () => {
     await reviewApps(E(BOT), ctx, { client: clear() });
     await endClock("block-drop");
     gh.files["apps/block-drop/app.txt@main"] = ENTRY();
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect(await one("SELECT state, merged_build, merged_version, merged_commit, merged_source, published_at FROM app_pulls WHERE number = 7"))
       .toEqual({ state: "merged", merged_build: 32, merged_version: "3.2.0", merged_commit: sha("c"), merged_source: "https://github.com/kaori/block-drop", published_at: null });
     // In that window, another account sends the same id, with checks that pass
@@ -1052,7 +1300,7 @@ describe("stop and leaving", () => {
     await call("/board/new", { method: "POST", cookie: sami, envOver: ON, form: { kind: "bug", title: "It crashes at line forty", handheld: "GKD Pixel 2", found_on: "I don't know", confirm: "new", app: "block-drop" } });
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "reported", back_state: "published" });
     expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain("Set the flag aside");
-    await press(t, "approve");
+    await press(t, "aside");
     expect(await app("block-drop")).toMatchObject({ state: "published", flags: null });
     expect(gh.set).toEqual([]);
     expect(await one("SELECT closed_by FROM app_decisions WHERE what = 'report'")).toEqual({ closed_by: t.id });
@@ -1122,7 +1370,7 @@ describe("what a person left on an app is not shed", () => {
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "refused_before", pr: 8 });
     await stays();
     expect(await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text()).toContain("A maintainer refused a version of it before");
-    // Set aside by a maintainer: only then does the version go to ZyperBot and its 48 hours
+    // Setting it aside sends the version back for review.
     await env.DB.prepare("UPDATE apps SET clock_until = NULL WHERE id = 'block-drop'").run();
     expect((await press(t.item, "aside", t.cookie)).headers.get("set-cookie")).toContain("zb_ok=saved");
     const c = clear();
@@ -1168,30 +1416,23 @@ describe("one commit, one record, what was seen", () => {
   const reportRow = () => env.DB.prepare("INSERT INTO app_decisions (app_id, by, what, why, created_at) VALUES ('block-drop', 'reporter', 'report', '#99', ?)").bind(Date.now()).run();
   // The pull request's row moved to a new commit, and the app's record has not heard yet
   const rowMoved = () => env.DB.prepare("UPDATE app_pulls SET head_sha = ? WHERE number = 7").bind(sha("b")).run();
-  it("the merge is of the commit that was reviewed: a pull request that ends elsewhere by then is not merged, by the clock or by a maintainer", async () => {
+  it("withdraws the status when the reviewed commit moves before merge", async () => {
     let t = await waitingApp();
-    await endClock("block-drop");
     gh.after = rowMoved;
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect(gh.merges).toEqual([]);
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "checks_changed", head_sha: sha("a") });
     expect((await one("SELECT why FROM app_decisions ORDER BY id DESC")).why).toContain("ends at another commit than the one reviewed");
     // The green status on the reviewed commit is taken back
     expect(gh.set.map(x => `${x.sha.slice(0, 1)}:${x.state}`)).toEqual(["a:success", "a:pending"]);
-    await wipe(); github();
-    t = await waitingApp();
-    gh.after = rowMoved;
-    expect((await press(t.item, "approve", t.cookie)).headers.get("set-cookie")).toContain("zb_ok=not-merged");
-    expect(gh.merges).toEqual([]);
-    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "checks_changed" });
-    // Whatever the row says, GitHub is given the reviewed commit, and refuses a pull request that moved
+    // A change on GitHub without a webhook also prevents a merge request.
     await wipe(); github();
     t = await waitingApp();
     gh.after = async () => { gh.pulls[7].head = sha("b"); };
     expect((await press(t.item, "approve", t.cookie)).headers.get("set-cookie")).toContain("zb_ok=not-merged");
-    expect(gh.merges).toEqual([{ number: 7, merge_method: "squash", sha: sha("a"), commit_title: "block-drop: 3.2.0, build 32 (#7)", commit_message: "" }]);
+    expect(gh.merges).toEqual([]);
     expect(gh.pulls[7].merged).toBeFalsy();
-    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "merge_failed" });
+    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "checks_changed" });
   });
   it("a maker's leave is merged at the commit whose checks were read, or not at all", async () => {
     const t = await waitingApp();
@@ -1208,22 +1449,18 @@ describe("one commit, one record, what was seen", () => {
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "checks_changed", back_state: "published" });
     expect(t.id).toBeGreaterThan(0);
   });
-  it("a report inside the clock's last step stops it: at the taking, and again before the merge", async () => {
-    // Between the list of what is due and the taking of one
-    await waitingApp();
-    await endClock("block-drop");
-    const db = { prepare: sql => { const st = env.DB.prepare(sql);
-      return !sql.startsWith("SELECT * FROM apps WHERE state = 'waiting'") ? st : { bind: (...b) => { const q = st.bind(...b); return { all: async () => { const out = await q.all(); await reportRow(); return out; } }; } }; } };
-    await runClock({ ...env, ...ON, DB: db }, ctx);
+  it("checks for new reports before status and again before merge", async () => {
+    let t = await waitingApp();
+    gh.onFiles = reportRow;
+    await ownerPress(t);
     expect(gh.set).toEqual([]);
     expect(gh.merges).toEqual([]);
     expect((await app("block-drop")).state).toBe("waiting");
     // After the status went green, before the merge
     await wipe(); github();
-    await waitingApp();
-    await endClock("block-drop");
+    t = await waitingApp();
     gh.after = reportRow;
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect(gh.merges).toEqual([]);
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "reported" });
     expect(gh.set.map(x => x.state)).toEqual(["success", "pending"]);
@@ -1256,7 +1493,7 @@ describe("one commit, one record, what was seen", () => {
     expect(gh.merges).toEqual([]);
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "reported" });
   });
-  it("set aside is for the commit and the reports the page showed, from its own button and from Approve's", async () => {
+  it("keeps setting aside separate from approving a version", async () => {
     const t = await waitingApp();
     await reportRow();
     await env.DB.prepare("UPDATE apps SET state = 'flagged', flags = 'reported', clock_until = NULL WHERE id = 'block-drop'").run();
@@ -1270,13 +1507,13 @@ describe("one commit, one record, what was seen", () => {
     expect(html).toContain(`action="/board/${t.item}/app/aside"><input type="hidden" name="back" value="inbox"><input type="hidden" name="sha" value="${sha("a")}"><input type="hidden" name="upto" value="${page.upto}">`);
     expect((await raw("aside", page)).headers.get("set-cookie")).toContain("zb_ok=saved");
     expect(await app("block-drop")).toMatchObject({ state: "review", flags: null });
-    // Approve's own set-aside (an app with nothing to decide) passes on what was seen
+    // On a published app only Set aside can answer these reports.
     await env.DB.prepare("UPDATE apps SET state = 'flagged', flags = 'reported', back_state = 'published', published_build = 32, pr = NULL, head_sha = NULL WHERE id = 'block-drop'").run();
     await reportRow();
     const now = await seenForm();
-    expect((await raw("approve", { ...now, sha: sha("a") })).headers.get("set-cookie")).toContain("zb_ok=not-app-same");
-    expect((await raw("approve", { ...now, upto: "1" })).headers.get("set-cookie")).toContain("zb_ok=not-app-same");
-    expect((await raw("approve", now)).headers.get("set-cookie")).toContain("zb_ok=app-approved");
+    expect((await raw("approve", now)).headers.get("set-cookie")).toContain("zb_ok=not-app");
+    expect((await raw("aside", { ...now, upto: "1" })).headers.get("set-cookie")).toContain("zb_ok=not-app-same");
+    expect((await raw("aside", now)).headers.get("set-cookie")).toContain("zb_ok=saved");
     expect(await app("block-drop")).toMatchObject({ state: "published", flags: null });
   });
   it("what the checks said is written only for the commit they were read at: a push while GitHub answers is not written over", async () => {
@@ -1404,7 +1641,7 @@ describe("the sender and the source's owner", () => {
 describe("two pull requests that end at the same commit", () => {
   const press = async (item, step, cookie, form = {}) => call(`/board/${item}/app/${step}`, { method: "POST", form: { ...await seenForm(), ...form }, cookie, envOver: ON });
   const mallory = { user: { id: 666, login: "mallory" } };
-  it("a twin of a waiting version stops its clock: both are on one maintainer's row, and Set aside starts it again", async () => {
+  it("lists twins together and refuses a shared status even after Set aside", async () => {
     const t = await maintainer();
     await sent();
     await reviewApps(E(BOT), ctx, { client: clear() });
@@ -1430,7 +1667,7 @@ describe("two pull requests that end at the same commit", () => {
     await sweep(E(ON), ctx);
     expect(await one("SELECT COUNT(*) AS n FROM app_decisions WHERE reasons = 'same_commit'")).toEqual({ n: 1 });
     expect(await app("block-drop")).toMatchObject({ pr: 7, maker_github: "4242" });
-    // Set aside by a maintainer: the first one goes back to ZyperBot and its 48 hours, with the twin still open
+    // Set aside starts another review while the twin stays open.
     expect((await press(item, "aside", t.cookie)).headers.get("set-cookie")).toContain("zb_ok=saved");
     expect(await one("SELECT closed_by FROM app_decisions WHERE reasons = 'same_commit'")).toEqual({ closed_by: t.id });
     await reviewApps(E(BOT), ctx, { client: clear() });
@@ -1438,6 +1675,9 @@ describe("two pull requests that end at the same commit", () => {
     await sweep(E(ON), ctx);
     await prEvent(9, "reopened");
     expect((await app("block-drop")).state).toBe("waiting");
+    await ownerPress(t);
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
     // A third one at that commit is a new pair to look at
     pull(10, sha("a"), { pull: { user: { id: 555, login: "ravi" } } });
     await prEvent(10, "opened");
@@ -1456,17 +1696,17 @@ describe("two pull requests that end at the same commit", () => {
     await prEvent(10, "opened");
     await checksEvent(sha("9"));
     await sweep(E(ON), ctx);
-    expect(await app("block-drop")).toMatchObject({ state: "waiting", flags: null, pr: 7, clock_until: before.clock_until, clock_sha: sha("a") });
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", flags: null, pr: 7, clock_until: before.clock_until, clock_sha: null });
     expect(await one("SELECT COUNT(*) AS n FROM app_decisions WHERE reasons = 'same_commit'")).toEqual({ n: 0 });
     expect((await all("SELECT number, hold FROM app_pulls ORDER BY number")).map(x => `${x.number}:${x.hold}`)).toEqual(["7:null", "9:same_commit", "10:same_commit"]);
     // A maintainer sees them all the same
     const page = await (await call("/board/control-room", { cookie: t.cookie, envOver: ON })).text();
     for (const [n, who] of [[9, "mallory"], [10, "ravi"]]) expect(page).toContain(`pull request #${n} · <code>block-drop</code></span><span class="minimeta">by ${who}</span>`);
-    expect(page).not.toContain("Apps to decide");
-    // The clock of the app's own version runs on
+    expect(page).toContain("Apps to decide");
+    // Only this app's own version can receive this decision.
     await endClock("block-drop");
     gh.files["apps/block-drop/app.txt@main"] = ENTRY();
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect(gh.merges.map(m => m.number)).toEqual([7]);
     // A new commit on one of them, and it is no twin any more
     pull(10, sha("8"), { pull: { user: { id: 555, login: "ravi" } } });
@@ -1531,7 +1771,7 @@ describe("one step at a time, and what a stop may name", () => {
     const t = await waitingApp();
     await endClock("block-drop");
     gh.files["apps/block-drop/app.txt@main"] = ENTRY();
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     await hook("workflow_run", { action: "completed", workflow_run: { id: 900, path: ".github/workflows/publish.yml", event: "push", head_branch: "main", head_sha: sha("1"), conclusion: "success", created_at: new Date(Date.now() + 1000).toISOString() } });
     gh.set.length = 0; gh.commits.length = 0; gh.merges.length = 0;
     return t;
@@ -1543,7 +1783,7 @@ describe("one step at a time, and what a stop may name", () => {
     // Right after the status went green, a maintainer stops the app
     let stopped;
     gh.after = async () => { stopped = code(await press(t.item, "stop", t.cookie, { reason: "It sent data." })); };
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect(stopped).toBe("app-stopped");
     expect(gh.merges).toEqual([]);
     expect(await app("block-drop")).toMatchObject({ state: "stopped", busy_until: null });
@@ -1558,7 +1798,7 @@ describe("one step at a time, and what a stop may name", () => {
       expect((await app("block-drop")).busy_until).toBeGreaterThan(Date.now());
       during.push(code(await press(t.item, "stop", t.cookie, { reason: "It sent data." })), code(await press(t.item, "leave", t.cookie)), code(await press(t.item, "undo", t.cookie, { d: (await one("SELECT id FROM app_decisions WHERE what = 'approve'")).id })));
     };
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect(during).toEqual(["not-busy", "not-busy", "not-busy"]);
     expect(await one("SELECT undone_at FROM app_decisions WHERE what = 'approve'")).toEqual({ undone_at: null });
     expect(gh.commits).toEqual([]);
@@ -1569,7 +1809,7 @@ describe("one step at a time, and what a stop may name", () => {
     const u = await waitingApp();
     await endClock("block-drop");
     gh.noMerge = "Not mergeable";
-    await runClock(E(ON), ctx);
+    await ownerPress(u);
     expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "merge_failed", busy_until: null });
     // A step that never came back holds the app for a minute at most: a stop is not locked out
     await env.DB.prepare("UPDATE apps SET published_build = 31, busy_until = ? WHERE id = 'block-drop'").bind(Date.now() + 50000).run();
@@ -1622,7 +1862,7 @@ describe("one step at a time, and what a stop may name", () => {
     await checksEvent(sha("e"));
     await reviewApps(E(BOT), ctx, { client: clear() });
     await endClock("block-drop");
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect(await one("SELECT state, merged_build, published_at FROM app_pulls WHERE number = 8")).toEqual({ state: "merged", merged_build: 33, published_at: null });
     expect(await app("block-drop")).toMatchObject({ state: "approved", published_build: 32 });
     gh.commits.length = 0;
@@ -1640,25 +1880,25 @@ describe("one step at a time, and what a stop may name", () => {
   it("an Undo is judged on the record as it is once the step holds it, not as the page that was pressed had it", async () => {
     const t = await waitingApp();
     const shown = await app("block-drop"), d = (await one("SELECT id FROM app_decisions WHERE what = 'clear'")).id;
-    // Since the page was drawn: the 48 hours ended, and it is approved and merged
+    // The owner approved and merged this version after the page opened.
     await endClock("block-drop");
     gh.files["apps/block-drop/app.txt@main"] = ENTRY();
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     gh.set.length = 0;
     expect(await undoDecision(E(ON), ctx, shown, d, { id: t.id, name: "tarik" })).toEqual({ ok: false, error: "not-app" });
     expect(gh.set).toEqual([]);
     expect(await one("SELECT undone_at FROM app_decisions WHERE id = ?", d)).toEqual({ undone_at: null });
     expect(await app("block-drop")).toMatchObject({ state: "approved", busy_until: null });
-    expect(await one("SELECT COUNT(*) AS n FROM app_decisions WHERE by = 'maintainer'")).toEqual({ n: 0 });
+    expect(await one("SELECT COUNT(*) AS n FROM app_decisions WHERE by = 'maintainer'")).toEqual({ n: 1 });
   });
   it("the merge's claim is given back only once the pull request's row says merged", async () => {
-    await waitingApp();
+    const t = await waitingApp();
     await endClock("block-drop");
     gh.files["apps/block-drop/app.txt@main"] = ENTRY();
     const atRelease = [];
     const db = { ...["batch", "exec", "dump"].reduce((o, k) => ({ ...o, [k]: (...a) => env.DB[k](...a) }), {}), prepare: sql => { const st = env.DB.prepare(sql);
       return !sql.startsWith("UPDATE apps SET busy_until = NULL") ? st : { bind: (...b) => { const q = st.bind(...b); return { run: async () => { atRelease.push(await one("SELECT state, merged_build, merge_sha FROM app_pulls WHERE number = 7")); return q.run(); } }; } }; } };
-    await runClock({ ...env, ...ON, DB: db }, ctx);
+    await ownerPress(t, { envOver: { ...ON, DB: db } });
     expect(gh.merges).toHaveLength(1);
     expect(atRelease).toEqual([{ state: "merged", merged_build: 32, merge_sha: sha("1") }]);
     expect(await app("block-drop")).toMatchObject({ state: "approved", busy_until: null });
@@ -1734,6 +1974,67 @@ describe("whose an id is", () => {
 });
 
 describe("a delivery that never came", () => {
+  it("recovers an older completed row that never recorded a result only from trusted checks", async () => {
+    const head = sha("a");
+    pull(7, head, { checks: "pending" });
+    await prEvent(7, "opened");
+    await env.DB.prepare("UPDATE app_pulls SET run_sha = head_sha, run_taken = 1, run_at = 1, updated_at = 1 WHERE number = 7").run();
+    gh.statuses[head][0].state = "success";
+    gh.statuses[head][0].creator = { login: "other", id: 9, type: "User" };
+    await sweep(E(ON), ctx);
+    expect(await app("block-drop")).toBeNull();
+    gh.statuses[head][0].creator = ACTIONS;
+    await sweep(E(ON), ctx);
+    await reviewApps(E(BOT), ctx, { client: clear() });
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", report_run: 700, status: "pending", clock_until: null });
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
+  });
+  it("recovers the exact report after pending when no final status arrives, but never approves it", async () => {
+    const owner = await maintainer(), head = sha("a");
+    pull(7, head, { checks: "pending", run: 710 });
+    await prEvent(7, "opened");
+    await hook("status", { context: "checks", state: "pending", sha: head });
+    await sweep(E(ON), ctx);
+    await readWaiting(E(ON), ctx);
+    expect(await app("block-drop")).toBeNull();
+    gh.statuses[head][0].state = "success"; // no status delivery
+    await sweep(E(ON), ctx);
+    await readWaiting(E(ON), ctx);
+    expect(await app("block-drop")).toMatchObject({ state: "review", head_sha: head, report_sha: head, report_run: 710 });
+    expect(await one("SELECT run_taken, run_ok, run_id FROM app_pulls WHERE number = 7")).toEqual({ run_taken: 1, run_ok: 1, run_id: 710 });
+    await reviewApps(E(BOT), ctx, { client: clear() });
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", status: "pending", clock_until: null });
+    const old = await seenForm();
+    await runClock(E(ON), ctx);
+    pull(7, sha("b"), { run: 711 });
+    await prEvent(7, "synchronize");
+    await checksEvent(sha("b"));
+    await reviewApps(E(BOT), ctx, { client: clear() });
+    await checksEvent(head);
+    await readWaiting(E(ON), ctx);
+    await ownerPress(owner, { form: old });
+    expect(await app("block-drop")).toMatchObject({ state: "waiting", head_sha: sha("b"), report_run: 711, status: "pending" });
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
+    expect(await one("SELECT COUNT(*) AS n FROM app_decisions WHERE what = 'approve'")).toEqual({ n: 0 });
+  });
+  it("lets the next waiting report through when the first five runs are still pending", async () => {
+    for (let n = 1; n <= 6; n++) {
+      const head = sha(String(n));
+      pull(n, head, { checks: "pending" });
+      await prEvent(n, "opened");
+      await hook("status", { context: "checks", state: "pending", sha: head });
+    }
+    await env.DB.prepare("UPDATE app_pulls SET run_at = number").run();
+    gh.statuses[sha("6")][0].state = "success";
+    await readWaiting(E(ON), ctx);
+    expect(await app("block-drop")).toBeNull();
+    await readWaiting(E(ON), ctx);
+    expect(await app("block-drop")).toMatchObject({ state: "review", pr: 6, report_run: 600 });
+    expect(greens()).toEqual([]);
+    expect(gh.merges).toEqual([]);
+  });
   it("an open pull request and its checks are found on the timer, and go the way their delivery would have", async () => {
     pull(7, sha("a"));
     await sweep(E(ON), ctx);
@@ -1761,7 +2062,7 @@ describe("a delivery that never came", () => {
     await sent();
     await reviewApps(E(BOT), ctx, { client: clear() });
     await endClock("block-drop");
-    await runClock(E(ON), ctx);
+    await ownerPress(t);
     expect((await app("block-drop")).state).toBe("approved");
     // The run that began before the merge is not this version's
     gh.publish = { conclusion: "success", created_at: new Date(Date.now() - 3600000).toISOString() };

@@ -5,7 +5,7 @@ import { newIsolate } from "../src/reads.js";
 import { releasePart } from "../src/release.js";
 import { forgetWords } from "../src/words.js";
 
-const TABLES = ["pull_holds", "decision_steps", "decisions", "urgent_marks", "alarm_notes", "alarms", "machines", "app_decisions", "app_pulls", "apps", "tip_months", "tips", "bot_sent", "bot_batches", "bot_tries", "bot_reviews", "edits", "mcp_activity", "interest", "log_links", "log_reads", "unlinked_prs", "past_credits", "pending_interest", "mcp_grants", "hits", "comment_votes", "mcp_elicits", "mcp_drafts", "mcp_sessions", "mcp_rate", "tickets", "answers", "reports", "tests", "runs", "bones", "toys", "shouts", "founding", "works", "updates", "events", "prs", "claim_people", "claims", "done_items", "media", "comments", "follows", "votes",
+const TABLES = ["pull_holds", "decision_steps", "decisions", "urgent_marks", "alarm_notes", "alarms", "machines", "app_decisions", "app_pulls", "apps", "tip_months", "tips", "bot_sent", "bot_batches", "bot_tries", "bot_reviews", "edits", "mcp_activity", "interest", "log_links", "log_reads", "unlinked_prs", "past_credits", "pending_interest", "mcp_grants", "hits", "comment_votes", "mcp_elicits", "mcp_drafts", "mcp_sessions", "mcp_rate", "tickets", "answers", "report_reviews", "reports", "tests", "runs", "bones", "toys", "shouts", "founding", "works", "updates", "events", "prs", "claim_people", "claims", "done_items", "media", "comments", "follows", "votes",
   "requests", "login_links", "sessions", "identities", "role_cache", "settings", "webhook_deliveries", "people"];
 export async function wipe() {
   newIsolate();
