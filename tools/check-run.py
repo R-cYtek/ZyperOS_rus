@@ -227,8 +227,12 @@ NEW_CHECK = 15.0
 # The checks a runner of CI's runs at once, one a processor
 RUNNER = 4
 # A shot of check-i18n-shots there, in seconds of one processor: 0.15 to 0.25
-# by how fast a runner it is (2026-12-29)
+# by how fast a runner it is (2026-12-29). One of the first part's is 0.33 to
+# 0.37, where the others' were 0.14 to 0.25 the same day: 2018 s with next to
+# nothing beside it, and check-site-p2, dealt to it as the emptiest, came after
+# and ran past the 38 minutes in three runs of three (2026-12-31)
 SHOT = 0.2
+SHOT_FIRST = 0.35
 
 # In every part, each doing its own share (CHECK_SHARD=I/N)
 SPLIT = {'check-i18n-shots'}
@@ -621,11 +625,12 @@ def parse_shard(s):
 
 def shots_of(n):
     """How long each of N parts' own shots of check-i18n-shots take, as the
-    times of the others are counted: the first part has fewer than the rest
-    (tools/i18n-shots.py, first_as). A part none is said of begins with 0"""
+    times of the others are counted: the first part has fewer than the rest,
+    and dearer ones (tools/i18n-shots.py, first_as). A part none is said of
+    begins with 0"""
     r = subprocess.run([sys.executable, str(ROOT / 'tools' / 'i18n-shots.py'), '--parts', str(n)],
                        capture_output=True, text=True)
-    said = {int(m.group(1)): int(m.group(2)) * SHOT
+    said = {int(m.group(1)): int(m.group(2)) * (SHOT_FIRST if n > 1 and m.group(1) == '1' else SHOT)
             for m in re.finditer(r'^shots: part (\d+)/\d+: .* (\d+) shots, sum ', r.stdout, re.M)}
     return [said.get(i, 0.0) for i in range(1, n + 1)]
 
