@@ -8,7 +8,7 @@ Check [app support for your image](what-an-app-is.md#an-app-never-asks-which-han
 
 The handheld build needs a compiler for aarch64 Linux and the handheld's SDL2 and SDL2_ttf libraries. Packaging also needs squashfs-tools 4.4 or later.
 
-The [1.1.3-rc.2 release](https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.3-rc.2) includes a toolchain for **64-bit ARM Linux** build computers. The archive does not run directly on macOS or x86 Linux. See [other build options](commands.md#build) for those systems.
+The [release](https://github.com/tarikbc/ZyperOS/releases) with your SDK's version includes a toolchain for **64-bit ARM Linux** build computers. The archive does not run directly on macOS or x86 Linux. See [other build options](commands.md#build) for those systems.
 
 Download the archive and `SHA256SUMS` into the same folder. Run these commands there. Stop if the checksum check fails.
 

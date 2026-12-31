@@ -1,6 +1,6 @@
 # What the catalog checks
 
-The [catalog](https://github.com/tarikbc/ZyperOS-Apps) builds apps from source. Outside submissions remain closed. [Prepare for the store](store.md) describes the review process.
+The [catalog](https://github.com/tarikbc/ZyperOS-Apps) builds apps from source. [Prepare for the store](store.md) describes the review process.
 
 You can check most rules now with `zyper check --strict`. The catalog also checks the build and the finished pack. Passing these checks does not approve a release.
 

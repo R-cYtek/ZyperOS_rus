@@ -1,6 +1,6 @@
 # Prepare for the store
 
-The [public catalog](https://github.com/tarikbc/ZyperOS-Apps) lists Books and Files. The store does not yet accept outside submissions. You can prepare your app now. The steps below describe how review will work when submissions open.
+The [public catalog](https://github.com/tarikbc/ZyperOS-Apps) builds each app of the store from its source. Its README says when it takes apps from other makers. You can prepare your app at any time.
 
 ## Before you send it
 
@@ -28,7 +28,7 @@ Use the account that owns the source repository when possible. A different sende
 
 ## The pull request
 
-When submissions open, use one pull request for one app in `ZyperOS-Apps`. Add only `apps/<id>/app.txt` for a new app. The example shows the file format.
+Use one pull request for one app in `ZyperOS-Apps`. Add only `apps/<id>/app.txt` for a new app. The example shows the file format.
 
 ```keys title="apps/lantern-run/app.txt"
 id        lantern-run
@@ -52,15 +52,15 @@ The name, the version, the build number, the license and what the app asks for a
 
 List only the handhelds you tested. Explain why the app needs each permission. Complete the catalog's pull request form.
 
-## How review will work
+## How review works
 
-1. The catalog will build your source commit twice without network access. It will compare the two packs.
-2. The catalog will post a report on the pull request. [What the catalog checks](rules.md) describes the checks.
+1. A maintainer starts the checks of your pull request. The catalog then builds your source commit twice without network access and compares the two packs.
+2. The catalog posts a report on the pull request. [What the catalog checks](rules.md) describes the checks.
 3. If a check fails, correct the source in your repository. Update the tag and commit in the same pull request.
-4. After the checks pass, the [ZyperOS Board](https://zyperos.com/board) will show the app, its source and its permissions.
+4. After the checks pass, the [ZyperOS Board](https://zyperos.com/board) shows the app, its source and its permissions.
 5. The store owner must approve every new app and every update. A clear report gives no automatic approval.
-6. The Board will check the exact commit and report again before merge. A changed commit requires a new decision.
-7. After the merge, the catalog will build and sign the release. The store will list it on compatible handhelds.
+6. The Board checks the exact commit and report again before the merge. A changed commit requires a new decision.
+7. After the merge, the catalog builds and signs the release. The store lists it on compatible handhelds.
 
 ## A new version
 

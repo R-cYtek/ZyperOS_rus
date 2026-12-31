@@ -8,7 +8,7 @@
 | [The buttons rule](buttons.md) | A, B and X on every screen, the Details menu and the legend. |
 | [Saves and folders](saves.md) | Where an app writes, a save that is whole or not there, and when to save. |
 | [The box and permissions](box.md) | What an app reaches, what it asks the player for, and what it never gets. |
-| [Prepare for the store](store.md) | What to prepare before submissions open. |
+| [Prepare for the store](store.md) | What to prepare, and how an app is reviewed. |
 | [Pictures and typefaces with no slow frame](slow-frames.md) | A typeface's letters and a picture made ready ahead of the frame that shows them. |
 | [The commands](commands.md) | `zyper new`, `build`, `run`, `check`, `pack` and `push`, each whole. |
 | [A script for the buttons](script.md) | An app driven from a file, for the same pictures every time: `zyper run --keys`. |
@@ -38,4 +38,4 @@ says what each call does. Video is a second one, for an app that shows any:
 [`zyper/video.h`](../include/zyper/video.h). [docs/apps.md](../../docs/apps.md) is the
 contract these pages are written from: where the two differ, it is right.
 
-You can build and test apps on your computer now. The store does not yet accept outside submissions.
+You can build and test apps on your computer now.

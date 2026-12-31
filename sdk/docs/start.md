@@ -17,7 +17,7 @@ sudo apt install git build-essential pkg-config libsdl2-dev libsdl2-ttf-dev pyth
 
 ## 2. Get the SDK
 
-This tutorial uses the SDK from [ZyperOS 1.1.3-rc.2](https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.3-rc.2). It reports API level 1. The planned API level 2 is separate.
+The SDK is a part of ZyperOS. The first command below names the version that it takes. The last one prints the API level of that SDK.
 
 Start in a folder where you can create two new folders, `ZyperOS` and `lantern-run`.
 
@@ -164,7 +164,7 @@ The title, the square and the legend are right on all three, and you changed not
 
 ## 7. Check it
 
-Run `zyper check` to check your source files. You can complete this step while outside submissions remain closed.
+Run `zyper check` to check your source files.
 
 ```sh title="Terminal"
 zyper check

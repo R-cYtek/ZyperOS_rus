@@ -1,6 +1,6 @@
 # What an app is
 
-A ZyperOS app runs from the Apps shelf on a compatible handheld. You can develop and test apps on your computer. The store does not yet accept outside submissions.
+A ZyperOS app runs from the Apps shelf on a compatible handheld. You can develop and test apps on your computer.
 
 ## In short
 
@@ -29,7 +29,7 @@ An app does not start from an empty screen. The library draws and sounds as the 
 
 Use `zy_screen_of` for the screen layout. Use `zy_has` for features such as a second stick or a motor.
 
-The system image also determines which packs the launcher can start. These limits apply to **ZyperOS 1.1.3-rc.2**.
+The system image also determines which packs the launcher can start. These limits apply to the **release candidates of ZyperOS 1.1.3**.
 
 | Image | Can I try my own app? |
 |---|---|
@@ -51,13 +51,11 @@ A different build of an app with the same name does not qualify. Developer Mode 
 
 Set `api` in the manifest to the lowest API level that has every function you use. Give `zy_open` the same number. The system must also support the features in `needs`.
 
-The 1.1.3-rc.2 SDK reports level 1. It includes `zy_sheet_draw` and `zy_sheet_row_box`, but the original level 1 library lacks both calls. Use `zy_details` for a compatible Details menu.
-
-API level 2 is the planned minimum for the two sheet calls. Wait for an SDK and a system image that support level 2 before you rely on them.
+`zyper version` prints the level of your SDK. `zy_sheet_draw` and `zy_sheet_row_box` need API level 2, in the SDK and in the handheld's system. Use `zy_details` for a Details menu that also works on level 1.
 
 ## The path of an app
 
 1. [Your first app](start.md): make one and run it on your computer.
 2. [On a handheld](handheld.md): put it on your own handheld over a cable.
 3. [The pack and the manifest](pack.md): what the file holds.
-4. [Prepare for the store](store.md) explains the submission process that will apply when reviews open.
+4. [Prepare for the store](store.md): what the catalog needs, and how an app is reviewed.

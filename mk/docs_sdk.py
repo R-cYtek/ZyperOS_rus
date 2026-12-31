@@ -180,7 +180,7 @@ class Reference:
                 # lists give them their own level, use it normally.
                 if e['name'] in ('zy_sheet_draw', 'zy_sheet_row_box') and self.since.get(e['name']) == 1:
                     e['pending'] = True
-                    e['doc'] = 'The original level 1 library lacks this function. The 1.1.3-rc.2 SDK includes it but reports level 1. Plan for level 2.\n\n' + e['doc']
+                    e['doc'] = 'The original level 1 library lacks this function. Use it with API level 2.\n\n' + e['doc']
                 self.api[e['name']] = f'{page}#{e["name"]}'
                 if e['kind'] == 'type':
                     for m in re.finditer(r'\b(ZY_[A-Z0-9_]+)\b', e['sig']):

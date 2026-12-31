@@ -88,7 +88,7 @@ it once, and give `ZYPER_CC` its `bin/aarch64-buildroot-linux-gnu-gcc`,
 `ZYPER_MKSQUASHFS` and `ZYPER_UNSQUASHFS` its `bin/mksquashfs` and
 `bin/unsquashfs`. Its README has the lines, and
 [On a handheld](handheld.md#the-compiler-one-time) shows the setup.
-The 1.1.3-rc.2 archive requires a 64-bit ARM Linux build computer.
+The archive of a release requires a 64-bit ARM Linux build computer.
 
 Where that file does not run, a Mac or another CPU, there are two ways.
 One is any aarch64 Linux
