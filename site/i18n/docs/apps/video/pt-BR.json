@@ -1,6 +1,7 @@
 {
  "Handheld": "Portátil",
  "GKD Pixel 2": "GKD Pixel 2",
+ "R36S": "R36S",
  "For": "Para",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out.": "Imagens H.264 e HEVC para um app: entra um fluxo de unidades, sai uma textura do seu renderer.",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out. It is a header and a library of their own beside <code class=\"nb\">zyper.h</code>, <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a> and <code class=\"nb\">libzyvideo.so.1</code>, so an app that shows no video loads no decoder. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a> is a whole app with it.": "Imagens H.264 e HEVC para um app: entra um fluxo de unidades, sai uma textura do seu renderer. É um cabeçalho e uma biblioteca próprios ao lado de <code class=\"nb\">zyper.h</code>, <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a> e <code class=\"nb\">libzyvideo.so.1</code>, então um app que não mostra vídeo não carrega nenhum decodificador. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a> é um app inteiro com isso.",

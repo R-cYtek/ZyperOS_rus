@@ -1,6 +1,7 @@
 {
  "Handheld": "게임기",
  "GKD Pixel 2": "GKD Pixel 2",
+ "R36S": "R36S",
  "For": "용도",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out.": "앱에서 쓰는 H.264와 HEVC 영상: 유닛 스트림이 들어가면 앱 렌더러의 텍스처가 나와요.",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out. It is a header and a library of their own beside <code class=\"nb\">zyper.h</code>, <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a> and <code class=\"nb\">libzyvideo.so.1</code>, so an app that shows no video loads no decoder. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a> is a whole app with it.": "앱에서 쓰는 H.264와 HEVC 영상: 유닛 스트림이 들어가면 앱 렌더러의 텍스처가 나와요. <code class=\"nb\">zyper.h</code>와는 별도로 전용 헤더와 라이브러리인 <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a>와 <code class=\"nb\">libzyvideo.so.1</code>이 있으므로, 동영상을 보여 주지 않는 앱은 디코더를 불러오지 않아요. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a>가 이를 사용하는 완전한 앱이에요.",

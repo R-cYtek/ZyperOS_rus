@@ -416,7 +416,11 @@ static void r36s(void)
 			a.usb_bluetooth = b.usb_bluetooth = false;
 			a.wifi = b.wifi = DEV_WIFI_NONE;
 			a.throttle.def_c = b.throttle.def_c = 0;
-			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi and Slow Down At's default");
+			ck(p->video && !t->video, "r36s: video for apps as measured on an R36S; none on its panel_twin, which nobody measured");
+			a.video = b.video = NULL;
+			memset(&a.video_memory, 0, sizeof a.video_memory);
+			memset(&b.video_memory, 0, sizeof b.video_memory);
+			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi, video and Slow Down At's default");
 			ck(p->throttle.def_c == 90 && t->throttle.def_c == 85,
 			   "r36s: Slow Down At's default 90 C, measured on an R36S; its panel_twin's the tree's 85 C");
 			ck(t->wifi == DEV_WIFI_BUILTIN,
@@ -466,6 +470,7 @@ static void app_needs(void)
 		{ "pixel2", "video" },   /* measured (its profile's `video`), and no stick */
 		{ "brick", "" },         /* neither */
 		{ "smartpro", "stick" }, /* two sticks, and nobody measured its video */
+		{ "r36s", "stick" },     /* its video too, on a board with the memory clock of the measured one alone */
 	};
 	const char *was = plat_profile()->id;
 	char text[APPNEEDS_TEXT], what[128];

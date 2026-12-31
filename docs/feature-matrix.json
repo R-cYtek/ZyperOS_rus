@@ -787,8 +787,8 @@
    "name": "Video in apps",
    "rule": "Yes where it starts apps and the profile's `video` lists what it plays for one, measured on that handheld",
    "since": "1.1.3",
-   "cells": [{"on": ["pixel2"],"state": "waiting","why": "it is measured, and is off until somebody has started a first app on one","links": ["pull/1635"]},{"on": ["brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "unbuilt","why": "what it plays for an app is to be measured on one first","links": ["pull/1635"]}],
-   "how": [{"on": ["pixel2"],"text": "a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/pixel2/device.sh`)"},{"on": ["brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "its profile's `video` is empty until it is measured with `tools/zyvideo-bench.c`"}]
+   "cells": [{"on": ["pixel2"],"state": "waiting","why": "it is measured, and is off until somebody has started a first app on one","links": ["pull/1635"]},{"on": ["brick","smartpro","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "unbuilt","why": "what it plays for an app is to be measured on one first","links": ["pull/1635"]},{"on": ["r36s"],"state": "works"}],
+   "how": [{"on": ["pixel2"],"text": "a release has it once a first app was started on one, by hand (`APPS_TRIED` in `sd/pixel2/device.sh`)"},{"on": ["brick","smartpro","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"text": "its profile's `video` is empty until it is measured with `tools/zyvideo-bench.c`"}]
   },
   {
    "id": "save-states-for-java-games",

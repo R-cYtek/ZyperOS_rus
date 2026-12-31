@@ -47,3 +47,4 @@ screen-mm 70.00 52.50
 rumble no
 lights bar low done cheer
 light-kind one
+video h264 640 480 60 low-delay
