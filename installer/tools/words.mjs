@@ -85,7 +85,9 @@ export function pageWords(files = readdirSync(new URL("ui/", ROOT)).filter((f) =
 		});
 	};
 	for (const f of files) walk(read("ui/" + f), f);
-	const html = read("ui/index.html"), un = (s) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&nbsp;/g, "\u00a0").replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(n));
+	const html = read("ui/index.html"), NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: "\u00a0" };
+	// in one pass, as a browser does: what one gives is not read again (&amp;lt; is the text &lt;)
+	const un = (s) => s.replace(/&(?:#(\d+)|(amp|lt|gt|quot|nbsp));/g, (m, n, name) => name ? NAMED[name] : String.fromCodePoint(n));
 	for (const m of html.matchAll(/<([\w-]+) data-tr(?:="([^"]*)")?((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>/g)) {
 		for (const a of m[3].matchAll(/\s(title|aria-label|placeholder|alt|data-l)="([^"]+)"/g)) where(un(a[2]), "index.html");
 		if (/^(input|img)$/.test(m[1])) continue;
