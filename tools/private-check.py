@@ -143,6 +143,7 @@ KNOWN = {
     "main.c:panel_show": "if (g_menu_secret) private_mark();",
     "main.c:snap_draw": "if (s->secret) private_mark();",
     "main.c:snap_record": "s->secret = g_menu_secret;",
+    "store_run.c:start": "no: a package's digest, given to the store's own program, no PIN; nothing of it is drawn",
     "immichvid.c:where": "no: the request a video is fetched with, on its own thread; nothing of it is drawn",
     "main.c:menu_wifi": "no: it hands the name on, and its callers are looked at themselves",
     "main.c:menu_draw_styled": "g_menu_secret = st->secret;",
@@ -433,6 +434,7 @@ FETCHES = {
     "devmode_screen.c:dev_cable_has_addr": 2,
     "devmode_screen.c:dev_ssh_tick": 10,
     "hare.c:on_request": 0,
+    "store_run.c:start": 0,
     "main.c:main": 10,
     "syncgroups.c:syncgroups_merge": 2,
     "sync_screen.c:sync_shot": 13,
@@ -631,6 +633,7 @@ The tide is out. | - Did you hear the bell?\\n- Not from here. | The tide is out
 Whoever rang it wanted us to come down to the harbor before the ferry left without us.
 \\xe2\\x99\\xaa Low tide, slow tide \\xe2\\x99\\xaa""",
     "a library a port asks for": "libSDL2_mixer-2.0.so.0",
+    "what kind of file a browser is given": "video/mp4 | video/webm | video/quicktime",
     "a playlist or a collection, by a name the player gave it, which is shown": "Road Trip | Lo-fi Beats | Couch Co-op",
     "a system": """
 SNES | NES | Game Boy | Game Boy Advance | Nintendo 64 | PlayStation | Genesis | neogeo | gba | megadrive | gbc | snes | psx | gb
