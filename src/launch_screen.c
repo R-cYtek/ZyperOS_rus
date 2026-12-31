@@ -2616,6 +2616,8 @@ static void launch_on_run(app *a)
 				             ap, sizeof ap);
 				copy_file(plat_resident_last_preview(), ap);
 			}
+			/* Its last reader; the memory is the shelf's again */
+			unlink(pv);
 
 			/* The game is over, so this is the one write that is synced -
 			 * on the path where the player is waiting for the shelf rather

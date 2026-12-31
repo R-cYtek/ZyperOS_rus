@@ -2853,10 +2853,12 @@ void preview_path(app *a, int s, const game_entry *g, char *out, size_t n)
  *
  * One scratch file for the whole device rather than one per game: nothing
  * reads it after the launch that wrote it, and a per-game copy would leave
- * litter beside every save. */
+ * litter beside every save. In memory, not on the card, where it was until
+ * 1.1.3: the menu waits for it, and a write to a card that is busy with
+ * another one waits for that. */
 void pause_preview_path(char *out, size_t n)
 {
-	snprintf(out, n, "%s/pause.bmp", P_USERDATA);
+	snprintf(out, n, "%s", plat_flag("/tmp/zyperos_pause.bmp"));
 }
 
 /* The Diatom transport takes explicit paths rather than a slot number, so the
