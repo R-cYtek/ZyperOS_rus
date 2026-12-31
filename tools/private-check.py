@@ -215,6 +215,7 @@ KNOWN = {
     # typed, and then the player's own titles, shown as a game's name is
     "gamern_screen.c:rename_shown": "no: a game's name",
     "gamern_screen.c:game_rename": "no: a game's name",
+    "clip_screen.c:rename_clip": "no: a clip's name",
     "collect_screen.c:ask_name": "no: a collection's name",
     "music_screen.c:new_playlist": "no: a playlist's name",
     "music_screen.c:lists_x": "no: a playlist's name",

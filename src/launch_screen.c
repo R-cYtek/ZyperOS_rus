@@ -1876,159 +1876,6 @@ static bool game_resident(void)
 	return plat_resident_start();
 }
 
-/* The folder a clip's core writes its save in, emptied for each: nobody's. A
- * state the player saves while playing on from it is the game's (clip_screen.c),
- * and Sync takes the states as it ends, whatever game they are of. */
-#define CLIP_SAVES "/tmp/zyperos-clip"
-
-static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,
-                                void (*menu)(app *a, void *ctx), void *ctx, char *msg, size_t n)
-{
-	/* In the core it was made with, which can be another than the one the
-	 * game is played with now */
-	system_cfg sys = a->sys.systems[own];
-	const system_cfg *s = &sys;
-	char core[CFG_STR * 2], rom[LIB_PATH * 2], pv[LIB_PATH * 2], save[CFG_STR * 2], bios[CFG_STR * 2], bin[CFG_STR * 2];
-	char keys[1400];
-	const char *tmp = plat_flag(CLIP_SAVES);
-	clip_end end = CLIP_END_NOT;
-	unsigned long long have;
-	gamefile_state gs;
-	bios_result br;
-	bool died, sent = false;
-
-	snprintf(msg, n, "%s", T(S_LAUNCH_COULDNT_START));
-	snprintf(sys.core, sizeof sys.core, "%s", file);
-	snprintf(core, sizeof core, "%s/cores/%s_libretro.so", P_ROOT, s->core);
-	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, g), game_folder(s, g), g->file);
-	snprintf(save, sizeof save, "%s/Saves", P_CARD);
-	snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
-	snprintf(bin, sizeof bin, "%s/zyrec", P_ROOT);
-	if ((gs = gamefile_check(rom, &have)) != GAMEFILE_OK) {
-		gamefile_message(gs, have, msg, n);
-		return end;
-	}
-	if (bios_check_file(s, g->file, lib_is_disc(g->file), bios, &br) != BIOS_OK) {
-		bios_message(&br, msg, n);
-		return end;
-	}
-	if (!rm_tree(tmp) || mkdir(tmp, 0700) != 0) {
-		fprintf(stderr, "clip: no folder for its save: %s: %s\n", tmp, strerror(errno));
-		return end;
-	}
-	if (snprintf(keys, sizeof keys, "clip=%s\tclipnav=%d%s%s", path, nav, access(bin, X_OK) == 0 ? "\tclipenc=" : "",
-	             access(bin, X_OK) == 0 ? bin : "") >= (int)sizeof keys) {
-		fprintf(stderr, "clip: %s is too long a path\n", path);
-		return end;
-	}
-	fprintf(stderr, "clip: %s, of %s/%s on %s\n", path, game_system_folder(s, g), g->file, s->core);
-	g_game_dual = two_screens(s);
-	quick_none();
-	nq_clear(&g_nq);
-	pause_preview_path(pv, sizeof pv);
-	uisound_release();
-	albmend_stop();
-	album_count_stop();
-	bgm_hold(BGM_HOLD_GAME, true);
-	plat_resident_quiet(aout_game_quiet(mp4c_playing()));
-	plat_resident_low_battery(battery_level());
-	if (game_resident()) {
-		aout_before_launch();
-		sync_game_begin(a);
-		immichd_game_begin();
-		meshd_game_begin();
-		game_hand_over(a, s, g->file, g, save, tmp, "", false, false, keys);
-		sent = plat_resident_send(&(plat_game_run){
-		        .tag = s->tag, .core = core, .rom = rom, .option_key = N64_FRAMERATE,
-		        .option_value = n64_framerate(db_lib(), s->tag, s->core, g->file), .preview = pv });
-	}
-	if (sent) {
-		hm_state hs;
-
-		screen_shader_apply();
-		plat_resident_line("SETDISPLAY\tmode=%s\tfilter=%s\tstrength=%d", DMODES[a->view[own].dmode].name,
-		                   SHADERS[a->view[own].shader].name, strength_clamp(a->view[own].strength));
-		if (border_load(a, own) != BORDER_OFF) border_send(a, own);
-		hm_load(&hs);
-		hm_send(&hs);
-		if (g_game_dual) {
-			int lay;
-			bool sw;
-
-			screens_get(s->tag, &lay, &sw);
-			plat_resident_line("SETSCREENS\tlayout=%s\tswap=%d", gm_layout_names[lay], sw ? 1 : 0);
-		}
-		game_idle_say(a);
-		dlq_game(true);
-		while (plat_resident_wait() == RES_PAUSED) {
-			const char *why = plat_resident_paused_for();
-
-			levels_game_paused(true);
-			if (!strcmp(why, "quit")) gm_quit();
-			else if (!strcmp(why, "reset")) game_reset_ask(a);
-			else if (!strcmp(why, "lock")) game_lock(a);
-			else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
-			else if (!strcmp(why, "lid")) game_lid(a);
-			else menu(a, ctx);
-			levels_game_paused(false);
-		}
-		dlq_game(false);
-		screen_shader_apply();
-		p2_game_over();
-		p2_stop();
-	}
-	died = sent && (plat_resident_crashed() || !plat_resident_ready());
-	if (died && !plat_run_power_pressed() && !plat_terminating()) {
-		if (!plat_resident_wait_gone(2000))
-			fprintf(stderr, "resident emulator crashed and is still running after 2 s\n");
-		else crashcode_start(CRASHCODE_DIATOM, NULL);
-		respawn_resident(a);
-	}
-	{
-		const char *go = plat_resident_clip_go(), *why = plat_resident_clip_why();
-
-		if (!strcmp(go, "prev")) end = CLIP_END_PREV;
-		else if (!strcmp(go, "next")) end = CLIP_END_NEXT;
-		else if (!strcmp(go, "back")) end = CLIP_END_BACK;
-		else if (!strcmp(why, "version")) snprintf(msg, n, "%s", T(S_ALBUM_CLIP_VERSION));
-		else if (!strcmp(why, "saves")) snprintf(msg, n, "%s", T(S_ALBUM_CLIP_SAVES));
-		else if (!strcmp(why, "broken")) snprintf(msg, n, "%s", T(S_ALBUM_CLIP_BROKEN));
-		/* Quit, or the end of a game played on from it */
-		else if (sent && !died && plat_resident_started()) end = CLIP_END_BACK;
-		if (end == CLIP_END_NOT) fprintf(stderr, "clip: not shown: %s\n", why[0] ? why : plat_resident_error());
-	}
-	/* Its save was nobody's: nothing to say of it on the shelf */
-	(void)srm_lost_take();
-	(void)rm_tree(tmp);
-	/* Quiet still for the clip it goes on to */
-	if (end != CLIP_END_PREV && end != CLIP_END_NEXT) bgm_hold(BGM_HOLD_GAME, false);
-	syncd_game_end(NULL);
-	immichd_game_end();
-	meshd_game_end();
-	plat_input_flush();
-	memset(&a->in, 0, sizeof a->in);
-	/* The ways off, as a game's (launch_on_run), but none comes back into it */
-	if (access(plat_flag(ZYPEROS_POWEROFF_FLAG), F_OK) == 0 || want_quit) {
-		a->running = false;
-		return CLIP_END_AWAY;
-	}
-	if (plat_run_power_pressed()) { power_off(a); return CLIP_END_AWAY; }
-	if (plat_display_changed()) { display_handoff(a); return CLIP_END_AWAY; }
-	return end;
-}
-
-clip_end launch_clip(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,
-                     void (*menu)(app *a, void *ctx), void *ctx, char *msg, size_t n)
-{
-	clip_end end;
-
-	stq_stand_back();
-	late_work_game_open();
-	end = launch_clip_run(a, own, g, path, file, nav, menu, ctx, msg, n);
-	late_work_game_close();
-	return end;
-}
-
 static void launch_on_run(app *a);
 /* Work that can wait stands back for the whole game, both ways into Diatom,
  * its loading and the in-game menu too (src/latework.h) */
@@ -3037,4 +2884,157 @@ static void launch_on_run(app *a)
 	g_ctl_shelf_pass = false;
 	render(a);
 	fprintf(stderr, "exit: back in %u ms\n", plat_now_ms() - t_back0);
+}
+
+/* The folder a clip's core writes its save in, emptied for each: nobody's. A
+ * state the player saves while playing on from it is the game's (clip_screen.c),
+ * and Sync takes the states as it ends, whatever game they are of. */
+#define CLIP_SAVES "/tmp/zyperos-clip"
+
+static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,
+                                void (*menu)(app *a, void *ctx), void *ctx, char *msg, size_t n)
+{
+	/* In the core it was made with, which can be another than the one the
+	 * game is played with now */
+	system_cfg sys = a->sys.systems[own];
+	const system_cfg *s = &sys;
+	char core[CFG_STR * 2], rom[LIB_PATH * 2], pv[LIB_PATH * 2], save[CFG_STR * 2], bios[CFG_STR * 2], bin[CFG_STR * 2];
+	char keys[1400];
+	const char *tmp = plat_flag(CLIP_SAVES);
+	clip_end end = CLIP_END_NOT;
+	unsigned long long have;
+	gamefile_state gs;
+	bios_result br;
+	bool died, sent = false;
+
+	snprintf(msg, n, "%s", T(S_LAUNCH_COULDNT_START));
+	snprintf(sys.core, sizeof sys.core, "%s", file);
+	snprintf(core, sizeof core, "%s/cores/%s_libretro.so", P_ROOT, s->core);
+	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, g), game_folder(s, g), g->file);
+	snprintf(save, sizeof save, "%s/Saves", P_CARD);
+	snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
+	snprintf(bin, sizeof bin, "%s/zyrec", P_ROOT);
+	if ((gs = gamefile_check(rom, &have)) != GAMEFILE_OK) {
+		gamefile_message(gs, have, msg, n);
+		return end;
+	}
+	if (bios_check_file(s, g->file, lib_is_disc(g->file), bios, &br) != BIOS_OK) {
+		bios_message(&br, msg, n);
+		return end;
+	}
+	if (!rm_tree(tmp) || mkdir(tmp, 0700) != 0) {
+		fprintf(stderr, "clip: no folder for its save: %s: %s\n", tmp, strerror(errno));
+		return end;
+	}
+	if (snprintf(keys, sizeof keys, "clip=%s\tclipnav=%d%s%s", path, nav, access(bin, X_OK) == 0 ? "\tclipenc=" : "",
+	             access(bin, X_OK) == 0 ? bin : "") >= (int)sizeof keys) {
+		fprintf(stderr, "clip: %s is too long a path\n", path);
+		return end;
+	}
+	fprintf(stderr, "clip: %s, of %s/%s on %s\n", path, game_system_folder(s, g), g->file, s->core);
+	g_game_dual = two_screens(s);
+	quick_none();
+	nq_clear(&g_nq);
+	pause_preview_path(pv, sizeof pv);
+	uisound_release();
+	albmend_stop();
+	album_count_stop();
+	bgm_hold(BGM_HOLD_GAME, true);
+	plat_resident_quiet(aout_game_quiet(mp4c_playing()));
+	plat_resident_low_battery(battery_level());
+	if (game_resident()) {
+		aout_before_launch();
+		sync_game_begin(a);
+		immichd_game_begin();
+		meshd_game_begin();
+		game_hand_over(a, s, g->file, g, save, tmp, "", false, false, keys);
+		sent = plat_resident_send(&(plat_game_run){
+		        .tag = s->tag, .core = core, .rom = rom, .option_key = N64_FRAMERATE,
+		        .option_value = n64_framerate(db_lib(), s->tag, s->core, g->file), .preview = pv });
+	}
+	if (sent) {
+		hm_state hs;
+
+		screen_shader_apply();
+		plat_resident_line("SETDISPLAY\tmode=%s\tfilter=%s\tstrength=%d", DMODES[a->view[own].dmode].name,
+		                   SHADERS[a->view[own].shader].name, strength_clamp(a->view[own].strength));
+		if (border_load(a, own) != BORDER_OFF) border_send(a, own);
+		hm_load(&hs);
+		hm_send(&hs);
+		if (g_game_dual) {
+			int lay;
+			bool sw;
+
+			screens_get(s->tag, &lay, &sw);
+			plat_resident_line("SETSCREENS\tlayout=%s\tswap=%d", gm_layout_names[lay], sw ? 1 : 0);
+		}
+		game_idle_say(a);
+		dlq_game(true);
+		while (plat_resident_wait() == RES_PAUSED) {
+			const char *why = plat_resident_paused_for();
+
+			levels_game_paused(true);
+			if (!strcmp(why, "quit")) gm_quit();
+			else if (!strcmp(why, "reset")) game_reset_ask(a);
+			else if (!strcmp(why, "lock")) game_lock(a);
+			else if (!strcmp(why, "power")) { mk_lock_by_power(); game_lock(a); }
+			else if (!strcmp(why, "lid")) game_lid(a);
+			else menu(a, ctx);
+			levels_game_paused(false);
+		}
+		dlq_game(false);
+		screen_shader_apply();
+		p2_game_over();
+		p2_stop();
+	}
+	died = sent && (plat_resident_crashed() || !plat_resident_ready());
+	if (died && !plat_run_power_pressed() && !plat_terminating()) {
+		if (!plat_resident_wait_gone(2000))
+			fprintf(stderr, "resident emulator crashed and is still running after 2 s\n");
+		else crashcode_start(CRASHCODE_DIATOM, NULL);
+		respawn_resident(a);
+	}
+	{
+		const char *go = plat_resident_clip_go(), *why = plat_resident_clip_why();
+
+		if (!strcmp(go, "prev")) end = CLIP_END_PREV;
+		else if (!strcmp(go, "next")) end = CLIP_END_NEXT;
+		else if (!strcmp(go, "back")) end = CLIP_END_BACK;
+		else if (!strcmp(why, "version")) snprintf(msg, n, "%s", T(S_ALBUM_CLIP_VERSION));
+		else if (!strcmp(why, "saves")) snprintf(msg, n, "%s", T(S_ALBUM_CLIP_SAVES));
+		else if (!strcmp(why, "broken")) snprintf(msg, n, "%s", T(S_ALBUM_CLIP_BROKEN));
+		/* Quit, or the end of a game played on from it */
+		else if (sent && !died && plat_resident_started()) end = CLIP_END_BACK;
+		if (end == CLIP_END_NOT) fprintf(stderr, "clip: not shown: %s\n", why[0] ? why : plat_resident_error());
+	}
+	/* Its save was nobody's: nothing to say of it on the shelf */
+	(void)srm_lost_take();
+	(void)rm_tree(tmp);
+	/* Quiet still for the clip it goes on to */
+	if (end != CLIP_END_PREV && end != CLIP_END_NEXT) bgm_hold(BGM_HOLD_GAME, false);
+	syncd_game_end(NULL);
+	immichd_game_end();
+	meshd_game_end();
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	/* The ways off, as a game's (launch_on_run), but none comes back into it */
+	if (access(plat_flag(ZYPEROS_POWEROFF_FLAG), F_OK) == 0 || want_quit) {
+		a->running = false;
+		return CLIP_END_AWAY;
+	}
+	if (plat_run_power_pressed()) { power_off(a); return CLIP_END_AWAY; }
+	if (plat_display_changed()) { display_handoff(a); return CLIP_END_AWAY; }
+	return end;
+}
+
+clip_end launch_clip(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,
+                     void (*menu)(app *a, void *ctx), void *ctx, char *msg, size_t n)
+{
+	clip_end end;
+
+	stq_stand_back();
+	late_work_game_open();
+	end = launch_clip_run(a, own, g, path, file, nav, menu, ctx, msg, n);
+	late_work_game_close();
+	return end;
 }
