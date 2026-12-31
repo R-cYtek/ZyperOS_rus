@@ -439,9 +439,19 @@ void restore_place(app *a, bool first)
 
 	g_pending.on = false;
 	a->sys_cursor = 0;
-	if (fresh)
-		for (int i = 0; i < a->sys.count; i++)
-			if (!strcmp(a->sys.systems[i].tag, FIRST_TAG)) { a->sys_cursor = i; break; }
+	if (fresh) {
+		/* The first visible console can follow several special shelves.
+		 * With no console, keep the first card (or the empty Home). */
+		bool console = false;
+		for (int i = 0; i < a->sys.count; i++) {
+			const system_cfg *s = &a->sys.systems[i];
+			if (!strcmp(s->tag, FIRST_TAG)) { a->sys_cursor = i; break; }
+			if (!console && s->folder[0] && strcmp(s->core, PORT_CORE)) {
+				a->sys_cursor = i;
+				console = true;
+			}
+		}
+	}
 	db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
 	if (startup[0] && !(fresh && startup_seeded(startup)))
 		for (int i = 0; i < a->sys.count; i++)

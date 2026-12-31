@@ -184,6 +184,9 @@ unsigned char home_group_key(const char *tag, const char *core, const char *name
     if (!strcmp(tag, "COLL")) return 4;
     if (!strcmp(tag, "SHOT")) return 5;
     if (!strcmp(tag, "ALL")) return 6;
+    if (!strcmp(tag, "APPS")) return 7;
+    if (!strcmp(tag, "MP4")) return 8;
+    if (!strcmp(tag, "ADD")) return 9;
     if (!strcmp(core, "port")) return 2;
     for (const char *p = name; *p; p++) {
         unsigned char c = (unsigned char)*p;
@@ -195,7 +198,7 @@ unsigned char home_group_key(const char *tag, const char *core, const char *name
 int home_letter_jump(const unsigned char *keys, int count, int cursor, int dir)
 {
     /* A group is a run of equal keys, so the shelf's order is all it needs:
-     * Favorites and Ports have keys of their own and are runs of one. */
+     * Each special shelf has its own key, independent of the language. */
     if (count <= 1 || cursor < 0 || cursor >= count) return cursor < 0 ? 0 : cursor;
     unsigned char key = keys[cursor];
     int i;
