@@ -505,6 +505,14 @@ def recording(binary, desk, rs, dw, tmp):
     subprocess.run([str(binary), '--set', 'startup_system=Album'], env=env, check=True, stdout=subprocess.DEVNULL)
     place = Path(tempfile.mkdtemp(prefix='zyv-', dir='/tmp'))
     d = Daemon(place / 'mp4')
+    # zyrec's --trim, written down and answered with a short one
+    trims, zyrec = tmp / 'trims', card / 'ZyperOS/zyrec'
+    (tmp / 'part.mp4').write_bytes(mp4(3000, PNG))
+    zyrec.parent.mkdir(exist_ok=True)
+    zyrec.unlink(missing_ok=True)
+    zyrec.write_text(f'#!/bin/sh\n[ "$1" = --trim ] || exit 4\ncp "{tmp / "part.mp4"}" "$8"\n'
+                     f'printf \'%s\\n\' "$2" "$4" "$6" "$8" > "{trims}.new" && mv "{trims}.new" "{trims}"\n')
+    zyrec.chmod(0o755)
     log = tmp / 'pixel2-video.log'
     e = dict(env, ZYPEROS_DESK_SOCK=str(place / 'desk'), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
              ZYPEROS_DESK_FORCE='1', ZYPEROS_MP4_SOCKET=str(place / 'mp4'))
@@ -542,6 +550,33 @@ def recording(binary, desk, rs, dw, tmp):
         shots = lambda: [p for p in (card / 'Screenshots/SNES').glob('Super Metroid (USA) *.png') if p.stat().st_size and str(p.relative_to(card)) not in names]
         check(dw.until(lambda: len(shots()) == 1) and struct.unpack('>II', shots()[0].read_bytes()[16:24]) == (299, 224),
               'which is a screenshot of its game, at its own size')
+        # Trim: a start and an end, too near each other first
+        w.press('x')
+        check(dw.until(lambda: w.state().get('focus') == 'Speed') and w.to('down', 'Trim', w.state().get('screen')), 'Trim in Details')
+        w.press('a')
+        check(dw.until(lambda: d.got and d.got[-1] == 'PAUSE'), 'it waits, for the start of the new clip')
+        w.press('a')
+        w.press('a')
+        check(dw.until(lambda: 'The new clip must be at least 1 second long.' in w.text()) and not trims.exists(), 'an end on its start: said, and none is made')
+        for _ in range(3):
+            n = len(d.got)
+            w.press('right')
+            check(dw.until(lambda: len(d.got) > n), 'Right: a second on')
+        w.press('a')
+        check(dw.until(trims.exists), 'A: the new clip is made')
+        ask = trims.read_text().split('\n')
+        check(ask[0] == str(card / names[0]) and int(ask[2]) - int(ask[1]) == 3000 and
+              ask[3].startswith(str(card / 'Screenshots/SNES/Super Metroid (USA) ')) and ask[3].endswith('.mp4'), 'of its three seconds, under its game')
+        check(dw.until(lambda: 'Clip saved' in w.text()), 'and said, once it is there')
+        # Name: typed, and said in the file
+        w.press('x')
+        check(dw.until(lambda: w.state().get('focus') == 'Speed') and w.to('down', 'Name', w.state().get('screen')), 'Name in Details')
+        w.press('a')
+        check(dw.until(lambda: not w.at('Now Playing')), 'A: the keyboard')
+        w.press('a')
+        w.press('start')
+        check(dw.until(lambda: b'\xa9nam' in (card / names[0]).read_bytes()), 'a letter, and START: the file says it')
+        check(dw.until(lambda: w.at('Now Playing')), 'and the player again')
         d.got.clear()
         w.press('b')
         check(dw.until(lambda: w.at('Album Viewer', names[0])) and asked(['STOP']), 'B: its picture, and it stops')

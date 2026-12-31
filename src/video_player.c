@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* What MP4's player has over a video (src/video_player.h) */
 #include "video_player.h"
+#include "cliptrim.h"
 
 #include "cheevos.h"
 #include "db.h"
@@ -132,9 +133,17 @@ static struct {
 	int      wind_d, wind_of;   /* which way, and the queue's place it began on */
 	bool     stepped;
 	int      choosing;      /* 0 no, 1 its start, 2 its end */
+	bool     trim;          /* for Trim, not for Loop */
 	double   from, to;      /* `to` 0: no part */
 	int      index;         /* the queue's place it is a part of */
 } g_way = { .index = -1 };
+
+/* A game's recording that is open (vplay_side_open) */
+static struct {
+	const vplay_side *s;
+	vplay_side_end how;
+	bool ended;
+} g_side;
 
 /* A game's own video, by where the hotkey puts it. A music video is MP4's
  * "clip" (vidstate_clip) and plays as a film does. */
@@ -164,9 +173,10 @@ bool vplay_is_stepped(void) { return g_way.stepped; }
 
 static bool part_on(void) { return g_way.to > 0 && g_way.index == mp4c_now()->index; }
 
-static void part_choose(void)
+static void part_choose(bool trim)
 {
 	g_way.choosing = 1;
+	g_way.trim = trim;
 	g_way.to = 0;
 	g_way.index = mp4c_now()->index;
 	if (mp4c_now()->state == MU_PLAYING) mp4c_toggle();
@@ -201,12 +211,17 @@ bool vplay_choose_key(in_button key)
 	}
 	if (mn->at < g_way.from + PART_LEAST) {
 		uisound_play(DS_SOUND_DENY);
-		say(TOAST_PLAIN, T(S_MP4_PART_SHORT));
+		say(TOAST_PLAIN, T(g_way.trim ? S_MP4_TRIM_SHORT : S_MP4_PART_SHORT));
 		return true;
 	}
 	uisound_play(DS_SOUND_ACCEPT);
-	g_way.to = mn->at;
 	g_way.choosing = 0;
+	if (g_way.trim) {
+		g_side.s->trim(g_side.s->ctx, g_way.from, mn->at);
+		if (mn->state == MU_PAUSED) mp4c_toggle();
+		return true;
+	}
+	g_way.to = mn->at;
 	/* A part goes round, so the whole of it does not */
 	if (mp4c_video_mode() == MUQ_REPEAT_ONE) video_repeat_set(MUQ_IN_ORDER);
 	mp4c_seek_by(g_way.from - mn->at);
@@ -283,12 +298,6 @@ void vplay_wind_said(SDL_Renderer *r, int top)
 }
 
 /* ---- a game's recording --------------------------------------------------------- */
-
-static struct {
-	const vplay_side *s;
-	vplay_side_end how;
-	bool ended;
-} g_side;
 
 bool vplay_side_on(void) { return g_side.s != NULL; }
 const char *vplay_title(const mu_now *mn) { return g_side.s ? g_side.s->name : mn->title; }
@@ -551,7 +560,7 @@ void vplay_ended(void)
 
 /* ---- X: Details ---------------------------------------------------------------- */
 
-typedef enum { VM_SUBS, VM_AUDIO, VM_SPEED, VM_LOOP, VM_PICTURE, VM_VHS, VM_FRAME, VM_SLEEP, VM_LOCK, VM_ROWS } vmore_row;
+typedef enum { VM_SUBS, VM_AUDIO, VM_SPEED, VM_LOOP, VM_PICTURE, VM_VHS, VM_FRAME, VM_TRIM, VM_NAME, VM_SLEEP, VM_LOCK, VM_ROWS } vmore_row;
 
 #define VSUBS_MAX 44       /* Off, the tracks, Size and Delay */
 
@@ -678,7 +687,7 @@ static void vmore_rows(bottom_run *b)
 	snprintf(c->speed, sizeof c->speed, "%gx", SPEEDS[speed_at(mp4c_speed())]);
 	c->row[VM_SPEED] = (ds_bottom_row){ .word = T(S_MP4_SPEED), .value = c->speed };
 	{
-		static const str_id LOOP[3] = { S_MENU_OFF_TITLE, S_MP4_WHOLE_VIDEO, S_ALBUM_CLIP_PART };
+		const str_id LOOP[3] = { S_MENU_OFF_TITLE, clip ? S_ALBUM_CLIP_WHOLE : S_MP4_WHOLE_VIDEO, S_ALBUM_CLIP_PART };
 
 		c->row[VM_LOOP] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_LOOP), .value = T(LOOP[loop_now()]) };
 	}
@@ -687,10 +696,12 @@ static void vmore_rows(bottom_run *b)
 	c->row[VM_SLEEP] = (ds_bottom_row){ .word = T(S_MP4_SLEEP), .value = music_sleep_text() };
 	c->row[VM_LOCK] = (ds_bottom_row){ .word = T(S_SYSMENU_MP4_LOCK) };
 	c->row[VM_FRAME] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_FRAME) };
+	c->row[VM_TRIM] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_TRIM), .dead = !clip || !g_side.s->trim || clip_trim_busy() };
+	c->row[VM_NAME] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_NAME) };
 	c->n = 0;
 	for (int k = 0; k < VM_ROWS; k++) {
 		/* A clip has one sound and no words, and shows whole */
-		if (clip ? k == VM_SUBS || k == VM_AUDIO || k == VM_PICTURE : k == VM_FRAME) continue;
+		if (clip ? k == VM_SUBS || k == VM_AUDIO || k == VM_PICTURE : k == VM_FRAME || k == VM_TRIM || k == VM_NAME) continue;
 		c->id[c->n] = k;
 		c->row[c->n++] = c->row[k];
 	}
@@ -722,6 +733,22 @@ static bool vmore_draw(bottom_run *b)
 
 static int vmore_picked(const vmore_ctx *c, int row) { return row < 0 || row >= c->n ? -1 : c->id[row]; }
 
+/* The keyboard over the picture, which waits for it */
+static void side_rename(void (*under)(app *a, void *ctx))
+{
+	void (*const was_page)(app *, void *) = g_base_page;
+	void *const was_ctx = g_base_ctx;
+	const bool played = mp4c_now()->state == MU_PLAYING;
+
+	if (played) mp4c_toggle();
+	g_base_page = under;
+	g_base_ctx = NULL;
+	g_side.s->rename(g_side.s->ctx);
+	g_base_page = was_page;
+	g_base_ctx = was_ctx;
+	if (played && mp4c_now()->state == MU_PAUSED) mp4c_toggle();
+}
+
 bool vplay_more(app *a, void (*under)(app *a, void *ctx))
 {
 	vmore_ctx c;
@@ -734,7 +761,9 @@ bool vplay_more(app *a, void (*under)(app *a, void *ctx))
 		if (a->running && !g_mp4_gone) picked = vmore_picked(&c, bottom_menu_run(a, &b, false));
 	}
 	vidtape_menu(NULL);
-	if (picked == VM_LOOP) part_choose();
+	if (picked == VM_LOOP) part_choose(false);
+	if (picked == VM_TRIM) part_choose(true);
+	if (picked == VM_NAME) side_rename(under);
 	if (picked == VM_FRAME) g_side.s->frame(g_side.s->ctx);
 	return picked == VM_LOCK && a->running && !g_mp4_gone;
 }
@@ -888,7 +917,7 @@ void vplay_shot(app *a, int al, int ep, int what)
 		vidtape_reset(true);
 		if ((what <= 23) != vidtape_on(false)) vidtape_turn(false);
 		if (what == 21 || what == 24) mp4c_wind(what == 21 ? -8 : 16);
-		if (what == 23 || what == 25) part_choose();
+		if (what == 23 || what == 25) part_choose(false);
 		if (what == 20) {
 			static vmore_ctx c;
 			bottom_run b = { .ctx = &c };

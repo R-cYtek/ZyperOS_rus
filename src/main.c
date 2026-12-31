@@ -4647,6 +4647,7 @@ static void every_poll(void)
 {
 	capjoin_poll();
 	sysrec_poll();
+	clip_trimmed();
 	late_work_look();
 }
 

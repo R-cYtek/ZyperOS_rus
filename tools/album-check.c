@@ -909,6 +909,40 @@ static void recordings(void)
 		free(still);
 		if (f) fclose(f);
 	}
+	/* A name: said, said anew, and gone again, with all else as it was */
+	{
+		static const char *const NAME[] = { "The last boss", ("\xc3\x9c" "ber den Wolken, a longer one"), "", "Again" };
+		char is[64], few[10];
+		void *had, *has;
+		size_t kh;
+
+		f = fopen(p, "rb");
+		had = f ? vidstill_bytes(f, &kh) : NULL;
+		ck(f && !vidstill_name(f, is, sizeof is), "it has none at first");
+		if (f) fclose(f);
+		for (int i = 0; i < 4; i++) {
+			ck(vidstill_rename(p, NAME[i]), "a recording is named");
+			f = fopen(p, "rb");
+			ck(f && vidstill_name(f, is, sizeof is) == (NAME[i][0] != 0) && !strcmp(is, NAME[i]), "and says it");
+			ck(vidstill_read(f, &s) && s.ms == 34200 && s.w == 299 && s.h == 224 && s.bytes == 900, "with its length, size and still");
+			has = vidstill_bytes(f, &k);
+			ck(had && has && k == kh && !memcmp(had, has, k), "the still's bytes the same");
+			free(has);
+			if (i == 0) ck(vidstill_name(f, few, sizeof few) && !strcmp(few, "The last "), "as much of it as there is room for");
+			fclose(f);
+		}
+		free(had);
+		/* Cut before the first index was let go of: that one still is it */
+		put_bytes(V, b, n);
+		if ((f = fopen(p, "ab"))) { fwrite(b, 1, 200, f); fclose(f); }
+		f = fopen(p, "rb");
+		ck(f && vidstill_read(f, &s) && s.ms == 34200 && s.bytes == 900, "with half of a new index behind it: as it was");
+		if (f) fclose(f);
+		put_bytes("Screenshots/SNES/none.mp4", "no video", 8);
+		snprintf(p, sizeof p, "%s/Screenshots/SNES/none.mp4", g_card);
+		ck(!vidstill_rename(p, "x"), "what is no recording is not named");
+		ck(!rm_one(p, NULL, 0, NULL), "the check cleans up");
+	}
 	/* Cut anywhere, it is no video or one with less to say, and never more
 	 * than the file has */
 	for (size_t cut = 0; cut < n; cut += cut > 5040 ? 1 : 97) {

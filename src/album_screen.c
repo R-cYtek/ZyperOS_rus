@@ -41,6 +41,7 @@
 #include "shotname.h"
 #include "stats.h"
 #include "texload.h"
+#include "clip_screen.h"
 #include "vidstill_img.h"
 #include "theme.h"
 #include "ui.h"
@@ -244,11 +245,18 @@ void album_words(album_state *st, const alb_item *it, char *name, size_t nn, cha
 		game_title(st, it->owner, it->path, base, it->glen, name, nn);
 		sys = it->owner >= 0 && it->owner < sys_kept(a) ? a->sys.systems[it->owner].name : SHOT_LAUNCHER_DIR;
 		/* A clip the player named: that, and its game under it */
-		if (it->kind == ALB_CLIP) {
-			char p[1536], meta[CLIP_META_MOST], own[128];
+		if (it->kind == ALB_CLIP || (it->kind == ALB_VIDEO && !it->lost)) {
+			char p[1536], meta[CLIP_META_MOST], own[128] = "";
+			FILE *f;
 
 			album_path(it, p, sizeof p);
-			if (clip_meta(p, meta, sizeof meta) && clip_said(meta, "name", own, sizeof own) && own[0]) {
+			if (it->kind == ALB_CLIP) {
+				if (clip_meta(p, meta, sizeof meta)) (void)clip_said(meta, "name", own, sizeof own);
+			} else if ((f = fopen(p, "rb"))) {
+				(void)vidstill_name(f, own, sizeof own);
+				fclose(f);
+			}
+			if (own[0]) {
 				snprintf(game, sizeof game, "%s", name);
 				snprintf(name, nn, "%s", own);
 				sys = game;
@@ -644,6 +652,7 @@ static void mended_in(album_state *st)
 {
 	char rel[600], was[600];
 
+	clip_trimmed_in(st);
 	if (late_work_may()) albmend_go(P_CARD);
 	if (albmend_full(rel, sizeof rel)) hometoast_say(TOASTART_CAMERA, TOAST_WARNING, T(S_ALBUM_MEND_WAIT), false);
 	while (!st->rd && albmend_next(&st->mended, rel, sizeof rel)) {

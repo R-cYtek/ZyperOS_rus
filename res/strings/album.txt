@@ -1108,3 +1108,59 @@ it = Questa clip è danneggiata. Non si può riprodurre.
 vi = Đoạn này bị hỏng nên không phát được.
 ko = 이 클립은 손상되어 재생할 수 없어요.
 ru = Этот клип повреждён. Его нельзя воспроизвести.
+
+[album.clip_saved]
+note = The pop-up as a trimmed clip is saved as a clip of its own, first line, beside a frame of it; under it where it went (Screenshots/SNES, a folder's name). As hotkeys.shot_saved
+en = Clip saved
+zh-Hans = 片段已保存
+es = Clip guardado
+pt-BR = Clipe salvo
+fr = Clip enregistré
+de = Clip gespeichert
+ja = クリップを保存しました
+it = Clip salvata
+vi = Đã lưu clip
+ko = 클립 저장됨
+ru = Клип сохранён
+
+[album.clip_not_saved]
+note = The same pop-up's first line where it could not be saved, and the message where the clip's new name could not be; album.check_card is under it in the pop-up
+en = The clip was not saved
+zh-Hans = 片段未保存
+es = El clip no se guardó
+pt-BR = O clipe não foi salvo
+fr = Le clip n'a pas été enregistré
+de = Der Clip wurde nicht gespeichert
+ja = クリップを保存できませんでした
+it = La clip non è stata salvata
+vi = Chưa lưu được clip
+ko = 클립을 저장하지 못했어요
+ru = Клип не сохранён
+
+[album.frame_not_saved]
+note = The pop-up's first line where Save This Frame could not save its screenshot; album.check_card is under it
+en = The screenshot was not saved
+zh-Hans = 截图未保存
+es = La captura no se guardó
+pt-BR = A captura não foi salva
+fr = La capture n'a pas été enregistrée
+de = Der Screenshot wurde nicht gespeichert
+ja = スクリーンショットを保存できませんでした
+it = Lo screenshot non è stato salvato
+vi = Chưa lưu được ảnh chụp
+ko = 스크린샷을 저장하지 못했어요
+ru = Снимок не сохранён
+
+[album.check_card]
+note = Under album.clip_not_saved and album.frame_not_saved: what to do
+en = Check the card and try again.
+zh-Hans = 请检查存储卡后重试。
+es = Revisa la tarjeta e inténtalo de nuevo.
+pt-BR = Verifique o cartão e tente de novo.
+fr = Vérifiez la carte et réessayez.
+de = Prüfe die Karte und versuch es noch einmal.
+ja = カードを確認して、もう一度お試しください。
+it = Controlla la scheda e riprova.
+vi = Hãy kiểm tra thẻ rồi thử lại.
+ko = 카드를 확인하고 다시 해 보세요.
+ru = Проверьте карту и попробуйте снова.

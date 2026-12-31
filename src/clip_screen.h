@@ -20,6 +20,11 @@ int clip_open(album_state *st, int at);
  * on_hotkey (src/main.c), and nothing while a game is played */
 void clip_saved(const char *path);
 
+/* How a trim goes that runs beside the screen (cliptrim.h), said as it ends:
+ * at every poll. And what was trimmed, into Album's pictures: its page's. */
+void clip_trimmed(void);
+void clip_trimmed_in(album_state *st);
+
 /* --album viewer-clip-menu, viewer-clip-played: its menu over picture `at`, or
  * the one while its game is played on from it, for a shot */
 void clip_menu_shot(album_state *st, int at, bool played, int loop);

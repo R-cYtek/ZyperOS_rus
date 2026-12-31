@@ -2369,3 +2369,17 @@ it = Clip
 vi = Clip
 ko = 클립
 ru = Клип
+
+[mp4.trim_short]
+note = Said when the end set for Trim is less than a second after its start; as mp4.part_short
+en = The new clip must be at least 1 second long.
+zh-Hans = 新片段至少要有 1 秒。
+es = El clip nuevo debe durar al menos 1 segundo.
+pt-BR = O novo clipe deve ter pelo menos 1 segundo.
+fr = Le nouveau clip doit durer au moins 1 seconde.
+de = Der neue Clip muss mindestens 1 Sekunde lang sein.
+ja = 新しいクリップは 1 秒以上にしてください。
+it = La nuova clip deve durare almeno 1 secondo.
+vi = Clip mới phải dài ít nhất 1 giây.
+ko = 새 클립은 1초 이상이어야 해요.
+ru = Новый клип должен длиться не меньше 1 секунды.

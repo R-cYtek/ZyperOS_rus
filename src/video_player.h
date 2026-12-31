@@ -76,6 +76,8 @@ typedef struct {
 	const char *name, *facts;   /* its words in Captures */
 	bool prev, next;            /* clips there are before it and after */
 	void (*frame)(void *ctx);   /* Save This Frame */
+	void (*trim)(void *ctx, double from, double to);   /* Trim; NULL where there can be none */
+	void (*rename)(void *ctx);  /* Name: `name` is the new one after it */
 	void *ctx;
 } vplay_side;
 vplay_side_end vplay_side_open(app *a, const vplay_side *s);

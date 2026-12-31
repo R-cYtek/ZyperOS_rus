@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "clip_screen.h"
+#include "cliptrim.h"
 
 #include "../diatom/src/clipfile.h"
 #include "album_screen.h"
@@ -15,6 +16,8 @@
 #include "mp4c.h"
 #include "menukeys_screen.h"
 #include "mp4video.h"
+#include "shots_screen.h"
+#include "recproto.h"
 #include "safemove.h"
 #include "panel.h"
 #include "platform.h"
@@ -25,6 +28,7 @@
 #include "ui.h"
 #include "uisound.h"
 #include "video_player.h"
+#include "vidstill.h"
 #include "zyperdraw.h"
 
 #include <SDL_image.h>
@@ -117,34 +121,60 @@ static void played_draw(clip_menu *m, unsigned now)
 /* Under the keyboard: the paused frame alone */
 static void menu_base(app *a, void *ctx) { paused_backdrop(a, ((clip_menu *)ctx)->bg, 0); }
 
-/* The clip's own name, typed: said in the file, whose name stays */
-static void rename_clip(clip_menu *m)
+/* What the clip's file says its name is, and that said anew */
+static bool name_said(const clip_menu *m, char *name, size_t n)
 {
-	char meta[CLIP_META_MOST], name[CLIP_NAME_MOST] = "";
+	char meta[CLIP_META_MOST];
+	FILE *f;
+
+	*name = '\0';
+	if (m->it->kind == ALB_VIDEO) {
+		if (!(f = fopen(m->path, "rb"))) return false;
+		(void)vidstill_name(f, name, n);
+		fclose(f);
+		return true;
+	}
+	if (!clip_meta(m->path, meta, sizeof meta)) return false;
+	(void)clip_said(meta, "name", name, n);
+	return true;
+}
+
+static bool name_say(const clip_menu *m, const char *name)
+{
+	char meta[CLIP_META_MOST];
 	uint8_t *whole;
 	size_t n = 0;
 	FILE *f;
 	bool ok = false;
 
-	if (!clip_meta(m->path, meta, sizeof meta)) { uisound_play(DS_SOUND_DENY); return; }
-	(void)clip_said(meta, "name", name, sizeof name);
+	if (m->it->kind == ALB_VIDEO) return vidstill_rename(m->path, name);
+	if (!clip_meta(m->path, meta, sizeof meta) || !clip_say(meta, sizeof meta, "name", name) || !(whole = clip_resaid(m->path, meta, &n))) return false;
+	if ((f = atomic_open(m->path, 0644))) {
+		if (fwrite(whole, 1, n, f) == n) ok = atomic_commit(f, m->path);
+		else atomic_abort(f, m->path);
+	}
+	free(whole);
+	return ok;
+}
+
+/* The clip's own name, typed: said in the file, whose name stays */
+static void rename_clip(clip_menu *m)
+{
+	char name[CLIP_NAME_MOST] = "";
+
+	if (!name_said(m, name, sizeof name)) { uisound_play(DS_SOUND_DENY); return; }
 	kb_capital_next();
 	if (!name[0]) kb_placeholder_next(m->name);
 	if (keyboard_prompt(m->a, T(S_ALBUM_CLIP_NAME), name, sizeof name) != KB_ACCEPT) return;
-	if (clip_say(meta, sizeof meta, "name", name) && (whole = clip_resaid(m->path, meta, &n))) {
-		if ((f = atomic_open(m->path, 0644))) {
-			if (fwrite(whole, 1, n, f) == n) ok = atomic_commit(f, m->path);
-			else atomic_abort(f, m->path);
-		}
-		free(whole);
-	}
-	if (!ok) {
+	if (!name_say(m, name)) {
 		fprintf(stderr, "clip: %s could not be named\n", m->path);
-		result_message(m->a, T(S_ALBUM_CLIP_NAME), T(S_ALBUM_NOT_MOVED));
+		result_message(m->a, T(S_ALBUM_CLIP_NAME), T(S_ALBUM_CLIP_NOT_SAVED));
 		return;
 	}
 	album_words(m->st, m->it, m->name, sizeof m->name, m->facts, sizeof m->facts);
 }
+
+static void renamed(void *ctx) { rename_clip(ctx); }
 
 /* The game played on from the clip paused by MENU (PAUSED for=played). A state
  * of it goes in the game's own slots, for its menu's Load from the shelf; all
@@ -318,44 +348,95 @@ static int beside(const album_state *st, int at, int d)
 	return -1;
 }
 
-/* Save This Frame of a recording: the picture that is out, as a screenshot of
- * its game beside it, of this moment */
-static void frame_saved(void *ctx)
+/* A new file beside the clip `it`, of its game and this moment, the first second
+ * from now that no other has; `end` its kind's. False for a name that says no game. */
+static bool beside_now(const alb_item *it, const char *end, char *path, size_t n)
 {
-	const alb_item *it = ctx;
-	const mu_now *mn = mp4c_now();
-	const int w = mn->vw, h = mn->vh;
 	const char *base = strrchr(it->path, '/');
 	const time_t t = time(NULL);
 	struct tm tm;
-	char game[256], name[320], rel[600], path[1536], tmp[1600];
-	SDL_Surface *s;
+	char game[256], name[320];
 	long was, when;
-	bool ok = false;
 
 	localtime_r(&t, &tm);
 	when = shot_secs(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
-	if (w > 0 && h > 0 && base && when >= 0 && shot_parse(base + 1, game, sizeof game, &was) &&
+	if (!base || when < 0 || !shot_parse(base + 1, game, sizeof game, &was)) return false;
+	do {
+		if (!shot_file_name(game, when++, name, sizeof name)) return false;
+		/* A video's, where shot_file_name gives a picture's */
+		memcpy(name + strlen(name) - 3, end, 3);
+		if (snprintf(path, n, "%s/%.*s/%s", P_CARD, (int)(base - it->path), it->path, name) >= (int)n) return false;
+	} while (recp_taken(path));
+	return true;
+}
+
+static void said_saved(bool ok, str_id saved, str_id not_saved, const char *path)
+{
+	const char *rel = ok ? path + strlen(P_CARD) + 1 : "", *base = strrchr(rel, '/');
+	char folder[600];
+
+	if (!ok) uisound_play(DS_SOUND_DENY);
+	/* The folder's name under it, as for one the hotkey takes */
+	snprintf(folder, sizeof folder, "%.*s", (int)(base ? base - rel : 0), rel);
+	mk_note(ok ? TOAST_PLAIN : TOAST_FAILED, T(ok ? saved : not_saved), ok ? folder : T(S_ALBUM_CHECK_CARD), ok ? path : NULL);
+}
+
+/* Save This Frame of a recording: the picture that is out, as a screenshot */
+static void frame_saved(void *ctx)
+{
+	const clip_menu *m = ctx;
+	const mu_now *mn = mp4c_now();
+	const int w = mn->vw, h = mn->vh;
+	char path[1536], tmp[1600];
+	SDL_Surface *s;
+	bool ok = false;
+
+	if (w > 0 && h > 0 && beside_now(m->it, "png", path, sizeof path) &&
 	    (s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_XRGB8888))) {
-		/* The first second from now that no other has */
-		do {
-			ok = shot_file_name(game, when++, name, sizeof name);
-			snprintf(rel, sizeof rel, "%.*s/%s", (int)(base - it->path), it->path, name);
-			snprintf(path, sizeof path, "%s/%s", P_CARD, rel);
-		} while (ok && access(path, F_OK) == 0);
-		if (ok) {
-			mp4v_pixels(s->pixels, w, h, &(SDL_Rect){ 0, 0, w, h }, &(SDL_Rect){ 0, 0, w, h });
-			snprintf(tmp, sizeof tmp, "%s.tmp", path);
-			ok = IMG_SavePNG(s, tmp) == 0 && safe_rename(tmp, path) != SAFEMOVE_NOT;
-			if (!ok) unlink(tmp);
-		}
+		mp4v_pixels(s->pixels, w, h, &(SDL_Rect){ 0, 0, w, h }, &(SDL_Rect){ 0, 0, w, h });
+		snprintf(tmp, sizeof tmp, "%s.tmp", path);
+		ok = IMG_SavePNG(s, tmp) == 0 && safe_rename(tmp, path) != SAFEMOVE_NOT;
+		if (!ok) unlink(tmp);
 		SDL_FreeSurface(s);
 	}
 	if (ok) clip_saved(path);
-	else uisound_play(DS_SOUND_DENY);
-	/* The folder's name under it, as for one the hotkey takes */
-	snprintf(name, sizeof name, "%.*s", (int)(base ? base - it->path : 0), it->path);
-	mk_note(ok ? TOAST_PLAIN : TOAST_FAILED, T(ok ? S_HOTKEYS_SHOT_SAVED : S_ALBUM_NOT_MOVED), ok ? name : NULL, ok ? path : NULL);
+	said_saved(ok, S_HOTKEYS_SHOT_SAVED, S_ALBUM_FRAME_NOT_SAVED, path);
+}
+
+/* The part of a recording that Trim was set to, a clip of its own
+ * (cliptrim.h); clip_trimmed says how it went */
+static void trimmed(void *ctx, double from, double to)
+{
+	const clip_menu *m = ctx;
+	char path[1536], bin[1024];
+
+	snprintf(bin, sizeof bin, "%s/zyrec", P_ROOT);
+	if (!beside_now(m->it, "mp4", path, sizeof path) || !clip_trim_go(bin, m->path, from, to, path))
+		said_saved(false, S_ALBUM_CLIP_SAVED, S_ALBUM_CLIP_NOT_SAVED, NULL);
+}
+
+/* The clips trimmed since Album last took them in */
+static struct { char rel[4][600]; int n; } g_trimmed;
+
+void clip_trimmed(void)
+{
+	char path[1536];
+	const int is = clip_trim_look(path, sizeof path);
+
+	if (!is) return;
+	fprintf(stderr, "clip: %s: %s\n", path, is > 0 ? "trimmed" : "not trimmed");
+	if (is > 0) {
+		if (g_trimmed.n < 4) snprintf(g_trimmed.rel[g_trimmed.n++], sizeof *g_trimmed.rel, "%s", path + strlen(P_CARD) + 1);
+		shots_taken();
+	}
+	said_saved(is > 0, S_ALBUM_CLIP_SAVED, S_ALBUM_CLIP_NOT_SAVED, path);
+	redraw_now();
+}
+
+void clip_trimmed_in(album_state *st)
+{
+	for (int i = 0; i < g_trimmed.n; i++) album_new_in(st, g_trimmed.rel[i]);
+	g_trimmed.n = 0;
 }
 
 int clip_open(album_state *st, int at)
@@ -378,7 +459,8 @@ int clip_open(album_state *st, int at)
 		album_words(st, &one, m.name, sizeof m.name, m.facts, sizeof m.facts);
 		if (one.kind == ALB_VIDEO) {
 			const vplay_side s = { .path = one.path, .name = m.name, .facts = m.facts, .prev = prev >= 0,
-			                       .next = next >= 0, .frame = frame_saved, .ctx = (void *)&one };
+			                       .next = next >= 0, .frame = frame_saved,
+			                       .trim = m.video ? trimmed : NULL, .rename = renamed, .ctx = &m };
 			static const clip_end ENDS[] = { [VSIDE_BACK] = CLIP_END_BACK, [VSIDE_PREV] = CLIP_END_PREV,
 			                                 [VSIDE_NEXT] = CLIP_END_NEXT, [VSIDE_AWAY] = CLIP_END_AWAY };
 
