@@ -139,7 +139,7 @@
 				used || has.length ? h("p", { class: "su-keep", text: tr("To keep any of them, copy them to this computer first.") }) : null,
 				box("su-erase", on, tr("Erase this card"), (v) => { state.eraseFor = v ? eraseKey(selected()) : null; }))) : null,
 			// (an update: what its button does. The question it opens says the versions)
-			fresh ? null : h("p", {}, tr("Click") + " ", h("span", { class: "btn-ref", text: saveName() }), " " + tr("to update the ZyperOS card.") + (upToDate(c) ? "" : " " + tr("Games, music and saves are kept."))),
+			fresh ? null : h("p", {}, ...trKids("Click {button} to update the ZyperOS card.", { button: h("span", { class: "btn-ref", text: saveName() }) }), (upToDate(c) ? "" : " " + tr("Games, music and saves are kept."))),
 			warn ? h("p", { class: "imp-rev-note", text: warn }) : null, fresh ? h("div", { class: "su-under" }, box("su-verify", !!state.verifyData, tr("Verify data after writing"), (v) => { state.verifyData = v; }), h("p", { text: tr("Reads the card back to check that everything was written correctly. Takes longer.") })) : null,
 			// Fix a dark screen (Tarik's; its place and words the user's, 2026-12-27): this update, with both start lines written (install.rs, Dark)
 			!fresh && darkOffered(c) ? h("div", { class: "su-under" }, box("su-dark", state.dark, tr("Fix a dark screen"), (v) => { state.dark = v; }), h("p", { text: tr("For an R36S that shows nothing since an update. Turns its fast start off. Games and saves are kept.") })) : null,

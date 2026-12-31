@@ -4149,9 +4149,9 @@ function czToolsDraw() {
 	const F = czNow(), box = czTools.querySelector("input"), say = czIsAv() ? tr("Find a file") : tr("Find a game");
 	if (box.placeholder !== say) { box.placeholder = say; box.setAttribute("aria-label", say); }
 	if (box.value !== F.raw) box.value = F.raw;
-	const gb = czTools.querySelector(".mk-gbtn"), gw = czIsAv() ? ["files", "kind"] : ["games", "system"], gt = F.group ? tr("Show all {gw} in one list, to sort them together", { gw: gw[0] }) : tr("Group {gw} by {gw2}", { gw: gw[0], gw2: gw[1] });
+	const gb = czTools.querySelector(".mk-gbtn"), av = czIsAv(), gt = F.group ? av ? tr("Show all files in one list, to sort them together") : tr("Show all games in one list, to sort them together") : av ? tr("Group files by kind") : tr("Group games by system");
 	gb.hidden = false; gb.classList.toggle("mk-gon", F.group); gb.setAttribute("aria-pressed", String(F.group));
-	if (gb.dataset.tip !== gt) { gb.dataset.tip = gt; gb.setAttribute("aria-label", tr("Group by {gw}", { gw: gw[1] })); }
+	if (gb.dataset.tip !== gt) { gb.dataset.tip = gt; gb.setAttribute("aria-label", av ? tr("Group by kind") : tr("Group by system")); }
 	const n = F.want.size, b = czTools.querySelector(".mk-fbtn"), f = b.querySelector(".mk-fn");
 	b.classList.toggle("on", n > 0);
 	f.hidden = !n; f.textContent = n || "";
@@ -5369,7 +5369,7 @@ function avLeft(k) {
 	const w = avWont(k);
 	if (!w.length) return "";
 	const why = [...new Set(w.map((x) => x[1]))];
-	return (w.length === 1 ? trn(why.length, "{w} file left out: {why}", "{w} file left out", { w: w.length.toLocaleString(), why: why[0].replace(/\.$/, "") }) : trn(why.length, "{w} files left out: {why}", "{w} files left out", { w: w.length.toLocaleString(), why: why[0].replace(/\.$/, "") }));
+	return why.length === 1 ? trn(w.length, "{w} file left out: {why}", "{w} files left out: {why}", { w: w.length.toLocaleString(), why: why[0].replace(/\.$/, "") }) : trn(w.length, "{w} file left out", "{w} files left out", { w: w.length.toLocaleString() });
 }
 
 // ---- Advanced: the Audio and Video tab and its pane
@@ -6694,7 +6694,7 @@ function renderDl() {
 	const todo = artTodo();
 	$("media-pane").hidden = card;
 	const n = list.length;
-	$("dl-scope").replaceChildren(...(n ? [h("b", { text: trn(n, "{n} game selected", "{n} games selected", { n: n.toLocaleString() }) }), " " + tr("from the games list.")] : [h("b", { text: tr("No games selected.") }), " " + tr("Select from the games list.")]));
+	$("dl-scope").replaceChildren(...(n ? trKids("{selected} from the games list.", { selected: h("b", { text: trn(n, "{n} game selected", "{n} games selected", { n: n.toLocaleString() }) }) }) : [h("b", { text: tr("No games selected.") }), " " + tr("Select from the games list.")]));
 	$("dl-art").checked = a.on;
 	$("dl-art").disabled = a.running;
 	for (const b of pane.querySelectorAll("[data-how]")) {
@@ -8134,7 +8134,7 @@ function sheetCard(x, body) {
 // where it's changed or deleted (only ZyperOS's own .media one, as the
 // handheld's Delete Game deletes it). Each missing: its links in its box
 function sheetCardPics(x, info, cardId) {
-	const ask = sheet.ask, where = isMac ? tr("Mac") : "computer", media = "Roms/" + x.folder + "/.media/" + x.name;
+	const ask = sheet.ask, media = "Roms/" + x.folder + "/.media/" + x.name;
 	const ownArt = info.art_at === media + ".png", ownVid = info.video_at === media + ".mp4";
 	const said = h("p", { class: "s-said", role: "status" });
 	const at = { card: cardId, tag: x.tag, folder: x.folder, file: x.file, name: x.name };
@@ -8165,7 +8165,7 @@ function sheetCardPics(x, info, cardId) {
 		closeUp.el?.querySelectorAll("button").forEach((b) => { b.disabled = false; });
 	};
 	const vidDelete = () => stageMedia("video", tr("Delete the video of “{name}”", { name: x.name }), ["card_video_remove", { card: cardId, folder: x.folder, name: x.name }], tr("Video deleted"));
-	const theirs = (what) => tr("This {what} came with the shelf's gamelist.xml. Only ZyperOS's own can be deleted here.", { what });
+	const theirs = (video) => video ? tr("This video came with the shelf's gamelist.xml. Only ZyperOS's own can be deleted here.") : tr("This box art came with the shelf's gamelist.xml. Only ZyperOS's own can be deleted here.");
 	const load = (video) => () => bytesUrl("card_media", { card: cardId, folder: x.folder, file: x.file, name: x.name, video }, video ? "video/mp4" : "image/png");
 	// one waiting for Save to Card: shown as it will be, and put back as the card has it with "The Card's Own"
 	const waits = (what) => (cardStage.find((c) => c.key === what + "\n" + ckey(x)) || {}).call;
@@ -8181,12 +8181,12 @@ function sheetCardPics(x, info, cardId) {
 	const art = wa && wa[0] === "card_art_remove" ? gone(tr("Box art")) : wa && wa[1].from ? soon(tr("Box art"), wa[1].from, false, artFile, back("art", tr("box art"))) : picBox(tr("Box art"), info.art, false, load(false),
 		(url) => closeUpOpen({ title: tr("Box art"), bytes: info.art, where: info.art_at, url, video: false,
 			acts: [info.art_library ? [tr("Download again"), artDownload] : null, [tr("Change…"), artFile], ownArt ? [tr("Remove"), artDelete, true, tr("Remove this box art from the card at {SAVE}?", { SAVE })] : null],
-			note: ownArt ? "" : theirs(tr("box art")) }),
+			note: ownArt ? "" : theirs(false) }),
 		[]);
 	const vid = wv && wv[0] === "card_video_remove" ? gone(tr("Video")) : wv ? soon(tr("Video"), wv[1].from, true, vidFile, back("video", "video")) : picBox(tr("Video"), info.video, true, load(true),
 		(url) => closeUpOpen({ title: tr("Video"), bytes: info.video, where: info.video_at, url, video: true,
 			acts: [[tr("Change…"), vidFile], ownVid ? [tr("Remove"), vidDelete, true, tr("Remove this video from the card at {SAVE}?", { SAVE })] : null],
-			note: ownVid ? "" : theirs("video") }),
+			note: ownVid ? "" : theirs(true) }),
 		[]);
 	// every source, on each picture; what is downloaded is put on the card at Save to Card
 	const found = (f) => {
@@ -8205,9 +8205,9 @@ function sheetCardPics(x, info, cardId) {
 	};
 	const look = (from) => () => zSrc.find(x, from, found);
 	const file = (job) => () => job(said);
-	zSrc.bar(art.querySelector(".s-pic-box"), tr("Box art source"), () => [[tr("Free box art library"), tr("No account needed"), look("free")], zSrc.ssRow(look("ss")), [tr("Choose a File…"), tr("A picture on this {where}", { where }), file(artFile)],
+	zSrc.bar(art.querySelector(".s-pic-box"), tr("Box art source"), () => [[tr("Free box art library"), tr("No account needed"), look("free")], zSrc.ssRow(look("ss")), [tr("Choose a File…"), isMac ? tr("A picture on this Mac") : tr("A picture on this computer"), file(artFile)],
 		wa ? [tr("The Card's Own"), info.art ? tr("Box art") + " · " + size(info.art) : tr("No box art"), back("art", tr("box art"))] : null, ownArt && !(wa && wa[0] === "card_art_remove") ? [tr("None"), tr("Removes the picture from the card"), artDelete] : null]);
-	zSrc.bar(vid.querySelector(".s-pic-box"), tr("Video source"), () => [zSrc.ssRow(look("ss")), [tr("Choose a File…"), tr("A video on this {where}", { where }), file(vidFile)], wv ? [tr("The Card's Own"), info.video ? tr("Video") + " · " + size(info.video) : tr("No video"), back("video", "video")] : null,
+	zSrc.bar(vid.querySelector(".s-pic-box"), tr("Video source"), () => [zSrc.ssRow(look("ss")), [tr("Choose a File…"), isMac ? tr("A video on this Mac") : tr("A video on this computer"), file(vidFile)], wv ? [tr("The Card's Own"), info.video ? tr("Video") + " · " + size(info.video) : tr("No video"), back("video", "video")] : null,
 		ownVid && !(wv && wv[0] === "card_video_remove") ? [tr("None"), tr("Removes the video from the card"), vidDelete] : null]);
 	const rec = info.record, det = waits("det"), lack = { cover: wa ? wa[0] === "card_art_remove" : !info.art, video: wv ? wv[0] === "card_video_remove" : !info.video, details: !!rec && !rec.details };
 	return { pics: h("div", { class: "s-pics" }, art, vid, said), all: zSrc.all(x, x.file.split("/").pop(), lack, found),

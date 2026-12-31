@@ -24,7 +24,7 @@ for (const l of files) {
 			const count = keys === words && plural.has(k), all = typeof t === "string" ? [t] : Object.values(t);
 			if (typeof t !== "string" && Object.keys(t).sort().join() !== forms.join()) say(l, "a count's forms are " + forms.join(", "), k);
 			if (count && typeof t === "string" && t !== k) say(l, "a count has one text for every number", k);
-			const fit = [k, ...(count && plural.get(k) ? [plural.get(k)] : [])].map(held);
+			const fit = [held(k)];	// (a count's "one" may be for 21 too: the values of its "many")
 			for (const s of all) { if (!s.trim()) say(l, "an empty text", k); else if (!fit.includes(held(s))) say(l, "its values or elements are not the English's", k); }
 		}
 	}

@@ -15,7 +15,9 @@ function tr(key, v) {
 // A count: English's text for one and for any other number. Its key is the second; a language has a text for each of its own forms
 // ({ "one": ..., "few": ..., "other": ... }, Intl.PluralRules' names)
 function trn(n, one, many, v) {
-	const t = I18N.words && I18N.words[many];
+	const t = I18N.words && I18N.words[many], own = I18N.words && I18N.words[one];
+	// (one that holds other values, "“{name}”" beside "{n} games", is a text of its own: a language may have no form for one, or use it for 21)
+	if (n === 1 && typeof own === "string") return trFill(own, v);
 	if (!t) return trFill(n === 1 ? one : many, v);
 	return trFill(typeof t === "string" ? t : t[I18N.rules.select(Number(n) || 0)] || t.other || many, v);
 }

@@ -36,7 +36,7 @@
 	const X = {
 		bios: () => ({ title: tr("What is a BIOS file?"), pic: "px/bios.png", lead: tr("It is the startup software of a real console. Some systems' games will not start without it."),
 			body: [facts([tr("Where it comes from"), tr("Your own console. ZyperOS does not include BIOS files, and this app cannot download them.")],
-				[tr("How to add it"), [tr("Click") + " ", h("span", { class: "btn-ref", "data-ref": "#mk-folders", text: tr("Add BIOS folder") }), " " + tr("and choose the folder they are in. The app finds the ones your games need.")]])] }),
+				[tr("How to add it"), trKids("Click {button} and choose the folder they are in. The app finds the ones your games need.", { button: h("span", { class: "btn-ref", "data-ref": "#mk-folders", text: tr("Add BIOS folder") }) })])] }),
 		beehive: () => {
 			const bar = (k, w, t) => h("div", { class: "ex-bar" }, h("span", { text: "." + k }), h("i", { class: k }), h("b", { text: t }));
 			const kind = (k, on, ...l) => h("section", { class: on ? "on" : "" }, h("h3", { text: "." + k }), facts(...l));

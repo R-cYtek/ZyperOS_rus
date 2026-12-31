@@ -67,6 +67,9 @@ function args(t, at) {
 // The texts one argument can be: a string, a choice between strings, or a string and a word chosen beside it ("{n} " + one)
 const texts = (a) => a && a.length === 1 && a[0][0] === "str" ? [a[0][2]] : a && a.some((x) => x[1] === "?") ? a.filter((x, i) => x[0] === "str" && /^[?:]$/.test((a[i - 1] || [])[1]) && !(a[i + 1] && !/^[:?]$/.test(a[i + 1][1]))).map((x) => x[2]) : [];
 
+// (the values a text holds: a count's "one" with others than its "many" is a text of its own, i18n.js's trn)
+const held = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+
 export function pageWords(files = readdirSync(new URL("ui/", ROOT)).filter((f) => f.endsWith(".js"))) {
 	const words = new Map(), plural = new Map(), where = (k, f) => { if (!words.has(k)) words.set(k, f); };
 	const walk = (src, f) => {
@@ -76,7 +79,7 @@ export function pageWords(files = readdirSync(new URL("ui/", ROOT)).filter((f) =
 			if (k !== "id" || (t[i + 1] || [])[1] !== "(" || (t[i - 1] || [])[1] === "function") return;
 			const a = () => args(t, i + 1);
 			if (x === "tr" || x === "trKids") texts(a()[0]).forEach((s) => where(s, f));
-			else if (x === "trn") { const [, one, many] = a(); texts(many).forEach((s) => { where(s, f); plural.set(s, texts(one)[0]); }); }
+			else if (x === "trn") { const [, one, many] = a(); texts(many).forEach((s) => { where(s, f); plural.set(s, texts(one)[0]); if (texts(one)[0] && held(s) !== held(texts(one)[0])) where(texts(one)[0], f); }); }
 			// a page's own count of things: many(n, "game"), unit(n, "file", "files")
 			else if ((x === "many" && f === "migration.js") || (x === "unit" && f === "addfiles.js")) { const [, one, more] = a(); texts(one).forEach((s) => { const m = texts(more)[0] || s + "s", key = "{n} " + m; where(key, f); plural.set(key, "{n} " + s); }); }
 		});
