@@ -297,6 +297,12 @@ void plat_in_own_menu(void (*fn)(void));   /* shared: platform.c */
  * under it (plat_video_under) is in it, where the panel shows it, with the
  * frame over it as on the panel. */
 void plat_grab_next(void (*done)(SDL_Surface *frame));   /* shared: platform.c */
+/* The same frame as a texture, for what is drawn over it next: the display's
+ * own copy, a millisecond, where reading it back and giving it back again is
+ * 70 on an R36S. The caller's to destroy. NULL where the frame has no texture
+ * to copy (the Brick's own panel) or none could be made: plat_grab_next, asked
+ * for from inside `done`, then reads this same frame. */
+void plat_keep_next(void (*done)(SDL_Texture *frame));   /* shared: platform.c */
 
 /* The sticks read as they are (src/inengine.h, ie_sticks_raw): while on,
  * their pushes are no buttons; for the sticks' calibration and its Try It

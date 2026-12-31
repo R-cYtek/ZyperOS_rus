@@ -251,7 +251,10 @@ KNOWN = {
     "notice.c:notice_render": "if (private_plain(n->head) != n->head || private_plain(n->body) != n->body) {",
     # a screenshot of a private frame: its picture is in the notice
     "menukeys_screen.c:grabbed": ("g_shot_secret = private_marked();", "frame_grab_share(frame, shot, false, sheet)",
-                                  "g_sheet_secret = private_marked();"),
+                                  "sheet_framed();"),
+    # and the frame under Quick Settings, kept as a texture or read back
+    "menukeys_screen.c:sheet_framed": "g_sheet_secret = private_marked();",
+    "menukeys_screen.c:kept": "sheet_framed();",
     "menukeys_screen.c:note_saved": "g_saved_path, MK_NOTICE_MS, true, g_shot_secret);",
     # a toast's words are drawn once and shown for seconds: marked each frame
     "hometoast.c:px_make": "g_first.secret = it->secret || names(it->head) || names(it->body);",

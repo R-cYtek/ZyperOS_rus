@@ -15,8 +15,11 @@ CHECKS += check-shotvideo
 #| 1024 canvas, the R46H's 1024 x 768 one, the RG35XX SP's 640 x 480 one, and the Smart Pro's scaled canvas, where 1.1.1-rc.11
 #| saved a blank player (a hole where the video is), and with CRT Curved on and on the Brick's own
 #| panel, where the picture is in the frame; the shot taken once, on the frame asked for, and the
-#| frame's draw color given back; a frame with no shot asked makes and reads back nothing more.
-#| Skips where SDL's software renderer has no premultiplied blend (SDL 2.30's on Linux)
+#| frame's draw color given back; a frame with no shot asked makes and reads back nothing more. And the
+#| same frame kept as a texture (`plat_keep_next`, the page under Quick Settings): the read frame in every
+#| pixel, with no read, and read back in the same present where no texture can be had.
+#| Skips where SDL's software renderer has no premultiplied blend (SDL 2.30's on Linux), where the
+#| kept frame is looked at on SDL's OpenGL ES 2 renderer in its place
 
 # The parts of the files the check builds, cut from them at each run: from the
 # line that starts with $(2) to the end of the function whose first line
@@ -43,6 +46,8 @@ check-shotvideo: $(SV_DIR)/pixel2-check $(SV_DIR)/brick-check $(SV_DIR)/rg35xxsp
 	done; \
 	SDL_VIDEODRIVER=dummy ./$(SV_DIR)/pixel2-check $$px && SDL_VIDEODRIVER=dummy ./$(SV_DIR)/brick-check $$br && \
 		SDL_VIDEODRIVER=dummy ./$(SV_DIR)/rg35xxsp-check $$sp
+	@[ "$$(uname -s)" != Linux ] || for f in pixel2 brick rg35xxsp; do \
+		SDL_VIDEODRIVER=offscreen ./$(SV_DIR)/$$f-check --gles || exit 1; done
 
 $(SV_DIR)/parts: src/platform.c src/device/pixel2.c src/device/brick.c src/device/rg35xxsp.c FORCE
 	@mkdir -p $(SV_DIR)

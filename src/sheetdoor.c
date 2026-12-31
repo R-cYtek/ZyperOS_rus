@@ -186,11 +186,8 @@ static select_end sheet_run(app *a, const menu_style *over, void *ctx, bool over
 	g_sheet.over = over;
 	g_sheet.ctx = ctx;
 	if (g_framed && mk_frame_there()) {
-		SDL_Surface *f = mk_frame_take(&g_sheet.secret);
-
-		g_sheet.frame = f ? SDL_CreateTextureFromSurface(a->r, f) : NULL;
+		g_sheet.frame = mk_frame_take(a->r, &g_sheet.secret);
 		if (g_sheet.frame) SDL_SetTextureBlendMode(g_sheet.frame, SDL_BLENDMODE_NONE);
-		if (f) SDL_FreeSurface(f);
 	}
 	/* None that another page asked for stays for the next sheet */
 	ask_drop();

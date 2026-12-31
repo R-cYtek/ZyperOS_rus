@@ -334,8 +334,20 @@ static bool g_grab_shot, g_grab_sheet;
  * the picture small (src/private.h) */
 static bool g_shot_secret;
 
-static SDL_Surface *g_sheet_frame;       /* Quick Settings', until it takes it */
+/* Quick Settings', until it takes it: kept as a texture (plat_keep_next), or
+ * read back where it could not be */
+static SDL_Texture *g_sheet_frame;
+static SDL_Surface *g_sheet_read;
 static bool g_sheet_framed, g_sheet_secret;
+
+static void sheet_framed(void)
+{
+	g_sheet_framed = true;
+	g_sheet_secret = private_marked();
+	/* The page that asked looks for it at its next pass, which a still page
+	 * would wait with */
+	redraw_now();
+}
 
 static void grabbed(SDL_Surface *frame)
 {
@@ -344,12 +356,8 @@ static void grabbed(SDL_Surface *frame)
 
 	g_grab_shot = g_grab_sheet = false;
 	if (sheet) {
-		g_sheet_frame = g.sheet;
-		g_sheet_framed = true;
-		g_sheet_secret = private_marked();
-		/* The page that asked looks for it at its next pass, which a
-		 * still page would wait with */
-		redraw_now();
+		g_sheet_read = g.sheet;
+		sheet_framed();
 	}
 	if (shot) {
 		g_shot_secret = private_marked();
@@ -365,31 +373,45 @@ static void grab(bool *who)
 	redraw_now();
 }
 
+static void kept(SDL_Texture *frame)
+{
+	if (!frame) {
+		grab(&g_grab_sheet);     /* read back, this same frame */
+		return;
+	}
+	g_sheet_frame = frame;
+	sheet_framed();
+}
+
 void mk_frame_ask(void)
 {
 	mk_frame_drop();
-	grab(&g_grab_sheet);
+	plat_keep_next(kept);
+	/* The frame it keeps is the next one presented */
+	redraw_now();
 }
 
 bool mk_frame_there(void) { return g_sheet_framed; }
 
-SDL_Surface *mk_frame_take(bool *secret)
+SDL_Texture *mk_frame_take(SDL_Renderer *r, bool *secret)
 {
-	SDL_Surface *f = g_sheet_frame;
+	SDL_Texture *f = g_sheet_frame;
 
+	if (!f && g_sheet_read) f = SDL_CreateTextureFromSurface(r, g_sheet_read);
 	*secret = g_sheet_secret;
 	g_sheet_frame = NULL;
-	g_sheet_framed = false;
+	mk_frame_drop();
 	return f;
 }
 
 void mk_frame_drop(void)
 {
-	bool secret;
-	SDL_Surface *f = mk_frame_take(&secret);
-
-	g_grab_sheet = false;
-	if (f) SDL_FreeSurface(f);
+	plat_keep_next(NULL);
+	g_grab_sheet = g_sheet_framed = false;
+	if (g_sheet_frame) SDL_DestroyTexture(g_sheet_frame);
+	if (g_sheet_read) SDL_FreeSurface(g_sheet_read);
+	g_sheet_frame = NULL;
+	g_sheet_read = NULL;
 }
 
 static void shoot(in_button b)

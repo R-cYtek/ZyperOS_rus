@@ -72,11 +72,15 @@ static bool frame_asked, frame_there, frame_secret, tex_no;
 static int shelves, copies, marks, frees, drops;
 void mk_frame_ask(void) { frame_asked = true; frame_there = false; }
 bool mk_frame_there(void) { return frame_there; }
-SDL_Surface *mk_frame_take(bool *secret) { *secret = frame_secret; frame_there = false; return shown; }
+SDL_Texture *mk_frame_take(SDL_Renderer *r, bool *secret)
+{
+	*secret = frame_secret;
+	frame_there = false;
+	return tex_no ? NULL : (SDL_Texture *)shown;
+}
 void mk_frame_drop(void) { drops++; frame_there = false; }
 void draw_shelf(app *a) { shelves++; }
 void private_mark(void) { marks++; }
-SDL_Texture *SDL_CreateTextureFromSurface(SDL_Renderer *r, SDL_Surface *s) { return tex_no ? NULL : (SDL_Texture *)s; }
 int SDL_SetTextureBlendMode(SDL_Texture *t, SDL_BlendMode m) { return 0; }
 int SDL_RenderCopy(SDL_Renderer *r, SDL_Texture *t, const SDL_Rect *s, const SDL_Rect *d) { copies++; return 0; }
 static SDL_Surface *freed;
@@ -361,7 +365,7 @@ int main(void)
 		copies = marks = frees = shelves = 0;
 		ck(select_open(&a, NULL, NULL) == SELECT_BACK && copies == 1 && !shelves, "the page is under it, not the shelf");
 		ck(marks == 1, "a page with a secret marks the sheet's frames");
-		ck(frees == 2, "its picture goes with the sheet");
+		ck(frees == 1, "its picture goes with the sheet");
 		copies = marks = shelves = 0;
 		ck(select_open(&a, NULL, NULL) == SELECT_BACK && shelves == 1 && !copies && !marks, "the next sheet has none of it");
 		press(IN_SELECT);

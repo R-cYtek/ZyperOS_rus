@@ -678,6 +678,10 @@ static void (*g_grab)(SDL_Surface *frame);
 
 void plat_grab_next(void (*done)(SDL_Surface *frame)) { g_grab = done; }
 
+static void (*g_keep)(SDL_Texture *frame);
+
+void plat_keep_next(void (*done)(SDL_Texture *frame)) { g_keep = done; }
+
 /* The frame in `frame` over the video `u`, as the panel shows the two (the
  * Pixel 2's show_screen, the Smart Pro's show_scaled): the ground, the
  * picture in its place, then the frame over them. Drawn over a clear
@@ -720,15 +724,61 @@ static SDL_Texture *grab_under(SDL_Renderer *r, SDL_Texture *frame, int w, int h
 	return t;
 }
 
+/* The frame in `frame`, over its video where the panel puts one there, in a
+ * texture of its own: every pixel as SDL_RenderReadPixels gives it, so none
+ * between two (nearest) and none blended. `frame` stays the render target. */
+static SDL_Texture *keep_frame(SDL_Renderer *r, SDL_Texture *frame, const plat_under *under)
+{
+	SDL_Texture *t;
+	SDL_BlendMode was;
+	SDL_ScaleMode how;
+	int w, h;
+	bool ok;
+
+	if (!frame || SDL_QueryTexture(frame, NULL, NULL, &w, &h) != 0) return NULL;
+	if (under) {
+		t = grab_under(r, frame, w, h, under);
+		SDL_SetRenderTarget(r, frame);
+		return t;
+	}
+	if (SDL_GetTextureBlendMode(frame, &was) != 0 || SDL_GetTextureScaleMode(frame, &how) != 0 ||
+	    !(t = SDL_CreateTexture(r, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, w, h))) return NULL;
+	SDL_SetTextureScaleMode(frame, SDL_ScaleModeNearest);
+	ok = SDL_SetTextureBlendMode(frame, SDL_BLENDMODE_NONE) == 0 && SDL_SetRenderTarget(r, t) == 0 &&
+	     SDL_RenderCopy(r, frame, NULL, NULL) == 0;
+	SDL_SetTextureScaleMode(frame, how);
+	SDL_SetTextureBlendMode(frame, was);
+	SDL_SetRenderTarget(r, frame);
+	if (ok) return t;
+	fprintf(stderr, "grab: the frame is not kept: %s\n", SDL_GetError());
+	SDL_DestroyTexture(t);
+	return NULL;
+}
+
+static void keep(SDL_Renderer *r, const plat_under *under)
+{
+	void (*done)(SDL_Texture *) = g_keep;
+	Uint8 cr, cg, cb, ca;
+	SDL_Texture *t;
+
+	if (!done) return;
+	g_keep = NULL;
+	SDL_GetRenderDrawColor(r, &cr, &cg, &cb, &ca);
+	t = keep_frame(r, SDL_GetRenderTarget(r), under);
+	SDL_SetRenderDrawColor(r, cr, cg, cb, ca);
+	done(t);
+}
+
 void plat_grab_frame(SDL_Renderer *r, const plat_under *under)
 {
-	void (*done)(SDL_Surface *) = g_grab;
+	void (*done)(SDL_Surface *);
 	SDL_Texture *t, *whole = NULL;
 	SDL_Surface *s;
 	Uint8 cr, cg, cb, ca;
 	int w = 0, h = 0;
 
-	if (!done) return;
+	keep(r, under);
+	if (!(done = g_grab)) return;
 	g_grab = NULL;
 	/* The target the frame was drawn in: the Pixel 2's screen texture, the
 	 * Brick's window (or its curve's texture) */

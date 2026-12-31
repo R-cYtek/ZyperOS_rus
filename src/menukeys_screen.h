@@ -79,11 +79,11 @@ void mk_note_long(toast_tone tone, const char *head, const char *body, const cha
 void mk_note_follows(void);
 void mk_note_resume(void);
 /* The next frame that goes up, kept for Quick Settings, which comes down over
- * it (src/sheetdoor.c): asked for; whether it was read; the picture (NULL: it
- * could not be), the caller's, and whether it had a secret in it; or let go */
+ * it (src/sheetdoor.c): asked for; whether it was; the picture (NULL: it could
+ * not be), the caller's, and whether it had a secret in it; or let go */
 void mk_frame_ask(void);
 bool mk_frame_there(void);
-SDL_Surface *mk_frame_take(bool *secret);
+SDL_Texture *mk_frame_take(SDL_Renderer *r, bool *secret);
 void mk_frame_drop(void);
 /* The folder of the launcher's own shots and recordings on the card, made
  * where there is none */
