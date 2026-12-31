@@ -56,6 +56,15 @@ check("B ends it, and says back", "CLIP\tgo=back" in p.said and "EXIT" in p.said
 p = show("20:r1;24:;40:l1;44:;", -1, "clipnav=1", then=[(says(b"EXIT"), b"")])
 check("R1 with none after it is nothing, and L1 is the one before", "go=prev" in p.said and "go=next" not in p.said, p.said[-300:])
 
+# Paced as the game is: its sound all heard, also after a rewind, whose sound
+# is not heard again; and a game too slow for the power it began with gets more
+p = show("200:l2;320:;", -1, then=[(lambda p, ran, out: len(ran) >= frames + 100, b"STOP\n")])
+check("none of its sound is refused, a rewind in it", "audio dropped 0 frame" in p.text, [l for l in p.text.splitlines() if "dropped" in l])
+os.environ["STUBCORE_FRAME_US"] = "18000"
+p = show("", -1, "power=medium", then=[(lambda p, ran, out: len(ran) >= 400, b"STOP\n")])
+del os.environ["STUBCORE_FRAME_US"]
+check("a clip that is late gets more power", "power up to full after a late frame" in p.text, p.text[-500:])
+
 # The menu, and what it asks for
 def menu(first, *rest, script="100:x;104:;", frames=-1, words="", **k):
     """X pressed; `first` said to it, then each of `rest`, (when, line)"""

@@ -4998,6 +4998,7 @@ static struct {
 	/* What the frame loop is at */
 	long      core;                  /* the moment the machine is at, -1 for elsewhere */
 	long      snd_from, snd_to;      /* what the tape of the sound has */
+	long      next;                  /* the kept state after the one it runs from */
 } g_clip;
 
 static bool clip_msg(const diatom_msg *m)
@@ -5056,6 +5057,20 @@ static bool clip_go(long at, bool pics)
 	return true;
 }
 
+/* The sound's tape goes on from `at`: what it had after is another's */
+static void clip_sound_at(long at)
+{
+	if (at == g_clip.snd_to) return;
+	if (g_clip.snd_from >= 0 && at > g_clip.snd_from && at < g_clip.snd_to) {
+		diatom_audio_tape_moved(DIATOM_TAPE_LAND, g_clip.snd_to - at);
+	} else {
+		diatom_audio_tape_moved(DIATOM_TAPE_LAND, g_clip.snd_to - g_clip.snd_from);
+		g_clip.snd_from = at;
+	}
+	g_clip.snd_to = at;
+	if (diatom_audio_tape_plays()) diatom_audio_tape_cue(0, g_ff_mute);
+}
+
 /* The next frame from where it stands, heard. The kept state goes in where
  * there is one, so a core that would drift does not. */
 static bool clip_run(bool seen)
@@ -5064,16 +5079,10 @@ static bool clip_run(bool seen)
 	int left;
 
 	if (at == kept ? !rw_cell(at, &left) : !clip_go(at, false)) return false;
-	/* The sound's tape goes on from here: what it had after is another's */
-	if (at != g_clip.snd_to) {
-		if (g_clip.snd_from >= 0 && at > g_clip.snd_from && at < g_clip.snd_to) {
-			diatom_audio_tape_moved(DIATOM_TAPE_LAND, g_clip.snd_to - at);
-		} else {
-			diatom_audio_tape_moved(DIATOM_TAPE_LAND, g_clip.snd_to - g_clip.snd_from);
-			g_clip.snd_from = at;
-		}
-		if (diatom_audio_tape_plays()) diatom_audio_tape_cue(0, g_ff_mute);
-	}
+	/* The next kept state is made ready in this frame, not in its own */
+	if (at == kept) g_clip.next = at + left;
+	else if (at == kept + 1 && g_clip.next > at) rw_follow(g_clip.next);
+	clip_sound_at(at);
 	clip_frame((int)(at - kept), at, seen);
 	diatom_audio_tape_frame();
 	g_clip.core = g_clip.snd_to = ++g_clip.at;
@@ -5213,11 +5222,21 @@ failed:
 	return true;
 }
 
+static void power_trouble(const char *why, uint64_t now)
+{
+	if (g_power_level == DIATOM_POWER_FULL || now < g_power_calm_us) return;
+	g_power_level--;
+	diatom_port_power(g_power_level);
+	g_power_calm_us = now + 1000000;
+	printf("diatom: power up to %s after %s\n",
+	       g_power_level == DIATOM_POWER_FULL ? "full" : "medium", why);
+}
+
 /* False when it is over: B, L1 and R1, or the launcher. True where the player
  * plays the game on from it. */
-static bool clip_show(const diatom_session *sn, double fps)
+static bool clip_show(const diatom_session *sn, double fps, double frame_us, bool locked, int audio_cap)
 {
-	const double frame_us = 1000000.0 / fps;
+	const double depth_us = audio_cap > 0 && g_caps.audio_rate > 0 ? pace_depth_frames(audio_cap) * 1e6 / g_caps.audio_rate : 0.0;
 	const uint32_t A = DIATOM_BIT(DIATOM_BTN_A), B = DIATOM_BIT(DIATOM_BTN_B), X = DIATOM_BIT(DIATOM_BTN_X);
 	const uint32_t Y = DIATOM_BIT(DIATOM_BTN_Y), L1 = DIATOM_BIT(DIATOM_BTN_L1), R1 = DIATOM_BIT(DIATOM_BTN_R1);
 	const uint32_t L2 = DIATOM_BIT(DIATOM_BTN_L2), R2 = DIATOM_BIT(DIATOM_BTN_R2), MENU = DIATOM_BIT(DIATOM_BTN_MENU);
@@ -5227,7 +5246,10 @@ static bool clip_show(const diatom_session *sn, double fps)
 	bool part_trims = false, slowly = false, going = false, on = true, menu = false;
 	bool stepped = false;           /* a picture at a time: each one as the game drew it */
 	double pos, owed = 0, lead = 0, heard = 0, wound = 1.0;
-	uint64_t side_ms = 0, still_ms, bar_ms;
+	uint64_t side_ms = 0, still_ms, bar_ms, shown_at = 0;
+	const uint64_t refused = diatom_audio_dropped();
+	size_t q_min = SIZE_MAX, q_max = 0;
+	unsigned resyncs = 0;
 	long part_a = 0, stood = -1;
 	unsigned levels_was = diatom_levels_presses();
 	uint32_t was;
@@ -5259,6 +5281,7 @@ static bool clip_show(const diatom_session *sn, double fps)
 		const unsigned levels = diatom_levels_presses();
 		uint32_t pad, down, up;
 		bool wind_back, wind_on, through = false, ran = false, deaf;
+		double late;
 		rw_pic pic;
 
 		diatom_env_input_poll();
@@ -5380,7 +5403,11 @@ static bool clip_show(const diatom_session *sn, double fps)
 			wound = wind(wound, want, frame_us);
 			if (lround(pos) != g_clip.at || pos != (double)g_clip.at) g_clip.at = lround(pos);
 			if (plain) {
-				if (diatom_audio_tape_plays()) diatom_audio_tape_stop();
+				/* What the tape has after here, wound back over, is not heard */
+				if (diatom_audio_tape_plays()) {
+					clip_sound_at(g_clip.at);
+					diatom_audio_tape_stop();
+				}
 				owed = 1.0;
 			} else {
 				if (!diatom_audio_tape_plays()) { diatom_audio_tape_cue(0, g_ff_mute); lead = 0; }
@@ -5450,7 +5477,12 @@ static bool clip_show(const diatom_session *sn, double fps)
 		} else {
 			stood = -1;
 		}
-		if (rw_show(g_clip.at, &pic)) {
+		if (ran && g_frame_pic && g_clip.play && !wind_on && !slowly && part == WHOLE && !g_pop.up &&
+		    ms - bar_ms >= CLIP_BAR_MS + LOOK_FADE_MS) {
+			/* Nothing over it: the core's own picture, as in the game */
+			diatom_port_present(frame_px(), g_frame_w, g_frame_h, g_frame_pitch, g_policy.pixfmt, g_dst, g_filter);
+			shown_at = diatom_port_now_us();
+		} else if (rw_show(g_clip.at, &pic)) {
 			const bool stands = !g_clip.play && !wind_back && !wind_on && !through;
 			const bool winds = wind_back || wind_on || through;
 			const double all = (double)(last - first), secs = (pos - (double)first) / fps;
@@ -5494,6 +5526,7 @@ static bool clip_show(const diatom_session *sn, double fps)
 			l.at = (pos - (double)first) / all;
 			l.bar = stands || winds || part != WHOLE ? 1.0 : 1.0 - faded(ms - bar_ms, CLIP_BAR_MS, LOOK_FADE_MS);
 			clip_present(&pic, &l, ms);
+			shown_at = diatom_port_now_us();
 		}
 
 		if (diatom_proto_active()) {
@@ -5557,11 +5590,46 @@ static bool clip_show(const diatom_session *sn, double fps)
 		diatom_levels_frame();
 		levels_tick();
 		audio_tick();
+		/* As a game is paced at 1x (the frame loop): its sound's rate held
+		 * to what the device plays, the display's lock, the debt of a late
+		 * frame no deeper than the sound queue, and more power for one */
+		if (ran && !diatom_audio_tape_plays()) {
+			const size_t q = diatom_port_audio_queued();
+
+			if (q < q_min) q_min = q;
+			if (q > q_max) q_max = q;
+			diatom_audio_sync();
+		}
 		next += frame_us;
-		if (next > (double)diatom_port_now_us()) diatom_port_sleep_us(next - (double)diatom_port_now_us());
-		else if ((double)diatom_port_now_us() - next > frame_us * 4) next = (double)diatom_port_now_us();
+		if (locked && ran && (double)diatom_port_now_us() < next) {
+			uint64_t vb;
+			double per;
+
+			if (diatom_port_vblank(&vb, &per)) {
+				frame_us = per;
+				next += pace_phase_step((double)shown_at, (double)vb, per, per / 2, PACE_PHASE_GAIN, per * PACE_PHASE_MAX_FRAC);
+			}
+		}
+		late = (double)diatom_port_now_us() - next;
+		if (late < 0) {
+			diatom_port_sleep_us(-late);
+		} else {
+			double keep;
+			const pace_late how = pace_when_late(late, frame_us, depth_us, &keep);
+
+			if (ran && late > frame_us) power_trouble("a late frame", (uint64_t)(next + late));
+			next += late - keep;
+			/* A jump, or its first moment: the device ran dry meanwhile */
+			if (how == PACE_RESYNC) {
+				resyncs++;
+				if (!diatom_audio_tape_plays()) diatom_audio_prime();
+			}
+		}
 	}
 	diatom_port_say(NULL);
+	if (q_max)
+		printf("diatom: clip: its sound queued %zu to %zu, %llu frame(s) of it refused, %u resync(s)\n", q_min, q_max,
+		       (unsigned long long)(diatom_audio_dropped() - refused), resyncs);
 	diatom_audio_tape_worn(0, 0, false, false, tape_slips());
 	if (going) {
 		/* The game from here, the player's until MENU: the tape goes with it,
@@ -5616,16 +5684,6 @@ static bool clip_open(const diatom_session *sn)
 	printf("diatom: clip: %s\n", sn->clip);
 	fflush(stdout);
 	return true;
-}
-
-static void power_trouble(const char *why, uint64_t now)
-{
-	if (g_power_level == DIATOM_POWER_FULL || now < g_power_calm_us) return;
-	g_power_level--;
-	diatom_port_power(g_power_level);
-	g_power_calm_us = now + 1000000;
-	printf("diatom: power up to %s after %s\n",
-	       g_power_level == DIATOM_POWER_FULL ? "full" : "medium", why);
 }
 
 /* The player's zone, which a cartridge's clock reads through localtime. This
@@ -6344,7 +6402,7 @@ static int run_session_inner(const diatom_session *sn)
 
 	rewind_open(av.timing.fps);
 	if (sn->clip) {
-		if (!stop && (!clip_open(sn) || !clip_show(sn, av.timing.fps))) stop = true;
+		if (!stop && (!clip_open(sn) || !clip_show(sn, av.timing.fps, frame_us, lock > 0, audio_cap))) stop = true;
 		diatom_env_input_poll();
 		prev_buttons = diatom_env_input_state();
 		(void)diatom_env_pressed();
@@ -7156,7 +7214,7 @@ static int run_session_inner(const diatom_session *sn)
 						card_frame(sn->card, false);
 					}
 					/* MENU in a clip played on from is back to the clip */
-					if (g_clip.playing_on && !g_pause_for[0]) resumed = clip_show(sn, av.timing.fps);
+					if (g_clip.playing_on && !g_pause_for[0]) resumed = clip_show(sn, av.timing.fps, frame_us, lock > 0, audio_cap);
 					else {
 						resumed = menu_pause(sn);
 						/* Whatever was done in it, the game did not run there */
