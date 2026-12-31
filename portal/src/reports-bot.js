@@ -41,7 +41,7 @@ Judge one thing: is this a real test? It is not about the version being good, th
 "verdict" is one of:
 - real: the report fits a person who ran these tests on that handheld. What speaks for it: notes in the tester's own words that say what they saw and fit the test; other reports of theirs that were proved; minutes that fit the number of tests; answers that are not all the same; logs that came with it.
 - not_real: a plain sign that nobody ran them, such as notes that are nonsense or spam, notes only about another device or another thing, or more tests answered than the minutes allow. A person decides what happens then; you only say it.
-- unsure: anything else. A report with only ok, no note and no logs, from a tester with no proved report, has nothing to judge by, so it is unsure.
+- unsure: anything else. A report with no note and no logs, from a tester with no proved report, has nothing to judge by, so it is unsure.
 
 Logs that do not name this version are a doubt, not a proof against it: they can be from before the tester changed to it. The notes or the tester's proved reports then have to carry the report alone.
 
@@ -88,6 +88,9 @@ export async function reportInput(env, id) {
 // Claude's answer, held to what it may be. Only the exact word "real", as sure as
 // ZYPERBOT_CONFIDENCE asks (high unless set), counts a report. Its line reaches the
 // maintainers as text, with no link
+const NOTHING = "No note, no logs and no proved report, so nothing to judge by.";
+// The rule of the instructions, held here too: no note and no odd answer passes it
+const nothingIn = i => i.report.logs === "none" && !i.tester.other_reports_proved && i.answers.every(a => !a.note);
 const line = s => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, WHY_MAX);
 export function readVerdict(msg, bar = "high") {
   const unsure = (why, confidence = null) => ({ verdict: "unsure", confidence, why: line(why) });
@@ -128,7 +131,7 @@ export async function reviewReports(env, ctx, { client, since = now(), wait = CA
     // The last calls never came back: a person's
     if (calls >= TRIES_MAX) { await db.prepare(`UPDATE report_reviews SET error = ?, asked_at = NULL WHERE report_id = ? AND ${FREE}`).bind(`The API gave no answer ${calls} times.`, id, now() - LOST_MS).run(); continue; }
     if (now() - since > BEGIN_MS || await getSetting(db, "zyperbot_stopped") || !(await roomForReport(env))) return;
-    const req = request(env, await reportInput(env, id)), at = now();
+    const input = await reportInput(env, id), req = request(env, input), at = now();
     if (!(await taken(db, id, at))) continue;
     const signal = AbortSignal.timeout(wait);
     let msg;
@@ -141,7 +144,8 @@ export async function reviewReports(env, ctx, { client, since = now(), wait = CA
       await keep(db, id, at, { model: req.model, error: e instanceof Anthropic.BadRequestError ? line(`The API refused it: ${e.message}`) : calls + 1 >= TRIES_MAX ? `The API gave no answer ${calls + 1} times.` : null });
       continue;
     }
-    const d = readVerdict(msg, barOf(env)), u = msg.usage || {};
+    const said = readVerdict(msg, barOf(env)), u = msg.usage || {};
+    const d = said.verdict === "real" && nothingIn(input) ? { ...said, verdict: "unsure", why: line(`${NOTHING} ${said.why}`) } : said;
     const mine = await keep(db, id, at, { ...d, model: msg.model || req.model, input_tokens: u.input_tokens || 0, cache_read_tokens: u.cache_read_input_tokens || 0,
       cache_write_tokens: u.cache_creation_input_tokens || 0, output_tokens: u.output_tokens || 0, cost_micro: costOf(msg, req.model) });
     if (mine && d.verdict === "real") await count(id);

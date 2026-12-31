@@ -245,7 +245,8 @@ pictures, videos or who posted (only that a maintainer did, when so).
 (`src/reports-bot.js`): the sent ones whose logs do not name the version, for the logs of
 the others prove them. The timer reads two of them a tick, the oldest first, each once and
 alone, after the posts. ZyperBot says `real`, `not_real` or `unsure`, how sure it is, and
-why in one line (`report_reviews`).
+why in one line (`report_reviews`). A report with no note and no logs, from a tester with
+no proved report, is never counted, whatever the answer says: the code holds that.
 
 - **Real, and as sure as `ZYPERBOT_CONFIDENCE` asks**: ZyperBot counts the report itself,
   in its own name, and its bones count at once, as from a maintainer's **Count its bones**.

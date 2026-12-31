@@ -266,6 +266,26 @@ describe("when ZyperBot reads it, and what waits meanwhile", () => {
   });
 });
 
+describe("a report with nothing to judge by", () => {
+  it("no note, no logs, no proved report: ZyperBot does not count it, whatever Claude says", async () => {
+    for (const [i, answers] of [[["ok"], ["ok"]], [["skip"]], [["ok"], ["bad"]]].entries()) {
+      const r = await sent("bare" + i, { answers });
+      await reviewReports(on, ctx, { client: api(reply({ why: "All fine." })) });
+      expect(await one("SELECT verdict, confidence, why, acted_at FROM report_reviews WHERE report_id = ?", r.id)).toEqual({ verdict: "unsure", confidence: "high", why: "No note, no logs and no proved report, so nothing to judge by. All fine.", acted_at: null });
+      expect((await one("SELECT checked FROM reports WHERE id = ?", r.id)).checked).toBe(0);
+      expect((await bones(r.p)).every(b => b.status === "held")).toBe(true);
+    }
+    expect(await lane()).toHaveLength(3);
+  });
+  it("one of the three is enough to leave it to Claude", async () => {
+    const a = await sent("logs", { answers: [["ok"]] }), b = await sent("known", { answers: [["ok"]] }), c = await sent("note", { answers: [["bad", "No sound."]] });
+    await run("UPDATE reports SET logs_key = 't/1/x.tar.gz' WHERE id = ?", a.id);
+    await run("INSERT INTO reports (version, person_id, handheld, created_at, sent_at, logs_ok) VALUES (?, ?, 'GKD Pixel 2', 1, 2, 1)", V, b.p);
+    for (let i = 0; i < 2; i++) await reviewReports(on, ctx, { client: api(reply({})) });
+    expect((await all("SELECT id FROM reports WHERE checked = 1 ORDER BY id")).map(x => x.id)).toEqual([a.id, b.id, c.id]);
+  });
+});
+
 describe("a tick that is cut short, or runs beside another", () => {
   // The database refuses from the first statement that has these words
   const cutAt = words => ({ prepare: s => { if (s.includes(words)) throw new Error("cut"); return env.DB.prepare(s); }, batch: l => env.DB.batch(l) });
