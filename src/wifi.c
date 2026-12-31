@@ -564,6 +564,8 @@ void wifi_scan_tend(void)
 		g_scan_over = spawn_read_ended(&g_scan_ask, &g_scan_rc);
 }
 
+bool wifi_scanning(void) { return g_scanning != SCAN_NONE; }
+
 void wifi_scan_cancel(void)
 {
 	detach(&scan_fd);
@@ -1146,6 +1148,7 @@ void wifi_down(void) { }
 long wifi_down_begin(void) { return -1; }
 int wifi_scan(wifi_net *out, int max) { (void)out; (void)max; return -1; }
 int wifi_known(wifi_net *out, int max) { (void)out; (void)max; return 0; }
+bool wifi_scanning(void) { return false; }
 void wifi_scan_cancel(void) { }
 bool wifi_scan_start(void) { return false; }
 int wifi_scan_poll(void) { return -1; }

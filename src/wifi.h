@@ -90,6 +90,7 @@ int wifi_known(wifi_net *out, int max);
  *
  * wifi_scan() above is these three with the waiting put back in. */
 bool wifi_scan_start(void);
+bool wifi_scanning(void);  /* an owner has not finished with the radio */
 void wifi_scan_cancel(void);
 int  wifi_scan_poll(void);
 /* A scan's question, and wifi_rejoining's, reaped with nobody polling

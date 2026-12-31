@@ -1626,6 +1626,7 @@ build-native/panelgamma-sunxi-check: tools/panelgamma-sunxi-check.c src/panelgam
 # off the page (tools/quick-check.c); pure numbers
 check-quick: build-native/quick-check
 	@./build-native/quick-check
+	@CC='$(CC)' python3 tools/radio-owners-check.py
 
 build-native/quick-check: tools/quick-check.c src/quick_layout.c src/quick_layout.h FORCE
 	@mkdir -p build-native
@@ -3295,7 +3296,7 @@ PIXELART_C := things/album-favorites things/album-pictures things/album-deleted 
               things/handheld things/laptop things/phone things/server things/key things/arrow things/tv color/tv color/cassette
 
 # Quick Settings' color drawings (src/quickart.c)
-QUICKART_C := $(addprefix color/,wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
+QUICKART_C := $(addprefix color/,hotspot wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
               transfer ssh appearance clock cable charge globe stick \
               record network share-screen share-games colors saver pad \
               switch-on switch-on-cursor switch-off switch-off-dark \

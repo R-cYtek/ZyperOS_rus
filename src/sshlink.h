@@ -281,4 +281,6 @@ bool sshlink_shadow(const char *shadow, const char *hash, char *out, size_t n);
  * after dropbear's was gone. */
 bool sshlink_own_mount(const char *line);
 
+/* Changes when the radio owner is replaced during a confirmation. */
+unsigned sshlink_radio_session(void);
 #endif

@@ -21,6 +21,8 @@
 #include "devmode.h"
 #include "devmode_screen.h"
 #include "hotspotuse.h"
+#include "link.h"
+#include "p2.h"
 #include "mesh_screen.h"
 #include "meshd.h"
 #include "panel.h"
@@ -36,7 +38,9 @@
 #include "usbcable_screen.h"
 #include "wifi.h"
 #include "wifinow.h"
+#include "xfer_screen.h"
 
+#include <net/if.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -75,13 +79,12 @@ static bool ssh_first(void)
 	return first;
 }
 
-/* Not over a game: Player 2 and the Link Cable can have the radio there.
- * With no radio seen since SSH over USB has the port an adapter would be in,
- * the tile is there to say so, as MENU's row does (dev_usb_keeps_wifi_off) */
+/* No sheet action in the separate port menu. The USB row explains
+ * why an adapter cannot be used while SSH owns the port. */
 static bool wifi_has(app *a, quick_where where)
 {
 	(void)a;
-	return where == QUICK_AT_HOME && (radio_here() || ssh_first());
+	return where != QUICK_OVER_PORT && (radio_here() || ssh_first());
 }
 
 static struct {
@@ -120,8 +123,14 @@ static void wifi_tile_state(app *a, quick_where where, quick_state *out)
 
 	(void)a; (void)where;
 	out->mark_step = 3;
-	if (hotspot_in_use()) {
+	if (hotspot_now() == HOTSPOT_STARTING) {
+		out->phase = QUICK_BUSY;
+		out->line = T(S_QUICKRADIO_TURNING_ON);
+		return;
+	}
+	if (hotspot_now() == HOTSPOT_UP) {
 		out->phase = QUICK_ON;
+		out->mark_step = STATUS_WIFI_HOTSPOT;
 		out->line = T(S_SYSMENU_HOTSPOT);
 		return;
 	}
@@ -168,13 +177,90 @@ static int wifi_slides(app *a)
 	return ssh_first() ? quick_word_w(T(S_SYSMENU_WIFI_SSH_USB_FIRST)) : 0;
 }
 
-/* The question when Wi-Fi off would end something, or CQ_COUNT */
-static cq_id wifi_used(void)
+static unsigned wifi_adapter_id(void)
 {
-	if (g_xs.on && !g_xs.cable && !g_xs.phone) return CQ_WIFI_OFF_XFER;
-	if (sshlink_running() == SSHLINK_NET && sshlink_sessions() > 0) return CQ_WIFI_OFF_SSH;
-	if (screenshare_wifi_watched()) return CQ_WIFI_OFF_SHARE;
-	return CQ_COUNT;
+#ifdef ZYPEROS_DESK
+	return 1;
+#else
+	return if_nametoindex("wlan0");
+#endif
+}
+
+/* Capture all affected owners at the question and again before the stop.
+ * The high bit distinguishes a host from a guest even for the same owner. */
+enum {
+	WU_PLAYER = 1, WU_LINK = 2, WU_FILES = 4, WU_WATCH = 8, WU_SSH = 16, WU_HOST = 32
+};
+typedef struct {
+	unsigned owners, adapter, player, guests, link, files, watch, ssh;
+	quick_where where;
+	bool switches;
+} wifi_prompt;
+static wifi_prompt wifi_asked;
+
+static wifi_prompt wifi_snapshot(unsigned users)
+{
+	return (wifi_prompt){
+		.owners = users, .adapter = wifi_adapter_id(),
+		.player = users & WU_PLAYER ? p2_radio_session() : 0,
+		.guests = users & WU_PLAYER ? p2_guests() : 0,
+		.link = users & WU_LINK ? link_radio_session() : 0,
+		.files = users & WU_FILES ? xs_radio_session() : 0,
+		.watch = users & WU_WATCH ? screenshare_radio_session() : 0,
+		.ssh = users & WU_SSH ? sshlink_radio_session() : 0
+	};
+}
+
+static unsigned wifi_used(void)
+{
+	const p2_link p = p2_link_on();
+	unsigned users = 0;
+
+	if (hotspot_now() == HOTSPOT_UP) {
+		users = WU_HOST;
+		if (hotspot_held(HOT_FILES)) users |= WU_FILES;
+		if (hotspot_held(HOT_PLAYER) && p == P2_HOTSPOT) users |= WU_PLAYER;
+		if (hotspot_held(HOT_WATCH)) users |= WU_WATCH;
+		if (link_private_network() && link_medium_now() == LINK_WIFI && link_role_now() == LINK_ROLE_SERVER)
+			users |= WU_LINK;
+		return users;
+	}
+	if (p == P2_NETWORK) users |= WU_PLAYER;
+	if (link_private_network() && link_medium_now() == LINK_WIFI && link_role_now() == LINK_ROLE_CLIENT)
+		users |= WU_LINK;
+	if (g_xs.on && !g_xs.cable && !g_xs.phone && !webway_hot(&g_xs.way)) users |= WU_FILES;
+	if (sshlink_running() == SSHLINK_NET && sshlink_sessions() > 0) users |= WU_SSH;
+	if (screenshare_uses_network()) users |= WU_WATCH;
+	return users;
+}
+
+/* No switch during a scan, a change of radio owner, or a named game
+ * transfer. The page which owns that transfer also owns its cancellation. */
+static bool wifi_busy(unsigned users)
+{
+	const hotspot_state hs = hotspot_now();
+	const wifi_turn_state turn = wifi_turn_now(NULL);
+
+	if (!plat_has_wifi() || dev_usb_keeps_wifi_off() || wifi_scanning() || share_holds_radio() ||
+	    (link_holds_radio() && !(users & WU_LINK)) ||
+	    hs == HOTSPOT_STARTING || hs == HOTSPOT_FAILED ||
+	    turn == WIFI_TURN_UP || turn == WIFI_TURN_DOWN) return true;
+	if ((users & WU_LINK) && (link_state_now() != LINK_LINKED || (users & ~WU_HOST) != WU_LINK)) return true;
+	if ((users & WU_PLAYER) && (p2_starting() || p2_joining())) return true;
+	if ((users & WU_FILES) && xs_moving()) return true;
+	if (users & WU_HOST) {
+		if ((p2_link_on() == P2_HOTSPOT) != !!(users & WU_PLAYER) || p2_link_on() == P2_NETWORK) return true;
+		if (screenshare_uses_hotspot() != !!(users & WU_WATCH) || screenshare_uses_network()) return true;
+		if (g_xs.on && !g_xs.cable && !g_xs.phone && !(users & WU_FILES)) return true;
+		if (sshlink_running() == SSHLINK_NET && sshlink_sessions()) return true;
+		if (users == WU_HOST || hs != HOTSPOT_UP) return true;
+		if (hotspot_held(HOT_PLAYER) && !(users & WU_PLAYER)) return true;
+		if ((users & WU_FILES) && (!g_xs.on || !webway_hot(&g_xs.way))) return true;
+		if ((users & WU_WATCH) && !screenshare_on()) return true;
+		return false;
+	}
+	return hotspot_in_use() || p2_link_on() == P2_HOTSPOT || screenshare_uses_hotspot() ||
+	       (g_xs.on && webway_hot(&g_xs.way)) || (users && turn != WIFI_TURN_ON);
 }
 
 /* The preference first, as the page: launch.sh reads it at the next start */
@@ -197,16 +283,29 @@ static void wifi_details(app *a, quick_where where)
 
 static quick_result wifi_press(app *a, quick_where where)
 {
-	(void)where;
-	if (hotspot_in_use()) return QUICK_DENIED;
-	if (ssh_first() || !plat_tile_switches_wifi()) {
+	unsigned users;
+
+	wifi_asked = (wifi_prompt){ 0 };
+	if (where == QUICK_OVER_PORT) return QUICK_DENIED;
+	if (dev_usb_keeps_wifi_off()) {
+		if (where != QUICK_AT_HOME) return QUICK_DENIED;
 		wifi_details(a, where);
 		return QUICK_PAGE;
 	}
+	users = wifi_used();
+	if (wifi_busy(users)) return QUICK_DENIED;
+	/* At Home, A still opens Details on page-only devices. Hotspots
+	 * have no supplicant page. A paused game cannot open Details. */
+	if (!(users & WU_HOST) && where == QUICK_AT_HOME && !plat_tile_switches_wifi()) {
+		wifi_details(a, where);
+		return QUICK_PAGE;
+	}
+	if (users) return QUICK_ASK;
+	if (!plat_tile_switches_wifi()) return QUICK_DENIED;
 	switch (wifi_turn_now(NULL)) {
 	case WIFI_TURN_UP:
 	case WIFI_TURN_DOWN: return QUICK_DENIED;
-	case WIFI_TURN_ON:   return wifi_used() != CQ_COUNT ? QUICK_ASK : wifi_switch(false);
+	case WIFI_TURN_ON:   return wifi_switch(false);
 	case WIFI_TURN_OFF:
 	case WIFI_TURN_FAILED: break;
 	}
@@ -215,20 +314,84 @@ static quick_result wifi_press(app *a, quick_where where)
 
 static void wifi_ask(app *a, quick_where where, quick_question *out)
 {
-	const cq_id used = wifi_used();
+	static const struct { unsigned owner; cq_id wifi, hot; str_id label; } questions[] = {
+		{ WU_PLAYER, CQ_WIFI_OFF_PLAYER, CQ_HOT_OFF_PLAYER, S_PLAYER2_ROW },
+		{ WU_LINK,   CQ_WIFI_OFF_LINK,   CQ_HOT_OFF_LINK, S_LINK_ROW },
+		{ WU_FILES,  CQ_WIFI_OFF_XFER,   CQ_HOT_OFF_XFER, S_QUICKRADIO_TRANSFER },
+		{ WU_SSH,    CQ_WIFI_OFF_SSH,    CQ_WIFI_OFF_SSH, S_QUICKRADIO_SSH },
+		{ WU_WATCH,  CQ_WIFI_OFF_SHARE,  CQ_HOT_OFF_SHARE, S_SCREENSHARE_ROW },
+	};
+	const unsigned users = wifi_used();
+	const bool switches = plat_tile_switches_wifi();
+	const bool stop_only = !(users & WU_HOST) && !switches;
+	char names[384] = "";
+	size_t used = 0;
 
-	(void)a; (void)where;
-	/* What used it ended since the press: nothing to ask, and A again
-	 * turns it off */
-	if (used == CQ_COUNT) return;
-	out->id = used;
-	cq_text(out->id, out->text, sizeof out->text);
+	(void)a;
+	wifi_asked = (wifi_prompt){ 0 };
+	if (!users || wifi_busy(users) || (stop_only && where != QUICK_OVER_GAME)) return;
+	for (size_t i = 0; i < sizeof questions / sizeof *questions; i++) {
+		const cq_id id = users & WU_HOST ? questions[i].hot : questions[i].wifi;
+
+		if (!(users & questions[i].owner)) continue;
+		if (stop_only) {
+			const int k = snprintf(names + used, sizeof names - used, "%s%s", used ? ", " : "", T(questions[i].label));
+
+			if (k < 0 || (size_t)k >= sizeof names - used) return;
+			used += (size_t)k;
+			continue;
+		}
+		if (!out->text[0]) {
+			out->id = id;
+			cq_text(id, out->text, sizeof out->text);
+		} else {
+			char before[sizeof out->text];
+			int n;
+
+			snprintf(before, sizeof before, "%s", out->text);
+			n = snprintf(out->text, sizeof out->text, T(S_PANEL_JOIN), before, T(cq_of(id)->text2));
+			if (n < 0 || (size_t)n >= sizeof out->text) {
+				out->text[0] = 0;
+				return;
+			}
+		}
+	}
+	if (stop_only && used) {
+		out->id = CQ_WIFI_STOP_USERS;
+		cq_text(out->id, out->text, sizeof out->text, names);
+	}
+	if (out->text[0]) {
+		wifi_asked = wifi_snapshot(users);
+		wifi_asked.where = where;
+		wifi_asked.switches = switches;
+		if (!wifi_asked.adapter) out->text[0] = 0;
+	}
 }
 
 static quick_result wifi_confirmed(app *a, quick_where where)
 {
-	(void)a; (void)where;
-	return wifi_switch(false);
+	const unsigned users = wifi_used();
+	const wifi_prompt asked = wifi_asked, now = wifi_snapshot(users);
+
+	wifi_asked = (wifi_prompt){ 0 };
+	if (!asked.owners || !users || where == QUICK_OVER_PORT || wifi_busy(users) ||
+	    asked.where != where || asked.switches != plat_tile_switches_wifi() ||
+	    !asked.adapter || now.adapter != asked.adapter) return QUICK_DENIED;
+	if (now.owners != asked.owners || now.player != asked.player || now.guests != asked.guests ||
+	    now.link != asked.link || now.files != asked.files || now.watch != asked.watch || now.ssh != asked.ssh)
+		return QUICK_ASK;
+	/* File Transfer keeps its own full stop procedure and its moving-file
+	 * question. Never stop another owner if that procedure cannot complete. */
+	if ((users & WU_FILES) && (xs_moving() || !xs_make_way(a))) return QUICK_DENIED;
+	if (users & WU_WATCH) screenshare_stop_wifi();
+	if (users & WU_PLAYER) p2_stop();
+	if (users & WU_LINK) link_stop();
+	/* The last hotspot owner restores the previous Wi-Fi preference.
+	 * Turning off a joined network is a separate, persistent switch. */
+	g_wifi.at = g_wifi.failed = 0;
+	if (users & WU_HOST) return QUICK_DONE;
+	if (users & WU_SSH) sshlink_stop();
+	return asked.switches ? wifi_switch(false) : QUICK_DONE;
 }
 
 const quick_tile quick_tile_wifi = {

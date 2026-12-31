@@ -126,4 +126,6 @@ bool xs_shelf_due(void);
 void xs_mark(status_marks *m);
 int xs_finish_rows(menu_row *rows, char *line, size_t ln, const char *file);
 
+/* Changes when the radio owner is replaced during a confirmation. */
+unsigned xs_radio_session(void);
 #endif

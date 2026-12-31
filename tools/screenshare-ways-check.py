@@ -128,7 +128,7 @@ SIGN = [
     ("src/shareview_screen.c", "code_show", "if (tv_now() != TV_OFF) p.look |= SHAREPANEL_HIDE;", "the code's page is hidden while a TV has the picture"),
     ("src/sharepanel.c", "code_draw", "if (look & SHAREPANEL_HIDE) private_mark();", "in every frame of it, those of a page that closes too"),
     ("src/putdown_home.c", "putdown_home", "in.hold = screenshare_watched() ||", "the home stays lit while somebody watches"),
-    ("src/quick_radio.c", "wifi_used", "if (screenshare_wifi_watched()) return CQ_WIFI_OFF_SHARE;", "Quick Settings' Wi-Fi off asks while somebody watches over Wi-Fi"),
+    ("src/quick_radio.c", "wifi_used", "if (screenshare_uses_network()) users |= WU_WATCH;", "Quick Settings' Wi-Fi off asks while somebody watches over Wi-Fi"),
     ("src/main.c", "port_menu_main", "\n\tscreenshare_beside();", "the menu over a port ends no share that portkeys holds"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "if (screenshare_hand()) left_keep(\"into\");", "a share goes into a port only in portkeys's hands"),
     ("src/shareview_screen.c", "screenshare_leave_finish", "else screenshare_stop_now();", "or ends"),

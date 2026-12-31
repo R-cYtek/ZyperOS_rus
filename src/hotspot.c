@@ -17,6 +17,7 @@ static hotspot_state g_state = HOTSPOT_OFF;
 static char g_ssid[40], g_pass[16], g_qr[160];
 static int  g_phones = -1;
 
+hotspot_state hotspot_now(void) { return g_state; }
 const char *hotspot_ssid(void)     { return g_ssid; }
 const char *hotspot_password(void) { return g_pass; }
 const char *hotspot_qr_text(void)  { return g_qr; }

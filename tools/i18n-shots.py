@@ -1006,6 +1006,9 @@ EXTRA.setdefault("quick-song-held", ("demo", "PS1", ["--quick", "0", "--nowplayi
 # Share Screen's tile, with two who watch and with the TV it is on
 EXTRA.setdefault("quick-share", ("demo", "PS1", ["--quick", "1", "--screen-share", "watching"]))
 EXTRA.setdefault("quick-share-tv", ("demo", "PS1", ["--quick", "1", "--screen-share", "tv"]))
+EXTRA.setdefault("quick-hotspot-game", ("demo", "SFC", ["--quick", "0", "game", "on=wifi", "--status", "10:08 24h wifi=hotspot batt=82"]))
+EXTRA.setdefault("quick-hotspot", ("demo", "PS1", ["--quick", "0", "on=wifi", "--status", "10:08 24h wifi=hotspot batt=82"]))
+EXTRA.setdefault("status-hotspot", ("demo", "PS1", ["--status", "10:08 24h wifi=hotspot batt=82"]))
 EXTRA.setdefault("quick-game", ("demo", "PS1", ["--quick", "0", "game"]))
 # A song over a game: Volume's row in two halves, Game Volume at Off, in the
 # middle and at the top, the cursor on each half; Volume at its boost in the
@@ -1095,6 +1098,7 @@ CONFIRM_QUESTIONS = (
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "iphone-net", "card2-ask", "game-delete-sync", "sync-stop",
     "mesh-sign-out", "coreopts-reset", "report-metered", "dl-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "wifi-stop-users", "wifi-off-player", "wifi-off-link", "hot-off-player", "hot-off-link", "hot-off-xfer", "hot-off-share",
     "boardtest-stop", "boardtest-early", "boardtest-done",
     "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "power-off", "wifi-off-xfer", "wifi-off-ssh", "wifi-off-share")
 for _q in CONFIRM_QUESTIONS:

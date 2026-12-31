@@ -324,6 +324,11 @@ static void marks(int theme)
 		CK(is(at(0, 6.5, 7.5), k >= 3 ? th->text_soft : th->track),
 		   "%d step(s): the outer arc near its left end", k);
 	}
+	m = (status_marks){ .wifi = STATUS_WIFI_HOTSPOT, .batt = -1 };
+	draw(&m, theme, theme ? "dark-hotspot" : "light-hotspot");
+	CK(pw == STATUS_PAD * 2 + 45, "hotspot keeps the Wi-Fi width (%d)", pw);
+	CK(is(at(0, 22.5, 15), th->text_soft) && clear(at(0, 22.5, 2.5)), "hotspot has a dot instead of a fan");
+	CK(is(at(0, 3, 15), th->text_soft) && is(at(0, 42, 15), th->text_soft), "two outer hotspot waves");
 	m = (status_marks){ .wifi = STATUS_WIFI_IDLE, .batt = -1 };
 	draw(&m, theme, theme ? "dark-wifi-idle" : "light-wifi-idle");
 	CK(is(at(0, 22.5, 25.5), th->text_dim), "not connected: the wedge in text-dim");

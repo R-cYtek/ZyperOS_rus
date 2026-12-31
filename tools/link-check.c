@@ -1497,7 +1497,7 @@ static void scan_lines(void)
 	      !wifi_bssid_ok("02:1a:11:f0:be:eg") && !wifi_bssid_ok("02:1a:11:f0:be:ef0") && !wifi_bssid_ok(NULL));
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
 	/* link.c's lines are the launcher's log; the check says only what failed */
 	if (!freopen("/dev/null", "w", stderr)) return 1;
@@ -1521,7 +1521,8 @@ int main(void)
 	game_end_is_quiet();
 	old_peer();
 	cable();
-	real_socket();
+	if (argc == 2 && !strcmp(argv[1], "--mock-only")) puts("link: mock only, no loopback");
+	else real_socket();
 	if (fails) { printf("link: %d failed\n", fails); return 1; }
 	printf("link: ok\n");
 	return 0;

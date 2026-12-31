@@ -46,6 +46,9 @@ static const char *message_of(const char *line)
 
 #define STARTS(s, lit) (!strncmp((s), lit, sizeof lit - 1))
 
+static unsigned g_sshlink_session;
+unsigned sshlink_radio_session(void) { return g_sshlink_session; }
+
 void sshlink_feed(sshlink_count *c, const char *line)
 {
 	const char *m = message_of(line);
@@ -784,6 +787,7 @@ static bool start(sshlink_mode mode, const char *addr, const char *pin, const ch
 		learn_ns();
 		if (!g_ns[0]) sleep_ms(2);
 	}
+	g_sshlink_session++;
 	g_st = ST_ON;
 	g_mode = mode;
 	snprintf(g_addr, sizeof g_addr, "%s", addr ? addr : "");
@@ -876,7 +880,9 @@ void sshlink_poll(void)
 			if (buf[i] != '\n') continue;        /* past the end of a long line */
 			g_line[g_ll] = '\0';
 			g_ll = 0;
+			const int prior_sessions = g_c.sessions;
 			sshlink_feed(&g_c, g_line);
+			if (g_c.sessions != prior_sessions) g_sshlink_session++;
 			fprintf(stderr, "ssh: %s\n", g_line);
 			if (g_c.bad + g_web_bad >= SSHLINK_MAX_TRIES) break;
 		}

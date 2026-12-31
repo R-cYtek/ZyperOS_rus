@@ -450,6 +450,28 @@ static void end_both(void)
 	else sharetv_stop();
 }
 
+static unsigned g_screenshare_session;
+unsigned screenshare_radio_session(void)
+{
+	const tv_state tv = tv_now();
+
+	return (g_screenshare_session << 2) | (screenshare_on() && !on_cable() ? 1u : 0u) |
+	       (tv == TV_ON || tv == TV_ASKING ? 2u : 0u);
+}
+
+bool screenshare_uses_hotspot(void) { return screenshare_on() && on_hotspot(); }
+
+void screenshare_stop_wifi(void)
+{
+	if (screenshare_on() && !on_cable()) {
+		end_both();
+		sharefront_end();
+	} else if (screenshare_tv_here() && (tv_now() == TV_ON || tv_now() == TV_ASKING)) {
+		sharetv_stop();
+	}
+	sound_follow();
+}
+
 /* The words for a share that ends, by whom it was to */
 static str_id stopped_words(void) { return screenshare_on() || !screenshare_tv_here() ? S_SCREENSHARE_NEWS_STOPPED : S_SCREENSHARE_NEWS_TV_STOPPED; }
 
@@ -1024,6 +1046,9 @@ static code_at browsers_start(watch_way way)
 	/* Like Player 2, wait on the page for the gadget's asynchronous bind.
 	 * There is no sender, capture or PIN while waiting. B releases the hold. */
 	if (on_cable() && !op_browser_addr(addr, sizeof addr)) return CODE_USB;
+	/* Invalidate a pending stop on every new sender attempt, even when
+	 * the previous route disappeared and the new start fails. */
+	if (!screenshare_on()) g_screenshare_session++;
 	webtheme_write(WEBTHEME_FILE, theme()->accent, look_square());
 	if ((why = screenshare_start(false)) == SCREENSHARE_OK) return CODE_ON;
 	uisound_play(DS_SOUND_DENY);
@@ -1363,7 +1388,10 @@ static bool tv_start(app *a, const cast_tv *tv)
 	char addr[16], own[48];
 
 	snprintf(addr, sizeof addr, "%d.%d.%d.%d", tv->addr[0], tv->addr[1], tv->addr[2], tv->addr[3]);
-	if (tvfind_near(tv) && sharetv_start(tv->name, addr, tv->port, false)) return true;
+	if (tvfind_near(tv) && sharetv_start(tv->name, addr, tv->port, false)) {
+		g_screenshare_session++;
+		return true;
+	}
 	uisound_play(DS_SOUND_DENY);
 	result_message(a, T(S_SCREENSHARE_ROW), T(op_net_addr(own, sizeof own) ? S_SCREENSHARE_NO_START : S_SCREENSHARE_WIFI_GONE));
 	return false;

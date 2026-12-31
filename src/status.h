@@ -89,8 +89,8 @@ int status_batt_fill(int pct);
 
 /* Wi-Fi's mark. NONE draws nothing (off, or no radio), IDLE the crossed fan
  * (on, but not connected: no network, or one joined with no address yet),
- * and 1 to 3 that many parts of the fan lit; all 3 too while phones join a
- * hotspot of the handheld's own. */
+ * and 1 to 3 that many parts of the fan lit. A host has its own mark. */
+#define STATUS_WIFI_HOTSPOT (-2)
 #define STATUS_WIFI_NONE (-1)
 #define STATUS_WIFI_IDLE 0
 #define STATUS_WIFI_FULL 3
@@ -119,7 +119,7 @@ typedef struct {
 
 /* What the marks show. */
 typedef struct {
-	int  wifi;       /* STATUS_WIFI_NONE, STATUS_WIFI_IDLE, or 1 to 3 */
+	int  wifi;       /* STATUS_WIFI_NONE, STATUS_WIFI_HOTSPOT, STATUS_WIFI_IDLE, or 1 to 3 */
 	bool bt;         /* a headset connected (the Brick) */
 	int  batt;       /* percent, or -1 for no reading and no mark */
 	bool charging;   /* on the cable */

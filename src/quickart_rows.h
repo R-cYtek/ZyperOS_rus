@@ -74,6 +74,32 @@ static const struct { char letter; long rgb; } PIXEL_PALETTE[] = {
 };
 #endif
 
+/* color/hotspot: 20 x 20 cells */
+#define PIXEL_COLOR_HOTSPOT_W 20
+#define PIXEL_COLOR_HOTSPOT_H 20
+static const char *const PIXEL_COLOR_HOTSPOT[] = {
+	"....................",
+	"...777........777...",
+	"...7l7........7l7...",
+	"..7l77........77l7..",
+	"..7l7..........7l7..",
+	".7l77.777..777.77l7.",
+	".7l7..7l7..7l7..7l7.",
+	"7l77.7l7.77.7l7.77l7",
+	"7l7..7l777777l7..7l7",
+	"7l7..7l77ll77l7..7l7",
+	"7l7..7l77ll77l7..7l7",
+	"7l7..7l777777l7..7l7",
+	"7l77.7l7.77.7l7.77l7",
+	".7l7..7l7..7l7..7l7.",
+	".7l77.777..777.77l7.",
+	"..7l7..........7l7..",
+	"..7l77........77l7..",
+	"...7l7........7l7...",
+	"...777........777...",
+	"....................",
+};
+
 /* color/wifi-0: 20 x 20 cells */
 #define PIXEL_COLOR_WIFI_0_W 20
 #define PIXEL_COLOR_WIFI_0_H 20

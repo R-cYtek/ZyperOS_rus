@@ -122,7 +122,7 @@ typedef enum {
  * words is the tile's to put through private_name() (src/private.h). */
 typedef struct {
 	cq_id id;
-	char text[256];
+	char text[768];  /* several services can lose the same radio */
 } quick_question;
 
 typedef struct quick_tile {

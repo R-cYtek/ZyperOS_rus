@@ -5162,11 +5162,10 @@ static void status_gather(status_marks *m, bool moving)
 	memset(m, 0, sizeof *m);
 	if (!plat_has_wifi()) {
 		wifi = STATUS_WIFI_NONE;
-	} else if (hotspot_in_use()) {
-		/* The radio is on as an access point, with no supplicant to ask:
-		 * the whole fan, as Quick Settings' tile has it then */
-		wifi = STATUS_WIFI_FULL;
-	} else if (!moving) {
+	} else if (hotspot_now() == HOTSPOT_UP) {
+		/* Named networks and shared hotspots both run without a supplicant. */
+		wifi = STATUS_WIFI_HOTSPOT;
+	} else if (!moving || wifi == STATUS_WIFI_HOTSPOT) {
 		wifi_state ws = menu_wifi(NULL, 0);
 
 		wifi = ws == WIFI_OFF       ? STATUS_WIFI_NONE
