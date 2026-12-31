@@ -69,6 +69,8 @@ window.ZYPEROS_STRINGS = {
   "size.gb": "%s GB",
   "act.open": "Abrir",
   "act.download": "Baixar",
+  "video.preview": "Prévia de %s",
+  "video.unavailable": "Este navegador não consegue reproduzir o vídeo. Baixe o arquivo original.",
   "act.rename": "Renomear",
   "act.delete": "Excluir",
   "rename.folder": "Renomear pasta",

@@ -302,6 +302,20 @@ static void jfmt(hj *j, const char *fmt, ...)
 	if (n > 0) hj_put(j, tmp, (size_t)n < sizeof tmp ? (size_t)n : sizeof tmp - 1);
 }
 
+/* Only a separate preview request can ask for ranges. The Album ZIP
+ * reader uses thumb=1 for complete originals, even for recordings. */
+static const char *video_preview(httpd_req *r, const char *path)
+{
+	char preview[4];
+	const char *dot = strrchr(path, '.');
+
+	if (!dot || strcmp(httpd_query(r, "preview", preview, sizeof preview), "1")) return NULL;
+	if (!strcasecmp(dot, ".mp4") || !strcasecmp(dot, ".m4v")) return "video/mp4";
+	if (!strcasecmp(dot, ".webm")) return "video/webm";
+	if (!strcasecmp(dot, ".mov")) return "video/quicktime";
+	return NULL;
+}
+
 static const char *mime_for(const char *path)
 {
 	const char *dot = strrchr(path, '.');
@@ -3498,6 +3512,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	}
 	if (!strcmp(path, "/api/album/file") && !strcmp(m, "GET")) {
 		char raw[XFER_PATH_MAX], rel[XFER_PATH_MAX], extra[XFER_PATH_MAX + 64], thumb[4];
+		const char *video;
 		int fd;
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
@@ -3508,12 +3523,17 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		}
 		/* A tile's picture is no download, as a cover beside a game is not */
 		httpd_query(r, "thumb", thumb, sizeof thumb);
-		if (!thumb[0] && g_closing) {
+		video = video_preview(r, rel);
+		if ((!thumb[0] || video) && g_closing) {
 			httpd_reply_status(r, 503, T(S_HARE_CLOSING_REPLY));
 			return;
 		}
 		if ((fd = g_album_open(rel)) < 0) {
 			httpd_reply_status(r, 404, "no such file");
+			return;
+		}
+		if (video) {
+			httpd_reply_video_fd(r, fd, video);
 			return;
 		}
 		if (thumb[0] || strchr(base_of(rel), '"') ||
@@ -3681,11 +3701,18 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 	if (!strcmp(path, "/api/file") && !strcmp(m, "GET")) {
 		char req[XFER_URL_MAX], abs[XFER_PATH_MAX];
 		char extra[XFER_PATH_MAX + 64];
+		const char *video;
 
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_query(r, "p", req, sizeof req);
 		if (!xfer_resolve(req, abs, sizeof abs)) {
 			httpd_reply_status(r, 403, T(S_HARE_CANNOT_LOOK));
+			return;
+		}
+		video = video_preview(r, abs);
+		if (video) {
+			if (g_closing) httpd_reply_status(r, 503, T(S_HARE_CLOSING_REPLY));
+			else httpd_reply_video_fd(r, card_read(r, abs), video);
 			return;
 		}
 		/* Named, so a browser saves it as itself rather than as "file". The

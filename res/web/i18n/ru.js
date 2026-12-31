@@ -69,6 +69,8 @@ window.ZYPEROS_STRINGS = {
   "size.gb": "%s ГБ",
   "act.open": "Открыть",
   "act.download": "Скачать",
+  "video.preview": "Предпросмотр %s",
+  "video.unavailable": "Этот браузер не может воспроизвести видео. Скачайте исходный файл.",
   "act.rename": "Переименовать",
   "act.delete": "Удалить",
   "rename.folder": "Переименовать папку",
