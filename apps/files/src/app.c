@@ -447,13 +447,27 @@ void files_enter(files *f, const entry *e)
 	files_sound(f, ZY_SOUND_ACCEPT);
 }
 
+/* B with nothing above it: what is carried is put back first, and then the
+ * app closes, as Books does on its shelf */
+zy_sound_id files_out(files *f)
+{
+	if (f->carrying) {
+		carry_drop(f);
+		files_pop(f, W(f, "say.nothing"));
+		return ZY_SOUND_BACK;
+	}
+	files_save(f);
+	f->leave = true;
+	return ZY_SOUND_BACK;
+}
+
 zy_sound_id files_up(files *f)
 {
 	char was[NAME_ROOM];
 	int depth;
 
 	if (!f->at.n) {
-		if (files_cards(f) < 2) return ZY_SOUND_EDGE;
+		if (files_cards(f) < 2) return files_out(f);
 		f->pc = f->at.card;
 		f->view = V_PLACES;
 		f->nback = 0;
@@ -2528,7 +2542,7 @@ static void cards_now(files *f)
 
 files *files_open(void)
 {
-	const zy_config config = { .api = 1, .title = "Files" };
+	const zy_config config = { .api = 2, .title = "Files" };
 	files *f = calloc(1, sizeof *f);
 
 	if (!f) return NULL;

@@ -538,6 +538,7 @@ static void list_draw(files *f)
 		if (f->nsel) hint[hints++] = (zy_hint){ ZY_B, W(f, "key.clear") };
 		else if (f->at.n) hint[hints++] = (zy_hint){ ZY_B, W(f, "key.back") };
 		else if (files_cards(f) > 1) hint[hints++] = (zy_hint){ ZY_B, W(f, "key.cards") };
+		else if (!f->carrying) hint[hints++] = (zy_hint){ ZY_B, W(f, "key.apps") };
 		if (f->carrying) {
 			hint[hints++] = (zy_hint){ ZY_Y, W(f, "cancel") };
 		} else if (n) {
@@ -641,6 +642,8 @@ static void places_draw(files *f)
 	zy_hint hint[2];
 	char words[200], room[32], all[32], count[32];
 	int hints = 0;
+
+	if (!f->carrying) hint[hints++] = (zy_hint){ ZY_B, W(f, "key.apps") };
 
 	for (int i = 0; i < n; i++)
 		if (text_w(f, ZY_TEXT_MENU, W(f, cards_name(i))) > name_room) name_role = ZY_TEXT_META;
@@ -994,7 +997,12 @@ static void edit_draw(files *f)
 
 		if (!cur) edit_clean(d->line[i].text, shown, sizeof shown);
 		else edit_clean(d->line[e->cur].text, shown, sizeof shown);
-		if (cur) zy_lift(f->app, ZY_MARGIN - 20, y, W_ - 2 * ZY_MARGIN + 40, rows * TEXT_STEP, ZY_RADIUS_ROW, ZY_LIFT_FOCUS);
+		if (cur) {
+			/* The plate itself is over its shadow, as in the list */
+			zy_lift(f->app, ZY_MARGIN - 20, y, W_ - 2 * ZY_MARGIN + 40, rows * TEXT_STEP, ZY_RADIUS_ROW, ZY_LIFT_FOCUS);
+			zy_fill_round(f->app, ZY_MARGIN - 20, y, W_ - 2 * ZY_MARGIN + 40, rows * TEXT_STEP, ZY_RADIUS_ROW,
+			              t->dark ? t->raised : t->surface);
+		}
 		/* A line that is not what the card has */
 		if (d->line[i].changed) zy_fill_round(f->app, ZY_MARGIN - 12, y + 10, 6, rows * TEXT_STEP - 20, 3, t->accent_ink);
 		snprintf(num, sizeof num, "%d", i + 1);

@@ -42,7 +42,8 @@ them, and nothing in it knows a handheld from a computer.
 
 When the second card comes out with the app on it, Files goes to the first
 card's top and says so; when one goes in, it says so, and B at a card's top
-is the cards page. A text file of it with changed lines stays open instead,
+is the cards page. B there, or at the top of the one card, closes Files, once
+what was selected, searched or carried is put back. A text file of it with changed lines stays open instead,
 under a notice that says so: the lines are nowhere else. Save says that the card is out until it is in
 again, and then asks first where the card has another file of that name.
 

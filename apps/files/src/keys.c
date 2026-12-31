@@ -111,7 +111,7 @@ static zy_sound_id places_key(files *f, zy_button_id b, bool again)
 		files_pop(f, W(f, "say.nothing"));
 		return ZY_SOUND_BACK;
 	}
-	return b == ZY_B ? ZY_SOUND_EDGE : NONE;
+	return b == ZY_B ? files_out(f) : NONE;
 }
 
 /* ---- The pages over the list ---- */
