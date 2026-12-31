@@ -58,6 +58,7 @@ COPIES = (
     ("port", "panelgamma.h"), ("port", "panelgamma_sunxi.h"), ("src", "p2share.h"),
     ("src", "eqdsp.h"), ("port", "boost.h"), ("port", "xrunburst.h"),
     ("port", "canvasfit.h"), ("src", "homehold.h"), ("port", "speakerquiet.h"),
+    ("port", "pixel2speaker.h"),
     ("port", "recpill.c"), ("port", "recpill.h"), ("port", "recplane.c"), ("port", "recplane.h"),
     ("port", "sunxisign.c"), ("port", "sunxisign.h"), ("port", "sunxi_layer.h"),
     ("src", "recproto.h"), ("port", "sharesign.h"),

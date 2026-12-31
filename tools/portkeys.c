@@ -369,7 +369,7 @@ static int jack_state(void)
 	return HAS(sw, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
 
-/* For the volume's window: a jack not known is the speaker's */
+/* Only a confirmed plug counts for the jack indicator. */
 static int jack_in(void) { return jack_state() == 1; }
 
 static bool tv_quiet_look(void);
@@ -389,14 +389,24 @@ static void headset_volume(void)
 		fprintf(stderr, "portkeys: cannot set headset volume and mute\n");
 }
 
-static void apply_volume(void)
+static void apply_volume_for(int state)
 {
 	tune_jack();
-	if (shared_pcm) eq_port_put(BO.share, L.vol, pkdev_muted(), jack_in());
+	if (shared_pcm) eq_port_put(BO.share, L.vol, pkdev_muted(), state == 1);
 	if (L.vol < 0) return;
-	pkdev_volume(mixer, L.vol, jack_in() != 0, tv_quiet_look());
+	pkdev_volume(mixer, L.vol, state != 0, tv_quiet_look());
 	headset_volume();
 }
+
+/* Keep the unknown state separate on a device with a fallback gain.
+ * Other ports keep their two-state policy for both volume and boost. */
+static int jack_route(void)
+{
+	int state = jack_state();
+	return pkdev_unknown_headphone_gain ? state : state == 1;
+}
+
+static void apply_volume(void) { apply_volume_for(jack_route()); }
 
 /* A plug in or out, or a resync that read the jack's switch again: the other
  * output's window, as the launcher does (plat_audio_jack_poll), and an output
@@ -408,12 +418,12 @@ static int jack_was = -1;
 
 static void plug_changed(void)
 {
-	int in = jack_in();
+	int in = jack_route();
 
-	if (jack_was >= 0 && in != jack_was && pk_boost_output_changed(db, &BO))
+	if (in != jack_was && pk_boost_output_changed(db, &BO))
 		fprintf(stderr, "portkeys: the output changed, so the volume boost is closed\n");
 	jack_was = in;
-	apply_volume();
+	apply_volume_for(in);
 }
 
 /* The speaker's tuning held off while the jack has no answer (src/speakerhold.h),
@@ -459,7 +469,7 @@ static bool tv_quiet_look(void)
 static void level_back(void)
 {
 	if (L.vol < 0 || !tv_quiet_was) return;
-	pkdev_volume(mixer, L.vol, jack_in() != 0, false);
+	pkdev_volume(mixer, L.vol, jack_route() != 0, false);
 	tv_quiet_was = false;
 }
 
@@ -6619,7 +6629,8 @@ static void drop_device(int i)
 	fprintf(stderr, "portkeys: an input device went away\n");
 	if (fds[i].fd == jack) {
 		jack = -1;
-		tune_jack();
+		if (pkdev_unknown_headphone_gain) plug_changed();
+		else tune_jack();
 	}
 	/* Discard its pending events with this pass; it cannot release its keys. */
 	lost_menu |= has_menu[i];
@@ -7054,13 +7065,13 @@ int main(int argc, char **argv)
 	if (!event_clock_fallback(clk_err)) return 1;
 	/* The plug as the port starts: a plug in or out from here on is a
 	 * change of output (plug_changed) */
-	jack_was = jack_in();
+	jack_was = jack_route();
 	/* And the level written once, whatever the codec was left at: the word
 	 * on the quiet speaker may have changed as the launcher left, and
 	 * Diatom writes the Brick's speaker by its own last word as it ends.
 	 * Both have ended by now. With no quiet asked for, nothing here would
 	 * look at the speaker again, and one left cut stayed so to the port's end */
-	apply_volume();
+	apply_volume_for(jack_was);
 
 	for (;;) {
 		static pk_key keys[PK_PASS_MAX];

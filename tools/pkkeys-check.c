@@ -763,9 +763,25 @@ static void the_database(bool boost)
 	snprintf(bl, sizeof bl, "%s/brightness", dir);
 	snprintf(share, sizeof share, "%s/eq", dir);
 
-	/* The launcher saved 4 and 7, and exited for the port */
+	/* A saved position on the card is a step, not the old raw gain. */
 	d = db_open(path, DB_DEVICE);
 	ck(d != NULL, "db: the launcher opens a scratch device database");
+	if (!d) return;
+	db_set_int(d, "volume", 10);
+	db_close(d);
+	{
+		sqlite3 *saved = NULL;
+		pk_levels levels = { 0 };
+		ck(sqlite3_open_v2(path, &saved, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK, "db: saved Pixel 2 level");
+		pk_levels_load(saved, bl, pixel2_raw, &levels);
+		ck(levels.vol == 10 && px2_gain_raw(levels.vol, 0) == 220 &&
+		   pixel2_speaker_level(220) == levels.vol, "db: the saved midpoint stays at step 10");
+		sqlite3_close(saved);
+	}
+
+	/* The launcher saved 4 and 7, and exited for the port */
+	d = db_open(path, DB_DEVICE);
+	ck(d != NULL, "db: reopen the launcher database");
 	if (!d) return;
 	db_set_int(d, "volume", 4);
 	db_set_int(d, "brightness", 7);
@@ -922,6 +938,11 @@ static void the_ladder(void)
 	static const long mine[] = { SPK_ATT_TOP, SPK_ATT_BOTTOM, HP_ATT_TOP, HP_ATT_BOTTOM };
 	size_t i;
 
+	ck(pixel2_headphone_gain(-1) && pixel2_headphone_gain(1) && !pixel2_headphone_gain(0),
+	   "Pixel 2 speaker gain requires a confirmed empty jack");
+	for (int pos = 0; pos <= 20; pos++)
+		ck(pixel2_speaker_level((int)px2_gain_raw(pos, 0)) == pos,
+		   "Pixel 2 speaker: position %d survives the game handover", pos);
 	ck(px2_gain_raw(0, 0) == 0 && px2_gain_raw(0, 1) == 0, "ladder: position 0 is the cut, raw 0");
 	ck(px2_gain_raw(20, 0) == 255, "ladder: speaker top is raw 255; got %ld", px2_gain_raw(20, 0));
 	ck(px2_gain_raw(1, 0) == 163 && px2_gain_raw(2, 0) == 168,
@@ -929,6 +950,15 @@ static void the_ladder(void)
 	   px2_gain_raw(1, 0), px2_gain_raw(2, 0));
 	ck(px2_gain_raw(3, 0) >= 171 && px2_gain_raw(3, 0) <= 174,
 	   "ladder: speaker position 3 about the old floor; got %ld", px2_gain_raw(3, 0));
+	ck(px2_gain_raw(5, 0) == 188 && px2_gain_raw(10, 0) == 220,
+	   "Pixel 2 speaker: quarter and half, got %ld and %ld", px2_gain_raw(5, 0), px2_gain_raw(10, 0));
+	for (int pos = 1; pos <= 20; pos++) {
+		long jack = 255 - aout_level_to_raw(pos, 20, 11, 188);
+		ck(px2_gain_raw(pos, 1) == jack, "Pixel 2 jack level %d stays at %ld", pos, jack);
+		if (pos > 1)
+			ck(px2_gain_raw(pos, 0) - px2_gain_raw(pos - 1, 0) <= 7,
+			   "Pixel 2 speaker: large jump to position %d", pos);
+	}
 	for (i = 1; i < 20; i++)
 		ck(px2_gain_raw((int)i + 1, 0) > px2_gain_raw((int)i, 0),
 		   "ladder: speaker position %zu louder than %zu", i + 1, i);

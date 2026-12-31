@@ -19,6 +19,8 @@ _Static_assert(sizeof ladder / sizeof ladder[0] == PK_BRIGHT_MAX + 1,
 int pkdev_brightness_raw(int level) { return ladder[level]; }
 const char *const pkdev_backlight_file = BACKLIGHT;
 const char *const pkdev_menu_fb = NULL;
+
+const bool pkdev_unknown_headphone_gain = false;
 const struct pklayer_ops *const pkdev_layer = NULL;
 const struct pkmotor_line *const pkdev_motor = NULL;
 const struct pkdev_motor_ops *const pkdev_app_motor = NULL;

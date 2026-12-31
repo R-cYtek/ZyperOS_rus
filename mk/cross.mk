@@ -305,6 +305,7 @@ PORTKEYS_SRC := $(PORTKEYS_SRC_$(ZYDEV_BACKEND)) tools/portkeys.c tools/pksend.c
 # wears it (src/profile.c), for its glass: the launcher's canvas on it
 $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkline.h tools/pksend.h src/sendlink.h tools/pkkeys.h src/keyrepeat.h tools/pkset.h src/osdbar.h src/canvasfit.h src/theme.h src/themefile.h \
                    src/clock.h src/design.h src/look.h src/audioout.h $(wildcard src/device/$(ZYDEV_BACKEND)_levels.h) src/device/rk817_levels.h src/device/usbdac_levels.h \
+                   src/pixel2speaker.h \
                    tools/pkdev_pixel2.c \
                    tools/pkdev.h tools/pkdrew.h src/portwhy.h src/portclosed.h tools/pkdrm.h tools/pkfb.h tools/pklayer.h src/sunxi_layer.h src/thermal.h src/device/profile.h src/device/devinput.h src/sidelights.h \
                    src/heat.h src/throttle.h src/portmenu.h src/powerhold.h tools/pkssh.h src/sshlink.h src/rmtree.h src/mdns.h \

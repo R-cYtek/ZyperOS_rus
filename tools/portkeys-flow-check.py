@@ -41,7 +41,7 @@ heat = source.index('static int heat_trip_c(int saved, const char *sysroot)\n{')
 heat_end = source.index('/* 0xAARRGGBB with straight alpha', heat)
 # And the Bluetooth headset's volume, whole: headset_volume
 hs = source.index('static const char *headset;')
-hs_end = source.index('static void apply_volume(void)', hs)
+hs_end = source.index('static void apply_volume_for(int state)', hs)
 # And the port's pad made and told to launch.sh, or let go of again, whole:
 # pc_drop and pc_start
 pad = source.index('static void pc_drop(int pad)\n{')
