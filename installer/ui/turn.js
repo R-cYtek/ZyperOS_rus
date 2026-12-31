@@ -254,7 +254,7 @@ const Turn = (() => {
 	function sound(play) {
 		song = null;
 		if (!settings.sfx) return;
-		const c = musicAudio(); if (c.state !== "running") return;
+		const c = musicAudio(); if (!musicReady()) return;
 		song = c.createGain(); song.connect(c.destination); play(c, song, c.currentTime + .01);
 	}
 	const hush = () => { if (song) song.gain.setTargetAtTime(0, song.context.currentTime, .03); };

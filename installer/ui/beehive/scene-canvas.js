@@ -230,6 +230,15 @@ class SceneCanvas {
       if (this.shown && this.stale) this.refresh(this.svg);
       if (this.shown) { this.dirty = true; this.wake(); }
     }).observe(this.canvas);
+    // its size, told as it changes, with the page laid out: asked for in
+    // each frame, it had the web view lay the page out twice. Drawn at
+    // once at its new size, in the same frame
+    new ResizeObserver(() => {
+      const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+      if (this.size && this.size[0] === w && this.size[1] === h) return;
+      this.size = [w, h];
+      if (this.shown) this.draw();
+    }).observe(this.canvas);
   }
 
   // A part of the SVG as drawn: its children, or a rect's place
@@ -489,7 +498,8 @@ class SceneCanvas {
   draw() {
     this.dirty = false;
     const c = this.canvas, dpr = window.devicePixelRatio || 1;
-    const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (!this.size) this.size = [c.clientWidth, c.clientHeight];
+    const w = Math.round(this.size[0] * dpr), h = Math.round(this.size[1] * dpr);
     if (!w || !h) return;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     let ctx = this.ctx;

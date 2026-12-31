@@ -833,6 +833,13 @@ fn encode(src: &Path, out: &Path, how: How, cache: &Path, on: &mut dyn FnMut(f64
     let k = format!("min(1,min({bw}/(iw*sar),{bh}/ih))");
     let scale = format!("scale=w='max(2,trunc(iw*sar*{k}/2)*2)':h='max(2,trunc(ih*{k}/2)*2)',setsar=1,fps='min(30,source_fps)'");
     let mut c = command(&ff);
+    // Background work, as the thread that asks for it is (main.rs,
+    // background): Windows gives a program none of that by itself
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000 | 0x0000_4000); // CREATE_NO_WINDOW, BELOW_NORMAL_PRIORITY_CLASS
+    }
     c.args(["-nostdin", "-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-stats_period", "0.5", "-y", "-i"])
         .arg(src)
         .args(["-map", "0:V:0", "-map", "0:a:0?", "-sn", "-dn", "-vf", &scale, "-c:v", "libx264", "-preset", "medium", "-crf", &crf.to_string(), "-pix_fmt", "yuv420p"]);
