@@ -328,6 +328,7 @@
 #include <strings.h>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/select.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <time.h>
@@ -8322,7 +8323,7 @@ static void follow_log_end(void)
  * a Diatom game (on_game_tick): ten times a second, the daemon's word read,
  * the next track sent when one ends, a book's place and the resume row kept
  * (book_keep). launch.sh starts it with the program and ends it (TERM) after
- * it; portkeys stops it (SIGSTOP) while the in-game menu is up, the menu
+ * it; portkeys has it stand (SIGTSTP) while the in-game menu is up, the menu
  * then being the one that talks to the daemon, and lets it go on after. A
  * file the menu wrote meanwhile (another inode or time) is taken again.
  * Where MP4's sound goes stays where the launcher left it: this process
@@ -8330,6 +8331,37 @@ static void follow_log_end(void)
  * its own. The file is written as it ends, for the launcher after. */
 static volatile sig_atomic_t g_follow_cont;
 static void on_sigcont(int sig) { (void)sig; g_follow_cont = 1; }
+
+/* The only places where it stands for the menu: between two rounds, nothing
+ * of the settings, of the file or of the daemon under way. portkeys's SIGTSTP
+ * is held back (blocked) everywhere else and let through here, and the kernel
+ * then stops this process, or not where the SIGCONT after it came already.
+ * Stopped at any moment, as it was until 1.1.3, it could be in the middle of
+ * its write of the resume row, the settings' write lock was held for as long
+ * as the menu was up, and nothing changed in that menu was kept. */
+static sigset_t g_follow_open;
+
+static void follow_asks(void)
+{
+	sigset_t ask;
+
+	sigemptyset(&ask);
+	sigaddset(&ask, SIGTSTP);
+	/* Before the first thread: a signal goes to any that lets it in */
+	sigprocmask(SIG_BLOCK, &ask, &g_follow_open);
+	sigdelset(&g_follow_open, SIGTSTP);
+	/* A group of its own: in launch.sh's, whose parent is in another
+	 * session, the kernel lets no SIGTSTP stop a process. It says to
+	 * portkeys, too, that this one can be asked (follow_hold) */
+	setpgid(0, 0);
+}
+
+static void follow_nap(long ms)
+{
+	const struct timespec nap = { 0, ms * 1000000L };
+
+	pselect(0, NULL, NULL, NULL, &nap, &g_follow_open);
+}
 
 /* The file's bytes, to tell a queue the menu wrote from the one taken: a
  * file written again in the same second at the same length looks the same
@@ -8360,6 +8392,7 @@ static int mp4_follow_main(void)
 	size_t taken_n;
 	struct stat seen, st;
 
+	follow_asks();
 	signal(SIGTERM, on_sigterm);
 	signal(SIGINT, on_sigterm);
 	/* Let go on after the in-game menu (portkeys's SIGCONT): the file
@@ -8380,6 +8413,7 @@ static int mp4_follow_main(void)
 	if (mix_enabled()) spktune_join();
 	aout_port_follow(true);
 	mp4_follow_library();
+	follow_nap(1);   /* MENU while the program started: before the daemon is the menu's */
 	/* A copy: plat_flag's answer is one of a few it hands out in turn */
 	snprintf(hand, sizeof hand, "%s", plat_flag(MP4HAND_PATH));
 	if (stat(hand, &seen) != 0) memset(&seen, 0, sizeof seen);
@@ -8388,7 +8422,6 @@ static int mp4_follow_main(void)
 	fprintf(stderr, "mp4 follow: beside the program%s\n", taken ? "" : ", with no queue handed over");
 	port_quiet_follow(true);
 	while (!want_quit) {
-		struct timespec nap = { 0, 100 * 1000000L };
 		bool look = g_follow_cont, sleeps;
 
 		/* The in-game menu's MP4 wrote the file as it closed: taken before
@@ -8431,7 +8464,7 @@ static int mp4_follow_main(void)
 		port_quiet_follow(false);
 		/* And the boost's steps over PICO-8, portkeys's, on MP4 */
 		port_gain_follow();
-		nanosleep(&nap, NULL);
+		follow_nap(100);
 	}
 	free(taken);
 	/* PICO-8 has ended: no cut left for the next program */

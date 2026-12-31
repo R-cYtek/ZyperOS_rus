@@ -13,7 +13,8 @@ CHECKS += check-pico8-mp4
 #| follower's next track at an END (its log lines `port: ` ones, which splash leaves off the
 #| loading screen), the volume boost portkeys writes into the equalizer's file passed on to the
 #| daemon by the follower as a GAIN line, once a change, and SELECT in the in-game menu over PICO-8
-#| (the follower stopped) opening Quick Settings, A on its song Now Playing, L1 there, SELECT the
+#| (the follower standing, asked as portkeys asks it, once in the middle of its write of the
+#| settings, which the menu can write all the same) opening Quick Settings, A on its song Now Playing, L1 there, SELECT the
 #| sheet over it, B back to the menu and Continue, the
 #| file written back and the follower going on from it; over a program with no file the sheet
 #| has no song; PICO-8 quiet while MP4 plays: the equalizer's file's cut (`ZYPEROS_EQ_FILE`) set as the

@@ -3117,15 +3117,42 @@ static void send_ended(bool shown, int status)
 	send_n = 0;
 }
 /* --follow PID: MP4's follower beside a program that keeps MP4 playing
- * (your PICO-8; zyperos.elf --mp4-follow, src/mp4hand.h), stopped while the
- * menu is up, the menu's MP4 being the one that talks to MP4's daemon then
- * (SELECT there), and let go on after it, when it takes the queue the menu
- * left. 0 for every other program. */
+ * (your PICO-8; zyperos.elf --mp4-follow, src/mp4hand.h), which stands while
+ * the menu is up, the menu's MP4 being the one that talks to MP4's daemon then
+ * (SELECT there), and goes on after it, when it takes the queue the menu
+ * left. 0 for every other program.
+ *
+ * Asked (SIGTSTP), and waited for until it stands: it lets the signal through
+ * only between two of its rounds (follow_nap in src/main.c), at once in its
+ * nap, or as soon as what it is writing is written. Stopped wherever it was,
+ * it could stand with the settings locked, and the menu kept nothing. One
+ * that cannot be asked is not in a group of its own: stopped as it is, before
+ * it has opened anything. Not standing yet after FOLLOW_STANDS_MS (it reads a
+ * large library, or the card is slow), it still does as soon as it can, and
+ * the menu does not wait for it: never is it stopped in a write. */
+#define FOLLOW_STANDS_MS 1000
 static pid_t follow_pid;
+static char proc_state(int pid);
 
 static void follow_hold(bool hold)
 {
-	if (follow_pid > 0) kill(follow_pid, hold ? SIGSTOP : SIGCONT);
+	const long t0 = now_ms();
+	char s;
+
+	if (follow_pid <= 0) return;
+	if (!hold) {
+		kill(follow_pid, SIGCONT);
+		return;
+	}
+	kill(follow_pid, getpgid(follow_pid) == follow_pid ? SIGTSTP : SIGSTOP);
+	/* None, or a zombie: it has ended */
+	while ((s = proc_state(follow_pid)) && s != 'T' && s != 'Z') {
+		if (now_ms() - t0 >= FOLLOW_STANDS_MS) {
+			fprintf(stderr, "portkeys: MP4's follower does not stand yet; the menu all the same\n");
+			return;
+		}
+		usleep(1000);
+	}
 }
 
 /* Over your PICO-8 (port_hotkeys): the keyboard for CTRL-R (pkkbd.h), made
@@ -3467,7 +3494,8 @@ static long mem_available_mb(void)
 /* The port's group while nothing holds the display yet: the child of
  * launch.sh (this process's parent) that leads a group of its own, as the
  * port's script does under setsid. 0 for none. Splash and this process are
- * launch.sh's children too, in its group. */
+ * launch.sh's children too, in its group; so is MP4's follower, which leads
+ * one as the port does (follow_hold), and is passed over by its number. */
 static pid_t port_group(void)
 {
 	/* A port with states runs under the helper, which is launch.sh's child
@@ -3494,7 +3522,7 @@ static pid_t port_group(void)
 		int pid = atoi(pe->d_name), ppid = 0, pgrp = 0, fd;
 		ssize_t n;
 
-		if (pid <= 1 || pid == self) continue;
+		if (pid <= 1 || pid == self || pid == follow_pid) continue;
 		snprintf(path, sizeof path, "/proc/%d/stat", pid);
 		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) continue;
 		n = read(fd, line, sizeof line - 1);
@@ -3834,8 +3862,8 @@ static bool uses_gpu(int pid)
 }
 
 /* The program on a framebuffer panel: a process with the GPU open, outside
- * this process's group (launch.sh's, whose MP4 follower goes on beside the
- * port), as the master's process is on a DRM display. 0 for none: the port
+ * this process's group (launch.sh's) and MP4's follower's, which go on beside
+ * the port, as the master's process is on a DRM display. 0 for none: the port
  * is still starting, under the panel the launcher left. */
 static pid_t gpu_holder(void)
 {
@@ -3844,9 +3872,9 @@ static pid_t gpu_holder(void)
 	pid_t found = 0, self = getpid(), ours = getpgrp();
 
 	while (proc && !found && (pe = readdir(proc))) {
-		int pid = atoi(pe->d_name);
+		int pid = atoi(pe->d_name), pg;
 
-		if (pid <= 1 || pid == self || pgrp_of(pid) == ours) continue;
+		if (pid <= 1 || pid == self || (pg = pgrp_of(pid)) == ours || (follow_pid > 0 && pg == follow_pid)) continue;
 		if (uses_gpu(pid)) found = pid;
 	}
 	if (proc) closedir(proc);

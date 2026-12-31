@@ -6,8 +6,9 @@ for an app from the pipe it writes its wishes into (rumble_tick, with the real r
 tools/pkrumble.c), and the degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles.
 And the screenshot's button with the recording it starts and ends (rec_pressed to rec_tick), in a
 program of its own (portkeys-rec-check.c), and the holds judged while the joypad is held, START+
-SELECT and MENU+START, over a port and over your PICO-8 (portkeys-hold-check.c), and how the wait
-for a port told to stop ends (portkeys-stop-check.c)."""
+SELECT and MENU+START, over a port and over your PICO-8 (portkeys-hold-check.c), how the wait
+for a port told to stop ends (portkeys-stop-check.c), and MP4's follower asked to stand for the
+menu (portkeys-follow-check.c, on Linux)."""
 from pathlib import Path
 import os
 import shlex
@@ -136,3 +137,14 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     waits = str(Path(tmp) / 'stop-check')
     subprocess.run(cc + ['-std=gnu11', '-D_GNU_SOURCE', '-I' + tmp, str(root / 'tools/portkeys-stop-check.c'), '-o', waits], check=True)
     subprocess.run([waits], check=True, timeout=15)
+    follow = source.index('#define FOLLOW_STANDS_MS')
+    follow_end = source.index('/* Over your PICO-8 (port_hotkeys): the keyboard for CTRL-R', follow)
+    parts = [(follow, follow_end)]
+    for name in ('char proc_state(int pid)', 'int pgrp_of(int pid)', 'pid_t port_group(void)', 'pid_t gpu_holder(void)'):
+        at = source.index(f'static {name}\n{{')
+        parts.append((at, source.index('\n}\n', at) + 3))
+    (Path(tmp) / 'portkeys-follow.inc').write_text(''.join(
+        f'#line {source[:a].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[a:b] for a, b in parts))
+    asked = str(Path(tmp) / 'follow-check')
+    subprocess.run(cc + ['-std=gnu11', '-D_GNU_SOURCE', '-I' + tmp, str(root / 'tools/portkeys-follow-check.c'), '-o', asked], check=True)
+    subprocess.run([asked], check=True, timeout=30)

@@ -55,4 +55,9 @@ CHECKS += check-portkeys-flow
 #| SELECT held the MENU Button, once a hold, at once and for the next launcher, and MENU+START goes
 #| home; and how the wait for a port told to stop ends before the in-game menu
 #| (portkeys-stop-check.c): it has stopped, by its own line in /proc and as soon as that says so, or
-#| the time ran out, for one that still runs and for one that is gone
+#| the time ran out, for one that still runs and for one that is gone; and, on Linux, MP4's follower
+#| asked to stand for the menu (portkeys-follow-check.c), real processes: 40 times, each time stopped
+#| and never in a write, going on after; one that ends as it is asked, one in a long write (the menu
+#| does not wait for ever, and it is not stopped in it), and a menu gone before that write ended; and
+#| the port found beside it by the real port_group and gpu_holder, never MP4's follower, which leads
+#| a group of its own as the port does, and nothing found while the port is not there yet
