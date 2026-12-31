@@ -10,7 +10,7 @@
 
 #define NOW_EVERY_US 250000
 
-static char     g_path[512], g_tmp[520], g_ask[520], g_turns_path[520];
+static char     g_path[512], g_tmp[544], g_ask[520], g_turns_path[520];
 static char     g_core[1024], g_rom[1024];
 static double   g_fps;
 static unsigned g_seq;
@@ -25,7 +25,10 @@ static void paths(void)
 	const char *p = getenv("DIATOM_NOW");
 
 	snprintf(g_path, sizeof g_path, "%s", p && *p ? p : "/tmp/diatom-now");
-	snprintf(g_tmp, sizeof g_tmp, "%s.tmp", g_path);
+	/* This process's own. Under one name for all, a second Diatom that
+	 * started a game emptied the file the first had mapped and not yet
+	 * renamed, and the first ended at its next turn (SIGBUS) */
+	snprintf(g_tmp, sizeof g_tmp, "%s.%ld.tmp", g_path, (long)getpid());
 	snprintf(g_ask, sizeof g_ask, "%s.ask", g_path);
 	snprintf(g_turns_path, sizeof g_turns_path, "%s.turns", g_path);
 }
@@ -39,8 +42,9 @@ static void turns_end(void)
 }
 
 /* The two words written, not only given their size: with the memory for them
- * there, no addition later can find the disk full. Under a new name and then
- * renamed, so a file another Diatom has mapped is never cut under it. */
+ * there, no addition later can find the disk full. Under a name of its
+ * own and then renamed, so a file another Diatom has mapped is never cut
+ * under it. */
 static void turns_begin(void)
 {
 	const uint32_t words[2] = { (uint32_t)getpid(), 0 };

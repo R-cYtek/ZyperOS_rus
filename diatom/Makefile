@@ -785,11 +785,17 @@ check-premap:
 .PHONY: check-premap
 
 # What Diatom runs now (src/now.h): the file there exactly while a game is
-# loaded, and its counters written again only while a tool asks. On
-# check-stateplane's terms: the stub core, a few seconds, skipped unbuilt.
-check-now:
+# loaded, and its counters written again only while a tool asks. First two
+# Diatoms that start a game at once, each with its own (test/now_test.c). The
+# rest on check-stateplane's terms: the stub core, a few seconds, skipped unbuilt.
+NOW_TEST := $(BUILD)/now-test
+check-now: $(NOW_TEST)
+	@./$(NOW_TEST)
 	$(FRESH_IF_BUILT)
 	@python3 test/now.py
+$(NOW_TEST): test/now_test.c src/now.c src/now.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -Isrc -o $@ test/now_test.c
 .PHONY: check-now
 
 # On-Screen Stats' FPS and Speed end to end (src/emumeter.h): the stub core that
