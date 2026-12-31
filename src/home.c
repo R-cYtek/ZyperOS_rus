@@ -1506,6 +1506,18 @@ gh_geom home_grid_geom(int count)
                      HG_FOOT - HG_TOP, DS_GRID_GAP);
 }
 
+/* A tile's name in a cell `cw` wide. Add your games is words, and in the
+ * smaller cells wider than its place at the least type: its short name
+ * there. The band has the whole one. */
+static const char *hg_label(const home_item *item, int cw)
+{
+    const char *name = home_label(item->key, item->name);
+
+    if (item->key && !strcmp(item->key, "ADD") &&
+        ui_text_width(page_font(PAGE_CHROME), name) > cw + DS_GRID_GAP - 8) return T(S_STARTER_ADD_SHORT);
+    return name;
+}
+
 /* A name's face by its type (GH_NAME_*): chrome, support or meta */
 static TTF_Font *hg_name_font(int name)
 {
@@ -1791,7 +1803,7 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
                     f->x, f->y, f->s, f->cw, false, 0, &marks, 1 - fade, phase, wait);
         }
     for (int i = 0; i < n; i++) {
-        const char *name = home_label(items[i].key, items[i].name);
+        const char *name = hg_label(&items[i], g.cw);
         float alpha = gliding && h->grid_map[i] < 0 ? k : 1;
 
         if (at[i].y >= clip.y + clip.h || at[i].y + at[i].ch <= clip.y) continue;
@@ -1806,7 +1818,7 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
         home_tile *w = &h->grid_was[i];
 
         snprintf(w->key, sizeof w->key, "%s", items[i].key ? items[i].key : "");
-        snprintf(w->name, sizeof w->name, "%s", home_label(items[i].key, items[i].name));
+        snprintf(w->name, sizeof w->name, "%s", hg_label(&items[i], g.cw));
         w->accent = items[i].accent;
         w->x = at[i].x; w->y = at[i].y; w->s = at[i].s; w->cw = at[i].cw; w->ch = at[i].ch;
         w->font = g.name;

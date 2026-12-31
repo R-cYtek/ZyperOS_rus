@@ -15,6 +15,20 @@ vi = Thêm trò chơi
 ko = 게임 추가
 ru = Добавьте игры
 
+[starter.add_short]
+note = The same card's name under its small picture in the home's Grid, where Add your games is wider than its place; the whole name stands below in large letters. One word, 145 units wide at 24 at most. tight
+en = Add
+zh-Hans = 添加
+es = Añadir
+pt-BR = Adicionar
+fr = Ajouter
+de = Hinzufügen
+ja = 追加
+it = Aggiungi
+vi = Thêm
+ko = 추가
+ru = Добавить
+
 [starter.from]
 note = Under Add your games on the home, where a system's count of games is
 en = From a computer or a phone

@@ -17560,7 +17560,9 @@ Right from there goes round to the first console.
   a system has its count. A's hint is **Show me how**.
 - Words are wider than a console's name, so the name takes the size below
   the title's, or the grid's below **meta**, when it does not fit at its own.
-  It is never cut.
+  It is never cut: where a cell of the grid has no room for it even at
+  **chrome** (nine systems or more, in most languages), the still says **Add**
+  and the band under the grid the whole name.
 - It is no system: it is not in Home Systems (11.48), and Random Game and
   search do not meet it.
 

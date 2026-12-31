@@ -2598,6 +2598,7 @@ typedef enum {
 	S_SSH_OFF,
 	/* res/strings/starter.txt */
 	S_STARTER_ADD,
+	S_STARTER_ADD_SHORT,
 	S_STARTER_FROM,
 	S_STARTER_FROM_PAGE,
 	S_STARTER_SHOW,
