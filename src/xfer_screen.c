@@ -15,6 +15,7 @@
 #include "aout_route.h"
 #include "app.h"
 #include "appshelf.h"
+#include "apps_screen.h"
 #include "bgm.h"
 #include "biosfile.h"
 #include "bt.h"
@@ -1099,7 +1100,7 @@ static void xfer_app_folders(void)
 {
 	const char *names[XFER_FOLDERS_MAX];
 	app_item *v = NULL;
-	int n = apps_list(P_CARD, &v, NULL), got = 0, over = 0;
+	int n = apps_has() ? apps_list(P_CARD, &v, NULL) : 0, got = 0, over = 0;
 
 	for (int i = 0; i < n; i++) {
 		bool twice = !v[i].known || !v[i].folder[0];

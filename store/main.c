@@ -627,17 +627,16 @@ static bool manifest_in(const char *dir, zypack_manifest *m, char *why, size_t w
  * tried on), it names them in ZYPEROS_APPS_FIRST, "id=SHA-256" with spaces
  * between, and no other pack is mounted, here as there. The name only takes
  * away: without it every pack may, as in a release. */
-static bool pack_may_open(const char *pack)
+static bool pack_may_open(const char *id, const char *pack)
 {
-	const char *first = getenv("ZYPEROS_APPS_FIRST"), *at;
+	const char *first = getenv("ZYPEROS_APPS_FIRST");
 	struct stat st;
 	char hex[65];
 
-	if (!first || !*first) return true;
+	if (!first) return true;
 	if (lstat(pack, &st) || !S_ISREG(st.st_mode) || st.st_size > STORE_FIRST_MAX || !sha256_file(pack, hex))
 		return false;
-	at = strstr(first, hex);
-	if (at && at > first && at[-1] == '=' && (at[64] == ' ' || !at[64])) return true;
+	if (appfirst_allows(first, id, hex, (long)st.st_size)) return true;
 	logf_("%s is none of the first packs; not opened", pack);
 	return false;
 }
@@ -649,12 +648,12 @@ static bool pack_may_open(const char *pack)
  * not asked: it is also about the icon and the texts (one left out is
  * status 125), and a manifest that breaks a rule is never copied at all, so
  * the file being there and reading is the whole answer. */
-static bool manifest_of_pack(const char *pack, zypack_manifest *m)
+static bool manifest_of_pack(const char *id, const char *pack, zypack_manifest *m)
 {
 	char tmp[] = "/tmp/zystore.XXXXXX", err[200];
 	bool ok;
 
-	if (!pack_may_open(pack) || !mkdtemp(tmp)) return false;
+	if (!pack_may_open(id, pack) || !mkdtemp(tmp)) return false;
 	pack_extract(pack, tmp, err, sizeof err);
 	ok = manifest_in(tmp, m, NULL, 0);
 	rm_path(tmp);
@@ -679,8 +678,8 @@ static bool stop_names(const appcat *cat, const char *id)
  * pack's own where there is none. */
 static bool app_manifest(const appcat *cat, const struct zyapp_where *w, const char *id, zypack_manifest *m)
 {
-	bool ok = stop_names(cat, id) ? manifest_of_pack(w->pack, m)
-	                              : manifest_in(w->dir, m, NULL, 0) || manifest_of_pack(w->pack, m);
+	bool ok = stop_names(cat, id) ? manifest_of_pack(id, w->pack, m)
+	                              : manifest_in(w->dir, m, NULL, 0) || manifest_of_pack(id, w->pack, m);
 	return ok && !strcmp(m->id, id);
 }
 
@@ -1021,7 +1020,7 @@ static int get_app(const appcat *cat, const char *id, unsigned words, bool updat
 	unsigned asks, allowed = 0, more, grant;
 	uint64_t have = 0, room, need;
 	struct stat st;
-	const char *reason;
+	const char *reason, *pin = getenv("ZYPEROS_STORE_PIN");
 	bool installed;
 	got_t got;
 
@@ -1040,6 +1039,10 @@ static int get_app(const appcat *cat, const char *id, unsigned words, bool updat
 		return ZYSTORE_STOPPED;
 	}
 	if (!store_starts(rec, C.level)) {
+		if (!strcmp(rec->runtime, "native") && rec->api <= C.level) {
+			say("needs-system", "this system cannot start build %ld of %s", rec->build, id);
+			return ZYSTORE_FAILED;
+		}
 		say("needs-system", "it needs %s%s, which this ZyperOS does not start yet",
 		    strcmp(rec->runtime, "native") ? "the runtime " : "a later API level",
 		    strcmp(rec->runtime, "native") ? rec->runtime : "");
@@ -1110,6 +1113,12 @@ static int get_app(const appcat *cat, const char *id, unsigned words, bool updat
 			    want_folder, rec->folder[0] ? rec->folder : "none");
 		return ZYSTORE_ASKS;
 	}
+	/* A changed build or folder keeps the question above. Other bytes
+	 * under the very same build cannot use its permission. */
+	if (pin && *pin && strcmp(pin, rec->sha256)) {
+		say("refused", "the pack changed since the question");
+		return ZYSTORE_FAILED;
+	}
 	if (more) {
 		zyapp_allowed_words(more, S.more, sizeof S.more);
 		if (update) say("asks", "build %ld asks for more: %s", rec->build, S.more);
@@ -1175,6 +1184,13 @@ static int get_app(const appcat *cat, const char *id, unsigned words, bool updat
 	if (!sha256_file(part, hex) || strcmp(hex, rec->sha256)) {
 		rm_path(part);
 		say("refused", "the download is not the pack the list names: its SHA-256 is another");
+		return ZYSTORE_FAILED;
+	}
+	/* The bytes have matched the signed record. Keep the device restriction
+	 * on the verified download before opening it, including a resumed file. */
+	if (!appfirst_allows(getenv("ZYPEROS_APPS_FIRST"), id, hex, rec->size)) {
+		rm_path(part);
+		say("needs-system", "this system cannot start build %ld of %s", rec->build, id);
 		return ZYSTORE_FAILED;
 	}
 	/* The manifest inside, copied out beside the downloads, and held to

@@ -2,7 +2,10 @@
 /* The Apps shelf's own words, covers and keys. See src/apps_screen.h. */
 #include "apps_screen.h"
 
+#include "apphandoff.h"
 #include "appicon.h"
+#include "place.h"
+#include "startearly.h"
 #include "confirmq.h"
 #include "device/profile.h"   /* plat_system_has */
 #include "favorites.h"
@@ -32,9 +35,66 @@
 #include <time.h>
 #include <unistd.h>
 
-bool apps_has(void)       { return plat_system_has("apps"); }
+/* The shell starts ordinary launchers after apps_ask. An earlier launcher
+ * has only the image flags until the shell has handed it the decision. */
+static app_handoff decision;
+
+bool apps_has(void)
+{
+	if (start_early_was() && decision.mode != APP_OPEN && decision.mode != APP_FIRST) return false;
+	return plat_system_has("apps") && !plat_system_has("apps-closed");
+}
+
 bool apps_store_has(void) { return apps_has() && plat_system_has("store"); }
-bool apps_closed(void)    { return !apps_has() && plat_system_has("apps-closed"); }
+
+bool apps_closed(void)
+{
+	if (!start_early_was()) return plat_system_has("apps-closed");
+	/* The shell can request the warning even on an image without Apps.
+	 * Only apps_has() grants access to the card or to an app. */
+	return decision.mode == APP_CLOSED;
+}
+
+const char *apps_first_list(void)
+{
+	const char *s;
+
+	if (!apps_has()) return "";
+	if (start_early_was()) {
+		if (decision.mode == APP_FIRST) return decision.pairs;
+		return plat_system_has("apps-first") ? "" : NULL;
+	}
+	s = getenv("ZYPEROS_APPS_FIRST");
+	if (!s) return plat_system_has("apps-first") ? "" : NULL;
+	return strlen(s) < sizeof decision.pairs && app_pairs(s) ? s : "";
+}
+
+/* Only the shelf pass after Home may install the result. Never wait for it. */
+void apps_receive(app *a)
+{
+	static unsigned last;
+	unsigned now;
+	const char *pid = "/dev/early.pid", *done = "/dev/early.done", *record = "/run/zyperos-apps";
+
+	if (!start_early_was() || decision.mode != APP_PENDING) return;
+	now = plat_now_ms();
+	if (last && now - last < 200) return;
+	last = now;
+#ifdef ZYPEROS_DESK
+	if (!getenv("ZYPEROS_FLAG_DIR") || !*getenv("ZYPEROS_FLAG_DIR")) return;
+	pid = plat_flag(pid);
+	done = plat_flag(done);
+	record = plat_flag(record);
+#endif
+	if (!app_take(&decision, getpid(), pid, done, record)) return;
+	if (!apps_has() && !apps_closed()) return;
+	refresh_apps_shelf(a);
+	if (place_restore_apps(a) && a->sys.count > 0) {
+		a->tint = a->sys.systems[a->sys_cursor].accent;
+		home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
+	}
+	redraw_now();
+}
 
 bool is_apps(const system_cfg *s)
 {
@@ -276,7 +336,7 @@ static void extract_ask(void)
 	extract_job *j;
 	int want = 0, i;
 
-	if (g_extract || SDL_AtomicGet(&g_extract_done) || plat_system_has("apps-first")) return;
+	if (g_extract || SDL_AtomicGet(&g_extract_done) || apps_first_list()) return;
 	for (i = 0; i < g_n; i++) want += g_items[i].stale;
 	if (!want || access(zyapp_program(), X_OK) != 0) return;
 	tried_load();
@@ -319,7 +379,7 @@ int apps_shelf_entries(game_entry **items)
 	free(g_items);
 	g_items = NULL;
 	/* The card's apps are not looked at where none of them starts */
-	g_n = closed ? 0 : apps_list(P_CARD, &g_items, &skipped);
+	g_n = apps_has() ? apps_list(P_CARD, &g_items, &skipped) : 0;
 	n = g_n + store;
 	if (skipped)
 		fprintf(stderr, "apps: %d folder%s of %s/%s left out: no app's (a name that is no id, a link, no %s)\n",
@@ -491,7 +551,7 @@ void apps_open(app *a, int o, const game_entry *g)
 {
 	const app_item *it = apps_item(g);
 
-	if (!is_apps(&a->sys.systems[o])) return;
+	if ((!apps_has() && !apps_closed()) || !is_apps(&a->sys.systems[o])) return;
 	if (apps_is_store(g)) {
 		uisound_play(DS_SOUND_ACCEPT);
 		store_open(a);

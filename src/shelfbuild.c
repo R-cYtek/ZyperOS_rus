@@ -2126,7 +2126,7 @@ void refresh_apps_shelf(app *a)
 	const bool favs = favorites_hold_app(a, at);
 	sysview *v;
 
-	if (a->sys.count <= 0 && !apps_has()) return;
+	if (a->sys.count <= 0 && !apps_has() && !apps_closed()) return;
 	texload_bump();
 	tag[0] = '\0';
 	if (a->sys.count > 0) snprintf(tag, sizeof tag, "%s", a->sys.systems[a->sys_cursor].tag);

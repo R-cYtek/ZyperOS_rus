@@ -747,6 +747,25 @@ app *home_saved_app(const char *text, int cursor, const char *last, const char *
 		for (int i = 0; startup[0] && i < count; i++)
 			if (!strcasecmp(s->sys.systems[i].name, startup)) { s->sys_cursor = i; break; }
 	if (!found) goto none;
+	/* Both cached pictures precede the shell's decision on an early start.
+	 * Keep the selected shelf if possible, otherwise show its neighbour.
+	 * The live shelf restores the saved app once the decision arrives. */
+	if (start_early_was()) {
+		int kept = 0, selected = 0;
+
+		for (int i = 0; i < count; i++) {
+			if (i == s->sys_cursor) selected = kept;
+			if (!strcmp(s->sys.systems[i].tag, APPS_TAG)) continue;
+			if (i != kept) {
+				s->sys.systems[kept] = s->sys.systems[i];
+				words[kept] = words[i];
+			}
+			kept++;
+		}
+		if (!kept) goto none;
+		count = kept;
+		s->sys_cursor = selected < count ? selected : count - 1;
+	}
 	s->sys.count = count;
 	s->screen = SCREEN_SYSTEMS;
 	s->tint = s->sys.systems[s->sys_cursor].accent;

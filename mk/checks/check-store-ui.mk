@@ -64,12 +64,25 @@ CHECKS += check-store-ui
 #| `python3 tools/store-ui-check.py --shots DIR` writes the pictures of the front, each tab, an
 #| app's page in each of its states and the questions, in both themes, at 4:3, 16:9 and 1:1
 
-check-store-ui: build-native/store-model-check native
+check-store-ui: build-native/store-model-check build-native/apphandoff-check build-native/app-preview-check native
+	@./build-native/app-preview-check
 	@./build-native/store-model-check
 	@python3 tools/store-ui-check.py
+	@python3 tools/store-early-check.py
+
+# Only home_saved_app and its parser are needed from the drawing code.
+build-native/app-preview-check: tools/app-preview-check.c src/shelf_draw.c FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -DZYPEROS_DESK -DZYPEROS_VERSION='"fixture"' \
+	      -Isrc -ffunction-sections -fdata-sections $$(pkg-config --cflags sdl2 SDL2_image SDL2_ttf) \
+	      -o $@ tools/app-preview-check.c src/shelf_draw.c $$(if [ "$$(uname -s)" = Darwin ]; then echo -Wl,-dead_strip; else echo -Wl,--gc-sections; fi) -lm
+
+build-native/apphandoff-check: tools/apphandoff-check.c src/apphandoff.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc -o $@ $<
 
 build-native/store-model-check: tools/store-model-check.c src/store_model.c src/store_model.h src/appcat.c \
-                                src/appcat.h src/zypack.c src/zypack.h src/appshelf.h src/appstate.h FORCE
+                                src/appcat.h src/appfirst.h src/zypack.c src/zypack.h src/appshelf.h src/appstate.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 	      -o $@ tools/store-model-check.c src/store_model.c src/appcat.c src/zypack.c

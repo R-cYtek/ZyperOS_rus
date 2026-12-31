@@ -759,11 +759,172 @@ opened() { : > "$T/zyapp-calls"; run state; grep -c "extract .*/lap-timer/app.zy
 ZYPEROS_APPS_FIRST="files=$(sha "$S1/app.zyper") books=" && export ZYPEROS_APPS_FIRST
 expect "where the first packs alone may start, another pack with no manifest beside it is never opened" "$(opened)" "0"
 ZYPEROS_APPS_FIRST="files=$(sha "$S1/app.zyper") books=$(sha "$L1/app.zyper")"
-expect "  ...and one that is named by its sum is" "$(opened)" "1"
+expect "  ...a known sum under another app ID is still refused" "$(opened)" "0"
+ZYPEROS_APPS_FIRST=""
+expect "  ...a present but empty list opens nothing" "$(opened)" "0"
+ZYPEROS_APPS_FIRST="lap-timer=$(sha "$L1/app.zyper")"
+expect "  ...the exact ID and sum allow the manifest to be read" "$(opened)" "1"
 unset ZYPEROS_APPS_FIRST
 expect "  ...as is any with nothing said of first packs" "$(opened)" "1"
 mv "$T/lap-manifest" "$L1/zyper.manifest"
 run state
+
+# Exercise the normal store entry points, not a separate implementation
+# of the matcher. Reuse the signed fixture lists and the local server.
+# Each card is new so an incorrect install cannot affect another case.
+first_card=$CARD
+first_st=$ST
+first_v1=$(sha "$WWW/packs/dice-tray-1.zyper")
+first_v2=$(sha "$WWW/packs/dice-tray-2.zyper")
+first_level=$(sed -n '3s/^api //p' "$T/list-10.txt")
+first_seq=0
+first_scratch() {
+	first_seq=$((first_seq + 1))
+	CARD=$T/first-$first_seq
+	ST=$CARD/Apps/.store
+	mkdir -p "$ST" "$CARD/ZyperOS"
+	cp "$T/list-10.txt" "$ST/apps-$first_level.txt"
+	date +%s > "$ST/refreshed"
+	: > "$T/zyapp-calls"
+}
+first_unchanged() {
+	for first_file in app.zyper zyper.manifest allowed icon.png about.txt data/progress; do
+		cmp -s "$first_saved/$first_file" "$first_app/$first_file" ||
+			bad "$1 changed $first_file on the card"
+	done
+}
+first_waits() {
+	first_asset=${3:-dice-tray-2.zyper}
+	run state
+	expect "$1, no impossible update on the shelf" "$rc:$(lines)" "0:"
+	first_gets=$(asked "packs/$first_asset")
+	# Keep the negative cases independent even if the first case fails.
+	first_update_card=$CARD
+	first_update_st=$ST
+	first_auto=$CARD-auto-$2
+	cp -R "$CARD" "$first_auto" || bad "could not copy the update fixture"
+	first_manual=$CARD-manual-$2
+	cp -R "$CARD" "$first_manual" || bad "could not copy the manual fixture"
+	CARD=$first_manual
+	ST=$CARD/Apps/.store
+	first_app=$CARD/Apps/dice-tray
+	: > "$T/zyapp-calls"
+	run update dice-tray --allow "" --build 2
+	expect "$1, a manual update needs another system" "$rc:$(state)" "2:needs-system"
+	first_unchanged "$1 manual"
+	[ ! -e "$CARD/Apps/.partial/dice-tray-2.zyper" ] || bad "$1 kept a manual partial"
+	CARD=$first_auto
+	ST=$CARD/Apps/.store
+	first_app=$CARD/Apps/dice-tray
+	run auto
+	expect "$1, automatic update skips the ineligible pack" "$rc:$(state):$(field updated)" "1:nothing:0"
+	first_unchanged "$1 automatic"
+	run gate dice-tray
+	expect "$1, the installed pack still passes the stop check" "$rc" "0"
+	expect "$1, neither path fetched the pack" "$(asked "packs/$first_asset")" "$first_gets"
+	have "$T/zyapp-calls" 'dice-tray-2.zyper' && bad "$1 extracted an ineligible download"
+	[ ! -e "$CARD/Apps/.partial/dice-tray-2.zyper" ] || bad "$1 kept a new partial"
+	CARD=$first_update_card
+	ST=$first_update_st
+	first_app=$CARD/Apps/dice-tray
+}
+for first_rule in "" "books=$first_v1" "dice-tray=$first_v2" "my-dice-tray=$first_v1" \
+                  "dice-tray=${first_v1}a" "dice-tray=$first_v2 books=$first_v1"; do
+	first_scratch
+	export ZYPEROS_APPS_FIRST="$first_rule"
+	first_gets=$(asked packs/dice-tray-1.zyper)
+	run install dice-tray --allow "" --build 1
+	expect "first packs, refused install $first_seq" "$rc:$(state)" "2:needs-system"
+	expect "  ...no download, even with a valid signed list" "$(asked packs/dice-tray-1.zyper)" "$first_gets"
+	none_of dice-tray && [ ! -s "$T/zyapp-calls" ] || bad "  ...a refused install opened or created a pack"
+done
+
+for first_order in old-first new-first; do
+	first_scratch
+	if [ "$first_order" = old-first ]; then
+		first_both="dice-tray=$first_v1 dice-tray=$first_v2"
+	else
+		first_both="dice-tray=$first_v2 dice-tray=$first_v1"
+	fi
+	export ZYPEROS_APPS_FIRST="$first_both"
+	run install dice-tray --allow "" --build 1
+	expect "first packs, build 1 installs with $first_order" "$rc:$(state)" "0:done"
+	first_app=$CARD/Apps/dice-tray
+	cmp -s "$first_app/app.zyper" "$WWW/packs/dice-tray-1.zyper" || bad "wrong first build"
+	first_saved=$T/saved-$first_order
+	printf 'one level\n' > "$first_app/data/progress"
+	cp -R "$first_app" "$first_saved"
+	cp "$T/list-20.txt" "$ST/apps-$first_level.txt"
+	ZYPEROS_APPS_FIRST="dice-tray=$first_v1"
+	first_waits "only the current build" current
+	ZYPEROS_APPS_FIRST="dice-tray=$first_v1 other=$first_v2"
+	first_waits "the new sum belongs to another ID" wrong
+
+	ZYPEROS_APPS_FIRST=$first_both
+	run state
+	expect "the eligible update appears" "$rc:$(lines)" "0:dice-tray update 2.0;"
+	if [ "$first_order" = old-first ]; then run update dice-tray --allow "" --build 2
+	else run auto
+	fi
+	expect "first packs, build 2 installs with $first_order" "$rc:$(state)" "0:done"
+	cmp -s "$first_app/app.zyper" "$WWW/packs/dice-tray-2.zyper" || bad "wrong updated pack"
+	cmp -s "$first_app/data/progress" "$first_saved/data/progress" || bad "the allowed update changed app data"
+done
+
+# A record may be eligible while the actual bytes fail verification.
+first_scratch
+first_sum=$(awk '$1 == "app" { keep = ($2 == "bad-byte") } keep && $1 == "sha256" { print $2; exit }' "$T/records10")
+export ZYPEROS_APPS_FIRST="bad-byte=$first_sum"
+run install bad-byte --allow "" --build 1
+expect "an eligible signed record with changed bytes is refused" "$rc:$(state)" "2:refused"
+none_of bad-byte && [ ! -s "$T/zyapp-calls" ] || bad "changed bytes reached extraction or installation"
+unset ZYPEROS_APPS_FIRST
+run install dice-tray --allow "" --build 1
+expect "an unrestricted system still accepts a normal install" "$rc:$(state)" "0:done"
+CARD=$first_card
+ST=$first_st
+
+# Use an actual second pack whose requirements match the signed record.
+first_scratch
+pack dice-stick dice-tray 2 2.0 'needs stick'
+rec dice-stick dice-tray 2 2.0 'needs stick' |
+    sign 22 "$T/key.pem" "$T/keys" "$T/list-stick.txt" "$first_level"
+export ZYPEROS_STORE_STICK=0
+run install dice-tray --allow "" --build 1
+expect "no stick needed by build 1" "$rc:$(state)" "0:done"
+first_app=$CARD/Apps/dice-tray
+first_saved=$T/saved-stick
+printf 'one level\n' > "$first_app/data/progress"
+cp -R "$first_app" "$first_saved"
+cp "$T/list-stick.txt" "$ST/apps-$first_level.txt"
+first_stick_gets=$(asked packs/dice-stick.zyper)
+first_waits "the new build needs a stick" stick dice-stick.zyper
+expect "no transfer of a stick-only update" "$(asked packs/dice-stick.zyper)" "$first_stick_gets"
+ZYPEROS_STORE_STICK=1
+run state
+expect "a device with a stick sees the update" "$rc:$(lines)" "0:dice-tray update 2.0;"
+run update dice-tray --allow "" --build 2
+expect "a device with a stick installs build 2" "$rc:$(state)" "0:done"
+cmp -s "$first_app/data/progress" "$first_saved/data/progress" || bad "progress changed"
+unset ZYPEROS_STORE_STICK
+first_scratch
+cp "$T/list-stick.txt" "$ST/apps-$first_level.txt"
+first_stick_gets=$(asked packs/dice-stick.zyper)
+run install dice-tray --allow "" --build 2
+expect "a missing hardware declaration grants no stick" "$rc:$(state)" "2:needs-system"
+export ZYPEROS_STORE_STICK=1 ZYPEROS_STORE_PIN="$first_v1"
+run install dice-tray --allow "" --build 1
+expect "a newer build still gets a new question before transfer" "$rc:$(state)" "6:asks"
+run install dice-tray --allow "" --build 2
+expect "a changed digest invalidates the saved choice" "$rc:$(state)" "2:refused"
+expect "no stale or unsupported choice downloads the pack" "$(asked packs/dice-stick.zyper)" "$first_stick_gets"
+none_of dice-tray || bad "an unsupported pack reached the card"
+ZYPEROS_STORE_PIN=$(sha "$WWW/packs/dice-stick.zyper")
+run install dice-tray --allow "" --build 2
+expect "the exact choice on a capable device installs" "$rc:$(state)" "0:done"
+unset ZYPEROS_STORE_PIN ZYPEROS_STORE_STICK
+CARD=$first_card
+ST=$first_st
 
 # --- stop ----------------------------------------------------------------------
 echo "a stop line"
