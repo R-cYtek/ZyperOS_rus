@@ -43,7 +43,7 @@ own size and rate.
 | Handheld | With `ZY_VIDEO_LOW_DELAY` | Not enough time for |
 |---|---|---|
 | GKD Pixel 2 | H.264, 640 x 480 at 60 a second in four slices, and what is smaller or slower | The same in one slice; 1280 x 720 at 30; HEVC |
-| R36S | H.264, 640 x 480 at 60 a second in four slices, and what is smaller or slower | The same in one slice, which holds at 30 |
+| R36S | H.264, 640 x 480 at 60 a second in four slices, and what is smaller or slower | The same in one slice, which holds at 30. Not measured: 1280 x 720 and HEVC |
 
 No other handheld has been measured yet. A yes is for **four slices a
 picture**: `zy_video_can` does not know how many a sender will send, so an

@@ -161,7 +161,8 @@ extern const dev_default dev_coreopts_r36s[];
 
 /* tools/zyvideo-bench.c on 1.1.3-rc.2, 5 Mbit/s in four slices beside sound
  * and 6 Mbit/s of packets, ten minutes: 95 units in 100 inside 10.4 ms, none
- * refused, 70 degrees at most. One slice at 60 does not hold */
+ * refused, 70 degrees at most. One slice holds at 30 and not at 60, so an app
+ * asks its sender for four. 1280x720 and HEVC were not measured */
 static const dev_video r36s_video[] = {
 	{ "h264", 640, 480, 60, .low_delay = true },
 	{ 0 },
