@@ -588,6 +588,7 @@ int main(int argc, char **argv)
 
 		if (!strcmp(argv[a], "--gles")) {
 			SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
+			SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");     /* as a handheld draws (src/device/pixel2.c) */
 			g_gles = true;
 			continue;
 		}

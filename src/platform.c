@@ -746,9 +746,11 @@ static SDL_Texture *keep_frame(SDL_Renderer *r, SDL_Texture *frame, const plat_u
 	SDL_SetTextureScaleMode(frame, SDL_ScaleModeNearest);
 	ok = SDL_SetTextureBlendMode(frame, SDL_BLENDMODE_NONE) == 0 && SDL_SetRenderTarget(r, t) == 0 &&
 	     SDL_RenderCopy(r, frame, NULL, NULL) == 0;
+	/* First the target, which draws the copy where SDL batches: a texture's
+	 * scale mode is the GPU's at once, for a copy still in the queue too */
+	SDL_SetRenderTarget(r, frame);
 	SDL_SetTextureScaleMode(frame, how);
 	SDL_SetTextureBlendMode(frame, was);
-	SDL_SetRenderTarget(r, frame);
 	if (ok) return t;
 	fprintf(stderr, "grab: the frame is not kept: %s\n", SDL_GetError());
 	SDL_DestroyTexture(t);
