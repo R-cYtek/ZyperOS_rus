@@ -39,9 +39,9 @@ int main(void)
 	CHECK(saver_step(60, +1) == 120 && saver_step(120, +1) == 300 && saver_step(300, +1) == 600,
 	      "right goes up the ladder");
 	CHECK(saver_step(600, +1) == 600, "and stops at 10 minutes");
-	CHECK(saver_step(60, -1) == 30 && saver_step(30, -1) == 0, "left goes down to off");
+	CHECK(saver_step(60, -1) == 30 && saver_step(30, -1) == 15 && saver_step(15, -1) == 0, "left goes down to off");
 	CHECK(saver_step(0, -1) == 0, "and stops at off");
-	CHECK(saver_step(0, +1) == 30, "off goes up to 30 s");
+	CHECK(saver_step(0, +1) == 15 && saver_step(15, +1) == 30 && saver_step(30, +1) == 60, "off goes up to 15 s, and on");
 	CHECK(saver_step(45, +1) == 300 || saver_step(45, +1) == 120,
 	      "a value off the ladder lands on a rung (%d)", saver_step(45, +1));
 	CHECK(SAVER_DEFAULT_S == 60, "a minute to start with");

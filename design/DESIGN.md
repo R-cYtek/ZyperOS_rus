@@ -7591,8 +7591,8 @@ came with them: orange, red, blue and brown, each with its shade. Host shot:
 none).
 
 **When.** **MENU > Screensaver**, on Display after Battery Icon, opens the
-page of 11.38, whose first row is **Screensaver**: **off**, or after 30 s, 1,
-2, 5 or 10 min with nothing pressed; **1 min** to start with. It starts only on the
+page of 11.38, whose first row is **Screensaver**: **off**, or after 15 s
+*(2026-12-31)*, 30 s, 1, 2, 5 or 10 min with nothing pressed; **1 min** to start with. It starts only on the
 shelf, the home or a games shelf, once its delay has passed with no button
 down. Never in a game, over a menu, MP4's shelf, its Now Playing or File Transfer, and
 not while music plays, File Transfer is on behind the shelf, a long task
@@ -7740,7 +7740,7 @@ most three rows:
   in the gap, the time under each in **meta**, as wide as the words beside it
   leave. The one the cursor's row is about has the **accent-ink** ring and its
   words in **text**.
-- **Home:** **Screensaver** (Off, or after 30 s to 10 min), **Shows** (11.37)
+- **Home:** **Screensaver** (Off, or after 15 s to 10 min), **Shows** (11.37)
   and **Plays For** (1, 2, 5, 10 or 30 min, 1 hour, Until a press; 5 min on a
   new card). With the screensaver off, **Turns Off After** in place of the
   last two. Until a press ends at 20% of battery, and the words under the

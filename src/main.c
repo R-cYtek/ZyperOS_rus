@@ -3698,8 +3698,8 @@ void auto_off_save(int seconds)
 }
 
 /* MENU > Screensaver (src/saver.h): the seconds with nothing pressed on the
- * shelf before the video snaps play, 0 for never. Stepped round on Auto Off's
- * ladder (saver_step); a minute to start with. */
+ * shelf before it comes, 0 for never. Stepped on a ladder of its own
+ * (saver_step); a minute to start with. */
 int g_saver_s = SAVER_DEFAULT_S;
 saver_shows g_saver_shows;
 

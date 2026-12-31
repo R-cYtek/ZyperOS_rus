@@ -392,6 +392,8 @@ static void cards(void)
 	      "1.1.2 untouched: %u, %u, %u: 2 min as before, then the dim", f.saver, f.dim, f.off);
 	f = play(kept(30, 600), QUIET, 5000, 1200000u);
 	CHECK(f.saver == 30000u && f.dim == 600000u && f.off == 620000u, "30 s and 10 min: %u, %u, %u", f.saver, f.dim, f.off);
+	f = play((putdown_set){ .saver_s = 15, .play_s = 60, .off_s = 120 }, QUIET, 5000, 700000u);
+	CHECK(f.saver == 15000u && f.dim == 75000u && f.off == 95000u, "15 s, for a minute: %u, %u, %u", f.saver, f.dim, f.off);
 	f = play(fresh, QUIET, 5000, 700000u);
 	CHECK(f.saver == 60000u && f.dim == 360000u && f.off == 380000u, "a new card: %u, %u, %u", f.saver, f.dim, f.off);
 }

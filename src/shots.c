@@ -2210,7 +2210,8 @@ static void shot_draw_look(app *a)
 
 		if (ch && shot_pick_at >= 0) {
 			ui_fit_frame();   /* the list covers the page's words (the host's fit check) */
-			shot_list_draw(a, ch->title ? ch->title : T(!strcmp(t, "game") ? S_PUTDOWN_OFF_AFTER : S_PUTDOWN_PLAYS), ch, menu_std_width(a), MENU_ZYPEROS);
+			shot_list_draw(a, ch->title ? ch->title : T(!strcmp(t, "game") ? S_PUTDOWN_OFF_AFTER : !strcmp(t, "home") && shot_look_row == 0 ? S_SYSMENU_SCREENSAVER : S_PUTDOWN_PLAYS),
+			               ch, menu_std_width(a), MENU_ZYPEROS);
 		}
 		return;
 	}

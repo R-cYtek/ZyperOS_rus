@@ -1257,9 +1257,9 @@ handheld never turns off sooner than before.
 </div>
 
 The screensaver comes on when nothing has been pressed on the home screen or a
-shelf for the time you pick, a minute to start with. **Any button** goes back
-to the shelf as it was, and does nothing else. The volume and brightness
-buttons change their own setting and leave it be.
+shelf for the time you pick, 15 seconds to 10 minutes, a minute to start with.
+**Any button** goes back to the shelf as it was, and does nothing else. The
+volume and brightness buttons change their own setting and leave it be.
 
 **MENU > Screensaver > Shows** picks what plays. A opens the list, with a
 picture of each, and the tutorial asks for it too. Rest on one for two

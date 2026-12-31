@@ -4,13 +4,16 @@
 
 #include "design.h"
 
-static const int LADDER[] = { 0, 30, 60, 120, 300, 600 };
+static const int LADDER[] = { 0, 15, 30, 60, 120, 300, 600 };
 #define LADDER_N ((int)(sizeof LADDER / sizeof LADDER[0]))
 
 int saver_step(int seconds, int dir)
 {
-	int k, at = 2;               /* an unknown value starts from the default's rung */
+	int k, at = 0;
 
+	/* An unknown value starts from the default's rung */
+	for (k = 0; k < LADDER_N; k++)
+		if (LADDER[k] == SAVER_DEFAULT_S) at = k;
 	for (k = 0; k < LADDER_N; k++)
 		if (LADDER[k] == seconds) { at = k; break; }
 	at += dir;

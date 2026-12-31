@@ -2374,6 +2374,7 @@ EXTRA.setdefault("menu-display-theme", ("demo", "PS1", ["--menu-tab", "1", "--me
 # play and the cable's other one
 for _k, _name in enumerate(("saver", "shows", "plays")):
     EXTRA.setdefault("putdown-home-" + _name, ("demo", "PS1", ["--look-page", "putdown-home", str(_k)]))
+EXTRA.setdefault("putdown-saver-list", ("demo", "PS1", ["--look-page", "putdown-home", "0", "--pick-at", "1"]))
 EXTRA.setdefault("putdown-home-off", ("demo", "PS1", ["--look-page", "putdown-home", "1"]))
 SHOT_PUTDOWN = {"putdown-home-off": {"saver": "0"}}
 EXTRA.setdefault("putdown-home-never", ("demo", "PS1", ["--look-page", "putdown-home", "1"]))

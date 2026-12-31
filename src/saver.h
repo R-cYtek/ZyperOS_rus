@@ -27,8 +27,8 @@
  * (SAVER_MIN_BATTERY), and a battery that falls there ends it. */
 
 /* The delay: seconds with nothing pressed on the shelf, 0 for never, stepped
- * round the way Auto Off's is (30 s, 1, 2, 5 and 10 minutes). One minute to
- * start with. */
+ * the way Auto Off's is, with a rung more at the foot (15 and 30 s, 1, 2, 5
+ * and 10 minutes). One minute to start with. */
 #define SAVER_DEFAULT_S 60
 int saver_step(int seconds, int dir);   /* the next rung, clamped at both ends */
 
