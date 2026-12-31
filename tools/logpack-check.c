@@ -113,6 +113,7 @@ static void pack(void)
 	FILE *f;
 	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_card2 = false, found_batt = false, found_upd = false,
 	     found_upd1 = false, found_test = false;
+	int found_jq = 0;
 	int files = 0;
 
 	printf("a whole pack, unpacked again\n");
@@ -120,7 +121,15 @@ static void pack(void)
 	snprintf(p, sizeof p, "%s/logs", dir);
 	mkdir(p, 0755);
 	snprintf(p, sizeof p, "%s/logs/zyperos.log", dir);
-	if ((f = fopen(p, "w"))) { fputs("wifi: connected to ReinFi\n", f); fclose(f); }
+	if ((f = fopen(p, "w"))) {
+		fputs("wifi: connected to ReinFi\n"
+		      "/private/user/My Port.sh: line 4: jq: command not found\n"
+		      "port: missing command jq\n"
+		      "/private/user/Port.sh: 3: dialog: not found\n"
+		      "./sudo: 55: exec: private-value: not found\n"
+		      "port: missing command private-value\n", f);
+		fclose(f);
+	}
 	snprintf(p, sizeof p, "%s/logs/zyperos.log.1", dir);
 	if ((f = fopen(p, "w"))) { fputs("bt: headset C0:86:B3:A7:48:7F\n", f); fclose(f); }
 	snprintf(p, sizeof p, "%s/logs/wifi.log", dir);
@@ -191,6 +200,8 @@ static void pack(void)
 	if ((f = popen(cmd, "r"))) {
 		if (fgets(line, sizeof line, f)) files = atoi(line);
 		while (fgets(line, sizeof line, f)) {
+			if (!strcmp(line, "port: missing command jq\n")) found_jq++;
+			CHECK(!strstr(line, "/private/user") && !strstr(line, "private-value"), "a command exposed private text");
 			if (strstr(line, "ReinFi") || strstr(line, "C0:86") || strstr(line, "ericr"))
 				CHECK(0, "a name got through: %s", line);
 			if (strstr(line, "R...i")) found_net = true;
@@ -207,6 +218,7 @@ static void pack(void)
 	}
 	CHECK(files == 14, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, the battery's log, a crash report, sppad.log, "
 	      "System Update's two logs, the tests' results and about.txt, not the other files: %d", files);
+	CHECK(found_jq == 1, "one missing command in the boot log, got %d", found_jq);
 	CHECK(found_test, "the tests' results went in");
 	CHECK(found_sys, "the system's log from outside the folder went in");
 	CHECK(found_card2, "the second card's checks went in");
@@ -685,6 +697,11 @@ static void ports(void)
 		mkdir(p, 0755);
 		snprintf(p, sizeof p, "%s/Ports/p%02d/log.txt", dir, i);
 		snprintf(text, sizeof text, "port p%02d: Error: libSDL2_mixer-2.0.so.0 not found\n", i);
+		if (i == 3) snprintf(text, sizeof text,
+		                     "/private/user/Port.sh: line 2: xrandr: command not found\n"
+		                     "sh: /private/user/cmd: not found\n"
+		                     "bash: line 3: helper --arg: command not found\n"
+		                     "sh: private-value: not found\n");
 		put(p, text, base + 60 * i);
 		snprintf(p, sizeof p, "%s/Ports/p%02d.sh", dir, i);
 		put(p, "#!/bin/bash\n", base + 60 * i);
@@ -800,6 +817,18 @@ static void ports(void)
 	snprintf(p, sizeof p, "%s/ports/p03/log.txt", un);
 	CHECK(stat(p, &st) == 0 && st.st_mtime == base + 180,
 	      "the time the log was written kept: %ld, wanted %ld", (long)st.st_mtime, (long)(base + 180));
+	if ((f = fopen(p, "r"))) {
+		bool command = false, omitted = false;
+
+		while (fgets(line, sizeof line, f)) {
+			if (!strcmp(line, "port: missing command xrandr\n")) command = true;
+			if (!strcmp(line, "port: missing command (name omitted)\n")) omitted = true;
+			CHECK(!strstr(line, "/private") && !strstr(line, "--arg") && !strstr(line, "private-value"),
+			      "a port command exposed private text");
+		}
+		fclose(f);
+		CHECK(command && omitted, "port log lacks a command or a withheld name");
+	} else CHECK(0, "no port log");
 
 	snprintf(cmd, sizeof cmd, "cd '%s' && grep -rh . pk/ports", dir);
 	if ((f = popen(cmd, "r"))) {

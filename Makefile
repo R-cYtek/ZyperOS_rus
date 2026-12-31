@@ -1497,8 +1497,9 @@ build-native/portzip-check: tools/portzip-check.c src/portzip.c src/portzip.h $(
 # runs; with file names, what it says of each
 check-portwhy: build-native/portwhy-check
 	@./build-native/portwhy-check
+	@CC="$(CC)" python3 -B tools/port-command-check.py
 
-build-native/portwhy-check: tools/portwhy-check.c src/portwhy.c src/portwhy.h tools/pkdrew.c tools/pkdrew.h \
+build-native/portwhy-check: src/portcmd.h tools/portwhy-check.c src/portwhy.c src/portwhy.h tools/pkdrew.c tools/pkdrew.h \
                             src/portclosed.c src/portclosed.h src/confirmq.c src/confirmq.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o $@ tools/portwhy-check.c src/portwhy.c tools/pkdrew.c \
@@ -4959,7 +4960,7 @@ build-native/mp4lib-check: tools/mp4lib-check.c src/mp4lib.c src/mp4lib.h src/vi
 check-logpack: build-native/logpack-check
 	@./build-native/logpack-check
 
-build-native/logpack-check: tools/logpack-check.c src/logpack.c src/logpack.h src/logsaved.c src/logsaved.h FORCE
+build-native/logpack-check: src/portcmd.h tools/logpack-check.c src/logpack.c src/logpack.h src/logsaved.c src/logsaved.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -pthread \
 	      -o $@ tools/logpack-check.c src/logpack.c src/logsaved.c -lz

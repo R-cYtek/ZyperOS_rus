@@ -16,6 +16,7 @@
 
 #include "../src/portclosed.h"
 #include "../src/portwhy.h"
+#include "../src/portcmd.h"
 #include "../src/i18n.h"
 #include "pkdrew.h"
 
@@ -297,6 +298,60 @@ static int read_log(const char *path)
 	return 0;
 }
 
+/* A retry and a helper inside the same run, a stale line from another,
+ * and no new process, command probe or change of the exit diagnosis. */
+static void missing_commands(void)
+{
+	static const char old[] = "bash: line 9: stale: command not found\n";
+	static const char want[] =
+		"\n" PORTCMD_PREFIX "dialog\n" PORTCMD_PREFIX "xrandr\n" PORTCMD_PREFIX "jq\n"
+		PORTCMD_PREFIX "wget\n" PORTCMD_PREFIX "file\n" PORTCMD_PREFIX "taskset\n"
+		PORTCMD_PREFIX "helper-v2\n" PORTCMD_PREFIX PORTCMD_OTHER "\n";
+	char offset[32], text[1024] = { 0 };
+	FILE *in = tmpfile(), *out = tmpfile();
+	size_t i;
+
+	count++;
+	if (!in || !out) { fails++; goto done; }
+	fputs(old, in);
+	snprintf(offset, sizeof offset, "%zu", sizeof old - 1);
+	fputs(P "A Port.sh: line 31: dialog: command not found\r\n"
+	      "/roms/ports/PortMaster/funcs.txt: line 1: xrandr: command not found\n"
+	      "port: ended, 0\nport: /roms/ports/A Port.sh again, with OpenGL\n"
+	      "/bin/sh: 1: jq: not found\n"
+	      "sh: exec: jq: not found\n"
+	      "env: can't execute 'wget': No such file or directory\n"
+	      "/synthetic card/port.sh: 2: file: not found\n"
+	      "./sudo: 55: exec: taskset: not found\n"
+	      "bash: line 2: helper-v2: command not found\n"
+	      "bash: line 2: /private/name --arg: command not found\n"
+	      "bash: line 2: tool --arg: command not found\n"
+	      "sh: --option: not found\n"
+	      "bash: line 2: abc=def: command not found\n"
+	      "port: missing command made-up\n"
+	      "file: No such file or directory\n"
+	      "command -v fake\n"
+	      "a library not found\n", in);
+	fputs("sh: binary: not found", in);
+	fputc(0, in);
+	fputs("sh: skipped: not found\n", in);
+	for (i = 0; i < 2300; i++) fputc('x', in);
+	fputs("sh: truncated: not found\n", in);
+	fputs("sh: no-newline: not found", in);
+	portcmd_notes(in, "-1", out);
+	portcmd_notes(in, "1junk", out);
+	portcmd_notes(in, "999999999999999999999999", out);
+	portcmd_notes(in, offset, out);
+	rewind(out);
+	if (fread(text, 1, sizeof text - 1, out) != sizeof want - 1 || strcmp(text, want)) {
+		printf("  FAIL missing command notes differ\n");
+		fails++;
+	}
+done:
+	if (out) fclose(out);
+	if (in) fclose(in);
+}
+
 int main(int argc, char **argv)
 {
 	int i, bad = 0;
@@ -307,6 +362,7 @@ int main(int argc, char **argv)
 		return bad;
 	}
 	printf("check-portwhy:\n");
+	missing_commands();
 
 	/* The loader: a library nobody has */
 	is("./nblood" LOADING "libFLAC.so.8" CANNOT "\n", PORTWHY_LIBRARY, "libFLAC.so.8");

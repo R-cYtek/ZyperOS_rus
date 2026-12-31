@@ -250,6 +250,7 @@
 #include "safemove.h"
 #include "pminstall.h"
 #include "portclosed.h"
+#include "portcmd.h"
 #include "portzip_run.h"
 #include "portload.h"
 #include "loadstate.h"
@@ -8425,6 +8426,28 @@ static int mp4_follow_main(void)
 	return 0;
 }
 
+/* launch.sh sends the port and this call to the same boot log. Read
+ * only the regular file stderr already holds. No path from a script and
+ * no walk of either card. A terminal, pipe or old image has no summary. */
+static void port_command_log(void)
+{
+	const char *from = getenv("ZYPEROS_PORT_LOG_FROM");
+	struct stat log_file, opened;
+	FILE *in;
+	int fd;
+
+	if (!from || !*from || fstat(STDERR_FILENO, &log_file) != 0 || !S_ISREG(log_file.st_mode)) return;
+	fd = open("/proc/self/fd/2", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0) return;
+	if (fstat(fd, &opened) != 0 || opened.st_dev != log_file.st_dev ||
+	    opened.st_ino != log_file.st_ino || !(in = fdopen(fd, "r"))) {
+		close(fd);
+		return;
+	}
+	portcmd_notes(in, from, stderr);
+	fclose(in);
+}
+
 /* --port-played (src/stats.h, "a program of its own"): the session of the
  * program that just ended closed in the library database, from the note the
  * launcher left as it handed the program over, and the note removed. launch.sh
@@ -8439,6 +8462,7 @@ static int port_played_main(void)
 	paths_init();
 	db_paths_ready(dev, sizeof dev, lib, sizeof lib, env, sizeof env);
 	if (!db_init(dev, lib, env)) {
+		port_command_log();
 		fprintf(stderr, "port: no library database; its play time is not kept\n");
 		return 1;
 	}
@@ -8463,6 +8487,7 @@ static int port_played_main(void)
 		unlink(plat_flag(PORTGFX_FAILED));
 	}
 	db_shutdown();
+	port_command_log();
 	fprintf(stderr, "port: %s\n", closed ? "its play time kept" : "no play time to keep");
 	return 0;
 }

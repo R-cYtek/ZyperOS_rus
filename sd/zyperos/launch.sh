@@ -2624,13 +2624,19 @@ while : ; do
 			esac
 			;;
 		esac
+		# Only the port's own output since this point. Keep the offset
+		# outside its environment. No extra descriptors in the game.
+		PORT_LOG_FROM=
+		if [ -z "$GAME" ]; then
+			PORT_LOG_FROM=$(stat -c %s "$LOG" 2>/dev/null) || PORT_LOG_FROM=
+		fi
 		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP" "$PMPORTS" "$HEADSET" "$GFX"
 		# Its play time, closed now that it has ended (src/stats.h, "a
 		# program of its own"): the launcher handed the session over as it
 		# handed the program over, and this ends it, before a power-off
 		# below too, so the game is on Recents with its time however it
 		# ended. A start of the launcher with nothing on the screen.
-		"$ZYPEROS_DIR/zyperos.elf" --port-played >> "$LOG" 2>&1
+		ZYPEROS_PORT_LOG_FROM="$PORT_LOG_FROM" "$ZYPEROS_DIR/zyperos.elf" --port-played >> "$LOG" 2>&1
 		# POWER, or the battery run flat, over the port (port_power)
 		[ -f /tmp/zyperos_poweroff ] && break
 		cd "$ZYPEROS_DIR"
