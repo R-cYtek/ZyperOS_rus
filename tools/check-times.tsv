@@ -1,6 +1,7 @@
 check-a133host	3.2
 check-a133supply	0.7
 check-about	1.1
+check-about-frames	521.5
 check-about-shots	218.4
 check-about-thanks	1.2
 check-accounts-redirect	69.7
@@ -43,6 +44,7 @@ check-bios	2.0
 check-blog	68.8
 check-blur	2.1
 check-board-test	58.5
+check-board-test-walk	300.0
 check-boost	1.7
 check-boot-files	1.0
 check-bootbright	0.9
