@@ -79,11 +79,11 @@
     <string name="zy_board_group_clone">Платы-клоны</string>
     <string name="zy_board_group_panel">По экрану</string>
     <string name="zy_board_clone_hint">Плата с одной микросхемой RAM вверху слева, рядом с чипом Rockchip, — клон, даже с надписью R36S-V12 (у настоящей V12 их две). Названия взяты из dArkOS.</string>
-    <string name="zy_board_group_motor">Мотор вибрации</string>
-    <string name="zy_motor_title">Мотор вибрации, добавленный в эту R36S</string>
+    <string name="zy_board_group_motor">Вибромотор</string>
+    <string name="zy_motor_title">Есть вибромотор</string>
     <string name="zy_motor_off">Только если вы или мастер установили его внутрь. Без этого он работает всё время.</string>
     <string name="zy_motor_on">Он работает, когда игра вибрирует, а остальное время неподвижен.</string>
-    <string name="zy_board_not_sure">Не уверен</string>
+    <string name="zy_board_not_sure">Не знаю</string>
     <string name="zy_board_not_sure_desc">Ничего не записывает: карта использует экран %1$s по умолчанию.</string>
     <string name="zy_board_hint_black">Если экран остаётся чёрным, выберите другую плату и установите снова.</string>
     <string name="zy_panel_title">Какой экран у вашей консоли %1$s?</string>
@@ -144,8 +144,8 @@
     <string name="zy_review_update_what">%1$s заменит систему на ней. Игры, музыка и сохранения останутся.</string>
     <string name="zy_review_board">Плата: %1$s.</string>
     <string name="zy_review_panel">Экран: %1$s.</string>
-    <string name="zy_review_motor_added">мотор вибрации добавлен</string>
-    <string name="zy_review_motor">Ваш добавленный мотор вибрации работает в играх, а не всё время.</string>
+    <string name="zy_review_motor_added">добавлен вибромотор</string>
+    <string name="zy_review_motor">Ваш добавленный вибромотор работает в играх, а не всё время.</string>
     <string name="zy_review_erase_tick">Стереть %1$s, %2$s</string>
     <string name="zy_review_hint">Не двигайте телефон и кардридер, пока идёт запись карты: движущийся кардридер может потерять соединение.</string>
     <string name="zy_need_tick">Отметьте поле, чтобы стереть эту карту.</string>
@@ -267,4 +267,11 @@
     <string name="zy_stock_some">Ваша комплектная карта подходит к этим вариантам. Выберите название, напечатанное на плате или на консоли.</string>
     <string name="zy_stock_some_panel">Ваша комплектная карта подходит к этим вариантам. Выберите название на плате или %1$s, если его не видно.</string>
     <string name="zy_stock_put_back">Затем вставьте обратно карту для ZyperOS.</string>
+    <string name="zy_need_board">Выберите плату или «Не знаю».</string>
+    <string name="zy_card_several">В этом кардридере несколько карт. Оставьте только одну.</string>
+    <string name="zy_fix_dark">Исправить чёрный экран</string>
+    <string name="zy_finished_dark">Вставьте карту и нажмите POWER.</string>
+    <string name="zy_stock_head">Не видите название?</string>
+    <string name="zy_stock_pick">Выбрать файл .dtb</string>
+    <string name="zy_stock_unreadable">Не удалось прочитать %1$s.</string>
 </resources>
