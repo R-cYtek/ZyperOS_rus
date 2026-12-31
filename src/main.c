@@ -48,6 +48,7 @@
 #include "gamern_screen.h"
 #include "storage_screen.h"
 #include "album_screen.h"
+#include "albumgrid.h"
 #include "media_screen.h"
 #include "menu_panel.h"
 #include "confirmq.h"
@@ -1688,6 +1689,8 @@ static bool screen_card_paths(app *a, int s, int o, const game_entry *g, char *f
 
 void view_load(app *a)
 {
+	a->grid_zoom = db_get_int(db_dev(), GG_ZOOM_KEY, ALB_ZOOM_SHIPS);
+	if (a->grid_zoom < 0 || a->grid_zoom >= ALB_ZOOMS) a->grid_zoom = ALB_ZOOM_SHIPS;
 	recents_picture_load();
 	for (int i = 0; i < a->sys.count; i++) {
 		a->view[i].listed = view_listed(a->sys.systems[i].tag);
@@ -11732,6 +11735,7 @@ int main(int argc, char *argv[])
 				{ "a", IN_ACCEPT }, { "b", IN_BACK }, { "x", IN_X }, { "y", IN_Y },
 				{ "up", IN_UP }, { "down", IN_DOWN }, { "left", IN_LEFT },
 				{ "right", IN_RIGHT }, { "l1", IN_L1 }, { "r1", IN_R1 }, { "start", IN_START },
+				{ "l2", IN_L2 }, { "r2", IN_R2 },
 			};
 			size_t len = strcspn(k, ",");
 			unsigned j;
@@ -11745,6 +11749,14 @@ int main(int argc, char *argv[])
 			memset(&a.in, 0, sizeof a.in);
 			a.in.pressed[KEYS[j].b] = true;
 			a.screen = SCREEN_GAMES;
+			if (KEYS[j].b == IN_L2 || KEYS[j].b == IN_R2) {
+				/* --shot-at needs the grid at rest before the zoom press. */
+				if (shot_at >= 0 && a.view[a.sys_cursor].grid) {
+					prime_window(&a, a.sys_cursor);
+					draw_shelf(&a);
+				}
+				song_keys(&a);
+			}
 			update_games(&a);
 			memset(&a.in, 0, sizeof a.in);
 			fprintf(stderr, "shelf-press: %s -> %s [%s] %d/%d\n", KEYS[j].w,
@@ -12271,7 +12283,7 @@ int main(int argc, char *argv[])
 		 * Both handles its own, because there MENU and B mean two different
 		 * menus and the screen cannot say which. */
 		if (a.in.pressed[IN_MENU]) { jumppop_hide(); zyperos_menu(&a); continue; }
-		/* L2/R2, the menu music's tracks, on either screen */
+		/* L2/R2 resize the game grid, and change tracks elsewhere. */
 		song_keys(&a);
 		if (a.screen == SCREEN_SYSTEMS) update_systems(&a);
 		else update_games(&a);
