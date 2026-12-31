@@ -1,3 +1,12 @@
 {
- "What it does": "Tác dụng"
+ "What it does": "Tác dụng",
+ "In this part: zy_size_text.": "Trong phần này: zy_size_text.",
+ "In this part: <code>zy_size_text</code>.": "Trong phần này: <code>zy_size_text</code>.",
+ "Header": "Header",
+ "1 function, 0 types": "1 hàm, 0 kiểu",
+ "Function": "Hàm",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any)": "<code>bytes</code> theo cách hệ thống viết dung lượng, bằng ngôn ngữ của người chơi, vào <code>out</code> dài <code>n</code> byte (32 là đủ chứa mọi giá trị)",
+ "<a href=\"#zy_size_text\">zy_size_text</a>": "<a href=\"#zy_size_text\">zy_size_text</a>",
+ "Level 1": "Cấp 1",
+ "<code>bytes</code> as the system writes a size, in the player's language, into <code>out</code> of <code>n</code> bytes (32 hold any): \"212 KB\", \"37 MB\", \"1.4 GB\", \"2.0 TB\", and \"1,4 Go\" in French, which writes octets and a comma. Whole kilobytes under a megabyte, rounded up; whole megabytes under a gigabyte; from there gigabytes, and from 1000 GB terabytes, with one decimal; a unit is 1000 of the one under it, as a card's size is printed on it. The units and the decimal mark are the system's own words, so an app has none of its own. False with \"\" where <code>out</code> has no room.": "<code>bytes</code> theo cách hệ thống viết dung lượng, bằng ngôn ngữ của người chơi, vào <code>out</code> dài <code>n</code> byte (32 là đủ chứa mọi giá trị): “212 KB”, “37 MB”, “1,4 GB”, “2,0 TB”, và “1,4 Go” trong tiếng Pháp, vốn viết đơn vị là octet và dùng dấu phẩy. Dưới một megabyte thì là số kilobyte nguyên, làm tròn lên; dưới một gigabyte là số megabyte nguyên; từ đó là gigabyte, và từ 1000 GB là terabyte, với một chữ số thập phân; mỗi đơn vị bằng 1000 đơn vị nhỏ hơn, như cách ghi dung lượng trên thẻ. Đơn vị và dấu thập phân là chữ của chính hệ thống, nên ứng dụng không có bộ riêng. Trả về false cùng “” khi <code>out</code> không đủ chỗ."
 }

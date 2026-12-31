@@ -31,5 +31,14 @@
  "Held by a check": "Под контролем проверки",
  "A page that names a file, a command or another page which does not exist fails <code class=\"nb\">make check-docs</code>. So does a reference table that is behind the code.": "Страница, которая называет несуществующий файл, команду или другую страницу, не проходит <code class=\"nb\">make check-docs</code>. То же с таблицей справочника, отставшей от кода.",
  "For people and for programs": "Для людей и для программ",
- "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Каждая страница также доступна как обычный текст по тому же адресу с <code>.md</code> в конце."
+ "Every page is also plain text, at the same address with <code>.md</code> at its end.": "Каждая страница также доступна как обычный текст по тому же адресу с <code>.md</code> в конце.",
+ "Build an app on your computer, change ZyperOS or add a handheld. Start with a small app and try it on three screen shapes.": "Создайте приложение на компьютере, измените ZyperOS или добавьте поддержку портативной консоли. Начните с небольшого приложения и проверьте его на экранах трёх форм.",
+ "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Make your first app</a> <a class=\"btn alt\" href=\"/docs/system/start/\">See how it works</a>": "<a class=\"btn go\" href=\"/docs/apps/first-app/\">Создать первое приложение</a> <a class=\"btn alt\" href=\"/docs/system/start/\">Посмотреть, как это работает</a>",
+ "<b>Make an app or a game</b><span>Use the C SDK to draw a screen, read the buttons and save your progress.</span>": "<b>Создать приложение или игру</b><span>С помощью SDK на C рисуйте экран, считывайте кнопки и сохраняйте прогресс.</span>",
+ "Starts with<em>Your first app</em>": "Начинается со страницы<em>Ваше первое приложение</em>",
+ "Find functions, types and examples from <code>zyper.h</code>.": "Найдите функции, типы и примеры из <code>zyper.h</code>.",
+ "Made from the header": "Создано из заголовочного файла",
+ "The zyper command": "Команда zyper",
+ "new, build, run, check, pack and push, each whole.": "new, build, run, check, pack и push, каждая целиком.",
+ "The SDK's own file": "Собственный файл SDK"
 }

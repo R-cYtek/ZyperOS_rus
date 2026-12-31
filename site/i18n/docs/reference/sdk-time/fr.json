@@ -1,3 +1,13 @@
 {
- "What it does": "Son rôle"
+ "What it does": "Son rôle",
+ "In this part: zy_time.": "Dans cette partie : zy_time.",
+ "In this part: <code>zy_time</code>.": "Dans cette partie : <code>zy_time</code>.",
+ "Header": "En-tête",
+ "1 function, 0 types": "1 fonction, 0 types",
+ "Function": "Fonction",
+ "Milliseconds since the app opened, by the clock the library itself moves by": "Millisecondes depuis l’ouverture de l’application, selon l’horloge avec laquelle la bibliothèque elle-même anime",
+ "<a href=\"#zy_time\">zy_time</a>": "<a href=\"#zy_time\">zy_time</a>",
+ "Level 1": "Niveau 1",
+ "Milliseconds since the app opened, by the clock the library itself moves by: every motion it draws (a question opening, a line sliding, the pop-up line) and every repeat it counts (a held direction in <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) is timed with it. Time an app's own motion with it too, and not with SDL's clock: in a run driven by a script (below) it counts the frames shown, 60 to the second, so the app draws the same frames each time. It wraps after 49 days: take the difference of two readings, as unsigned.": "Millisecondes depuis l’ouverture de l’application, selon l’horloge avec laquelle la bibliothèque elle-même anime : chaque mouvement qu’elle dessine (une question qui s’ouvre, une ligne qui glisse, la notification brève) et chaque répétition qu’elle compte (une direction maintenue dans <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) est chronométré avec elle. Chronométrez aussi avec elle les mouvements propres à l’application, et non avec l’horloge de SDL : dans une exécution pilotée par un script (ci-dessous) elle compte les trames montrées, 60 par seconde, l’application dessine donc les mêmes trames à chaque fois. Elle reboucle après 49 jours : prenez la différence de deux lectures, en non signé.",
+ "<span>In an example: network/main.c, line 241</span>": "<span>Dans un exemple : network/main.c, ligne 241</span>"
 }

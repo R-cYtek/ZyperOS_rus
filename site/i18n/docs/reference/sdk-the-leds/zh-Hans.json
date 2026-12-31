@@ -1,3 +1,24 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "For an app whose manifest asks for them (asks lights) and that the player allowed them (zy_allowed(app, \"lights\")), on a handheld that has LEDs...": "供清单中请求灯效（asks lights）且玩家允许（zy_allowed(app, \"lights\")）的应用，在带 LED 的掌机上……",
+ "For an app whose manifest asks for them (<code>asks lights</code>) and that the player allowed them (<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")), on a handheld that has LEDs (<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)). An app drives no LED: it says what happened, and the system shows it as it shows its own signs, by what the player set in LED Lights. So the color, the brightness and the length are the system's and the same in every app; a sign the player turned off does not show; a battery warning always comes first; and the system shows one sign of an app a second at the most.": "供清单中请求灯效（<code>asks lights</code>）且玩家允许（<a class=\"codelink\" href=\"/docs/reference/sdk-folders-and-saves/#zy_allowed\"><code>zy_allowed</code></a>(app, \"lights\")）的应用，在带 LED 的掌机上（<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code>zy_has</code></a>(app, <code>ZY_HAS_LIGHTS</code>)）。应用不驱动任何 LED：它说明发生了什么，系统按玩家在“LED 灯”中的设置像显示自己的信号一样显示。所以颜色、亮度和时长由系统决定，每个应用都一样；玩家关掉的信号不显示；电量警告总是优先；系统每秒最多显示一个应用的一个信号。",
+ "Header": "头文件",
+ "2 functions, 1 type": "2 个函数，1 个类型",
+ "zy_light_sign": "zy_light_sign",
+ "zy_light_has": "zy_light_has",
+ "zy_light": "zy_light",
+ "Function": "函数",
+ "Whether this handheld's LEDs have the sign <code>what</code>": "本掌机的 LED 是否有信号 <code>what</code>",
+ "Give the sign <code>what</code>.": "发出信号 <code>what</code>。",
+ "<a href=\"#zy_light_sign\">zy_light_sign</a>": "<a href=\"#zy_light_sign\">zy_light_sign</a>",
+ "Type": "字体",
+ "Name": "名称",
+ "Meaning": "含义",
+ "a thing the player waited for is done: a download, a save, a level": "玩家等待的某件事完成了：下载、保存、关卡",
+ "a thing to cheer: a record, a prize, a win": "值得庆祝的事：纪录、奖项、胜利",
+ "<a href=\"#zy_light_has\">zy_light_has</a>": "<a href=\"#zy_light_has\">zy_light_has</a>",
+ "Level 1": "级别 1",
+ "Whether this handheld's LEDs have the sign <code>what</code>: not every handheld with LEDs has every one, and a later API level may add signs. Ask this and never go by the handheld's name.": "本掌机的 LED 是否有信号 <code>what</code>：并非每台带 LED 的掌机都有全部信号，以后的 API 级别可能增加信号。请询问这个，绝不按掌机名称判断。",
+ "<a href=\"#zy_light\">zy_light</a>": "<a href=\"#zy_light\">zy_light</a>",
+ "Give the sign <code>what</code>. True where the wish went to the system; whether and when it shows is the system's. False, with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> saying why, where the handheld has no such sign, the app is not allowed the LEDs, or no LEDs are run here (a computer).": "发出信号 <code>what</code>。愿望送到系统时返回 true；是否及何时显示由系统决定。掌机没有该信号、应用未获 LED 许可，或这里不驱动任何 LED（电脑）时返回 false，<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a> 说明原因。"
 }

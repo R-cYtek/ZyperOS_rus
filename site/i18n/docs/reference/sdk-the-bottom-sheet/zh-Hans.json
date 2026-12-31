@@ -1,3 +1,23 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "What the thing on the screen is set to, with that thing still in sight: a panel risen from the screen's foot over the app's own page, as the system has...": "屏幕上的事物的设置项，且该事物仍在视野中：从屏幕底部升起、盖在应用自身页面上的面板，就像系统在……",
+ "What the thing on the screen is set to, with that thing still in sight: a panel risen from the screen's foot over the app's own page, as the system has over a song, a picture and a video. A title, up to three lines of facts, a rule and the rows, six in sight; where there are more, a small triangle says on which side and a bar at the panel's right side how far.": "屏幕上的事物的设置项，且该事物仍在视野中：从屏幕底部升起、盖在应用自身页面上的面板，就像系统在歌曲、图片和视频上的那样。一个标题、最多三行信息、一条分隔线和各行，可见六行；行更多时，小三角指示哪一侧还有内容，面板右侧的滚动条指示当前位置。",
+ "Header": "头文件",
+ "2 functions, 2 types": "2 个函数，2 个类型",
+ "zy_sheet_row": "zy_sheet_row",
+ "zy_sheet": "zy_sheet",
+ "zy_sheet_draw": "zy_sheet_draw",
+ "zy_sheet_row_box": "zy_sheet_row_box",
+ "It is a drawing and no loop: the page under it is the app's, which draws it first and the sheet over it each frame, so a row that changes the page shows at once what it changed. The cursor and the buttons are the app's too, and they are the system's: Up and Down go from row to row, Left, Right and A turn the row's value, B closes the sheet. For what can be done with an item of a list the menu is <a class=\"codelink\" href=\"/docs/reference/sdk-the-details-menu/#zy_details\"><code>zy_details</code></a>.": "它只负责绘制，不含循环：下面的页面是应用的，应用每帧先绘制它，再把面板画在上面，因此改变页面的行会立即显示改变的结果。光标和按键也归应用处理，且与系统一致：上和下在行间移动，左、右和 A 切换该行的值，B 关闭面板。对列表中某一项可做的操作，菜单是 <a class=\"codelink\" href=\"/docs/reference/sdk-the-details-menu/#zy_details\"><code>zy_details</code></a>。",
+ "Function": "函数",
+ "The original level 1 library lacks this function.": "最初的级别 1 库没有这个函数。",
+ "<a href=\"#zy_sheet_row\">zy_sheet_row</a>": "<a href=\"#zy_sheet_row\">zy_sheet_row</a>",
+ "Type": "字体",
+ "<a href=\"#zy_sheet\">zy_sheet</a>": "<a href=\"#zy_sheet\">zy_sheet</a>",
+ "<a href=\"#zy_sheet_draw\">zy_sheet_draw</a>": "<a href=\"#zy_sheet_draw\">zy_sheet_draw</a>",
+ "Planned for level 2": "计划在级别 2 提供",
+ "The original level 1 library lacks this function. Use it with API level 2.": "最初的级别 1 库没有这个函数。请在 API 级别 2 下使用它。",
+ "Draw the scrim over the page and the sheet on it. Returns the first row in sight: <code>top</code>, or as little past it as brings the cursor's row in; the app keeps it for the next frame. While the sheet rises <a class=\"codelink\" href=\"/docs/reference/sdk-text/#zy_sliding\"><code>zy_sliding</code></a> is true, so an app that draws when something changes draws the next frame too. A line or a row's words too long for their place are cut with their sign, and slide on the row under the cursor. -1 with nothing drawn (<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>) for a sheet with no rows, a cursor on none of them, or an app with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a>.": "在页面上绘制遮罩层，并在其上绘制面板。返回可见的第一行：<code>top</code>，或超过它刚好足以使光标所在行可见的值；应用为下一帧保留它。面板升起时 <a class=\"codelink\" href=\"/docs/reference/sdk-text/#zy_sliding\"><code>zy_sliding</code></a> 为 true，因此仅在变化时绘制的应用也要继续绘制下一帧。行或行内文字超出位置时带截断符号，在光标所在行上滑动。以下情况返回 -1 且不绘制任何内容（<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>）：面板没有行、光标不在任何行上，或应用带有 <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a>。",
+ "<a href=\"#zy_sheet_row_box\">zy_sheet_row_box</a>": "<a href=\"#zy_sheet_row_box\">zy_sheet_row_box</a>",
+ "Where row <code>row</code> of that sheet is drawn, in units, between the panel's paddings: for a value that is no word, which the app draws itself over the sheet (a scale of dots), its right end at x + w. Any of the four may be NULL. False for a row that is not in sight. While the sheet rises its place is the clock's: put <a class=\"codelink\" href=\"/docs/reference/sdk-time/#zy_time\"><code>zy_time</code></a> in the sheet's <code>now</code> once a frame, and the value stands on its row.": "该面板第 <code>row</code> 行绘制的位置（以单位计），位于面板内边距之间：用于不是文字的值，由应用自己画在面板之上（一排圆点刻度），其右端在 x + w。四个参数都可以为 NULL。不可见的行返回 false。面板升起时它的位置由时钟决定：每帧一次把 <a class=\"codelink\" href=\"/docs/reference/sdk-time/#zy_time\"><code>zy_time</code></a> 写入面板的 <code>now</code>，该值就会停在它的行上。"
 }

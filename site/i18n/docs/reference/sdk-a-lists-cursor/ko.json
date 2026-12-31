@@ -1,3 +1,22 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "The moves of a list as the system's lists make them, for rows the app draws itself: Up and Down a row at a time, L1 and R1 a window at a time.": "앱이 직접 그리는 행을 위한, 시스템 목록과 같은 목록 이동이에요. 위와 아래는 한 행씩, L1과 R1은 한 화면씩 이동해요.",
+ "The moves of a list as the system's lists make them, for rows the app draws itself: Up and Down a row at a time, L1 and R1 a window at a time. A press on the last row goes round to the first, and on the first to the last. Held, a direction repeats, faster the longer it is held, and stops at the end; the next press goes round. The window follows the cursor.": "앱이 직접 그리는 행을 위한, 시스템 목록과 같은 목록 이동이에요. 위와 아래는 한 행씩, L1과 R1은 한 화면씩 이동해요. 마지막 행에서 누르면 첫 행으로, 첫 행에서 누르면 마지막 행으로 돌아가요. 방향 버튼을 누르고 있으면 반복해서 이동하며, 오래 누를수록 빨라지고 끝에서 멈춰요. 다시 누르면 반대쪽으로 돌아가요. 보이는 범위는 커서를 따라가요.",
+ "Header": "헤더",
+ "2 functions, 1 type": "함수 2개, 타입 1개",
+ "zy_scroll": "zy_scroll",
+ "zy_scroll_press": "zy_scroll_press",
+ "zy_scroll_hold": "zy_scroll_hold",
+ "Function": "함수",
+ "Give it every event <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> gives": "<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> 함수가 주는 모든 이벤트를 넘겨주세요",
+ "Once a frame, after the events": "프레임마다 한 번, 이벤트 처리 뒤에",
+ "<a href=\"#zy_scroll\">zy_scroll</a>": "<a href=\"#zy_scroll\">zy_scroll</a>",
+ "Type": "글꼴",
+ "<a href=\"#zy_scroll_press\">zy_scroll_press</a>": "<a href=\"#zy_scroll_press\">zy_scroll_press</a>",
+ "Level 1": "레벨 1",
+ "Give it every event <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> gives: true when it moved the cursor.": "<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_poll\"><code>zy_poll</code></a> 함수가 주는 모든 이벤트를 넘겨주세요. 커서를 움직였으면 true예요.",
+ "<span>In an example: list-and-details/main.c, line 319</span>": "<span>예제: list-and-details/main.c, 319번째 줄</span>",
+ "<a href=\"#zy_scroll_hold\">zy_scroll_hold</a>": "<a href=\"#zy_scroll_hold\">zy_scroll_hold</a>",
+ "Once a frame, after the events: true when a held direction moved the cursor this frame. It also brings a cursor or a window the app set, or a list that got shorter, back inside the list.": "프레임마다 한 번, 이벤트 처리 뒤에 호출해요. 누르고 있는 방향 버튼이 이번 프레임에 커서를 움직였으면 true예요. 앱이 설정한 커서나 보이는 범위, 또는 짧아진 목록을 목록 안으로 되돌리기도 해요.",
+ "<span>In an example: list-and-details/main.c, line 286</span>": "<span>예제: list-and-details/main.c, 286번째 줄</span>"
 }

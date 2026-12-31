@@ -1,3 +1,23 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "What the thing on the screen is set to, with that thing still in sight: a panel risen from the screen's foot over the app's own page, as the system has...": "画面のものを見えるままにして、その設定を行うパネルです。画面の下からアプリ自身のページの上にせり上がり、システムが……",
+ "What the thing on the screen is set to, with that thing still in sight: a panel risen from the screen's foot over the app's own page, as the system has over a song, a picture and a video. A title, up to three lines of facts, a rule and the rows, six in sight; where there are more, a small triangle says on which side and a bar at the panel's right side how far.": "画面のものを見えるままにして、その設定を行うパネルです。画面の下からアプリ自身のページの上にせり上がり、システムが曲、画像、動画の上に出すのと同じです。タイトル、最大三行の情報、区切り線、行があり、見えるのは六行です。行がそれより多い場合、小さな三角がどちら側かを、パネル右側のバーがどれだけかを示します。",
+ "Header": "ヘッダー",
+ "2 functions, 2 types": "2 個の関数、2 個の型",
+ "zy_sheet_row": "zy_sheet_row",
+ "zy_sheet": "zy_sheet",
+ "zy_sheet_draw": "zy_sheet_draw",
+ "zy_sheet_row_box": "zy_sheet_row_box",
+ "It is a drawing and no loop: the page under it is the app's, which draws it first and the sheet over it each frame, so a row that changes the page shows at once what it changed. The cursor and the buttons are the app's too, and they are the system's: Up and Down go from row to row, Left, Right and A turn the row's value, B closes the sheet. For what can be done with an item of a list the menu is <a class=\"codelink\" href=\"/docs/reference/sdk-the-details-menu/#zy_details\"><code>zy_details</code></a>.": "これは描画であってループではありません。下のページはアプリのもので、フレームごとに先にページを描き、その上にシートを描くので、ページを変える行は変化をすぐに見せます。カーソルとボタンもアプリが扱い、システムと同じです。上と下で行を移動し、左、右、A で行の値を切り替え、B でシートを閉じます。一覧の項目に対してできることのメニューは <a class=\"codelink\" href=\"/docs/reference/sdk-the-details-menu/#zy_details\"><code>zy_details</code></a> です。",
+ "Function": "関数",
+ "The original level 1 library lacks this function.": "当初のレベル 1 のライブラリには、この関数がありません。",
+ "<a href=\"#zy_sheet_row\">zy_sheet_row</a>": "<a href=\"#zy_sheet_row\">zy_sheet_row</a>",
+ "Type": "文字",
+ "<a href=\"#zy_sheet\">zy_sheet</a>": "<a href=\"#zy_sheet\">zy_sheet</a>",
+ "<a href=\"#zy_sheet_draw\">zy_sheet_draw</a>": "<a href=\"#zy_sheet_draw\">zy_sheet_draw</a>",
+ "Planned for level 2": "レベル 2 で提供予定",
+ "The original level 1 library lacks this function. Use it with API level 2.": "当初のレベル 1 のライブラリには、この関数がありません。API レベル 2 で使ってください。",
+ "Draw the scrim over the page and the sheet on it. Returns the first row in sight: <code>top</code>, or as little past it as brings the cursor's row in; the app keeps it for the next frame. While the sheet rises <a class=\"codelink\" href=\"/docs/reference/sdk-text/#zy_sliding\"><code>zy_sliding</code></a> is true, so an app that draws when something changes draws the next frame too. A line or a row's words too long for their place are cut with their sign, and slide on the row under the cursor. -1 with nothing drawn (<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>) for a sheet with no rows, a cursor on none of them, or an app with <a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a>.": "ページの上に幕を描き、その上にシートを描きます。見える最初の行を返します。<code>top</code>、またはカーソルの行が見えるのに必要なだけそれを過ぎた行です。アプリは次のフレーム用に保持します。シートがせり上がる間は <a class=\"codelink\" href=\"/docs/reference/sdk-text/#zy_sliding\"><code>zy_sliding</code></a> が true なので、何かが変わったときだけ描くアプリも次のフレームを描きます。長すぎる行や行の語は切り詰め記号付きで切られ、カーソルの行では流れます。何も描かず -1 になる（<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>）のは、行のないシート、どの行にもないカーソル、<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_config\"><code>ZY_OWN_GL</code></a> を持つアプリの場合です。",
+ "<a href=\"#zy_sheet_row_box\">zy_sheet_row_box</a>": "<a href=\"#zy_sheet_row_box\">zy_sheet_row_box</a>",
+ "Where row <code>row</code> of that sheet is drawn, in units, between the panel's paddings: for a value that is no word, which the app draws itself over the sheet (a scale of dots), its right end at x + w. Any of the four may be NULL. False for a row that is not in sight. While the sheet rises its place is the clock's: put <a class=\"codelink\" href=\"/docs/reference/sdk-time/#zy_time\"><code>zy_time</code></a> in the sheet's <code>now</code> once a frame, and the value stands on its row.": "そのシートの行 <code>row</code> が描かれる場所（単位）で、パネルの余白の内側です。語ではない値を、アプリがシートの上に自分で描くため（点の目盛り）で、その右端は x + w です。四つはどれも NULL でかまいません。見えていない行は false です。シートがせり上がる間、位置は時計が決めます。フレームごとに一回 <a class=\"codelink\" href=\"/docs/reference/sdk-time/#zy_time\"><code>zy_time</code></a> をシートの <code>now</code> に入れると、値は行の上に乗ります。"
 }

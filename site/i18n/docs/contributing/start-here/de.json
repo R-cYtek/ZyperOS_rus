@@ -23,7 +23,7 @@
  "This is desk mode. It is the same code that runs on a handheld, built for your computer.": "Das ist der Desk-Modus. Es ist derselbe Code, der auf einem Handheld läuft, für deinen Computer gebaut.",
  "Your keyboard is the handheld's buttons. The keys go by their place on a US keyboard.": "Deine Tastatur sind die Knöpfe des Handhelds. Die Tasten richten sich nach ihrer Position auf einer US-Tastatur.",
  "Key": "Taste",
- "Button": "Knopf",
+ "Button": "Taste",
  "The arrow keys": "Die Pfeiltasten",
  "The d-pad": "Das Steuerkreuz",
  "<kbd>X</kbd> and <kbd>Z</kbd>": "<kbd>X</kbd> und <kbd>Z</kbd>",

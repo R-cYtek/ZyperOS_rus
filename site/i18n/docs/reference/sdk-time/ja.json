@@ -1,3 +1,13 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "In this part: zy_time.": "この章の内容：zy_time。",
+ "In this part: <code>zy_time</code>.": "この章の内容：<code>zy_time</code>。",
+ "Header": "ヘッダー",
+ "1 function, 0 types": "1 個の関数、0 個の型",
+ "Function": "関数",
+ "Milliseconds since the app opened, by the clock the library itself moves by": "ライブラリ自身が動きに使う時計で、アプリを開いてからのミリ秒",
+ "<a href=\"#zy_time\">zy_time</a>": "<a href=\"#zy_time\">zy_time</a>",
+ "Level 1": "レベル 1",
+ "Milliseconds since the app opened, by the clock the library itself moves by: every motion it draws (a question opening, a line sliding, the pop-up line) and every repeat it counts (a held direction in <a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a>) is timed with it. Time an app's own motion with it too, and not with SDL's clock: in a run driven by a script (below) it counts the frames shown, 60 to the second, so the app draws the same frames each time. It wraps after 49 days: take the difference of two readings, as unsigned.": "アプリを開いてからのミリ秒で、ライブラリ自身が動きに使う時計です。描くすべての動き（質問の表示、流れる行、ポップアップの行）と数えるすべての繰り返し（<a class=\"codelink\" href=\"/docs/reference/sdk-a-lists-cursor/#zy_scroll_hold\"><code>zy_scroll_hold</code></a> で方向を押し続ける）はこれで時間を測ります。アプリ自身の動きも SDL の時計ではなくこれで測ってください。スクリプトで動かす実行（下記）では表示したフレーム数を一秒 60 で数えるため、アプリは毎回同じフレームを描きます。49 日で一周します。二回の読み取りの差は符号なしで取ってください。",
+ "<span>In an example: network/main.c, line 241</span>": "<span>サンプルでの例：network/main.c、241 行目</span>"
 }

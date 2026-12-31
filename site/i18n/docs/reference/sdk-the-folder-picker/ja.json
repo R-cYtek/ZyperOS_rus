@@ -1,3 +1,22 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then...": "アプリ自身の場所以外の、カード上に置いてあるファイル向けです。プレイヤーがシステム自身の一覧でフォルダを選ぶと、それ以降アプリはそれを……",
+ "For files kept somewhere else on the card than the app's own places: the player chooses a folder in the system's own list, and the app has it from then on, at every start, until Remove App. Four at most; a fifth takes the oldest one's place. The system's own folders are not in the list.": "アプリ自身の場所以外の、カード上に置いてあるファイル向けです。プレイヤーがシステム自身の一覧でフォルダを選ぶと、「アプリを削除」するまで、起動のたびにアプリはそれを使えます。最大四つで、五つ目は一番古いものと置き換わります。システム自身のフォルダは一覧にありません。",
+ "Header": "ヘッダー",
+ "3 functions, 0 types": "3 個の関数、0 個の型",
+ "zy_pick_folder": "zy_pick_folder",
+ "zy_can_pick": "zy_can_pick",
+ "zy_picked": "zy_picked",
+ "Function": "関数",
+ "Ask for the picker.": "選択画面を求めます。",
+ "Whether <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> has a picker to ask for where the app runs": "アプリが動く場所で <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> に求められる選択画面があるかどうか",
+ "The <code>i</code>th folder the player picked, from 0, the newest last": "プレイヤーが選んだ <code>i</code> 番目のフォルダ。0 から数え、新しいものが最後",
+ "<a href=\"#zy_pick_folder\">zy_pick_folder</a>": "<a href=\"#zy_pick_folder\">zy_pick_folder</a>",
+ "Level 1": "レベル 1",
+ "Ask for the picker. The system draws it, and it cannot while the app has the screen: so this ends the app, and the system starts it again once the player has chosen or pressed B. Save where the player is first, as at <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>, and look at <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_picked\"><code>zy_picked</code></a> as the app opens. It does not return where the system has a picker. False, with nothing done, where there is none (<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>): a computer, an app started by hand.": "選択画面を求めます。描くのはシステムで、アプリが画面を持っている間は描けません。そのためアプリは終了し、プレイヤーが選ぶか B を押した後、システムが再び起動します。先に <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a> と同じようにプレイヤーの位置を保存し、アプリを開くときに <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_picked\"><code>zy_picked</code></a> を確認してください。システムに選択画面があれば戻りません。ない場合は何もせず false です（<a class=\"codelink\" href=\"/docs/reference/sdk-opening/#zy_error\"><code>zy_error</code></a>）。パソコンや手動で起動したアプリです。",
+ "Call it for a press of the player's, never by itself. The system shows the list four times in one run at the most, and an app that asks again after the player pressed B in it is ended. It is not an answer to <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a>: an app told to leave is ended whatever it asks. Where the card has no folder to choose, the app is not started again.": "プレイヤーの押下に対して呼び、勝手には呼ばないでください。システムがこの一覧を表示するのは一回の実行で最大四回で、プレイヤーが一覧で B を押した後にまた求めるアプリは終了させられます。これは <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_event_type\"><code>ZY_EV_QUIT</code></a> への返答ではありません。終了を求められたアプリは、何を求めても終了させられます。カードに選べるフォルダがなければ、アプリは再起動されません。",
+ "<a href=\"#zy_can_pick\">zy_can_pick</a>": "<a href=\"#zy_can_pick\">zy_can_pick</a>",
+ "Whether <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> has a picker to ask for where the app runs: true where the system started it from its shelf, false on a computer and for an app started by hand. Ask before offering the player \"Other Folder\": where it is false, leave the row out.": "アプリが動く場所で <a class=\"codelink\" href=\"/docs/reference/sdk-the-folder-picker/#zy_pick_folder\"><code>zy_pick_folder</code></a> に求められる選択画面があるかどうか。システムがアプリ一覧から起動した場合は true、パソコンや手動起動のアプリは false です。プレイヤーに「Other Folder」を出す前に尋ね、false ならその行を省いてください。",
+ "<a href=\"#zy_picked\">zy_picked</a>": "<a href=\"#zy_picked\">zy_picked</a>",
+ "The <code>i</code>th folder the player picked, from 0, the newest last: its path, for as long as the app is open; NULL past the last. A folder that is no longer on the card is not among them.": "プレイヤーが選んだ <code>i</code> 番目のフォルダです。0 から数え、新しいものが最後です。アプリが開いている間有効なパスで、最後より後は NULL です。カードにもうないフォルダは含まれません。"
 }

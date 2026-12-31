@@ -1,3 +1,22 @@
 {
- "What it does": "作用"
+ "What it does": "作用",
+ "In this part: zy_battery, zy_clock, zy_statusbar.": "本部分包括：zy_battery、zy_clock、zy_statusbar。",
+ "In this part: <code>zy_battery</code>, <code>zy_clock</code>, <code>zy_statusbar</code>.": "本部分包括：<code>zy_battery</code>、<code>zy_clock</code>、<code>zy_statusbar</code>。",
+ "Header": "头文件",
+ "3 functions, 0 types": "3 个函数，0 个类型",
+ "zy_battery": "zy_battery",
+ "zy_clock": "zy_clock",
+ "zy_statusbar": "zy_statusbar",
+ "Function": "函数",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging": "电池电量 0 到 100 写入 *percent，是否插着充电器写入 *charging",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes": "按玩家在系统中设定的写法给出当前时间，写入 <code>out</code>（大小为 <code>n</code> 字节）",
+ "The system's status bar, drawn over the frame": "系统状态栏，绘制在帧之上",
+ "<a href=\"#zy_battery\">zy_battery</a>": "<a href=\"#zy_battery\">zy_battery</a>",
+ "Level 1": "级别 1",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging; either may be NULL. False, with 0 and false, where there is no battery to read: a computer. Call it as often as you draw: it reads the battery once a second at the most.": "电池电量 0 到 100 写入 *percent，是否插着充电器写入 *charging；两者都可以为 NULL。没有可读的电池（电脑）时返回 false，并给出 0 和 false。可以按绘制频率随意调用：它最多每秒读取一次电池。",
+ "<a href=\"#zy_clock\">zy_clock</a>": "<a href=\"#zy_clock\">zy_clock</a>",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes: \"10:08\" with a 12-hour clock, which has no AM or PM, \"22:08\" and \"09:05\" with a 24-hour one. False with \"\" while the clock was never set (a year before 2026): write no time then.": "按玩家在系统中设定的写法给出当前时间，写入 <code>out</code>（大小为 <code>n</code> 字节）：12 小时制时为“10:08”，不带 AM 或 PM；24 小时制时为“22:08”和“09:05”。时钟从未设置过（年份早于 2026）时返回 false 和 \"\"：此时不要写时间。",
+ "<a href=\"#zy_statusbar\">zy_statusbar</a>": "<a href=\"#zy_statusbar\">zy_statusbar</a>",
+ "The system's status bar, drawn over the frame: the clock at the top left and the battery, with its charge in it, at the top right, in the theme's colors, where the system's own screens have them. It takes the row from 49 to 79 units under the top, <code>ZY_MARGIN</code> in from each side: keep that row clear between them or put a title there, and draw it on the theme's ground. A part the handheld cannot give (no battery, a clock never set) is left out.": "系统状态栏，绘制在帧之上：时钟在左上角，带电量的电池在右上角，用主题颜色，位置与系统自身画面一致。它占用顶端下 49 到 79 单位的这一行，两侧各缩进 <code>ZY_MARGIN</code>：请让两者之间的这一行保持空白，或在那里放标题，并把它绘制在主题的底色上。掌机无法提供的部分（没有电池、时钟从未设置）会省略。",
+ "<span>In an example: hello-buttons/main.c, line 103</span>": "<span>示例：hello-buttons/main.c，第 103 行</span>"
 }

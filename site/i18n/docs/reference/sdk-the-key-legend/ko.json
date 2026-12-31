@@ -1,3 +1,21 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "What the buttons do on this screen, at the screen's foot as the system writes it: each button's glyph and a word, spread across the foot.": "이 화면에서 버튼이 하는 일을 시스템의 표기대로 화면 아래에 보여 줘요. 각 버튼의 아이콘과 단어를 아래에 펼쳐요.",
+ "Header": "헤더",
+ "2 functions, 1 type": "함수 2개, 타입 1개",
+ "zy_hint": "zy_hint",
+ "zy_legend": "zy_legend",
+ "zy_legend_measure": "zy_legend_measure",
+ "Function": "함수",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut": "안내 <code>n</code>개를 순서대로 그려요(최대 8개). 한 줄에 들어가는 만큼 놓고 안내는 자르지 않아요",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn": "이 안내들에 대해 <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> 함수가 반환할 위쪽 위치이며 아무것도 그리지 않아요",
+ "<a href=\"#zy_hint\">zy_hint</a>": "<a href=\"#zy_hint\">zy_hint</a>",
+ "Type": "글꼴",
+ "<a href=\"#zy_legend\">zy_legend</a>": "<a href=\"#zy_legend\">zy_legend</a>",
+ "Level 1": "레벨 1",
+ "Draw <code>n</code> hints in their order (8 at most), as many in a row as fit, a hint never cut; a second row stands over the first. A hint for a button this handheld does not have is left out. Returns the top of what it drew, in units: keep the screen's content <code>ZY_FOOT_GAP</code> over it.": "안내 <code>n</code>개를 순서대로 그려요(최대 8개). 한 줄에 들어가는 만큼 놓고 안내는 자르지 않으며, 둘째 줄은 첫 줄 위에 놓여요. 이 기기에 없는 버튼의 안내는 빠져요. 그린 것의 위쪽(단위)을 반환해요. 화면 내용은 그 위 <code>ZY_FOOT_GAP</code> 위치에 두세요.",
+ "<span>In an example: hello-buttons/main.c, line 161</span>": "<span>예제: hello-buttons/main.c, 161번째 줄</span>",
+ "<a href=\"#zy_legend_measure\">zy_legend_measure</a>": "<a href=\"#zy_legend_measure\">zy_legend_measure</a>",
+ "The top <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> would return for these hints, with nothing drawn: for a page that lays itself out before it draws. One row on most screens and two where the hints do not fit one (a square screen), so ask, and never count on one row. The legend is as wide as the screen less <code>ZY_MARGIN</code> at each side, and takes the screen from its top to the screen's foot.": "이 안내들에 대해 <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_legend\"><code>zy_legend</code></a> 함수가 반환할 위쪽 위치이며 아무것도 그리지 않아요. 그리기 전에 배치하는 페이지를 위한 것이에요. 대부분의 화면에서 한 줄이고, 안내가 한 줄에 안 들어가면(정사각형 화면) 두 줄이므로 꼭 묻고 한 줄이라고 가정하지 마세요. 조작 안내의 너비는 화면에서 양옆 <code>ZY_MARGIN</code>씩 뺀 것이며, 위쪽부터 화면 아래까지 차지해요.",
+ "<span>In an example: list-and-details/main.c, line 309</span>": "<span>예제: list-and-details/main.c, 309번째 줄</span>"
 }

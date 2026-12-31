@@ -1,3 +1,22 @@
 {
- "What it does": "하는 일"
+ "What it does": "하는 일",
+ "In this part: zy_battery, zy_clock, zy_statusbar.": "이 부분의 내용: zy_battery, zy_clock, zy_statusbar.",
+ "In this part: <code>zy_battery</code>, <code>zy_clock</code>, <code>zy_statusbar</code>.": "이 부분의 내용: <code>zy_battery</code>, <code>zy_clock</code>, <code>zy_statusbar</code>.",
+ "Header": "헤더",
+ "3 functions, 0 types": "함수 3개, 타입 0개",
+ "zy_battery": "zy_battery",
+ "zy_clock": "zy_clock",
+ "zy_statusbar": "zy_statusbar",
+ "Function": "함수",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging": "배터리 잔량 0에서 100을 *percent에, 충전기가 연결되었는지를 *charging에 담아요",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes": "플레이어가 시스템에서 정한 표기의 현재 시각을 <code>out</code>(<code>n</code>바이트)에 담아요",
+ "The system's status bar, drawn over the frame": "프레임 위에 그리는 시스템 상태 표시줄",
+ "<a href=\"#zy_battery\">zy_battery</a>": "<a href=\"#zy_battery\">zy_battery</a>",
+ "Level 1": "레벨 1",
+ "The battery's charge, 0 to 100, into *percent, and whether a charger is in into *charging; either may be NULL. False, with 0 and false, where there is no battery to read: a computer. Call it as often as you draw: it reads the battery once a second at the most.": "배터리 잔량 0에서 100을 *percent에, 충전기가 연결되었는지를 *charging에 담아요. 둘 다 NULL일 수 있어요. 읽을 배터리가 없으면(컴퓨터) 0과 false이며 false를 반환해요. 그릴 때마다 호출해도 돼요. 배터리는 많아야 1초에 한 번 읽어요.",
+ "<a href=\"#zy_clock\">zy_clock</a>": "<a href=\"#zy_clock\">zy_clock</a>",
+ "The time of day as the player set the system to write it, into <code>out</code> of <code>n</code> bytes: \"10:08\" with a 12-hour clock, which has no AM or PM, \"22:08\" and \"09:05\" with a 24-hour one. False with \"\" while the clock was never set (a year before 2026): write no time then.": "플레이어가 시스템에서 정한 표기의 현재 시각을 <code>out</code>(<code>n</code>바이트)에 담아요. 12시간제는 AM이나 PM 없이 “10:08”, 24시간제는 “22:08”과 “09:05”예요. 시계를 한 번도 설정하지 않은 동안(2026년보다 앞선 연도)에는 \"\"이며 false예요. 그때는 시간을 쓰지 마세요.",
+ "<a href=\"#zy_statusbar\">zy_statusbar</a>": "<a href=\"#zy_statusbar\">zy_statusbar</a>",
+ "The system's status bar, drawn over the frame: the clock at the top left and the battery, with its charge in it, at the top right, in the theme's colors, where the system's own screens have them. It takes the row from 49 to 79 units under the top, <code>ZY_MARGIN</code> in from each side: keep that row clear between them or put a title there, and draw it on the theme's ground. A part the handheld cannot give (no battery, a clock never set) is left out.": "프레임 위에 그리는 시스템 상태 표시줄이에요. 왼쪽 위에 시계, 오른쪽 위에 잔량이 담긴 배터리를 테마 색으로, 시스템 자체 화면과 같은 자리에 그려요. 위에서 49에서 79 단위 사이의 줄을 쓰며 양옆에서 <code>ZY_MARGIN</code>씩 안쪽이에요. 그 사이 줄은 비워 두거나 제목을 두고, 테마의 바탕 위에 그리세요. 게임기가 줄 수 없는 부분(배터리 없음, 시계 미설정)은 빠져요.",
+ "<span>In an example: hello-buttons/main.c, line 103</span>": "<span>예제: hello-buttons/main.c, 103번째 줄</span>"
 }

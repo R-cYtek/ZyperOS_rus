@@ -1,3 +1,23 @@
 {
- "What it does": "役割"
+ "What it does": "役割",
+ "A button drawn as this handheld prints it: A as a round key with its letter, a shoulder as a pill with its word, a key with a mark as that mark, a...": "この携帯ゲーム機の印字どおりにボタンを描きます。A は文字入りの丸いキー、ショルダーは語の入った楕円形、マークのあるキーはそのマーク、……",
+ "A button drawn as this handheld prints it: A as a round key with its letter, a shoulder as a pill with its word, a key with a mark as that mark, a direction as the d-pad with that arm marked. The same call draws another picture on another handheld, and an app never asks which.": "この携帯ゲーム機の印字どおりにボタンを描きます。A は文字入りの丸いキー、ショルダーは語の入った楕円形、マークのあるキーはそのマーク、方向はその腕に印を付けた十字キーです。同じ呼び出しでも別の携帯ゲーム機では別の絵になり、アプリはどの機種かを尋ねることはありません。",
+ "Header": "ヘッダー",
+ "3 functions, 0 types": "3 個の関数、0 個の型",
+ "zy_glyph": "zy_glyph",
+ "zy_glyph_size": "zy_glyph_size",
+ "zy_glyph_on_accent": "zy_glyph_on_accent",
+ "Function": "関数",
+ "The glyph of <code>button</code> (a <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> or a <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*), its box's top left corner at (x, y), a round key <code>size</code> units tall": "<code>button</code>（<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> または <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*）のアイコン。枠の左上が (x, y)、丸いキーの高さは <code>size</code> 単位です",
+ "The box that glyph takes, in units": "そのアイコンが占める枠（単位）",
+ "A button's glyph for a place on the accent's fill": "アクセントの塗りの上に置くボタンアイコン",
+ "<a href=\"#zy_glyph\">zy_glyph</a>": "<a href=\"#zy_glyph\">zy_glyph</a>",
+ "Level 1": "レベル 1",
+ "The glyph of <code>button</code> (a <a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> or a <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*), its box's top left corner at (x, y), a round key <code>size</code> units tall: 32 beside a word in the legend, 40 in a row, 96 where a screen teaches the button. <code>lit</code> draws it pressed: a key a little smaller in the accent's ring, a d-pad's arm filled. Returns its box's width, 0 for a button this handheld does not have.": "<code>button</code>（<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_button_id\"><code>zy_button_id</code></a> または <a class=\"codelink\" href=\"/docs/reference/sdk-the-key-legend/#zy_hint\"><code>ZY_GLYPH_</code></a>*）のアイコン。枠の左上が (x, y)、丸いキーの高さは <code>size</code> 単位です。操作ガイドの語の横では 32、行内では 40、画面でボタンを教えるときは 96 です。<code>lit</code> は押された状態で描きます。キーは少し小さくアクセントの輪に入り、十字キーは腕が塗られます。枠の幅を返し、この携帯ゲーム機にないボタンは 0 です。",
+ "<span>In an example: hello-buttons/main.c, line 50</span>": "<span>サンプルでの例：hello-buttons/main.c、50 行目</span>",
+ "<a href=\"#zy_glyph_size\">zy_glyph_size</a>": "<a href=\"#zy_glyph_size\">zy_glyph_size</a>",
+ "The box that glyph takes, in units: as tall as <code>size</code> but for the d-pad, which is a quarter larger each way so that it reads as large as a round key. False with 0 and 0 for a button this handheld does not have.": "そのアイコンが占める枠（単位）。高さは <code>size</code> ですが、十字キーだけは、丸いキーと同じ大きさに見えるよう縦横とも四分の一大きくなります。この携帯ゲーム機にないボタンは 0 と 0 で false です。",
+ "<span>In an example: hello-buttons/main.c, line 49</span>": "<span>サンプルでの例：hello-buttons/main.c、49 行目</span>",
+ "<a href=\"#zy_glyph_on_accent\">zy_glyph_on_accent</a>": "<a href=\"#zy_glyph_on_accent\">zy_glyph_on_accent</a>",
+ "A button's glyph for a place on the accent's fill: the row under the cursor, a focused answer, the list's \"A Open\" on its plate. The key is the accent itself inside a ring of the color that is read on it, with its letter in that color, as the system draws a key on its focus. Its box is <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph_size\"><code>zy_glyph_size</code></a>'s, and the fill under it is the app's to draw. The d-pad has no such drawing and is drawn as <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph\"><code>zy_glyph</code></a> draws it. Returns its box's width, 0 for a button this handheld does not have.": "アクセントの塗りの上に置くボタンアイコンです。カーソルのある行、フォーカスのある回答、一覧の台に載る「A 開く」などです。キーはアクセントそのもので、その上で読める色の輪に囲まれ、文字も同じ色です。システムがフォーカス上にキーを描くのと同じです。枠は <a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph_size\"><code>zy_glyph_size</code></a> と同じで、下の塗りはアプリが描きます。十字キーにはこの描き方がなく、<a class=\"codelink\" href=\"/docs/reference/sdk-button-glyphs/#zy_glyph\"><code>zy_glyph</code></a> と同じように描かれます。枠の幅を返し、この携帯ゲーム機にないボタンは 0 です。"
 }
