@@ -75,6 +75,7 @@ static bool link_on;
 #include "device.h"
 #include "evown.h"
 #include "padq.h"        /* the queues, read and thrown away */
+#include "padgift.h"     /* and their files over a port */
 #include "rg35xxsp_volume.h"
 #include "displayback.h"
 #include "fileio.h"
@@ -1049,7 +1050,7 @@ static void input_scan(void)
 		bool kept = true;
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
-		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		if ((fd = padgift_open(path, i)) < 0) continue;
 		/* The handheld's own alone (evown.h): a keyboard plugged in may send
 		 * POWER and the volume keys, and a pad is not the handheld's. Nor
 		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
@@ -1093,6 +1094,7 @@ bool plat_input_init(void)
 	snprintf(marker, sizeof marker, "%s/.input_debug", P_ROOT);
 	dbg_input = getenv("ZYPEROS_INPUT_DEBUG") != NULL || access(marker, F_OK) == 0;
 	if (fd_pad < 0 || fd_keys < 0 || fd_power < 0) input_scan();
+	if (padgift_again(fd_pad < 0 || fd_keys < 0 || fd_power < 0)) input_scan();
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_keys < 0)  fprintf(stderr, "input: no volume keys found\n");
 	if (fd_power < 0) fprintf(stderr, "input: no power key found\n");

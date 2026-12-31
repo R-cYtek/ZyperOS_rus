@@ -69,6 +69,7 @@
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
 #include "evown.h"
 #include "padq.h"        /* the queues, read and thrown away */
+#include "padgift.h"     /* and their files over a port */
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #endif
@@ -732,7 +733,7 @@ static void input_scan(void)
 		bool kept = true;
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
-		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		if ((fd = padgift_open(path, i)) < 0) continue;
 		/* The handheld's own alone (evown.h): a keyboard plugged in may send
 		 * POWER and the volume keys, and a pad is not the handheld's. Nor
 		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
@@ -778,6 +779,7 @@ bool plat_input_init(void)
 	dbg_input = getenv("ZYPEROS_INPUT_DEBUG") != NULL || access(marker, F_OK) == 0;
 #ifdef BRICK_HW
 	if (fd_pad < 0 || fd_keys < 0 || fd_power < 0) input_scan();
+	if (padgift_again(fd_pad < 0 || fd_keys < 0 || fd_power < 0)) input_scan();
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_keys < 0)  fprintf(stderr, "input: no volume keys found\n");
 	if (fd_power < 0) fprintf(stderr, "input: no power key found\n");
@@ -911,6 +913,9 @@ static void poll_fd(int fd, in_state *st)
  * (docs/building.md lists them) */
 #ifndef BRICK_HW
 static in_button map_key(SDL_Scancode sc) { return keymap_button(sc); }
+
+/* No portkeys on a host, so none of its files (padgift.h) */
+uint64_t plat_input_given(void) { return 0; }
 
 /* A keyboard's text while the on-screen keyboard is open (plat_text), from
  * SDL's text events, kept here until src/keyboard.c takes it. On the handheld

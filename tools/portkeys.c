@@ -219,6 +219,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "powerhold.h"
 #include "fnswitch.h"   /* the FN switch's job: Mute cuts a port's sound */
 #include "portmenu.h"
+#include "portpad.h"
 #include "capsay.h"
 #include "portstates.h"
 #include "portclosed.h"
@@ -3132,11 +3133,18 @@ static void follow_hold(bool hold)
  * menu (keys_load, with the hotkeys below) */
 static int kbd = -1;
 static void keys_load(void);
-/* The joypad let go of, and the pad PICO-8 reads all up (tools/pkvpad.h),
- * before anything else may read it: the launcher's menu */
+/* The joypad no longer forwarded, and the pads PICO-8 (tools/pkvpad.h) and the
+ * port read all up, before the launcher's menu reads it: these two leave the
+ * joypad held, which pads_free ends. vpad_let_go does both */
 static void vpad_let_go(void);
-static void pc_let_go(void);
+static void vpad_rest(void);
+static void pc_rest(void);
 static void usb_let_go(void);
+/* The buttons' files, the menu's too for as long as it is up (with the keys,
+ * below) */
+static bool pads_name(char *v, size_t len);
+static void pads_give(void);
+static void pads_free(void);
 
 static void nap_ms(int ms)
 {
@@ -3390,22 +3398,30 @@ static int pgrp_of(int pid)
 	return pg;
 }
 
+/* A kernel before 5.3 (the Brick's 4.9) has no pidfds, so no queue of the
+ * port's can be reached: the menu's launcher holds the keys alone there
+ * instead, for as long as it is up (plat_input_alone) */
+static bool has_pidfds(void)
+{
+	const int self = (int)syscall(SYS_pidfd_open, getpid(), 0);
+
+	if (self < 0) return errno != ENOSYS;
+	close(self);
+	return true;
+}
+
 static void port_input_flush(int pg)
 {
 	DIR *proc = opendir("/proc");
 	struct dirent *pe;
-	int queues = 0, procs = 0, self = (int)syscall(SYS_pidfd_open, getpid(), 0);
+	int queues = 0, procs = 0;
 
-	/* A kernel before 5.3 (the Brick's 4.9) has no pidfds, so no queue of
-	 * the port's can be reached: the menu's launcher held the keys alone
-	 * there instead, for as long as it was up (plat_input_alone) */
-	if (self < 0 && errno == ENOSYS) {
+	if (!has_pidfds()) {
 		if (proc) closedir(proc);
 		fprintf(stderr, "portkeys: no pidfds in this kernel: the port's input queues are left as "
 		        "they are (the menu held the keys alone)\n");
 		return;
 	}
-	if (self >= 0) close(self);
 	while (proc && (pe = readdir(proc))) {
 		int pid = atoi(pe->d_name), n;
 
@@ -3597,12 +3613,22 @@ static bool net_wanted(pid_t pg)
  * portkeys that went first (killed) would leave it holding the display the
  * launcher takes next, so the kernel TERMs it then, as the launcher's own
  * children are (src/spawn.c). launch.sh ended it by the name zyperos.elf
- * before, which the kernel's follower has too. */
+ * before, which the kernel's follower has too.
+ *
+ * It goes on reading the buttons where this program stopped, with the same
+ * files (src/portpad.h, PORTPAD_GIFT), so what is pressed on its way is its
+ * own. The grab of the joypad ends beside its start and not before it: that
+ * waits out an RCU grace period, 43 ms on an R36S. Where the kernel has no
+ * pidfds it stays until the menu has ended, as the launcher holds the other
+ * buttons alone there (plat_input_alone) */
 static pid_t menu_spawn(pid_t pg, const char *arg)
 {
 	pid_t parent = getpid(), child;
+	char pads[256];
+	const bool give = pads_name(pads, sizeof pads);
 
 	if (!arg && net_wanted(pg)) arg = PORT_MENU_NET_ARG;
+	if (give) setenv(PORTPAD_GIFT, pads, 1);
 	child = fork();
 
 	if (child == 0) {
@@ -3616,10 +3642,13 @@ static pid_t menu_spawn(pid_t pg, const char *arg)
 			if (write(o, PORT_MENU_OOM, strlen(PORT_MENU_OOM)) < 0) {}
 			close(o);
 		}
+		if (give) pads_give();
 		execl(menu_elf, menu_elf, PORT_MENU_ARG, menu_tag, menu_game, arg, arg ? menu_arg2 : NULL, (char *)NULL);
 		_exit(127);
 	}
 	if (child < 0) fprintf(stderr, "portkeys: cannot start the menu (%s)\n", strerror(errno));
+	unsetenv(PORTPAD_GIFT);
+	if (has_pidfds()) pads_free();
 	return child;
 }
 
@@ -3640,6 +3669,7 @@ static bool menu_was, menu_rec;
 /* How the menu ended, less what it asked of a recording (PORT_MENU_RECORD) */
 static int menu_ended(int how)
 {
+	pads_free();
 	pill_adopt();
 	menu_was = true;
 	if (how != PORT_MENU_RECORD) return how;
@@ -4207,9 +4237,7 @@ static int menu_show_fb(const char *extra)
 	return 1;
 }
 
-/* `extra` after the tag and the game, NULL for none: PORT_MENU_RESET_ARG for
- * Reset Game's hotkey, which asks its question alone (hot_do) */
-static int menu_show_as(const char *extra)
+static int menu_over(const char *extra)
 {
 	screenshare_sees();
 	struct drm_mode_crtc c;
@@ -4229,8 +4257,8 @@ static int menu_show_as(const char *extra)
 	release(false);
 	vbl_close();
 	usb_let_go();
-	vpad_let_go();
-	pc_let_go();
+	vpad_rest();
+	pc_rest();
 	/* A framebuffer panel: no master to borrow (pkfb.h) */
 	if (pkdev_menu_fb) return menu_show_fb(extra);
 	if (!master_copy_settled()) {
@@ -4363,9 +4391,31 @@ static int menu_show_as(const char *extra)
 	return 1;
 }
 
+/* `extra` after the tag and the game, NULL for none: PORT_MENU_RESET_ARG for
+ * Reset Game's hotkey, which asks its question alone (hot_do). No device is
+ * held as it returns, a menu or none: a joypad held with nobody forwarding it
+ * is a port with no buttons. vpad_poll and pc_poll take it again */
+static int menu_show_as(const char *extra)
+{
+	const int r = menu_over(extra);
+
+	pads_free();
+	return r;
+}
+
+/* When the MENU this pass read was let go, on the devices' clock; 0 for none
+ * (read_device). And what the menu that is starting is told: that, or 0 where
+ * no MENU opened it */
+static int64_t menu_up_us, menu_since;
+
 static int menu_show(void)
 {
-	return menu_show_as(NULL);
+	int r;
+
+	menu_since = menu_up_us;
+	r = menu_show_as(NULL);
+	menu_since = 0;
+	return r;
 }
 
 /* A request of the keeper's, read whole: its pages, if its file is there.
@@ -5379,13 +5429,31 @@ static void vpad_forward(void)
 	if (pkvpad_put(vpad_fd, vpad_sent, out)) vpad_sent = out;
 }
 
+/* The joypad `fd` held by this program's file of it. That file may hold it
+ * already: the in-game menu had the same one (pads_give), and the kernel
+ * refuses a file its own second grab as it refuses another's. Let go of and
+ * taken again then; another's stays another's, and is refused */
+static bool pad_take(int fd)
+{
+	if (ioctl(fd, EVIOCGRAB, 1) == 0) return true;
+	return errno == EBUSY && ioctl(fd, EVIOCGRAB, 0) == 0 && ioctl(fd, EVIOCGRAB, 1) == 0;
+}
+
 static void vpad_let_go(void)
+{
+	const int pad = vpad_pad;
+
+	if (!vpad_held) return;
+	vpad_rest();
+	if (pad >= 0) ioctl(pad, EVIOCGRAB, 0);
+}
+
+static void vpad_rest(void)
 {
 	if (!vpad_held) return;
 	pkvpad_put(vpad_fd, vpad_sent, 0);
 	vpad_stick_centre();
 	vpad_sent = 0;
-	if (vpad_pad >= 0) ioctl(vpad_pad, EVIOCGRAB, 0);
 	vpad_held = false;
 	vpad_pad = -1;
 	vpad_looked = 0;             /* looked at again at the next pass */
@@ -5582,8 +5650,7 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
 		const bool reads = vpad_read();
 
 		vpad_looked = now;
-		if (!vpad_held && reads && pad >= 0 && pad_all_up() && vpad_stick_rest(pad) &&
-		    ioctl(pad, EVIOCGRAB, 1) == 0) {
+		if (!vpad_held && reads && pad >= 0 && pad_all_up() && vpad_stick_rest(pad) && pad_take(pad)) {
 			struct timespec t;
 
 			clock_gettime(clk, &t);
@@ -5616,7 +5683,7 @@ static int vpad_poll(long now, int64_t chord_ms, int pad, clockid_t clk)
  * the copy as it reads it; the port, in its own mount namespace, finds the
  * copy at the joypad's node (tools/portroot.c). The joypad's own readers
  * that are not the port get it back while the launcher is up over the port
- * (its in-game menu, MENU's lock: pc_let_go), and it is held again after.
+ * (its in-game menu, MENU's lock: pc_rest, pads_free), and it is held again after.
  * While it is held, zyhome, which reads the joypad, cannot: MENU+START and
  * START+SELECT held are done here (pad_home, pad_rescue), as over your
  * PICO-8's pad. Your PICO-8 has that pad
@@ -5750,15 +5817,14 @@ static void pc_resync(int pad, const unsigned long *down)
 }
 
 /* The joypad the launcher's while it is up over the port (menu_show_as):
- * the copy's keys let go of first, so the port holds none when it goes on */
-static void pc_let_go(void)
+ * the copy's keys let go of, so the port holds none when it goes on */
+static void pc_rest(void)
 {
 	/* Nor its motor on: the port is stopped under the launcher, and cannot
 	 * stop it itself */
 	if (PC.fd >= 0) pkcopy_hush(&PC);
 	if (!pc_held) return;
 	pc_release();
-	if (pc_pad >= 0) ioctl(pc_pad, EVIOCGRAB, 0);
 	pc_held = false;
 	fprintf(stderr, "portkeys: the joypad let go of for the launcher\n");
 }
@@ -5779,7 +5845,7 @@ static int pc_poll(long now, int pad)
 {
 	if (PC.fd < 0) return -1;
 	if (!pc_held && pad >= 0 && pad == pc_pad) {
-		if (ioctl(pad, EVIOCGRAB, 1) == 0) {
+		if (pad_take(pad)) {
 			pc_held = true;
 			pad_holds_init();
 			/* The launcher was up over the port: MENU > Sound > Rumble
@@ -6677,6 +6743,57 @@ static bool event_clock_fallback(int clk_err)
 	return true;
 }
 
+static int node_of(const char *path)
+{
+	int node;
+
+	return sscanf(path, "/dev/input/event%d", &node) == 1 ? node : -1;
+}
+
+/* The buttons' files as the menu is told of them (src/portpad.h): the
+ * joypad's, the volume keys', the jack's, POWER's. Not where the devices went
+ * back to the wall clock: the launcher sets each one's to the other, for this
+ * program's file too, and the kernel empties the queue of a clock that changes */
+static bool pads_name(char *v, size_t len)
+{
+	size_t at = (size_t)snprintf(v, len, "up=%lld motor=%d", (long long)menu_since, node_of(buzz_node));
+	int seen[PK_DEVICES + 1], ns = 0;
+
+	if (ev_clock != CLOCK_MONOTONIC) return false;
+	for (int i = 0; i <= n && ns < PORTPAD_GIFT_MAX; i++) {
+		const int fd = i < n ? fds[i].fd : powfd;
+		char link[48], path[64];
+		ssize_t r;
+		int node, k;
+
+		if (fd < 0) continue;
+		snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+		if ((r = readlink(link, path, sizeof path - 1)) <= 0) continue;
+		path[r] = '\0';
+		if ((node = node_of(path)) < 0) continue;
+		for (k = 0; k < ns && seen[k] != node; k++) {}
+		if (k < ns) continue;
+		seen[ns++] = node;
+		at += (size_t)snprintf(v + at, at < len ? len - at : 0, " %d:%d", node, fd);
+	}
+	return ns > 0 && at < len;
+}
+
+/* In the menu's process, before it is the launcher */
+static void pads_give(void)
+{
+	for (int i = 0; i < n; i++) fcntl(fds[i].fd, F_SETFD, 0);
+	if (powfd >= 0) fcntl(powfd, F_SETFD, 0);
+}
+
+/* No device held by any of these files, whoever took it, this program or the
+ * menu: at once for one that is not, some 40 ms in the kernel for one that is */
+static void pads_free(void)
+{
+	for (int i = 0; i < n; i++) ioctl(fds[i].fd, EVIOCGRAB, 0);
+	if (powfd >= 0) ioctl(powfd, EVIOCGRAB, 0);
+}
+
 /* A device that is gone - unplugged, or its driver unbound - reports
  * POLLHUP and POLLERR for ever and a read of it fails: polled on, it would
  * spin a core. Its place goes to the last one. */
@@ -6773,15 +6890,24 @@ static uint32_t pad_held(const unsigned long *down)
 
 /* Read until EAGAIN, within the budget. Never apply steps here: all devices
  * must contribute before any step. False means EOF, malformed data or a
- * device error. `unreliable` requires discarding/resyncing the whole pass. */
-static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *plugged)
+ * device error. `unreliable` requires discarding/resyncing the whole pass.
+ *
+ * The joypad an event at a time, and no further than MENU let go: that may
+ * open the menu, which reads on in this very file (pads_give), so what
+ * follows stays there, a second MENU among it. `cutoff` is that let-go's time
+ * then, and this pass ends with it. If it opened nothing, the next pass comes
+ * at once, as poll finds the rest. */
+static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *plugged, int64_t *cutoff)
 {
 	struct input_event ev[64];
+	const size_t len = has_menu[i] ? sizeof ev[0] : sizeof ev;
+	const int calls = has_menu[i] ? PK_READ_CALLS * 64 : PK_READ_CALLS;
+	bool up = false;
 	ssize_t r;
 	size_t k;
 
-	for (int attempt = 0; attempt < PK_READ_CALLS; attempt++) {
-		if ((r = read(fds[i].fd, ev, sizeof ev)) < 0) {
+	for (int attempt = 0; attempt < calls; attempt++) {
+		if ((r = read(fds[i].fd, ev, len)) < 0) {
 			if (errno == EINTR) continue;
 			/* EAGAIN: all of it read. Anything else is a device gone, with
 			 * events still queued perhaps (evdev_read says ENODEV) */
@@ -6817,6 +6943,12 @@ static bool read_device(int i, pk_key *keys, int *nk, bool *unreliable, bool *pl
 				continue;
 			}
 			if (ev[k].type == EV_KEY) key_seen(i, &ev[k]);
+			if (ev[k].type == EV_KEY && !ev[k].value && has_menu[i] && pkkeys_menu(&K, ev[k].code)) {
+				up = true;
+				menu_up_us = *cutoff = (int64_t)ev[k].input_event_sec * 1000000 + ev[k].input_event_usec;
+			}
+			/* Its report whole, so the port's pad says the let-go too */
+			if (up && ev[k].type == EV_SYN && ev[k].code == SYN_REPORT) return true;
 			/* The joypad's left stick, on to PICO-8's pad while it is held */
 			if (ev[k].type == EV_ABS && has_menu[i]) vpad_axis(ev[k].code, ev[k].value);
 			if (ev[k].type != EV_KEY || !pkkeys_relevant(&K, ev[k].code, ev[k].value)) continue;
@@ -7318,14 +7450,18 @@ int main(int argc, char **argv)
 			overlay_end();
 			return 1;
 		}
-		for (i = 0; i < n; i++) {
-			if ((fds[i].revents & POLLNVAL) ||
-			    !read_device(i, keys, &nk, &unreliable, &plugged) ||
-			    (fds[i].revents & (POLLHUP | POLLERR))) {
-				unreliable = true;
-				drop_device(i--);
+		/* The joypad first: MENU let go in it is where this pass ends */
+		menu_up_us = 0;
+		for (int pad = 1; pad >= 0; pad--)
+			for (i = 0; i < n; i++) {
+				if (has_menu[i] != (pad == 1)) continue;
+				if ((fds[i].revents & POLLNVAL) ||
+				    !read_device(i, keys, &nk, &unreliable, &plugged, &cutoff) ||
+				    (fds[i].revents & (POLLHUP | POLLERR))) {
+					unreliable = true;
+					drop_device(i--);
+				}
 			}
-		}
 		usb_read(keys, &nk, &unreliable, cutoff);
 		for (i = 0; i < n; i++) unreliable |= dropped[i] || resync[i];
 		unreliable |= lost_menu || lost_vol;

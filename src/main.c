@@ -8611,6 +8611,10 @@ static int port_menu_main(int argc, char **argv)
 	bool unsaved = false;
 	int how, i;
 
+	/* The buttons' files, with what was pressed since the MENU that opened this
+	 * menu (`menu_up`, below) */
+	const uint64_t menu_up = plat_input_given();
+
 	signal(SIGTERM, on_sigterm);
 	signal(SIGINT, on_sigterm);
 	t_boot0 = plat_now_ms();
@@ -8844,8 +8848,10 @@ static int port_menu_main(int argc, char **argv)
 	else if (argc > 4 && !strncmp(argv[4], PORT_MENU_ENDS_ARG, strlen(PORT_MENU_ENDS_ARG))) {
 		how = port_ends_unsaved(&a, argv[4] + strlen(PORT_MENU_ENDS_ARG), PORT_MENU_POWER);
 		unsaved = true;
-	} else
+	} else {
+		plat_input_from(menu_up);
 		how = port_menu(&a);
+	}
 	if (how == PORT_MENU_CONTINUE && record_port_asked()) how = PORT_MENU_RECORD;
 	if (!unsaved && (how == PORT_MENU_QUIT || how == PORT_MENU_POWER)) how = port_end_save(&a, how);
 	levels_game_paused(false);

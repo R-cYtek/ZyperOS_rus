@@ -24,9 +24,9 @@ start = source.index('/* Devices:')
 main = source.index('int main(int argc, char **argv)')
 loop = source.index('\n\tfor (;;) {\n\t\tstatic pk_key keys[PK_PASS_MAX];', main)
 # And the in-game menu's and MENU's lock's stop and go on a framebuffer panel,
-# whole: from menu_show_fb to the comment over menu_show_as
+# whole: from menu_show_fb to menu_over
 fb = source.index('static int menu_show_fb(const char *extra)\n{')
-fb_end = source.index('/* `extra` after the tag and the game', fb)
+fb_end = source.index('static int menu_over(const char *extra)\n{', fb)
 # And the menu over a port still starting, whole: menu_waiting, to the comment
 # over proc_state
 wait = source.index('static int menu_waiting(bool lock)\n{')
@@ -58,7 +58,8 @@ tick_end = source.index("/* ---- MENU's chords over a port", tick)
 # And the holds judged while portkeys holds the joypad: their acts and the joypad's events to
 # them, the turns that take the joypad and judge, and the same over the port's copy
 holds = []
-for a, b in (("/* MENU+START held while the joypad is held", '/* The joypad gone (drop_device): its grab went'),
+for a, b in (("/* The joypad `fd` held by this program's file of it.", 'static void vpad_let_go(void)\n{'),
+             ("/* MENU+START held while the joypad is held", '/* The joypad gone (drop_device): its grab went'),
              ("static int vpad_poll(long now", "/* ---- the port's pad, a copy of the joypad"),
              ('static bool pc_held;', '/* The joypad gone (drop_device): its grab went'),
              ("/* Once a pass: the joypad held again after the launcher was up", "/* The copy's file, for the port's rumble")):
