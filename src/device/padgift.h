@@ -22,6 +22,7 @@
 
 static struct { int node, fd; } padgift[PORTPAD_GIFT_MAX];
 static int padgift_n, padgift_motor = -1;
+static bool padgift_rest;   /* the look at the devices that were not given */
 
 /* First of all in the menu, before anything it starts could have them too */
 uint64_t plat_input_given(void)
@@ -30,6 +31,8 @@ uint64_t plat_input_given(void)
 	unsigned long long up = 0;
 	int used = 0, node, fd;
 
+	padgift_n = 0;
+	padgift_rest = false;
 	if (!s || sscanf(s, "up=%llu motor=%d%n", &up, &padgift_motor, &used) != 2) return 0;
 	for (s += used; padgift_n < PORTPAD_GIFT_MAX && sscanf(s, " %d:%d%n", &node, &fd, &used) == 2; s += used) {
 		if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) continue;
@@ -41,29 +44,28 @@ uint64_t plat_input_given(void)
 }
 
 /* The file of /dev/input/event<node> for the look for the handheld's buttons:
- * portkeys's, and with none of its at all, opened. The nodes it did not give
- * are not the buttons', and are not opened for a look: each close waits out an
- * RCU grace period in the kernel */
+ * portkeys's, once, and with none of its at all, opened. The nodes it did not
+ * give are not the buttons', and are not opened for a look: each close waits
+ * out an RCU grace period in the kernel */
 __attribute__((unused)) static int padgift_open(const char *path, int node)
 {
 	int i, fd;
 
 	for (i = 0; i < padgift_n; i++)
-		if (padgift[i].node == node && (fd = padgift[i].fd) >= 0) {
+		if (padgift[i].node == node) {
+			fd = padgift[i].fd;
 			padgift[i].fd = -1;
 			return fd;
 		}
-	return padgift_n ? -1 : open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	return padgift_n && !padgift_rest ? -1 : open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 }
 
 /* Portkeys's files have all been looked at: a button still `missing` is looked
- * for as at any other start */
+ * for as at any other start, at the devices that it did not give */
 __attribute__((unused)) static bool padgift_again(bool missing)
 {
-	const bool any = padgift_n > 0;
-
-	padgift_n = 0;
-	return any && missing;
+	padgift_rest = true;
+	return padgift_n > 0 && missing;
 }
 
 #endif

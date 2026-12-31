@@ -79,6 +79,14 @@ static int w_node(int dev)
 		if (w_at[i] == dev) return i;
 	return -1;
 }
+/* How many are there */
+static int w_all(void)
+{
+	int i, n = 0;
+
+	for (i = 0; i < W_COUNT; i++) n += w_there[i];
+	return n;
+}
 /* The file a program holds for `dev` */
 #define FD(dev) (W_FD + (dev))
 

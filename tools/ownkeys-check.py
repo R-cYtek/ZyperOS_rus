@@ -89,6 +89,7 @@ def given(others, more=''):
 		CHECK(padgift_again(true), "one is missing");
 		input_scan();
 		CHECK(fd_pad == FD(W_PAD) && fd_keys == FD(W_KEYS) && fd_power == FD(W_POWER) && jack_fd == FD(W_JACK), "found by a look");
+		CHECK(w_opens == w_all() - 1, "and the one that was given not opened again");
 		setenv(PORTPAD_GIFT, "up=5 motor=-1 3:7 garbage", 1);
 		CHECK(plat_input_given() == 5 && padgift_n == 0, "a file that is not there is passed over");
 		unsetenv(PORTPAD_GIFT);
