@@ -392,7 +392,8 @@ export async function saveEdit(req, env, v) {
 export async function reportPage(req, env, v, id) {
   const p = await currentPerson(req, env);
   const rep = await env.DB.prepare("SELECT r.*, pe.name, c.name AS checker, b.verdict, b.why, b.error FROM reports r JOIN people pe ON pe.id = r.person_id LEFT JOIN people c ON c.id = r.checked_by LEFT JOIN report_reviews b ON b.report_id = r.id WHERE r.id = ? AND r.version = ?").bind(id, v).first();
-  if (!p || !rep || !(p.id === rep.person_id || p.roles.has("mod"))) return notFound();
+  // One that was not sent is its tester's, and no moderator knows of it
+  if (!p || !rep || !(p.id === rep.person_id || p.roles.has(rep.sent_at ? "mod" : "maint"))) return notFound();
   const ans = (await env.DB.prepare("SELECT a.answer, a.note, a.request_id, t.n, t.title FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ? ORDER BY t.n").bind(id).all()).results;
   const maint = p.roles.has("mod"), at = `/board/t/${v}/report/${id}`, press = (what, words, cls) => html`<form method="post" action="${`${at}/${what}`}"><button class="${cls}">${words}</button></form>`;
   return page({ title: tr("{name}'s {v} report", { name: rep.name, v }), person: p, crumb: tr("Test {v}", { v }), body: html`<a class="back" href="${`/board/t/${v}/grid`}">‹ ${tr("The grid")}</a>
@@ -446,7 +447,8 @@ export async function reopenReport(env, ctx, by, id) {
 // maintainer, never the report's own tester
 async function checks(req, env, v, id) {
   const p = await currentPerson(req, env);
-  return p && p.roles.has("mod") && await env.DB.prepare("SELECT 1 FROM reports WHERE id = ? AND version = ? AND person_id != ?").bind(id, v, p.id).first() ? p : null;
+  const r = p && p.roles.has("mod") && await env.DB.prepare("SELECT sent_at FROM reports WHERE id = ? AND version = ? AND person_id != ?").bind(id, v, p.id).first();
+  return r && (r.sent_at || p.roles.has("maint")) ? p : null;
 }
 const unchanged = (v, id, words) => page({ title: words, status: 409, body: html`<h1>${words}</h1><p><a href="${`/board/t/${v}/report/${id}`}">${tr("Back")}</a></p>` });
 export async function checkReport(req, env, ctx, v, id, ok) {

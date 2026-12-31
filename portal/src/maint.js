@@ -15,7 +15,7 @@ import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent, createRequest, dbRefused } from "./db.js";
 import { linkPr, unlinkPr, askPull, settle } from "./github.js";
 import { currentPerson } from "./auth/session.js";
-import { versions, handhelds, cutTitle, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
+import { versions, handhelds, cutTitle, canSee, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
 import { notify } from "./notify.js";
 import { dropClaim, leaveAllClaims, designAgreed } from "./claims.js";
 import { page, notFound } from "./pages/layout.js";
@@ -232,8 +232,8 @@ export async function saveEdit(req, env, id) {
 // Moderation: a maintainer hides a comment
 export async function hideComment(req, env, cid) {
   const p = await moderator(req, env);
-  const c = p && await env.DB.prepare("SELECT request_id FROM comments WHERE id = ?").bind(cid).first();
-  if (!c) return notFound();
+  const c = p && await env.DB.prepare("SELECT c.request_id, r.status FROM comments c JOIN requests r ON r.id = c.request_id WHERE c.id = ?").bind(cid).first();
+  if (!c || !canSee(c, p)) return notFound();
   await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE id = ?").bind(cid).run();
   return done(`/board/${c.request_id}`, "hidden-comment");
 }

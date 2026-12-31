@@ -5,7 +5,7 @@
 // on the website.
 import { findSimilar } from "../meaning.js";
 import { now, createRequest, addEvent } from "../db.js";
-import { handhelds, cutTitle, addVote, TITLE_MAX, BODY_MAX } from "../requests.js";
+import { handhelds, cutTitle, addVote, canSee, TITLE_MAX, BODY_MAX } from "../requests.js";
 import { act } from "./act.js";
 import * as claims from "../claims.js";
 import * as maint from "../maint.js";
@@ -167,7 +167,8 @@ export async function runCall(env, ctx, person, client, name, a) {
   // The item must still be where the change makes sense (a draft may be old)
   if (STEP[name]) {
     const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(n(a.id)).first();
-    if (!r || !STEP[name].includes(r.status)) return { error: r ? `#${n(a.id)} is ${STATUS[r.status] || r.status} now, so this no longer applies.` : "Not found." };
+    if (!canSee(r, person)) return { error: "Not found." };
+    if (!STEP[name].includes(r.status)) return { error: `#${n(a.id)} is ${STATUS[r.status] || r.status} now, so this no longer applies.` };
     // Accepting a Draft (moved here from Discord or GitHub) is the Drafts page's Publish
     if (name === "accept" && r.status === "draft") {
       const pub = await act(env, ctx, person, client, (rq, e) => saveDraft(rq, e, n(a.id)), `/board/inbox/${n(a.id)}/draft`, { action: "publish" });
