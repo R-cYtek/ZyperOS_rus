@@ -1,0 +1,33 @@
+// Every text of the installer is in every language of ui/lang/: node check-lang.mjs. A text missing or left over, a value ({name}) or an
+// element lost, or a count without one of its language's forms fails. The texts are what words.mjs finds
+import { readFileSync, readdirSync } from "node:fs";
+import { pageWords, saidWords } from "./words.mjs";
+
+const UI = new URL("../ui/", import.meta.url), { words, plural } = pageWords(), said = saidWords();
+const names = Object.keys(new Function("return {" + /TR_NAMES = \{([^}]*)\}/.exec(readFileSync(new URL("i18n.js", UI), "utf8"))[1] + "}")()).filter((l) => l !== "en");
+const files = readdirSync(new URL("lang/", UI)).filter((f) => f.endsWith(".js")).map((f) => f.slice(0, -3));
+const bad = [], say = (l, what, key) => bad.push(l + ": " + what + ": " + JSON.stringify(key));
+for (const l of names) if (!files.includes(l)) bad.push(l + ": i18n.js offers it, and there is no lang/" + l + ".js");
+for (const l of files) if (!names.includes(l)) bad.push(l + ": lang/" + l + ".js is not in i18n.js's TR_NAMES");
+
+const held = (s) => (s.match(/\{\w+\}|<[^>]+>/g) || []).sort().join(" ");
+for (const l of files) {
+	let got = null;
+	new Function("trLoad", readFileSync(new URL("lang/" + l + ".js", UI), "utf8"))((lang, page, app) => { got = { lang, page, app }; });
+	if (got.lang !== l) bad.push(l + ": its file loads " + got.lang);
+	// (the forms whole numbers take; French's and Spanish's for millions have none of their own: "other" says those)
+	const rules = new Intl.PluralRules(l), forms = [...new Set(["other", ...Array.from({ length: 200 }, (_, n) => rules.select(n))])].sort();
+	for (const [keys, has] of [[words, got.page], [said, got.app]]) {
+		for (const k of keys.keys()) if (!(k in has)) say(l, "no translation", k);
+		for (const [k, t] of Object.entries(has)) {
+			if (!keys.has(k)) { say(l, "not a text of the installer anymore", k); continue; }
+			const count = keys === words && plural.has(k), all = typeof t === "string" ? [t] : Object.values(t);
+			if (typeof t !== "string" && Object.keys(t).sort().join() !== forms.join()) say(l, "a count's forms are " + forms.join(", "), k);
+			if (count && typeof t === "string" && t !== k) say(l, "a count has one text for every number", k);
+			const fit = [k, ...(count && plural.get(k) ? [plural.get(k)] : [])].map(held);
+			for (const s of all) { if (!s.trim()) say(l, "an empty text", k); else if (!fit.includes(held(s))) say(l, "its values or elements are not the English's", k); }
+		}
+	}
+}
+if (bad.length) { console.error(bad.slice(0, 60).join("\n") + (bad.length > 60 ? "\n… " + (bad.length - 60) + " more" : "")); process.exit(1); }
+console.log("check-lang: " + words.size + " texts of the pages and " + said.size + " of the app's own are in " + files.join(", "));

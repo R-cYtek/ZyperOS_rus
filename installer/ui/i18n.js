@@ -55,10 +55,12 @@ function trPage(root = document) {
 function trKids(key, kids) {
 	return tr(key).split(/(\{\w+\})/).filter(Boolean).map((p) => (/^\{\w+\}$/.test(p) && p.slice(1, -1) in kids ? kids[p.slice(1, -1)] : p));
 }
+// A name inside a sentence: small letters, but a German noun keeps its capital
+const trLow = (t) => (I18N.lang === "de" ? t : t.toLowerCase());
 // "PICO-8 and PortMaster", "a, b and c"
 function trAnd(l) {
 	if (l.length < 2) return l.join("");
-	const last = String(l[l.length - 1]), s = tr("{list} and {last}", { list: l.slice(0, -1).join(", "), last });
+	const last = String(l[l.length - 1]), s = tr("{list} and {last}", { list: l.slice(0, -1).join(/^(zh|ja)/.test(I18N.lang) ? "、" : ", "), last });
 	// (Spanish's "y" is "e" before the sound i: "videos e imágenes", but "y hielo")
 	return I18N.lang === "es" && /^h?[ií](?![aeo])/i.test(last) ? s.slice(0, -last.length - 2) + "e " + last : s;
 }

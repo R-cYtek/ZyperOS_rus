@@ -1976,7 +1976,7 @@
 	}
 
 	const compWhat = () => { const m = state.games.media;
-		return [state.games.compress && tr("Games"), !state.av.cz.copy && tr("Audio"), !state.av.cz.copy && tr("Video"), (m.coverShrink || m.videoShrink) && tr("Artwork")].filter(Boolean).map((w, i) => i ? w.toLowerCase() : w).join(", "); };
+		return [state.games.compress && tr("Games"), !state.av.cz.copy && tr("Audio"), !state.av.cz.copy && tr("Video"), (m.coverShrink || m.videoShrink) && tr("Artwork")].filter(Boolean).map((w, i) => i ? trLow(w) : w).join(", "); };
 	// (the art and videos sent with their games counted with them, never twice)
 	const compSaved = () => picked().reduce((t, x) => t + x.game.bytes - x.bytes, 0) + avPicks().reduce((t, x) => t + x.bytes - x.after, 0)
 			+ (M.adv ? mediaBytesFull() - mediaBytes() : 0) + artOwn((b) => whole(b) - est(b));

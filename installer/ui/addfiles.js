@@ -2258,7 +2258,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				if (st === "choose") return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${tr("Multiple releases found")} · <button type="button" class="link" data-relpick="1">${tr("Choose…")}</button></figcaption></figure>`;
 				if (st === "tags") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(artOf(tg.album, tg.artist))}" alt=""></div><figcaption>${word} · ${tr("in the files")} · 600 × 600</figcaption>${acts}</figure>`;
 				if (st === "dl") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(relPic(what.name, relOf(what.name), artOf(tg.album, tg.artist)))}" alt=""></div><figcaption>${word} · ${tr("downloaded from {get}", { get: esc(art.got.get(what.name)) })}${DEMO ? " · 500 × 500" : ""}</figcaption>${acts}</figure>`;
-				return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${busy ? tr("Looking it up…") : st === "notfound" ? word + " · " + tr("not found. The handheld makes a cover like this one.") : tr("No {word} yet", { word: word.toLowerCase() })}</figcaption>${acts.replace(/ · <button type="button" class="link" data-cv="none">Remove<\/button>/, "")}</figure>`;
+				return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${busy ? tr("Looking it up…") : st === "notfound" ? word + " · " + tr("not found. The handheld makes a cover like this one.") : tr("No {word} yet", { word: trLow(word) })}</figcaption>${acts.replace(/ · <button type="button" class="link" data-cv="none">Remove<\/button>/, "")}</figure>`;
 			})();
 		const details = tagTable(what, t1);
 		const where = what.onCard
@@ -5184,7 +5184,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const head = d.querySelector("#av-table .gt-head");
 		if (!head || head.querySelector(".mk-ch")) return;
 		for (const [col, t, num] of [["4", tr("Length"), 1], ["5", tr("Quality"), 1]]) {
-			const c = d.createElement("button"); c.type = "button"; c.dataset.avsort = t === tr("Length") ? "len" : "q"; c.title = tr("Sort by {t}", { t: t.toLowerCase() }); c.className = "gt-sort mk-ch mk-lq" + (t === tr("Quality") ? " mk-lqq" : "") + (num ? " gt-num" : ""); c.style.gridColumn = col; c.textContent = t; head.append(c);
+			const c = d.createElement("button"); c.type = "button"; c.dataset.avsort = t === tr("Length") ? "len" : "q"; c.title = tr("Sort by {t}", { t: trLow(t) }); c.className = "gt-sort mk-ch mk-lq" + (t === tr("Quality") ? " mk-lqq" : "") + (num ? " gt-num" : ""); c.style.gridColumn = col; c.textContent = t; head.append(c);
 		}
 	};
 	setInterval(cardHead, 300);

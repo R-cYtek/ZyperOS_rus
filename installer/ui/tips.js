@@ -30,7 +30,7 @@
 		["#games-left-title", tr("Files found that cannot be copied, and why")],
 		['input[data-bios-tick]', tr("Selected ones are copied to the card's Bios folder")],
 		['button', (e) => e.textContent.trim() === tr("Find…") ? tr("Looks for this BIOS file on this computer") : ""],
-		['input[aria-label^="Download "]', (e) => tr("Downloads the missing {name}", { name: name(e).toLowerCase() })],
+		['input[aria-label^="Download "]', (e) => tr("Downloads the missing {name}", { name: trLow(name(e)) })],
 		["#mk-art-sw, #mk-pst-sw", tr("Copies these to the card")],
 		["#mk-mgo", tr("Downloads the missing artwork now")],
 		["#mk-mcgo", tr("Some games matched more than one entry: choose the right ones")],

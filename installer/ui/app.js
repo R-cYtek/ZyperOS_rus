@@ -4889,7 +4889,7 @@ function renderSummary(card) {
 		t.replaceChildren(...rows.map(([k, name, what, more, total, to, restored]) => h("div", { class: "sum-row" },
 			h("span", { class: "sum-k" }, sumIcon(k), name, restored ? h("span", { class: "tag-restored", text: tr("Restored"), title: tr("From your last session") }) : false),
 			h("span", { class: "sum-v two" }, h("b", { text: what }), more ? h("small", { text: more, title: more }) : false), h("span", { class: "sum-s", text: total }),
-			to ? h("button", { type: "button", class: "link", "aria-label": tr("Change {name}", { name: name.toLowerCase() }), text: tr("Change"), ...(to.startsWith("menu:") ? { "data-menu": to.slice(5) } : { "data-sum-go": to }) }) : h("span"))));
+			to ? h("button", { type: "button", class: "link", "aria-label": tr("Change {name}", { name: trLow(name) }), text: tr("Change"), ...(to.startsWith("menu:") ? { "data-menu": to.slice(5) } : { "data-sum-go": to }) }) : h("span"))));
 	}
 	// (the card's own waiting changes, their rows after these: addfiles.js)
 	if (window.zRvDraw) window.zRvDraw();

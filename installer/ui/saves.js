@@ -15,7 +15,7 @@ const savesPics = new Map();
 
 function savesKey(x, kind, slot) { return ["saves", x.folder, x.file, kind, slot].join("\n"); }
 function savesStaged(x) { return cardStage.filter((c) => c.key && c.key.startsWith(["saves", x.folder, x.file, ""].join("\n"))); }
-const savesLc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+const savesLc = (t) => I18N.lang === "de" ? t : t.charAt(0).toLowerCase() + t.slice(1);
 // "at Save to Card", or the step ahead, in words: for tips and the close-up, which draw no chip
 const savesAt = () => tr("at {name}", { name: saveAt.here ? saveAt.name : stepAhead() });
 // a line with SAVE drawn as the chip (app.js, chipped)
