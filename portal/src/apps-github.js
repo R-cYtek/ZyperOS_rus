@@ -237,11 +237,11 @@ export async function openPulls(env) {
   }
   return { list, whole: rows.length < 50 && rows.length === list.length };
 }
-// How a pull request ended: open still, merged (the commit on main, and when), or closed
+// How a pull request ended: open still, merged (the commit on main, and when), or closed, and at which commit of its own
 export async function pullEnd(env, number) {
   const p = await getJson(env, await token(env, READ), `/pulls/${Number(number)}`);
   if (!p || typeof p.state !== "string" || typeof p.merged !== "boolean") throw new CatalogError("GitHub's answer is not a pull request");
-  return { open: p.state === "open", merged: p.merged, mergeSha: SHA.test(p.merge_commit_sha || "") ? p.merge_commit_sha : null, mergedAt: Date.parse(p.merged_at || "") || null };
+  return { open: p.state === "open", merged: p.merged, head: String((p.head && p.head.sha) || ""), mergeSha: SHA.test(p.merge_commit_sha || "") ? p.merge_commit_sha : null, mergedAt: Date.parse(p.merged_at || "") || null };
 }
 // The catalog's last publish run that ended, on main: whether it ended well, and when it began. null for none
 export async function lastPublish(env) {
