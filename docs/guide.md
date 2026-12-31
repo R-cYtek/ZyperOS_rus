@@ -3095,6 +3095,11 @@ is built in.
 **A computer or a phone.** Install Syncthing there (on a phone, Syncthing for
 Android). Then on the handheld: **Sync > Devices > Add a Phone or Computer**.
 
+To keep all of them in one folder, do this first in Syncthing on the computer:
+**Actions > Settings > General > Edit Folder Defaults**, and set **Folder
+Path** to a folder such as `~/ZyperOS`. From then on every new folder goes
+there, ZyperOS's and any other. Folders that sync already stay where they are.
+
 1. It lists the devices running Syncthing it finds: on the same Wi-Fi, and
    any that asks to connect already. Each shows its name (or its address)
    and the first seven letters of its ID; on the computer, **Actions > Show
