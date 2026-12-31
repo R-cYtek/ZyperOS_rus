@@ -568,7 +568,9 @@ class Page:
                 while i < len(lines) and lines[i].startswith('|'):
                     rows.append([c.strip().replace('\\|', '|') for c in re.split(r'(?<!\\)\|', lines[i].strip().strip('|'))])
                     i += 1
-                t = ['<div class="table-wrap"><table><thead><tr>' + ''.join(f'<th>{self.inline(c)}</th>' for c in head) + '</tr></thead><tbody>']
+                # a table with no head (every cell of it empty) gets no head row: an empty strip
+                top = '<thead><tr>' + ''.join(f'<th>{self.inline(c)}</th>' for c in head) + '</tr></thead>' if any(head) else ''
+                t = [f'<div class="table-wrap"><table>{top}<tbody>']
                 for row in rows:
                     t.append('<tr>' + ''.join((f'<th scope="row">{self.inline(c)}</th>' if k == 0 else f'<td>{self.inline(c)}</td>')
                                               for k, c in enumerate(row)) + '</tr>')
