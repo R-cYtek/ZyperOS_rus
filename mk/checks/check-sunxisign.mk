@@ -18,14 +18,15 @@ check-sunxisign: build-native/sunxisign-check
 
 build-native/sunxisign-check: tools/sunxisign-check.c tools/fbstub/linux/fb.h src/sunxisign.c src/sunxisign.h src/sunxi_layer.h \
                               src/recplane.h src/zycap/fb/fbdev.c src/zycap/fb/fbread.h src/zycap/spent.h src/device/brick.c \
-                              diatom/port/brick.c FORCE
+                              diatom/port/brick.c diatom/port/recpill.h FORCE
 	@mkdir -p $(SUNXISIGN_DIR)
 	@awk '/^static sunxisign_panel sign_panel/,/^bool plat_sign_shown/' src/device/brick.c > $(SUNXISIGN_DIR)/sunxisign_launcher.h
 	@awk '/^void device_display_(release|take)\(void\)/ { sub(/device_display_/, "sunxisign_"); sub(/^/, "static "); f = 1 } \
 	      f && !/display_gamma|motor_safe/ { print } /^}/ { f = 0 }' src/device/brick.c | \
 		sed '/^#ifdef BRICK_HW/d; /^#ifdef ZYPEROS_DESK/,/^#endif/d; /^#endif/d' >> $(SUNXISIGN_DIR)/sunxisign_launcher.h
+	@grep -E '^#define RECPILL_EXIT |^static inline bool recpill_live\(' diatom/port/recpill.h > $(SUNXISIGN_DIR)/sunxisign_diatom.h
 	@awk '/^static pthread_mutex_t g_beside_mx/ { f = 1 } f { print } f && /^static void rec_beside\(int/ { last = 1 } \
-	      last && /^}/ { exit }' diatom/port/brick.c > $(SUNXISIGN_DIR)/sunxisign_diatom.h
+	      last && /^}/ { exit }' diatom/port/brick.c >> $(SUNXISIGN_DIR)/sunxisign_diatom.h
 	@test $$(grep -c 'sunxisign_' $(SUNXISIGN_DIR)/sunxisign_launcher.h) -ge 5 && test $$(grep -c 'sunxisign_' $(SUNXISIGN_DIR)/sunxisign_diatom.h) -ge 4 || \
 		{ echo "  FAIL check-sunxisign: src/device/brick.c or diatom/port/brick.c has its part elsewhere now"; exit 1; }
 	@grep -q '^	rec_beside_off();' diatom/port/brick.c && \

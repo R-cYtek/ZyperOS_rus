@@ -494,6 +494,19 @@ int main(void)
 	share_now = 1;
 	for (int i = 0; i < 600; i++) rec_beside(0);
 	CHECK(nset == 1 && !nget && sunxi_sign_up(&engine, 1024, 768) && !g_rec_refused, "Diatom, a share: 600 frames, one word to the display");
+	/* The last one left: the sign goes in its own time, and is no share's */
+	share_now = RECPILL_EXIT;
+	moved_now = true;
+	rec_beside(0);
+	CHECK(engine.enable && !sunxi_sign_up(&engine, 1024, 768), "Diatom, a share that is over: its sign on its way out signs no picture");
+	no_set = moved_now = true;
+	rec_beside(0);
+	CHECK(!g_rec_refused, "Diatom: refused there, it is no share's sign that is missing");
+	no_set = false;
+	share_now = 1;
+	moved_now = true;
+	rec_beside(0);
+	CHECK(sunxi_sign_up(&engine, 1024, 768) && !g_rec_refused, "Diatom: another share, and its sign signs again");
 	rec_beside_off();
 	CHECK(!engine.enable, "Diatom: off at a stop");
 	rec_beside(0);
