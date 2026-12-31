@@ -132,6 +132,8 @@ Draw the frame, then call `zy_details` in the place of that frame's `zy_present`
 
 What the thing on the screen is set to stands in a sheet at the screen's foot, so the player sees the thing change. `zy_sheet_draw` draws it as the system draws it over a song or a picture: a title, up to three lines, and rows with their values, six in sight. Where there are more rows, a small triangle and a bar at the panel's side say so.
 
+The sheet needs [API level 2](what-an-app-is.md#api-levels). On level 1, use Details.
+
 It is a drawing and no loop. Draw your page, then call `zy_sheet_draw`, in each frame. Up and Down move the cursor, Left, Right and A turn the row's value, and B closes the sheet: your app reads these buttons itself. Keep the number that the call returns and give it back as `top` in the next frame. If you draw a value yourself with `zy_sheet_row_box`, read `zy_time` once a frame and put it in the sheet as `now`, so the value stays on its row while the sheet rises.
 
 ## Questions and notices
