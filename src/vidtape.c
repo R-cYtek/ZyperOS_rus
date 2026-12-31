@@ -113,6 +113,29 @@ static run line_of(const char *s, char up[WORD], int most)
 	return r;
 }
 
+/* In the interface's face where the recorder's letters have not all of it: a
+ * language's whole page, so that its lines are alike */
+static bool plain(const char *s)
+{
+	for (; *s; s++)
+		if ((unsigned char)*s >= 128) return false;
+	return i18n_lang() == LANG_EN;
+}
+
+/* The same for a line with a word in it: a number alone is the recorder's */
+static run words_of(const char *s, char up[WORD], int most)
+{
+	const char *p = s ? s : "";
+
+	while (*p && !isalpha((unsigned char)*p)) p++;
+	if (*p && !plain(s)) {
+		const tape_word *m = drawn(s);
+
+		if (m) return (run){ s, (int)strlen(s), m };
+	}
+	return line_of(s, up, most);
+}
+
 /* Small letters lose most of their light in the smear: put twice */
 static void small(run *r, int n, bool right, int y, uint64_t ms, double gone)
 {
@@ -123,41 +146,95 @@ static void small(run *r, int n, bool right, int y, uint64_t ms, double gone)
 static void small_line(const char *s, bool right, int y, int most, uint64_t ms, double gone)
 {
 	char up[WORD];
-	run r = line_of(s, up, most);
+	run r = words_of(s, up, most);
 
 	small(&r, 1, right, y, ms, gone);
 }
 
-/* Up to four keys and their words, each at a place of its own that no other
- * word moves */
-#define COL (14 * LETTER)
-static void small_keys(const char *const key[4][2], int y, uint64_t ms, double gone)
+/* `px` of nothing in a line */
+static run space_of(int px, tape_word *w)
 {
 	static const char SPACE[] = "                                                    ";
-	char up[8][WORD];
-	run r[12];
-	int i, n = 0, at = 0;
+	static const uint8_t none[HW];
 
-	for (i = 0; i < 4; i++) {
-		int pad;
+	if (px % LETTER == 0) return (run){ SPACE, px / LETTER, NULL };
+	*w = (tape_word){ px, 1, 0, 14, none };
+	return (run){ SPACE, 0, w };
+}
 
+/* Four keys and their words in a row, and in a second one under it in the
+ * same four places: a fourth of the line each, moved only as far as a longer
+ * word needs. Where a language's words are too long for that too, all of them
+ * are smaller, as little as it takes. */
+#define COL (14 * LETTER)
+#define KEYS_ROW 28
+static bool g_still;                 /* a shot (vidtape_reset) */
+static void small_keys(const char *const key[][2], int rows, int y, uint64_t ms, double gone)
+{
+	const int room = HW - 28, gap = 8;
+	const tape_word *m[8] = { NULL };
+	int x[4], wide[4], i, k;
+	double cap = 14.5;
+
+	for (i = 0; i < 4 * rows; i++) {
 		if (!key[i][0] || !key[i][1] || !key[i][1][0]) continue;
-		pad = (i * COL - at) / LETTER;
-		if (pad < 1 && at) pad = 1;
-		if (pad > 0) { r[n++] = (run){ SPACE, pad, NULL }; at += pad * LETTER; }
-		r[n] = line_of(key[i][0], up[2 * i], 0);
-		at += r[n].n * LETTER;
-		n++;
-		{
-			char spaced[WORD];
-
-			snprintf(spaced, sizeof spaced, " %s", key[i][1]);
-			r[n] = line_of(spaced, up[2 * i + 1], 0);
-		}
-		at += r[n].m ? drawn_w(r[n].m, 14.0) : r[n].n * LETTER;
-		n++;
+		if (!plain(key[i][1])) m[i] = drawn(key[i][1]);
+		/* No text of ui.c's, so said to the host's check here */
+		ui_fit_drawn(key[i][1]);
 	}
-	small(r, n, false, y, ms, gone);
+	do {
+		cap -= .5;
+		for (k = 0; k < 4; k++) {
+			for (wide[k] = 0, i = k; i < 4 * rows; i += 4) {
+				int w;
+
+				if (!key[i][0] || !key[i][1] || !key[i][1][0]) continue;
+				w = (int)strlen(key[i][0]) * LETTER + (m[i] ? gap + drawn_w(m[i], cap) : (int)(1 + strlen(key[i][1])) * LETTER);
+				if (w > wide[k]) wide[k] = w;
+			}
+			x[k] = k * COL;
+			if (k && wide[k] && x[k] < x[k - 1] + wide[k - 1] + gap) x[k] = x[k - 1] + wide[k - 1] + gap;
+		}
+		for (k = 3, i = room; k >= 0; k--) {
+			if (!wide[k]) continue;
+			if (x[k] > i - wide[k]) x[k] = i - wide[k];
+			i = x[k] - gap;
+		}
+	} while (x[0] < 0 && cap > 9);
+	if (x[0] < 0) {
+		if (g_still) fprintf(stderr, "i18n: cut: %s\n", key[0][1]);
+		x[0] = 0;
+	}
+
+	for (int row = 0; row < rows; row++) {
+		char up[8][WORD];
+		tape_word w[4], pad[8];
+		run r[16];
+		int n = 0, at = 0;
+
+		for (k = 0; k < 4; k++) {
+			i = 4 * row + k;
+			if (!key[i][0] || !key[i][1] || !key[i][1][0]) continue;
+			if (x[k] > at) { r[n++] = space_of(x[k] - at, &pad[2 * k]); at = x[k]; }
+			r[n] = line_of(key[i][0], up[2 * k], 0);
+			at += r[n++].n * LETTER;
+			if (m[i]) {
+				/* words() puts every drawn one at capitals of 14 */
+				w[k] = *m[i];
+				w[k].cap_h = (int)lround(m[i]->cap_h * 14.0 / cap);
+				w[k].cap_y = m[i]->cap_y - (w[k].cap_h - m[i]->cap_h) / 2;
+				r[n++] = space_of(gap, &pad[2 * k + 1]);
+				r[n] = (run){ key[i][1], 0, &w[k] };
+				at += gap + drawn_w(r[n++].m, 14.0);
+			} else {
+				r[n++] = space_of(LETTER, &pad[2 * k + 1]);
+				r[n] = line_of(key[i][1], up[2 * k + 1], 0);
+				at += (1 + r[n].n) * LETTER;
+				n++;
+			}
+		}
+		small(r, n, false, y + row * KEYS_ROW, ms, gone);
+	}
 }
 
 /* ---- the picture ------------------------------------------------------------------- */
@@ -182,7 +259,7 @@ void vidtape_reset(bool still)
 
 	memset(&V, 0, sizeof V);
 	V.begun = begun;
-	V.still = still;
+	V.still = g_still = still;
 	V.since = V.at = plat_now_ms();
 	tape_begin();
 }
@@ -308,8 +385,7 @@ bool vidtape_draw(SDL_Renderer *r, const vt_view *v)
 	if (ui_gone < 1) {
 		for (y = 0; y < 74; y++)
 			box(0, HW, 380 + y, 381 + y, 0, 0, 0, .72 * (1 - ui_gone) * (y < 10 ? y / 10. : y > 64 ? (74 - y) / 10. : 1));
-		small_keys(&v->key[0], 394, ms, ui_gone);
-		small_keys(&v->key[4], 422, ms, ui_gone);
+		small_keys(v->key, VT_KEYS / 4, 394, ms, ui_gone);
 	}
 	if (V.rise > .01) {
 		/* As many rows as there is room for under the counter, about the cursor */
@@ -327,11 +403,11 @@ bool vidtape_draw(SDL_Renderer *r, const vt_view *v)
 
 			if (n == V.sel) box(8, HW - 8, ry - 8, ry + 21, 44, 74, 214, 1);
 			line[0] = (run){ n == V.sel ? "> " : "  ", 2, NULL };
-			line[1] = line_of(V.row[n][0], up[0], 30);
+			line[1] = words_of(V.row[n][0], up[0], 30);
 			small(line, 2, false, ry, ms, V.dead[n] ? .55 : 0);
 			small_line(V.row[n][1], true, ry, 20, ms, V.dead[n] ? .55 : 0);
 		}
-		small_keys(keys, y0 + H - 32, ms, 0);
+		small_keys(keys, 1, y0 + H - 32, ms, 0);
 	}
 	memcpy(g_hi, g_px, HW * HH * sizeof *g_hi);
 	T.raw = raw;

@@ -905,7 +905,11 @@ void vplay_shot(app *a, int al, int ep, int what)
 	for (i = 0; i < b->n; i++) paths[i] = g_mp4.tracks[b->first + i].path;
 	if (ep >= b->n) ep = b->n - 1;
 	video_title(paths[ep], mn.title, sizeof mn.title);
-	mp4c_shot_videos(paths, b->n, ep, &mn);
+	/* A game's recording by itself, slow or not, in place of the show */
+	if (what == 32) {
+		paths[0] = SHOT_DIR "/SNES/Super Metroid (USA) 2026-11-20 21.39.02.mp4";
+		mp4c_shot_videos(paths, 1, ep = 0, &mn);
+	} else mp4c_shot_videos(paths, b->n, ep, &mn);
 	free(paths);
 	mp4v_test_picture(a->r, 640, 360);
 	{
@@ -929,12 +933,18 @@ void vplay_shot(app *a, int al, int ep, int what)
 		if (!vplay_filled()) vplay_fill_turn(plat_now_ms() - DS_MS_TURN);
 		while (speed_at(mp4c_speed()) != 2) speed_turn(1);
 	}
-	if (what == 3) while (!music_sleep_at_end()) music_sleep_turn(1);
+	if (what == 3) {
+		bool take;
+
+		while (!music_sleep_at_end()) music_sleep_turn(1);
+		loop_turn(1, &take);
+	}
 	if (what >= 19) {
 		vidtape_reset(true);
-		if ((what <= 23) != vidtape_on(false)) vidtape_turn(false);
+		if ((what <= 23) != vidtape_on(what == 32)) vidtape_turn(what == 32);
 		if (what == 21 || what == 24) mp4c_wind(what == 21 ? -8 : 16);
-		if (what == 23 || what == 25) part_choose(false);
+		if (what == 23 || what == 25 || what == 31) part_choose(false);
+		if (what == 31) g_way.choosing = 2;
 		if (what == 20) {
 			static vmore_ctx c;
 			bottom_run b = { .ctx = &c };
@@ -951,6 +961,8 @@ void vplay_shot(app *a, int al, int ep, int what)
 	}
 	if (what == 4) say_from(mn.at);
 	if (what == 15) say(TOAST_PLAIN, T(S_MP4_SUBS_NONE_HERE));
+	if (what == 31) say(TOAST_PLAIN, T(S_MP4_PART_SHORT));
+	if (what == 32) say(TOAST_PLAIN, T(S_MP4_TRIM_SHORT));
 	hometoast_shot(a->r);
 	if (what == 16) {
 		static veps_ctx c;
@@ -977,6 +989,7 @@ void vplay_shot(app *a, int al, int ep, int what)
 		vmore_ctx c;
 		bottom_run b = { .ctx = &c };
 
+		if (what == 3) b.m.sel = VM_SLEEP;
 		vmore_rows(&b);
 		ds_bottom_menu_draw(a->r, &b.m, anim_now());
 	}

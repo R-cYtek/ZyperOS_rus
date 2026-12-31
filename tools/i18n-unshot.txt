@@ -33,6 +33,9 @@ album.zoom_days  # a step of the zoom the shots do not take
 album.zoom_months  # a step of the zoom the shots do not take
 album.zoom_years  # a step of the zoom the shots do not take
 album.video_count.one  # a plural's one form: the stand-in album has more videos
+album.clip_saved  # the notice after Trim, which a shot does not press
+album.clip_not_saved  # as album.clip_saved
+album.frame_not_saved  # the notice after Save This Frame, on a card that takes no file
 
 # apps: no shot draws it yet
 apps.pick_heading  # the folder question an app asks for, over a running app

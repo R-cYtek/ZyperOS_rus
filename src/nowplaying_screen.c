@@ -1477,7 +1477,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 		ui_glyph_draw(r, (ui_glyph)mark[i], L.mark[i].x + L.mark[i].w / 2, L.mark[i].y + L.mark[i].h / 2, L.mark[i].w,
 		              ui_col(theme()->accent_ink, al));
 	if (mp4c_winding() != 0) vplay_wind_said(r, L.pic.y);
-	else if (!vplay_card() && !vplay_choosing()) vplay_ways(r, L.pic.y, al, video_is_episode(mp4c_track(mn->index)));
+	else if (!vplay_card() && !vplay_choosing() && !vplay_clip()) vplay_ways(r, L.pic.y, al, video_is_episode(mp4c_track(mn->index)));
 	if (vplay_card()) keyhints_draw(r, h, n, NPV_X, ZYPEROS_SCREEN_W - NPV_X, L.keys_cy, KEYHINTS_SPREAD, true, al);
 	else footline_draw(r, h, n, L.keys_cy, al);
 	/* The next card over the band, or lower as the band goes */
