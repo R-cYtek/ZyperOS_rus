@@ -61,7 +61,7 @@ describe("one row", () => {
     expect(laneOf(await pageOf())).toContain("waits 2 days");
     expect(await alarm()).toBe(true);
     // A link to the pull request opens it
-    expect(laneOf(await pageOf("?row=pr-955"))).toContain(`id="fy-decision-${id}" data-says="Reply to jhb" open>`);
+    expect(laneOf(await pageOf("?row=pr-955"))).toContain(`data-says="Reply to jhb" id="fy-decision-${id}" open>`);
   });
   it("the tools show the same one, with the decision and the pull request", async () => {
     const { token } = await newMachine(env, me, "Mac");

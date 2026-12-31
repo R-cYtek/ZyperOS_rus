@@ -343,7 +343,7 @@ describe("rule 5: for ten seconds an answer is the person's alone", () => {
     const { id } = await data("ask", REPLY), before = await pageOf();
     expect(before).toContain(`<section class="foryou" id="for-you" data-undo="${UNDO_MS}">`);
     expect(rowOf(before, id)).toMatch(new RegExp(`<form method="post" action="/board/control-room/decisions/${id}" class="dec" data-undo="/board/control-room/decisions/${id}/undo">`));
-    expect(before).toContain(`id="fy-decision-${id}" data-says="Reply to helper"`);
+    expect(before).toContain(`data-says="Reply to helper" id="fy-decision-${id}"`);
     await answer(id, { version: 1, answer: "send", text: "x" }, FRESH);
     expect(rowOf(await pageOf(), id)).toContain('<button class="undo"');
   });

@@ -236,7 +236,9 @@ describe("the lane on the page", () => {
   });
   it("?row= opens that row; another value opens none", async () => {
     const { c } = await everyKind();
-    expect(laneOf(await pageOf(c, "?row=pr-955")).match(/id="fy-([\w-]+)"[^>]* open>/g)).toEqual(['id="fy-pr-955" data-says="Pull request #955" open>']);
+    const open = laneOf(await pageOf(c, "?row=pr-955"));
+    expect(open.match(/id="fy-([\w-]+)" open>/g)).toEqual(['id="fy-pr-955" open>']);
+    expect(open).toContain('data-says="Pull request #955" id="fy-pr-955"');
     expect(laneOf(await pageOf(c, "?row=%22%3E%3Cb%3E"))).not.toContain('" open>');
   });
   it("a contributor's row says who, since when and what for, and opens GitHub", async () => {
