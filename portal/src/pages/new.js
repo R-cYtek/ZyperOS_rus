@@ -171,7 +171,7 @@ export async function sendNew(req, env, url, ctx = { waitUntil() {} }) {
   const named = kind === "bug" && appsOn(env) && APP_ID.test(String(f.get("app") || "")) ? String(f.get("app")) : "";
   if (!p) return redirect("/board/signin?return=" + encodeURIComponent(formUrl(kind, f.get("hhq"), named)));
   const out = await postRequest(env, p, f);
-  // A report named for an app flags its record, which stops its 48 hours
+  // A report named for an app flags its record for the owner's review
   const about = out.id && named ? await appById(env.DB, named) : null;
   if (about) await reportApp(env, ctx, about, out.id, p);
   // In English for everyone, after the answer (src/translate.js)

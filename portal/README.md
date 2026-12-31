@@ -353,44 +353,32 @@ How one version of an app goes, with the setting on:
    are, whatever ZyperBot answers: words in a submission can talk it into a
    clear, and a clear alone approves none of those. With no key, every
    version is a maintainer's.
-5. **48 hours** (`WAIT_MS`) after a clear with no reason, in the open: anyone
-   can read the item and report the app. They are one commit's: a new commit
-   has no status, no clock and no review, and starts again. When they end
-   with no flag and no report, the Board asks GitHub again (the pull request
-   open, on `main`, its last commit still the one reviewed, one entry
-   changed, `checks` still green from the same run), and only then sets
-   `board/decision` to success. Then the Board merges the pull request
-   itself, by squash, naming that commit, so GitHub refuses one that moved;
-   the commit on `main` carries the Board's words, not the pull request's.
-   The commit merged is the one the yes was given for, as the record held
-   it then: the pull request is read again, and one that ends elsewhere, or
-   an app someone reported since the yes, is not merged. A merge that does
-   not happen is one row for a maintainer, tried again only when a
-   maintainer approves again. The catalog builds again, signs
-   and publishes; the entry gets its `board` line at the merge. The item
-   says In the store only when the catalog's publish run ended well.
-6. **A maintainer's row** in the Control Room for each flagged app, with ZyperBot's
-   line and the reasons: Approve (the same questions to GitHub, then green at
-   once, and the merge), Refuse with a reason (red, with the reason as the
-   status's line and a comment on the item), or, for what people left on
-   the app, set aside. A yes, a no and a set-aside are for what the page
-   showed: the commit, and the newest decision on the app. The form carries
-   both (a tool's draft too, in its words). When the app has another commit
-   by then, or a report came that the page did not show, the answer is that
-   it changed; and only the reports, holds and refusals the page showed are
-   answered. Undo takes back a
-   refusal, ZyperBot's clear while it waits, and an approval only until the
-   merge, which follows the yes at once: so only one GitHub did not merge.
-   What is undone is held for a maintainer, never sent on by itself.
-   **What a person left on an app stays on it:** a report, a maintainer's
-   hold and a refusal are rows of their own, the app's, and no new commit,
-   close or new pull request sheds them. While one is open, every version
-   of that app is a maintainer's and none reaches ZyperBot or the 48 hours.
-   A maintainer answers them: by approving a version, or by setting them
-   aside, which sends the version back to ZyperBot and a new 48 hours.
-7. **Report this app**, on its item, is the Board's own bug form, named for
-   the app (`/board/new?kind=bug&app=<id>`; a handheld's short link carries
-   it as `a=<id>`). It flags the app's record, which stops the 48 hours.
+5. **Owner approval.** The store owner approves each new app and each
+   update on the Board. A clear review has no deadline. Both clear and
+   flagged reviews appear in the Control Room. Old deadlines have no
+   effect. The next scheduled pass clears them.
+
+   The Board requires a signed-in maintainer with the linked GitHub
+   account number in `APPS_OWNER_GITHUB_ID`. Use the Approve button on
+   the item or in the Control Room. The browser must send
+   `Sec-Fetch-Mode: navigate` and `Sec-Fetch-User: ?1` with the form.
+   A tool cannot use this button through the Board API.
+
+   The decision names the app, pull request, sender, head, source commit,
+   build, report and latest decision on the page. The Board checks the
+   session, the report and the pull request again before success and
+   before merge. It sends GitHub the reviewed head for the squash merge.
+   A new report or hold stops the merge. A failed merge requires a new
+   decision. The Board requests a pending status on the original commit.
+   Confirm that GitHub took this change if the connection failed.
+
+6. **Moderation.** Maintainers can refuse a version with a reason, hold
+   it or set aside reports. A new commit, closure or new pull request
+   does not remove open reports, holds or refusals. Only a decision
+   that covers those entries can close them. Setting a flag aside gives
+   no approval.
+7. **Report this app** opens the bug form with the app ID. A new report
+   flags the app for review.
 8. **Stop**, on the item: a reason in one line and a build: the one typed,
    or the one in the store as the page showed it (a tool names it). A page
    that shows another build than the store has now is old, and is refused.
@@ -430,15 +418,10 @@ account, the merged pull request's row names the source that went out, and
 the account's next version from the same source finds both. Another
 repository from the same account is looked at again.
 
-**Two pull requests that end at the same commit.** The catalog sets no
-`checks` for such a commit, and the Board does not stay silent: the app is
-a maintainer's row that names each pull request and who sent it, and a
-clock that ran for the first one stops. A maintainer's Set aside starts it
-again; the same pull requests at that commit are flagged once. An app is
-marked only when one of them is the version being decided for it, or when
-it has none: pull requests that copy each other's commit beside an app's
-own version are held on their own rows, shown in the Control Room, and do not
-touch that app's state or its clock.
+**One head per pull request.** A commit status applies to the commit.
+The Board requires one open pull request to main for the reviewed head.
+A second pull request at that commit prevents approval. An incomplete
+list of open pull requests also prevents approval.
 
 **One step at a time.** The merge of what was approved, a stop, a leave and
 an Undo each take the app's record first, in one statement, and give it
@@ -457,10 +440,23 @@ run's end while a merged version waits for one: each the way its delivery
 would have gone, with the same questions to GitHub, and a bounded number of
 them a pass.
 
-A maintainer's assistant has `app_decisions` (what waits, with the reasons
-and the facts), `app_approve`, `app_refuse` and `app_stop`. The three that
-change something wait as drafts for the maintainer's OK in the browser, as
-every public change of a tool does.
+A trusted pending status stays in the review queue. The scheduled read also
+checks older open rows that recorded no result. A lost status response can
+leave a successful status on GitHub. For the same open head, the Board can
+withdraw a stale success or an unanswered status with a pending status.
+It never repeats the approval or merge.
+
+A successful publish run starts a check of the catalog release's public
+`built.txt`. The app ID, build, source commit, pack digest and API level
+must match the owner decision. A missing entry leaves the version waiting.
+This check concerns the Board's publication notice. The handheld still
+checks its signed list and the pack itself.
+
+Tools can list reviews with `app_decisions` and draft refusals with
+`app_refuse`. They cannot approve apps. With publication off, the Board
+hides Stop, removal of a published app, Undo of either step and `app_stop`.
+A maker can still close an open submission. Reviewers can still refuse
+an update or hold it.
 
 What a deploy with Apps on needs, once:
 
@@ -503,8 +499,15 @@ What a deploy with Apps on needs, once:
    (`gh api 'users/github-actions[bot]' --jq .id`). The status `checks`
    counts only from the account with that number, that login and the kind
    Bot. With none set, the Board decides nothing.
-6. `APPS_REPO` in `wrangler.toml` names the catalog (`tarikbc/ZyperOS-Apps`),
-   then `APPS = "on"`.
+6. Confirm the owner's GitHub account number in `APPS_OWNER_GITHUB_ID`.
+   Confirm the catalog repository in `APPS_REPO`.
+   Both `APPS` and `APPS_PUBLISH` start off.
+   `APPS = "on"` enables intake, review and pending or failure statuses.
+   Rehearse with an isolated Board and catalog first.
+   `APPS_PUBLISH = "on"` also allows successful statuses, merges and
+   changes to catalog files. These include stops and withdrawals.
+   To suspend all app changes, turn both settings off.
+   This does not reverse completed merges or published releases.
 
 ```sh
 npx wrangler secret put APPS_WEBHOOK_SECRET
