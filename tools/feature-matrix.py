@@ -2157,7 +2157,7 @@ ROWS = [
         add="nothing of its own, where it starts apps", check="`make check-zyapp`", guide="books", since="1.1.3"),
     row("Games and ports", "Video in apps",
         "Yes where it starts apps and the profile's `video` lists what it plays for one, measured on that handheld",
-        app_video, ["video", "video_memory.clocks", "video_memory.hz", "DEV_HELPER_APPS", "sh:HAS_APPS"],
+        app_video, ["video", "video_memory.devfreq", "video_memory.hz", "DEV_HELPER_APPS", "sh:HAS_APPS"],
         add="the profile's `video`, from `tools/zyvideo-bench.c` run on one, and its `video_memory` where boards of it "
             "differ in their memory",
         check="`make check-zyvideo`, `make check-devices`", since="1.1.3"),

@@ -219,10 +219,12 @@ decoded, copied to a texture and drawn in three quarters of a picture's time,
 at the bitrate a game is sent with. A handheld with no line plays no video,
 and `zy_video_can` says so; nobody guesses for it. Boards of one handheld can
 differ in their memory: where the profile names the clock it was measured at
-(`video_memory`), a board with a slower memory, or whose kernel sets none,
-plays no video, and its apps and the store are told so. Low delay has lines
-of its own, since the cores can then share only the slices of one picture,
-and `zy_video_can` is asked with the flags the video is opened with.
+(`video_memory`), a board with a slower memory, one whose memory the boot did
+not bring to its one step, or one whose kernel tells no clock plays no video.
+Its apps and the store are told so, and the log has a line with the two
+rates. Low delay has lines of its own, since the cores can then share only
+the slices of one picture, and `zy_video_can` is asked with the flags the
+video is opened with.
 
 - **`zy_video_put` decodes on the thread that calls it**, any one thread of
   the app's, and returns when it is done: it can say at once that a unit was

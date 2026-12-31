@@ -99,6 +99,12 @@ static void whole(const device_profile *p)
 	 * narrowest or widest */
 	snprintf(what, sizeof what, "%s: a screen of a shape the canvas is made for (1:1 to 2:1)", p->id);
 	ck(canvas_takes(p->screen.aspect_w, p->screen.aspect_h), what);
+	/* The memory that its video was measured with (dev_plays_video): whole or
+	 * not there, and only beside a video */
+	snprintf(what, sizeof what, "%s: its video's memory has a devfreq folder and a rate in Hz, or neither", p->id);
+	ck(p->video_memory.devfreq
+	       ? p->video && !strncmp(p->video_memory.devfreq, "/sys/class/devfreq/", 19) && p->video_memory.hz >= 100000000
+	       : !p->video_memory.hz, what);
 	snprintf(what, sizeof what, "%s: the panel's own pixels are its aspect", p->id);
 	ck((p->screen.turn % 180 ? p->screen.panel_h * p->screen.aspect_h == p->screen.panel_w * p->screen.aspect_w
 	                         : p->screen.panel_w * p->screen.aspect_h == p->screen.panel_h * p->screen.aspect_w),
@@ -480,42 +486,71 @@ static void app_needs(void)
 	plat_profile_select(was);
 }
 
+/* One file of a scratch devfreq folder; none where `text` is NULL */
+static void devfreq_says(const char *dir, const char *file, const char *text)
+{
+	char path[128];
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/%s", dir, file);
+	unlink(path);
+	if (text && (f = fopen(path, "w"))) { fputs(text, f); fclose(f); }
+}
+
 /* The boards of one handheld that differ in their memory: only one as fast as
- * the measured one's plays a video for an app */
+ * the measured one's plays a video for an app, and a no has its line in the
+ * log */
 static void plays_video(void)
 {
 	static const dev_video ONE[] = { { "h264", 640, 480, 60, true }, { NULL, 0, 0, 0, false } };
-	static const struct { const char *clocks; bool plays; const char *what; } BOARD[] = {
-		{ "528000000 \n", true, "the measured board's one clock: it plays" },
-		{ "194000000 328000000 666000000\n", true, "the highest of several is above it: it plays" },
-		{ "666000000 194000000\n", true, "...whatever their order" },
-		{ "333000000\n", false, "a slower memory: it does not" },
-		{ "", false, "an empty list: it does not" },
-		{ "auto 666000000\n", false, "a list that starts with no number: it does not" },
-		{ NULL, false, "a board whose kernel sets no memory clock: it does not" },
+	static const struct { const char *steps, *now, *why, *what; } BOARD[] = {
+		{ "528000000 \n", "528000000\n", "", "the measured board's one step, and the memory at it: it plays" },
+		{ "528000000\n", "333000000\n", "video: off, memory 333 MHz, measured at 528",
+		  "the same step on the list and the memory never moved to it: it does not" },
+		{ "528000000\n", NULL, "video: off, the kernel tells no memory clock, measured at 528 MHz",
+		  "...nor where the kernel does not tell what it runs at" },
+		{ "194000000 328000000 666000000\n", "194000000\n", "", "the highest of several is above it, whatever it runs at now: it plays" },
+		{ "666000000 194000000\n", "194000000\n", "", "...in any order" },
+		{ "333000000\n", "333000000\n", "video: off, memory 333 MHz, measured at 528", "a slower memory: it does not" },
+		{ "194000000 333000000\n", "333000000\n", "video: off, memory 333 MHz, measured at 528", "...nor one with two slower steps" },
+		{ "", "528000000\n", "video: off, the kernel tells no memory clock, measured at 528 MHz", "an empty list: it does not" },
+		{ "auto 666000000\n", "666000000\n", "video: off, the kernel tells no memory clock, measured at 528 MHz",
+		  "a list that starts with no number: it does not" },
+		{ NULL, NULL, "video: off, the kernel tells no memory clock, measured at 528 MHz",
+		  "a board whose kernel moves no memory clock: it does not" },
 	};
-	char path[] = "/tmp/zy-memory-XXXXXX";
+	char dir[] = "/tmp/zy-memory-XXXXXX", why[96];
 	device_profile p = { .video = ONE };
-	int fd = mkstemp(path);
 
-	if (fd < 0) { ck(false, "a scratch file for the memory's clocks"); return; }
-	close(fd);
-	ck(dev_plays_video(&p), "video: a handheld whose boards are all as the measured one plays what it says");
-	p.video_memory.clocks = path;
+	if (!mkdtemp(dir)) { ck(false, "a scratch folder for the memory's clock"); return; }
+	ck(dev_plays_video(&p, why, sizeof why) && !why[0], "video: a handheld whose boards are all as the measured one plays what it says");
+	p.video_memory.devfreq = dir;
 	p.video_memory.hz = 528000000;
 	for (size_t i = 0; i < sizeof BOARD / sizeof BOARD[0]; i++) {
-		char what[128];
-		FILE *f;
+		char what[320];
+		bool plays;
 
-		if (!BOARD[i].clocks) unlink(path);
-		else if ((f = fopen(path, "w"))) { fputs(BOARD[i].clocks, f); fclose(f); }
-		snprintf(what, sizeof what, "video: %s", BOARD[i].what);
-		ck(dev_plays_video(&p) == BOARD[i].plays, what);
+		devfreq_says(dir, "available_frequencies", BOARD[i].steps);
+		devfreq_says(dir, "cur_freq", BOARD[i].now);
+		plays = dev_plays_video(&p, why, sizeof why);
+		snprintf(what, sizeof what, "video: %s (it says \"%s\")", BOARD[i].what, why);
+		ck(plays == !BOARD[i].why[0] && !strcmp(why, BOARD[i].why), what);
 	}
-	unlink(path);
-	p.video_memory.clocks = NULL;
+	/* Half of it: no board plays, with the folder there or not */
+	p.video_memory.hz = 0;
+	ck(!dev_plays_video(&p, why, sizeof why) && why[0], "video: a folder named and no rate: no board plays, not one with no folder either");
+	devfreq_says(dir, "available_frequencies", "528000000\n");
+	devfreq_says(dir, "cur_freq", "528000000\n");
+	ck(!dev_plays_video(&p, why, sizeof why) && why[0], "...nor one whose memory runs");
+	p.video_memory.devfreq = NULL;
+	p.video_memory.hz = 528000000;
+	ck(!dev_plays_video(&p, why, sizeof why) && why[0], "...nor with a rate and no folder");
+	devfreq_says(dir, "available_frequencies", NULL);
+	devfreq_says(dir, "cur_freq", NULL);
+	rmdir(dir);
+	p.video_memory.hz = 0;
 	p.video = NULL;
-	ck(!dev_plays_video(&p), "video: a handheld nobody measured plays none");
+	ck(!dev_plays_video(&p, why, sizeof why) && !why[0], "video: a handheld nobody measured plays none, and the log has no line of it");
 }
 
 static void rg35xxsp(void)
