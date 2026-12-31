@@ -182,6 +182,13 @@ int main(void)
 	put(87, AXP2202_CHARGING_DONE, true);
 	check(shown() == 100 && status() == POWER_SUPPLY_STATUS_FULL,
 	      "a charge the chip calls done a step under the tree's number is 100% too", 87, shown());
+	/* The cable in while the gauge is on its way back from 100, the charger at
+	 * its 4.2 V again: the same log has 99% at 4.195 V, five minutes after */
+	for (soc = 88; soc <= 100; soc++) {
+		put(soc, AXP2202_CHARGING_CV, true);
+		check(shown() == 100 && status() == POWER_SUPPLY_STATUS_FULL,
+		      "from the end of a charge up to the gauge's 100 it is 100% and Full with the cable in", soc, shown());
+	}
 	last = 100;
 	for (i = 0; i < N(after); i++) {
 		put(after[i], AXP2202_CHARGING_NCHG, false);
