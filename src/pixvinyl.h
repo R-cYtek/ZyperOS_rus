@@ -13,21 +13,11 @@
  * drawing is a unit here, so the record is 53 cells across on its platter
  * of 56.
  *
- * What does not turn is made once, a cell a texel: the platter, the
- * record's face (its grooves as rings of two tones a cell wide, the gaps
- * between the album's songs dark, the light on it two wedges of a lighter
- * tone in a dither), the tonearm's base; and what goes over the label, its
- * edge and the spindle. The label is under the record and shows through a
- * hole in it, cell by cell inside its edge: a turned disc's own corners land
- * a cell outside it in one renderer and not in another. On the grooves dust
- * and a few scuffs go round with the record, through the light, which
- * stays: they are what shows that it turns. The tonearm is a picture of cells turned on its
- * pivot. A frame is drawn into a stage of cells and the stage copied to the
- * screen a cell a block (nearest), so what turns - the label, which is the
- * cover or a print of its own, and the tonearm - lands on the grid as the
- * rest is. A mark is whole cells picked from a list made with the face, a
- * few dozen a frame in one call: turned as a picture, a mark a cell large
- * would come and go. */
+ * The platter, grooves, track gaps, tonearm base and spindle stay on the
+ * grid. The cover or print turns under a circular opening in the record.
+ * Both reflections and the scuffs follow the same angle, picked from the
+ * grooves one whole cell at a time. The arm turns about its own pivot.
+ * Each stage texel fills a cell on screen with nearest sampling. */
 
 #include <SDL.h>
 #include <stdbool.h>
@@ -43,13 +33,14 @@
 #define PV_CX    29
 #define PV_CY    33
 
-/* A cell of the grooves: where, the next one of its ring (-1 for none), its
- * angle in degrees, and its tone under a light mark and under a dark one */
+/* On each ring, a cell keeps its angle and the half-width of light
+ * visible at its radius and dither threshold, both in degrees. Each
+ * mark has two tones, one in shadow and one in either reflection. */
 typedef struct {
-	short     i, j;
-	int       next;
-	float     a;
-	SDL_Color light, dark;
+	short i, j;
+	int next;
+	float a, half;
+	SDL_Color lit, light[2], dark[2];
 } pv_cell;
 
 #define PV_RINGS 27              /* the record's rings of cells, from its middle */
@@ -58,7 +49,7 @@ typedef struct {
 	SDL_Texture *still, *top, *arm, *stage;
 	SDL_Texture *print;              /* the label with no cover */
 	pv_cell *groove;                 /* the rings' cells, each ring's from ring[k] on */
-	int ring[PV_RINGS];
+	int ring[PV_RINGS], count;
 	ds_rgb raised, edge, ground;     /* what it was drawn for */
 	bool dark;
 	unsigned vinyl;

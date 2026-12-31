@@ -199,6 +199,9 @@ bool mp4c_take_ran_out(void);
  * it is on is then no file that plays, and nothing is to be kept or counted
  * for it (a book's place, the row to resume from, a play). */
 bool mp4c_named(void);
+/* The current PLAY, even when the same track starts again. Zero while
+ * waiting for the daemon to name the track, or after playback stops. */
+unsigned mp4c_play_id(void);
 /* The connection to the player was lost with a track on, and the next one
  * has not said yet what it plays: the state is not known, where "stopped"
  * would be read as nothing playing */
