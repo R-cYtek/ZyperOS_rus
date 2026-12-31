@@ -530,7 +530,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **Left/Right** | move left or right along the shelf |
 | **Up/Down** | jump to the previous or next initial on the games shelf, and the letter you land on shows big for a moment. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
 | **L1/R1** | jump three systems on the systems row, seven games on a games shelf, coming round at the ends. In the grid and the list, a screenful or to the last game, then round to the first |
-| **L2/R2** | In the games Grid, **L2** makes the covers smaller. **R2** makes them larger. The handheld keeps the size for all games grids. On Home and other shelf views, these buttons select the previous or next song. MP4 takes priority during playback. For a book, they change chapters. |
+| **L2/R2** | In the games Grid, **L2** makes the covers smaller. **R2** makes them larger. The handheld keeps the size for all games grids. In Home's Grid they do the same to the systems, with a size of its own. On Home's Spotlight and Gallery and in other shelf views, these buttons select the previous or next song. MP4 takes priority during playback. For a book, they change chapters. |
 | **A** | open a system, a folder of games, or start a game |
 | **B** | up one folder of games, or back to the systems row from a shelf's top |
 | **X** | the details of the game under the cursor, with **Favorite** and **Delete Game** among their rows. **Y** there makes the game a favorite, or no longer one, from any row. X is the same on every list: more about what is under the cursor |
@@ -3542,7 +3542,7 @@ its songs into `Menu Music`. **MENU > Menu Music**:
 | **Song Pop-up** | `On` or `Off`: whether Zyper says each new song's name on the shelf, and MP4's track when L2 or R2 moves it. `On` to start |
 | **Playing** | the song playing; A goes to the next |
 
-On the systems row and games shelves outside Grid, **R2** is the next song and **L2** the one
+On the home and games shelves outside their Grids, **R2** is the next song and **L2** the one
 before, back through the last 32 heard; after going back, R2 goes forward through
 them again before anything new. With **Track** on one song, L2 and R2 move the
 setting to the song before or after it in the list, which then plays over and
@@ -4014,7 +4014,11 @@ beside its animated console sprite, with nearby systems below. Gallery puts the
 focused sprite between its neighbors and shows the full system name below.
 Grid shows the systems in three rows of six, each sprite with its short name,
 the focused one underlined and its full name and count under the grid; Up and
-Down move a row there, and L1 and R1 a screenful or to the last system. Spotlight and Grid use short names, such as GBA and N64.
+Down move a row there, and L1 and R1 a screenful or to the last system. **L2**
+makes the sprites smaller there and **R2** larger, in four sizes, and the
+handheld keeps the size you choose. Until you choose one, it takes the largest
+that shows every system, or the smallest when there are too many for that.
+Spotlight and Grid use short names, such as GBA and N64.
 These labels do not rename any folder. Every layout remembers the same
 selected system.
 

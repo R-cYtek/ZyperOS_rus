@@ -1538,6 +1538,18 @@ sooner the longer they are held, as a list's rows (11.3); **Left** and
 **Right** step, a press going round the ends and a held one stopping at the
 first or the last system with the edge sound once, as a list's does;
 **L1** and **R1** jump a screenful, or to the last (first) system where less is left, and from the last a press goes round to the first and a held one stops (a list's page, 11.3).
+**L2** and **R2** turn the stills a size smaller or larger, through the same
+four, whatever the systems are: 104, 128, 176, 256. A size whose rows do not
+all fit scrolls, as many in sight as the room holds (256 three across in one
+row, 176 four in two, 128 five in two on the 4:3 canvas), the rail at the
+right. The grid grows or shrinks about the focused system in **ms.move** on
+**out**, as Album's pictures and a shelf Grid's covers do, the names of the
+new size coming in with it; the focus stays on its system and as near its
+place as the rows allow, and a press on the way goes on from there. At the
+last size, the edge sound. The size is the device's (`home.zoom`); the one
+the grid would take by itself is kept as none, so a card that fills up goes on
+fitting itself. The song's step, L2 and R2 elsewhere, is not on the Grids:
+MENU > Menu Music > Playing has the next one there *(2026-12-31)*.
 A system hidden or emptied leaves the grid as it leaves the row; Favorites is
 a tile like any other. When the systems change (one turned off or on in
 Home Systems, 11.48; Favorites or Recents made or emptied; a system's last
@@ -1576,7 +1588,7 @@ first letter or digit of the system's name, worked out from the names in
 memory when the press comes: nothing is read, and nothing runs per frame.
 *(2026-11-07: I wanted Up and Down to do on the home what they do on a shelf.)*
 **L2**/**R2** are the menu
-music's song before and the next on both, with the song pop-up (11.22);
+music's song before and the next on both, Spotlight and Gallery, with the song pop-up (11.22);
 while MP4 plays behind the shelf, MP4's track before and the next instead
 (11.14). *(2026-11-06.)*
 

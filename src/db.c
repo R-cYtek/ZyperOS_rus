@@ -62,7 +62,7 @@ static size_t kept_from(const db *d, const char *key)
 
 /* What the first home is drawn with before the databases are there
  * (db_first_rows); in order of key */
-static const char *const START_KEYS[] = { "appearance", "battery_icon", "clock", "home", "language",
+static const char *const START_KEYS[] = { "appearance", "battery_icon", "clock", "home", "home.zoom", "language",
 	"look.accent", "look.corners", "look.dark", "look.focus", "look.folders", "look.light", "look.zyper",
 	"night.from", "night.mode", "night.until", "night.warmth", "timezone" };
 /* A key that the first home asks for and is not kept: said once each */

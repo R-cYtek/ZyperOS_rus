@@ -132,6 +132,7 @@ home_saved_write after the first picture: the next start's home
 home_select
 home_song_update
 home_touch
+home_zoom_load the Grid's size, which the first home is drawn at
 homesys_load
 homesys_setup
 hotend_main the hotspot's end, run beside the launcher as this program again: a run with its own argument, no home

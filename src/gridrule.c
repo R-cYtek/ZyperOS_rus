@@ -280,48 +280,82 @@ static const struct { int still, rows; } gh_step[GH_STEPS] = {
 	{ 256, 1 }, { 176, 2 }, { 128, 2 }, { GH_STILL_FULL, 2 },
 };
 
+/* How many cells of step k's still fit across */
+static int gh_fit(int k, int w, int gap)
+{
+	const int fit = (w + gap) / (gh_step[k].still + GH_CELL_SIDE + gap);
+
+	return fit < 1 ? 1 : fit;
+}
+
+/* The step the grid takes for `n` systems; GH_STEPS, the full grid */
+static int gh_auto(int n, int w, int gap)
+{
+	int k = 0;
+
+	while (k < GH_STEPS && gh_fit(k, w, gap) * gh_step[k].rows < n) k++;
+	return k;
+}
+
 gh_geom gh_layout(int n, int left, int top, int w, int h, int gap)
 {
+	return gh_layout_at(n, left, top, w, h, gap, 0);
+}
+
+gh_geom gh_layout_at(int n, int left, int top, int w, int h, int gap, int zoom)
+{
 	gh_geom g = { 0 };
-	int k, used, bh, bw;
+	int k, used, bh, bw, room;
 
 	if (n < 1) n = 1;
 	g.n = n;
 	g.gap = gap;
-	for (k = 0; k < GH_STEPS; k++) {
-		int fit = (w + gap) / (gh_step[k].still + GH_CELL_SIDE + gap);
+	k = zoom < 1 || zoom > GH_ZOOMS ? gh_auto(n, w, gap) : zoom - 1;
+	/* more of the smallest than its two rows hold: the full grid */
+	if (k == GH_STEPS - 1 && gh_fit(k, w, gap) * gh_step[k].rows < n) k = GH_STEPS;
+	g.still = k == GH_STEPS ? GH_STILL_FULL : gh_step[k].still;
+	g.name = g.still >= 256 ? GH_NAME_META : g.still >= 176 ? GH_NAME_SUPPORT : GH_NAME_CHROME;
+	g.box = g.name == GH_NAME_META ? 40 : g.name == GH_NAME_SUPPORT ? 36 : 28;
+	g.ch = g.still + GH_NAME_GAP + g.box;
+	room = (h + gap) / (g.ch + gap);
+	if (k < GH_STEPS) {
+		const int fit = gh_fit(k, w, gap);
 
-		if (fit < 1 || fit * gh_step[k].rows < n) continue;
-		g.still = gh_step[k].still;
-		g.rows = (n + fit - 1) / fit;
-		g.cols = (n + g.rows - 1) / g.rows;
 		g.cw = g.still + GH_CELL_SIDE;
-		g.win = g.rows;
-		break;
-	}
-	if (k == GH_STEPS) {
-		g.still = GH_STILL_FULL;
+		g.rows = (n + fit - 1) / fit;
+		if (room < 1) room = 1;
+		if (g.rows <= room) {
+			g.cols = (n + g.rows - 1) / g.rows;
+			g.win = g.rows;
+		} else {
+			g.cols = fit;
+			g.win = room;
+		}
+	} else {
 		g.cols = (w + gap) / (GH_CELL_MIN + gap);
 		if (g.cols < 3) g.cols = 3;
 		g.cw = (w - (g.cols - 1) * gap) / g.cols;
 		g.rows = (n + g.cols - 1) / g.cols;
+		/* The full grid's window: GH_WIN_FULL rows, more where the room holds
+		 * more (a taller canvas's), never fewer */
+		g.win = room < GH_WIN_FULL ? GH_WIN_FULL : room;
 	}
-	g.name = g.still >= 256 ? GH_NAME_META : g.still >= 176 ? GH_NAME_SUPPORT : GH_NAME_CHROME;
-	g.box = g.name == GH_NAME_META ? 40 : g.name == GH_NAME_SUPPORT ? 36 : 28;
-	g.ch = g.still + GH_NAME_GAP + g.box;
-	/* The full grid's window: GH_WIN_FULL rows, more where the room holds
-	 * more (a taller canvas's), never fewer */
-	if (k == GH_STEPS) {
-		g.win = (h + gap) / (g.ch + gap);
-		if (g.win < GH_WIN_FULL) g.win = GH_WIN_FULL;
-	}
-	used = g.rows < g.win ? g.rows : g.win;
-	if (k == GH_STEPS) used = g.win;
+	used = g.win;
 	bh = used * g.ch + (used - 1) * gap;
 	bw = g.cols * g.cw + (g.cols - 1) * gap;
 	g.x = left + (w - bw) / 2;
 	g.y = top + (h - bh) / 2;
 	return g;
+}
+
+int gh_zoom_step(int n, int w, int gap, int zoom, int dir)
+{
+	int own = gh_auto(n < 1 ? 1 : n, w, gap) + 1, next;
+
+	if (own > GH_ZOOMS) own = GH_ZOOMS;
+	next = (zoom < 1 || zoom > GH_ZOOMS ? own : zoom) + dir;
+	if (next < 1 || next > GH_ZOOMS) return -1;
+	return next == own ? 0 : next;
 }
 
 void gh_cell(const gh_geom *g, int i, int *x, int *y)

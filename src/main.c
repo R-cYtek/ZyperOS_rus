@@ -9184,6 +9184,13 @@ static bool soft_draw(app *a, const char *icons)
 	return whole;
 }
 
+/* The Grid home's size of the player's own (L2 and R2), 0 for none */
+static void home_zoom_load(home *h)
+{
+	h->zoom = db_get_int(db_dev(), HOME_ZOOM_KEY, 0);
+	if (h->zoom < 0 || h->zoom > GH_ZOOMS) h->zoom = 0;
+}
+
 /* An app of its own with the last home, drawn over the first picture */
 static void soft_show(app *s, home_layout layout)
 {
@@ -9191,6 +9198,7 @@ static void soft_show(app *s, home_layout layout)
 
 	s->r = g_soft;
 	s->home_layout = layout;
+	home_zoom_load(&s->home);
 	home_reset(&s->home, s->sys_cursor, s->sys.count, plat_now_ms());
 	/* Before the card is there a still that is not among the kept ones
 	 * cannot come: no home with holes, the library's comes soon */
@@ -11539,6 +11547,7 @@ int main(int argc, char *argv[])
 		char value[24];
 		db_get_str(db_dev(), "home", value, sizeof value, "spotlight");
 		a.home_layout = shot_path && shot_home >= 0 ? (home_layout)shot_home : home_parse(value);
+		home_zoom_load(&a.home);
 	}
 	t_mark("theme");
 
@@ -12352,7 +12361,8 @@ int main(int argc, char *argv[])
 		 * Both handles its own, because there MENU and B mean two different
 		 * menus and the screen cannot say which. */
 		if (a.in.pressed[IN_MENU]) { jumppop_hide(); zyperos_menu(&a); continue; }
-		/* L2/R2 resize the game grid, and change tracks elsewhere. */
+		/* L2/R2 resize a Grid, the home's or a shelf's, and change tracks
+		 * elsewhere. */
 		song_keys(&a);
 		if (a.screen == SCREEN_SYSTEMS) update_systems(&a);
 		else update_games(&a);

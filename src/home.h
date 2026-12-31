@@ -92,6 +92,16 @@ typedef struct {
     signed char grid_map[HOME_STILLS];
     uint32_t grid_glide;
     bool grid_live, grid_gliding, grid_held;
+    /* The Grid's size of the player's own (gh_layout_at's zoom, 0 the grid's
+     * choice; L2 and R2, HOME_ZOOM_KEY), and its glide to a new one: the
+     * focused system's tile as it was drawn when the size was turned, and the
+     * rows in sight cut as they were then */
+    int zoom;
+    home_tile zoom_from;
+    int zoom_on;                    /* that system */
+    SDL_Rect zoom_clip, grid_clip;
+    uint32_t zoom_at;
+    bool zooming, zoom_new;         /* on its way; not placed yet */
     /* Spotlight's and Gallery's row as drawn last (row_was: each sprite's
      * system and place; row_live: the last home drawn was one of them), and
      * an arrival from it (DESIGN.md 11.79): armed by home_arrive, run from
@@ -212,7 +222,12 @@ uint32_t home_draw_focus(home *h, SDL_Renderer *r, const home_item *items, int c
  * home's room): Up and Down move a row (gh_row_step), L1 and R1 a screenful
  * (src/shelf_keys.c) */
 extern int home_asks;
-gh_geom home_grid_geom(int count);
+gh_geom home_grid_geom(const home *h, int count);
+/* L2 and R2 there: the stills a size smaller (`dir` 1) or larger (-1), the
+ * focused system staying in its place as Album's pictures do. False at
+ * either end. */
+bool home_grid_zoom(home *h, int count, int dir, uint32_t now);
+#define HOME_ZOOM_KEY "home.zoom"
 /* A press, a held button or a pushed stick at `now`, as the launcher's loop
  * sees one. Wakes a sprite that rested: its loop goes on from where it rested
  * (the same pose, no jump) at once, and rests again after DS_MS_HOME_REST. */

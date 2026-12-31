@@ -223,7 +223,7 @@ void update_systems(app *a)
 	 * the end, then a press round and a held one stopping there (gg_page,
 	 * every list page's rule, as the shelf grid's) */
 	if (grid) {
-		gh_geom g = home_grid_geom(n);
+		gh_geom g = home_grid_geom(&a->home, n);
 		int page = g.cols * g.win, to = a->sys_cursor;
 
 		if (sb != IN_NONE) a->home.grid_ax = -1;

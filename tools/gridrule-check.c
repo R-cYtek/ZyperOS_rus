@@ -372,6 +372,39 @@ int main(void)
 		NEED(gh_row_step(&g, 17, 1, x + g.cw / 2) == 19, "20: Down from the last column onto the short row's nearer, its last");
 		gh_cell(&g, 12, &x, &y);
 		NEED(gh_row_step(&g, 12, 1, x + g.cw / 2) == 18, "20: Down from the first column onto the short row's first");
+		/* L2 and R2: every size for every count and canvas in its room, its
+		 * still the one said, a full row across before a second; and the
+		 * grid's own choice again by the steps that led from it */
+		for (int c = 0; c < 3; c++)
+			for (int n = 1; n <= 48; n++) {
+				static const int still[] = { 256, 176, 128, 104 };
+				const int sw = c == 1 ? 1365 : 1024, foot = FOOT + (c == 2 ? 256 : 0), w = sw - 2 * LEFT;
+				const gh_geom own = gh_layout(n, LEFT, TOP, w, foot - TOP, 24);
+				int zoom = 0, steps = 0, next;
+
+				for (int z = 1; z <= GH_ZOOMS; z++) {
+					g = gh_layout_at(n, LEFT, TOP, w, foot - TOP, 24, z);
+					NEED(g.still == still[z - 1], "home of %d at %d: a still of %d", n, z, g.still);
+					NEED(g.x >= LEFT && g.x + g.cols * g.cw + (g.cols - 1) * 24 <= sw - LEFT,
+					     "home of %d at %d: the grid leaves its room across", n, z);
+					NEED(g.y >= TOP && g.y + g.win * g.ch + (g.win - 1) * 24 <= foot,
+					     "home of %d at %d: the grid leaves its room down", n, z);
+					NEED(g.cols * g.rows >= n && g.cols * (g.rows - 1) < n && g.win >= 1,
+					     "home of %d at %d: %d x %d", n, z, g.cols, g.rows);
+					if (g.still == own.still)
+						NEED(!memcmp(&g, &own, sizeof g), "home of %d at %d: not the grid's own", n, z);
+				}
+				while ((next = gh_zoom_step(n, w, 24, zoom, 1)) >= 0) {
+					NEED(gh_layout_at(n, LEFT, TOP, w, foot - TOP, 24, next).still <
+					     gh_layout_at(n, LEFT, TOP, w, foot - TOP, 24, zoom).still, "home of %d: L2 is smaller", n);
+					zoom = next;
+				}
+				while ((next = gh_zoom_step(n, w, 24, zoom, -1)) >= 0) { zoom = next; steps++; }
+				NEED(steps == GH_ZOOMS - 1 && gh_layout_at(n, LEFT, TOP, w, foot - TOP, 24, zoom).still == 256,
+				     "home of %d: R2 to the largest in %d", n, steps);
+				while (zoom != 0 && (next = gh_zoom_step(n, w, 24, zoom, 1)) >= 0) zoom = next;
+				NEED(zoom == 0, "home of %d: back at the grid's own size", n);
+			}
 		g = gh_layout(3, LEFT, TOP, 1024 - 2 * LEFT, FOOT - TOP, 24);
 		NEED(gh_row_step(&g, 1, 1, 0) == -1 && gh_row_step(&g, 1, -1, 0) == -1, "one row: Up and Down stop");
 	}

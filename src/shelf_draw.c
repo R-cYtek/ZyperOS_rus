@@ -3190,8 +3190,17 @@ void song_keys(app *a)
 	char track[512];
 
 	if (!dir) return;
-	/* Game Grid owns both triggers, including the limit press. Keep the
-	 * track shortcuts everywhere else, including Home's system grid. */
+	/* A Grid owns both triggers, the home's and a shelf's, the press at the
+	 * last size too. The track shortcuts stay everywhere else, and MENU >
+	 * Menu Music > Playing steps the menu music from any screen. */
+	if (a->screen == SCREEN_SYSTEMS && a->home_layout == HOME_GRID && !no_games(a)) {
+		if (!home_grid_zoom(&a->home, a->sys.count, -dir, anim_now())) { uisound_play(DS_SOUND_EDGE); return; }
+		a->home.grid_ax = -1;          /* a column of the size that was */
+		db_set_int(db_dev(), HOME_ZOOM_KEY, a->home.zoom);
+		step_sound(a, dir > 0 ? IN_R2 : IN_L2, 0, 1);
+		redraw_now();
+		return;
+	}
 	if (a->screen == SCREEN_GAMES && a->view[a->sys_cursor].grid && a->view[a->sys_cursor].list.count > 0 &&
 	    !is_mp4(&a->sys.systems[a->sys_cursor]) && !is_apps(&a->sys.systems[a->sys_cursor]) &&
 	    !shots_shelf(a, a->sys_cursor)) {

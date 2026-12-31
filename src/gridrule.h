@@ -139,6 +139,17 @@ typedef struct {
  * (the full grid's window of three rows). Pure. */
 gh_geom gh_layout(int n, int left, int top, int w, int h, int gap);
 
+/* L2 and R2 on the home's Grid: the four stills above whatever the count, a
+ * size of the player's own (`zoom`, 1 the 256 down to GH_ZOOMS the 104; 0 the
+ * grid's own choice, gh_layout). More systems than its rows hold scroll, as
+ * many rows in sight as the room has. Pure. */
+#define GH_ZOOMS GH_STEPS
+gh_geom gh_layout_at(int n, int left, int top, int w, int h, int gap, int zoom);
+/* The size after `zoom` one smaller (`dir` 1) or larger (-1), 0 when that is
+ * the one the grid takes for `n` systems by itself, so a card that fills up
+ * later goes on fitting; -1 past either end. Pure. */
+int gh_zoom_step(int n, int w, int gap, int zoom, int dir);
+
 /* Cell `i`'s top left with the window at the first row: a short last row in
  * the middle under the full ones. Pure. */
 void gh_cell(const gh_geom *g, int i, int *x, int *y);
