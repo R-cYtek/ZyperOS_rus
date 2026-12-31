@@ -6,7 +6,7 @@
 static void put(const char *name, const char *s)
 {
 	FILE *f = fopen(name, "w");
-	assert(f && fputs(s, f) >= 0 && !fclose(f) && !chmod(name, 0600));
+	assert(f && fputs(s, f) >= 0 && !fchmod(fileno(f), 0600) && !fclose(f));
 }
 int main(void)
 {
