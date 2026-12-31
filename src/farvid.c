@@ -30,7 +30,30 @@
 #define LOW_S      0.7
 #define GO_S       3.0
 
+/* One complete quiet request, the existing retry interval and a second
+ * quiet request. A retry of the same prefix is still the same wait. */
+/* Keep this independent of a shorter per-request NET_QUIET_S in
+ * transport tests. The production quiet interval is ten seconds. */
+#define WAIT_MS 21000u
 typedef struct {
+	int64_t block;
+	unsigned spent;
+	int high;
+} demand;
+
+typedef struct {
+	demand need[FAR_READERS];
+	int count;
+	unsigned last;
+	int64_t active;
+	bool published, expired;
+} wait_clock;
+
+enum { NORMAL, PAUSED, BUFFERING };
+typedef struct {
+	atomic_int playback;
+	wait_clock wait;
+	unsigned progress;
 	farvid_from from;
 	int         fd;
 	far_head   *h;
@@ -70,12 +93,14 @@ static void beat(far_video *v) { __atomic_add_fetch(&v->h->beat, 1, __ATOMIC_REL
 
 static _Thread_local far_video *t_v;   /* the thread's own */
 
+static bool expired(far_video *v);
+
 static bool stopped(void *ctx)
 {
 	far_video *v = ctx;
 
 	beat(v);
-	return atomic_load(&v->closing) || (v->from.stop && v->from.stop(v->from.ctx));
+	return atomic_load(&v->closing) || (v->from.stop && v->from.stop(v->from.ctx)) || expired(v);
 }
 
 bool farvid_wanted(void) { return t_v && !stopped(t_v); }
@@ -124,6 +149,80 @@ static int ahead_of(const far_head *h)
 		if (all <= FAR_SLOTS - 1 - kept) break;
 	}
 	return a;
+}
+
+/* Worker only. An opening read may need the tail before the head.
+ * Keep the budget of each missing range when another reader gets a turn.
+ * Neither the heartbeat nor a fresh request says that bytes arrived. */
+static bool expired(far_video *v)
+{
+	wait_clock *w = &v->wait;
+	const far_head *h = v->h;
+	const unsigned now = (unsigned)now_ms();
+	const unsigned delta = now - w->last;
+	const int64_t total = blocks(h);
+	const int playback = atomic_load(&v->playback);
+	demand next[FAR_READERS];
+	int n = 0, active = 0;
+
+	if (w->expired) return true;
+	w->last = now;
+	if (playback == PAUSED) {
+		w->active = -1;
+		return false;
+	}
+	for (int i = 0; i < FAR_READERS; i++) {
+		const far_reader *r = &h->reader[i];
+		const uint32_t live = FAR_GET(r->live);
+		if (!live) continue;
+		const int64_t b = (int64_t)(FAR_GET(r->at) / FAR_BLOCK);
+		int64_t m = -1;
+
+		if (total && b >= total) continue;
+		if (FAR_GET(r->waits) && far_slot(h, (uint64_t)b) < 0) m = b;
+		else if (playback == BUFFERING && live == FAR_READING && total) {
+			const int64_t end = b + ahead_of(h);
+
+			m = missing(h, b, end < total ? end : total);
+		}
+		if (m < 0) continue;
+		int k = 0;
+		while (k < n && next[k].block != m) k++;
+		if (k == n) next[n++] = (demand){ .block = m };
+	}
+	/* Before any reader registers, the first readable block is due. */
+	if (!n && !w->published) next[n++] = (demand){ .block = 0 };
+	for (int i = 0; i < n; i++) {
+		demand *d = &next[i];
+
+		for (int j = 0; j < w->count; j++)
+			if (w->need[j].block == d->block) { *d = w->need[j]; break; }
+		if (d->block == v->block) active = i;
+		if (d->block == w->active) {
+			if (delta >= WAIT_MS - d->spent) {
+				w->expired = true;
+				return true;
+			}
+			d->spent += delta;
+		}
+	}
+	memcpy(w->need, next, (size_t)n * sizeof *next);
+	w->count = n;
+	w->active = n ? next[active].block : -1;
+	return false;
+}
+
+static void written(far_video *v)
+{
+	for (int i = 0; i < v->wait.count; i++) {
+		demand *d = &v->wait.need[i];
+
+		if (d->block == v->block && v->have > d->high) {
+			d->high = v->have;
+			d->spent = 0;
+			v->progress++;
+		}
+	}
 }
 
 /* What is to come next: what a reader waits for, else what the nearest to its
@@ -218,6 +317,7 @@ static bool begins(void *ctx, int http, long long at, long long size)
 	far_video *v = ctx;
 	const uint64_t was = FAR_GET(v->h->size);
 
+	if (stopped(v)) return false;
 	if (http != 200 && http != 206) {
 		if (http < 500 && http != 408 && http != 429 && (!v->from.no || !v->from.no(v->from.ctx, http))) v->no = true;
 		return false;
@@ -259,12 +359,16 @@ static bool data(void *ctx, const void *p, size_t n)
 			v->no = true;
 			return false;
 		}
+		if (stopped(v)) return false;
 		v->have += k;
+		written(v);
 		at += k;
 		n -= (size_t)k;
 		if (v->have < whole) continue;
 		FAR_SET(v->h->used[v->slot], FAR_GET(v->h->uses));
 		FAR_SET(v->h->tag[v->slot], (uint64_t)v->block + 1);
+		v->wait.published = true;
+		v->progress++;
 		v->slot = -1;
 		v->have = 0;
 		/* The window is full, or nobody reads: held here, and so is the server */
@@ -296,28 +400,32 @@ static void *fetcher(void *arg)
 
 	t_v = v;
 
-	while (!stopped(v) && !v->no) {
+	v->wait.active = -1;
+	while (!v->no && !stopped(v)) {
 		net_req q = { 0 };
 		int64_t b = next_block(v, -1);
-		long long was;
+		unsigned was;
 
 		if (b < 0) { usleep(20000); continue; }
-		if (v->from.where(v->from.ctx, &q)) {
+		v->block = b;
+		if (v->from.where(v->from.ctx, &q) && !stopped(v)) {
 			q.stop = cut;
 			q.ctx = v;
-			v->block = b;
 			v->slot = -1;
 			v->have = 0;
-			was = atomic_load(&v->came);
+			was = v->progress;
 			net_stream(&q, b * FAR_BLOCK, begins, data);
 			/* It gave something, or is not wanted there any more: at once */
-			if (atomic_load(&v->came) != was || v->no) continue;
+			if (v->progress != was || v->no || elsewhere(v)) continue;
 		}
 		if (stopped(v)) break;
 		if (atomic_exchange(&v->state, FARVID_AWAY) != FARVID_AWAY) fprintf(stderr, "farvid: no answer, asked again\n");
 		for (int i = 0; i < 20 && !stopped(v); i++) usleep(50000);
 	}
-	if (v->no) {
+	if (v->wait.expired) {
+		atomic_store(&v->state, FARVID_TIMEOUT);
+		FAR_SET(v->h->state, (uint32_t)FAR_CLOSED);
+	} else if (v->no) {
 		atomic_store(&v->state, FARVID_NO);
 		FAR_SET(v->h->state, (uint32_t)FAR_REFUSED);
 	} else {
@@ -350,6 +458,7 @@ bool farvid_open(const farvid_from *from, char *path, size_t n)
 	if (!v) return false;
 	v->from = *from;
 	v->slot = -1;
+	atomic_init(&v->playback, NORMAL);
 	atomic_init(&v->state, FARVID_COMES);
 	atomic_init(&v->refs, 2);
 	/* A launcher that died left its own: the name is taken from it */
@@ -399,6 +508,11 @@ void farvid_init(void) { unlink(far_at()); }
 farvid_state farvid_now(void) { return g ? (farvid_state)atomic_load(&g->state) : FARVID_NONE; }
 long long farvid_came(void) { return g ? atomic_load(&g->came) : 0; }
 
+void farvid_playback(bool paused, bool buffering)
+{
+	if (g) atomic_store(&g->playback, paused ? PAUSED : buffering ? BUFFERING : NORMAL);
+}
+
 bool farvid_short(double s, bool held)
 {
 	const far_head *h;
@@ -406,7 +520,7 @@ bool farvid_short(double s, bool held)
 	int64_t all;
 	int ahead;
 
-	if (!g || atomic_load(&g->state) == FARVID_NO) return false;
+	if (!g || atomic_load(&g->state) >= FARVID_NO) return false;
 	h = g->h;
 	if (!(all = blocks(h))) return false;
 	ahead = ahead_of(h);

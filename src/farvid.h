@@ -7,7 +7,7 @@
  * memory at most, and nothing on the card. One request reads on from where the
  * player is and waits while the window is full; a seek, or a file whose index
  * is at its end, begins another at the new place. No answer, and it is asked
- * again each second until the video is closed.
+ * again while a reader can still make progress.
  *
  * Nothing here knows the server: `where` says it. */
 #include "net.h"
@@ -49,8 +49,11 @@ typedef enum {
 	FARVID_NONE,
 	FARVID_COMES,
 	FARVID_AWAY,                /* no network, or no answer: asked again */
-	FARVID_NO                   /* the server does not give it */
+	FARVID_NO,                  /* the server does not give it */
+	FARVID_TIMEOUT              /* the requested range stopped advancing */
 } farvid_state;
+/* A manual pause suspends the deadline. A buffering pause needs data. */
+void farvid_playback(bool paused, bool buffering);
 farvid_state farvid_now(void);
 /* The player is to be held, and `held` whether it is: what is here ends soon,
  * or not enough has come yet to go on. Never once the server said no: what is

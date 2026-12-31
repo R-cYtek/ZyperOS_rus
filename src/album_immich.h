@@ -69,6 +69,8 @@ void album_imm_count(const album_state *st, char *out, size_t n);
 void album_imm_place(const album_state *st, int i, char *out, size_t n);
 /* The middle of a page with nothing in it: why */
 const char *album_imm_nothing(const album_state *st);
+/* Why a request cannot reach Immich. Does not change cached pictures. */
+const char *album_imm_reason(void);
 /* The pill over the grid with no network; NULL for none */
 const char *album_imm_pill(const album_state *st);
 void album_imm_video_mark(SDL_Renderer *r, const SDL_Rect *q, int ms);
