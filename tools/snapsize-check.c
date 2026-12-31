@@ -60,7 +60,7 @@ static int upload(SDL_Texture *t, const SDL_Rect *at, const Uint8 *y, int ys,
 		mpf_slot *s = &g_shm->slot[g_shm->latest];
 
 		s->seq += 2;
-		if (fault == REPLACED) g_shm->serial = s->serial = ++g_serial;
+		if (fault == REPLACED) g_shm->picture[g_shm->latest].serial = g_shm->serial = s->serial = ++g_serial;
 	}
 	return result;
 }
@@ -87,7 +87,29 @@ static void publish(uint32_t w, uint32_t h, uint32_t file)
 	g_shm->slot[s].file = file;
 	g_shm->slot[s].pts = 0;
 	g_shm->sar_num = g_shm->sar_den = 1;
-	mpf_publish(g_shm, s);
+	mpf_publish_play(g_shm, s, g_request);
+}
+
+/* A and B both finish late. A second selection of A is a new request,
+ * even if the worker skipped the stop and is still on the first A. */
+static void refocus(SDL_Renderer *r)
+{
+	unsigned a = snapv_begin(), b = snapv_begin(), again = snapv_begin();
+	unsigned old[] = { a, b, 0 };
+
+	CHECK(a && b && again && a != b && b != again && a != again, "distinct preview requests");
+	g_shm->active = 1;
+	for (int i = 0; i < 3; ++i) {
+		publish(320, 180, ++g_shm->file);
+		g_shm->picture[g_shm->latest].play = old[i];
+		CHECK(!snapv_pending() && !snapv_update(r) && !snapv_texture(NULL, NULL, NULL),
+		      "discard an earlier or untagged preview %d", i);
+	}
+	publish(320, 180, ++g_shm->file);
+	CHECK(snapv_pending() && snapv_update(r) && snapv_texture(NULL, NULL, NULL), "the final A arrives");
+	snapv_begin();
+	CHECK(!snapv_texture(NULL, NULL, NULL), "a new request hides the old texture immediately");
+	snapv_release();
 }
 
 static void readiness(SDL_Renderer *r)
@@ -241,6 +263,7 @@ int main(void)
 	}
 	g_cover = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 256, 328);
 
+	refocus(r);
 	readiness(r);
 	printf("snaps of every shape, read and drawn:\n");
 	for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) one_size(r, SIZES[i][0], SIZES[i][1]);

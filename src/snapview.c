@@ -19,7 +19,8 @@ static unsigned     g_tried_ms;
 static SDL_Texture *g_tex;
 static int          g_tw, g_th;      /* the picture's own size */
 static int          g_xw, g_xh;      /* the texture's: mpf_tex_size's */
-static uint32_t     g_seen, g_file, g_from;
+static uint32_t     g_seen, g_file, g_request;
+static bool         g_valid;
 static uint32_t     g_color = MPF_BT601, g_sar_num, g_sar_den;
 
 static bool mapped(void)
@@ -38,10 +39,21 @@ static bool mapped(void)
 	return true;
 }
 
-void snapv_begin(void)
+unsigned snapv_begin(void)
 {
-	g_from = mapped() ? __atomic_load_n(&g_head->file, __ATOMIC_ACQUIRE) : 0;
-	g_file = g_from;
+	/* The decoder may still be opening the previous game's clip. A
+	 * change in the file counter alone cannot identify the new picture. */
+	if (!g_request) g_request = (uint32_t)getpid() << 16;
+	if (!++g_request) ++g_request;
+	g_valid = false;
+	return g_request;
+}
+
+static bool requested(int s)
+{
+	return g_request && g_head->picture[s].play == g_request &&
+	       g_head->picture[s].serial == g_head->slot[s].serial &&
+	       g_head->slot[s].file == g_head->file;
 }
 
 bool snapv_pending(void)
@@ -50,7 +62,7 @@ bool snapv_pending(void)
 	int s;
 
 	if (!mapped() || (s = mpf_peek(g_head, g_seen, &seq)) < 0) return false;
-	return g_head->slot[s].file != g_from;
+	return requested(s) && mpf_still_good(g_head, s, seq);
 }
 
 /* The whole texture black (studio range), so what is past a smaller picture
@@ -79,12 +91,13 @@ bool snapv_update(SDL_Renderer *r)
 	int s;
 
 	if (!mapped() || (s = mpf_peek(g_head, g_seen, &seq)) < 0) return false;
+	if (!requested(s)) return false;
 	sl = &g_head->slot[s];
 	file = sl->file;
 	serial = sl->serial;
 	color = sl->color;
-	sar_num = g_head->sar_num;
-	sar_den = g_head->sar_den;
+	sar_num = g_head->picture[s].sar_num;
+	sar_den = g_head->picture[s].sar_den;
 	w = sl->w;
 	h = sl->h;
 	st = sl->stride;                     /* w: snap.c packs a snap's rows */
@@ -92,7 +105,7 @@ bool snapv_update(SDL_Renderer *r)
 	 * published while we upload it must still wake the shelf. */
 	if (!mpf_still_good(g_head, s, seq)) return false;
 	g_seen = serial;
-	if (file == g_from || w == 0 || h == 0 || h > MPF_MAX_H || st < w || st > MPF_MAX_W) return false;
+	if (w == 0 || h == 0 || h > MPF_MAX_H || st < w || st > MPF_MAX_W) return false;
 	if (!g_tex || g_tw != (int)w || g_th != (int)h) {
 		uint32_t xw, xh;
 
@@ -128,6 +141,7 @@ bool snapv_update(SDL_Renderer *r)
 	g_tw = (int)w;
 	g_th = (int)h;
 	g_file = file;
+	g_valid = true;
 	g_color = color;
 	g_sar_num = sar_num;
 	g_sar_den = sar_den;
@@ -143,7 +157,7 @@ SDL_Texture *snapv_texture(int *w, int *h, SDL_Rect *src)
 {
 	double aspect;
 
-	if (!g_tex || !g_head || g_file == g_from || g_file != g_head->file ||
+	if (!g_tex || !g_head || !g_valid || g_file != g_head->file ||
 	    !__atomic_load_n(&g_head->active, __ATOMIC_ACQUIRE))
 		return NULL;
 	SDL_SetYUVConversionMode(g_color == MPF_FULL ? SDL_YUV_CONVERSION_JPEG
