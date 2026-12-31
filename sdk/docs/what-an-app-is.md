@@ -29,7 +29,7 @@ An app does not start from an empty screen. The library draws and sounds as the 
 
 Use `zy_screen_of` for the screen layout. Use `zy_has` for features such as a second stick or a motor.
 
-From **ZyperOS 1.1.3-rc.3**, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does. The whole system must be that version: with only a newer ZyperOS folder on the card, Files, Books and Limit Test open, and any other app asks for System Update.
+From **ZyperOS 1.1.3-rc.3**, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does. The whole system must be that version: with only a newer ZyperOS folder on the card, Files, Books and Limit Test open, and any other app asks for System Update. On the RG35XX SP no app opens before System Update.
 
 | Handheld | Can I try my own app? | Limit Test on a real one | Our other apps seen on a real one |
 |---|---|---|---|
