@@ -2828,7 +2828,7 @@
 		// named for the card
 		if (M.from.src.kind !== "folder") {
 			const from = M.from;
-			const named = tr("{srcName} card", { srcName: srcName(from) || tr("Old") });
+			const named = from.os ? tr("{srcName} card", { srcName: srcName(from) }) : tr("Other card");
 			invoke("import_card_games", { source: from.src, games: from.games || "" }).then((at) => {
 				if (filledFrom !== from.key) return;
 				PATH_NAMES.set(at, named);
