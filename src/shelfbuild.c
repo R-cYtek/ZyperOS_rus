@@ -2038,17 +2038,6 @@ static void videos_for_shelf(bool known, bool keep)
 	if (g_save_lock) SDL_UnlockMutex(g_save_lock);
 }
 
-/* MP4's card, after the consoles, Ports and Apps, when there is music to play.
- *
- * After Favorites and after the empty systems are hidden, so it is neither
- * compacted away for having no games nor shifted by Favorites being inserted
- * in front: it is appended, and every later insertion moves it along with
- * everything else. Its view holds the albums - see mp4_fill_view - so A on
- * the card opens a shelf of their covers, the way a console's opens its
- * games.
- *
- * Hidden when the folder is empty or missing, the same rule an empty system
- * and an empty Favorites shelf follow: a card should lead somewhere. */
 /* ---------- Apps (src/apps_screen.h, DESIGN.md 11.102) ---------------------
  *
  * A shelf of the card's apps, where the image starts apps: after the
@@ -2313,11 +2302,15 @@ static void build_mp4_shelf(app *a, bool tidy, bool known)
 	system_cfg *s;
 	int i;
 
-	if (!read_mp4_library(tidy, known)) return;
-	g_cov = calloc((size_t)g_mp4.nalbums, sizeof *g_cov);
-	flat_albums_find();
-	{
+	/* The home card is a door to the library, not an album. Do not
+	 * create a queue, cover cache or one-time settings for an empty one. */
+	const bool media = read_mp4_library(tidy, known);
+	if (!tidy && !media) return;   /* the player beside a port */
+	if (media) {
 		char show[16];
+
+		g_cov = calloc((size_t)g_mp4.nalbums, sizeof *g_cov);
+		flat_albums_find();
 
 		/* All is where the shelf starts since 2026-11-09. A handheld from
 		 * before kept "music" or "videos" - often not chosen at all but
@@ -2331,6 +2324,7 @@ static void build_mp4_shelf(app *a, bool tidy, bool known)
 		g_mp4_kind = !strcmp(show, "books") ? ML_BOOKS : !strcmp(show, "videos") ? ML_VIDEOS
 		            : !strcmp(show, "music") ? ML_MUSIC : ML_ALL;
 	}
+	if (tidy && !homesys_shown(MP4_TAG)) return;
 	if (sys_kept(a) >= CFG_MAX_SYSTEMS) return;
 	/* After every console, Ports and Apps: the systems off the home move up one */
 	i = a->sys.count;
@@ -2344,7 +2338,8 @@ static void build_mp4_shelf(app *a, bool tidy, bool known)
 	snprintf(s->tag, sizeof s->tag, "%s", MP4_TAG);
 	snprintf(s->card, CFG_STR, "%s", MP4_TAG ".png");
 	s->accent = ZYPEROS_ACCENT;
-	mp4_fill_view(&a->view[i]);
+	if (media) mp4_fill_view(&a->view[i]);
+	else a->view[i].list.scanned = true;
 	fprintf(stderr, "scan: %-16s %d artists, %d albums, %d books, %d videos, %d tracks\n", "MP4",
 	        g_mp4.nartists, ml_count(&g_mp4, false), ml_count(&g_mp4, true),
 	        ml_count_kind(&g_mp4, ML_VIDEOS), g_mp4.ntracks);
@@ -2399,7 +2394,10 @@ static void build_add_shelf(app *a)
 	for (i = 0; i < a->sys.count; i++)
 		if (is_add(&a->sys.systems[i])) { shelf_remove(a, i); break; }
 	snprintf(list, sizeof list, "%s/starter.txt", P_SHARED);
-	if (starter_read(list, P_ROMS) == 0 || own_games(a) || sys_kept(a) >= CFG_MAX_SYSTEMS) return;
+	/* A blank card now has an MP4 entry. Keep both transfer routes
+	 * available through the existing Add your games page. */
+	const bool blank = !g_mp4.ntracks && homesys_shown(MP4_TAG);
+	if ((!starter_read(list, P_ROMS) && !blank) || own_games(a) || sys_kept(a) >= CFG_MAX_SYSTEMS) return;
 	i = a->sys.count;
 	shelf_insert(a, i);
 	s = &a->sys.systems[i];

@@ -2245,7 +2245,7 @@ outside its subnet, get no answer.
 
 Leaving the screen rescans the shelf, so games that arrived are on it.
 
-A new card comes with a few [free games](#free-games). A card with no games on it opens on the two ways to add them, side by side:
+A new card comes with a few [free games](#free-games). On a blank card, select **Add your games** on Home. Press **A** to see both transfer options.
 **A** starts USB File Transfer (with a computer on the cable it asks **Web Portal**, where the cursor is, or **Flash Drive**) and **Y** Wi-Fi File Transfer. On the Pixel 2
 the cable and the Wi-Fi adapter use the same port, so the way that cannot
 start now is dimmed and says why, and lights up as you plug in or unplug.
@@ -3617,7 +3617,13 @@ A tuning is a small text file, and making one for another handheld is described 
 
 ## MP4
 
-Open **MP4** on the systems row. Home shows the selected song, book,
+Home shows **MP4** by default, even on a blank card. Press **A** to open it.
+After the scan, **No media yet** means the player found no supported files.
+Copy files to **Music**, **Videos** or **Audiobooks** on the system card.
+MP4 does not scan the second card. Press **MENU** and select **Rescan Folder**.
+Press **B** on the empty screen to return to **MP4** on Home.
+
+With media, MP4 Home shows the selected song, book,
 or video and its saved position when it has one. **Left** and **Right**
 change the item. **A** plays or resumes it. **X** opens the show's episodes,
 the book's files, or **Up Next** for the current song. **Y** shuffles music

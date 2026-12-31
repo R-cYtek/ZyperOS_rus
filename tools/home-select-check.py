@@ -14,6 +14,7 @@ there and no SELECT.
 build-native/zyperos must be built (make native)."""
 import os
 import shutil
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -132,6 +133,12 @@ fails = []
 none, env_none = fixture('none', False)
 song, env_song = fixture('song', True)
 empty, env_empty = fixture('empty', False, games=False)
+blank, env_blank = fixture('blank', False, games=False)
+db = sqlite3.connect(blank / 'userdata/zyperos.db')
+with db:
+    db.execute("CREATE TABLE settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)")
+    db.execute("INSERT INTO settings VALUES('home.hidden','MP4')")
+db.close()
 
 
 def look(what, base, env, layout, theme, lang='en', home=True):
@@ -154,7 +161,8 @@ for layout in ('spotlight', 'grid'):
     for lang in LANGS[1:]:
         look(f'{layout} in {lang}', none, env_none, layout, 'light', lang)
 for lang in LANGS:
-    look(f'the empty home in {lang}', empty, env_empty, 'spotlight', 'light', lang, home=False)
+    look(f'the empty home in {lang}', empty, env_empty, 'spotlight', 'light', lang, home=True)
+    look(f'transfer only in {lang}', blank, env_blank, 'spotlight', 'light', lang, home=False)
 
 # The judge sees what it is for: the hint gone, one that runs off, and a hint
 # too many, in the free room of the foot and on SELECT's own word

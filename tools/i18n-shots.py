@@ -730,8 +730,10 @@ EXTRA = {
     "dev-off": ("demo", "PS1", ["--dev-page", "11"]),
     # Quick Settings' SSH turned on while something is in the USB port
     "dev-usb-later": ("demo", "PS1", ["--dev-page", "12"]),
-    "empty-ways": ("empty", "", ["--ways", "none,brick"]),
-    "empty-demand": ("empty", "", ["--ways", "usb,demand"]),
+    "mp4-empty": ("empty", "MP4", ["--music", "home"]),
+    "mp4-scanning": ("empty", "MP4", ["--music", "home-scanning"]),
+    "empty-ways": ("empty", "ADD", ["--ways", "none,brick,add"]),
+    "empty-demand": ("empty", "ADD", ["--ways", "usb,demand,add"]),
     # A new card's free games (DESIGN.md 11.97, src/starter.h): the home's
     # last card on each layout, the page behind it and the one after the
     # first game played, a game's Details with its author, and Storage's row
@@ -744,7 +746,7 @@ EXTRA = {
     "starter-info": ("starter", "GBA", ["--screen", "games", "--info"]),
     "starter-storage": ("starter", "GBA", ["--storage", "main", "free"]),
     # SSH over USB in a Wi-Fi adapter's way: the home's line and MENU's row
-    "empty-ssh-usb": ("empty", "", ["--ways", "none,kept"]),
+    "empty-ssh-usb": ("empty", "ADD", ["--ways", "none,kept,add"]),
     "wifi-ssh-usb": ("demo", "PS1", ["--menu", "Wi-Fi", "--port-kept"]),
     # MENU > Scraper's page (DESIGN.md 11.19): the plan with videos off, on
     # for three systems and for one (the plurals' one), Systems with a long

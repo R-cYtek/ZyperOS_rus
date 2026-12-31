@@ -258,7 +258,7 @@ SHOTS={
     'media':('demo','PS1',['--screen','games','--media','page','--media-art','{card}/media-art']),
     'media-look':('demo','PS1',['--screen','games','--media','look','--media-art','{card}/media-art']),
     'media-video':('demo','PS1',['--screen','games','--media','video','--media-art','{card}/media-art']),
-    'empty':('empty','',['--ways','usb']),
+    'empty':('empty','ADD',['--ways','usb,add']),
     'tour-theme':('demo','PS1',['--tour','theme','2000','--tour-music','--tour-pick','0']),
     'tour-home':('demo','PS1',['--tour','home','2000','--tour-music','--tour-pick','1']),
     'tour-sounds':('demo','PS1',['--tour','sounds','2000','--tour-music','--tour-pick','1']),

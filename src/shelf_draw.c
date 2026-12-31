@@ -57,6 +57,7 @@
 #include "reportsend.h"
 #include "share_screen.h"
 #include "shelfbuild.h"
+#include "xfer_screen.h"
 #include "snaps.h"
 #include "shots_screen.h"
 #include "snapshelf.h"
@@ -521,11 +522,15 @@ static void home_words_of(app *a, int at, home_words *o)
 		char al[32] = "", bk[32] = "", vd[32] = "";
 		const char *sep = T(S_SHELF_LIST_SEP);
 
-		if (albums) snprintf(al, sizeof al, TN(S_SHELF_ALBUMS, albums), albums);
-		if (books)  snprintf(bk, sizeof bk, TN(S_SHELF_BOOKS, books), books);
-		if (videos) snprintf(vd, sizeof vd, TN(S_SHELF_VIDEOS, videos), videos);
-		snprintf(o->line, sizeof o->line, "%s%s%s%s%s", al, al[0] && bk[0] ? sep : "", bk,
-		         (al[0] || bk[0]) && vd[0] ? sep : "", vd);
+		if (!g_mp4.ntracks) {
+			snprintf(o->line, sizeof o->line, "%s", T(lib_read_pending() ? S_LIBRARY_SCANNING : S_MP4_EMPTY));
+		} else {
+			if (albums) snprintf(al, sizeof al, TN(S_SHELF_ALBUMS, albums), albums);
+			if (books)  snprintf(bk, sizeof bk, TN(S_SHELF_BOOKS, books), books);
+			if (videos) snprintf(vd, sizeof vd, TN(S_SHELF_VIDEOS, videos), videos);
+			snprintf(o->line, sizeof o->line, "%s%s%s%s%s", al, al[0] && bk[0] ? sep : "", bk,
+			         (al[0] || bk[0]) && vd[0] ? sep : "", vd);
+		}
 	} else if (is_add(s)) {
 		snprintf(o->line, sizeof o->line, "%s", T(S_STARTER_FROM));
 	} else {
@@ -2030,14 +2035,19 @@ static void draw_games(app *a)
  * the actual question being asked. */
 /* ---------- the empty home (src/emptyhome.h) ------------------------------ */
 
-/* Show File Transfer only when there is nothing to open. MP4 is added
- * only for a card with music, audiobooks or videos (shelfbuild.c). */
+static eh_card2 eh_card2_now(void);
+
+/* Keep the second card's progress page until we know which shelves
+ * it supplies. Then the MP4 card and Add your games can open. */
 bool no_games(const app *a)
 {
 	/* The Ports shelf with PortMaster's entry alone, not installed yet, is
 	 * no game: the card still has none to play (src/pminstall.h) */
 	for (int i = 0; i < a->sys.count; i++)
-		if (!is_add(&a->sys.systems[i]) && !pm_only_offer(a, i)) return false;
+		if (!is_add(&a->sys.systems[i]) && !pm_only_offer(a, i)) {
+			if (is_mp4(&a->sys.systems[i]) && !g_mp4.ntracks && eh_card2_now() != EH_CARD2_NONE) continue;
+			return false;
+		}
 	return true;
 }
 
@@ -2322,6 +2332,10 @@ void empty_watch(app *a, bool empty)
 	DIR *d;
 	struct dirent *e;
 
+	/* The two routes now live on Add your games when MP4 is the
+	 * only library. Keep watching for the first game as before. */
+	if (!empty && a->screen == SCREEN_SYSTEMS && !starter_count() && a->sys.count &&
+	    is_add(&a->sys.systems[a->sys.count - 1])) empty = true;
 	if (!empty) { have = false; return; }
 	if (have && now - at < 2000u) return;
 	at = now;
@@ -2341,7 +2355,7 @@ void empty_watch(app *a, bool empty)
 		fprintf(stderr, "empty home: Roms changed, scanning\n");
 		rescan_all(a);
 		redraw_now();
-		if (!no_games(a)) {
+		if (own_games(a)) {
 			empty_arrived(a);
 			empty_cheer(a);
 		}

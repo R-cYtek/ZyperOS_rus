@@ -1820,6 +1820,15 @@ static int read_thread(void *unused)
 	bool start = g_read.start;
 
 	(void)unused;
+#ifdef ZYPEROS_DESK
+	/* The desk walk can hold the startup scan until the player is open. */
+	const char *gate = getenv("ZYPEROS_LIBRARY_READ_GATE");
+	if (start && gate && *gate) {
+		fprintf(stderr, "library: waiting for the walk\n");
+		FILE *f = fopen(gate, "r");
+		if (f) { (void)fgetc(f); fclose(f); }
+	}
+#endif
 	if (g_read.forget) es_forget();
 	lib_check_run(c);
 	lib_check_import(c);
@@ -1834,6 +1843,8 @@ static int read_thread(void *unused)
 	SDL_AtomicAdd(&g_read.threads, -1);
 	return 0;
 }
+
+bool lib_read_pending(void) { return g_read.check != NULL; }
 
 bool lib_read_busy(void)
 {

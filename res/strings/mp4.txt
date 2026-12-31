@@ -2257,3 +2257,31 @@ it = Capitoli
 vi = Chương
 ko = 챕터
 ru = Главы
+
+[mp4.empty]
+note = MP4 on Home and its empty page. Keep the heading short.
+en = No media yet
+zh-Hans = 暂无媒体
+es = Sin contenido
+pt-BR = Nenhuma mídia
+fr = Aucun média
+de = Keine Medien
+ja = メディアなし
+it = Nessun contenuto
+vi = Chưa có nội dung
+ko = 미디어 없음
+ru = Нет медиафайлов
+
+[mp4.empty_folders]
+note = The names of the three folders on the system card, always Music, Videos, Audiobooks in that order.
+en = Copy files to %s, %s or %s on the system card.
+zh-Hans = 将文件复制到系统卡的 %s、%s 或 %s 文件夹。
+es = Copia los archivos en %s, %s o %s en la tarjeta del sistema.
+pt-BR = Copie os arquivos para %s, %s ou %s no cartão do sistema.
+fr = Copiez les fichiers dans %s, %s ou %s sur la carte système.
+de = Kopiere Dateien auf der Systemkarte in %s, %s oder %s.
+ja = システムカードの %s、%s または %s にファイルをコピーします。
+it = Copia i file in %s, %s o %s sulla scheda di sistema.
+vi = Chép tệp vào %s, %s hoặc %s trên thẻ hệ thống.
+ko = 시스템 카드의 %s, %s 또는 %s 폴더에 파일을 복사하세요.
+ru = Скопируйте файлы в папки %s, %s или %s на системной карте.
