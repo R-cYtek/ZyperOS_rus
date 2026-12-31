@@ -83,6 +83,7 @@ typedef struct {
 	 * it has been heard to play, it played to its end; and the last press,
 	 * which the card and the band stay a moment after */
 	bool video, begun, ended, cannot;
+	unsigned shown;               /* last picture drawn for this item */
 	/* One of the server's (src/immichvid.h): held for want of more of it, or
 	 * let go again and not heard yet; held by the player's own press until it
 	 * is heard to stand still, and whether it was told to; since when it is
@@ -201,6 +202,7 @@ static void video_stop(viewer *v)
 {
 	if (!v->video) return;
 	v->video = false;
+	v->shown = 0;
 	mp4c_video_show(false);
 	mp4c_aside_end();
 	/* After the player has its next word: its reads of this one end by that */
@@ -619,7 +621,7 @@ static void view_draw(viewer *v)
 	words(v);
 	if (v->video) {
 		mp4v_update(r);
-		if (v->begun || v->ended) vt = mp4v_texture(&vs);
+		vt = mp4v_album_texture(&vs, v->begun || v->ended, &v->shown);
 	} else if (v->posed > 0) {
 		if (!mp4v_texture(NULL)) mp4v_test_picture(r, 256, 224);
 		vt = mp4v_texture(&vs);

@@ -28,6 +28,10 @@ bool mp4v_update(SDL_Renderer *r);
  * and the picture is at its left. */
 SDL_Texture *mp4v_texture(SDL_Rect *src);
 
+/* Album owns one video at a time. The serial belongs to this viewing
+ * only, from its first shown frame to leaving the item. */
+SDL_Texture *mp4v_album_texture(SDL_Rect *src, bool ready, unsigned *shown);
+
 /* The largest rectangle inside `box` with the picture's shape - its pixels'
  * own shape counted, for the anamorphic DVD rips that store 720x480 for a
  * 16:9 picture - centered in it. `box` itself when there is no picture. */
