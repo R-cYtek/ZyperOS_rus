@@ -623,3 +623,61 @@ rg35xxsp | OpenGL ES | unread | nobody has read it from one yet
 brick | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
 smartpro | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
 smartpros | Vulkan | unbuilt | ZyperOS sets up no Vulkan for its maker's driver yet // its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed
+
+# The video player that MP4 and Album share, rewind clips, and Album's new parts
+pixel2 | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+brick | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+smartpro | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36s | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+rg35xxsp | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+g350 | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+smartpros | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36splus | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36h | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+rgb20s | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+brickpro | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r46h | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36hpromax | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36ultrax | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+pixel2 | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+brick | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+smartpro | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36s | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+rg35xxsp | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+g350 | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+smartpros | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36splus | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36h | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+rgb20s | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+brickpro | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r46h | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36hpromax | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36ultrax | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+pixel2 | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+brick | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+smartpro | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36s | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+rg35xxsp | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+g350 | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+smartpros | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36splus | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36h | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+rgb20s | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+brickpro | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r46h | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36hpromax | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36ultrax | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+pixel2 | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+brick | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+smartpro | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36s | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+rg35xxsp | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+g350 | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+smartpros | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36splus | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36h | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+rgb20s | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+brickpro | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r46h | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36hpromax | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36ultrax | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690

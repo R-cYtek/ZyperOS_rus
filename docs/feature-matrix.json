@@ -409,6 +409,15 @@
    "how": []
   },
   {
+   "id": "album-select-several-sort-by-and-slideshow-music",
+   "group": "Display",
+   "name": "Album: Select Several, Sort By and slideshow music",
+   "rule": "Yes on every handheld: shared code, with nothing of the hardware in it. Select Several in Album's MENU, Sort By on Y, and music in the slideshow beside MP4's queue",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "it is the same on every handheld, and nobody has tried these on it yet","links": ["board/638"]}],
+   "how": []
+  },
+  {
    "id": "recording-the-whole-screen",
    "group": "Display",
    "name": "Recording the whole screen",
@@ -462,6 +471,24 @@
    "how": []
   },
   {
+   "id": "one-video-player-in-mp4-and-album",
+   "group": "Sound",
+   "name": "One video player in MP4 and Album",
+   "rule": "Yes on every handheld: the launcher's own. Both apps open it: rewind and fast forward on L2 and R2, and for recordings and clips one picture at a time and slow motion, a loop and the VHS Effect",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "it is the same on every handheld, and nobody has tried the shared player on it yet","links": ["board/637","pull/1690"]}],
+   "how": []
+  },
+  {
+   "id": "immich-videos-in-the-video-player",
+   "group": "Sound",
+   "name": "Immich videos in the video player",
+   "rule": "Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`): Album opens a video of your Immich server in the same player",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "nobody has played a video from an Immich server in the shared player on it yet","links": ["board/637"]}],
+   "how": []
+  },
+  {
    "id": "fast-forward-sound",
    "group": "Sound",
    "name": "Fast Forward Sound",
@@ -475,6 +502,15 @@
    "name": "Rewind and Slow Motion",
    "rule": "Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say which systems rewind from the start. Not for a system whose cores draw with the GPU. X in a rewind keeps the last half minute as a clip, which Album plays in the same core, for each core that was measured to play it as it was (`diatom/src/clipcores.h`)",
    "cells": [{"on": ["pixel2","r36s","r36splus"],"state": "works"},{"on": ["brick"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Brick yet","links": ["pull/1665"]},{"on": ["smartpro"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Smart Pro yet","links": ["pull/1665"]},{"on": ["rg35xxsp"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an RG35XX SP yet","links": ["pull/1665"]},{"on": ["g350"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a G350 yet","links": ["pull/1665"]},{"on": ["smartpros"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Smart Pro S yet","links": ["pull/1665"]},{"on": ["r36h"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an R36H yet","links": ["pull/1665"]},{"on": ["rgb20s"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an RGB20S yet","links": ["pull/1665"]},{"on": ["brickpro"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on a Brick Pro yet","links": ["pull/1665"]},{"on": ["r36hpromax"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an R36H Pro Max yet","links": ["pull/1665"]},{"on": ["r36ultrax"],"state": "untried","why": "it is the same on every handheld, and nobody has tried a game with it on an R36 Ultra X yet","links": ["pull/1665"]}],
+   "how": []
+  },
+  {
+   "id": "clips-from-a-rewind",
+   "group": "Sound",
+   "name": "Clips from a rewind",
+   "rule": "Yes on every handheld: X while you hold Rewind saves the last 30 seconds, Album plays it and the game can be played on from any moment. Only with an emulator that was measured to play one back (`diatom/src/clipcores.h`)",
+   "since": "1.1.3",
+   "cells": [{"on": ["pixel2","brick","smartpro","r36s","rg35xxsp","g350","smartpros","r36splus","r36h","rgb20s","brickpro","r36hpromax","r36ultrax"],"state": "untried","why": "it is the same on every handheld, and nobody has saved and played a clip on it yet","links": ["board/588","pull/1690"]}],
    "how": []
   },
   {
