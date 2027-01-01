@@ -48,11 +48,11 @@
  *        INDEX   card=  run=                 read every song's tags (index.h);
  *                                            run is the asker's number for it
  *        INDEX   stop=1                      stop that run
- *   out  READY   proto=11                    3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
+ *   out  READY   proto=12                    3 added CHANNELS, 4 VIDEO, 5 EQ, 6 BANDS,
  *                                            7 PLAY paused=1, 8 INDEX's run,
  *                                            9 SOUND and SUBS, 10 PLAY's optional
  *                                            play= echoed in STATE, ERROR and END,
- *                                            11 WIND and STEP
+ *                                            12 WIND and STEP (11 is given, and not here)
  *        INDEX   done= n= songs= end= changed= run= videos=
  *                                            where the run stands; the last one
  *                                            again to each new connection
@@ -1373,7 +1373,7 @@ int main(void)
 				have = 0;
 				g_bands_on = 0;           /* until this one asks */
 				g_client_stuck = 0;       /* the one before it, if it was */
-				send_line(cfd, "READY\tproto=11");
+				send_line(cfd, "READY\tproto=12");
 				announce(cfd, 1);
 				index_say(cfd, 1);
 			}
