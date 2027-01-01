@@ -3615,6 +3615,15 @@ KNOWN_SLIDES = {"datetime.wifi_sets"}
 # the very text, so all else on that screen still fails.
 KNOWN_DATA = {("apps-details-asks", "They count your lines")}
 
+# A game's name that has the room the words beside it leave, and slides where
+# another language's are longer, said and not failed: nothing of it is cut, and
+# a longer name slides in English too. Album's line under the pictures
+# (src/album_screen.c) has the system and how long ago it was at the right, and
+# on the R36 Ultra X they leave this name a little too little in Russian, German,
+# Spanish, Portuguese and Vietnamese. By the screen and the very text here too,
+# and a cut of it still fails.
+KNOWN_SLIDES_DATA = {("album-by-system", "The Legend of Zelda - The Minish Cap")}
+
 
 # The scratch cards every run shoots from, by name
 CARDS = ["demo", "empty", "scummvm", "openbor", "ports", "all", "portdocs", "media", "pmcard", "psp",
@@ -4512,8 +4521,9 @@ def check():
         (DESIGN.md section 14)"""
         known = [n for n in notes if " into a key or a more mark " in n and
                  n.split(": ")[0].split(":")[-1].split("/")[-1] in KNOWN_KEYS]
-        known += [n for n in notes if any("%s/%s: cut data: %s (English: " % (code, name, said) in n
-                                          for name, said in KNOWN_DATA)]
+        known += [n for n in notes if any("%s/%s: %s data: %s (English: " % (code, name, how, said) in n
+                                          for how, those in (("cut", KNOWN_DATA), ("slides", KNOWN_SLIDES_DATA))
+                                          for name, said in those)]
         return known + [n for n in notes if ": slides: " in n and n not in known and
                         KNOWN_SLIDES & set(strings_of(code).label(n.split(": slides: ", 1)[1]).split("/"))]
 
