@@ -12,6 +12,7 @@ left LOADING and SHELF as its two pictures. Stand-ins say what the frame
 buffer holds at the moments it is on the panel: splash as it is ended, and
 the launcher as it comes back.
 """
+import fcntl
 import os
 import subprocess
 import sys
@@ -23,12 +24,28 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import scratch  # noqa: E402
 
 fails = []
+ran = {}        # the run a check looks at: launch.sh's end, its log and what it did, line by line
 
 
 def check(ok, what):
     print(f'  {"ok  " if ok else "FAIL"} {what}')
     if not ok:
         fails.append(what)
+        if ran:
+            why()
+
+
+def why():
+    """After a red: how launch.sh ended, and its own lines from the loading screen on"""
+    print(f'       launch.sh ended with {ran["rc"]}; the loading screen\'s stand-in '
+          f'{"still runs" if ran["left"] else "is gone"}; the log:')
+    for line in ran['log'].splitlines()[-12:]:
+        print('         ' + line)
+    did = ran['did'].splitlines()
+    begin = max((i for i, line in enumerate(did) if 'port_still' in line), default=0)
+    print('       what it did from the last loading screen on:')
+    for line in did[begin:][-160:]:
+        print('         ' + line[:200])
 
 
 def put(path, text, run=True):
@@ -80,6 +97,7 @@ def run(tmp, device, script, gfx=False, sync=True, broken=False):
     gate_fd = os.open(gate, os.O_RDWR)
     put(lib / 'splash', f'''#!/bin/sh
 trap 'echo "gap {said}" >> "{calls}"; exit 0' TERM
+echo $$ > "{d}/splash.pid"
 if [ {int(broken)} = 1 ]; then exit 1; fi
 if [ {int(gfx)} = 1 ] && grep -q '^port' "{calls}" && [ "$SPLASH_READY_FD" != 3 ]; then
     read -r go < "{gate}"
@@ -109,13 +127,29 @@ n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
 echo "launcher over {said}" >> "{calls}"
 if [ $n = 1 ]; then printf '%s\\n' '{request}' > "{d}/tmp/zyperos_port"; else : > "{d}/tmp/zyperos_poweroff"; fi
 ''')
+    ran.update(rc='no end in 40 s', log='', did='', left=False)
+    did = d / 'did'
+    low = os.open(did, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+    trace = fcntl.fcntl(low, fcntl.F_DUPFD, 50)     # launch.sh has the numbers under 10 for itself
+    os.close(low)
     try:
-        subprocess.run(['bash', str(zy / 'launch.sh')], env=dict(os.environ, SPLASH_STILL_SYNC=str(int(sync)), PATH=f'{bin_}:{os.environ["PATH"]}'),
-                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40)
+        ran['rc'] = subprocess.run(
+            ['bash', '-x', str(zy / 'launch.sh')], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env=dict(os.environ, SPLASH_STILL_SYNC=str(int(sync)), PATH=f'{bin_}:{os.environ["PATH"]}',
+                     BASH_XTRACEFD=str(trace), PS4='+ $$ $LINENO '), pass_fds=(trace,), timeout=40).returncode
     except subprocess.TimeoutExpired:
         check(False, 'launch.sh ended (it ran 40 s)')
     finally:
         os.close(gate_fd)
+        os.close(trace)
+    ran['did'] = did.read_text(errors='replace')
+    logs = card / '.userdata' / device / 'logs/zyperos.log'
+    ran['log'] = logs.read_text(errors='replace') if logs.exists() else ''
+    try:
+        os.kill(int((d / 'splash.pid').read_text()), 0)
+        ran['left'] = True
+    except (OSError, ValueError):
+        pass
     return calls.read_text().splitlines(), sorted(p.name for p in (d / 'tmp').glob('zyperos_*.raw'))
 
 
