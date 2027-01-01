@@ -20,6 +20,10 @@ standing in for the NES's:
   - every file of the card but the pictures, the clips and the logs, the
     game's save, states, slots and tape among them, its time played and
     Recents are what they were before any of it;
+  - a computer plugged in while a clip plays, and still there as the game is
+    played on from it: both go on, SELECT opens nothing over them or over
+    their menus, so there is no way to Flash Drive with a clip on, and the
+    computer is told of once the player is back at the home;
   - and a clip whose game is not on the card, one of another version of its
     core, and one cut short are not shown, and Album says which.
 
@@ -128,9 +132,9 @@ def main():
     keep('tour.done=1')
     procs = [diatom]
 
-    def launcher(name):
+    def launcher(name, **more):
         log = tmp / f'{name}.log'
-        proc = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=open(log, 'w'), stderr=subprocess.STDOUT)
+        proc = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env={**env, **more}, stdout=open(log, 'w'), stderr=subprocess.STDOUT)
         procs.append(proc)
         return dw.Walk(place / 'desk', proc, log)
 
@@ -303,6 +307,59 @@ def main():
         now = theirs()
         check(now == was, f'the game\'s save, states, slots, tape, time and Recents are as they were ({sorted(k for k in now.keys() | was.keys() if now.get(k) != was.get(k))})')
         check('Best jump' in v.drawn(), 'and its name is on the screen')
+        dw.ask(v.sock, 'quit')
+        v.proc.wait(30)
+
+        # A computer on the cable, with xferopen-check's stand-in
+        cable = module('xferopen_check', ROOT / 'tools/xferopen-check.py').cable
+        usb = tmp / 'cable'
+        cable(usb, True, 'not attached', False, False)
+        (usb / 'peer').write_text('none\n')
+        v = launcher('cable', ZYPEROS_DESK_CABLE=str(usb), ZYPEROS_DESK_CABLE_DELAY_MS='0')
+        if not check(to_album(v) and v.step('a', 'Album Viewer', rel), 'again from the start, the clip in the viewer'):
+            return 1
+
+        def select_runs(what):
+            """SELECT, and the clip or the game runs on with no sheet over it"""
+            at = frames()
+            v.press('select')
+            check(until(lambda: frames() > at + 90) and v.state().get('screen') != dw.SHEET, what)
+
+        def select_stays(screen, *way):
+            """SELECT over a menu, and the keys after it are that menu's still"""
+            v.press('select')
+            return all(v.to(key, row, screen) for key, row in way)
+        n_log = len(text())
+        shown('it plays')
+        cable(usb, True, 'configured', True, True)
+        select_runs('a computer plugged in: the clip plays on, and SELECT opens nothing')
+        check(menu() and select_stays('Clip', ('down', 'Save This Frame'), ('up', 'Play from Here')), 'nor over its menu')
+        v.press('a')
+        check(until(lambda: 'diatom: clip: played on from' in text()[n_log:]), 'Play from Here, with the computer there')
+        select_runs('the game runs, and SELECT opens nothing')
+        v.press('menu')
+        check(until(lambda: v.state().get('screen') == 'Played') and select_stays('Played', ('down', 'Back to Clip')), 'nor over its menu')
+        n = text().count('diatom: clip: shown from')
+        v.press('a')
+        check(until(lambda: text().count('diatom: clip: shown from') > n), 'back to the clip')
+        check('usb: told of a computer' not in v.text(), 'nothing was said over them')
+        v.press('b')
+        check(until(lambda: here() == rel), 'B is Album')
+        for _ in range(4):
+            if v.state().get('screen') == 'systems':
+                break
+            was_on = v.state().get('screen')
+            v.press('b')
+            until(lambda: v.state().get('screen') != was_on)
+        check(v.state().get('screen') == 'systems' and dw.cable_told(v) and v.text().count('usb: told of a computer') == 1,
+              'and at the home the computer is told of, once')
+        now = theirs()
+        check(now == was, f'the game\'s own files are as they were ({sorted(k for k in now.keys() | was.keys() if now.get(k) != was.get(k))})')
+        dw.ask(v.sock, 'quit')
+        v.proc.wait(30)
+        v = launcher('broken')
+        if not check(to_album(v) and v.step('a', 'Album Viewer', rel), 'with no computer again, the clip in the viewer'):
+            return 1
 
         # Those that cannot be shown: the file is read at each A
         good = clip.read_bytes()

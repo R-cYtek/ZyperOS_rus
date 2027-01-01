@@ -3,7 +3,7 @@ CHECKS += check-clip-walk
 #| dummy window as the Pixel 2, with Diatom's desktop build and its stub core as the NES's. X while a
 #| game is rewound saves one; Album has it, the newest, and A plays it; its menu's Name, Save This
 #| Frame, Trim, Loop and Play from Here; B is Album again, with what was saved in it. The game's save,
-#| its state, its time played and Recents are as they were; and a clip whose game is gone, one of
+#| its state, its time played and Recents are as they were, with a computer plugged in over it too; and a clip whose game is gone, one of
 #| another version of the core and one cut short each say so (builds the host launcher)
 
 # A clip saved, opened from Album and played (tools/clip-walk-check.py): Diatom
