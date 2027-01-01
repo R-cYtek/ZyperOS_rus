@@ -10185,6 +10185,18 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--tour-ids")) shot_tour_ids = true;
 		else if (!strcmp(argv[i], "--tour-demo") && i + 1 < argc) shot_tour_demo = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-held") && i + 1 < argc) shot_tour_held = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--tour-game") && i + 1 < argc) {
+			static const char *const AT[] = { [TG_MENU] = "menu", [TG_SHEET] = "sheet", [TG_RETURN] = "return" };
+			int k;
+
+			i++;
+			for (k = TG_MENU; k <= TG_RETURN && strcmp(AT[k], argv[i]); k++) ;
+			if (k > TG_RETURN) {
+				fprintf(stderr, "--tour-game: %s is not menu, sheet or return\n", argv[i]);
+				return 2;
+			}
+			shot_tour_game = k;
+		}
 		else if (!strcmp(argv[i], "--tour-short") && i + 1 < argc) shot_tour_short = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-other") && i + 1 < argc) shot_tour_other = !strcmp(argv[++i], "stick");
 		/* --port-waiting: with --gamemenu N port, the menu over a program
@@ -10703,7 +10715,7 @@ int main(int argc, char *argv[])
 			 * and a network's name of 32 letters with a long address, for
 			 * the fit */
 			else if (!strncmp(kind, "network", 7) || !strcmp(kind, "joining")) {
-				const bool lng = !strcmp(kind, "network-long");
+				const bool lng = !strncmp(kind, "network-long", 12);
 
 				v->link = P2_NETWORK;
 				v->other = P2_HOTSPOT;
@@ -10723,7 +10735,8 @@ int main(int argc, char *argv[])
 					v->qr = qr;
 				}
 			}
-			if (v->link == P2_NETWORK || v->link == P2_HOTSPOT)
+			/* ...and its address alone, the local name not up yet */
+			if ((v->link == P2_NETWORK || v->link == P2_HOTSPOT) && !strstr(kind, "-address"))
 				v->local = pose_name("zyperos-2.local/play/");
 		}
 		/* --link KIND: the Link Cable's page over a paused Game Boy game

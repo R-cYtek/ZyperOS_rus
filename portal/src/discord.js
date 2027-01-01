@@ -4,6 +4,7 @@
 // best-effort, and with no DISCORD_GUILD_ID (the try-out) it does nothing.
 import { html, done, outside } from "./http.js";
 import { now } from "./db.js";
+import { AS_BOT } from "./history.js";
 import { reviewStates, ownCheck } from "./zyperbot-queue.js";
 import { currentPerson } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
@@ -279,7 +280,8 @@ const KINDS = { bug: "bug", idea: "idea" };
 // alone: nothing of a maintainer's item is posted on Discord.
 export async function tellPending(env, ctx = { waitUntil() {} }) {
   const db = env.DB, t = now();
-  const own = (await db.prepare(`SELECT r.id, r.person_id, b.why FROM requests r JOIN bot_reviews b ON b.request_id = r.id
+  // One in ZyperBot's name: the bell of the maintainer whose tool wrote it
+  const own = (await db.prepare(`SELECT r.id, COALESCE((SELECT d.person_id FROM mcp_drafts d WHERE d.request_id = r.id AND d.tool = 'post' AND ${AS_BOT}), r.person_id) AS person_id, b.why FROM requests r JOIN bot_reviews b ON b.request_id = r.id
     WHERE ${ownCheck(t)} AND b.action = 'flag' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 5`).all()).results;
   for (const r of own) {
     if (!(await db.prepare("UPDATE requests SET review_told_at = ? WHERE id = ? AND review_told_at IS NULL RETURNING id").bind(t, r.id).first())) continue;

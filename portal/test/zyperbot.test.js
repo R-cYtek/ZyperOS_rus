@@ -970,6 +970,10 @@ describe("when the API does not answer", () => {
     const c = bot(() => ok({ action: "accept" }));
     await reviewPending(two, ctx, { client: c });
     expect(c.created).toHaveLength(0);
+    // The Control Room says that these are used and that it goes on by itself, as a warning
+    const full = await (await call("/board/control-room", { cookie: t.cookie, envOver: { ANTHROPIC_API_KEY: "sk-test", ZYPERBOT_DAILY: "2" } })).text();
+    expect(full).toMatch(/id="al-bot" class="al on warn"[^>]*><b>ZyperBot used its reads<\/b><span>ZyperBot read 2 of 2 in the last 24 hours\. It goes on when the oldest of them is a day old\./);
+    expect(full).not.toContain("ZyperBot is stopped");
     await readAll(t.env, ctx, { client: down });
     expect(await one("SELECT action, error FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: null, error: "The API gave no answer 3 times." });
     // Review again starts its count anew

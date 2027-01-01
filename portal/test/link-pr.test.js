@@ -60,6 +60,21 @@ async function hook(event, payload) {
 }
 
 describe("a maintainer links a pull request on the item's page", () => {
+  it("after Still broken one press gives the links back, and the item is ready in the release that has them", async () => {
+    const [id] = await item(), [c] = await signedIn("noor");
+    merged(1225); releases = [release("v1.1.3-rc.1")]; await link(id, 1225); expect(await status(id)).toBe("ready");
+    await call(`/board/${id}/broken`, { method: "POST", cookie: c, envOver: OVER }); expect([await status(id), (await links())[0].rel]).toEqual(["progress", "part"]);
+    expect(toast(await call(`/board/${id}/pr/back`, { method: "POST", cookie: m, envOver: OVER }))).toBe("saved");
+    expect([await status(id), (await links())[0].rel]).toEqual(["ready", "fixes"]); expect(await lines(id)).toContain("tarik looked again: the fix is good");
+  });
+  it("with GitHub silent that press says so, the button stays, and the next press goes on with no second line", async () => {
+    const [id] = await item(), [c] = await signedIn("noor"), press = () => call(`/board/${id}/pr/back`, { method: "POST", cookie: m, envOver: OVER });
+    merged(1225); releases = [release("v1.1.3-rc.1")]; await link(id, 1225); await call(`/board/${id}/broken`, { method: "POST", cookie: c, envOver: OVER });
+    silent = true;
+    const r = await press(); expect([r.status, await says(r)]).toEqual([503, "Not done: GitHub did not answer, or did not take the change. Try again."]); expect(await status(id)).toBe("progress");
+    silent = false; expect(await (await call(`/board/${id}`, { cookie: m })).text()).toContain(`/board/${id}/pr/back`);
+    expect(toast(await press())).toBe("saved"); expect(await status(id)).toBe("ready"); expect((await lines(id)).filter(x => x.includes("looked again"))).toHaveLength(1);
+  });
   it("a merged one on a firmware item: the link, its lines and the author's bones now; the move and the messages with the release that has it", async () => {
     const [id] = await item(), d = await dev();
     merged(1225);

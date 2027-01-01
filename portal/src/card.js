@@ -11,6 +11,7 @@ import lexendSemi from "./gen/fonts/lexend-semibold.ttf";
 import { ZYPER } from "./gen/zyper.js";
 import { glyphPath } from "./pages/pixel.js";
 import { STATUS, STEPS } from "./pages/parts.js";
+import { canVote } from "./vote-rule.js";
 import { requestById } from "./db.js";
 import { notFound } from "./pages/layout.js";
 
@@ -23,7 +24,7 @@ function fnv(s, h) {
   return h.toString(16).padStart(8, "0");
 }
 // The card's design: a new one redraws every kept card
-const DESIGN = 2;
+const DESIGN = 3;
 export function cardVersion(r) {
   const s = [DESIGN, r.kind, r.title, r.status, r.handheld || "", r.votes || 0, r.ready_in || "", r.released_in || ""].join("\u0001");
   return (fnv(s, 2166136261) + fnv(s, 3141592653)).slice(0, 10);
@@ -61,7 +62,8 @@ export function cardSvg(r) {
   const size = width(r.title, 60) > 920 * 3 ? 50 : 60;
   const lines = wrap(r.title, size, 920, size === 60 ? 3 : 4);
   const title = lines.map((l, i) => `<tspan x="72" y="${248 + i * size * 1.14}">${esc(l)}</tspan>`).join("");
-  const votes = String(r.votes || 0), pill = 74 + votes.length * 17;
+  // The arrow only while the item takes a vote (src/vote-rule.js); after that the number is words
+  const open = canVote(r), n = r.votes || 0, votes = open ? String(n) : `${n} ${r.kind === "bug" ? "report" : "vote"}${n === 1 ? "" : "s"}`, pill = open ? 74 + votes.length * 17 : Math.round(36 + width(votes, 26));
   const cur = STEPS.indexOf(r.status);
   const segs = STEPS.map((_, i) => `<rect x="${pill + 100 + i * 62}" y="552" width="56" height="12" rx="6" fill="${i <= cur ? "#476b00" : "#cfcdc2"}"/>`).join("");
   const meta = `${KIND[r.kind] || "Post"} · ${r.handheld || "Every handheld"} · #${r.id}`;
@@ -71,9 +73,9 @@ export function cardSvg(r) {
 <path transform="translate(87 79) scale(6)" fill="#1a1c1a" shape-rendering="crispEdges" d="${kind.d}"/>
 <text x="196" y="122" font-family="Lexend" font-weight="600" font-size="26" fill="#3d403e">${esc(meta)}</text>
 <text font-family="Lexend" font-weight="600" font-size="${size}" fill="#1a1c1a">${title}</text>
-<rect x="72" y="510" width="${pill}" height="56" rx="16" fill="#bef23c"/>
-<path transform="translate(90 524) scale(4)" fill="#1a1c1a" shape-rendering="crispEdges" d="${up.d}"/>
-<text x="128" y="548" font-family="Lexend" font-weight="600" font-size="26" fill="#1a1c1a">${votes}</text>
+<rect x="72" y="510" width="${pill}" height="56" rx="16" fill="${open ? "#bef23c" : "#cfcdc2"}"/>
+${open ? `<path transform="translate(90 524) scale(4)" fill="#1a1c1a" shape-rendering="crispEdges" d="${up.d}"/>` : ""}
+<text x="${open ? 128 : 90}" y="548" font-family="Lexend" font-weight="600" font-size="26" fill="#1a1c1a">${votes}</text>
 <text x="${pill + 100}" y="538" font-family="Lexend" font-weight="600" font-size="22" fill="#3d403e">${esc(STATUS[r.status] || "")}</text>
 ${segs}
 <text x="1128" y="548" text-anchor="end" font-family="Lexend" font-weight="600" font-size="26" fill="#476b00">zyperos.com/board/${r.id}</text>

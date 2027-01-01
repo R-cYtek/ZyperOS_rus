@@ -85,7 +85,7 @@ describe("Interested", () => {
     await request({ status: "accepted", title: "Plain one" });
     await request({ status: "progress", title: "Moving one" });
     await request({ status: "accepted", title: "Design one", needs_design: 1 });
-    const t = await (await call("/board")).text();
+    const t = await (await call("/board")).text() + await (await call("/board?f=way")).text();
     expect(t).not.toContain('<span class="chip accepted">');
     expect(t).toMatch(/<span class="meta"><span class="tags"><span class="chip progress">In progress<\/span><\/span>/);
     expect(t).toContain('<span class="chip design">Needs design</span>');

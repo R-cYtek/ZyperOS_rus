@@ -1046,6 +1046,12 @@ def ordinary(tmp, case):
     def wait(w, predicate, label):
         if not deskwalk.until(lambda: w.proc.poll() is not None or predicate(), 10) or w.proc.poll() is not None:
             s = w.state() if w.proc.poll() is None else {}
+            # What each side had: the folder goes, and a red seen once has only these lines
+            print(f'  {case}, {label}: the player got {daemon.got[-6:]}; the queue\'s file '
+                  f'{"is" if hand.exists() else "is not"} there; the launcher\'s files: '
+                  f'{", ".join(sorted(p.name for p in flags.iterdir())) or "none"}; its log ends:')
+            for line in [l for l in w.text().splitlines() if 'fit: ' not in l][-25:]:
+                print('    ' + line[:200])
             raise AssertionError((case, label, s.get('screen'), s.get('focus'), w.proc.poll()))
 
     def step(w, key, screen, focus=None):

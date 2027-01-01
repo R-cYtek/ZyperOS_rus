@@ -516,6 +516,7 @@ int shot_tour_ms = 2000, shot_tour_done = -1;
 int shot_tour_wrong = -1, shot_tour_wrong_ms = 300;
 int shot_tour_pick = -1, shot_tour_pick_ms = 5000;
 int shot_tour_held = -1;
+int shot_tour_game = -1;
 int shot_tour_short = -1;    /* --tour-short MS: Record a Game let go too soon, MS ago */
 int shot_tour_other = -1;    /* 1 the stick's press, 0 SELECT held */
 int shot_tour_demo = -1;
@@ -1314,7 +1315,8 @@ static void shot_draw_gamemenu(app *a)
  * closing-cable, the stop on each link; network, network-off, joining,
  * network-own and network-long, the Wi-Fi network the handheld has joined
  * (its code with the PIN, before A, the way back from the handheld's own
- * Wi-Fi, the handheld's own with Y back, a long name). With --gamemenu the
+ * Wi-Fi, the handheld's own with Y back, a long name), and network-address
+ * and network-long-address, the address alone. With --gamemenu the
  * in-game menu instead, its Player 2 row saying that state. */
 static void shot_draw_player2(app *a)
 {
@@ -1411,6 +1413,7 @@ int shot_quick_fit;
 int shot_quick = -1;
 bool shot_quick_game;
 static bool shot_quick_no_wifi;   /* no-wifi: a handheld whose adapter is out */
+static bool shot_quick_over_menu; /* over-menu: opened over a menu, both ways back at the foot */
 const char *shot_quick_net;
 const char *shot_quick_headset;
 int shot_quick_down;
@@ -1427,6 +1430,7 @@ bool shot_quick_word(const char *w)
 {
 	if (!strcmp(w, "game")) shot_quick_game = true;
 	else if (!strcmp(w, "no-wifi")) shot_quick_no_wifi = true;
+	else if (!strcmp(w, "over-menu")) shot_quick_over_menu = true;
 	else if (!strcmp(w, "cable")) g_usb_cable_shot = true;
 	else if (!strncmp(w, "net=", 4)) shot_quick_net = w + 4;
 	else if (!strncmp(w, "headset=", 8)) shot_quick_headset = w + 8;
@@ -1490,11 +1494,12 @@ static void quick_shot_draw(app *a)
 		.down = shot_quick_down, .level = shot_quick_level, .turning = shot_quick_turning,
 		.from = shot_quick_from, .to = shot_quick_to[0] ? shot_quick_to : NULL, .way = shot_quick_way,
 		.split = shot_quick_split >= 0, .game_volume = shot_quick_split, .on = shot_quick_on, .paced = shot_quick_paced,
+		.over_menu = shot_quick_over_menu,
 	};
 
 	quick_shot_song();
 	if (shot_quick_level) levels_shot(shot_quick_level, shot_osd_max(shot_quick_level), shot_quick_boost);
-	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_no_wifi || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] || shot_quick_on ? &made : NULL);
+	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_over_menu || shot_quick_no_wifi || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] || shot_quick_on ? &made : NULL);
 }
 
 /* A question's words for a shot: the inventory's own examples (the confirm
@@ -4181,6 +4186,7 @@ static void shot_tour_draw(app *a)
 		if (shot_tour_wrong >= 0)
 			tour_pose_wrong(&t, (tour_key)shot_tour_wrong, now, shot_tour_wrong_ms);
 		if (shot_tour_held >= 0) tour_pose_held(&t, now, shot_tour_held);
+		if (shot_tour_game >= 0) tour_pose_game(&t, (tour_game_stage)shot_tour_game, now);
 		if (shot_tour_short >= 0) tour_pose_short(&t, now, shot_tour_short);
 		tour_set_demos(&t, (1u << SAVER_SHOWS) - 1);
 		if (shot_tour_demo >= 0 && t.step == TOUR_SAVER) {

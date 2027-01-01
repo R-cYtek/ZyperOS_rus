@@ -3,7 +3,7 @@
 // and those who voted hear it, the request shows "Waiting for an answer", and
 // the reporter's next comment or log file answers it. One reminder after 7 days.
 import { html, redirect, done } from "./http.js";
-import { now, requestById, addEvent } from "./db.js";
+import { now, requestById, addEvent, isBot, BOT_ID } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { notify } from "./notify.js";
 import { readsLogs } from "./media.js";
@@ -62,11 +62,13 @@ export async function ask(req, env, ctx, id) {
 // are the Board's own: a reporter with no Board account (Zyper's forms) hears
 // ZyperBot's ask, and a maintainer's, on Discord, as they hear a maintainer's
 // steps. A developer's ask waits on the page. False when
-// the request was asked already today and `by` is no maintainer.
+// the request was asked already today and `by` is no maintainer, and when
+// ZyperBot posted it (mcp/writes.js): that one has no reporter.
 export async function askReporter(env, ctx, by, r, ks, rawNote, { origin = false } = {}) {
   // Once a day a request, so asking cannot become a flood of messages; a
   // maintainer asks again when they need to, and the newest ask shows
   if (!unlimited(by) && r.asked_at && r.asked_at > now() - 86400000) return false;
+  if (await isBot(env.DB, r.person_id)) return false;
   const note = String(rawNote || "").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) || null;
   await env.DB.prepare("UPDATE requests SET asked = ?, asked_note = ?, asked_by = ?, asked_at = ?, asked_reminded = 0 WHERE id = ?").bind(ks.join(","), note, by.id, now(), r.id).run();
   await addEvent(env.DB, r.id, en("{name} asked for {list}", { name: by.name, list: words(ks) }), by.id);
@@ -108,7 +110,7 @@ export async function answered(env, ctx, r, p) {
   // back to it for one more read. Another's answer goes to the maintainer
   // instead: anyone can vote, so others' words never steer its steps
   if (p.id === r.person_id) await env.DB.prepare(`UPDATE bot_reviews SET requeued_at = ? WHERE request_id = ? AND action = 'ask_reporter' AND round = 1 AND requeued_at IS NULL
-    AND ? = (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'zyperbot_person')`).bind(now(), r.id, r.asked_by || 0).run();
+    AND ? = ${BOT_ID}`).bind(now(), r.id, r.asked_by || 0).run();
   return r.asked_by || null;
 }
 
@@ -156,7 +158,7 @@ ${can ? html`<form method="post" action="${`/board/${r.id}/answered`}"><button c
 export async function askForm(env, r, p) {
   const can = p && OPEN(r) && await readsLogs(env, r.id, p);
   const fresh = r.asked_at && r.asked_at > now() - 86400000;
-  if (!can || (fresh && !unlimited(p))) return "";
+  if (!can || (fresh && !unlimited(p)) || await isBot(env.DB, r.person_id)) return "";
   return html`<details class="askform how"><summary>${tr("Ask the reporter")}</summary>
 <form method="post" action="${`/board/${r.id}/ask`}"><fieldset><legend class="small">${tr("What is missing?")}</legend><div class="needpick">${Object.entries(NEEDS).map(([k, n]) => html`<label><input type="checkbox" name="need" value="${k}"> ${tr(n.label)}</label>`)}</div></fieldset>
 <label for="asknote" class="small">${tr("Anything else (optional)")}</label><textarea id="asknote" name="note" maxlength="${NOTE_MAX}" rows="2"></textarea>

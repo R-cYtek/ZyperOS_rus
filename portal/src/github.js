@@ -582,25 +582,29 @@ const ms = v => Date.parse(v) || 0;
 // it, so the first of them says when; a commit with no checks (a pull request
 // in conflict has none) has only its own date, which can be before its push.
 // Only the last push is known, not the ones before it.
+// did: what the newest of theirs was, "pushed", "asked", "ready" or "wrote"
 function waitsOf(p, who) {
   const last = (nodes(p.commits)[0] || {}).commit || {}, suites = nodes(last.checkSuites), out = [];
   const held = suites.filter(s => s.conclusion === "ACTION_REQUIRED" && s.workflowRun).map(s => ms(s.createdAt));
-  if (held.length) out.push({ what: "run", since: Math.min(...held), last: Math.max(...held) });
+  if (held.length) out.push({ what: "run", since: Math.min(...held), last: Math.max(...held), did: "pushed" });
   if (p.isDraft) return out;
   const said = [...nodes(p.comments).map(c => ({ ...c, at: ms(c.createdAt) })), ...nodes(p.reviews).map(r => ({ ...r, at: ms(r.submittedAt) }))].filter(x => x.at && x.author);
-  const asks = nodes(p.timelineItems).filter(e => e.actor && e.actor.login === who).map(e => ({ at: ms(e.createdAt), kind: "review", ready: e.__typename === "ReadyForReviewEvent" }));
+  const asks = nodes(p.timelineItems).filter(e => e.actor && e.actor.login === who).map(e => ({ at: ms(e.createdAt), kind: "review", ready: e.__typename === "ReadyForReviewEvent", did: e.__typename === "ReadyForReviewEvent" ? "ready" : "asked" }));
   // While it was a draft nobody was asked to look: the wait starts at the opening, or when it last left draft
   const opened = Math.max(ms(p.createdAt), ...asks.filter(a => a.ready).map(a => a.at));
   const ours = Math.max(0, ...said.filter(x => x.author.__typename !== "Bot" && x.author.login !== who && !isOutside(false, x.authorAssociation)).map(x => x.at));
   // A push is theirs unless another account made its commit (a maintainer who brought the branch up to date)
   const by = last.author && last.author.user ? last.author.user.login : who;
   const pushed = by === who ? (suites.length ? Math.min(...suites.map(s => ms(s.createdAt))) : ms(last.committedDate)) : 0;
-  const theirs = [{ at: opened, kind: "review" }, { at: pushed, kind: "review" }, ...asks, ...said.filter(x => x.author.login === who).map(x => ({ at: x.at, kind: "answer" }))]
+  const theirs = [{ at: opened, kind: "review" }, { at: pushed, kind: "review", did: "pushed" }, ...asks, ...said.filter(x => x.author.login === who).map(x => ({ at: x.at, kind: "answer", did: "wrote" }))]
     .filter(x => x.at >= opened && x.at > ours).sort((a, b) => a.at - b.at);
   // One that nobody here ever answered waits for its review, whatever was said last
-  if (theirs.length) out.push({ what: ours ? theirs.at(-1).kind : "review", since: theirs[0].at, last: theirs.at(-1).at });
+  if (theirs.length) out.push({ what: ours ? theirs.at(-1).kind : "review", since: theirs[0].at, last: theirs.at(-1).at, ...(theirs.at(-1).did ? { did: theirs.at(-1).did } : {}) });
   return out;
 }
+// The contributor's newest word among what a pull request waits for. A read
+// kept from before it was told has only the oldest
+export const newestOf = waits => Math.max(...waits.map(w => w.last ?? w.since));
 const openPull = p => {
   const roll = ((p.commits && p.commits.nodes && p.commits.nodes[0] && p.commits.nodes[0].commit.statusCheckRollup) || {}).state;
   const bot = !!p.author && p.author.__typename === "Bot", outside = isOutside(bot, p.authorAssociation);
@@ -619,7 +623,7 @@ async function readGithub(env, t, last) {
   const merges = after => `out: search(query: ${q(`repo:${repo} is:pr is:merged merged:>=${utcDay(from)}`)}, type: ISSUE, first: 100${after ? `, after: ${q(after)}` : ""}) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { mergedAt } } }`;
   const pulls = after => `open: pullRequests(states: OPEN, first: 100, orderBy: { field: CREATED_AT, direction: ASC }${after ? `, after: ${q(after)}` : ""}) { pageInfo { hasNextPage endCursor } nodes { ${PR_FIELDS} } }`;
   const first = await graphql(env, `query { repository(owner: ${q(owner)}, name: ${q(name)}) { ${pulls()}
-    merged: pullRequests(states: MERGED, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number title createdAt mergedAt } }
+    merged: pullRequests(states: MERGED, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number title createdAt mergedAt author { login __typename } authorAssociation } }
     releases(first: 40, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { tagName isPrerelease isDraft publishedAt } } }
     ${merges()} }`);
   const out = last ? last.out.filter(x => x >= first8 && x < from) : [];
@@ -642,7 +646,7 @@ async function readGithub(env, t, last) {
   const running = await timedGet(env, "/actions/runs?status=in_progress&per_page=1"), queued = await timedGet(env, "/actions/runs?status=queued&per_page=1");
   const count = x => (x && Number.isInteger(x.total_count) ? x.total_count : null);
   return { form: STATE_FORM, at: t, open: pullsNow, out,
-    merged: first.repository.merged.nodes.filter(p => p.mergedAt).map(p => ({ n: p.number, title: String(p.title || "").slice(0, 200), created: Date.parse(p.createdAt) || 0, merged: Date.parse(p.mergedAt) || 0 })).sort((a, b) => b.merged - a.merged),
+    merged: first.repository.merged.nodes.filter(p => p.mergedAt).map(p => ({ n: p.number, title: String(p.title || "").slice(0, 200), created: Date.parse(p.createdAt) || 0, merged: Date.parse(p.mergedAt) || 0, author: p.author ? p.author.login : "", outside: !!p.author && isOutside(p.author.__typename === "Bot", p.authorAssociation) })).sort((a, b) => b.merged - a.merged),
     releases: first.repository.releases.nodes.filter(x => !x.isDraft && x.publishedAt).map(x => ({ tag: x.tagName, pre: !!x.isPrerelease, at: Date.parse(x.publishedAt) || 0 })),
     runs: count(running) == null || count(queued) == null ? null : { running: count(running), queued: count(queued) } };
 }

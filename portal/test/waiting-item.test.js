@@ -45,7 +45,7 @@ describe("a New item's link, for someone who is not signed in", () => {
       expect(m, act).toContain(`action="/board/${id}/${act}"`);
       const r = await call(`/board/${id}/${act}`, { method: "POST", form: {} });
       expect(r.status, act).toBe(303);
-      expect(r.headers.get("location"), act).toBe(`/board/signin?return=${encodeURIComponent(`/board/${id}`)}`);
+      expect(r.headers.get("location"), act).toBe(`/board/signin?return=${encodeURIComponent(`/board/${id}`)}&for=${act}.${id}`);
     }
     expect(await env.DB.prepare("SELECT (SELECT COUNT(*) FROM votes) + (SELECT COUNT(*) FROM follows) AS n").first()).toEqual({ n: 0 });
   });

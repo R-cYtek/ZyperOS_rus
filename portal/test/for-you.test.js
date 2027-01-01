@@ -226,7 +226,7 @@ async function everyKind() {
 describe("the lane on the page", () => {
   it("is the first thing on it, with the count and one closed row for each", async () => {
     const { c, id, shared } = await everyKind(), t = await pageOf(c);
-    expect(t).toMatch(/<h1 class="sr">Control Room<\/h1>\s*<section class="foryou" id="for-you"><div class="fyh"><h2>For you <span class="cnt some">6<\/span><\/h2><p>Each one waits for your answer. Contributors come first.<\/p>/);
+    expect(t).toMatch(/<h1 class="sr">Control Room<\/h1>\s*<section class="foryou" id="for-you" data-undo="10000"><div class="fyh"><h2>For you <span class="cnt some">6<\/span><\/h2><p>Each one waits for your answer. Contributors come first.<\/p>/);
     expect(t.indexOf('id="for-you"')).toBeLessThan(t.indexOf('class="crtop"'));
     expect(idsOf(t)).toEqual(["pr-955", "alarm-contributors", `close-${shared}`, "session-s1", expect.stringMatching(/^(post|item)-\d+$/), expect.stringMatching(/^(post|item)-\d+$/)]);
     expect(idsOf(t)).toContain(`item-${id}`);
@@ -236,7 +236,9 @@ describe("the lane on the page", () => {
   });
   it("?row= opens that row; another value opens none", async () => {
     const { c } = await everyKind();
-    expect(laneOf(await pageOf(c, "?row=pr-955")).match(/id="fy-([\w-]+)" open>/g)).toEqual(['id="fy-pr-955" open>']);
+    const open = laneOf(await pageOf(c, "?row=pr-955"));
+    expect(open.match(/id="fy-([\w-]+)" open>/g)).toEqual(['id="fy-pr-955" open>']);
+    expect(open).toContain('data-says="Pull request #955" id="fy-pr-955"');
     expect(laneOf(await pageOf(c, "?row=%22%3E%3Cb%3E"))).not.toContain('" open>');
   });
   it("a contributor's row says who, since when and what for, and opens GitHub", async () => {
@@ -245,7 +247,7 @@ describe("the lane on the page", () => {
     expect(r).toContain('<span class="tg contributor">Contributor</span><span class="tg">GitHub</span>');
     expect(r).toContain('<a class="btn pri" href="https://github.com/tarikbc/ZyperOS/pull/955" target="_blank" rel="noopener">Open on GitHub<span class="sr"> Opens in a new tab</span></a>');
     // Not yet is beside it, a plain button, and the only form
-    expect(r.match(/<form[^>]*>|<button[^>]*>[^<]*/g)).toEqual(['<form method="post" action="/board/control-room/pulls/955/hold" class="dec">', '<button class="btn">Not yet']);
+    expect(r.match(/<form[^>]*>|<button[^>]*>[^<]*/g)).toEqual(['<form method="post" action="/board/control-room/pulls/955/hold" class="dec" data-undo="/board/control-room/pulls/955/hold/undo">', '<button class="btn">Not yet']);
     expect(r).toMatch(/name="thoughts" rows="2" maxlength="1000">\n<\/textarea>\s*<div class="fya"><a class="btn pri"/);
   });
   it("a session's question shows its facts and is answered in its session: nothing to press", async () => {
@@ -295,7 +297,8 @@ describe("the lane on the page", () => {
   });
   it("the page's script posts to the form's own address, which a button named action hides", async () => {
     const js = await (await call("/board/board.js")).text();
-    expect(js).toContain('fetch(f.getAttribute("action"), { method: "POST", body, headers: { "x-zb-async": "1" } })');
+    expect(js).toContain('to = f.getAttribute("action")');
+    expect(js).toContain('post(f.getAttribute("action"), body)');
   });
   it("a close ask says who and why, and is decided on the row", async () => {
     const { c, shared } = await everyKind(), r = rowOf(await pageOf(c), `close-${shared}`);
@@ -505,7 +508,7 @@ describe("the coordinator's list on the page and for its tool", () => {
     expect(fold).toContain('action="/board/inbox/sessions"');
     expect(fold).toContain(`action="/board/${k.shared}/close-ask"`);
     // A link to a row in it opens both
-    expect(laneOf(await pageOf(k.c, "?row=session-s1"))).toMatch(/id="fy-aside" open>[^]*id="fy-session-s1" open>/);
+    expect(laneOf(await pageOf(k.c, "?row=session-s1"))).toMatch(/id="fy-aside" open>[^]*id="fy-session-s1"[^>]* open>/);
     // Another maintainer has no coordinator
     const [ana] = await maint("ana", "ana");
     expect(laneOf(await pageOf(ana))).not.toContain("With the coordinator");

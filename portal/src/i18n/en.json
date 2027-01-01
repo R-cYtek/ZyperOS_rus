@@ -238,5 +238,21 @@
  "{n} checks never ran": {
   "one": "1 check never ran",
   "other": "{n} checks never ran"
+ },
+ "{n} reports": {
+  "one": "1 report",
+  "other": "{n} reports"
+ },
+ "{n} people reported it": {
+  "one": "1 person reported it",
+  "other": "{n} people reported it"
+ },
+ "{n} people reported it.": {
+  "one": "1 person reported it.",
+  "other": "{n} people reported it."
+ },
+ "{n} people voted for it.": {
+  "one": "1 person voted for it.",
+  "other": "{n} people voted for it."
  }
 }

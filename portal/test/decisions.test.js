@@ -7,7 +7,7 @@ import { toolToken, session, tool, rpc } from "./oauth-helpers.js";
 import { meter } from "./rows.js";
 import { newMachine } from "../src/machines.js";
 import { withContext } from "../src/ctx.js";
-import { answerPage, undoPage, dropOldDecisions } from "../src/decisions.js";
+import { answerPage, undoPage, dropOldDecisions, progress, UNDO_MS } from "../src/decisions.js";
 import { DECISION_TOOLS } from "../src/mcp/decisions.js";
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, ON = { DECISIONS_LEVEL_2: "1" };
@@ -25,7 +25,9 @@ const data = async (name, args) => { const r = await mcp(name, args); expect(r.i
 const refused = async (name, args) => { const r = await mcp(name, args); expect(r.isError, JSON.stringify(r)).toBe(true); return r.content[0].text; };
 const nothing = r => expect([r.decisions, r.other_sign_in]).toEqual([[], undefined]);
 const post = (id, form, o = {}) => call(`/board/control-room/decisions/${id}`, { method: "POST", cookie: c, form, headers: { "x-zb-async": "1", ...(o.headers || {}) }, envOver: o.envOver });
-const answer = async (id, form, o) => { const r = await post(id, form, o); expect(r.status).toBe(200); return (await r.json()).ok; };
+// fresh: just now. Any other answer here is as old as an Undo of the page lasts, so its session hears of it
+const later = (id, ms = UNDO_MS) => run("UPDATE decisions SET answered_at = answered_at - ? WHERE id = ?", ms, id);
+const answer = async (id, form, o = {}) => { const r = await post(id, form, o); expect(r.status).toBe(200); const { ok } = await r.json(); if (ok === "answered" && !o.fresh) await later(id); return ok; };
 const undo = async (id, cookie = c) => { const r = await call(`/board/control-room/decisions/${id}/undo`, { method: "POST", cookie, form: {}, headers: { "x-zb-async": "1" } }); return r.status === 200 ? (await r.json()).ok : r.status; };
 const pageOf = async (q = "", o = {}) => (await call("/board/control-room" + q, { cookie: c, ...o })).text();
 const laneOf = t => t.slice(t.indexOf('id="for-you"'), t.indexOf('class="crtop"'));
@@ -289,6 +291,64 @@ describe("rule 3: an answer is used once, and ages", () => {
   });
 });
 
+describe("rule 5: for ten seconds an answer is the person's alone", () => {
+  const FRESH = { fresh: true }, SOON = /^Tarik can still undo this for \d+ s\. Take it then\.$/;
+  it("its session reads that it waits, and cannot take it; then it has the whole of it", async () => {
+    const { id } = await data("ask", { ...REPLY, session: "local_1" }), { token } = await newMachine(env, me, "Mac");
+    const report = async () => (await (await call("/board/machine", { method: "POST", body: '{"lanes":[]}', headers: { Authorization: "Bearer " + token } })).json()).decisions;
+    await answer(id, { version: 1, answer: "send", text: "Not yet for you", thoughts: "Nor this" }, FRESH);
+    for (const d of [await data("decision", { id }), ...(await data("my_decisions")).decisions]) {
+      expect(d).toMatchObject({ id, state: "open", next: expect.stringMatching(/^An answer is here\. Tarik can still undo it for \d+ s, so read it again then\.$/) });
+      expect(JSON.stringify(d)).not.toMatch(/Not yet for you|Nor this|"answer"|maintainer_note/);
+    }
+    for (const state of ["in work", "done"]) expect(await refused("decision_progress", { id, state })).toMatch(SOON);
+    expect(await report()).toEqual([]);
+    expect((await get(id)).state).toBe("answered");
+    // The last moment of them, and the end
+    const d = await get(id), take = t => progress(env, { id: me, name: "Tarik C" }, { id: d.client_id, name: d.client }, { id, state: "in work" }, t);
+    expect(await take(d.answered_at + UNDO_MS - 1)).toEqual({ error: "Tarik can still undo this for 1 s. Take it then." });
+    expect((await get(id)).state).toBe("answered");
+    await later(id);
+    expect(await report()).toMatchObject([{ id }]);
+    expect((await data("my_decisions")).decisions).toMatchObject([{ state: "answered", answer: { text: "Not yet for you" } }]);
+    expect((await data("decision_progress", { id, state: "in work" })).answer.text).toBe("Not yet for you");
+  });
+  it("another sign-in of its tool hears no more", async () => {
+    const { id } = await data("ask", CHOICE);
+    await answer(id, { version: 1, answer: "train" }, FRESH);
+    tok = await toolToken(c); sid = (await session(tok)).id;
+    expect((await data("my_decisions")).other_sign_in).toMatchObject([{ id, state: "open" }]);
+  });
+  it("taken back in that time, no session ever had it, and the words are in the row as they were sent", async () => {
+    const { id } = await data("ask", REPLY);
+    await answer(id, { version: 1, answer: "send", text: "My own words", thoughts: "Be kind" }, FRESH);
+    expect(await undo(id)).toBe("undone");
+    await later(id);
+    expect(await refused("decision_progress", { id, state: "in work" })).toContain("Do not act");
+    expect(rowOf(await pageOf(), id)).toMatch(/>\nMy own words<\/textarea>[^]*>\nBe kind<\/textarea>/);
+  });
+  it("thoughts alone are held the same way", async () => {
+    const { id } = await data("ask", CHOICE);
+    await answer(id, { version: 1, only: "thoughts", thoughts: "Neither" }, FRESH);
+    expect(await data("decision", { id })).toMatchObject({ state: "open", next: expect.stringContaining("can still undo it") });
+    await later(id);
+    expect(await data("decision", { id })).toMatchObject({ state: "answered with a note", maintainer_note: "Neither" });
+  });
+  it("a session that asks the same again meanwhile makes no second row", async () => {
+    const { id } = await data("ask", CHOICE);
+    await answer(id, { version: 1, answer: "train" }, FRESH);
+    expect(await data("ask", CHOICE)).toMatchObject({ id, already: true, state: "open" });
+  });
+  it("the row is among the answered ones at once, and the page knows how long its Undo is", async () => {
+    const { id } = await data("ask", REPLY), before = await pageOf();
+    expect(before).toContain(`<section class="foryou" id="for-you" data-undo="${UNDO_MS}">`);
+    expect(rowOf(before, id)).toMatch(new RegExp(`<form method="post" action="/board/control-room/decisions/${id}" class="dec" data-undo="/board/control-room/decisions/${id}/undo">`));
+    expect(before).toContain(`data-says="Reply to helper" id="fy-decision-${id}"`);
+    await answer(id, { version: 1, answer: "send", text: "x" }, FRESH);
+    expect(rowOf(await pageOf(), id)).toContain('<button class="undo"');
+  });
+});
+
 describe("level 2 and level 3", () => {
   it("while it is not turned on, a level 2 row shows its facts and is answered in its session", async () => {
     const { id, answered_in } = await data("ask", DEPLOY), r = rowOf(await pageOf(), id);
@@ -318,7 +378,7 @@ describe("level 2 and level 3", () => {
 describe("a reply of several messages", () => {
   const { text: _, ...TO } = REPLY.reply, SAYS = ["Thanks!", "It is in rc.3.\n\nTell me if it holds.", "See you <there>"], MANY = { ...REPLY, reply: { ...TO, messages: SAYS } };
   // A form with a field more than once
-  const send = async (id, pairs, o = {}) => { const r = await call(`/board/control-room/decisions/${id}`, { method: "POST", cookie: c, body: new URLSearchParams(pairs), headers: { "x-zb-async": "1", "content-type": "application/x-www-form-urlencoded" }, ...o }); expect(r.status).toBe(200); return (await r.json()).ok; };
+  const send = async (id, pairs, o = {}) => { const r = await call(`/board/control-room/decisions/${id}`, { method: "POST", cookie: c, body: new URLSearchParams(pairs), headers: { "x-zb-async": "1", "content-type": "application/x-www-form-urlencoded" }, ...o }); expect(r.status).toBe(200); const { ok } = await r.json(); if (ok === "answered") await later(id); return ok; };
   const say = (id, list, { version = 1, answer: key = "send" } = {}) => send(id, [["version", version], ["answer", key], ...list.map(m => ["message", m])]);
   const boxes = r => [...r.matchAll(/<div class="msg">(?:<div class="msgh"><label for="([\w-]+)">([^<]*)<\/label><\/div>)?<textarea id="([\w-]+)"(?: aria-labelledby="[\w-]+")? name="message"[^>]*>\n([^<]*)<\/textarea><\/div>/g)].map(m => (m[1] ? [m[2], m[4], m[1] === m[3]] : ["alone", m[4]]));
   const blocks = r => [...r.matchAll(/<blockquote class="exact" aria-label="([^"]*)">([^<]*)<\/blockquote>/g)].map(m => [m[1], m[2]]);

@@ -22,14 +22,14 @@ const keep = v => env.DB.prepare("INSERT INTO settings (key, value) VALUES ('com
 const isPng = async r => [...new Uint8Array(await r.arrayBuffer()).slice(0, 4)];
 
 describe("the Board picture's items", () => {
-  it("most wanted: the five open ideas with the most votes, public ones only", async () => {
+  it("most wanted: the five ideas to vote on with the most votes, public ones only", async () => {
     const ids = {};
-    for (const [title, status, n] of [["Six", "accepted", 6], ["Five", "progress", 5], ["Four", "accepted", 4], ["Three", "accepted", 3], ["Two", "accepted", 2], ["One", "accepted", 1]]) {
+    for (const [title, status, n] of [["Six", "accepted", 6], ["Five", "accepted", 5], ["Four", "accepted", 4], ["Three", "accepted", 3], ["Two", "accepted", 2], ["One", "accepted", 1]]) {
       ids[title] = await request({ title, status, handheld: title === "Six" ? null : "GKD Pixel 2" });
       await votes(ids[title], n);
     }
     // Not public yet, not open any more, or not an idea
-    for (const [title, status, kind] of [["New", "new", "idea"], ["Hidden", "hidden", "idea"], ["Ready", "ready", "idea"], ["Released", "released", "idea"], ["A bug", "accepted", "bug"]]) {
+    for (const [title, status, kind] of [["New", "new", "idea"], ["Hidden", "hidden", "idea"], ["In work", "progress", "idea"], ["Ready", "ready", "idea"], ["Released", "released", "idea"], ["A bug", "accepted", "bug"]]) {
       await votes(await request({ title, status, kind }), 9);
     }
     const d = await boardNow(env.DB);

@@ -22,40 +22,39 @@ describe("finding a request", () => {
     expect(titles(await text(call("/board?q=ppsspp")))).toEqual(["Sound crackles in PSP games"]);
   });
   it("by handheld (Every handheld's requests too) and by kind", async () => {
-    expect(titles(await text(call("/board?hh=R36S"))).sort()).toEqual(["Hide games I finished", "Screen stays black after sleep"]);
+    expect(titles(await text(call("/board?hh=R36S")))).toEqual(["Hide games I finished"]);
+    expect(titles(await text(call("/board?f=bugs&hh=R36S")))).toEqual(["Screen stays black after sleep"]);
+    expect(titles(await text(call("/board?f=way&hh=R36S")))).toEqual([]);
     expect(titles(await text(call("/board?kind=idea")))).toEqual(["Hide games I finished"]);
+    // The old link to the bugs alone
+    expect(titles(await text(call("/board?kind=bug")))).toEqual(["Screen stays black after sleep"]);
   });
-  it("status tabs keep the search; Released finds the released one", async () => {
+  it("words look in all that is open, whatever the list; Released finds the released one", async () => {
+    for (const f of ["", "f=bugs&", "f=way&", "f=ready&"]) expect(titles(await text(call(`/board?${f}q=black`))), f).toEqual(["Screen stays black after sleep"]);
     const t = await text(call("/board?f=released&q=black"));
     expect(titles(t)).toEqual(["Black screen on boot"]);
     expect(t).toMatch(/<a href="\/board\?q=black"[^>]*>Open<\/a>/);
   });
   it("sorts by votes or by newest", async () => {
-    const id = (await env.DB.prepare("SELECT id FROM requests WHERE title LIKE 'Hide%'").first()).id;
+    const id = (await env.DB.prepare("SELECT id FROM requests WHERE title LIKE 'Hide%'").first()).id, newer = await request({ status: "accepted", title: "A newer idea" });
+    await env.DB.prepare("UPDATE requests SET created_at = 1").run();
     await vote(id, await person("a")); await vote(id, await person("b"));
-    // In progress first, whatever its votes, then the most voted
-    expect(titles(await text(call("/board"))).slice(0, 2)).toEqual(["Sound crackles in PSP games", "Hide games I finished"]);
-    expect(titles(await text(call("/board?sort=newest")))[0]).toBe("Hide games I finished");
-    expect(titles(await text(call("/board?sort=newest")))[2]).toBe("Screen stays black after sleep");
+    expect(titles(await text(call("/board")))).toEqual(["Hide games I finished", "A newer idea"]);
+    expect(titles(await text(call("/board?sort=newest")))).toEqual(["A newer idea", "Hide games I finished"]);
   });
-  it("puts what is merged below what is in progress, whatever its votes, and above the rest", async () => {
+  it("On its way: in progress first, whatever its votes, then what is merged, then what only has a version", async () => {
     const id = async like => (await env.DB.prepare("SELECT id FROM requests WHERE title LIKE ?").bind(like).first()).id;
-    const merged = await id("Screen%");
+    const merged = await id("Screen%"), planned = await id("Hide%");
     await env.DB.prepare("UPDATE requests SET status = 'progress' WHERE id = ?").bind(merged).run();
+    await env.DB.prepare("UPDATE requests SET planned_for = '1.1.3' WHERE id = ?").bind(planned).run();
     await env.DB.prepare("INSERT INTO prs (number, request_id, rel, state) VALUES (901, ?, 'fixes', 'merged')").bind(merged).run();
     await vote(merged, await person("a")); await vote(merged, await person("b"));
-    await vote(await id("Hide%"), await person("c"));
+    await vote(planned, await person("c"));
     const order = ["Sound crackles in PSP games", "Screen stays black after sleep", "Hide games I finished"];
-    expect(titles(await text(call("/board"))).slice(0, 3)).toEqual(order);
+    expect(titles(await text(call("/board?f=way")))).toEqual(order);
     // A second fix still open: the item is in progress again, its votes count
     await env.DB.prepare("INSERT INTO prs (number, request_id, rel, state) VALUES (902, ?, 'fixes', 'open')").bind(merged).run();
-    expect(titles(await text(call("/board"))).slice(0, 2)).toEqual([order[1], order[0]]);
-  });
-  it("puts every item in progress first, by votes among them", async () => {
-    const work = (await env.DB.prepare("SELECT id FROM requests WHERE title LIKE 'Screen%'").first()).id;
-    await env.DB.prepare("UPDATE requests SET status = 'progress' WHERE id = ?").bind(work).run();
-    await vote(work, await person("a"));
-    expect(titles(await text(call("/board"))).slice(0, 3)).toEqual(["Screen stays black after sleep", "Sound crackles in PSP games", "Hide games I finished"]);
+    expect(titles(await text(call("/board?f=way"))).slice(0, 2)).toEqual([order[1], order[0]]);
   });
   it("says how many it found, and what to do when none match", async () => {
     expect(await text(call("/board?q=black+sleep"))).toContain("1 request");
@@ -96,17 +95,18 @@ describe("finding a request", () => {
     });
   });
   it("the old top and newest links still work", async () => {
-    expect(titles(await text(call("/board?f=newest"))).length).toBe(3);
-    expect(titles(await text(call("/board?f=top"))).length).toBe(3);
+    for (const f of ["newest", "top", "open"]) expect(titles(await text(call("/board?f=" + f))), f).toEqual(["Hide games I finished"]);
   });
 });
 
 describe("the page", () => {
   it("has the post button beside the title, a finder, and one column of rows", async () => {
     const t = await text(call("/board"));
-    expect(t).toMatch(/<div class="boardhead">[\s\S]*<h1>Bugs and ideas<\/h1>[\s\S]*<a class="btn pri" href="\/board\/new">/);
+    expect(t).toMatch(/<div class="boardhead"><h1>Bugs and ideas<\/h1>\s*<a class="btn pri" href="\/board\/new">/);
     expect(t).toMatch(/<form class="finder" method="get" action="\/board" role="search">/);
-    expect(t).toContain('name="q"'); expect(t).toContain('name="hh"'); expect(t).toContain('name="kind"'); expect(t).toContain('name="sort"');
+    // The first list has two fields; the kind is a list of its own there, and the sort is a switch
+    expect(t).toContain('name="q"'); expect(t).toContain('name="hh"'); expect(t).not.toContain('name="kind"'); expect(t).toContain('href="/board?sort=newest"');
+    expect(await text(call("/board?f=way"))).toContain('name="kind"');
     const css = await text(call("/board/board.css"));
     expect(css).not.toContain(".rows { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }");
   });

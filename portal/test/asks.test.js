@@ -78,7 +78,7 @@ describe("asking the reporter", () => {
     expect(page).toContain("Waiting for an answer");
     expect(page).toContain("Printed on the board under the back cover");
     expect(page).toContain("Does it happen with the cable in?");
-    expect(await text(call("/board"))).toContain("Waiting for an answer");
+    expect(await text(call("/board?f=bugs"))).toContain("Waiting for an answer");
   });
   it("asking for logs alone", async () => {
     const reporter = await person("sami");

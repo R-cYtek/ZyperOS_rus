@@ -40,7 +40,7 @@ describe("a comment", () => {
   });
   it("makes its writer follow the item, so they hear a developer's answer, until they stop it", async () => {
     const { id, dc } = await setUp(), [oc, leo] = await signedIn("Leo"), [xc, mia] = await signedIn("Mia");
-    const button = async cookie => (await (await call(`/board/${id}`, { cookie })).text()).match(new RegExp(`action="/board/${id}/follow"><button[^>]*>([^<]+)`))[1];
+    const button = async cookie => (await (await call(`/board/${id}`, { cookie })).text()).match(new RegExp(`action="/board/${id}/follow"[^>]*>\\s*<button[^>]*aria-pressed="(true|false)"`))[1] === "true" ? "Following" : "Follow";
     expect(await button(oc)).toBe("Follow");
     // The page that comes back says so, on the button and in its message, once
     expect((await say(id, oc, "Which file is it?")).headers.get("set-cookie")).toContain("zb_ok=commented-follows;");

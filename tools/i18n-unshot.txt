@@ -390,6 +390,7 @@ mp4.vid_search_none  # after typing, as mp4.search_none
 mp4.all_search_none  # after typing, as mp4.search_none
 
 # musiclib: no shot draws it yet
+musiclib.art_busy  # beside art_no_network: why a run of Album Art stopped, which no shot waits for
 musiclib.sort_artist
 musiclib.sort_album
 musiclib.sort_author

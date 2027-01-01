@@ -883,27 +883,39 @@ port_still() {
 		[ -f /tmp/zyperos_loading_out ] && sout=/tmp/zyperos_loading_out
 		[ -z "$sout${drew:-}" ] || pause=/tmp/zyperos_menu_up
 		# Start the run record only after splash has finished opening
-		# DRM and dropped master. The child opens the pipe on exec, so
-		# a failed start also releases the reader, with EOF.
+		# DRM and dropped master. Both ends of the pipe are opened here,
+		# before splash: an end opened alone waits for the other, and
+		# BusyBox's shell gives such an open up (EINTR) when any job of
+		# this script ends meanwhile. From the close of 5 on, splash
+		# alone has the end that writes, so a failed start also releases
+		# the reader, with EOF. And `command`: without it a shell ends
+		# where an exec cannot open what it names, and this script with
+		# it. The port starts then, with no screen held
 		if [ "$1" = port ] && [ "$SPLASH_STILL_SYNC" = 1 ]; then
 			ready=/tmp/zyperos_still_ready
 			rm -f "$ready"
-			if ! mkfifo -m 600 "$ready"; then
+			if ! mkfifo -m 600 "$ready" || ! command exec 5<> "$ready" 6< "$ready"; then
 				echo "port: cannot make the loading screen pipe" >> "$LOG"
+				exec 5>&- 6<&-
+				rm -f "$ready"
 				return 1
 			fi
+			rm -f "$ready"
 			notify=3
+		elif ! command exec 5> "$ready"; then
+			return 1
 		fi
 		SPLASH_READY_FD=$notify SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
 		SPLASH_OUT_PAUSE=$pause SPLASH_DREW=${drew:-} \
-			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw 3> "$ready" &
+			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw 3>&5 5>&- 6<&- &
 		still=$!
+		exec 5>&-
 		if [ -n "$notify" ]; then
-			if ! IFS= read -r answer < "$ready" || [ "$answer" != ready ]; then
+			if ! IFS= read -r answer <&6 || [ "$answer" != ready ]; then
 				echo "port: splash could not hold the loading screen" >> "$LOG"
 				still_end
 			fi
-			rm -f "$ready"
+			exec 6<&-
 		fi
 	fi
 }

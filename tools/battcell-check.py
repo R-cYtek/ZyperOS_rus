@@ -303,36 +303,23 @@ def handheld(env, device, theme):
           f'{tag}: on the cable with no time yet, Both is the mark and its bolt alone')
     if theme == 'light':
         glides(sh, tag)
-    pill(sh, tag)
+    corner_box(sh, tag)
 
 
-# A recording of the screen, or the screen shared (DESIGN.md 11.61). The frame,
-# which is what the video and who watches have, is pixel for pixel the one with
-# neither. The panel has the pill over it, in the bar's row and with its right
-# end the battery's, and every other pixel is the frame's.
-# The pill of a recording or a share (DESIGN.md 11.61): the frame, which is
-# the video's, is the screen with neither, pixel for pixel; and on the panel
-# the pill alone is over it, left of what the frame has at the top right, so
-# all of that is seen, and at the bar's end where it has nothing there.
-BESIDE = next(v for name, v, *_ in designdef.SPACE if name == 'rec-pill-beside')
+# The corner box of a recording or a share (DESIGN.md 11.61): the frame, which
+# is the video's, is the screen with neither, pixel for pixel; and on the panel
+# the box alone is over it. It touches the top and the right edge on every
+# screen, whatever the bar has there: the bar's marks keep their places under it.
+# A share's has one width for every count; a recording's words open to the left,
+# and stay on the panel.
+BOX_H, SHARE_W = (next(v for name, v, *_ in designdef.SPACE if name == n) for n in ('rec-pill', 'rec-pill-share'))
 
 
-def first_mark(im):
-    """The first column of what stands at the top right of a still page"""
-    ground = im.getpixel((im.width // 2, 45))
-    row = im.crop((im.width // 2, 42, im.width - 60, 86))
-    b = ImageChops.difference(row, Image.new('RGB', row.size, ground)).convert('L').point(lambda v: 255 if v > 40 else 0).getbbox()
-    return b and im.width // 2 + b[0]
-
-
-def pill(sh, tag):
+def corner_box(sh, tag):
     for status in (' batt=82 icon=percentage', ' batt=100 chg eta=135 icon=both', ' batt=4 icon=bars bt phones=on'):
-        home, _ = sh.take('home', BASE + status)
-        mark = home and first_mark(home)
-        if not check(mark, f'{tag},{status}: no marks on the home'):
-            continue
         for screen in SCREENS | ALBUM:
-            for how, n, popup in (('--recording', '1200', 'rec_bar'), ('--recording', '83400', 'rec_bar_closed'),
+            wide = {}
+            for how, n, popup in (('--recording', '83400', 'rec_bar_closed'), ('--recording', '1200', 'rec_bar'),
                                   ('--sharing', '2', 'share_bar_2')):
                 what = f'{tag} {screen}, {how} {n},{status}'
                 plain, frame, panel = (sh.take(screen, BASE + status, *ex)[0] for ex in (
@@ -342,18 +329,15 @@ def pill(sh, tag):
                 check(box_of(plain, frame) is None,
                       f'{what}: the video is not the screen with nothing recorded: they differ at {box_of(plain, frame)}')
                 b = box_of(plain, panel)
-                if not check(b is not None, f'{what}: no pill on the panel'):
+                if not check(b is not None, f'{what}: no corner box on the panel'):
                     continue
-                check(abs(b[1] + b[3] - 128) <= 2 and b[3] - b[1] <= 50, f'{what}: the pill is at {b}, not with its middle on y 64')
-                R = plain.width - 64
-                if screen == 'album-bare':
-                    check(abs(b[2] - R) <= 1, f'{what}: the pill is at {b}, not at the edge, x {R}')
-                elif screen == 'album':
-                    check(b[2] < R - 40, f'{what}: the pill is at {b}, over the count')
-                elif popup == 'rec_bar':
-                    check(b[0] >= 63 and b[2] <= R + 1, f'{what}: the words are cut: {b}')
-                else:
-                    check(-1 <= mark - b[2] - BESIDE <= 8, f'{what}: the pill is at {b}, not {BESIDE} left of the marks, which begin at x {mark}')
+                check((b[1], b[2], b[3]) == (0, plain.width, BOX_H),
+                      f'{what}: the box is at {b}, not {BOX_H} high in the corner, at y 0 and x {plain.width}')
+                wide[popup] = b[2] - b[0]
+                if popup == 'share_bar_2':
+                    check(wide[popup] == SHARE_W, f'{what}: the box is {wide[popup]} wide, not {SHARE_W}')
+                elif popup == 'rec_bar' and 'rec_bar_closed' in wide:
+                    check(wide[popup] > wide['rec_bar_closed'] and b[0] >= 64, f'{what}: the words are cut: {b}')
 
 
 # The corner's glide (DESIGN.md 11.12): what stands left of the battery goes

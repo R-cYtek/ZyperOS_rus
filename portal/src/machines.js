@@ -292,6 +292,13 @@ export function checkPayload(x, t = now()) {
     state.sessions = [];
     for (const s of x.sessions) { const c = sessionRow(s, t); if (c.error) return c; state.sessions.push(c.row); }
   }
+  // The next test version: which images are built and whole, and which handhelds ran them (src/road.js)
+  if (x.release != null) {
+    const r = x.release, at = v => Number.isInteger(v) && v > 0 && v <= t, id = v => typeof v === "string" && /^[a-z0-9]{1,24}$/.test(v);
+    if (!isObj(r) || !/^\d+\.\d+\.\d+-rc\.\d+$/.test(r.version || "") || !Array.isArray(r.done) || !Array.isArray(r.tried) || r.done.length > 24 || r.tried.length > 24
+      || !r.done.every(d => Array.isArray(d) && id(d[0]) && at(d[1])) || !r.tried.every(d => isObj(d) && id(d.device) && at(d.at))) return { error: '"release" is { version, done: [[device, at]], tried: [{ device, ok, at }] }' };
+    state.release = { version: r.version, done: r.done.map(d => [d[0], d[1]]), tried: r.tried.map(d => ({ device: d.device, ok: !!d.ok, at: d.at })) };
+  }
   if (x.workers != null) {
     const c = checkWorkers(x.workers, t);
     if (c.error) return c;

@@ -254,6 +254,7 @@ typedef struct {
 	int  down;              /* how far down the sheet is, in hundredths, for a frame of its way; 0 at rest */
 	int  turning;           /* both radios on their way: over 0 on, under 0 off; 0 at rest */
 	int  level;             /* the level the cursor stands on (OSDBAR_VOLUME, OSDBAR_BRIGHT); 0 the page's first tile */
+	bool over_menu;         /* opened over a menu with MENU: both ways back at the foot */
 	bool split;             /* a song plays over the game: Volume's row has Game Volume in it */
 	int  game_volume;       /* ...at this level */
 	const char *from, *to;  /* the cursor on its way from one tile of the page to another, by quick_id_word; NULL at rest */

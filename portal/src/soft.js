@@ -25,7 +25,7 @@ export { midnight };
 const DAY = 86400000, HOME_EVERY = 10 * 60000;
 
 // The pages that are kept for visitors (cacheKey in src/index.js), and how long
-export const CACHED = /^\/board(\/(\d+|pack))?$/;
+export const CACHED = /^\/board(\/(\d+|pack|v\/[\d.]+))?$/;
 export const cacheSeconds = env => Math.min(Number(env.PAGE_CACHE_SECONDS) || 0, 300);
 
 // The last copy's key has no version: what changed cannot be asked when it is
