@@ -655,11 +655,12 @@ keyboard. There **B** deletes, and with nothing left to delete it closes the
 search, as in every search. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
-**MENU > Controls** lists the buttons in six tabs, each drawn as your
+**MENU > Controls** lists the buttons in eight tabs, each drawn as your
 handheld prints it (the Pixel 2's round SE and ST keys, the Brick's square and
 play keys), with "+" for buttons held together and "," for one press after the
 other.
-**L1** and **R1**, or Left and Right, change the tab. The tabs cover movement, the shelf, games, hotkeys, MP4, and common controls.
+**L1** and **R1**, or Left and Right, change the tab. The tabs cover movement, the shelf, games, hotkeys, MP4, Album, a clip, and common controls.
+**Controls** in MP4's MENU and in Album's opens their own tab.
 The shelf always runs horizontally.
 
 **Changing a button.** The in-game menu's **Controls** tab (MENU in a game, then
@@ -1531,7 +1532,7 @@ folder, PNG or JPEG, in folders of your own if you like. **A** opens it.
   day: Today, Yesterday, the weekday, then the date, then the month and the
   year for older ones.
 - **Albums** (L1 and R1 change the tab) sorts them: **Favorites**,
-  **Pictures** (your own), **Videos** (your recordings, once you have one),
+  **Pictures** (your own), **Videos** (your recordings and clips, once you have one),
   one album for each game, and **Recently Deleted**. A opens an album and B
   goes back.
 
@@ -1543,11 +1544,29 @@ Systems can hide Album.
 row and every day has its heading. Zoomed out, the pictures are grouped by
 month, then by year. Album remembers the zoom.
 
-**START** with a picture open plays a slideshow from there: each picture for
-six seconds, then a fade into the next, until you press a button.
+**Y** sorts the Library: `Newest First`, `Oldest First`, `Game Name`, `System` or
+`Largest First`.
 
-**MENU** in Album has **Play Slideshow**, **Sort By** (`Newest First` to start with, or `Oldest
-First`), **Zoom**, and **Shortcuts**: which button zooms, and which
+**Select Several**, in MENU, is for many pictures at once. **A** picks one,
+**START** picks all, and **X** has what you can do with them: add them to your favorites,
+delete them, bring them back from Recently Deleted, or save your Immich photos to
+the handheld. **B** leaves it.
+
+**START** with a picture open plays a slideshow from there, with music from your card.
+A song that already plays goes on. With none, your favorite songs play.
+
+| Button | What it does |
+|---|---|
+| **A** | pauses the pictures and the music, and plays on |
+| **Left** and **Right** | the picture before and the next one |
+| **L1** and **R1** | the song before and the next one |
+| **X** | **Music** (your favorites, all songs, a playlist, an album or `Off`), **Each Picture** (3, 6 or 10 seconds), **Order** and **Song Names** |
+| **B** | ends it |
+
+MP4 keeps its own place: after the slideshow, its song is where it was.
+
+**MENU** in Album also has **Play Slideshow**, **Sort By**, **Zoom**, **Controls**
+(every button of Album), and **Shortcuts**: which button zooms, and which
 changes the tab or the day. Press A on one, then the button you
 want for it: L1, R1, L2, R2 or START. If another shortcut has that
 button, Album asks to swap them. **Reset Shortcuts** puts them all back.
@@ -3790,8 +3809,8 @@ folders' names, as before.
 MENU, anywhere in MP4, opens MP4's menu, with the rows that fit where you
 are. **Player Look** and **Tape Style** come first wherever there are songs,
 then **Sleep Timer**, **Equalizer** and **Lock Screen**, then **Album Art**
-and **Get Lyrics** (below) and **Rescan Folder** for music copied on while
-the handheld was running, and **Quit** last. Video pages also have **Repeat**.
+and **Get Lyrics** (below), **Rescan Folder** for music copied on while
+the handheld was running, **Controls** for MP4's buttons, and **Quit** last. Video pages also have **Repeat**.
 
 **Shuffle All**, the Library's last row, plays every song on the card in a
 random order.

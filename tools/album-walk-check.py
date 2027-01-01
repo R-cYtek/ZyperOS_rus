@@ -24,7 +24,10 @@ Pictures/. The home starts on Album's group. Then:
   - A, R2 twice and the d-pad: the picture zoomed and moved, still that one;
     B is the whole of it; START is the slideshow, which goes on to the next
     in its time, and B the viewer on that one; L2 there is the page again;
-  - MENU, Shortcuts: Zoom Out put on START, which then zooms, and L2 does not.
+  - Y opens Sort By: Oldest First, and the focus is on the oldest picture; Newest
+    First again;
+  - MENU, Shortcuts: Zoom Out put on START, which then zooms, and L2 does not;
+  - MENU, Controls: its page on Album's tab, and B is Album.
 
 Delete reads the card no second time: the page reads it once, as it opens.
 
@@ -50,6 +53,15 @@ there was is Before all along, also once the first was made smaller.
 And a shelf's games in two folders of the card, one of the same name in each:
 the pictures of both are in Album, and Use as Cover, Change Cover, Put Back and
 Delete Game are of the one whose folder it is, never of the other.
+
+And Select Several: two picked with A, and Delete puts both into Recently
+Deleted; there START picks all, and Restore puts both back; B leaves it, and the page
+stays. With a card that is full Delete asks once for all of them, on Cancel.
+
+And the slideshow's music: with nothing playing the favorites play, R1 is the
+next song, A holds the song and the pictures, and B ends both. Over a song of
+MP4's that plays it goes on; another choice in Details plays in its place, and B
+gives it back where it was, as what MP4 goes on with at the next start too.
 
 And a PlayStation game with a cover and two screenshots: X on the shelf, Change
 Cover, and each of the two made its cover; the one there was is Before all
@@ -863,10 +875,199 @@ def two_folders(binary, desk, rs, dw, tmp):
     return tmp / 'pixel2-two-folders.log'
 
 
+class Launcher:
+    """The launcher on `card`, its home on Album; `more` is put in its environment"""
+    def __init__(self, binary, desk, dw, tmp, card, name, **more):
+        self.env = desk.card_env(card, None)
+        for row in ('tour.done=1', 'startup_system=Album'):
+            subprocess.run([str(binary), '--set', row], env=self.env, check=True, stdout=subprocess.DEVNULL)
+        self.place = Path(tempfile.mkdtemp(prefix='zys-', dir='/tmp'))
+        self.log = tmp / f'pixel2-{name}.log'
+        self.binary, self.dw, self.more = binary, dw, more
+
+    def __enter__(self):
+        e = dict(self.env, ZYPEROS_DESK_SOCK=str(self.place / 'desk'), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
+                 ZYPEROS_DESK_FORCE='1', **{k: v(self.place) if callable(v) else v for k, v in self.more.items()})
+        e.pop('ZYPEROS_HEADLESS', None)
+        self.proc = subprocess.Popen([str(self.binary), '--device', 'pixel2'], env=e, stdout=open(self.log, 'w'),
+                                     stderr=subprocess.STDOUT)
+        return self.dw.Walk(self.place / 'desk', self.proc, self.log)
+
+    def __exit__(self, *_):
+        if self.proc.poll() is None:
+            self.proc.kill()
+        self.proc.wait()
+        shutil.rmtree(self.place, ignore_errors=True)
+
+
+def favorites(card):
+    """The pictures marked on the card, by their paths"""
+    try:
+        with closing(sqlite3.connect(f'file:{card / "shared/.zyperos/library.db"}?mode=ro', uri=True, timeout=5)) as db, db:
+            return sorted(k[len('album.fav:'):] for k, in db.execute("SELECT key FROM settings WHERE key LIKE 'album.fav:%'"))
+    except sqlite3.Error:
+        return None
+
+
+def several(binary, desk, rs, dw, tmp):
+    """Select Several: Delete and Restore of two, all of them, and a card with no room"""
+    card, flag = tmp / 'card-several', tmp / 'several-full'
+    rs.demo_card(card, None, {'artwork': {}})
+    desk.card_sounds(card)
+    names = ['Screenshots/' + f for f in SHOTS]
+    for k, f in enumerate(names):
+        (card / f).parent.mkdir(parents=True, exist_ok=True)
+        (card / f).write_bytes(PNG + bytes([k]))        # each its own, to the byte
+    bins = [card / '.album/deleted' / f for f in names]
+    whole = lambda p, k: p.is_file() and p.read_bytes() == PNG + bytes([k])
+    lib = tmp / 'several-full.so'
+    subprocess.run([os.environ.get('CC', 'cc'), '-std=gnu11', '-O1', '-shared', '-fPIC', '-o', str(lib),
+                    str(ROOT / 'tools/fullcard.c'), '-ldl'], check=True)
+    with Launcher(binary, desk, dw, tmp, card, 'several', FULLCARD_ROOT=str(card / '.album'), FULLCARD_FLAG=str(flag),
+                  **{'DYLD_INSERT_LIBRARIES' if sys.platform == 'darwin' else 'LD_PRELOAD': str(lib)}) as w:
+        pick = lambda: w.step('menu', 'Album') and w.to('down', 'Select Several', 'Album') and w.step('a', 'Album ')
+        picked = lambda n: w.step('x', f'{n} ') and w.step('b', 'Album ')
+        check(w.up('systems') and w.step('a', 'Album Library', names[0]) and pick() and w.at('Album Library', names[0]), 'several: MENU, Select Several')
+        w.press('x')
+        w.press('a')
+        check(w.step('right', 'Album Library', names[1]), 'X with none picked does nothing; A picks the first, and Right is the next')
+        w.press('a')
+        check(picked(2), 'A picks it too: X has what two can be done')
+        w.press('a')
+        check(picked(1), 'A again lets it go')
+        w.press('a')
+        check(w.step('x', '2 ', 'Add to Favorites') and w.step('a', 'Album Library', names[1]) and
+              dw.until(lambda: w.proc.poll() is not None or favorites(card) == sorted(names[:2])), 'Add to Favorites: both')
+        check(w.step('left', 'Album Library', names[0]) and pick(), 'Select Several again')
+        w.press('a')
+        check(w.step('right', 'Album Library', names[1]), 'the first')
+        w.press('a')
+        check(w.step('x', '2 ', 'Remove from Favorites') and w.step('down', '2 ', 'Delete') and w.step('a', 'Album Library', names[2]), 'and the second: Delete, and the next has the focus')
+        check(all(whole(bins[k], k) and not (card / names[k]).exists() for k in (0, 1)), 'both are in .album/deleted, each under its own path')
+        lst = (card / '.album/deleted.txt').read_text().splitlines()
+        check([l.split('\t')[-1] for l in lst] == names[1::-1] and all((card / f).is_file() for f in names[2:]), 'the list has their lines, and no other is gone')
+        check(favorites(card) == [], 'and a deleted picture is no favorite')
+        check(w.text().count('album: read the card') == 1, 'the card is read no second time')
+        ok = w.step('r1', 'Album Albums')
+        for _ in range(12):
+            if not ok or w.at('Album Albums', 'Recently Deleted'):
+                break
+            was = w.state().get('cursor')
+            w.press('right')
+            ok = dw.until(lambda: w.proc.poll() is not None or w.state().get('cursor') != was)
+        check(ok and w.step('a', 'Album Recently Deleted', names[0]) and pick(), 'Recently Deleted, Select Several')
+        w.press('start')
+        check(picked(2), 'START picks all')
+        w.press('start')
+        w.press('a')
+        check(picked(1), 'again: none; and A the one')
+        w.press('start')
+        check(w.step('x', '2 ', 'Restore') and w.step('a', 'Album Recently Deleted', ''), 'Restore: the album is empty')
+        check(all(whole(card / names[k], k) and not bins[k].exists() for k in (0, 1)), 'and both are back where they were')
+        check(w.step('b', 'Album Albums') and w.step('l1', 'Album Library') and pick(), 'the page, and Select Several')
+        w.press('a')
+        check(picked(1), 'one picked')
+        at = w.state().get('focus')
+        w.press('b')
+        w.press('x')
+        check(dw.until(lambda: w.at('Album Sheet')) and w.step('b', 'Album Library', at), 'B leaves it: X is the picture\'s Details again')
+        # No room for a line in Recently Deleted's list: asked once, for both
+        flag.write_text('')
+        while w.state().get('focus') != names[0] and w.step('left', 'Album Library'):
+            pass
+        check(w.at('Album Library', names[0]) and pick(), 'a full card: Select Several')
+        w.press('a')
+        check(w.step('right', 'Album Library', names[1]), 'the first')
+        w.press('a')
+        ask = lambda: w.step('x', '2 ') and w.to('down', 'Delete', '2 ') and w.press('a') is not None and dw.until(lambda: w.proc.poll() is not None or w.state().get('focus') == 'Cancel')
+        check(ask() and all((card / f).is_file() for f in names), 'and the second: Delete asks, on Cancel, and all are there')
+        check(w.step('a', 'Album Library', names[1]) and all(whole(card / f, k) for k, f in enumerate(names)), 'Cancel: nothing is deleted')
+        check(ask() and w.step('right', None, 'Delete') and w.step('a', 'Album Library', names[2]) and not any((card / f).exists() for f in names[:2]), 'Delete, chosen: both are off the card')
+        check(all(whole(card / f, k) for k, f in enumerate(names) if k > 1) and not any(b.exists() for b in bins), 'and nothing else is')
+        flag.unlink()
+    return tmp / 'pixel2-several.log'
+
+
+def show_music(binary, desk, rs, dw, tmp):
+    """The slideshow's music beside MP4's queue, and its place in that after it"""
+    card = tmp / 'card-music'
+    rs.demo_card(card, None, {'artwork': {}})
+    desk.card_sounds(card)
+    names = ['Screenshots/' + f for f in SHOTS[:3]]
+    for f in names:
+        (card / f).parent.mkdir(parents=True, exist_ok=True)
+        (card / f).write_bytes(PNG)
+    song = lambda album, k: card / 'Music/Demo Library' / album / ['01 First Light.mp3', '02 Open Road.mp3', '03 Home Again.mp3'][k]
+    fav = [song('Night Drive', 2), song('Quiet Hours', 1)]
+    (card / 'Music/Playlists').mkdir(exist_ok=True)
+    (card / 'Music/Playlists/Favorites.m3u8').write_text('#EXTM3U\n' + ''.join(f'../{f.relative_to(card / "Music")}\n' for f in fav))
+    made = {}
+
+    def socket_for(place):
+        made['d'] = Daemon(place / 'mp4')
+        return str(place / 'mp4')
+
+    def kept():
+        try:
+            with closing(sqlite3.connect(f'file:{card / "userdata/zyperos.db"}?mode=ro', uri=True, timeout=5)) as db, db:
+                r = db.execute("SELECT value FROM settings WHERE key='mp4.resume'").fetchone()
+        except sqlite3.Error:
+            return ''
+        return r[0] if r else ''
+
+    with Launcher(binary, desk, dw, tmp, card, 'music', ZYPEROS_MP4_SOCKET=socket_for) as w:
+        check(w.up('systems'), 'the slideshow\'s music: the home is up')
+        d = made['d']
+        asked = lambda want: dw.until(lambda: w.proc.poll() is not None or d.got == want) and d.got == want
+        check(w.step('a', 'Album Library', names[0]) and w.step('a', 'Album Viewer', names[0]) and w.step('start', 'Album Slideshow', names[0]),
+              'START on a picture: the slideshow')
+        check(asked([f'PLAY {fav[0]}']), 'the favorites play')
+        w.press('r1')
+        check(asked([f'PLAY {fav[0]}', f'PLAY {fav[1]}']), 'R1: the next song')
+        d.got.clear()
+        w.press('a')
+        check(asked(['PAUSE']), 'A holds the song')
+        check(w.step('right', 'Album Slideshow', names[1]), 'Right: the next picture, held too')
+        w.press('a')
+        check(asked(['PAUSE', 'RESUME']), 'A: both go on')
+        check(w.step('b', 'Album Viewer', names[1]) and asked(['PAUSE', 'RESUME', 'STOP']), 'B: the picture that was on, and the song stops')
+        check(not kept(), 'MP4 has nothing to go on with, as before')
+        # A song of MP4's own
+        check(w.step('b', 'Album Library', names[1]) and w.step('b', 'systems') and dw.to_mp4_category(w.sock, 'Music') and w.at('MP4 / Music', 'Playlists') and w.step('down', 'MP4 / Music', 'Artists') and
+              w.step('a', 'MP4 / Music / Artists', 'Demo Library') and w.step('a', 'Artists / Demo Library', 'All Songs') and
+              w.step('down', 'Artists / Demo Library', 'First Light') and w.step('a', 'Demo Library / First Light') and w.step('down', 'Demo Library / First Light', 'Open Road') and
+              w.step('a', 'Now Playing'), 'a song plays in MP4')
+        own = song('First Light', 1)
+        check(dw.until(lambda: d.got and d.got[-1] == f'PLAY {own}'), 'the album\'s second')
+        for _ in range(8):
+            if w.at('systems') or not w.leaves('b'):
+                break
+        d.at = 12.0                 # of the song's 34.2 seconds
+        d.state('playing')
+        d.got.clear()
+        check(w.at('systems') and w.step('a', 'Album Library') and w.step('menu', 'Album') and w.to('down', 'Play Slideshow', 'Album') and
+              w.step('a', 'Album Slideshow'), 'the home, Album, and Play Slideshow in its menu')
+        check(w.step('x', 'Slideshow', 'Music') and not d.got, 'it goes on with the song that plays; X is its Details')
+        check(w.step('a', 'Music', 'Now Playing') and w.to('down', 'Shuffle All', 'Music') and w.step('a', 'Slideshow', 'Music') and
+              dw.until(lambda: len(d.got) == 1) and d.got[0].startswith('PLAY '), 'Shuffle All in its place')
+        place = kept().split('\t')
+        check(place[:2] == ['playing', 'album'] and 12 <= float(place[2]) < 34 and place[3] == str(own.relative_to(card)), 'MP4\'s own place is kept')
+        check(w.step('b', 'Album Slideshow') and w.press('r1') and dw.until(lambda: len(d.got) > 1), 'B and R1: another of them')
+        d.at = 7.0
+        d.got.clear()
+        check(w.step('b', 'Album Library') and asked([f'PLAY {own}']) and 12 <= d.at < 34, 'B: the song there was is back, where it was')
+        check(kept().endswith(str(own.relative_to(card))), 'and MP4 goes on with it at the next start')
+        d.got.clear()
+        d.end()
+        check(asked([f'PLAY {song("First Light", 2)}']), 'then with the album\'s next')
+    return tmp / 'pixel2-music.log'
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
     ap.add_argument('--cover', action='store_true', help='the four of covers alone')
+    ap.add_argument('--several', action='store_true', help="Select Several and the slideshow's music alone")
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -879,6 +1080,9 @@ def main():
     if args.cover:
         print(f'logs {own_cover(binary, desk, rs, dw, tmp)}, {album_cover(binary, desk, rs, dw, tmp)}, '
               f'{two_folders(binary, desk, rs, dw, tmp)}, {kept_ways(binary, desk, rs, dw, tmp)}')
+        return 1 if fails else 0
+    if args.several:
+        print(f'logs {several(binary, desk, rs, dw, tmp)}, {show_music(binary, desk, rs, dw, tmp)}')
         return 1 if fails else 0
     card = tmp / 'card'
     rs.demo_card(card, None, {'artwork': {}})
@@ -943,8 +1147,12 @@ def main():
               'Album is right after MP4 there')
         said = lambda what, n: dw.until(lambda: proc.poll() is not None or w.text().count(what) >= n) and w.text().count(what) == n
         check(w.step('a', 'Album Library', shot[0]) and w.step('right', 'Album Library', shot[1]), 'A: the page again, one to the right')
-        w.press('y')
-        check(w.step('x', 'Album Sheet', 'Play Game') and w.step('b', 'Album Library', shot[1]), 'on the page Y does nothing, X opens Details, and B is the page again')
+        check(w.step('x', 'Album Sheet', 'Play Game') and w.step('b', 'Album Library', shot[1]), 'on the page X opens Details, and B is the page again')
+        check(w.step('y', 'Sort By', 'Newest First') and w.step('b', 'Album Library', shot[1]), 'Y: Sort By, on the order there is, and B is the page as it was')
+        check(w.step('y', 'Sort By') and w.step('down', 'Sort By', 'Oldest First') and w.step('a', 'Album Library', 'Pictures/World Map.png'), 'Oldest First: on the oldest picture')
+        check(w.step('right', 'Album Library', shot[5]), 'and the next oldest beside it')
+        check(w.step('y', 'Sort By', 'Oldest First') and w.step('up', 'Sort By', 'Newest First') and w.step('a', 'Album Library', shot[0]) and w.step('right', 'Album Library', shot[1]),
+              'Newest First again')
         check(w.step('x', 'Album Sheet') and w.to('down', 'Add to Favorites', 'Album Sheet') and w.step('a', 'Album Library', shot[1])
               and w.step('x', 'Album Sheet') and w.to('down', 'Remove from Favorites', 'Album Sheet') and w.step('x', 'Album Library', shot[1]),
               'Add to Favorites in it: the page, with the picture a favorite; X closes it too')
@@ -994,6 +1202,8 @@ def main():
         check(w.step('l2', 'Album Library', shot[1]), 'L2 there: the page')
         check(w.step('menu', 'Album', 'Play Slideshow') and w.step('a', 'Album Slideshow', shot[1]), 'Play Slideshow in the menu')
         check(w.step('b', 'Album Library', shot[1]), 'B: the page')
+        check(w.step('menu', 'Album') and w.to('down', 'Controls', 'Album') and w.step('a', 'Controls', 'In Album'), 'MENU: Controls, on Album\'s page')
+        check(w.step('r1', 'Controls', 'In a clip') and w.step('b', 'Album') and w.step('b', 'Album Library', shot[1]), 'R1: a clip\'s beside it; B, B: Album')
         check(w.step('menu', 'Album') and w.to('down', 'Shortcuts', 'Album') and w.step('a', 'Shortcuts', 'Zoom Out'), 'MENU: Shortcuts')
         w.press('a')
         check(dw.until(lambda: 'Press a button' in w.text()) and True, 'A on Zoom Out waits for a button')
@@ -1020,11 +1230,13 @@ def main():
     log10 = kept_ways(binary, desk, rs, dw, tmp)
     log11 = lost_recording(binary, desk, rs, dw, tmp)
     log12 = home_count(binary, desk, rs, dw, tmp)
+    log13 = several(binary, desk, rs, dw, tmp)
+    log14 = show_music(binary, desk, rs, dw, tmp)
     if fails:
-        print(f'check-album-walk: {len(fails)} failed (logs {log}, {log2}, {log3}, {log4}, {log5}, {log6}, {log7}, {log8}, {log9}, {log10}, {log11}, {log12})')
+        print(f'check-album-walk: {len(fails)} failed (logs {log}, {log2}, {log3}, {log4}, {log5}, {log6}, {log7}, {log8}, {log9}, {log10}, {log11}, {log12}, {log13}, {log14})')
         return 1
     print('ok: Album by its keys: the Library, the viewer and its sheet, Delete into Recently Deleted, and Restore; '
-          'photos read under its menu; a recording played, paused and stopped')
+          'photos read under its menu; a recording played, paused and stopped; several at once, and the slideshow\'s music')
     return 0
 
 
