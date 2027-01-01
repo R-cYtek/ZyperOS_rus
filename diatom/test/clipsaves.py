@@ -221,9 +221,10 @@ def writing(name, most=None):
                  STUBCORE_INPUT_LOG="/dev/null")      # its log of every frame would be at that byte first
     d.say(f"RUN\tcore={STUB}\trom={d.rom}\tsaves={d.card}\trewind=30\thotkeys=rewind:l2\tshots={shots}/Game\tclipof=GB/game.gb")
     return d, lambda: [f"{shots}/{n}" for n in os.listdir(shots)] if os.path.isdir(shots) else []
+LONG = 120                               # s, for a slow computer: no wait ends by it where all is well
 def first(there, end=""):
     """When a file with that `end` of its name is there"""
-    until = time.monotonic() + 30
+    until = time.monotonic() + LONG
     while time.monotonic() < until and not any(n.endswith(end) for n in there()): pass
     return time.monotonic()
 # One written to its end: how long it is, and how long it goes without its name,
@@ -231,7 +232,7 @@ def first(there, end=""):
 d, there = writing("whole")
 at = first(there)
 unnamed = first(there, ".clip") - at
-d.until(lambda: "clip written" in d.text())
+d.until(lambda: "clip written" in d.text(), LONG)
 d.cut()
 done = there()
 check("a clip is written to its end, and is there whole", len(done) == 1 and done[0].endswith(".clip") and whole(done[0]), (done, d.text()[-600:]))
@@ -251,7 +252,7 @@ while i < 5 or (i < 24 and not part):
 check(f"the power gone {i} times in the {unnamed * 1000:.1f} ms it has no name, {len(part)} before it had it: a clip is there whole, or is not there", not halves and part, (halves, part))
 for share in (3, 6, 9):
     d, there = writing(f"full{share}", size * share // 10)
-    d.until(lambda: "clip failed" in d.text() or "clip written" in d.text())
+    d.until(lambda: "clip failed" in d.text() or "clip written" in d.text(), LONG)
     d.cut()
     check(f"  a card with room for {share} tenths of it: nothing of it is there, and it says so", not there() and "clip failed" in d.text(), (there(), d.text()[-600:]))
 
