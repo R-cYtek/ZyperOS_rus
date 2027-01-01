@@ -76,6 +76,10 @@ typedef struct {
 	 * once, when the core is opened. A core that is not shipped is closed
 	 * after each game. */
 	bool          shipped;
+	/* It has asked for the save folder since it was opened. What it was told
+	 * it may keep for as long as it is open: Beetle NeoPop, Snes9x and
+	 * Gearcoleco ask in retro_init alone (run_session, for a clip) */
+	bool          save_heard;
 	/* Whether this core was handed cheat codes it still holds (cheats.c),
 	 * so the next game on it is reset first */
 	bool          cheats_held;
@@ -152,9 +156,7 @@ void diatom_core_stop(diatom_core *c);
 bool diatom_core_hides_save(const diatom_core *c);
 /* The core put down and unloaded, its game over: the next one opens it anew */
 void diatom_core_unload(diatom_core *c);
-/* Whether a core asked for the save folder since this was last asked; and the
- * folder it was given changed under it, where it kept the pointer (env.c) */
-bool diatom_env_save_asked(void);
+/* The save folder changed under a core that kept the pointer it was given (env.c) */
 void diatom_env_save_dir_now(void);
 /* How many cores the registry holds open now */
 int diatom_cores_open(void);

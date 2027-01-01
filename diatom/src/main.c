@@ -524,7 +524,6 @@ typedef struct {
 /* 0 idle, 1 being written, 2 written, 3 failed: the thread's answer, read
  * by the loop (shot_poll) */
 static volatile int g_shot_state;
-static bool         g_clip_stays;   /* a clip's core took its save folder for good */
 static bool         g_clip_game;    /* this game is a clip's: nothing of it is kept */
 static bool         g_clip_video;   /* a clip is made a video of: the sound is the recorder's alone */
 static char         g_shot_done[1100];
@@ -6043,6 +6042,12 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_env_pointer(false, 0, 0);
 
 	g_core = diatom_core_resident(sn->core);
+	/* One that heard of the game's save folder may write there still, so a
+	 * clip has it opened anew, and run_session closes it after the clip */
+	if (g_core && sn->clip && g_core->save_heard) {
+		diatom_core_unload(g_core);
+		g_core = diatom_core_resident(sn->core);
+	}
 	if (!g_core) {
 		corefail why;
 
@@ -6110,8 +6115,6 @@ static int run_session_inner(const diatom_session *sn)
 
 	diatom_save_find(sn->saves ? sn->saves : g_policy.save_dir, sn->rom);
 	diatom_lastdisc_find(sn->saves ? sn->saves : g_policy.save_dir, sn->rom, sn->first_disc);
-	/* The save folder a core took as it was opened stays its for good */
-	if (diatom_env_save_asked()) g_clip_stays = true;
 	if (!diatom_core_start(g_core, sn->rom)) {
 		load_refused();
 		/* A damaged zip or pack, in the word the launcher puts on the screen */
@@ -6135,10 +6138,10 @@ static int run_session_inner(const diatom_session *sn)
 		diatom_core_stop(g_core);
 		return 0;
 	}
-	/* A core that writes the save itself, to a folder it took before this:
-	 * it would be the game's own */
-	if (sn->clip && diatom_core_hides_save(g_core) && !diatom_env_save_asked() && !g_clip_stays) {
-		printf("diatom: clip: this core has the game's own save folder\n");
+	/* A core that writes the save itself and asked nobody where: it could
+	 * be the game's own */
+	if (sn->clip && diatom_core_hides_save(g_core) && !g_core->save_heard) {
+		printf("diatom: clip: this core writes its save and did not ask for a folder\n");
 		load_refused();
 		diatom_core_stop(g_core);
 		diatom_proto_send("ERROR\tcode=clip_refused\twhy=saves");
@@ -7846,8 +7849,6 @@ static int run_session(const diatom_session *sn)
 	/* A clip's game has a folder for its saves that is not the game's */
 	if (sn->clip) g_policy.save_dir = sn->saves;
 	diatom_env_save_dir_now();
-	(void)diatom_env_save_asked();
-	g_clip_stays = false;
 	g_clip_game = sn->clip != NULL;
 	diatom_vk_allow(!sn->no_vulkan);
 	/* Off for every game until the launcher asks (player2.h) */
@@ -7860,7 +7861,8 @@ static int run_session(const diatom_session *sn)
 	if (sn->clip) {
 		g_policy.save_dir = saves;
 		diatom_env_save_dir_now();
-		if (g_clip_stays && g_core) {
+		/* It would go on writing to the clip's folder, nobody's */
+		if (g_core && g_core->save_heard) {
 			diatom_core_unload(g_core);
 			g_core = NULL;
 		}

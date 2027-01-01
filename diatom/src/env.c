@@ -64,7 +64,6 @@ static void capture_descriptors(const struct retro_input_descriptor *d);
 
 static diatom_policy    *g_policy;
 static char              g_save_dir[4096];
-static bool              g_save_asked;
 static diatom_core      *g_bound;   /* the core this callback answers for */
 static diatom_port_caps *g_caps;
 static bool              g_geometry_dirty;
@@ -618,7 +617,7 @@ static bool env_cb(unsigned cmd, void *data)
 		return true;
 	}
 	case MASK(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY):
-		g_save_asked = true;
+		if (g_bound) g_bound->save_heard = true;
 		if (!g_policy->save_dir) return false;
 		diatom_env_save_dir_now();
 		*(const char **)data = g_save_dir;
@@ -1757,14 +1756,6 @@ void diatom_env_save_dir_now(void)
 {
 	memset(g_save_dir, 0, sizeof g_save_dir);
 	if (g_policy && g_policy->save_dir) snprintf(g_save_dir, sizeof g_save_dir, "%s", g_policy->save_dir);
-}
-
-bool diatom_env_save_asked(void)
-{
-	const bool asked = g_save_asked;
-
-	g_save_asked = false;
-	return asked;
 }
 
 void diatom_env_bind(diatom_core *c, diatom_policy *p, diatom_port_caps *caps)

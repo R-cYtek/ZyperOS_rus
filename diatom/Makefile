@@ -284,6 +284,7 @@ check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $
 	@python3 test/rewindlimits.py
 	@python3 test/rewindkept.py
 	@python3 test/clips.py
+	@python3 test/clipsaves.py
 
 # A clip's file (src/clipfile.h), and a picture's writer (src/png.h)
 $(BUILD)/clipfile-test: test/clipfile_test.c src/clipfile.c src/clipfile.h src/png.c src/png.h
