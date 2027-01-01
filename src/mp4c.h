@@ -114,7 +114,15 @@ void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, co
 void mp4c_aside(const char *path);
 /* The same, standing at second `at` of it */
 void mp4c_aside_held(const char *path, double at);
+/* The same for the slideshow's music: a list of songs, round and round, or
+ * `shuffled`. A second list takes the place of the first. */
+void mp4c_aside_songs(const char *const *paths, int n, bool shuffled);
+/* ...and for silence in place of what played */
+void mp4c_aside_quiet(void);
 void mp4c_aside_end(void);
+/* MP4 was asked for a queue of its own meanwhile (Quick Settings opens it
+ * over a slideshow too): that one stays, and the songs beside it are over */
+void mp4c_aside_over(void);
 bool mp4c_aside_on(void);
 /* Which PLAY owns Album's frames, or zero until the command goes out. */
 unsigned mp4c_aside_play(void);

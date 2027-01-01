@@ -144,6 +144,57 @@ static bool asked(const char *what)
 	return there;
 }
 
+/* The music of Album's slideshow: songs beside the queue, silence in their
+ * place, and MP4 asked for a queue of its own over them */
+static void beside(const char *const *songs, int n)
+{
+	static const char *const OTHER[] = { "Music/B/x.mp3", "Music/B/y.mp3" };
+	const muq_mode was = mp4c_mode();
+
+	g_slow = false;
+	mp4c_play(songs, n, 1, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	g_at = 42;
+	state();
+	turn();
+	g_said[0] = '\0';
+	mp4c_aside_songs(OTHER, 2, false);
+	turn();
+	ck(asked("PLAY\tpath=/card/Music/B/x.mp3") && mp4c_aside_on() && !mp4c_is_videos(), "songs beside the queue play");
+	ends();
+	ends();
+	ck(!strcmp(g_file, "/card/Music/B/x.mp3") && mp4c_playing(), "round and round");
+	mp4c_aside_songs(OTHER, 2, true);
+	turn();
+	ck(mp4c_playing() && !strncmp(mp4c_path(), "Music/B/", 8) && mp4c_mode() == was, "a second list, shuffled, and MP4's own mode as it was");
+	mp4c_aside_quiet();
+	turn();
+	ck(mp4c_aside_on() && !mp4c_heard() && !strcmp(g_state, "stopped"), "silence in their place");
+	mp4c_aside_end();
+	turn();
+	ck(mp4c_playing() && !strcmp(mp4c_path(), "Music/A/02.mp3") && mp4c_track(2) && !strcmp(mp4c_track(2), "Music/A/03.mp3") && !mp4c_track(3),
+	   "and after them the album is back, on its song");
+	ck(fabs(g_at - 42) < 2 && mp4c_mode() == was && !strcmp(mp4c_now()->artist, "An Artist"), "where it was in it, in its mode, with its names");
+	/* A queue of its own asked of MP4 over the slideshow stays */
+	mp4c_aside_songs(OTHER, 2, false);
+	turn();
+	mp4c_aside_over();
+	mp4c_play(songs, n, 2, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	g_said[0] = '\0';
+	mp4c_aside_end();
+	turn();
+	ck(!mp4c_aside_on() && !g_said[0] && mp4c_playing() && !strcmp(mp4c_path(), "Music/A/03.mp3"), "a queue asked for over them stays as they end");
+	/* A video of Album's is not ended by it */
+	mp4c_aside("Screenshots/SNES/a.mp4");
+	turn();
+	mp4c_aside_over();
+	ck(mp4c_aside_on(), "a video beside the queue is not over by that");
+	mp4c_aside_end();
+	turn();
+	ck(!strcmp(mp4c_path(), "Music/A/03.mp3"), "and gives it back");
+}
+
 int main(int argc, char **argv)
 {
 	static const char *const SONGS[] = { "Music/A/01.mp3", "Music/A/02.mp3", "Music/A/03.mp3" };
@@ -377,6 +428,8 @@ int main(int argc, char **argv)
 	turn();
 	mp4c_stop();
 	ck(!mp4c_to_play() && !mp4c_heard(), "a video stopped as it opens is not to play");
+
+	beside(SONGS, 3);
 
 	printf("mp4aside: %d checks, %d failed\n", checks, fails);
 	return fails != 0;
