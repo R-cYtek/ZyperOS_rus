@@ -429,11 +429,19 @@ def run(desk, tmp, card):
             check(ok, 'A plays the one under the cursor, at the show\'s speed and with its subtitles')
             if ok:
                 key('menu')
-                ok = waited(lambda: drawn('Repeat') and drawn('Equalizer') and drawn('Quit'), 'MENU: the video\'s')
+                ok = waited(lambda: view.at('MP4', 'Repeat') and drawn('Equalizer'), 'MENU: the video\'s')
                 keep('menu')
                 key('right')
                 ok = ok and waited(lambda: seen('video.mode') == 'repeat one', 'Right on Repeat: One')
-            check(ok and not drawn('Sort By'), 'MENU on a video is Repeat, Equalizer, Lock Screen, Rescan Folder and Quit')
+                # Down through its rows, the last of which is under the panel's edge until then
+                rows = ['Repeat', 'Equalizer', 'Lock Screen', 'Rescan Folder', 'Controls', 'Quit']
+                for row in rows[1:]:
+                    if ok:
+                        key('down')
+                    ok = ok and waited(lambda: view.at('MP4', row), f'Down: {row}')
+                keep('menu-end')
+                ok = ok and waited(lambda: drawn('Quit'), 'Quit drawn')
+            check(ok and not drawn('Sort By'), 'MENU on a video is Repeat, Equalizer, Lock Screen, Rescan Folder, Controls and Quit')
             if ok:
                 # A file that came beside it since is there when it starts again, which Repeat One does at its end
                 (card / 'Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.fr.srt').write_text(

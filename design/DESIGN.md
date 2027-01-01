@@ -17383,8 +17383,10 @@ goes on, and nothing is said of the file: only at 1x or slower does it say Too
 big. The next card counts the seconds that pass, not the video's.
 
 **MENU on a video** is the video's, over its picture: **Repeat**,
-**Equalizer**, **Lock Screen**, **Rescan Folder** and **Quit**. On a Videos page
-it has the same rows, Repeat first, and none of the songs' (11.14).
+**Equalizer**, **Lock Screen**, **Rescan Folder**, **Controls** (MENU > Controls
+on MP4's page, and B is the video's menu again) and **Quit**. Quit is under the
+panel's edge on a 480-line screen, as on a song, and X does it from any row. On
+a Videos page it has the same rows, Repeat first, and none of the songs' (11.14).
 
 **Search**, the Videos page's last row, finds shows and films by name, and an
 episode by its title or with its show's name and number ("night ferry s1 e3"),
