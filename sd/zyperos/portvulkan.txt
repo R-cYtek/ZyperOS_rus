@@ -1,0 +1,10 @@
+# The programs with Vulkan of their own that write a draw's indices before they
+# record the draw: a program's file name, one a line, as the port's script says
+# it. For these the driver finds a draw's vertices on the CPU, as it does for
+# an OpenGL game, and not with three more jobs on the GPU before each draw.
+# A program that writes its indices later, or with the GPU, draws wrong with
+# it, so one is added once its indices were read in the program and its picture
+# was right on a handheld.
+#
+# Grand Theft Auto: San Andreas
+gta_sa

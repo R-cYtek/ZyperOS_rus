@@ -190,6 +190,11 @@ while :; do sleep 0.05; done
         # the launcher's list of the port's own libraries that cannot load here
         if 'libs' in system:
             put(d / 'tmp/zyperos_port_libs', libs, False)
+        # the list of programs whose indices the driver may read early, with
+        # one that the stand-in below names ('early'), or names as a part of
+        # a longer word alone ('notearly')
+        if 'early' in system or 'notearly' in system:
+            put(zy / 'portvulkan.txt', f"# display\n\ngta_sa\n{'pruns' if 'early' in system else 'prun'}\n", False)
         for p in (zy, bin_, d / 'tmp', card / '.userdata/pixel2', card / 'Roms/PICO-8'):
             p.mkdir(parents=True, exist_ok=True)
         put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'), False)
@@ -417,6 +422,16 @@ exit 0
               'it drew: one start, nothing kept against it, the note and the mark gone')
         lines, log, gfx, mounts, (env, again) = start(('vulkan', 'draws'), asked)
         check(env - before == driver and not before - env, f'a Mesa without Zink: the driver alone ({sorted(env ^ before)})')
+        early = 'PANVK_INDEX_RANGE_CPU=1'
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'draws', 'early'), asked)
+        check(env - before == driver | {early} and 'port: pruns writes its indices' in log,
+              f'a program on portvulkan.txt: its draws read early, and nothing else ({sorted(env ^ before)})')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'draws', 'notearly'), asked)
+        check(env - before == driver, f'a name that is a part of another word, and a note, are none ({sorted(env ^ before)})')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'early'))
+        check(env == before, f'on the list and started with OpenGL: the same start as before ({sorted(env ^ before)})')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'crashes', 'early'), asked)
+        check(early in env and again == before, 'on the list and crashed with no picture: the second start has none of it')
         lines, log, gfx, mounts, (env, again) = start(('vulkan', 'draws', 'turned'), asked)
         check(env - before == driver | {'SDL_KMSDRM_ROTATION=270', 'ZYPEROS_VK_ROTATION=270'},
               f'on a panel mounted turned: its turn, for the driver too ({sorted(env - before - driver)})')
