@@ -36,11 +36,17 @@ def render(root, base='', highlight=escape):
         cmd = ('ZY_THEME=dark ' if theme == 'Dark' else '') + f'zyper run --as {model}'
         if f'shots/{name}' not in tutorial or cmd not in tests:
             raise ValueError(f'Check the Lantern Run tutorial profile for {device} in {theme}')
-        options.append((f'/docs/img/sdk-docs-shots-{name}', f'{device} · {aspect} · {ui[theme]}', f'{w} × {h}', cmd, raised[theme.upper()]))
-    image, label, size, command, _ = options[0]
+        options.append((f'/docs/img/sdk-docs-shots-{name}', f'{device} · {aspect} · {ui[theme]}', w, h, cmd, raised[theme.upper()]))
+    _, label, width, height, command, _ = options[0]
     choices = ''.join(
-        f'<option value="{url}" data-label="{title}" data-size="{pixels}" data-cmd="{cmd}" data-raised="#{color}">{title}</option>'
-        for url, title, pixels, cmd, color in options)
+        f'<option data-label="{title}" data-size="{w} × {h}" data-cmd="{cmd}" data-raised="#{color}">{title}</option>'
+        for _, title, w, h, cmd, color in options)
+    # The HTML owns all capture URLs. JavaScript switches by position,
+    # including when canvas is unavailable and a static image must stay.
+    captures = ''.join(
+        f'<img loading="lazy" src="{url}" alt="Lantern Run · {title}"'
+        f' width="{w}" height="{h}"{" hidden" if n else ""}>'
+        for n, (url, title, w, h, _, _) in enumerate(options))
     # One source of truth for the full, copyable C blocks and their line links.
     blocks = {m[1].splitlines()[0]: (m[1], tutorial.count('\n', 0, m.start(1)) + 1)
               for m in re.finditer(r'^```c title="main.c"\n(.*?)\n```$', tutorial, re.M | re.S)}
@@ -63,10 +69,10 @@ def render(root, base='', highlight=escape):
   <div class="lesson-preview">
     <div class="lesson-profile">
       <select aria-label="{ui['profile']}" hidden>{choices}</select>
-      <span data-default>{label}</span><span data-dimensions>{size}</span>
+      <span data-default>{label}</span><span data-dimensions>{width} × {height}</span>
     </div>
     <div class="lesson-display">
-      <img loading="lazy" src="{image}" alt="Lantern Run · {label}" width="640" height="480">
+      {captures}
     </div>
     <div class="lesson-controls" hidden>
       <div class="lesson-pad" role="group" aria-label="{ui['move']}">

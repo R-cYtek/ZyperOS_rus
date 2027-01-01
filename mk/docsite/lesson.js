@@ -4,7 +4,8 @@
   "use strict";
   for (const lesson of document.querySelectorAll(".lesson")) {
     const get = s => lesson.querySelector(s);
-    const profile = get("select"), stage = get(".lesson-display"), source = get("img");
+    const profile = get("select"), stage = get(".lesson-display");
+    const captures = stage.querySelectorAll("img");
     const status = get(".lesson-status"), light = get('[data-key="x"]');
     const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
     const arrows = {ArrowUp:[0,-1], ArrowRight:[1,0], ArrowDown:[0,1], ArrowLeft:[-1,0]};
@@ -32,8 +33,9 @@
     async function choose() {
       held = false;
       const ticket = ++generation;
-      const opt = profile.selectedOptions[0], img = new Image();
-      img.src = opt.value;
+      const opt = profile.selectedOptions[0], img = captures[profile.selectedIndex];
+      if (!opt || !img) return;
+      img.loading = "eager";
       try {
         await img.decode();
         if (ticket !== generation) return;
@@ -55,7 +57,7 @@
         capture=img;
         pos=reset();
         paint();
-        source.hidden=true;
+        captures.forEach(item=>item.hidden=true);
         canvas.hidden=false;
         light.setAttribute("aria-pressed","true");
         get(".lesson-controls").hidden=false;
@@ -64,9 +66,7 @@
         if (ticket !== generation) return;
         box=null;
         canvas.hidden=true;
-        source.src=opt.value;
-        source.alt="Lantern Run · "+opt.dataset.label;
-        source.hidden=false;
+        captures.forEach(item=>item.hidden=item!==img);
         get(".lesson-controls").hidden=true;
         get(".lesson-note").hidden=true;
       }

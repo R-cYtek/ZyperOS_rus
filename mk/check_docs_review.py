@@ -4,6 +4,7 @@
 import argparse
 from collections import Counter
 import html
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
@@ -17,14 +18,32 @@ DESIGN = "/docs/system/design/"
 STYLES = {"/docs.css", "/docs-ui/interface.css"}
 SCRIPTS = {"/docs.js", "/docs-ui/site.js"}
 DOC_PATH = re.compile(r"^/(?:[a-z]{2}(?:-[a-z]+)?/)?docs(?:[/.]|$)")
-# These are the builder's machine-written tags, not arbitrary Markdown.
-# Exclude code and script text from URL and anchor checks.
-NON_HTML = re.compile(r'<!--.*?-->|(<(?:script|style)\b[^>]*>).*?</(?:script|style)>', re.S | re.I)
 ATTR = re.compile(r'''(?:^|\s)([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')''')
 LINKS = re.compile(r"<(link|script|a|img|dialog|html)\b([^>]*)>", re.I)
 ID = re.compile(r'''\sid=["']([^"']+)["']''')
 TOC = re.compile(r'<(aside|details|nav)\b[^>]*class="[^"]*\btoc(?:-inline)?\b[^"]*"[^>]*>(.*?)</\1>', re.S)
 HREF = re.compile(r'''\shref=["']([^"']+)["']''')
+
+
+class DocumentTags(HTMLParser):
+    """Collect actual markup for link checks, ignoring comments and raw script/style text."""
+
+    def __init__(self):
+        super().__init__()
+        self.tags = []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append(self.get_starttag_text())
+
+    def handle_endtag(self, tag):
+        self.tags.append(f'</{tag}>')
+
+    @classmethod
+    def read(cls, source):
+        parser = cls()
+        parser.feed(source)
+        parser.close()
+        return ''.join(parser.tags)
 
 
 def attrs(tag):
@@ -97,7 +116,7 @@ def check(out):
                       if a.get("name") == "robots"]
             need(("noindex" in " ".join(robots).lower()) != live, where, "incorrect robots rule")
 
-            doc = NON_HTML.sub(r"\1", source)
+            doc = DocumentTags.read(source)
             anchors[where] = set(ID.findall(doc))
             for missing in sorted(ids - anchors[where]):
                 errors.append(f"{where}: missing original anchor #{missing}")
