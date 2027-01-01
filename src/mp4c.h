@@ -109,9 +109,12 @@ void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, co
  * middle of a song too, and mp4c_aside_end puts it back: playing where it
  * was if it was playing, paused if it was paused. While one is on, every
  * call here is about it (mp4c_toggle, mp4c_now), it plays through once
- * whatever Repeat says, and nothing keeps its place or MP4's (book_keep). A
- * second one takes the first one's place. */
+ * whatever Repeat says (but for mp4c_aside_loop), and nothing keeps its
+ * place or MP4's (book_keep). A second one takes the first one's place. */
 void mp4c_aside(const char *path);
+/* Round again at its end, this one alone: MP4's Repeat stays as it is */
+void mp4c_aside_loop(bool on);
+bool mp4c_aside_loops(void);
 /* The same, standing at second `at` of it */
 void mp4c_aside_held(const char *path, double at);
 void mp4c_aside_end(void);

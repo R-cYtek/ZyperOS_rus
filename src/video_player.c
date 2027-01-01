@@ -242,13 +242,16 @@ static void part_step(void)
 }
 
 /* Off, all of it, or a part: Whole Video is MENU's Repeat One */
-static int loop_now(void) { return part_on() ? 2 : mp4c_video_mode() == MUQ_REPEAT_ONE ? 1 : 0; }
+/* One opened from Album has its own: MP4's Repeat is its films' */
+static bool loops_whole(void) { return g_side.s ? mp4c_aside_loops() : mp4c_video_mode() == MUQ_REPEAT_ONE; }
+static int loop_now(void) { return part_on() ? 2 : loops_whole() ? 1 : 0; }
 static void loop_turn(int d, bool *take)
 {
 	const int to = (loop_now() + d + 3) % 3;
 
 	g_way.to = 0;
-	if (to == 1) video_repeat_set(MUQ_REPEAT_ONE);
+	if (g_side.s) mp4c_aside_loop(to == 1);
+	else if (to == 1) video_repeat_set(MUQ_REPEAT_ONE);
 	else if (mp4c_video_mode() == MUQ_REPEAT_ONE) video_repeat_set(MUQ_IN_ORDER);
 	*take = to == 2;
 }

@@ -1140,6 +1140,10 @@ static void aside(const char *path, double at, bool held)
 void mp4c_aside(const char *path) { aside(path, 0, false); }
 void mp4c_aside_held(const char *path, double at) { aside(path, at, true); }
 
+/* Until another is opened: aside() begins each in order */
+void mp4c_aside_loop(bool on) { if (g_aside) muq_set_mode(&g_order, on ? MUQ_REPEAT_ONE : MUQ_IN_ORDER); }
+bool mp4c_aside_loops(void) { return g_aside && g_order.mode == MUQ_REPEAT_ONE; }
+
 void mp4c_aside_end(void)
 {
 	const mp4hand *h = &g_aside_queue;

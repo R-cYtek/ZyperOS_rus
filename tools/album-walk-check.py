@@ -508,6 +508,8 @@ def recording(binary, desk, rs, dw, tmp):
     env = desk.card_env(card, None)
     subprocess.run([str(binary), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
     subprocess.run([str(binary), '--set', 'startup_system=Album'], env=env, check=True, stdout=subprocess.DEVNULL)
+    with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
+        db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('video.mode','repeat one')")
     place = Path(tempfile.mkdtemp(prefix='zyv-', dir='/tmp'))
     d = Daemon(place / 'mp4')
     # zyrec's --trim, written down and answered with a short one
@@ -555,6 +557,18 @@ def recording(binary, desk, rs, dw, tmp):
         shots = lambda: [p for p in (card / 'Screenshots/SNES').glob('Super Metroid (USA) *.png') if p.stat().st_size and str(p.relative_to(card)) not in names]
         check(dw.until(lambda: len(shots()) == 1) and struct.unpack('>II', shots()[0].read_bytes()[16:24]) == (299, 224),
               'which is a screenshot of its game, at its own size')
+        # Loop is a clip's own: MP4's Repeat One is not it, and it is not MP4's
+        w.press('x')
+        check(dw.until(lambda: w.state().get('focus') == 'Speed') and w.to('down', 'Loop', w.state().get('screen')), 'Loop in Details')
+        w.press('right')
+        w.press('b')
+        check(dw.until(lambda: w.at('Now Playing')), 'Right: the whole of it, from Off, and B')
+        d.got.clear()
+        d.at = 34.2
+        d.end()
+        check(asked([play]), 'it goes round')
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db:
+            check(db.execute("SELECT value FROM settings WHERE key='video.mode'").fetchone() == ('repeat one',), "and MP4's Repeat is as it was")
         # Trim: a start and an end, too near each other first
         w.press('x')
         check(dw.until(lambda: w.state().get('focus') == 'Speed') and w.to('down', 'Trim', w.state().get('screen')), 'Trim in Details')
