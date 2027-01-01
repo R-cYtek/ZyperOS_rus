@@ -13,7 +13,7 @@ use crate::cardgames::{sheet_is, sheet_read, sheet_sides};
 
 /// gamedel.h's GD_MAX and GD_PATH: a plan longer, or a path longer, is
 /// refused as the handheld refuses it
-const MAX: usize = 192;
+const MAX: usize = 208;
 const PATH: usize = 1200;
 
 /// The boards' own sets, never deleted from a shelf (gamedel.c, BIOS_SETS)
@@ -322,8 +322,9 @@ fn plan_of(card: &Card, g: &Game, others: &[Other], only_game: bool) -> Result<P
         b.kept += 1;
     } else {
         for s in SLOTS {
-            b.add(Kind::File, states.join(format!("{sbase}.{s}.state")));
-            b.add(Kind::File, states.join(format!("{sbase}.{s}.bmp")));
+            for e in ["state", "png", "bmp"] {
+                b.add(Kind::File, states.join(format!("{sbase}.{s}.{e}")));
+            }
         }
         b.add(Kind::File, states.join(format!("{sbase}.auto.lang")));
     }
@@ -810,6 +811,7 @@ mod tests {
                 (saves.join("GB/A.rtc.bak7"), "clock"),
                 (states.join("A.gb.1.state.bak"), "state"),
                 (states.join("A.gb.1.bmp.bak"), "picture"),
+                (states.join("A.gb.1.png.bak"), "picture"),
                 (states.join("A.gb.auto.state.bak3"), "auto"),
             ];
             for (path, contents) in &backups[2..] {
@@ -817,10 +819,12 @@ mod tests {
             }
             touch(&states.join("A.gb.1.state"));
             touch(&states.join("A.gb.1.bmp"));
+            touch(&states.join("A.gb.1.png"));
+            touch(&states.join("A.gb.auto.png"));
             let p = plan(&Card::of(&v, sync), &game, &[]).unwrap();
             let done = run(&p);
             assert!(done.game_gone && done.failed == 0 && !v.join("Roms/GB/A.gb").exists(), "{done:?}");
-            for active in [saves.join("A.srm"), states.join("A.gb.1.state"), states.join("A.gb.1.bmp")] {
+            for active in [saves.join("A.srm"), states.join("A.gb.1.state"), states.join("A.gb.1.bmp"), states.join("A.gb.1.png"), states.join("A.gb.auto.png")] {
                 assert_eq!(active.exists(), sync, "{active:?}");
             }
             for (path, contents) in backups {

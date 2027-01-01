@@ -52,7 +52,7 @@ pub enum Kind {
     Art,
     Gamelist,
     Save,
-    /// A save state from a ZyperOS card, and its picture (<game>.<slot>.bmp, the item after it)
+    /// A save state from a ZyperOS card, and its picture (<game>.<slot>.png or .bmp, the item after it)
     State,
     Collection,
     /// From a ZyperOS card, a handheld's own (.userdata/<handheld>/), to the same handheld's folder on the new
@@ -997,9 +997,10 @@ fn zyperos_saves(r: &Reader, stems: &BTreeMap<String, Vec<&'static str>>, plan: 
         let pictures: BTreeMap<&str, &Entry> = files.iter().map(|(_, f)| (f.name.as_str(), f)).collect();
         for (_, f) in files.iter().filter(|(_, f)| f.name.ends_with(".state") && !f.name.ends_with(".undo.state")) {
             one(Some(shelf), join(&sub, &f.name), f, Kind::State, plan);
-            let pic = crate::cardinfo::picture_of(&f.name).unwrap_or_default();
-            if let Some(p) = pictures.get(pic.as_str()) {
-                one(Some(shelf), join(&sub, &pic), p, Kind::State, plan);
+            // its picture alone, where an older version's is there as well (cardinfo.rs, own_picture)
+            let there = crate::cardinfo::pictures_of(&f.name).unwrap_or_default().map(|p| pictures.get(p.as_str()).copied());
+            if let Some(p) = crate::cardinfo::own_picture(Some(f.modified), there.map(|p| p.map(|p| (p.bytes, Some(p.modified))))).and_then(|i| there[i]) {
+                one(Some(shelf), join(&sub, &p.name), p, Kind::State, plan);
             }
         }
     }

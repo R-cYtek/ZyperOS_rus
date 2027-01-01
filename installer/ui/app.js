@@ -8215,10 +8215,10 @@ function sheetCardPics(x, info, cardId) {
 		detRows: () => rec ? [zSrc.ssRow(look("ss")), det ? [tr("The Card's Own"), tr("Details"), back("det", "details")] : null] : [] };
 }
 
-// The demo's saves for a game: a save with two backups, Auto and three slots with pictures, slot 2 with a backup
+// The demo's saves for a game: a save with two backups, Auto and three slots with pictures, slot 2 with a backup an older version made
 function demoSaves(now) {
 	const dir = ".userdata/shared/.zyperos/SNES/Chrono Trigger (USA).hive", day = 86400;
-	const st = (slot, ago, bak) => ({ path: dir + "." + slot + ".state", kind: slot, bytes: 28e3, modified: now - ago * day, picture: dir + "." + slot + ".bmp",
+	const st = (slot, ago, bak) => ({ path: dir + "." + slot + ".state", kind: slot, bytes: 28e3, modified: now - ago * day, picture: dir + "." + slot + ".png",
 		backups: bak ? [{ path: dir + "." + slot + ".state.bak", bytes: 27e3, modified: now - bak * day, picture: dir + "." + slot + ".bmp.bak" }] : [] });
 	return [
 		{ path: "Saves/SNES/Chrono Trigger (USA).srm", kind: "battery", bytes: 8192, modified: now - day, picture: null,
@@ -13762,7 +13762,7 @@ function demo() {
 				if (args.os === "zyperos") {
 					// its states (a picture each), and PSP saves, a folder each (migplan.rs's Item.whole)
 					const st = ".userdata/shared/.zyperos/Game Boy Advance (GBA)/";
-					for (let i = 1; i <= 9; i++) for (const x of ["state", "bmp"]) add("state", st + "Game " + i + ".1." + x, st + "Game " + i + ".1." + x, x === "state" ? 196608 : 46000, "Game Boy Advance (GBA)");
+					for (let i = 1; i <= 9; i++) for (const x of ["state", "png"]) add("state", st + "Game " + i + ".1." + x, st + "Game " + i + ".1." + x, x === "state" ? 196608 : 46000, "Game Boy Advance (GBA)");
 					add("library", ".userdata/shared/.zyperos/library.db", ".userdata/shared/.zyperos/library.db", 2400000);
 					for (const f of ["zyperos.db", "language", "boot-theme", "boot.env"]) add("settings", ".userdata/r36s/" + f, ".userdata/r36s/" + f, f === "zyperos.db" ? 40960 : 40);
 					add("accounts", ".userdata/r36s/zyperos.db", ".userdata/r36s/zyperos.db", 40960);

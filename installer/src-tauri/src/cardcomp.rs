@@ -331,7 +331,7 @@ pub fn follow_file(volume: &Path, card: &Card, tag: &str, folder: &str, file: &s
     if sb != nb {
         let mut moves: Vec<(String, String)> = Vec::new();
         for s in ["auto", "1", "2", "3", "4", "5", "6", "undo"] {
-            for e in ["state", "bmp"] {
+            for e in ["state", "png", "bmp"] {
                 moves.push((format!("{sb}.{s}.{e}"), format!("{nb}.{s}.{e}")));
             }
         }
@@ -394,7 +394,9 @@ mod tests {
         std::fs::write(ps.join("A.cue"), "FILE \"A.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 01 00:04:00\n").unwrap();
         let st = v.join(".userdata/shared/.zyperos/PlayStation");
         std::fs::create_dir_all(&st).unwrap();
-        std::fs::write(st.join("A.cue.1.state"), b"s").unwrap();
+        for f in ["1.state", "1.png", "1.bmp"] {
+            std::fs::write(st.join(format!("A.cue.{f}")), b"s").unwrap();
+        }
         std::fs::create_dir_all(v.join("Collections")).unwrap();
         std::fs::write(v.join("Collections/X.txt"), "/Roms/PlayStation/A.cue\n").unwrap();
         let lib = rusqlite::Connection::open(v.join(".userdata/shared/.zyperos/library.db")).unwrap();
@@ -404,7 +406,9 @@ mod tests {
         let c = compress(&v, "PS1", "PlayStation", "A.cue", Make::Chd, Preset::Handheld, &|_, _| {}, &AtomicBool::new(false)).unwrap();
         assert_eq!((c.new_file.as_str(), c.failed), ("A.chd", 0), "{c:?}");
         assert!(ps.join("A.chd").is_file() && !ps.join("A.cue").exists() && !ps.join("A.bin").exists());
-        assert!(st.join("A.chd.1.state").is_file() && !st.join("A.cue.1.state").exists());
+        for f in ["1.state", "1.png", "1.bmp"] {
+            assert!(st.join(format!("A.chd.{f}")).is_file() && !st.join(format!("A.cue.{f}")).exists(), "{f}");
+        }
         assert_eq!(std::fs::read_to_string(v.join("Collections/X.txt")).unwrap(), "/Roms/PlayStation/A.chd\n");
         let (file, title): (String, String) = lib.query_row("SELECT file, title FROM games", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         assert_eq!((file.as_str(), title.as_str()), ("A.chd", "Alpha"));
