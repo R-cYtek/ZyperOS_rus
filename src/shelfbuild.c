@@ -2508,26 +2508,30 @@ static bool is_ports(const system_cfg *s)
 	return !strcmp(s->core, "port");
 }
 
+/* A file of PortMaster's folder, with something in it: a handheld that stops
+ * soon after PortMaster was unpacked can leave the names on the card and none
+ * of the bytes (installed in pm-install.py asks the same) */
+static bool pm_has(const char *folder, const char *name)
+{
+	char p[LIB_PATH];
+	struct stat st;
+
+	snprintf(p, sizeof p, "%s/%s/%s/%s", P_ROMS, folder, PM_FOLDER, name);
+	return access(p, R_OK) == 0 && stat(p, &st) == 0 && st.st_size > 0;
+}
+
 bool pm_on_card(const char *folder)
 {
 	char p[LIB_PATH];
 
-	snprintf(p, sizeof p, "%s/%s/%s/%s", P_ROMS, folder, PM_FOLDER, PM_PROGRAM);
-	if (access(p, R_OK) != 0) return false;
+	if (!pm_has(folder, PM_PROGRAM)) return false;
 	snprintf(p, sizeof p, "%s/%s/%s", P_ROMS, folder, PM_SCRIPT);
 	return access(p, R_OK) == 0;
 }
 
 bool pm_runs_ports(const char *folder)
 {
-	static const char *const HAS[] = { PM_PROGRAM, PM_KEYS };
-	char p[LIB_PATH];
-
-	for (size_t i = 0; i < sizeof HAS / sizeof *HAS; i++) {
-		snprintf(p, sizeof p, "%s/%s/%s/%s", P_ROMS, folder, PM_FOLDER, HAS[i]);
-		if (access(p, R_OK) == 0) return true;
-	}
-	return false;
+	return pm_has(folder, PM_PROGRAM) || pm_has(folder, PM_KEYS);
 }
 
 bool pm_offer_refresh(const app *a)

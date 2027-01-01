@@ -1,0 +1,18 @@
+config BR2_PACKAGE_MESA3D_VULKAN
+	bool "Vulkan 1.3 for ports, and their OpenGL through it"
+	depends on BR2_aarch64
+	depends on BR2_PACKAGE_MESA3D_PX2_PANVK
+	depends on BR2_PACKAGE_LIBGLVND
+	help
+	  A second Mesa, newer than the system's (package/mesa3d-px2), for
+	  a port whose Graphics row says Vulkan (src/portgfx.h): PanVK with
+	  Vulkan 1.3, for a port that draws with Vulkan itself, and Zink,
+	  Mesa's OpenGL on top of Vulkan, for one that draws with OpenGL
+	  (OpenGL ES 2.0 and OpenGL 2.1: ES 3 needs transform feedback,
+	  which PanVK has on no chip).
+
+	  It sits in /usr/lib/zyperos/vulkan, outside the library path. Three
+	  variables lead a program there (sd/zyperos/launch.sh, run_port),
+	  and only such a port is given them: every other program, a port
+	  with OpenGL or with Default included, meets the system's driver
+	  as it is.

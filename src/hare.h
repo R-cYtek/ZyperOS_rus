@@ -332,6 +332,10 @@ long long hare_kept_bytes(const char *abs);
  * of the page's. Copied; hare_start makes the places, so an app that comes
  * or goes meanwhile changes them at the next one. hare_stop forgets them. */
 void hare_set_folders(const char *const *names, int count);
+/* The same places for a server that is up and has none of an app's yet: File
+ * Transfer opened before the start knew whether Apps are open. After the
+ * others, so nothing on its way is moved; once an open. */
+void hare_add_folders(void);
 
 /* Called with a file's absolute path once an upload of it is in place, so the
  * launcher can shrink a cover. Unset, nothing is told. */

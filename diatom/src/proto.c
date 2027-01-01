@@ -32,8 +32,10 @@
  * game starts without it, and the launcher keeps that file from the auto
  * state the game writes as it ends. An older launcher ignores the line.
  *
- * One connection at a time, and THE NEWEST WINS. A connect while one is held
- * displaces it, and the old one is reported as a hangup.
+ * One connection at a time, and THE NEWEST LAUNCHER WINS. A connect while one
+ * is held displaces it, and the old one is reported as a hangup, when the
+ * process that made the old one is gone, or is the one that connects again.
+ * While it lives, another process is turned away (accept_newest).
  *
  * This comment used to say a second connect was "accepted and closed
  * immediately", trusting a dead launcher to reach EOF even on SIGKILL. The
@@ -43,10 +45,14 @@
  * it open after the launcher died. The restarted launcher then blocked in
  * connect before its first frame, and the Brick sat frozen on 2026-09-18.
  */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE   /* struct ucred */
+#endif
 #include <errno.h>
 #include <pthread.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,6 +65,7 @@
 
 static int  g_listen = -1;
 static int  g_conn   = -1;
+static struct peer { long pid; unsigned long long born; } g_peer;   /* who made g_conn; pid 0 is not known */
 static int  g_wake   = -1;   /* see diatom_proto_wake_fd */
 static int  g_watch  = -1;   /* see diatom_proto_watch_fd */
 static bool g_watch_ready;
@@ -272,6 +279,7 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETSCREEN"))    out->kind = DIATOM_MSG_SETSCREEN;
 	else if (!strcmp(field, "SETPOP"))       out->kind = DIATOM_MSG_SETPOP;
 	else if (!strcmp(field, "SETREC"))     { out->kind = DIATOM_MSG_SETREC; out->recwhole = -1; }
+	else if (!strcmp(field, "SETCLIP"))      out->kind = DIATOM_MSG_SETCLIP;
 	else if (!strcmp(field, "FLUSH"))        out->kind = DIATOM_MSG_FLUSH;
 	else {
 		log_(DIATOM_LOG_WARN, "proto: ignoring unknown verb '%s'", field);
@@ -393,8 +401,18 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->ffspeed, sizeof out->ffspeed, "%s", v);
 		else if (!strcmp(field, "shots"))
 			snprintf(out->shots, sizeof out->shots, "%s", v);
+		else if (!strcmp(field, "clipof"))
+			snprintf(out->clipof, sizeof out->clipof, "%s", v);
 		else if (!strcmp(field, "clip"))
 			snprintf(out->clip, sizeof out->clip, "%s", v);
+		else if (!strcmp(field, "clipenc"))
+			snprintf(out->clipenc, sizeof out->clipenc, "%s", v);
+		else if (!strcmp(field, "clipfoot"))
+			snprintf(out->clipfoot, sizeof out->clipfoot, "%s", v);
+		else if (!strcmp(field, "clipnav")) out->clipnav = (int)strtol(v, NULL, 10);
+		else if (!strcmp(field, "do")) snprintf(out->clipdo, sizeof out->clipdo, "%s", v);
+		else if (!strcmp(field, "loop") || !strcmp(field, "clipto")) out->clipon = (int)strtol(v, NULL, 10);
+		else if (!strcmp(field, "clipvhs")) out->clipvhs = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "tapewords"))
 			snprintf(out->tapewords, sizeof out->tapewords, "%s", v);
 		else if (!strcmp(field, "rec"))
@@ -417,6 +435,7 @@ static void parse_line(char *line, diatom_msg *out)
 		/* RUN's: the game starts paused (diatom.h) */
 		else if (!strcmp(field, "paused")) out->paused = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "novulkan")) out->novulkan = (strcmp(v, "1") == 0);
+		else if (!strcmp(field, "firstdisc")) out->firstdisc = (strcmp(v, "1") == 0);
 		else if (!strcmp(field, "layout"))
 			snprintf(out->layout, sizeof out->layout, "%s", v);
 		else if (!strcmp(field, "swap")) snprintf(out->swap, sizeof out->swap, "%s", v);
@@ -496,22 +515,92 @@ bool diatom_proto_stop_waiting(void)
 	return false;
 }
 
-/* Take the connection that is waiting. True when it displaced one: the
- * launcher that connected last is the one that is alive, whatever is still
- * holding the other end of the old one. */
-static bool accept_newest(void)
+/* When a process started, in the system's own ticks, or 0: it is gone, or it
+ * is dead and only waits for its parent. With its number it says who it is, as
+ * a number is used again. Where /proc is not there (a Mac), 1 while it lives. */
+static unsigned long long born(long pid)
+{
+#ifdef __linux__
+	char path[40], buf[1024], *p;
+	ssize_t n;
+	int fd, f;
+
+	snprintf(path, sizeof path, "/proc/%ld/stat", pid);
+	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return 0;
+	n = read(fd, buf, sizeof buf - 1);
+	close(fd);
+	if (n <= 0) return 0;
+	buf[n] = '\0';
+	/* The second field, the name, is in brackets and may hold anything. The
+	 * third is the state, the twenty-second the start. */
+	if (!(p = strrchr(buf, ')')) || strlen(p) < 3 || strchr("ZXx", p[2])) return 0;
+	for (f = 2; p && f < 22; f++) p = strchr(p + 1, ' ');
+	return p ? strtoull(p + 1, NULL, 10) : 0;
+#else
+	return kill((pid_t)pid, 0) == 0 || errno == EPERM;
+#endif
+}
+
+/* The process that made a connection, as the system noted it at its connect:
+ * one it started later may hold the same end, and is not it. */
+static struct peer peer_of(int fd)
+{
+	struct peer who = { 0, 0 };
+#if defined(__linux__)
+	struct ucred uc;
+	socklen_t n = sizeof uc;
+
+	if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &uc, &n) == 0) who.pid = uc.pid;
+#elif defined(LOCAL_PEERPID)
+	pid_t pid;
+	socklen_t n = sizeof pid;
+
+	if (getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &n) == 0) who.pid = pid;
+#endif
+	if (who.pid > 0) who.born = born(who.pid);
+	return who;
+}
+
+/* Whether the launcher holds its connection: the process that made it lives,
+ * and has not closed it, which the poll may not have come to yet. */
+static bool launcher_there(void)
+{
+	struct pollfd p = { g_conn, POLLHUP, 0 };   /* asked for: a Mac says it only then */
+
+	if (g_conn < 0 || !g_peer.born || born(g_peer.pid) != g_peer.born) return false;
+	poll(&p, 1, 0);
+	return !(p.revents & (POLLHUP | POLLERR));
+}
+
+/* Take the connection that is waiting: 1 when it displaced one, 0 when there
+ * was none, -1 when none was taken. The launcher that connected last is the
+ * one that is alive, whatever is still holding the other end of the old one.
+ * But only another launcher may displace one, and there is another only when
+ * the old one's process is gone. A program that opened this socket over SSH
+ * took the launcher's place in the middle of a game, and the launcher ended
+ * the game as crashed (Board #140, 2026-12-29). */
+static int accept_newest(void)
 {
 	int fd = accept(g_listen, NULL, NULL);
-	bool displaced = false;
+	int displaced = 0;
+	struct peer who;
 
-	if (fd < 0) return false;
+	if (fd < 0) return -1;
+	who = peer_of(fd);
+	if (launcher_there() && who.pid != g_peer.pid) {
+		log_(DIATOM_LOG_WARN, "proto: another program (process %ld) wants the launcher's place; "
+		     "the launcher (%ld) is alive, so it is turned away", who.pid, g_peer.pid);
+		close(fd);
+		return -1;
+	}
 	if (g_conn >= 0) {
 		log_(DIATOM_LOG_WARN, "proto: a newer launcher connected; dropping the old connection");
 		close(g_conn);
-		displaced = true;
+		displaced = 1;
 	}
 	fcntl(fd, F_SETFL, O_NONBLOCK);
 	g_conn = fd;
+	g_peer = who;
 	g_used = 0;           /* whatever the old one had half-sent is not ours */
 	log_(DIATOM_LOG_INFO, "proto: launcher connected");
 	return displaced;
@@ -525,7 +614,7 @@ bool diatom_proto_watch_ready(void) { return g_watch_ready; }
 diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 {
 	struct pollfd p[4];
-	int n = 0, li = -1, ci = -1, wi = -1, xi = -1;
+	int n = 0, li = -1, ci = -1, wi = -1, xi = -1, displaced = -1;
 	ssize_t got;
 
 	memset(out, 0, sizeof *out);
@@ -556,9 +645,8 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		return DIATOM_MSG_NONE;
 	}
 
-	if (li >= 0 && (p[li].revents & POLLIN)) {
-		bool displaced = accept_newest();
-
+	if (li >= 0 && (p[li].revents & POLLIN)) displaced = accept_newest();
+	if (displaced >= 0) {
 		/* Tell a fresh launcher whether the screen is already spoken for.
 		 * Without this, a launcher restarted by launch.sh while a game runs
 		 * would draw its shelf over live output. */

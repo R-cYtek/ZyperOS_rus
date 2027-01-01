@@ -24,6 +24,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../appneeds.h"
 #include "../inbutton.h"
 #include "devinput.h"   /* dev_input: the codes and sticks it reports */
 #include "devgpio.h"    /* dev_gpio: the GPIO lines its device tree names */
@@ -292,6 +293,13 @@ typedef struct device_profile {
 	/* What it plays for an app, ended by a codec of NULL; NULL until the
 	 * handheld was measured, and zy_video_can then says no to everything */
 	const dev_video *video;
+	/* The memory it was measured with, where boards of this handheld differ
+	 * in it: the kernel's devfreq folder of the memory's clock, and the rate
+	 * the measured board's ran at, in Hz. A board with no such folder, or
+	 * with a slower memory, plays no video for an app: nobody measured one
+	 * (dev_plays_video). NULL and 0 where every board is as the measured
+	 * one. */
+	struct { const char *devfreq; long hz; } video_memory;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
 	 * NULL-ended, or NULL where none is read */
@@ -507,6 +515,19 @@ bool plat_gpu_frames(void);
  * everything else (src/audioout.h). */
 bool plat_speaker_mono(void);
 const char *plat_video_big(void);
+/* Whether a board that wears `p` plays what its `video` says: there is
+ * something, and the board's memory is as the measured one's. The clock is
+ * read here and never set. `why` has the log's words where the memory is the
+ * reason for a no, and "" for every other answer. */
+bool dev_plays_video(const device_profile *p, char *why, size_t n);
+/* The same of the profile this one wears, with a line in the log when the
+ * reason is a new one. What an app is told of it (src/appenv.h) and what the
+ * store offers it (plat_app_needs) are both this answer. On the launcher's
+ * thread. */
+bool plat_plays_video(void);
+/* What an app may need and this handheld has (src/appneeds.h), by the
+ * profile it wears */
+appneeds plat_app_needs(void);
 /* The profile's boost_vol_cells, 0 for every handheld's own */
 int plat_boost_vol_cells(void);
 /* Whether the handheld has an FN switch (the profile's fn_switch), and its

@@ -398,6 +398,13 @@ int  shelf_owner(app *a, int sysidx, int item);
  * game, a rescan or Sync, the system is found again by its tag. */
 int  sys_at_tag(const app *a, const char *tag);
 void box_art_path(const char *roms, const char *folder, const char *name, char *out, size_t n);
+/* What game `g` of system `o`'s cover is made from, asked of the workers in
+ * this order: its own art's file, EmulationStation's (es_cover_key), and the
+ * card drawn for one with neither (src/main.c) */
+void game_cover_order(app *a, int o, const game_entry *g, char *art, size_t an, char *es, size_t en,
+                      ui_card_order *card);
+/* How far down its opaque pixels reach, 0 to 1 */
+float content_bottom(const SDL_Surface *s);
 /* Game `g` of system `o`'s cover asked of the art workers as slot (sys, idx),
  * where a game's card finds it (its own, then EmulationStation's); a game
  * with none comes back with no picture, and no card is drawn for it. False
@@ -406,6 +413,8 @@ void box_art_path(const char *roms, const char *folder, const char *name, char *
 bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, const texload_tile *t,
                     SDL_Surface **now);
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
+/* Slot i has no picture of its own, or one made for the theme that was */
+bool game_card_wanted(const sysview *v, int i);
 
 /* MP4: the place in a book or a film kept, and the player polled */
 void book_keep(bool now);
@@ -513,6 +522,12 @@ void free_all_textures(app *a);
 void free_shelf_textures(app *a);
 /* A copy that leaves the destination alone when the source is missing */
 void copy_file(const char *from, const char *to);
+/* `path`, a picture's name (preview_path, slot_preview_path,
+ * card_frame_path), made the file that is there: itself, or the .bmp of an
+ * older version (src/picname.h). False with neither. Asks the card. */
+bool pic_there(char *path, size_t n);
+/* The game's last frame as the picture at `png` */
+void pause_picture_keep(const char *png);
 bool file_nonempty(const char *p);
 
 /* For px2-open's commands (src/ctl_channel.c): a core on the card, whether

@@ -716,7 +716,7 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 	snprintf(nb, sizeof nb, "%s", gd_state_base(p->new_file, to, hooked));
 	/* Sync on: its save, its clock and its Auto, which are one version of it */
 	if (keep || keep_st) {
-		static const char *const EXT[] = { "srm", "rtc" }, *const AUTO[] = { "state", "bmp", "lang", "rew" };
+		static const char *const EXT[] = { "srm", "rtc" }, *const AUTO[] = { "state", "png", "bmp", "lang", "rew" };
 		save_set v = { .n = 0 };
 
 		for (i = 0; keep && !slash && i < sizeof EXT / sizeof EXT[0]; i++)
@@ -806,6 +806,14 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 		}
 		/* and the installer's backups of each (gd_backups) */
 		backups_pair(p, card->backups, card->saves, ofp, nfp, sh, false, (int)(sizeof FLAT / sizeof FLAT[0]));
+		/* and the disc it was left on (diatom/src/lastdisc.h), in both
+		 * places. It is no save: one the new name has already stays, and
+		 * does not stop the rename */
+		for (i = 0; i < 2; i++) {
+			if (!fmt(a, sizeof a, "%s/%s.disc", i ? card->saves : dir, stem) ||
+			    !fmt(b, sizeof b, "%s/%s.disc", i ? card->saves : dir, to)) { too_long(p); return false; }
+			if (!exists(b) || same_file(a, b)) pair(p, a, b, i ? shared : shared_in, false);
+		}
 		if (ext_is(g->file, "pak") && strstr(core, "OpenBOR")) {
 			static const char *const OB[] = { "sav", "hi", "scr", "cfg", "inp", "controls" };
 			save_set v = { .n = 0 };
@@ -852,6 +860,9 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 	 * a hooked shelf's folder name (gd_state_base) */
 	if (strcmp(ob, nb)) {
 		bool shared = shares_state(others, nothers, g->folder, ob);
+		/* What a state has beside it: its picture, a .bmp from before
+		 * (src/picname.h), and its saved rewind */
+		static const char *const WITH[] = { "png", "bmp", "rew" };
 
 		for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
 			save_set v = { .n = 0 };
@@ -864,16 +875,13 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 				{ too_long(p); return false; }
 			if (!stays) pair(p, a, b, shared, false);
 			else if (!set_add(p, &v, a, b, false)) return false;
-			if (!fmt(a, sizeof a, "%s/%s/%s.%s.bmp", card->states, g->folder, ob, SLOTS[i]) ||
-			    !fmt(b, sizeof b, "%s/%s/%s.%s.bmp", card->states, g->folder, nb, SLOTS[i]))
-				{ too_long(p); return false; }
-			if (!stays) pair(p, a, b, shared, false);
-			else if (!set_add(p, &v, a, b, true)) return false;
-			if (!fmt(a, sizeof a, "%s/%s/%s.%s.rew", card->states, g->folder, ob, SLOTS[i]) ||
-			    !fmt(b, sizeof b, "%s/%s/%s.%s.rew", card->states, g->folder, nb, SLOTS[i]))
-				{ too_long(p); return false; }
-			if (!stays) pair(p, a, b, shared, false);
-			else if (!set_add(p, &v, a, b, true)) return false;
+			for (size_t w = 0; w < sizeof WITH / sizeof WITH[0]; w++) {
+				if (!fmt(a, sizeof a, "%s/%s/%s.%s.%s", card->states, g->folder, ob, SLOTS[i], WITH[w]) ||
+				    !fmt(b, sizeof b, "%s/%s/%s.%s.%s", card->states, g->folder, nb, SLOTS[i], WITH[w]))
+					{ too_long(p); return false; }
+				if (!stays) pair(p, a, b, shared, false);
+				else if (!set_add(p, &v, a, b, true)) return false;
+			}
 			carry_set(p, &v, shares_state(others, nothers, g->folder, nb), &one_game);
 		}
 		if (!fmt(a, sizeof a, "%s/%s/%s.auto.lang", card->states, g->folder, ob) ||
@@ -881,16 +889,16 @@ bool gr_plan_make(const gd_card *card, const gd_game *g, const gd_other *others,
 		if (!keep_st) pair(p, a, b, shared, false);
 		/* and the installer's backups of each state and picture */
 		{
-			enum { NS = 3 * (sizeof SLOTS / sizeof SLOTS[0]) };
+			enum { NS = 4 * (sizeof SLOTS / sizeof SLOTS[0]) };
 			char os_[NS][LIB_PATH + 16], ns_[NS][LIB_PATH + 16], dir[GD_PATH];
 			const char *osp[NS], *nsp[NS];
 			bool sh[NS];
 
 			for (i = 0; i < NS; i++) {
-				const char *x = i % 3 == 2 ? "rew" : i % 3 ? "bmp" : "state";
+				const char *x = i % 4 ? WITH[i % 4 - 1] : "state";
 
-				if (!fmt(os_[i], sizeof os_[i], "%s.%s.%s", ob, SLOTS[i / 3], x) ||
-				    !fmt(ns_[i], sizeof ns_[i], "%s.%s.%s", nb, SLOTS[i / 3], x)) { too_long(p); return false; }
+				if (!fmt(os_[i], sizeof os_[i], "%s.%s.%s", ob, SLOTS[i / 4], x) ||
+				    !fmt(ns_[i], sizeof ns_[i], "%s.%s.%s", nb, SLOTS[i / 4], x)) { too_long(p); return false; }
 				osp[i] = os_[i];
 				nsp[i] = ns_[i];
 				sh[i] = shared;

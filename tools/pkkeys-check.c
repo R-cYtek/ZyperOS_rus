@@ -2190,6 +2190,8 @@ static void the_menu_button(void)
 	pkkeys_menu_keys(&r.k, IN_L1, IN_L2);
 	pkkeys_menu_as(&r.k, IN_R3);
 	ck(pkkeys_relevant(&r.k, (uint16_t)r3, 1), "R3 as MENU: R3 is read");
+	ck(pkkeys_menu(&r.k, (uint16_t)r3) && pkkeys_menu(&r.k, (uint16_t)dev_code_of(&r36s, IN_MENU)) &&
+	   !pkkeys_menu(&r.k, (uint16_t)sel), "R3 as MENU: R3 and MENU are MENU, SELECT is not");
 	r.now = 1000;
 	tap(&r, r3, 80);
 	ck(pkkeys_menu_tapped(&r.k), "R3 as MENU: its tap is the menu");
@@ -2206,6 +2208,7 @@ static void the_menu_button(void)
 	ck(pkkeys_menu_acts(&r.k) == 1u << MK_SHOT && !pkkeys_menu_tapped(&r.k),
 	   "R3+L1: the screenshot, and R3 opens nothing");
 	pkkeys_menu_as(&r.k, IN_NONE);
+	ck(!pkkeys_menu(&r.k, (uint16_t)r3), "MENU Button back to FN: R3 is not MENU");
 	r.now = 3000;
 	tap(&r, r3, 80);
 	ck(!pkkeys_menu_tapped(&r.k), "MENU Button back to FN: R3 is nothing of MENU's");
@@ -2214,6 +2217,7 @@ static void the_menu_button(void)
 	pkkeys_menu_as(&r.k, IN_SELECT);
 	ck(pkkeys_relevant(&r.k, (uint16_t)sel, 1) && pkkeys_relevant(&r.k, (uint16_t)a, 1),
 	   "SELECT held as MENU: SELECT and every button are read");
+	ck(pkkeys_menu(&r.k, (uint16_t)sel) && !pkkeys_menu(&r.k, (uint16_t)a), "and SELECT is MENU, A is not");
 	r.now = 10000;
 	tap(&r, sel, 200);
 	ck(!pkkeys_menu_tapped(&r.k), "a short SELECT: nothing of MENU's");

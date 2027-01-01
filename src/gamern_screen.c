@@ -15,6 +15,7 @@
 #include "keyboard.h"
 #include "panel.h"
 #include "shelfbuild.h"
+#include "snapshelf.h"        /* snapshelf_media_changed */
 #include "syncd.h"
 #include "syncgroups.h"
 #include "ui.h"
@@ -74,8 +75,10 @@ static bool rename_shown(app *a, int owner, const game_entry *g, char *said, siz
 		return false;
 	}
 	/* Every shelf with the game on it, Favorites, Recents and the
-	 * collections too, each in its order again with its cursor kept */
+	 * collections too, each in its order again with its cursor kept; and a
+	 * card with no picture, whose ground comes from the name, drawn again */
 	refresh_game_titles(a);
+	snapshelf_media_changed();
 	return true;
 }
 

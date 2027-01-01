@@ -94,6 +94,9 @@ bool fns_ffwd_held(void) { return false; }
 bool plat_muted(void) { return false; }
 bool plat_speaker_quiet_on(void) { return false; }
 void plat_set_power_pressed(bool on) { (void)on; }
+/* When the pause's MENU was let go (PAUSED up=), as the menu over it is told */
+static uint64_t pause_from = 1;
+void plat_input_from(uint64_t us) { pause_from = us; }
 void plat_side_lights_say(const char *line) { (void)line; }
 bool plat_terminating(void) { return false; }
 const char *plat_turbo_map(const char *tag) { (void)tag; return NULL; }
@@ -274,6 +277,8 @@ static const char *const GAME_ANSWERS[] = {
 	"PAUSED\tfor=quit\n", "PAUSED\tfor=reset\n", "PAUSED\tfor=lock\n", "PAUSED\tfor=link\n",
 	"PAUSED\tfor=linklost\n", "PAUSED\tfor=abcdefghijklmno\trumble=1\n",
 	"PAUSED\tfor=abcdefghijklmnop\n",
+	/* MENU's own, which says when it was let go; and one that says no time */
+	"PAUSED\tup=172800123456\n", "PAUSED\n",
 	/* the launcher's own PAUSE, for the lid: a RESUME, then nothing until it */
 	"",
 };
@@ -1059,6 +1064,13 @@ int main(int argc, char **argv)
 		if (strcmp(plat_resident_paused_for(), PAUSE_FOR[i]))
 			printf("         read: \"%s\"\n", plat_resident_paused_for());
 	}
+	/* The presses the menu over it opens with begin there (plat_input_open);
+	 * with no time said none does, and never at an earlier pause's */
+	printf("when each pause's MENU was let go:\n");
+	CHECK(plat_resident_line("RESUME") && plat_resident_wait() == RES_PAUSED && pause_from == 172800123456u,
+	      "PAUSED up= is the time it says, whole");
+	CHECK(plat_resident_line("RESUME") && plat_resident_wait() == RES_PAUSED && pause_from == 0,
+	      "PAUSED with none is 0, not the last one's");
 	/* The lid shut over the game: the launcher's own PAUSE, whose PAUSED names
 	 * no reason; the save and the state, each answered, the level said on the
 	 * way kept for the next wait; and a state that could not be written said */

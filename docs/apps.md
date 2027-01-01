@@ -112,7 +112,7 @@ The pack, its names and its addresses in this file are made up.
 | `folder` | One folder at the top of the card that is the player's and that the app uses (`Books`). See Card folders. |
 | `memory` | The most memory it means to use, in MB, 1 to 4096. With none the robot's start check holds it to 256. |
 | `control` | A button and what it does, for the in-game menu's All Controls. The buttons: `a b x y l1 r1 l2 r2 l3 r3 start select up down left right dpad lstick rstick`. |
-| `needs` | Hardware it cannot work without (`stick`). The store hides it on a handheld that lacks it. |
+| `needs` | What it cannot work without, a line each: `stick`, or `video`, a handheld that was measured to play video for an app (Video, below). The store hides it on a handheld that lacks it, and a word the handheld's ZyperOS does not know is one it lacks. |
 
 Its words for the store's page (the longer text, what is new in this
 version) are `about.txt` and `news.txt` beside the manifest, plain text, and
@@ -217,9 +217,14 @@ What a handheld plays is measured on it (`tools/zyvideo-bench.c`) and is in
 its facts, a line a size, `video h264 640 480 60 low-delay`: 95 units in 100
 decoded, copied to a texture and drawn in three quarters of a picture's time,
 at the bitrate a game is sent with. A handheld with no line plays no video,
-and `zy_video_can` says so; nobody guesses for it. Low delay has lines of its
-own, since the cores can then share only the slices of one picture, and
-`zy_video_can` is asked with the flags the video is opened with.
+and `zy_video_can` says so; nobody guesses for it. Boards of one handheld can
+differ in their memory: where the profile names the clock it was measured at
+(`video_memory`), a board with a slower memory, one whose memory the boot did
+not bring to its one step, or one whose kernel tells no clock plays no video.
+Its apps and the store are told so, and the log has a line with the two
+rates. Low delay has lines of its own, since the cores can then share only
+the slices of one picture, and `zy_video_can` is asked with the flags the
+video is opened with.
 
 - **`zy_video_put` decodes on the thread that calls it**, any one thread of
   the app's, and returns when it is done: it can say at once that a unit was
@@ -424,7 +429,7 @@ and no app is built again for it.
 
 | In the environment | |
 |---|---|
-| `ZY_FACTS` | The facts file of the handheld the launcher wears. With none, the image's own, `default.txt` there. |
+| `ZY_FACTS` | The facts file of the handheld the launcher wears; on a board of it that plays no video for an app (Video, below), the same file without its `video` lines, `<id>-novideo.txt`. With none, the image's own, `default.txt` there. |
 | `ZY_APP_DIR`, `ZY_DATA_DIR` | The pack and the app's own folder, as the box has them (`/app`, `/data`). |
 | `ZY_CACHE_DIR` | Its cache (`/cache`). |
 | `ZY_ALLOWED` | What the player allowed it of what it asks for, words with spaces between them. |
@@ -510,6 +515,10 @@ The launcher checks the manifest. The library checks the level again at `zy_open
 Level 2 adds `zy_sheet_draw` and `zy_sheet_row_box`. The original level 1
 library lacks both. Use level 2 for an app that calls either function.
 
+The box is the same at every level: it allows only the calls an app needs
+(The box, below), and a level adds none. An app of level 1 and one of
+level 2 are refused the same ones.
+
 `libzyper.so.1` keeps the original Linux calls under `ZYPER_1`. New clients
 link the sheet calls under `ZYPER_2`. The library also accepts the older
 sheet imports from 1.1.3-rc.2. The lists in `sdk/abi/` give the minimum
@@ -528,7 +537,7 @@ writes, and open the graphics driver as ports do.
 | The system's own files | `/sys` read only: Mesa finds the graphics driver through it, and an app with none gets no picture ("EGL not initialized"). It is all of `/sys`: the handheld's addresses on a network (MAC), the card's serial number and the battery are read there. A `/proc` of its own processes alone, with no kernel settings in it, on Linux 5.8 and later; on an older kernel the whole `/proc`, read only, with the other processes hidden (What differs by kernel, below). | The read-only flag on that mount; `subset=pid` and `hidepid=4` on `/proc` where the kernel has them. |
 | Devices | The nodes for the screen, opened as ever; none made, renamed or removed. For sound, each card's control node and playback streams and the timer the mix waits on, and no other node: no capture stream (the microphone), no sequencer, no MIDI. The pad's nodes to read and never to write or change: a write to one is a press, which every reader of the pad would take for the player's, the system's MENU and POWER among them. The sound card's mixer as the system left it. | The screen's bound read only: a node on a read-only mount still opens for writing. The sound's made anew in the box's own /dev, by the list in `src/zyrun.h`, the timer another user's and read only. The pad's each made anew in the box's own /dev, another user's, with no write bit, which user 0 with no capability cannot write, change or replace (`src/zyrun.h`, "The device nodes", has every node and why). The frame buffer's node the same way, and only on a handheld whose SDL asks it for the screen's size (its device.sh says `APP_FB=1`: the TrimUI Brick, Brick Pro and Smart Pro): read, never written, and of its calls the one that reads the screen's mode. A pad that comes later (Bluetooth) is in the box at the app's next start. A node's mode does not hold its ioctls, which the pad's driver and the sound card's control answer however the file was opened: those are the filter's (below). |
 | Rights | Root's user number with every capability dropped, for good. It cannot mount, load a module, set the clock or change another process. | The capability sets, the bounding set and no_new_privs. |
-| System calls | No network unless it has `internet`; a pair of local sockets joined to each other is a stream or a sequenced packet, never a datagram (which could be sent to a local socket of the system's), and has no name without `internet`. No link made. No message queue. No signal that stops or continues a process, sent by any call or by the kernel later (Stopped is stopped, below). A call newer than the filter's list answers "not there". Of the pad's calls every one that changes it for the system: no grab, no effect for its motor, no other key for a button, no other range for a stick, no other repeat (every ioctl of the pad's kind with the write direction, but the three that touch only the caller's own open file). Of the sound card's control node the calls that change the card: no control set, locked, made or taken away. Of the frame buffer's calls every one but the read of its mode: no other mode, no pan, no screen turned off. No signal to another process, by `kill` or by making it a file's owner; no other process's limits, CPUs or priority; no new namespace, by `unshare` or by `clone`; no ptrace, mount, bpf, reboot or module call; nothing typed into a terminal. | A seccomp filter, set before the app starts. |
+| System calls | No network unless it has `internet`; a pair of local sockets joined to each other is a stream or a sequenced packet, never a datagram (which could be sent to a local socket of the system's), and has no name without `internet`. No link made. No message queue. No signal that stops or continues a process, sent by any call or by the kernel later (Stopped is stopped, below). A call newer than the filter's list answers "not there". Of `futex` the waits, the wakes and the two moves of who waits, which is every lock of the C library's but a mutex with priority inheritance: any other command answers "not there", and `pthread_mutex_init` says `ENOTSUP` for such a mutex. What a socket receives is taken: `MSG_PEEK` is refused, for every kind of socket. `sendfile`, `splice`, `tee`, `vmsplice` and `copy_file_range` answer "not there": a file is copied by `read` and `write`. Of the pad's calls every one that changes it for the system: no grab, no effect for its motor, no other key for a button, no other range for a stick, no other repeat (every ioctl of the pad's kind with the write direction, but the three that touch only the caller's own open file). Of the sound card's control node the calls that change the card: no control set, locked, made or taken away. Of the frame buffer's calls every one but the read of its mode: no other mode, no pan, no screen turned off. No signal to another process, by `kill` or by making it a file's owner; no other process's limits, CPUs or priority; no new namespace, by `unshare` or by `clone`; no ptrace, mount, bpf, reboot or module call; nothing typed into a terminal. | A seccomp filter, set before the app starts. |
 | Open files | The three standard ones. | Every other one closed before the box is built. |
 | Memory | It goes first when memory runs out, before the launcher. The shared memory and semaphores it made (the sound's mix is made of them, and they are the whole system's) are removed when it has ended, however it ended, and what was there before it is removed before it starts. | Its out-of-memory score; `zyapp sweep`, which `run_app` runs before the start and after every end. |
 | The system's keys | MENU, the volume keys and POWER are acted on outside the box, as over a port (tools/portkeys.c); MENU+START held still goes home. An app sees those presses on the pad's nodes, as it sees every key: one pad is one node, and the system's keys are keys of the pad. It can press none, grab none and change none. | The pad's nodes are read only, and the filter refuses every call that changes a pad. |
@@ -815,8 +824,11 @@ OpenGL ES 2 on Panfrost, played sound, read the pad and saved 1 MB to its
 folder on the card; MENU stopped it under the in-game menu and Continue let
 it go on; and 25 ways out (the games, the settings, the card's device, a
 socket, a signal to init, ptrace, mount, a device node, the clock, the
-backlight, the kernel's settings) were each refused. Not tried yet: a
-TrimUI handheld's driver, and the 4.9 kernel.
+backlight, the kernel's settings) were each refused.
+
+Tried with 1.1.3-rc.2 (2026-12-31), on TrimUI's kernels and drivers: on a
+Brick Pro (Linux 4.9) Files opened and closed from the shelf and Limit Test
+passed; on a Smart Pro S (Linux 5.15) Books and Files opened and closed.
 
 ### Which handhelds start apps
 
@@ -827,14 +839,23 @@ missing or says nothing, the handheld has no apps.
 `/usr/lib/zyperos`, `apps` in the "has" line of `/etc/zyperos/system`, and
 `HAS_APPS=1` in the card folder's device.sh. An image carries them where
 the handheld has portkeys, which is an app's MENU, its POWER and its way
-home: the RG35XX SP has none yet, so its image has no zyapp and it starts
-no apps until it does.
+home. On the RG35XX SP portkeys goes with its ports' files: where device.sh
+finds those not whole, it says `HAS_APPS=0` too.
+
+**Which box the image has.** The box is the image's, and launch.sh is the
+card's, which can be the newer of the two. So the box has a version
+(`ZYRUN_BOX` in `src/zyrun.h`), and launch.sh asks for the one that an app of
+the store needs (`APPS_BOX`), with the question below. On a system whose box
+is older, Files, Books and Limit Test start, the builds that launch.sh names.
+Every other app is refused, and the launcher says that it needs a newer
+ZyperOS and where System Update is.
 
 **Whether the kernel can hold a box** only the kernel that runs can say, so
 it is asked: the card's launch.sh runs `zyrun --probe` when the first app is
 started (`apps_probe`), never at a start of the handheld, which runs no
 program for apps. The answer is kept in the system's own folder on the
-card, under the kernel's own line, the image's version and the level asked, so a later start
+card, under the kernel's own line, the image's version, the level asked and
+the version asked of the box, so a later start
 reads one small file and asks nobody, and a new kernel or system is asked
 again. A no that may be over at the next start (the question could not be
 asked, no cgroup2 was mounted) is not kept. Until the answer is known, the
@@ -874,37 +895,51 @@ the config the kernel was made with to that list: with one option missing it
 stops, and there is no image. The number is each kernel's own: it goes up for
 a repair of that kernel, which no option shows.
 That says what the kernel was built with. That it does it is seen on the
-handheld, at its first app's start (below).
+handheld, with Limit Test (below).
 
-**The first app.** A box that was never tried on a handheld is not one a
-release offers. device.sh's `APPS_TRIED` is the Board item where the first
-app started on that handheld is written down, with what Limit Test
-(`tools/limit-test/`, on a test card, where `tools/limit-test-card.sh` puts
-it, and in no release and no catalog) said there: 512
-threads and then 512 programs reached and the next one refused, a new program
-after them, and nothing of it left behind. While it is empty a release has no
-apps there. A test card's build (`-test.N`) has them, on a kernel that states
-the level, so that the first app can be started at all. A release candidate
-(`-rc.N`) goes to everybody on the Test channel, so there Apps and the store
-open for the first packs alone: launch.sh knows Books and Files, which the
-store has, and Limit Test, which a tester copies to the card by hand, each by
-the SHA-256 of its one pack (`APPS_FIRST_PACKS`), not by a folder's name, and
-no other app starts. So a new build of Books or Files waits in the catalog
-until a release candidate names it. An app that launch.sh refuses, or that
-does not start, is named once over the shelf as the launcher comes back, with
-why (`/tmp/zyperos_app_no`). With no sum there a release candidate
-opens Apps for nobody. Nor do the launcher and zystore (which
-reads the sums in `ZYPEROS_APPS_FIRST`) open another
-pack for its name and picture there, which would mount it: it reads the word
-`apps-first` in the has line, and an app whose files are not beside its pack
-is on the shelf by its id.
+**Open.** device.sh's `APPS_OPEN=1` opens every app of the store on that
+handheld, in a release as in a release candidate: `apps_open` does not look
+at the version there. The kernel is asked all the same, and its no closes
+Apps on that handheld. The line is a decision and no proof: what ran on a
+real one is in the table below, and [feature-matrix.md](feature-matrix.md)
+says "Not tried yet" for the rest. `make check-app-run` has a list of its own
+of the images that are open, so opening or closing one takes both.
+
+**A new handheld** has no such line, and a release has no apps there. A test
+card's build (`-test.N`) has them, on a kernel that states the level, so that
+the first app can be started at all. A release candidate (`-rc.N`) goes to
+everybody on the Test channel, so there Apps and the store open for the first
+packs alone: launch.sh knows Books and Files, which the store has, and Limit
+Test, which a tester copies to the card by hand, each by the SHA-256 of its
+one pack (`APPS_FIRST_PACKS`), not by a folder's name, and no other app
+starts. So a new build of Books or Files waits in the catalog there until a
+release candidate names it. With no sum there a release candidate opens Apps
+for nobody. Nor do the launcher and zystore (which reads the sums in
+`ZYPEROS_APPS_FIRST`) open another pack for its name and picture there, which
+would mount it: it reads the word `apps-first` in the has line, and an app
+whose files are not beside its pack is on the shelf by its id.
+
+An app that launch.sh refuses, or that does not start, is named once over the
+shelf as the launcher comes back, with why (`/tmp/zyperos_app_no`).
+
+**Limit Test** (`tools/limit-test/`, in no release and no catalog) is the
+proof on a real one. It passes when it says 512 threads and then 512 programs
+reached and the next one refused, a new program after them, and, at its
+second start, nothing of the first left behind. A tester copies its folder to
+the card; `tools/limit-test-card.sh` puts it on a test card.
 
 Which handhelds start apps, as built today:
 
-| Handheld | Apps | Why |
-|---|---|---|
-| Pixel 2, the R36S family (R36S, R36S Plus, R36H, RGB20S, R46H), G350, Brick, Brick Pro, Smart Pro, Smart Pro S | once a first app was started on it | Their images carry the tools (`HAS_APPS=1`). A release has no apps there until its kernel has the limit on processes and states its level, and a first app was started on it (`APPS_TRIED`). [feature-matrix.md](feature-matrix.md) says which have it. |
-| RG35XX SP | not yet | Its image has no portkeys, so an app there would have no MENU, no POWER and no way home (`HAS_APPS=0`). |
+| Handheld | Apps in a release | Limit Test on a real one | Other apps seen on one |
+|---|---|---|---|
+| R36S family (R36S, R36S Plus, R36H, RGB20S, R46H, R36H Pro Max, R36 Ultra X) | open | passed on an R36S, 1.1.3-rc.1 | Books and Files |
+| Brick Pro | open | passed, 1.1.3-rc.2 | Files, 1.1.3-rc.2 |
+| Brick | open | not run yet; the Brick Pro's system and kernel are the Brick's | none yet |
+| Smart Pro S | open | not run yet | Books and Files, 1.1.3-rc.2 |
+| G350 | open | not run yet | Files, 1.1.3-rc.1 |
+| Pixel 2 | open | not run yet | none yet but the first cut of the box (above) |
+| Smart Pro | open | not run yet | none yet |
+| RG35XX SP | open | not run yet | none yet |
 
 `make check-zyapp` has a row for each handheld: that it has the tools or
 not, and what its kernel as built answers. `make check-appslevel` holds each
@@ -914,8 +949,9 @@ states none, one that states less, and with no line. The one thing
 the probe cannot ask without a mount is a pack's compression, so that check
 fails for a kernel that would pass the probe with no xz for squashfs.
 
-On Linux 4.9 a box is the same box, with these differences, none of them
-run on such a handheld yet:
+On Linux 4.9 a box is the same box, with these differences. Apps ran in it
+on a Brick Pro (1.1.3-rc.2), which shows the first and the last of them; the
+second was not tried on such a handheld yet:
 
 - `/proc` there has no `subset=pid` (Linux 5.8), so the box has the whole
   `/proc`, read only, with the system's other processes hidden: an app
@@ -939,8 +975,7 @@ run on such a handheld yet:
 - The picture goes through a vendor's EGL there and not through KMS, and
   SDL's driver for it asks the frame buffer for the screen's size, so the
   box has `/dev/fb0` (above). The vendor's library is closed and was read
-  by its strings only: what it opens in a box is known once an app has
-  drawn in one.
+  by its strings only; Files and Limit Test drew with it in a box.
 
 ## On the card
 
@@ -1386,8 +1421,9 @@ leaves on the card, and wait for nothing in a frame:
   line of it.
 - **Filter (step 3)** is the launcher's: Games, Apps and Tools list the
   records of their kind whose level is at or under the handheld's, whose
-  every `needs` word the handheld has (`stick`: a stick of either side, from
-  its profile, never its name), and whose build the catalog did not stop.
+  every `needs` word the handheld has (`stick`: a stick of either side; `video`:
+  a line in the facts of what it plays; both from its profile, never its
+  name; `src/appneeds.h`), and whose build the catalog did not stop.
 - **Pictures**: one `zystore art` for the app under the cursor and the four
   either side of it, the cursor's first, each app once while the list is
   the same. It gets all their icons first and then the pictures, the
@@ -1530,9 +1566,11 @@ anybody's to change. Where a stop line names the app and its pack does not
 say which build it is (no manifest in it that reads, another app's pack), it
 does not start either. An app with no stop line starts with no look at its
 pack. `launch.sh` starts an app only when the gate itself said yes: any
-other end of it, a crash among them, starts nothing. A card whose kept
-list is gone or no longer verifies starts its apps, as a handheld that was
-never on a network does: the stop is heard again at the next refresh.
+other end of it, a crash among them, starts nothing. An image can bring the
+signed list of its API level (`res/apps/lists`): it answers where the card
+keeps no list, one that no longer verifies, or an older one, so a system with
+a new level knows the stops before it is on a network. With neither list the
+apps start, and the stop is heard again at the next refresh.
 
 Packs from the card are for Developer Mode only: `zyper push` puts one in
 `Apps/<id>/`, marked as from the card. It runs in the same box, the shelf

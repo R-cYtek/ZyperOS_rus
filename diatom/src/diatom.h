@@ -63,6 +63,7 @@ typedef struct {
 	 * order, and leaves the last three NULL. */
 	struct retro_disk_control_ext_callback disc;
 	bool          disc_set;
+	bool          disc_named;   /* told a first disc other than the first (lastdisc.h) */
 	/* How many controller ports it said it has (SET_CONTROLLER_INFO), 0
 	 * while it has not said: kept per core for the disc tray's reason */
 	int           ports;
@@ -75,6 +76,12 @@ typedef struct {
 	 * once, when the core is opened. A core that is not shipped is closed
 	 * after each game. */
 	bool          shipped;
+#define CORE_SUM 65
+	char          sum[CORE_SUM];   /* its sha256 as the card's index has it, "" for none */
+	/* It has asked for the save folder since it was opened. What it was told
+	 * it may keep for as long as it is open: Beetle NeoPop, Snes9x and
+	 * Gearcoleco ask in retro_init alone (run_session, for a clip) */
+	bool          save_heard;
 	/* Whether this core was handed cheat codes it still holds (cheats.c),
 	 * so the next game on it is reset first */
 	bool          cheats_held;
@@ -149,6 +156,14 @@ void diatom_core_stop(diatom_core *c);
 /* Whether its game's own save is one Diatom cannot see, written by the core
  * from what it holds (core.c) */
 bool diatom_core_hides_save(const diatom_core *c);
+/* Whether a clip of its game plays as it was played (clipcores.h) */
+bool diatom_core_replays(const diatom_core *c);
+/* The core of `path`, its game over, put down and closed if it has asked for
+ * the save folder since it was opened: the next game opens it anew. Before the
+ * folder changes, as it may write to the one it heard of until it is closed */
+void diatom_core_close_heard(const char *path);
+/* The save folder changed under a core that kept the pointer it was given (env.c) */
+void diatom_env_save_dir_now(void);
 /* How many cores the registry holds open now */
 int diatom_cores_open(void);
 
@@ -276,6 +291,9 @@ void diatom_env_link_hold(diatom_link_hold_fn fn);
  * again too, gathered over all of a turn's frames (a fast turn runs several):
  * the frame loop's own keys, read once a turn. Each call starts it again. */
 uint32_t diatom_env_pressed(void);
+/* What the pad did until now is nobody's: at a game's start, and as a pause
+ * ends */
+void     diatom_env_pad_forget(void);
 
 /* The libretro pointer the core reads this frame: the stylus's, from
  * screens.h, in the whole frame's -0x7fff..0x7fff. See env.c. */
@@ -486,6 +504,7 @@ typedef enum {
 	 * ends, answered REC with its path; in a pause at once, REC end=none
 	 * where there is none (after an ERROR where it failed). */
 	DIATOM_MSG_SETREC,
+	DIATOM_MSG_SETCLIP,
 	/* The launcher wants the battery save on the card now (the lid's sleep,
 	 * which is about to freeze this process), and Diatom answers FLUSHED
 	 * once it is there, a write still in the writer's hands with it; a save
@@ -513,7 +532,7 @@ typedef struct {
 	char resume[1024];     /* RUN: state to load at start, if it exists */
 	char exit_state[1024]; /* RUN: state written on every way out */
 	char preview[1024];    /* RUN: BMP of the frame, on pause and on exit */
-	char card[1024];       /* RUN: BMP of a frame for the game's card, once */
+	char card[1024];       /* RUN: picture of a frame for the game's card, once */
 	/* RUN: the folder this game's battery save (.srm, .rtc) is in, where it
 	 * is not the --save folder: its system's, Sync's (ZyperOS's
 	 * src/syncd.h). The core's own save folder stays --save's. */
@@ -624,6 +643,10 @@ typedef struct {
 	/* RUN novulkan=1: this game's Vulkan start crashed Diatom before
 	 * (crashline.h, draw=vulkan), so it draws with OpenGL ES */
 	int  novulkan;
+	/* RUN firstdisc=1: the player starts the game over, or the Diatom before
+	 * this one died as it loaded it. A game on several discs starts on its
+	 * first one and not on the one it was left on (lastdisc.h) */
+	int  firstdisc;
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */
@@ -653,15 +676,30 @@ typedef struct {
 	 * name ("/mnt/SDCARD/Screenshots/NES/Zelda"), the time and ".png" added;
 	 * absent, no screenshot */
 	char shots[1024];
+	/* RUN clipof=: what a clip of this game says it is of (clipfile.h), the
+	 * game's path under the card's folder of games; absent, X in a rewind
+	 * saves none */
+	char clipof[1024];
+	/* RUN clip=PATH: this is no game to play but a clip of one to show, for as
+	 * long as the player looks at it; clipnav=1: there is one before it,
+	 * =2: one after it, =3: both; clipenc=: what makes a video of it;
+	 * clipfoot=: the launcher's parts of its controls (clipfoot.h).
+	 * It ends with CLIP go=back, prev or next. */
+	char clip[1024], clipenc[1024], clipfoot[128];
+	int  clipnav;
+	int  clipvhs;     /* VHS Effect is on over it */
+	/* SETCLIP do=, for the clip that is paused for its menu (PAUSED
+	 * for=clip), done as it goes on: "here" plays the game from there,
+	 * "frame" saves the picture, "trim", "video", "loop" with loop=0 off, 1
+	 * all of it and 2 a part */
+	char clipdo[12];
+	int  clipon;
 	/* RUN rec=: what makes a screen recording's video of the game (ZyperOS's
 	 * zyrec, src/rec.h), a program's path: MENU's screenshot chord held
 	 * starts one and ends it. "off": this handheld records, and not this
 	 * system's games: the hold takes the screenshot and says so. Absent, no
 	 * hold at all: the chord is its press, as ever */
 	char rec[1024];
-	/* RUN clip=PATH: the encoder for a video of a rewind's tape, X while
-	 * Rewind is held (clip.h), where the game's own recording is not on too */
-	char clip[1024];
 	/* RUN tapewords=PATH: the words over a rewind and fast forward in the
 	 * player's language (tapewords.h); absent, English */
 	char tapewords[128];
@@ -712,11 +750,11 @@ typedef struct {
 	 * straight through: the host's business is which, the port's is how,
 	 * and nothing in between reads it. Empty means the default. */
 	char device[128];
-	char dmode[32];        /* SETDISPLAY: a name from diatom_modes[].
+	char dmode[32];        /* SETDISPLAY and RUN: a name from diatom_modes[].
 	                        * SETCHANNELS: one from diatom_channels_names[].
 	                        * Both arrive as `mode=`, so one slot. */
-	char dfilter[16];      /* SETDISPLAY: a name from diatom_filters[] */
-	char dstrength[8];     /* SETDISPLAY: an old screen's strength, 0 to 100
+	char dfilter[16];      /* SETDISPLAY and RUN: a name from diatom_filters[] */
+	char dstrength[8];     /* SETDISPLAY and RUN: an old screen's strength, 0 to 100
 	                        * percent (diatom_port_strength); empty leaves it */
 	int  index, count;     /* SETLEVEL: `count` is POSITIONS, not a max index.
 	                        * OVERLAY: `count` is the duration in ms, sent as
@@ -790,6 +828,14 @@ bool diatom_env_sticks_pushed(void);
  * itself and for the core, in place of the port's own two */
 void     diatom_env_input_poll(void);
 uint32_t diatom_env_input_state(void);
+/* The pad looked at between two frames for MENU alone: true once it is up,
+ * with nothing else pressed since the core's last poll. What is pressed
+ * otherwise is kept, and the core's next poll has it as if it had come then:
+ * the game and the hotkeys see nothing of this look. */
+bool     diatom_env_menu_let_go(void);
+/* When MENU first came up since this was last asked, the port's word
+ * (diatom_port_input_menu_up); 0 when it did not, or has no time */
+uint64_t diatom_env_menu_up(void);
 /* Before each retro_run: the pad is read once a frame, at the core's poll or
  * its first question, whichever comes first (env.c, cb_input_poll) */
 void diatom_env_frame_begin(void);
@@ -887,6 +933,8 @@ bool diatom_save_same(void);
 /* The core shows battery RAM for this game */
 bool diatom_save_seen(void);
 void diatom_save_home(void);
+/* Whether a state core `name` `version` wrote is one for this core (save.c) */
+bool diatom_state_fits(diatom_core *c, const char *name, const char *version, bool shelf);
 bool diatom_state_save(diatom_core *c, const char *path);
 /* Whether that one came to nothing for the card's sake, full or at fault: the
  * file from before is there as it was. False for a core that keeps no state. */
@@ -896,8 +944,8 @@ bool diatom_state_load(diatom_core *c, const char *path);
 /* A state saved or loaded while the game runs (SAVE and LOAD outside the
  * menu: the hotkeys' quick slot): the core's half here, on the frame thread,
  * and the card's on a thread of its own, so the game does not stop for it.
- * One at a time. _save_bg takes `pic`, a malloc'd picture of `pic_n` bytes
- * written to `pic_path` after the state (or NULL). _bg_poll, once a turn,
+ * One at a time. _save_bg takes `pic`, its pixels the job's from
+ * then on, written to `pic_path` after the state (or NULL). _bg_poll, once a turn,
  * says a job is over: its kind, path and whether it worked, a load handed to
  * the core first when `apply`; with `wait` it waits for one in flight. The
  * two above wait for one too, so nothing reads a state half written. */
@@ -905,8 +953,13 @@ typedef enum { DIATOM_BG_NONE, DIATOM_BG_SAVE, DIATOM_BG_LOAD } diatom_bg_kind;
 /* A file written whole or not at all: write, fsync, rename (save.c). From
  * any thread. */
 bool diatom_write_atomic(const char *path, const void *data, size_t n);
-bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path,
-                          uint8_t *pic, size_t pic_n);
+/* A picture still to be written: `w` x `h` pixels of `bpp` bytes, rows
+ * packed, to be made a PNG; or, with `n`, a whole file's bytes as they are */
+typedef struct { uint8_t *px; int w, h, bpp; size_t n; } diatom_pic;
+/* Written whole at `path`, and `pic->px` freed: its length, 0 when it was
+ * not. A .png takes the place of a .bmp of its name (picname.h). Any thread. */
+size_t diatom_pic_write(const char *path, diatom_pic *pic);
+bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path, diatom_pic *pic);
 bool diatom_state_load_bg(diatom_core *c, const char *path);
 diatom_bg_kind diatom_state_bg_poll(diatom_core *c, bool wait, bool apply,
                                     char *path, size_t n, bool *ok);
@@ -994,8 +1047,6 @@ void     diatom_audio_tape_moved(diatom_tape_move how, long back);
  * play again */
 void     diatom_audio_tape_cue(double back, bool mute);
 double   diatom_audio_tape_behind(void);
-/* The tape's newest frames' sound (tapesound.h, ts_copy) */
-bool     diatom_audio_tape_copy(long frames, int16_t (**out)[2], uint32_t **len, double *rate);
 void     diatom_audio_tape_play(double speed, double us);
 void     diatom_audio_tape_stop(void);
 bool     diatom_audio_tape_plays(void);

@@ -38,7 +38,15 @@ else
 fi
 HAS_PORT_STILL=0   # a port's loading screen has nothing to hold here
 HAS_PORT_TURN=0    # its panel is not turned
-HAS_APPS=0         # no apps yet: nobody has started one on it
+HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the system call filter in its kernel
+# An app's MENU, its POWER and its way home are portkeys', which goes with the ports above
+[ "$HAS_PORTKEYS" = 1 ] || HAS_APPS=0
+# The level its apps need its kernel to state (src/zyrun.h, "What a kernel
+# states about apps"). Raised with plastron's board/rg35xxsp/linux/apps-level,
+# in one change.
+APPS_KERNEL=1
+# Every app of the store opens here, in a release too (launch.sh's apps_open)
+APPS_OPEN=1
 HAS_ZYHOME=1       # MENU+START held: zyhome knows its keys (tools/zyhome.c)
 HAS_USBDRIVE=1     # plastron's usbdrive with board/rg35xxsp/usbdrive.h (usbrole owns the link)
 # Only on an image whose usbdrive was built with them (its has line's

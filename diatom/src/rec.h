@@ -64,7 +64,6 @@ typedef struct {
 	rec_end end;
 	long    ms, frames, bytes, cpu_ms;
 	long    dropped, sound_dropped;   /* frames, and pieces of sound, with no room */
-	bool    clip;            /* rec_clip's */
 	int     w, h;            /* the picture's size as it began */
 	/* The clock above against the time it took, the first turn to the
 	 * stop: 100 is the game at its full speed, and less is a game this
@@ -80,15 +79,6 @@ static inline bool rec_on(void) { return atomic_load_explicit(&rec_running, memo
  * The program is started by the thread, never here. */
 bool rec_start(const rec_spec *s);
 
-/* A video of what is there already (clip.h): `feed` hands it all to the
- * encoder at `fd` with rec_give, on the thread, and says how long it is;
- * `drop` frees `ctx`, once, whatever comes of it (this returning false too).
- * Then as a recording that was ended: rec_closing, and rec_poll. It goes on
- * past the game's end, which does not wait for it (rec_finish). */
-typedef bool (*rec_feed)(void *ctx, int fd, int64_t *end);
-bool rec_clip(const rec_spec *s, rec_feed feed, void (*drop)(void *ctx), void *ctx);
-bool rec_give(int fd, const void *p, size_t n);
-
 /* The core's sound as it hands it over, on whatever thread it does; NULL for
  * silence that long */
 void rec_sound(const int16_t *s, size_t frames);
@@ -100,6 +90,10 @@ void rec_turn(const void *px, int w, int h, size_t pitch, diatom_pixfmt fmt, dou
 /* The game rests (its menu is up) or goes on. Nothing of a rest is in the
  * recording, whose clock is the game's sound: the two sides of it meet. */
 void rec_rest(bool on);
+/* For a recording that is made of what is there already, and not of a game
+ * somebody plays: waits until the ring is half empty or the encoder is through,
+ * so nothing is left out and it goes as fast as the encoder does */
+void rec_keep_up(void);
 /* How long it is so far, ms */
 uint32_t rec_ms(void);
 

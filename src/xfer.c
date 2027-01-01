@@ -164,6 +164,13 @@ void xfer_init(const char *roms_dir, const char *card_dir,
 		g_received.path[0] = '\0';
 }
 
+void xfer_add_folders(void)
+{
+	for (int i = 0; i < g_nroots; i++)
+		if (g_roots[i].app) return;
+	for (int i = 0; i < g_nfolders; i++) add_folder(i, g_card_dir);
+}
+
 int xfer_root_count(void) { return g_nroots; }
 
 const char *xfer_card_top(const xfer_root *rt)

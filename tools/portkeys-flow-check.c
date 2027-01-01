@@ -34,6 +34,7 @@
 #include "pkrumble.h"
 #include "pkline.h"
 #include "portmenu.h"
+#include "portpad.h"
 #include "portstates.h"
 #include "portwhy.h"
 #include "powerhold.h"
@@ -59,6 +60,7 @@
 #define KEY_MAX 0x2ff
 #define EVIOCGKEY(n) (n)
 #define EVIOCSCLOCKID 0x706b
+#define EVIOCGRAB 0x4590
 struct input_event { struct timeval time; uint16_t type, code; int32_t value; };
 #endif
 #ifndef input_event_sec
@@ -212,7 +214,19 @@ static void batt_save_drop(void) { save_drops++; }
 /* The in-game menu (menu_show, outside the extracted code): how often it was
  * asked for, what it answers, and the power key's file read after it */
 static int menu_shows, menu_answer;
-static int menu_show(void) { menu_shows++; return menu_answer; }
+/* What the menu is told and finds: when its MENU was let go, and what is still
+ * in the joypad's queue, which it reads on in (pads_give; the files themselves
+ * are tools/padgift-check.c's) */
+static int64_t menu_up_us, menu_since, menu_told;
+static int menu_finds, menu_pad;
+static char buzz_node[300];
+static int menu_show(void)
+{
+	menu_shows++;
+	menu_told = menu_up_us;
+	menu_finds = qlen[menu_pad] - qpos[menu_pad];
+	return menu_answer;
+}
 /* Over your PICO-8 (outside the extracted code): SELECT's hotkeys, judged
  * by the real tools/pkhot.c as the reader reads the joypad, and what they
  * ask for, here only counted; and Auto Off's clock, the real src/idle.c */
@@ -463,6 +477,7 @@ static ssize_t mock_read(int fd, void *out, size_t count)
 static int mock_ioctl(int fd, unsigned long request, void *data)
 {
 	int id = fd - 10;
+	if (request == EVIOCGRAB) { assert(!data); return 0; }   /* pads_free */
 	assert(id >= 0 && id < 2);
 	if (request == EVIOCSCLOCKID) {
 		assert(*(int *)data == CLOCK_REALTIME);
@@ -752,6 +767,8 @@ static int mock_lstat(const char *path, struct stat *st)
 #define poll mock_poll
 #define getppid mock_getppid
 #define kill mock_kill
+static bool pads_name(char *v, size_t len) __attribute__((unused));
+static void pads_give(void) __attribute__((unused));
 #include "portkeys-flow.inc"
 
 /* ---- an app's pause, before the stop ---------------------------------------
@@ -1920,6 +1937,21 @@ int main(void)
 		run_loop();
 		ck(menu_shows == 1 && steps == 0 && kills == 0 && queries == 2 && qpos[2] == qlen[2] && usb_drains == 1,
 		   "MENU alone: the in-game menu once, then the power key and the USB pads drained and the keys resynced");
+
+		/* A second MENU, down before this side has read the first: not
+		 * read here, for the menu to find. What came before the let-go is
+		 * this side's, and the let-go's own report the port's pad's */
+		reset(); has_menu[pad] = has_vol[vol] = true; ready = 1 << pad; menu_pad = pad;
+		put(pad, 1000000, EV_KEY, PK_BTN_MENU, 1);
+		put(pad, 1000000, EV_SYN, SYN_REPORT, 0);
+		put(pad, 1000050, EV_KEY, PK_BTN_MENU, 0);
+		put(pad, 1000050, EV_SYN, SYN_REPORT, 0);
+		put(pad, 1000110, EV_KEY, PK_BTN_MENU, 1);
+		put(pad, 1000110, EV_SYN, SYN_REPORT, 0);
+		pc_events = 0;
+		run_loop();
+		ck(menu_shows == 1 && menu_told == 1000050 && menu_finds == 2 && pc_events == 4,
+		   "MENU twice: the menu is told when the first was let go, and finds the second");
 
 		reset(); has_menu[pad] = has_vol[vol] = true; ready = 1 << pad;
 		put(pad, 1000000, EV_KEY, PK_BTN_MENU, 1);

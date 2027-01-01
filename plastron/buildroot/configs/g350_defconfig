@@ -67,6 +67,9 @@ BR2_PACKAGE_MESA3D_PX2_PANVK=y
 # path: over the own one of an FNA port that starts with Vulkan
 # (src/portgfx.h, sd/zyperos/launch.sh)
 BR2_PACKAGE_FNA3D=y
+# A second, newer Mesa for every other port whose Graphics says Vulkan, outside
+# the library path too: only such a port is led to it (src/portvk.h)
+BR2_PACKAGE_MESA3D_VULKAN=y
 BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y

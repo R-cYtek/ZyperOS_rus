@@ -236,7 +236,7 @@ static void both(const char *side)
 	key(EVC_BTN_START, 1);
 	key(EVC_BTN_SELECT, 1);
 	on(5000);
-	if (over_port) pc_let_go();
+	if (over_port) pc_rest();
 	else vpad_let_go();
 	vpad_looked = 0;
 	on(ZYRESCUE_MS + 3000);
@@ -297,7 +297,7 @@ int main(void)
 
 	/* Not held: zyhome hears the joypad, and judges the hold alone */
 	start("menu");
-	pc_let_go();
+	pc_rest();
 	pc_pad = 7;                       /* and never taken: another joypad */
 	key(EVC_BTN_START, 1);
 	key(EVC_BTN_SELECT, 1);

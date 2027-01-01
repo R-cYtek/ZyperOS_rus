@@ -7,6 +7,8 @@
 #include "ds/layout.h"
 #include "ui.h"
 
+#include <math.h>
+
 void ds_badge(SDL_Renderer *r, int cx, int cy, int d, ui_glyph g, bool lime, Uint8 al)
 {
 	const ds_theme *t = theme();
@@ -80,6 +82,23 @@ void ds_wait_dots(SDL_Renderer *r, int x, int cy, bool small, unsigned now, Uint
 	for (i = 0; i < 3; i++)
 		ui_round_rect(r, &(SDL_Rect){ x + i * (d + gap), cy - d / 2, d, d }, d / 2,
 		              ui_col(theme()->accent_ink, (Uint8)(al * A[(i - step + 3) % 3] + 0.5f)));
+}
+
+#define RING_TURN_MS 1200
+#define RING_DOTS    8
+
+void ds_wait_ring(SDL_Renderer *r, int cx, int cy, unsigned now)
+{
+	const float a = (float)(now % RING_TURN_MS) / RING_TURN_MS * 2 * (float)M_PI;
+
+	ui_round_rect(r, &(SDL_Rect){ cx - 52, cy - 52, 104, 104 }, 52, (SDL_Color){ 0, 0, 0, 150 });
+	for (int i = 0; i < RING_DOTS; i++) {
+		const float at = a - (float)i * 2 * (float)M_PI / RING_DOTS;
+		const int s = 10;
+
+		ui_round_rect(r, &(SDL_Rect){ cx + (int)lroundf(cosf(at) * 28) - s / 2, cy + (int)lroundf(sinf(at) * 28) - s / 2, s, s }, s / 2,
+		              (SDL_Color){ 255, 255, 255, (Uint8)(255 - i * 200 / RING_DOTS) });
+	}
 }
 
 void ds_bar_in(SDL_Renderer *r, const SDL_Rect *track, int fill, SDL_Color track_c, SDL_Color fill_c)

@@ -795,7 +795,7 @@ ko = 단축키 바꾸기
 ru = Обмен кнопок
 
 [album.videos]
-note = The album of every screen recording on the card, between Pictures and the games' own. As a phone's Videos. tight: under an album's picture, and a page's heading.
+note = The album of every screen recording and every clip on the card, between Pictures and the games' own. As a phone's Videos. tight: under an album's picture, and a page's heading.
 en = Videos
 zh-Hans = 视频
 es = Videos
@@ -807,20 +807,6 @@ it = Video
 vi = Video
 ko = 동영상
 ru = Видео
-
-[album.video_cannot]
-note = Album's viewer, in the middle of the screen where a recording would play: its file could not be played (damaged, or cut short). As album.cannot_show.
-en = This video cannot be played
-zh-Hans = 无法播放此视频
-es = No se puede reproducir este video
-pt-BR = Não dá para reproduzir este vídeo
-fr = Impossible de lire cette vidéo
-de = Dieses Video lässt sich nicht abspielen
-ja = このビデオは再生できません
-it = Impossibile riprodurre questo video
-vi = Không phát được video này
-ko = 이 동영상은 재생할 수 없어요
-ru = Это видео нельзя воспроизвести
 
 [album.video_count]
 note = How many videos: beside the Videos album's name on the line under the grid. As album.count.
@@ -914,7 +900,7 @@ ko = 공간을 비워야 녹화를 고쳐요
 ru = Записи нужно место
 
 [album.show]
-note = A row of Album's menu and of a picture's: the pictures in sight one after another on the whole screen, from this one, until a button is pressed. Title Case in English.
+note = A row of Album's menu and of a picture's: the pictures in sight one after another on the whole screen, from this one, until B. Title Case in English.
 en = Play Slideshow
 zh-Hans = 播放幻灯片
 es = Ver presentación
@@ -926,3 +912,619 @@ it = Avvia presentazione
 vi = Trình chiếu ảnh
 ko = 슬라이드쇼 재생
 ru = Слайд-шоу
+
+[album.clip_here]
+note = A clip (the last seconds of a game, saved from its rewind) that is paused, its menu's first row: the player plays the game on from that moment, for practice. Title Case in English.
+en = Play from Here
+zh-Hans = 从这里开始玩
+es = Jugar desde aquí
+pt-BR = Jogar a partir daqui
+fr = Jouer à partir d'ici
+de = Ab hier spielen
+ja = ここからプレイ
+it = Gioca da qui
+vi = Chơi từ đây
+ko = 여기부터 플레이
+ru = Играть отсюда
+
+[album.clip_back]
+note = The menu while a game is played on from a clip (album.clip_here), under Continue: the game is left and the clip is shown again. Title Case in English.
+en = Back to Clip
+zh-Hans = 返回片段
+es = Volver al clip
+pt-BR = Voltar ao clipe
+fr = Retour au clip
+de = Zurück zum Clip
+ja = クリップに戻る
+it = Torna alla clip
+vi = Quay lại clip
+ko = 클립으로 돌아가기
+ru = Вернуться к клипу
+
+[album.clip_loop]
+note = The same menu's row: whether the clip starts again when it ends. Its values are Off, album.clip_whole and album.clip_part.
+en = Loop
+zh-Hans = 循环
+es = Repetir
+pt-BR = Repetir
+fr = Répéter
+de = Wiederholen
+ja = ループ
+it = Ripeti
+vi = Lặp lại
+ko = 반복
+ru = Повтор
+
+[album.clip_whole]
+note = A value of album.clip_loop: all of the clip goes round.
+en = Whole Clip
+zh-Hans = 整个片段
+es = Todo el clip
+pt-BR = Clipe inteiro
+fr = Tout le clip
+de = Ganzer Clip
+ja = クリップ全体
+it = Tutta la clip
+vi = Cả đoạn
+ko = 전체 클립
+ru = Весь клип
+
+[album.clip_part]
+note = A value of album.clip_loop: only a section of the clip or the video goes round, which the player sets next. Title Case in English, as the row's other values
+en = Section
+zh-Hans = 选段
+es = Sección
+pt-BR = Trecho
+fr = Passage
+de = Abschnitt
+ja = 区間
+it = Sezione
+vi = Đoạn
+ko = 구간
+ru = Фрагмент
+
+[album.clip_frame]
+note = The same menu's row: the picture on the screen is saved as a screenshot. Title Case in English.
+en = Save This Frame
+zh-Hans = 保存这一帧
+es = Guardar este cuadro
+pt-BR = Salvar este quadro
+fr = Enregistrer cette image
+de = Dieses Bild sichern
+ja = このコマを保存
+it = Salva questo fotogramma
+vi = Lưu khung hình này
+ko = 이 장면 저장
+ru = Сохранить этот кадр
+
+[album.clip_trim]
+note = The same menu's row: a part of the clip is saved as a clip of its own. The first one stays as it is.
+en = Trim
+zh-Hans = 剪辑
+es = Recortar
+pt-BR = Cortar
+fr = Couper
+de = Kürzen
+ja = トリミング
+it = Taglia
+vi = Cắt
+ko = 자르기
+ru = Обрезать
+
+[album.clip_name]
+note = The same menu's row, and the keyboard's heading under it: a name for the clip.
+en = Name
+zh-Hans = 名称
+es = Nombre
+pt-BR = Nome
+fr = Nom
+de = Name
+ja = 名前
+it = Nome
+vi = Tên
+ko = 이름
+ru = Название
+
+[album.clip_video]
+note = The same menu's row: a video file is made of the clip, for a phone or a computer. The clip stays. Title Case in English.
+en = Export as Video
+zh-Hans = 导出为视频
+es = Exportar como video
+pt-BR = Exportar como vídeo
+fr = Exporter en vidéo
+de = Als Video exportieren
+ja = 動画として書き出す
+it = Esporta come video
+vi = Xuất thành video
+ko = 동영상으로 내보내기
+ru = Экспорт в видео
+
+[album.clip_no_game]
+note = A clip that cannot be played: its game is not on the card.
+en = The game of this clip is not on this card.
+zh-Hans = 这张卡上没有这个片段的游戏。
+es = El juego de este clip no está en esta tarjeta.
+pt-BR = O jogo deste clipe não está neste cartão.
+fr = Le jeu de ce clip n'est pas sur cette carte.
+de = Das Spiel dieses Clips ist nicht auf dieser Karte.
+ja = このクリップのゲームはこのカードにありません。
+it = Il gioco di questa clip non è su questa scheda.
+vi = Trò chơi của đoạn này không có trên thẻ này.
+ko = 이 클립의 게임이 이 카드에 없어요.
+ru = Игры этого клипа нет на этой карте.
+
+[album.clip_version]
+note = A clip that cannot be played: the emulator that made it is a different version than the one here.
+en = This clip was made with another version of the emulator. It cannot be played.
+zh-Hans = 这个片段是用另一版本的模拟器录制的，无法播放。
+es = Este clip se hizo con otra versión del emulador. No se puede reproducir.
+pt-BR = Este clipe foi feito com outra versão do emulador. Não dá para reproduzir.
+fr = Ce clip vient d'une autre version de l'émulateur. Il ne peut pas être lu.
+de = Dieser Clip stammt von einer anderen Version des Emulators. Er lässt sich nicht abspielen.
+ja = このクリップは別のバージョンのエミュレーターで作られたため、再生できません。
+it = Questa clip è stata creata con un'altra versione dell'emulatore. Non si può riprodurre.
+vi = Đoạn này được tạo bằng phiên bản giả lập khác nên không phát được.
+ko = 이 클립은 다른 버전의 에뮬레이터로 만들어져 재생할 수 없어요.
+ru = Этот клип сделан в другой версии эмулятора. Его нельзя воспроизвести.
+
+[album.clip_saves]
+note = A clip that cannot be played: this emulator gives no way to keep the game's own save out of it.
+en = This emulator cannot play clips.
+zh-Hans = 这个模拟器无法播放片段。
+es = Este emulador no puede reproducir clips.
+pt-BR = Este emulador não reproduz clipes.
+fr = Cet émulateur ne peut pas lire les clips.
+de = Dieser Emulator kann keine Clips abspielen.
+ja = このエミュレーターはクリップを再生できません。
+it = Questo emulatore non può riprodurre le clip.
+vi = Giả lập này không phát được đoạn cắt.
+ko = 이 에뮬레이터는 클립을 재생할 수 없어요.
+ru = Этот эмулятор не воспроизводит клипы.
+
+[album.clip_broken]
+note = A clip that cannot be played: its file is damaged or cut short.
+en = This clip is damaged. It cannot be played.
+zh-Hans = 这个片段已损坏，无法播放。
+es = Este clip está dañado. No se puede reproducir.
+pt-BR = Este clipe está danificado. Não dá para reproduzir.
+fr = Ce clip est endommagé. Il ne peut pas être lu.
+de = Dieser Clip ist beschädigt. Er lässt sich nicht abspielen.
+ja = このクリップは壊れているため、再生できません。
+it = Questa clip è danneggiata. Non si può riprodurre.
+vi = Đoạn này bị hỏng nên không phát được.
+ko = 이 클립은 손상되어 재생할 수 없어요.
+ru = Этот клип повреждён. Его нельзя воспроизвести.
+
+[album.clip_saved]
+note = The pop-up as a trimmed clip is saved as a clip of its own, first line, beside a frame of it; under it where it went (Screenshots/SNES, a folder's name). As hotkeys.shot_saved
+en = Clip saved
+zh-Hans = 片段已保存
+es = Clip guardado
+pt-BR = Clipe salvo
+fr = Clip enregistré
+de = Clip gespeichert
+ja = クリップを保存しました
+it = Clip salvata
+vi = Đã lưu clip
+ko = 클립 저장됨
+ru = Клип сохранён
+
+[album.clip_not_saved]
+note = The same pop-up's first line where it could not be saved, and the message where the clip's new name could not be; album.check_card is under it in the pop-up
+en = The clip was not saved
+zh-Hans = 片段未保存
+es = El clip no se guardó
+pt-BR = O clipe não foi salvo
+fr = Le clip n'a pas été enregistré
+de = Der Clip wurde nicht gespeichert
+ja = クリップを保存できませんでした
+it = La clip non è stata salvata
+vi = Chưa lưu được clip
+ko = 클립을 저장하지 못했어요
+ru = Клип не сохранён
+
+[album.frame_not_saved]
+note = The pop-up's first line where Save This Frame could not save its screenshot; album.check_card is under it
+en = The screenshot was not saved
+zh-Hans = 截图未保存
+es = La captura no se guardó
+pt-BR = A captura não foi salva
+fr = La capture n'a pas été enregistrée
+de = Der Screenshot wurde nicht gespeichert
+ja = スクリーンショットを保存できませんでした
+it = Lo screenshot non è stato salvato
+vi = Chưa lưu được ảnh chụp
+ko = 스크린샷을 저장하지 못했어요
+ru = Снимок не сохранён
+
+[album.check_card]
+note = Under album.clip_not_saved and album.frame_not_saved: what to do
+en = Check the card and try again.
+zh-Hans = 请检查存储卡后重试。
+es = Revisa la tarjeta e inténtalo de nuevo.
+pt-BR = Verifique o cartão e tente de novo.
+fr = Vérifiez la carte et réessayez.
+de = Prüfe die Karte und versuch es noch einmal.
+ja = カードを確認して、もう一度お試しください。
+it = Controlla la scheda e riprova.
+vi = Hãy kiểm tra thẻ rồi thử lại.
+ko = 카드를 확인하고 다시 해 보세요.
+ru = Проверьте карту и попробуйте снова.
+
+[album.sort_game]
+note = A choice of Sort By in Album: by the names of the games, each game's under its name.
+en = Game Name
+zh-Hans = 游戏名称
+es = Nombre del juego
+pt-BR = Nome do jogo
+fr = Nom du jeu
+de = Spielname
+ja = ゲーム名
+it = Nome del gioco
+vi = Tên trò chơi
+ko = 게임 이름
+ru = Название игры
+
+[album.sort_largest]
+note = A choice of Sort By in Album: the file that takes the most room on the card first.
+en = Largest First
+zh-Hans = 最大在前
+es = Primero las más grandes
+pt-BR = Maiores primeiro
+fr = Plus lourdes d'abord
+de = Größte zuerst
+ja = サイズの大きい順
+it = Prima le più grandi
+vi = Lớn nhất trước
+ko = 큰 순서
+ru = Сначала большие
+
+[album.hint_sort]
+note = The word by Y at the foot of Album's page: opens Sort By (sysmenu.sort_by). As short as it can be. tight
+en = Sort
+zh-Hans = 排序
+es = Ordenar
+pt-BR = Ordenar
+fr = Trier
+de = Sortieren
+ja = 並べ替え
+it = Ordina
+vi = Sắp xếp
+ko = 정렬
+ru = Порядок
+
+[album.several]
+note = A row of Album's menu: pick several pictures, to do one thing to all of them (delete, make them favorites).
+en = Select Several
+zh-Hans = 选择多个
+es = Seleccionar varias
+pt-BR = Selecionar várias
+fr = Sélectionner plusieurs
+de = Mehrere auswählen
+ja = 複数を選択
+it = Seleziona più di una
+vi = Chọn nhiều
+ko = 여러 개 선택
+ru = Выбрать несколько
+
+[album.select]
+note = The word by A while several are picked: the one under the cursor is picked too. A verb, as short as it can be. tight
+en = Select
+zh-Hans = 选择
+es = Seleccionar
+pt-BR = Selecionar
+fr = Choisir
+de = Auswählen
+ja = 選択
+it = Scegli
+vi = Chọn
+ko = 선택
+ru = Выбрать
+
+[album.unselect]
+note = The word by A while several are picked, on one that is picked: it is picked no more. A verb, as short as it can be. tight
+en = Clear
+zh-Hans = 取消
+es = Quitar
+pt-BR = Tirar
+fr = Retirer
+de = Abwählen
+ja = 解除
+it = Togli
+vi = Bỏ chọn
+ko = 해제
+ru = Снять
+
+[album.select_all]
+note = The word by START while several are picked, and a row of the menu then: every picture in sight is picked. tight
+en = Select All
+zh-Hans = 全选
+es = Todas
+pt-BR = Todas
+fr = Tout choisir
+de = Alle auswählen
+ja = すべて選択
+it = Tutte
+vi = Chọn hết
+ko = 모두 선택
+ru = Выбрать все
+
+[album.unselect_all]
+note = The word by START when every picture is picked, and a row of the menu then: none is picked any more. tight
+en = Clear All
+zh-Hans = 全部取消
+es = Ninguna
+pt-BR = Nenhuma
+fr = Tout retirer
+de = Alle abwählen
+ja = すべて解除
+it = Nessuna
+vi = Bỏ hết
+ko = 모두 해제
+ru = Снять все
+
+[album.selected]
+note = How many are picked, in place of the tabs at the top of the page, and the heading of the menu of what can be done to them.
+en.one = %d selected
+en.other = %d selected
+zh-Hans = 已选择 %d 项
+es.one = %d seleccionada
+es.other = %d seleccionadas
+pt-BR.one = %d selecionada
+pt-BR.other = %d selecionadas
+fr.one = %d sélectionnée
+fr.other = %d sélectionnées
+de.one = %d ausgewählt
+de.other = %d ausgewählt
+ja = %d 件を選択中
+it.one = %d selezionata
+it.other = %d selezionate
+vi = Đã chọn %d
+ko = %d개 선택됨
+ru.one = Выбрано: %d
+ru.other = Выбрано: %d
+
+[album.n_moved]
+note = The pop-up after Delete on several: they are in Recently Deleted (album.deleted), all of them. tight: one line of a pop-up.
+en.one = %d moved to Recently Deleted
+en.other = %d moved to Recently Deleted
+zh-Hans = %d 项已移到“最近删除”
+es.one = %d movida a Borradas hace poco
+es.other = %d movidas a Borradas hace poco
+pt-BR.one = %d movida para Apagadas há pouco
+pt-BR.other = %d movidas para Apagadas há pouco
+fr.one = %d déplacée dans Supprimées récemment
+fr.other = %d déplacées dans Supprimées récemment
+de.one = %d nach „Zuletzt gelöscht“ verschoben
+de.other = %d nach „Zuletzt gelöscht“ verschoben
+ja = %d 件を「最近削除した項目」に移しました
+it.one = %d spostata in Eliminate di recente
+it.other = %d spostate in Eliminate di recente
+vi = Đã chuyển %d mục vào Đã xóa gần đây
+ko = %d개를 최근 삭제된 항목으로 옮겼어요
+ru.one = В «Недавно удалённых»: %d
+ru.other = В «Недавно удалённых»: %d
+
+[album.n_restored]
+note = The pop-up after Restore on several in Recently Deleted: they are back in the Library. As album.restored, which says it of one. tight: one line of a pop-up.
+en.one = %d back in the Library
+en.other = %d back in the Library
+zh-Hans = %d 项已放回图库
+es.one = %d de vuelta en la Fototeca
+es.other = %d de vuelta en la Fototeca
+pt-BR.one = %d de volta à Fototeca
+pt-BR.other = %d de volta à Fototeca
+fr.one = %d de retour dans la Photothèque
+fr.other = %d de retour dans la Photothèque
+de.one = %d wieder in der Mediathek
+de.other = %d wieder in der Mediathek
+ja = %d 件をライブラリに戻しました
+it.one = %d di nuovo nella Libreria
+it.other = %d di nuovo nella Libreria
+vi = %d mục đã trở lại Thư viện
+ko = %d개가 보관함으로 돌아왔어요
+ru.one = Снова в библиотеке: %d
+ru.other = Снова в библиотеке: %d
+
+[album.n_full_ask]
+note = The question Delete asks for several when the card is so full that they cannot be kept in Recently Deleted (album.deleted), wrapped into lines over its two answers (Delete, Cancel). As album.full_ask, which says it of one.
+en.one = The card is full, so %d picture cannot go to Recently Deleted. Take it off the card now? This cannot be undone.
+en.other = The card is full, so %d pictures cannot go to Recently Deleted. Take them off the card now? This cannot be undone.
+zh-Hans = 存储卡已满，这 %d 项无法移到“最近删除”。现在就从存储卡删除吗？此操作无法撤销。
+es.one = La tarjeta está llena, así que %d imagen no puede ir a Borradas hace poco. ¿Quitarla de la tarjeta ahora? No se puede deshacer.
+es.other = La tarjeta está llena, así que %d imágenes no pueden ir a Borradas hace poco. ¿Quitarlas de la tarjeta ahora? No se puede deshacer.
+pt-BR.one = O cartão está cheio, então %d imagem não pode ir para Apagadas há pouco. Tirá-la do cartão agora? Não é possível desfazer.
+pt-BR.other = O cartão está cheio, então %d imagens não podem ir para Apagadas há pouco. Tirá-las do cartão agora? Não é possível desfazer.
+fr.one = La carte est pleine, donc %d image ne peut pas aller dans Supprimées récemment. La retirer de la carte maintenant\u00a0? Impossible d'annuler.
+fr.other = La carte est pleine, donc %d images ne peuvent pas aller dans Supprimées récemment. Les retirer de la carte maintenant\u00a0? Impossible d'annuler.
+de.one = Die Karte ist voll, deshalb kann %d Bild nicht nach „Zuletzt gelöscht“. Es jetzt von der Karte entfernen? Das lässt sich nicht rückgängig machen.
+de.other = Die Karte ist voll, deshalb können %d Bilder nicht nach „Zuletzt gelöscht“. Sie jetzt von der Karte entfernen? Das lässt sich nicht rückgängig machen.
+ja = カードがいっぱいのため、%d 件は「最近削除した項目」に移せません。今すぐカードから削除しますか？元に戻せません。
+it.one = La scheda è piena, quindi %d immagine non può andare in Eliminate di recente. Toglierla dalla scheda adesso? Non si può annullare.
+it.other = La scheda è piena, quindi %d immagini non possono andare in Eliminate di recente. Toglierle dalla scheda adesso? Non si può annullare.
+vi = Thẻ nhớ đã đầy nên không thể chuyển %d mục vào Đã xóa gần đây. Xóa khỏi thẻ ngay bây giờ? Không thể hoàn tác.
+ko = 카드가 가득 차서 %d개를 최근 삭제된 항목으로 옮길 수 없어요. 지금 카드에서 지울까요? 되돌릴 수 없습니다.
+ru.one = Карта заполнена, и в «Недавно удалённые» не поместится картинок: %d. Убрать их с карты сейчас? Это нельзя отменить.
+ru.other = Карта заполнена, и в «Недавно удалённые» не поместится картинок: %d. Убрать их с карты сейчас? Это нельзя отменить.
+
+[album.n_faved]
+note = The pop-up after Add to Favorites on several. tight: one line of a pop-up.
+en.one = %d added to Favorites
+en.other = %d added to Favorites
+zh-Hans = %d 项已加入收藏
+es.one = %d añadida a favoritas
+es.other = %d añadidas a favoritas
+pt-BR.one = %d adicionada às favoritas
+pt-BR.other = %d adicionadas às favoritas
+fr.one = %d ajoutée aux favoris
+fr.other = %d ajoutées aux favoris
+de.one = %d zu Favoriten hinzugefügt
+de.other = %d zu Favoriten hinzugefügt
+ja = %d 件をお気に入りに追加しました
+it.one = %d aggiunta alle preferite
+it.other = %d aggiunte alle preferite
+vi = Đã thêm %d mục vào yêu thích
+ko = %d개를 즐겨찾기에 추가했어요
+ru.one = Добавлено в избранное: %d
+ru.other = Добавлено в избранное: %d
+
+[album.n_unfaved]
+note = The pop-up after Remove from Favorites on several. tight: one line of a pop-up.
+en.one = %d removed from Favorites
+en.other = %d removed from Favorites
+zh-Hans = %d 项已取消收藏
+es.one = %d quitada de favoritas
+es.other = %d quitadas de favoritas
+pt-BR.one = %d tirada das favoritas
+pt-BR.other = %d tiradas das favoritas
+fr.one = %d retirée des favoris
+fr.other = %d retirées des favoris
+de.one = %d aus Favoriten entfernt
+de.other = %d aus Favoriten entfernt
+ja = %d 件をお気に入りから外しました
+it.one = %d tolta dalle preferite
+it.other = %d tolte dalle preferite
+vi = Đã bỏ %d mục khỏi yêu thích
+ko = %d개를 즐겨찾기에서 뺐어요
+ru.one = Убрано из избранного: %d
+ru.other = Убрано из избранного: %d
+
+[album.n_saved]
+note = The pop-up after Save to Handheld on several of the Immich server's photos. Pictures is the card's folder and is never translated. tight: one line of a pop-up.
+en.one = %d saved to Pictures
+en.other = %d saved to Pictures
+zh-Hans = %d 项已保存到 Pictures
+es.one = %d guardada en Pictures
+es.other = %d guardadas en Pictures
+pt-BR.one = %d salva em Pictures
+pt-BR.other = %d salvas em Pictures
+fr.one = %d enregistrée dans Pictures
+fr.other = %d enregistrées dans Pictures
+de.one = %d in Pictures gespeichert
+de.other = %d in Pictures gespeichert
+ja = %d 件を Pictures に保存しました
+it.one = %d salvata in Pictures
+it.other = %d salvate in Pictures
+vi = Đã lưu %d ảnh vào Pictures
+ko = %d장을 Pictures에 저장했어요
+ru.one = Сохранено в Pictures: %d
+ru.other = Сохранено в Pictures: %d
+
+[album.n_forever_ask]
+note = The question Delete Forever asks for several, wrapped into lines over its two answers (Delete, Cancel). Says it cannot be undone. As album.forever_ask.
+en.one = Take %d picture off the card now? This cannot be undone.
+en.other = Take %d pictures off the card now? This cannot be undone.
+zh-Hans = 现在就从存储卡删除这 %d 项吗？此操作无法撤销。
+es.one = ¿Quitar %d imagen de la tarjeta ahora? No se puede deshacer.
+es.other = ¿Quitar %d imágenes de la tarjeta ahora? No se puede deshacer.
+pt-BR.one = Tirar %d imagem do cartão agora? Não é possível desfazer.
+pt-BR.other = Tirar %d imagens do cartão agora? Não é possível desfazer.
+fr.one = Retirer %d image de la carte maintenant ? Impossible d'annuler.
+fr.other = Retirer %d images de la carte maintenant ? Impossible d'annuler.
+de.one = %d Bild jetzt von der Karte entfernen? Das lässt sich nicht rückgängig machen.
+de.other = %d Bilder jetzt von der Karte entfernen? Das lässt sich nicht rückgängig machen.
+ja = %d 件を今すぐカードから削除しますか？元に戻せません。
+it.one = Togliere %d immagine dalla scheda adesso? Non si può annullare.
+it.other = Togliere %d immagini dalla scheda adesso? Non si può annullare.
+vi = Xóa %d mục khỏi thẻ ngay bây giờ? Không thể hoàn tác.
+ko = %d개를 지금 카드에서 지울까요? 되돌릴 수 없습니다.
+ru.one = Убрать с карты сейчас картинок: %d? Это нельзя отменить.
+ru.other = Убрать с карты сейчас картинок: %d? Это нельзя отменить.
+
+[album.slideshow]
+note = The heading of the slideshow's Details, and its name alone: album.show is the row that starts it. One word where it can be.
+en = Slideshow
+zh-Hans = 幻灯片
+es = Presentación
+pt-BR = Apresentação
+fr = Diaporama
+de = Diashow
+ja = スライドショー
+it = Presentazione
+vi = Trình chiếu
+ko = 슬라이드쇼
+ru = Слайд-шоу
+
+[album.show_each]
+note = A row of the slideshow's Details: how long each picture stays. Its value is speed.seconds.
+en = Each Picture
+zh-Hans = 每张图片
+es = Cada imagen
+pt-BR = Cada imagem
+fr = Chaque image
+de = Jedes Bild
+ja = 画像ごとの時間
+it = Ogni immagine
+vi = Mỗi ảnh
+ko = 사진당 시간
+ru = Каждый снимок
+
+[album.show_order]
+note = A row of the slideshow's Details: the order the pictures come in. Its values are album.show_as_shown and album.show_shuffled.
+en = Order
+zh-Hans = 顺序
+es = Orden
+pt-BR = Ordem
+fr = Ordre
+de = Reihenfolge
+ja = 順番
+it = Ordine
+vi = Thứ tự
+ko = 순서
+ru = Порядок
+
+[album.show_as_shown]
+note = A value of album.show_order: the order the page shows them in.
+en = As Shown
+zh-Hans = 按页面顺序
+es = Como en la lista
+pt-BR = Como na lista
+fr = Comme affiché
+de = Wie angezeigt
+ja = 表示順
+it = Come mostrato
+vi = Như đang hiện
+ko = 표시된 순서
+ru = Как в списке
+
+[album.show_shuffled]
+note = A value of album.show_order: in a random order.
+en = Shuffled
+zh-Hans = 随机
+es = Aleatorio
+pt-BR = Aleatória
+fr = Aléatoire
+de = Zufällig
+ja = シャッフル
+it = Casuale
+vi = Ngẫu nhiên
+ko = 무작위
+ru = Случайный
+
+[album.show_names]
+note = A row of the slideshow's Details: whether each song's name is shown as the song begins. On or Off.
+en = Song Names
+zh-Hans = 歌曲名称
+es = Nombres de canciones
+pt-BR = Nomes das músicas
+fr = Titres des morceaux
+de = Songtitel
+ja = 曲名の表示
+it = Titoli dei brani
+vi = Tên bài hát
+ko = 곡 제목
+ru = Названия песен
+
+[album.show_silent]
+note = On the slideshow's controls, in the place of the song's name, when no music plays.
+en = No music
+zh-Hans = 无音乐
+es = Sin música
+pt-BR = Sem música
+fr = Pas de musique
+de = Keine Musik
+ja = 音楽なし
+it = Nessuna musica
+vi = Không có nhạc
+ko = 음악 없음
+ru = Без музыки

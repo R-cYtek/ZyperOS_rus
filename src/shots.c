@@ -537,6 +537,7 @@ int shot_home = -1;
  * pseudo-locale, on a host), whatever MENU > Language saved; NULL for it */
 const char *shot_lang;
 const char *shot_tapewords;
+const char *shot_clipcontrols[2];
 /* --cheer MS: the cheer for the first games, MS into it, over the home */
 int shot_cheer = -1;
 /* --songpop "HEAD|BODY" [MS]: Zyper's pop-up with a song (DESIGN.md 11.22),
@@ -1890,8 +1891,11 @@ static void controls_fit_report(app *a)
 		ctl_set_chords(&pd->chords);
 		for (p = 0; home && p < CTL_PAGES; p++) {
 			char keys[CTL_MAX_ROWS][CTL_KEYS_MAX];
-			int n = ctl_rows((ctl_page)p, rows);
+			int n;
 
+			/* Album's with the widest pair its Shortcuts can give it, and every row */
+			ctl_set_album((const char *const[]){ "START", "R2" }, (const char *const[]){ "L1", "R1" }, true);
+			n = ctl_rows((ctl_page)p, rows);
 			/* measured as drawn, the buttons as glyphs */
 			ctl_glyph_rows(rows, n, keys);
 
@@ -2215,7 +2219,8 @@ static void shot_draw_look(app *a)
 
 		if (ch && shot_pick_at >= 0) {
 			ui_fit_frame();   /* the list covers the page's words (the host's fit check) */
-			shot_list_draw(a, ch->title ? ch->title : T(!strcmp(t, "game") ? S_PUTDOWN_OFF_AFTER : S_PUTDOWN_PLAYS), ch, menu_std_width(a), MENU_ZYPEROS);
+			shot_list_draw(a, ch->title ? ch->title : T(!strcmp(t, "game") ? S_PUTDOWN_OFF_AFTER : !strcmp(t, "home") && shot_look_row == 0 ? S_SYSMENU_SCREENSAVER : S_PUTDOWN_PLAYS),
+			               ch, menu_std_width(a), MENU_ZYPEROS);
 		}
 		return;
 	}
@@ -2545,6 +2550,7 @@ static void shot_compose_once(app *a)
 		return;
 	}
 	if (shot_album) {
+		quick_shot_song();                       /* --nowplaying's, in the slideshow */
 		album_shot(a);
 		if (shot_popup) pill_popup(a);
 		return;

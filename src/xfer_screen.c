@@ -635,7 +635,8 @@ struct xfer_logs_kit {
 	syncd_device sd[SYNCD_DEVICES];
 	mesh_status  mesh;
 	char         now_ssid[WIFI_SSID_MAX];
-	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES + MESH_PRIVATE];
+	char         said[WIFI_MAX_NETS + 1][WIFI_SSID_SAID];   /* each network's name as a log has it, the joined one's last */
+	const char  *secrets[2 * (WIFI_MAX_NETS + 1) + BT_MAX + 4 + 2 * SYNCD_DEVICES + MESH_PRIVATE];
 	int          n;
 	char         logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2];
 	char         folder[64], name[96];
@@ -681,11 +682,19 @@ xfer_logs_kit *xfer_logs_gather(bool with_saved)
 	folder = k->folder;
 	about = k->about;
 	saved = wifi_known(nets, WIFI_MAX_NETS);
-	for (i = 0; i < saved; i++) secrets[n++] = nets[i].ssid;
+	/* As it is, a driver's line in the kernel's log, and as the supplicant writes it */
+	for (i = 0; i < saved; i++) {
+		secrets[n++] = nets[i].ssid;
+		secrets[n++] = wifi_ssid_said(nets[i].ssid, k->said[i]);
+	}
 	/* The one joined is in the list above from its join on; the look's too,
 	 * for a list that did not come */
 	snprintf(now_ssid, sizeof k->now_ssid, "%s", wifi_look()->ssid);
-	if (now_ssid[0]) secrets[n++] = now_ssid;
+	wifi_ssid_said(now_ssid, k->said[WIFI_MAX_NETS]);
+	if (now_ssid[0]) {
+		secrets[n++] = now_ssid;
+		secrets[n++] = k->said[WIFI_MAX_NETS];
+	}
 	nb = bt_bonded(bt, BT_MAX);
 	for (i = 0; i < nb; i++) secrets[n++] = bt[i].name;
 	if (ra_signed_in() && ra_user()) secrets[n++] = ra_user();
@@ -729,7 +738,7 @@ xfer_logs_kit *xfer_logs_gather(bool with_saved)
 		ABOUT("Card: %.1f GB free of %.1f GB\n",
 		      (double)vf.f_bavail * vf.f_frsize / 1e9, (double)vf.f_blocks * vf.f_frsize / 1e9);
 	ABOUT("Auto Off: %d s\n", g_logs_app ? g_logs_app->auto_off : -1);
-	ABOUT("Wi-Fi: %s\n", now_ssid[0] ? now_ssid : "not connected");
+	ABOUT("Wi-Fi: %s\n", now_ssid[0] ? k->said[WIFI_MAX_NETS] : "not connected");
 	ABOUT("Paired headsets: %d\n", nb);
 	/* What the handheld has (src/hwreport.h): its panel, inputs, GPU, Wi-Fi
 	 * chip, closed files, and the start's marks */
@@ -1107,12 +1116,14 @@ static const char *xfer_folder_icon(const char *folder)
 }
 
 /* The card folders of the apps on the card, each a place of the page's
- * (hare_set_folders): Books' own, for one */
-static void xfer_app_folders(void)
+ * (hare_set_folders): Books' own, for one. False while the start has not said
+ * yet whether Apps are open: no place then, and asked again (xs_tick) */
+static bool xfer_app_folders(void)
 {
 	const char *names[XFER_FOLDERS_MAX];
 	app_item *v = NULL;
-	int n = apps_has() ? apps_list(P_CARD, &v, NULL) : 0, got = 0, over = 0;
+	const int may = apps_folders();
+	int n = may > 0 ? apps_list(P_CARD, &v, NULL) : 0, got = 0, over = 0;
 
 	for (int i = 0; i < n; i++) {
 		bool twice = !v[i].known || !v[i].folder[0];
@@ -1125,6 +1136,7 @@ static void xfer_app_folders(void)
 	if (over) fprintf(stderr, "xfer: %d more apps' folders than the %d places\n", over, XFER_FOLDERS_MAX);
 	hare_set_folders(names, got);
 	free(v);
+	return may >= 0;
 }
 
 /* A folder directly in the second card's games folder, as hare_set_card2
@@ -2173,7 +2185,7 @@ static bool xs_open(app *a, int way)
 	 * by EmulationStation's names too (hare_set_card2) */
 	hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL,
 	               g_xfer_sys_ok ? xfer_card2_system : NULL);
-	xfer_app_folders();
+	g_xs.folders_due = !xfer_app_folders();
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
@@ -2224,6 +2236,12 @@ void xs_tick(app *a)
 	char ip[64];
 
 	if (!g_xs.on) return;
+	/* Opened in the start's first seconds, before Apps had their answer: the
+	 * apps' places as it comes, whichever screen is up */
+	if (g_xs.folders_due && xfer_app_folders()) {
+		g_xs.folders_due = false;
+		hare_add_folders();
+	}
 	g_xs.busy = hare_poll();
 	hare_status(&g_xs.st);
 	if (hare_signed_once() || (g_xs.cable && sshlink_sessions() > 0)) g_xs.met = true;

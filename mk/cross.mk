@@ -446,7 +446,7 @@ $(BUILD)/zyapp: tools/zyapp.c tools/zycard.h src/cardlogs.h src/reportcard.h src
 # System Update's program has none: every path is bounded (store/main.c, main)
 STORE_SRC := store/main.c store/rules.c store/status.c src/appcat.c src/signed/appcat_kept.c \
              src/signed/listsign.c src/zypack.c src/zyapp.c src/atomic.c
-$(BUILD)/zystore: $(STORE_SRC) store/store.h src/appcat.h src/appfirst.h src/signed/listsign.h src/zypack.h src/zyapp.h src/cardown.h src/cardruns.h src/deepwalk.h src/atomic.h
+$(BUILD)/zystore: $(STORE_SRC) store/store.h src/appcat.h src/appfirst.h src/appneeds.h src/signed/listsign.h src/zypack.h src/zyapp.h src/cardown.h src/cardruns.h src/deepwalk.h src/atomic.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Wno-format-truncation -std=gnu11 -D_GNU_SOURCE \
 	      -DZYPEROS_VERSION='"$(VERSION)"' -Isrc -Istore -I$(SYSROOT)/usr/include \

@@ -45,7 +45,8 @@ int round_rect_inset(int radius, int k, int from);
 
 /* The rects of the rect at (x, y), w by h, with corners of `radius` (already
  * round_rect_radius'd, at most ROUND_MAX), into `out`; how many. The middle
- * comes first, and may be empty (h == 2 * radius). */
+ * comes first, where there is one: none with h == 2 * radius, and no rect here
+ * is ever empty, as SDL's software renderer fills one a row high. */
 int round_rect_rects(int x, int y, int w, int h, int radius, rr_rect *out);
 
 #endif

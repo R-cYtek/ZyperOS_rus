@@ -61,4 +61,7 @@ bool video_title(const char *track, char *out, size_t n);
  * card), the cursor on `row`, a show's counted through every season */
 void video_shot(app *a, const char *page, int arg, int row);
 
+/* A video's Repeat, MENU's row and a video's Loop alike, kept */
+void video_repeat_set(muq_mode mode);
+
 #endif

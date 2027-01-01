@@ -34,6 +34,7 @@ host's own profile and the Pixel 2's (--device after the game):
     it is locked, POWER (12), on which portkeys ends the program and turns
     the handheld off. The clock landscape covers the port's green frame
     when the lock opens and when it wakes. It also works without a frame.
+  - MENU again while the menu is still on its way: Quick Settings;
   - over a port with save states (the hand-over src/portstates.h describes, a
     stand-in for the helper on the socket): Save, Load and, with one there,
     Undo Load; each reason the helper gives said once and the menu kept; a
@@ -58,6 +59,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 import scratch
@@ -237,6 +239,82 @@ def sheet_walk(dw, start, card, flags):
     (flags / 'zyperos-port-still.raw').unlink()
 
 
+def words_walk(dw, start, card, flags):
+    """How to stop a recording, over a port (src/record.h, record_words_port):
+    the menu makes the pill's words again as it closes, and they name the
+    buttons that stop it there, which portkeys reads from the same settings:
+    the Screenshot's as it is in Hotkeys, and the MENU Button as this handheld
+    prints it. Each is told from the others by its picture"""
+    port = lambda device: ['PRT', f'{card}/Roms/Ports/Star Farm.sh', '--device', device]
+    file = flags / 'zyperos-port-rec-words.dtov'
+    programs = [card / 'ZyperOS' / name for name in ('zycap', 'zyrec')]
+    for p in programs:
+        p.write_text('#!/bin/sh\nexit 1\n')
+        p.chmod(0o755)
+    print('How to stop a recording, over a port:')
+
+    def words(device, shot, button='', nokey=0):
+        file.unlink(missing_ok=True)
+        settings(card, {'menukeys': f'1;shot:{shot},lock:l2,hold:500', 'menubutton': button, 'menubutton.nokey': str(nokey)})
+        w = start('words', port(device))
+        if not w.up('Game', 'Continue') or w.ends('b') != CONTINUE or not file.is_file():
+            return None
+        said[:] = dw.drawn_lines(w.text())
+        return file.read_bytes()
+
+    said = []
+    try:
+        l1, a = words('pixel2', 'l1'), words('pixel2', 'a')
+        check(l1 and a and l1 != a, 'MENU+L1 and, moved in Hotkeys, MENU+A are not the same words')
+        settings(card, {'menukeys': ''})
+        fn, r3 = words('r36s', 'l1'), words('r36s', 'l1', 'r3')
+        check(fn and l1 and fn != l1, "the R36S's MENU key is its FN, not the Pixel 2's three dots")
+        check(r3 and fn and r3 != fn, 'and R3 where that is the MENU Button')
+        sel = words('r36s', 'l1', 'select', 1)
+        check(sel and sel not in (fn, r3), 'and SELECT on a unit with no MENU key, where SELECT is held to be MENU')
+        # SELECT and L1 pressed together are Quick Load, and in a game L1
+        # before MENU is the game's: the words have the held one first
+        check('Hold' in said and ', then press' in said, 'they say to hold the one and then press the other')
+    finally:
+        for p in programs:
+            p.unlink()
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
+            db.execute("DELETE FROM settings WHERE key IN ('menukeys', 'menubutton', 'menubutton.nokey')")
+
+
+def twice_walk(dw, start, env, card, sock):
+    """MENU again while the menu over a port is still on its way: portkeys read
+    the first one's let-go and says when it was (src/portpad.h), and what came
+    after it is the menu's. The second is a key of the computer's own, in the
+    queue as soon as there is one, and gone with a flush (tools/desk's `key`)"""
+    print('MENU twice over a port, the second while the menu starts:')
+    lost, early = [], 0
+    for n in range(6):
+        env['ZYPEROS_MENU_PADS'] = f'up={int(time.clock_gettime(time.CLOCK_MONOTONIC) * 1e6)} motor=-1'
+        try:
+            w = start(f'twice{n}', ['PRT', f'{card}/Roms/Ports/Star Farm.sh', '--device', 'pixel2'])
+        finally:
+            del env['ZYPEROS_MENU_PADS']
+        end = time.monotonic() + 30
+        while not sock.exists() and w.proc.poll() is None and time.monotonic() < end:
+            time.sleep(0.001)
+        try:
+            dw.ask(sock, 'key down menu')
+            dw.ask(sock, 'key up menu')
+        except (OSError, ValueError):
+            pass
+        early += 'ready in' not in w.text()
+        if not dw.until(lambda: w.at(dw.SHEET)):
+            lost.append(f'{n + 1}: "{w.state().get("screen")}"')
+        elif n == 0:
+            check(w.ends('menu') == CONTINUE, 'once more: the port goes on')
+        if w.proc.poll() is None:
+            w.proc.kill()
+            w.proc.wait()
+    check(early > 0, f'{early} of 6 came before the menu was there')
+    check(not lost, 'each is Quick Settings' + (f' (not {"; ".join(lost)})' if lost else ''))
+
+
 def net_walk(dw, start, env, card, device):
     """An app that wants the network (--net-wanted, portkeys's word for the
     file the SDK's zy_net_wanted makes). A computer has no radio to ask:
@@ -398,9 +476,9 @@ def states_walk(dw, start, card, tmp, flags, env):
         check(ok and rc == CONTINUE and len(saved) == 1 and saved[0].startswith(f'save {stem}.'),
               f'Save: the slot saved, and the game goes on ({saved}, {rc})')
         slot = Path(saved[0][5:]) if saved else f('1.state')
-        bmp = slot.with_suffix('.bmp')
-        b = bmp.read_bytes() if bmp.exists() else b''
-        check(b[:2] == b'BM' and struct.unpack('<ii', b[18:26]) == (640, 480) and len(b) == 54 + 640 * 480 * 3,
+        pic = slot.with_suffix('.png')
+        b = pic.read_bytes() if pic.exists() else b''
+        check(b[:4] == b'\x89PNG' and struct.unpack('>II', b[16:24]) == (640, 480) and b[-8:-4] == b'IEND',
               'its picture beside it, upright')
         f('undo.state').write_text('the undo from before')
         for code, text in LOAD_WHY.items():
@@ -488,7 +566,7 @@ def states_walk(dw, start, card, tmp, flags, env):
               f'the save on Quit is asked with the play in it, for a note that is lost ({helper.play})')
         check(ok and rc == QUIT and helper.asked == [f'save {f("now.state")}'] and f('auto.state').read_text() == 'state 0' and
               f('base.state').read_text() == 'old' and f('undo.state').read_text() == 'the undo from before' and
-              not f('auto.state.used').exists() and f('auto.bmp').exists(),
+              not f('auto.state.used').exists() and f('auto.png').exists(),
               f'Quit: Auto saved, the next start goes on from it, and what it was made from waits ({helper.asked}, {rc})')
         f('auto.state').write_text('hours of play')
         f('base.state').unlink()
@@ -673,6 +751,8 @@ def main():
         if not states_only:
             lock_walk(dw, start, card, tmp, flags)
             sheet_walk(dw, start, card, flags)
+            twice_walk(dw, start, env, card, sock)
+            words_walk(dw, start, card, flags)
         states_walk(dw, start, card, tmp, flags, env)
     finally:
         for p in procs:

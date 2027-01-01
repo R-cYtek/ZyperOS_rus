@@ -16,13 +16,19 @@ CHECKS += check-app-run
 #| whose system starts no apps (`HAS_APPS=0`), an id that is no id (`../Roms`, a capital, a space,
 #| none), an app that is not on the card; whether the kernel holds a box asked when the first app
 #| is started, never before the launcher (`zyrun --probe`, launch.sh's `apps_probe`), and the answer
-#| kept on the card under the kernel's own line, the image's version and the level asked, so a
-#| start with a kept answer asks nobody and one kept for another kernel, version or level is asked
-#| again, and a no of one start alone (the question not asked, no cgroup2 mounted, zyrun killed) is
+#| kept on the card under the kernel's own line, the image's version, the level asked and the
+#| version asked of the box, so a
+#| start with a kept answer asks nobody and one kept for another kernel, version, level or box is asked
+#| again; on a system whose box is older than the card's ZyperOS folder asks for, on each open
+#| handheld, Books, Files and Limit Test start and any other app is refused as one that needs a
+#| newer ZyperOS, and after System Update any app starts; and a no of one start alone (the question not asked, no cgroup2 mounted, zyrun killed) is
 #| not kept; on each handheld that has the tools, with its own device.sh and zyrun's own reader
 #| (`tools/zyrun-level.c`), nothing starts and there are no Apps on a kernel that states no level,
-#| on one that states less than `APPS_KERNEL`, and with no such line, nor in a release with
-#| `APPS_TRIED` empty, where a test build (the versions `src/reportlink.c` calls one) can have them
+#| on one that states less than `APPS_KERNEL`, and with no such line; with each handheld's own
+#| `APPS_OPEN` as its device.sh has it, a release, a release candidate and a test card's build each
+#| start any app of the store on the images of the check's own list, and none of them on a kernel
+#| with no word; and with `APPS_OPEN` not 1, a new handheld, a release has no Apps, where a test
+#| build (the versions `src/reportlink.c` calls one) can have them
 #| on a kernel that states the level alone, a test card's with every app and a release candidate
 #| with the store and with no app started but Books, Files and Limit Test, each known by the sum of
 #| its one pack: yes, the launcher
@@ -42,12 +48,13 @@ CHECKS += check-app-run
 #| `/tmp/zyperos_app_running` from before the question until the app has ended; and no bash run
 #| for any of it; what the launcher left of the player's settings given to zyapp (`--env`) and gone
 #| after, the equalizer's files written as a port's and given with the bands' file (`--eq`) where
-#| the image has the plugin, the hook after alsa.conf in the app's `ALSA_CONFIG_PATH`, cardslot's
-#| state file given where there is one (`--card2`), and none of them where there is none; the
-#| motor's pipe (`src/zyrun.h`, "The motor") made in a folder of the run before portkeys and the
-#| app are started, given to portkeys (`--rumble`, the pipe) and to zyapp (`--rumble`, the
-#| folder), there again for a start after the folder picker and gone after the app, and none made
-#| or given on a handheld with no portkeys; and the
+#| the image has the plugin, the hook after alsa.conf in the app's `ALSA_CONFIG_PATH`, which names
+#| no file that its box lacks (the headsets', with and without one in it: no "Cannot access file" in
+#| the app's log), cardslot's state file given where there is one (`--card2`), and none of them
+#| where there is none; the motor's pipe (`src/zyrun.h`, "The motor") made in a folder of the run
+#| before portkeys and the app are started, given to portkeys (`--rumble`, the pipe) and to zyapp
+#| (`--rumble`, the folder), there again for a start after the folder picker and gone after the app,
+#| and none made or given on a handheld with no portkeys; and the
 #| folder picker: an app that ends with its status (86) and its request has portkeys ended, the
 #| launcher started for the list alone (`--pick-folder`) and the app started again with the same
 #| words, its play time closed once, where the status with no request, or the request with another

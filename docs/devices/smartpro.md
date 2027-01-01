@@ -205,17 +205,28 @@ it (`arch/arm/mach-sunxi/dram_sun50i_a133_dxrec.h` in the patch, which
    it back. A sector that is neither empty nor a record is never written. A
    partial scan is never saved, so the next start scans again.
 
+So a new card, a card written again, a new boot loader, or a card moved to
+another Smart Pro would scan once, on its first start.
+
+**The committed boot loader never gets that far: it scans at every start.**
 The card driver allocates its state, and SPL has no memory for that at this
 point: with `SPL_STACK_R` and `SPL_SYS_MALLOC_SIMPLE`, `spl_init()` leaves the
 early pool's size (`gd->malloc_limit`) at 0 until SPL moves its stack into
-DRAM, after all of the above. `dxrec_card()` gives the pool the 8 KiB SPL
-keeps for it in SRAM. The boot loaders up to 1.1.3-rc.1's did not: the card
-was never found, no record was ever read or saved, and every start scanned
-(their packs say 2.37 to 2.49 s before the kernel). Those need ZyperOS
-Installer's Update to change, as System Update does not write the boot loader.
+DRAM, after all of the above. The card is not found, no record is read or
+saved, and the start goes on with the values just scanned (the packs say 2.37
+to 2.49 s before the kernel). This is the boot loader of 1.1.2 and
+1.1.3-rc.1, and it starts.
 
-So a new card, a card written again, a new boot loader, or a card moved to
-another Smart Pro scans once, on its first start.
+1.1.3-rc.2's gave the pool its size there, and a card written with it did not
+start on a Smart Pro. With memory for it, `mmc_init()` also puts a job in U-Boot's
+cyclic list (`mmc_cyclic_cd_poll()`, inside the `struct mmc` just allocated),
+which every `udelay()` runs. The scan sets the DRAM up again under it, and the
+job reads the card driver's BSS there; then the save starts the card again in
+the same memory, cleared, with the job still in the list, and the next
+`udelay()` calls address 0. So the pool has no size again. No boot loader goes
+into an image before a card freshly written with it has started on a real
+Smart Pro; `make check-smartpro-dxrec` holds the committed file to the one
+that has.
 
 ## When the saved values fail
 
@@ -236,7 +247,10 @@ start, and it is the path every first start already takes.
 
 ## Where the values show
 
-The serial log (the UART pads, 1500000 baud):
+The serial log (the UART pads, 1500000 baud). With the committed boot loader
+each start says `no saved DX delays, the card did not read`, scans, and says
+`not saved, the card did not read`; the rest of this part is a boot loader
+whose card driver has its memory:
 
 ```
 DRAM:

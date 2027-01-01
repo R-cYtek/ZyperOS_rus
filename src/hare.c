@@ -36,6 +36,7 @@
 #include "wipe.h"
 #include "xfer.h"
 #include "sheet.h"
+#include "shotname.h"
 
 #define PIN_LEN        4
 /* A move's files: the entry, and a sheet's names and side files with it */
@@ -327,6 +328,7 @@ static const char *mime_for(const char *path)
 	if (!strcasecmp(dot, ".json")) return "application/json";
 	if (!strcasecmp(dot, ".png"))  return "image/png";
 	if (!strcasecmp(dot, ".mp4"))  return "video/mp4";
+	if (!strcasecmp(dot, ".clip")) return "image/png";   /* a clip is a whole one (diatom/src/clipfile.h) */
 	/* The mark is an SVG, and X-Content-Type-Options: nosniff means a browser
 	 * will NOT guess when this table does not know an extension - it refuses
 	 * to render it at all. Which is the right behavior and exactly why the
@@ -3539,7 +3541,9 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		if (thumb[0] || strchr(base_of(rel), '"') ||
 		    snprintf(extra, sizeof extra, "Content-Disposition: attachment; filename=\"%s\"\r\n", base_of(rel)) >= (int)sizeof extra)
 			extra[0] = 0;
-		if (httpd_reply_fd(r, fd, mime_for(rel), extra[0] ? extra : NULL) && !thumb[0]) {
+		/* A clip is a PNG to look at, and no PNG to keep: a browser that is
+		 * told so may put .png after its name */
+		if (httpd_reply_fd(r, fd, !thumb[0] && shot_is_clip(rel) ? "application/octet-stream" : mime_for(rel), extra[0] ? extra : NULL) && !thumb[0]) {
 			note(T(S_HARE_SENDING), base_of(rel));
 			httpd_set_tag(r, TAG_SENDING);
 			g_sends++;
@@ -4688,6 +4692,15 @@ static void root_make(const xfer_root *rt)
 	if (rt->app && (lstat(rt->path, &st) != 0 || !S_ISDIR(st.st_mode)))
 		fprintf(stderr, "hare: the place %s has no folder on the card: %s\n", rt->name,
 		        err == EEXIST ? "something else has its name" : strerror(err));
+}
+
+void hare_add_folders(void)
+{
+	int i = xfer_root_count();
+
+	if (g_mesh_only || !httpd_running()) return;
+	xfer_add_folders();
+	for (; i < xfer_root_count(); i++) root_make(xfer_root_at(i));
 }
 
 static void (*g_before_start)(void);

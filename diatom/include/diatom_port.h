@@ -152,7 +152,7 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
  * to be shown.
  *
  * Returns the buffer it took, which the host may read, never write, until
- * its next present of any kind or present_stop: the port reads it too. NULL
+ * its next present of any pixels or present_stop: the port reads it too. NULL
  * when it took none: the frame was copied, or dropped, as present does, and
  * `*pixels` is still the host's, untouched (the Brick, painting a frame on its
  * CPU).
@@ -217,6 +217,15 @@ void diatom_port_strength(int percent);
  * refused rather than clipped: something drawn half off the
  * screen is a bug that looks like a design choice. */
 void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms);
+
+/* The same kind of picture from (x, y) of the surface until the next call: the
+ * controls of a clip (src/clipfoot.h). It has the overlay's room in the port,
+ * so a notice that is put up takes its place, and the pointer is borrowed in
+ * the same way. NULL takes it off, and is nothing where none is up.
+ *
+ * Only a clip calls this; a game never does (test/clips.py). A port that
+ * has no such picture implements it as a no-op and is correct. */
+void diatom_port_controls(const uint8_t *bgra, int x, int y, int w, int h);
 
 /* A game's loading picture (the host's src/loading.h): a whole frame the
  * host made at the surface's size, XRGB8888, `w * 4` bytes a row, drawn as it
@@ -543,6 +552,16 @@ bool diatom_port_input_sticks_pushed(void);
  * core reads the state only, as libretro polls it. Each poll starts it again
  * and diatom_port_input_reset clears it. */
 uint32_t diatom_port_input_pressed(void);
+
+/* When MENU (or the button that is MENU too, diatom_port_input_menu) first
+ * came up during the last poll: the kernel's own time of the event, in
+ * microseconds of CLOCK_MONOTONIC, which every reader of the pad has the
+ * same. The host says it with PAUSED, and the launcher takes what the pad
+ * said after it as the menu's own: a second MENU is Quick Settings however
+ * long the menu took to come. 0 when it did not come up, and where the port
+ * has no such time (the desktop): the launcher then starts its menu with an
+ * empty queue. */
+uint64_t diatom_port_input_menu_up(void);
 
 /* The pads and keyboards plugged into the handheld (a USB pad), apart from
  * its own buttons, so the host can have them play as player 1 with the
@@ -913,6 +932,14 @@ uint64_t diatom_port_now_us(void);
  * (DIATOM_TEST_CLOCK) moves its own time on instead, so a check of the
  * pacing runs exactly the same whatever else the computer is doing. */
 void diatom_port_sleep_us(double us);
+
+/* The same wait, ended early by the pad: true as soon as it has something the
+ * next diatom_port_input_poll will read, at once where it is there already
+ * (0 only asks), and false once the time is over. The frame loop sleeps so
+ * while MENU is down, to see it let go as it happens and not a frame of the
+ * game later. The desktop's keys end it; its script's buttons do not, which
+ * change at a poll and never between two. */
+bool diatom_port_input_wait(double us);
 
 /* The last refresh a frame was flipped at, in diatom_port_now_us's time, and
  * the refresh period measured from the flips, for the display lock to keep

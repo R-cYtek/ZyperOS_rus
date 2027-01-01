@@ -153,13 +153,18 @@ endef
 # profiles, a few hundred bytes each): every handheld's, so the launcher
 # names the one it wears to an app as it starts it (ZY_FACTS), a handheld
 # this image carries among them, and default.txt, the image's own, for an
-# app started with none named. In the image, read only, as zyrun is
+# app started with none named. In the image, read only, as zyrun is. Beside
+# each that says what it plays (its `video` lines) the same without them,
+# <id>-novideo.txt, for a board of that handheld whose memory is slower than
+# the measured one's (ZyperOS's src/appenv.h, APPENV_NO_VIDEO)
 define ZYPEROS_INSTALL_SDK
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/libzyper.so.1 $(TARGET_DIR)/usr/lib/libzyper.so.1
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/libzyvideo.so.1 $(TARGET_DIR)/usr/lib/libzyvideo.so.1
 	rm -rf $(TARGET_DIR)/usr/share/zyperos/sdk/facts
 	mkdir -p $(TARGET_DIR)/usr/share/zyperos/sdk/facts
 	$(INSTALL) -m 0644 $(@D)/sdk/facts/*.txt $(TARGET_DIR)/usr/share/zyperos/sdk/facts/
+	cd $(TARGET_DIR)/usr/share/zyperos/sdk/facts && for f in $$(grep -l '^video ' *.txt); do \
+		sed '/^video /d' $$f > $${f%.txt}-novideo.txt && chmod 0644 $${f%.txt}-novideo.txt || exit 1; done
 	$(INSTALL) -m 0644 $(@D)/sdk/facts/$(ZYPEROS_DEVICE).txt $(TARGET_DIR)/usr/share/zyperos/sdk/facts/default.txt
 endef
 
@@ -195,9 +200,19 @@ endef
 # store's (catalog-keys, above): an image built from a ZyperOS with no key
 # has the program and no store, and its launcher offers none. has-store.sh
 # looks at what is in the image, so it runs last, after the system file and
-# the keys are there
+# the keys are there.
+#
+# With it goes the store's signed list where this ZyperOS has one
+# (res/apps/lists), for a start with no network before the card keeps a list
+# of this API level (store/store.h, STORE_IMAGE_LISTS)
 define ZYPEROS_INSTALL_ZYSTORE
 	$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/zystore $(TARGET_DIR)/usr/lib/zyperos/zystore
+	rm -rf $(TARGET_DIR)/usr/share/zyperos/catalog
+	mkdir -p $(TARGET_DIR)/usr/share/zyperos/catalog
+	for l in $(@D)/res/apps/lists/apps-*.txt; do \
+		[ -f "$$l" ] || continue; \
+		$(INSTALL) -m 0644 "$$l" $(TARGET_DIR)/usr/share/zyperos/catalog/ || exit 1; \
+	done
 	sh $(ZYPEROS_PKGDIR)/has-store.sh $(TARGET_DIR)
 endef
 

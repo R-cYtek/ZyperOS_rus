@@ -525,6 +525,9 @@ static bool name_takes(const char *name, char *game, size_t n, long *when)
 	size_t l = strlen(name);
 	char png[256];
 
+	/* A clip is ZyperOS's alone: a server would keep its one picture as a
+	 * photo, and may write it again without the play in it */
+	if (shot_is_clip(name)) return false;
 	if (l > 4 && l < sizeof png && !strcasecmp(name + l - 4, ".mp4")) {
 		snprintf(png, sizeof png, "%.*s.png", (int)l - 4, name);
 		name = png;

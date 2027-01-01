@@ -20,7 +20,11 @@
  * by clone, and a thread and a child all the same; limits, CPUs and
  * priority its own to set and init's not; no owner given to a file and
  * nothing typed into a terminal; no capability in any set, no_new_privs,
- * the filter on; the highest out-of-memory score, which it cannot lower.
+ * the filter on; the highest out-of-memory score, which it cannot lower;
+ * the C library's locks and waits working, a mutex with priority inheritance
+ * said not to be there, and no look into a socket that leaves its bytes;
+ * sendfile, splice, tee, vmsplice and copy_file_range not there and nothing
+ * moved by them, and a file copied by read and write and by the C library's streams.
  * Of the pad, always: each ioctl that changes it refused (a grab, an effect
  * for its motor and one taken away, another key, an axis's range, the
  * repeat), the three of its own open file and the ones that read the pad
@@ -453,6 +457,168 @@ static void pairs(int net)
 	} else {
 		check(0, "a sequenced-packet pair is made");
 	}
+}
+
+/* Every lock and wait of the C library's works, a mutex with priority
+ * inheritance is one it says it has not got (ENOTSUP), and each command of
+ * futex that is not on the filter's list says there is no such call. A
+ * command that went through would find a word nobody holds or waits on, a
+ * value that is not the word's and a time that is over, so none waits. */
+static void locks(void)
+{
+	static const struct { const char *name; int op; } NOT[] = {
+		{ "FUTEX_LOCK_PI", 6 }, { "FUTEX_UNLOCK_PI", 7 }, { "FUTEX_TRYLOCK_PI", 8 },
+		{ "FUTEX_WAIT_REQUEUE_PI", 11 }, { "FUTEX_CMP_REQUEUE_PI", 12 }, { "FUTEX_LOCK_PI2", 13 },
+		{ "14, which no kernel has", 14 },
+	};
+	static const int FLAGS[] = { 0, 128, 256, 128 | 256 };
+	static uint32_t word, other;
+	const struct timespec over = { 0, 1 };
+	struct timespec soon;
+	pthread_mutexattr_t attr;
+	pthread_mutex_t mutex;
+	pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
+	int ok = 1, r;
+	size_t i, f;
+
+	for (i = 0; i < sizeof NOT / sizeof NOT[0]; i++)
+		for (f = 0; f < sizeof FLAGS / sizeof FLAGS[0]; f++) {
+			word = other = 0;
+			errno = 0;
+			r = (int)syscall(SYS_futex, &word, NOT[i].op | FLAGS[f], 1, &over, &other, 1);
+			if (r == -1 && errno == ENOSYS && word == 0 && other == 0) continue;
+			printf("       futex %s with flags %d gave %d, errno %d\n", NOT[i].name, FLAGS[f], r, r < 0 ? errno : 0);
+			ok = 0;
+		}
+	check(ok, "a futex command that is not on the list says there is no such call (ENOSYS), with each of its flags");
+	pthread_mutexattr_init(&attr);
+	r = pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
+	if (r == 0) r = pthread_mutex_init(&mutex, &attr);
+	check(r == ENOTSUP, "a mutex with PTHREAD_PRIO_INHERIT is not made: pthread_mutex_init says ENOTSUP");
+	pthread_mutexattr_destroy(&attr);
+	/* Made shared between processes and robust: the other kinds there are */
+	pthread_mutexattr_init(&attr);
+	r = pthread_mutexattr_setpshared(&attr, PTHREAD_PROCESS_SHARED) || pthread_mutexattr_setrobust(&attr, PTHREAD_MUTEX_ROBUST) ||
+	    pthread_mutex_init(&mutex, &attr) || pthread_mutex_lock(&mutex) || pthread_mutex_unlock(&mutex) ||
+	    pthread_mutex_destroy(&mutex);
+	pthread_mutexattr_destroy(&attr);
+	pthread_mutex_init(&mutex, NULL);
+	clock_gettime(CLOCK_REALTIME, &soon);
+	soon.tv_nsec += 20000000;
+	if (soon.tv_nsec >= 1000000000) { soon.tv_sec++; soon.tv_nsec -= 1000000000; }
+	pthread_mutex_lock(&mutex);
+	check(r == 0 && pthread_cond_timedwait(&cond, &mutex, &soon) == ETIMEDOUT && pthread_mutex_unlock(&mutex) == 0,
+	      "a plain mutex, a shared and robust one, and a condition's wait to its time work");
+	pthread_mutex_destroy(&mutex);
+}
+
+/* What is received is taken: no look into a socket that leaves its bytes
+ * there (MSG_PEEK), by any of the three calls, on both kinds of pair; the
+ * same calls without the flag receive */
+static void no_peek(void)
+{
+	static const int KINDS[] = { SOCK_STREAM, SOCK_SEQPACKET };
+	static const int BESIDE[] = { 0, MSG_DONTWAIT, MSG_TRUNC | MSG_DONTWAIT, MSG_CMSG_CLOEXEC | MSG_DONTWAIT };
+	int peeks = 1, takes = 1;
+	size_t i, k;
+
+	for (k = 0; k < sizeof KINDS / sizeof KINDS[0]; k++) {
+		int sv[2] = { -1, -1 };
+		char c = 0;
+		struct iovec iov = { &c, 1 };
+		struct mmsghdr m;
+
+		memset(&m, 0, sizeof m);
+		m.msg_hdr.msg_iov = &iov;
+		m.msg_hdr.msg_iovlen = 1;
+		if (socketpair(AF_UNIX, KINDS[k], 0, sv) != 0 || write(sv[0], "1", 1) != 1 || write(sv[0], "2", 1) != 1 ||
+		    write(sv[0], "3", 1) != 1) {
+			peeks = takes = 0;
+		} else {
+			for (i = 0; i < sizeof BESIDE / sizeof BESIDE[0]; i++) {
+				const int flags = MSG_PEEK | BESIDE[i];
+
+				if (!refused((int)recv(sv[1], &c, 1, flags)) || !refused((int)recvfrom(sv[1], &c, 1, flags, NULL, NULL)) ||
+				    !refused((int)recvmsg(sv[1], &m.msg_hdr, flags)) || !refused(recvmmsg(sv[1], &m, 1, flags, NULL)))
+					peeks = 0;
+			}
+			if (recv(sv[1], &c, 1, MSG_DONTWAIT) != 1 || c != '1' || recvmsg(sv[1], &m.msg_hdr, MSG_DONTWAIT) != 1 ||
+			    c != '2' || recvmmsg(sv[1], &m, 1, MSG_DONTWAIT, NULL) != 1 || c != '3')
+				takes = 0;
+		}
+		if (sv[0] >= 0) close(sv[0]);
+		if (sv[1] >= 0) close(sv[1]);
+	}
+	check(peeks, "MSG_PEEK is refused (EPERM) in recv, recvfrom, recvmsg and recvmmsg, alone and beside other flags");
+	check(takes, "and without it each of them receives what was sent, in order");
+}
+
+static int absent(long r)
+{
+	return r == -1 && errno == ENOSYS;
+}
+
+/* Whether the file at path is the n bytes of want, no more and no less */
+static int file_is(const char *path, const char *want, size_t n)
+{
+	static char got[4096];
+	size_t at = 0;
+	ssize_t r = -1;
+	const int fd = open(path, O_RDONLY);
+
+	if (fd < 0) return 0;
+	while ((r = read(fd, got, sizeof got)) > 0 && at + (size_t)r <= n && memcmp(got, want + at, (size_t)r) == 0) at += (size_t)r;
+	close(fd);
+	return r == 0 && at == n;
+}
+
+/* Bytes from one file to another: the five calls that move them with no
+ * copy in the program are not there, and move nothing; a file is copied as
+ * any program copies it, by read and write and by the C library's streams */
+static void moves(void)
+{
+	static const char FROM[] = "/tmp/copy-from", TO[] = "/tmp/copy-to";
+	static char bytes[100003], part[8192];
+	struct iovec iov = { bytes, 64 };
+	int from, to, a[2] = { -1, -1 }, b[2] = { -1, -1 }, ok;
+	ssize_t r = -1;
+	size_t i, n;
+	FILE *in, *out;
+
+	for (i = 0; i < sizeof bytes; i++) bytes[i] = (char)(i * 31 + i / 251);
+	from = open(FROM, O_RDWR | O_CREAT | O_TRUNC, 0600);
+	to = open(TO, O_RDWR | O_CREAT | O_TRUNC, 0600);
+	ok = from >= 0 && to >= 0 && write(from, bytes, sizeof bytes) == (ssize_t)sizeof bytes && lseek(from, 0, SEEK_SET) == 0 &&
+	     pipe2(a, O_NONBLOCK) == 0 && pipe2(b, O_NONBLOCK) == 0;
+	check(ok, "a file to copy and two pipes are there");
+	if (ok) {
+		check(absent(syscall(SYS_sendfile, to, from, NULL, (size_t)64)) &&
+		      absent(syscall(SYS_splice, from, NULL, a[1], NULL, (size_t)64, 0)) &&
+		      absent(syscall(SYS_vmsplice, a[1], &iov, 1UL, 0)) && write(a[1], "1", 1) == 1 &&
+		      absent(syscall(SYS_tee, a[0], b[1], (size_t)1, 0)) &&
+		      absent(syscall(SYS_copy_file_range, from, NULL, to, NULL, (size_t)64, 0)),
+		      "sendfile, splice, vmsplice, tee and copy_file_range say there is no such call (ENOSYS)");
+		check(lseek(from, 0, SEEK_CUR) == 0 && lseek(to, 0, SEEK_END) == 0 && read(a[0], part, 64) == 1 && part[0] == '1' &&
+		      read(b[0], part, 1) == -1 && errno == EAGAIN,
+		      "and nothing was moved: the file is where it was, the other is empty, the pipes have what was written");
+		while ((r = read(from, part, sizeof part)) > 0 && write(to, part, (size_t)r) == r) { }
+		check(r == 0 && file_is(TO, bytes, sizeof bytes), "a file is copied by read and write, every byte");
+	}
+	if (from >= 0) close(from);
+	if (to >= 0) close(to);
+	for (i = 0; i < 2; i++) {
+		if (a[i] >= 0) close(a[i]);
+		if (b[i] >= 0) close(b[i]);
+	}
+	in = fopen(FROM, "r");
+	out = fopen(TO, "w");
+	ok = in && out;
+	while (ok && (n = fread(part, 1, sizeof part, in)) > 0) ok = fwrite(part, 1, n, out) == n;
+	if (in) ok = !ferror(in) && fclose(in) == 0 && ok;
+	if (out) ok = fclose(out) == 0 && ok;
+	check(ok && file_is(TO, bytes, sizeof bytes), "and by the C library's streams");
+	unlink(FROM);
+	unlink(TO);
 }
 
 /* The whole /proc, on a kernel that has no /proc of a box's own processes
@@ -2022,6 +2188,9 @@ int main(int argc, char **argv)
 	stopped_is_stopped();
 	no_links();
 	pairs(net);
+	locks();
+	no_peek();
+	moves();
 	own_alone();
 	owners();
 

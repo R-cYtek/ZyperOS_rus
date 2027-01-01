@@ -90,6 +90,34 @@ vi = Trong MP4
 ko = MP4
 ru = В MP4
 
+[controls.page.album]
+note = A page's name, in "Controls: In Album": Album is ZyperOS's photo album (album.name), by the name it has in this language. As controls.page.mp4.
+en = In Album
+zh-Hans = 相册中
+es = En Álbum
+pt-BR = No Álbum
+fr = Album
+de = Im Album
+ja = アルバム
+it = Nell'album
+vi = Trong Album
+ko = 앨범
+ru = В альбоме
+
+[controls.page.clip]
+note = A page's name, in "Controls: In a clip": the player of a game's recordings and of its last 30 seconds (album.clip_* and mp4.hint_clip call it a clip). As controls.page.game.
+en = In a clip
+zh-Hans = 片段中
+es = En clip
+pt-BR = No clipe
+fr = Clip
+de = Im Clip
+ja = クリップ
+it = Nella clip
+vi = Trong clip
+ko = 클립
+ru = В клипе
+
 [controls.page.anywhere]
 note = A page's name, in "Controls: Anywhere": what works on every screen. tight: es and pt-BR say "General". review: pt-BR "Geral"
 en = Anywhere
@@ -177,20 +205,20 @@ ko = 시스템 3개·한 화면 이동
 ru = 3 системы, экран
 
 [controls.songs]
-note = What L2/R2 do: the previous or next song of the music playing.
-en = Previous/next song
-zh-Hans = 上一首/下一首
-es = Cambiar canción
-pt-BR = Trocar música
-fr = Changer de morceau
-de = Titel wechseln
-ja = 前/次の曲
-it = Cambia brano
-vi = Bài trước/sau
-ko = 이전/다음 곡
+note = What L2/R2 do: the previous or next song of the music playing; where the home or a games shelf is a Grid, its size (Zoom, as Album says it).
+en = Song, or Grid zoom
+zh-Hans = 切歌或网格缩放
+es = Música o zoom Cuadrícula
+pt-BR = Música ou zoom da Grade
+fr = Morceau ou zoom Grille
+de = Titel oder Raster-Zoom
+ja = 曲/グリッドのズーム
+it = Brano o zoom Griglia
+vi = Bài hoặc thu phóng Lưới
+ko = 곡 또는 격자 확대/축소
+ru = Песня или масштаб Сетки
 
 # On the shelf
-ru = Сменить песню
 
 [controls.open_play]
 note = What A does on the home and a shelf: open a system, play a game.
@@ -479,34 +507,120 @@ ko = 탐색·길게 누르면 빠르게
 ru = Перемотка
 
 [controls.mode]
-note = What Y does in MP4: the play mode (repeat, shuffle) on music, a book's speed, or a video's Repeat (Off, One, All; the word of MP4's menu row sysmenu.mp4_repeat).
-en = Mode, speed or repeat
-zh-Hans = 模式、速度或重复播放
-es = Modo, velocidad o repetir
-pt-BR = Modo, velocidade ou repetir
-fr = Mode, vitesse ou répétition
-de = Modus, Tempo, Wiederholen
-ja = モード、速度、リピート
-it = Modalità, velocità o ripeti
-vi = Chế độ, tốc độ, lặp lại
-ko = 모드·속도·반복
-ru = Режим, скорость или повтор
+note = What Y does in MP4: the play mode (repeat, shuffle) on music, a book's speed, or a video's picture, Fit or Fill (the word of MP4's menu row for it).
+en = Mode, speed or picture
+zh-Hans = 模式、速度或画面
+es = Modo, velocidad o imagen
+pt-BR = Modo, velocidade ou imagem
+fr = Mode, vitesse ou image
+de = Modus, Tempo, Bild
+ja = モード、速度、画面
+it = Modalità, velocità, immagine
+vi = Chế độ, tốc độ, hình ảnh
+ko = 모드·속도·화면
+ru = Режим, скорость, картинка
 
-[controls.lock]
-note = What X does in MP4: lock every button until SELECT and START are held.
-en = Lock till SELECT+START
-zh-Hans = 锁定至 SELECT+START
-es = Bloqueo (SELECT+START)
-pt-BR = Trava até SELECT+START
-fr = Verrou (SELECT+START)
-de = Sperre bis SELECT+START
-ja = SELECT+START までロック
-it = Blocca fino a SELECT+START
-vi = Khóa đến SELECT+START
-ko = 잠금·SELECT+START로 해제
+[controls.rewind_ffwd]
+note = What L2/R2 do in a clip and in a video while held: L2 plays backwards, R2 plays faster.
+en = Rewind, fast forward
+zh-Hans = 倒带、快进
+es = Rebobinar, avance rápido
+pt-BR = Retroceder, avanço rápido
+fr = Rembobiner, avance rapide
+de = Zurückspulen, Vorspulen
+ja = 巻き戻し、早送り
+it = Riavvolgi, avanti veloce
+vi = Tua lại, tua nhanh
+ko = 되감기, 빨리 감기
+ru = Назад, ускорение
+
+# Album, and the player of a clip
+
+[controls.album_open]
+note = What A does in Album: the picture or the clip under the cursor opens.
+en = Open
+zh-Hans = 打开
+es = Abrir
+pt-BR = Abrir
+fr = Ouvrir
+de = Öffnen
+ja = 開く
+it = Apri
+vi = Mở
+ko = 열기
+ru = Открыть
+
+[controls.album_turn]
+note = What two buttons (L1/R1) do in Album: on its page the tab before or after, in a picture the day before or after. album.key_prev and album.key_next say each alone.
+en = Tab or day
+zh-Hans = 标签或日期
+es = Pestaña o día
+pt-BR = Aba ou dia
+fr = Onglet ou jour
+de = Tab oder Tag
+ja = タブ・日
+it = Scheda o giorno
+vi = Thẻ hoặc ngày
+ko = 탭 또는 날짜
+ru = Вкладка или день
+
+[controls.album_show]
+note = What START does in Album, with a picture open: the slideshow (album.slideshow) starts from it.
+en = Slideshow in a picture
+zh-Hans = 看图时放幻灯片
+es = Presentación en imagen
+pt-BR = Apresentação na imagem
+fr = Diaporama sur une image
+de = Diashow im Bild
+ja = 画像からスライドショー
+it = Presentazione da immagine
+vi = Trình chiếu khi xem ảnh
+ko = 사진에서 슬라이드쇼
+ru = Слайд-шоу с картинки
+
+[controls.clip_step]
+note = What Left/Right do in a clip: while it plays, jump back or forward some seconds; while it is paused, one picture (a frame) back or forward.
+en = Jump, or one picture
+zh-Hans = 跳转或逐帧
+es = Saltar o un cuadro
+pt-BR = Pular ou um quadro
+fr = Saut ou image par image
+de = Springen oder ein Bild
+ja = ジャンプ/コマ送り
+it = Salto o un fotogramma
+vi = Nhảy hoặc một khung hình
+ko = 이동·한 프레임
+ru = Скачок или кадр
+
+[controls.clip_slow]
+note = What Y does in a clip: half speed, and back to normal.
+en = Slow motion
+zh-Hans = 慢动作
+es = Cámara lenta
+pt-BR = Câmera lenta
+fr = Ralenti
+de = Zeitlupe
+ja = スロー
+it = Rallentatore
+vi = Quay chậm
+ko = 슬로 모션
+ru = Замедление
+
+[controls.clip_turn]
+note = What L1/R1 do in a clip: the clip before or the one after.
+en = Clip before or after
+zh-Hans = 前后片段
+es = Clip anterior o siguiente
+pt-BR = Clipe anterior ou próximo
+fr = Clip précédent ou suivant
+de = Clip davor oder danach
+ja = 前/次のクリップ
+it = Clip prima o dopo
+vi = Clip trước hoặc sau
+ko = 이전·다음 클립
+ru = Пред. или след. клип
 
 # Anywhere
-ru = Блокировка до SELECT+START
 
 [controls.settings]
 note = What MENU does outside a game.

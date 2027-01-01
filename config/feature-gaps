@@ -118,7 +118,6 @@ r36ultrax | Private Network with Meshnet | untried | it is built in, and nobody 
 r36hpromax | Private Network with Meshnet | untried | it is built in, and nobody has signed in on an R36H Pro Max yet | board/246 pull/1265
 brick | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Brick yet | board/246
 smartpro | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Smart Pro yet | board/246
-r36s | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36S yet | board/246
 rg35xxsp | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an RG35XX SP yet | board/246
 g350 | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a G350 yet | board/246
 smartpros | Private Network with Tailscale | untried | it is built in, and nobody has signed in on a Smart Pro S yet | board/246
@@ -129,19 +128,10 @@ brickpro | Private Network with Tailscale | untried | it is built in, and nobody
 r46h | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R46H yet | board/246
 r36ultrax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36 Ultra X yet | board/246
 r36hpromax | Private Network with Tailscale | untried | it is built in, and nobody has signed in on an R36H Pro Max yet | board/246
-brick | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Brick yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
-smartpro | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Smart Pro yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
-r36s | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S yet | board/96
-rg35xxsp | Share Screen | untried | it is built in, and nobody has shared the screen of an RG35XX SP yet // its display is DRM, which `zycap` reads, and the sign is on the cursor window its kernel gives it (`patches/linux/0165-drm-sun4i-the-h616s-third-channel-is-the-cursor-plane.patch`) | board/96
-g350 | Share Screen | untried | it is built in, and nobody has shared the screen of a G350 yet | board/96
-smartpros | Share Screen | untried | it is built in, and nobody has shared the screen of a Smart Pro S yet // its display is DRM, which `zycap` reads, and the sign is on a free layer of it (`src/recplane.c`) | board/96
+rg35xxsp | Share Screen | untried | a tester of 1.1.3-rc.1 on an RG35XX SP said that it did not work, and nobody has tried it there since // its display is DRM, which `zycap` reads, and the sign is on the cursor window its kernel gives it (`patches/linux/0165-drm-sun4i-the-h616s-third-channel-is-the-cursor-plane.patch`) | board/96
+smartpros | Share Screen | untried | a tester of 1.1.3-rc.1 on a Smart Pro S said that it did not work, and nobody has tried it there since // its display is DRM, which `zycap` reads, and the sign is on a free layer of it (`src/recplane.c`) | board/96
 r36splus | Share Screen | untried | it is built in, and nobody has shared the screen of an R36S Plus yet | board/96
-r36h | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H yet | board/96
-rgb20s | Share Screen | untried | it is built in, and nobody has shared the screen of an RGB20S yet | board/96
-brickpro | Share Screen | untried | it is built in, and nobody has shared the screen of a TrimUI Brick Pro yet; a heavy game may run slower while you share // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/96
 r46h | Share Screen | untried | it is built in, and nobody has shared the screen of an R46H yet | board/96
-r36hpromax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36H Pro Max yet | board/96
-r36ultrax | Share Screen | untried | it is built in, and nobody has shared the screen of an R36 Ultra X yet | board/96
 pixel2 | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a Pixel 2 yet | board/96
 brick | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Brick yet | board/96
 smartpro | Share Screen on a TV | untried | it is built in, and no real TV has shown the picture of a TrimUI Smart Pro yet | board/96
@@ -173,7 +163,6 @@ r36ultrax | Share Games | untried | it is built in, and nobody has sent a game f
 r36h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R36H off with an adapter in it and looked yet | board/289 pull/1040
 rgb20s | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an RGB20S off with an adapter in it and looked yet | board/289 pull/1040
 r46h | USB Wi-Fi adapter turned off with the handheld | untried | it is built in, and nobody has turned an R46H off with an adapter in it and looked yet | board/289 pull/1040
-rg35xxsp | Flash Drive | untried | nobody has opened its card on a computer yet // `usbdrive` knows its USB port (`board/rg35xxsp/usbdrive.h`, `HAS_USBDRIVE=1`) | board/92 pull/978 pull/1593
 r36splus | Flash Drive | untried | its Wi-Fi shares the USB port's lines, and nobody has seen a computer on that port yet // `usbdrive` is in the R36S's image, which it runs (`board/r36s/usbdrive.h`, `HAS_USBDRIVE=1`)
 smartpro | A phone's internet over USB | unbuilt | its USB port gives no power, so a phone does not start on it // the Type-C logic of its AXP2202 is off, as in TrimUI's own tree, and its kernel leaves out the driver of a phone's network
 smartpros | A phone's internet over USB | unbuilt | its USB port only connects to a computer for now
@@ -196,7 +185,7 @@ r46h | An iPhone's internet over USB | untried | nobody has tried an iPhone on i
 r36hpromax | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
 r36ultrax | An iPhone's internet over USB | untried | nobody has tried an iPhone on it yet // `BR2_PACKAGE_USBMUXD` in `r36s_defconfig`, and `CONFIG_USB_IPHETH` in its kernel
 pixel2 | USB pads and keyboards | untried | nobody has plugged one into a GKD Pixel 2 yet | board/402
-r36s | USB pads and keyboards | untried | nobody has plugged one into an R36S yet | board/402
+r36s | USB pads and keyboards | untried | a gamepad did not work in a test of 1.1.3-rc.1 on an R36S clone board, and nobody has seen one work | board/402
 g350 | USB pads and keyboards | untried | nobody has plugged one into a G350 yet | board/402
 r36splus | USB pads and keyboards | untried | nobody has plugged one into an R36S Plus yet | board/402
 r36h | USB pads and keyboards | untried | nobody has plugged one into an R36H yet | board/402
@@ -225,7 +214,7 @@ r36splus | SSH over the cable | untried | its Wi-Fi shares the USB port's lines,
 # Controls
 * | Battery on the lights (L2+R2) | none | it has no lights that can show the battery's four levels
 * | Stick calibration | none | it has no sticks
-r36s | Rumble | part | it has no motor of its own, and one its owner adds works once the switch for it is on in ZyperOS Installer // the Board step's "A rumble motor added to this R36S"
+r36s | Rumble | part | it has no motor of its own, and one its owner adds works once the switch for it is on in ZyperOS Installer // the Board step's "Has a rumble motor"
 r36h | Rumble | none | it has no motor
 rg35xxsp | Rumble | untried | nobody has felt it on an RG35XX SP yet // the pad's driver (`FF_RUMBLE`, `5-rocknix-joypad.patch`), on the motor its tree names | pull/1593
 r46h | Rumble | untried | nobody has felt it yet, and some units may have no motor
@@ -237,11 +226,8 @@ rg35xxsp | Screen Colors and Night Mode | untried | nobody has seen its colors c
 * | PSP on Vulkan | unbuilt | it draws PSP with OpenGL ES, as before | board/95 board/140
 g350 | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on a G350 yet | board/140 pull/1091
 r36splus | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36S Plus yet | board/140 pull/1091
-r36h | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36H yet | board/140 pull/1091
-rgb20s | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an RGB20S yet | board/140 pull/1091
 r46h | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R46H yet | board/140 pull/1091
 r36ultrax | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36 Ultra X yet | board/140 pull/1091
-r36hpromax | PSP on Vulkan | untried | it is built in, and nobody has played a PSP game with it on an R36H Pro Max yet | board/140 pull/1091
 * | Picture on a TV | none | it has no video output
 brickpro | Picture on a TV | unbuilt | its back USB-C port can carry a picture, and ZyperOS does not use it yet | board/88
 smartpros | Picture on a TV | unbuilt | its USB-C port can carry a picture, and ZyperOS does not use it yet // DisplayPort through its HUSB311 Type-C chip
@@ -270,10 +256,8 @@ r36hpromax | Fast Forward Sound | untried | listening through speed changes stil
 r36ultrax | Fast Forward Sound | untried | listening through speed changes still needs a handheld test // see `design/audio-testing.md` | board/14
 pixel2 | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 brick | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-brickpro | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 smartpro | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 smartpros | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-r36s | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 g350 | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 r36splus | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 r36h | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
@@ -282,10 +266,8 @@ r46h | Game Volume | untried | playing music and a game together still needs a h
 rg35xxsp | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 r36hpromax | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
 r36ultrax | Game Volume | untried | playing music and a game together still needs a handheld test // see `design/audio-testing.md` | board/126
-pixel2 | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Pixel 2 yet | pull/1665
 brick | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Brick yet | pull/1665
 smartpro | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Smart Pro yet | pull/1665
-r36s | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36S yet | pull/1665
 rg35xxsp | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an RG35XX SP yet | pull/1665
 g350 | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a G350 yet | pull/1665
 smartpros | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on a Smart Pro S yet | pull/1665
@@ -297,27 +279,21 @@ r36hpromax | Rewind and Slow Motion | untried | it is the same on every handheld
 r36ultrax | Rewind and Slow Motion | untried | it is the same on every handheld, and nobody has tried a game with it on an R36 Ultra X yet | pull/1665
 brick | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Brick yet | board/311 pull/1121
 smartpro | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Smart Pro yet | board/311 pull/1121
-r36s | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an R36S yet | board/311 pull/1121
 rg35xxsp | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an RG35XX SP yet | board/311 pull/1121
 g350 | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a G350 yet | board/311 pull/1121
 smartpros | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Smart Pro S yet | board/311 pull/1121
 r36splus | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an R36S Plus yet | board/311 pull/1121
 r36h | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an R36H yet | board/311 pull/1121
 rgb20s | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an RGB20S yet | board/311 pull/1121
-brickpro | Music player | untried | it is the same on every handheld, and nobody has opened its Library on a Brick Pro yet | board/311 pull/1121
 r46h | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an R46H yet | board/311 pull/1121
 r36ultrax | Music player | untried | it is the same on every handheld, and nobody has opened its Library on an R36 Ultra X yet | board/311 pull/1121
-pixel2 | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on a Pixel 2 yet
-brick | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on a Brick yet
 smartpro | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on a Smart Pro yet
-r36s | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R36S yet
 rg35xxsp | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an RG35XX SP yet
 g350 | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on a G350 yet
 smartpros | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on a Smart Pro S yet
 r36splus | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R36S Plus yet
 r36h | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R36H yet
 rgb20s | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an RGB20S yet
-brickpro | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on a Brick Pro yet
 r46h | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R46H yet
 r36ultrax | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R36 Ultra X yet
 r36hpromax | Shows and films in MP4 | untried | it is the same on every handheld, and nobody has played a show on an R36H Pro Max yet
@@ -482,14 +458,23 @@ brick | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on i
 brickpro | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
 smartpro | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
 smartpros | 32-bit ports | untried | nobody has said yet how a 32-bit port runs on it // its image has the libraries (`ports-lib32gl.config`), which draw through `gl32/` | board/81
-* | App store | waiting | it is built in, and is off until somebody has started a first app on one | board/124 pull/1635
-rg35xxsp | App store | unbuilt | its image cannot start apps yet | board/124 pull/1635
-* | Files, with its text editor | waiting | it is built in, and is off until somebody has started a first app on one | board/22 pull/1635
-rg35xxsp | Files, with its text editor | unbuilt | it is an app, and its image cannot start apps yet | board/22 pull/1635
-* | Book reader | waiting | it is built in, and is off until somebody has started a first app on one | board/253 pull/1635
-rg35xxsp | Book reader | unbuilt | it is an app, and its image cannot start apps yet | board/253 pull/1635
+pixel2 | App store | untried | it opens every app, and nobody has run Limit Test on a Pixel 2 yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
+brick | App store | untried | it opens every app, and nobody has run Limit Test on a Brick yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
+smartpro | App store | untried | it opens every app, and nobody has run Limit Test on a Smart Pro yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
+g350 | App store | untried | it opens every app, and nobody has run Limit Test on a G350 yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
+smartpros | App store | untried | it opens every app, and nobody has run Limit Test on a Smart Pro S yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
+rg35xxsp | App store | untried | it opens every app, and nobody has run Limit Test on an RG35XX SP yet // `zyapp` and `zystore` are in its image, and its kernel states level 1 | board/124 pull/1635
+pixel2 | Files, with its text editor | untried | it is an app of the store, and nobody has said yet that it opens on a Pixel 2 // `zyapp` is in its image | board/22 pull/1635
+brick | Files, with its text editor | untried | it is an app of the store, and nobody has said yet that it opens on a Brick // `zyapp` is in its image | board/22 pull/1635
+smartpro | Files, with its text editor | untried | it is an app of the store, and nobody has said yet that it opens on a Smart Pro // `zyapp` is in its image | board/22 pull/1635
+rg35xxsp | Files, with its text editor | untried | it is an app of the store, and nobody has said yet that it opens on an RG35XX SP // `zyapp` is in its image | board/22 pull/1635
+pixel2 | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a Pixel 2 // `zyapp` is in its image | board/253 pull/1635
+brick | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a Brick // `zyapp` is in its image | board/253 pull/1635
+smartpro | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a Smart Pro // `zyapp` is in its image | board/253 pull/1635
+g350 | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on a G350 // `zyapp` is in its image | board/253 pull/1635
+rg35xxsp | Book reader | untried | it is an app of the store, and nobody has said yet that it opens on an RG35XX SP // `zyapp` is in its image | board/253 pull/1635
 * | Video in apps | unbuilt | what it plays for an app is to be measured on one first | pull/1635
-pixel2 | Video in apps | waiting | it is measured, and is off until somebody has started a first app on one | pull/1635
+pixel2 | Video in apps | untried | it is measured, and nobody has seen an app play video on a Pixel 2 yet // `video` is in `pixel2_profile.c` | pull/1635
 r36s | Save states for Java games | untried | nobody has saved and loaded a Java game on one yet // its image has CRIU (`BR2_PACKAGE_ZYPEROS_CRIU`), which writes the game to files and makes it again | board/80
 r36splus | Save states for Java games | untried | nobody has saved and loaded a Java game on one yet // its image has CRIU (`BR2_PACKAGE_ZYPEROS_CRIU`), which writes the game to files and makes it again | board/80
 r36h | Save states for Java games | untried | nobody has saved and loaded a Java game on one yet // its image has CRIU (`BR2_PACKAGE_ZYPEROS_CRIU`), which writes the game to files and makes it again | board/80
@@ -515,16 +500,19 @@ g350 | Save states in ports | untried | nobody has saved and loaded a port on on
 smartpros | Save states in ports | unbuilt | the closed driver of its graphics chip does not let go of a port, so nothing can be saved // the open driver (Panfrost with Mesa) | board/80
 rg35xxsp | Save states in ports | unbuilt | its image has no SDL2 that can save a port yet // `package/sdl2-states` | board/80
 * | Save states in ports | unbuilt | its graphics driver does not let go of a port yet, and its kernel stops the clock of a saved one // `package/sdl2-states` and the clock library in `tools/portstate.c` | board/80
-pixel2 | Vulkan for ports | untried | it drew two games with the part put in by hand, and nobody has picked it from the menu yet // FNA3D (`BR2_PACKAGE_FNA3D=y`) and Mesa's PanVK are in its image, and a start with no picture goes back to OpenGL
-r36s | Vulkan for ports | untried | nobody has started a port with it on an R36S yet // `BR2_PACKAGE_FNA3D=y` in its image's defconfig
-g350 | Vulkan for ports | untried | nobody has started a port with it on a G350 yet // `BR2_PACKAGE_FNA3D=y` in its image's defconfig
-r36splus | Vulkan for ports | untried | nobody has started a port with it on an R36S Plus yet // FNA3D is in the R36S's image, which it runs
-r36h | Vulkan for ports | untried | nobody has started a port with it on an R36H yet // FNA3D is in the R36S's image, which it runs
-rgb20s | Vulkan for ports | untried | nobody has started a port with it on an RGB20S yet // FNA3D is in the R36S's image, which it runs
-r46h | Vulkan for ports | untried | nobody has started a port with it on an R46H yet // FNA3D is in the R36S's image, which it runs
-r36hpromax | Vulkan for ports | untried | nobody has started a port with it on an R36H Pro Max yet // FNA3D is in the R36S's image, which it runs
-r36ultrax | Vulkan for ports | untried | nobody has started a port with it on an R36 Ultra X yet // FNA3D is in the R36S's image, which it runs
-* | Vulkan for ports | unbuilt | its image does not have the part that these ports draw with // `BR2_PACKAGE_FNA3D`, and a Vulkan driver for its graphics chip
+pixel2 | Vulkan for ports | untried | it drew two games with the part put in by hand, and nobody has picked it from the menu yet // FNA3D (`BR2_PACKAGE_FNA3D=y`) and the second Mesa (`BR2_PACKAGE_MESA3D_VULKAN=y`) are in its image, and a start with no picture goes back to OpenGL
+r36s | Vulkan for ports | untried | it drew three games with the parts put in by hand, and nobody has picked it from the menu yet // `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its image's defconfig
+g350 | Vulkan for ports | untried | nobody has started a port with it on a G350 yet // `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its image's defconfig
+r36splus | Vulkan for ports | untried | nobody has started a port with it on an R36S Plus yet // both parts are in the R36S's image, which it runs
+r36h | Vulkan for ports | untried | nobody has started a port with it on an R36H yet // both parts are in the R36S's image, which it runs
+rgb20s | Vulkan for ports | untried | nobody has started a port with it on an RGB20S yet // both parts are in the R36S's image, which it runs
+r46h | Vulkan for ports | untried | nobody has started a port with it on an R46H yet // both parts are in the R36S's image, which it runs
+r36hpromax | Vulkan for ports | untried | nobody has started a port with it on an R36H Pro Max yet // both parts are in the R36S's image, which it runs
+r36ultrax | Vulkan for ports | untried | nobody has started a port with it on an R36 Ultra X yet // both parts are in the R36S's image, which it runs
+* | Vulkan for ports | unbuilt | its image does not have the parts that these ports draw with // `BR2_PACKAGE_FNA3D` and `BR2_PACKAGE_MESA3D_VULKAN`, and a Vulkan driver for its graphics chip
+brick | Vulkan for ports | unbuilt | the graphics driver of its chip's maker has no Vulkan // `package/pvr-ge8300` installs no Vulkan library and no loader file | board/95
+brickpro | Vulkan for ports | unbuilt | the graphics driver of its chip's maker has no Vulkan // `package/pvr-ge8300` installs no Vulkan library and no loader file | board/95
+smartpro | Vulkan for ports | unbuilt | the graphics driver of its chip's maker has no Vulkan // `package/pvr-ge8300` installs no Vulkan library and no loader file | board/95
 * | Desktop OpenGL for ports | unbuilt | the driver of its graphics chip is its maker's, which has no desktop OpenGL
 rg35xxsp | Desktop OpenGL for ports | untried | nobody has played a port that needs it on an RG35XX SP yet // libglvnd is in its image | board/117
 brick | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on a Brick yet | board/21
@@ -540,18 +528,8 @@ brickpro | A screenshot as a game's cover | untried | it is built in, and nobody
 r46h | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R46H yet | board/21
 r36hpromax | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R36H Pro Max yet | board/21
 r36ultrax | A screenshot as a game's cover | untried | it is built in, and nobody has tried it on an R36 Ultra X yet | board/21
-brick | Album | untried | it is built in, and nobody has used it on a Brick yet | board/57
 smartpro | Album | untried | it is built in, and nobody has used it on a Smart Pro yet | board/57
-r36s | Album | untried | it is built in, and nobody has used it on an R36S yet | board/57
-rg35xxsp | Album | untried | it is built in, and nobody has used it on an RG35XX SP yet | board/57
-g350 | Album | untried | it is built in, and nobody has used it on a G350 yet | board/57
-smartpros | Album | untried | it is built in, and nobody has used it on a Smart Pro S yet | board/57
-r36splus | Album | untried | it is built in, and nobody has used it on an R36S Plus yet | board/57
-r36h | Album | untried | it is built in, and nobody has used it on an R36H yet | board/57
-rgb20s | Album | untried | it is built in, and nobody has used it on an RGB20S yet | board/57
-brickpro | Album | untried | it is built in, and nobody has used it on a Brick Pro yet | board/57
 r46h | Album | untried | it is built in, and nobody has used it on an R46H yet | board/57
-r36hpromax | Album | untried | it is built in, and nobody has used it on an R36H Pro Max yet | board/57
 r36ultrax | Album | untried | it is built in, and nobody has used it on an R36 Ultra X yet | board/57
 brick | Album backup to Immich | untried | it is built in, and nobody has backed up from a Brick yet | board/57
 smartpro | Album backup to Immich | untried | it is built in, and nobody has backed up from a Smart Pro yet | board/57
@@ -581,7 +559,6 @@ r36hpromax | Album on Wi-Fi File Transfer's page | untried | it is built in, and
 r36ultrax | Album on Wi-Fi File Transfer's page | untried | it is built in, and nobody has opened it from an R36 Ultra X yet | board/281
 brick | Clock screensaver | untried | it is built in, and nobody has seen it on a Brick yet | board/403
 smartpro | Clock screensaver | untried | it is built in, and nobody has seen it on a Smart Pro yet | board/403
-r36s | Clock screensaver | untried | it is built in, and nobody has seen it on an R36S yet | board/403
 rg35xxsp | Clock screensaver | untried | it is built in, and nobody has seen it on an RG35XX SP yet | board/403
 g350 | Clock screensaver | untried | it is built in, and nobody has seen it on a G350 yet | board/403
 smartpros | Clock screensaver | untried | it is built in, and nobody has seen it on a Smart Pro S yet | board/403
@@ -598,12 +575,13 @@ brickpro | Recording the whole screen | waiting | it is built in, and is off unt
 smartpro | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // its panel is read by the CPU (src/zycap/fb/fbdev.c) | board/343
 smartpros | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // `zycap` reads its DRM display | board/343
 rg35xxsp | Recording the whole screen | waiting | it is built in, and is off until a game is measured to keep its speed under it // `zycap` reads its DRM display | board/343
-* | Screen recording | unbuilt | what a recording costs a game on it is to be measured first | board/343
-g350 | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
-r36splus | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
-r36h | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
-rgb20s | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
-r46h | Screen recording | unbuilt | it has the R36S's chip, and follows once a recording is measured on that | board/343
+* | Screen recording | waiting | it is built in, and a release keeps it off until a recording in a game is measured on it | board/343
+g350 | Screen recording | waiting | it is built in, and a release keeps it off until a recording in a game is measured on it | board/343
+r36splus | Screen recording | waiting | it is built in, and a release keeps it off until a recording in a game is measured on it | board/343
+r36h | Screen recording | waiting | it is built in, and a release keeps it off until a recording in a game is measured on it | board/343
+rgb20s | Screen recording | waiting | it is built in, and a release keeps it off until a recording in a game is measured on it | board/343
+r46h | Screen recording | waiting | it is built in, and a release keeps it off until a recording in a game is measured on it | board/343
+r36ultrax | Screen recording | unbuilt | it has no list of systems to record yet | board/343
 
 # Developer Tools
 smartpros | The USB port's 5 V | unbuilt | its USB port gives no power yet
@@ -645,3 +623,61 @@ rg35xxsp | OpenGL ES | unread | nobody has read it from one yet
 brick | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
 smartpro | Vulkan | unbuilt | the maker's driver as ZyperOS carries it has no Vulkan part
 smartpros | Vulkan | unbuilt | ZyperOS sets up no Vulkan for its maker's driver yet // its library is also there under the name a Vulkan loader asks for (`libmali.so.1`), and no loader file is installed
+
+# The video player that MP4 and Album share, rewind clips, and Album's new parts
+pixel2 | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+brick | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+smartpro | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36s | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+rg35xxsp | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+g350 | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+smartpros | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36splus | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36h | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+rgb20s | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+brickpro | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r46h | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36hpromax | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+r36ultrax | Album: Select Several, Sort By and slideshow music | untried | it is the same on every handheld, and nobody has tried these on it yet | board/638
+pixel2 | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+brick | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+smartpro | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36s | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+rg35xxsp | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+g350 | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+smartpros | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36splus | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36h | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+rgb20s | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+brickpro | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r46h | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36hpromax | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+r36ultrax | One video player in MP4 and Album | untried | it is the same on every handheld, and nobody has tried the shared player on it yet | board/637 pull/1690
+pixel2 | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+brick | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+smartpro | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36s | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+rg35xxsp | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+g350 | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+smartpros | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36splus | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36h | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+rgb20s | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+brickpro | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r46h | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36hpromax | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+r36ultrax | Immich videos in the video player | untried | nobody has played a video from an Immich server in the shared player on it yet | board/637
+pixel2 | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+brick | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+smartpro | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36s | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+rg35xxsp | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+g350 | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+smartpros | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36splus | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36h | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+rgb20s | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+brickpro | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r46h | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36hpromax | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690
+r36ultrax | Clips from a rewind | untried | it is the same on every handheld, and nobody has saved and played a clip on it yet | board/588 pull/1690

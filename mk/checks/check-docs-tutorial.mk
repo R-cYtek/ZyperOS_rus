@@ -8,7 +8,8 @@ CHECKS += check-docs-tutorial
 #| block line for line. The commands of "On a handheld" for a Mac with Docker run with stand-ins for
 #| curl and docker: the tutorial's release, unpacked only with a right checksum, and `zyper build
 #| --device` starts that image and volume. All of it on the SDK of the release that the page's clone
-#| line names, taken out of that tag with git (a clone without the tag fails). `make docs-shots`
+#| line names, taken out of that tag with git (the tree's own version with no tag yet: the tree; any
+#| other missing tag fails). `make docs-shots`
 #| writes the page's pictures from the same run
 
 check-docs-tutorial:

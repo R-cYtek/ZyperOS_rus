@@ -1460,6 +1460,20 @@ vi = Lưu vào máy
 ko = 기기에 저장
 ru = Сохранить на консоль
 
+[immich.saving]
+note = The pop-up as several of the Immich server's photos begin to be copied (immich.save); album.n_saved says how many came. Pictures is the card's folder and is never translated. Short.
+en = Saving to Pictures
+zh-Hans = 正在保存到 Pictures
+es = Guardando en Pictures
+pt-BR = Salvando em Pictures
+fr = Enregistrement dans Pictures
+de = Wird in Pictures gespeichert
+ja = Pictures に保存しています
+it = Salvataggio in Pictures
+vi = Đang lưu vào Pictures
+ko = Pictures에 저장하고 있어요
+ru = Сохраняется в Pictures
+
 [immich.saved]
 note = The pop-up after it. Pictures is the card's folder and is never translated.
 en = Saved to Pictures

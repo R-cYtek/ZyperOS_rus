@@ -25,4 +25,14 @@ int video_show_next(int al);
 mp4_exit video_item_open(app *a, int al, int ep);
 bool video_item_more(app *a, mpage *p, int al, int ep, const int *films, int nfilms, mp4_exit *how);
 void video_mark_toggle(int track);
+/* The slideshow's music (src/album_show.c). A source is a word, kept as it
+ * is: "fav", "all", "off", "now" (what played before), "kept:N" and
+ * "list:NAME" (playlists), "album:DIR". */
+#define SHOW_MUSIC LIB_PATH
+bool music_show_any(void);
+/* Its songs beside MP4's queue; false when it has none */
+bool music_show_play(const char *src);
+void music_show_name(const char *src, char *out, size_t n);
+/* The menus it is chosen in, over a page: true when one was taken */
+bool music_show_pick(app *a, void (*under)(app *, void *), void *ctx, bool now, char src[SHOW_MUSIC]);
 #endif

@@ -616,11 +616,13 @@ int bottom_menu_run(app *a, bottom_run *b, bool rise)
 		b->m.first = ds_bottom_menu_first(b->m.first, b->m.sel, b->m.nrows);
 		d = a->in.pressed[IN_RIGHT] ? 1 : a->in.pressed[IN_LEFT] ? -1 : 0;
 		if (d && !b->m.row[b->m.sel].dead && b->turn && b->turn(b, b->m.sel, d)) uisound_play(DS_SOUND_MOVE);
+		if (b->take) { b->take = false; picked = b->m.sel; break; }
 		if (a->in.pressed[IN_ACCEPT]) {
 			if (b->m.row[b->m.sel].dead) {
 				uisound_play(DS_SOUND_DENY);
 			} else if (b->turn && b->turn(b, b->m.sel, 1)) {
 				uisound_play(DS_SOUND_MOVE);
+				if (b->take) { b->take = false; picked = b->m.sel; break; }
 			} else {
 				uisound_play(DS_SOUND_ACCEPT);
 				picked = b->m.sel;
@@ -640,8 +642,10 @@ int bottom_menu_run(app *a, bottom_run *b, bool rise)
 		if (b->live || (b->m.at && anim_now() - b->m.at < DS_MS_MOVE)) dirty = true;
 		if (dirty || (int32_t)(now - due) >= 0) {
 			if (b->rows) b->rows(b);
+			const bool drawn = b->draw && b->draw(b);
+
 			b->under(a, b->under_ctx);
-			ds_bottom_menu_draw(a->r, &b->m, anim_now());
+			if (!drawn) ds_bottom_menu_draw(a->r, &b->m, anim_now());
 #ifdef ZYPEROS_DESK
 			/* In front for tools/desk's `state`, not the page just drawn under it */
 			desk_note_focus(b->m.title ? b->m.title : "", b->m.sel, b->m.row[b->m.sel].word ? b->m.row[b->m.sel].word : "");

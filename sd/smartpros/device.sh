@@ -38,9 +38,8 @@ HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the
 # states about apps"). Raised with plastron's board/smartpros/linux/apps-level,
 # in one change.
 APPS_KERNEL=1
-# The Board item of the first app that was started on a Smart Pro S, by hand.
-# Empty: none yet, and a release has no apps here (launch.sh's apps_open).
-APPS_TRIED=
+# Every app of the store opens here, in a release too (launch.sh's apps_open)
+APPS_OPEN=1
 # Your PICO-8 (ZyperOS/pico8/PICO-8.sh): its panel off the DRM display, as on
 # the Pixel 2, and sppad's pad as SDL knows it (BUS_VIRTUAL, "Smart Pro S
 # Gamepad", its CRC-16 9969), the d-pad's four from SDL's button 11

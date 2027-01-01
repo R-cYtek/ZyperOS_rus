@@ -72,15 +72,15 @@
     <string name="zy_fix_dark">修复黑屏</string>
     <string name="zy_fix_dark_what">适用于更新后什么都不显示的 R36S。你的游戏和存档会保留。</string>
     <string name="zy_install_zyperos">安装 ZyperOS</string>
-    <string name="zy_erase_install">擦除并安装</string>
-    <string name="zy_erase_what">擦除存储卡上的所有内容，然后装入 ZyperOS。</string>
+    <string name="zy_erase_install">清空并安装</string>
+    <string name="zy_erase_what">清空存储卡上的所有内容，然后装入 ZyperOS。</string>
     <string name="zy_action_add_note">给已有 ZyperOS 的存储卡添加 PICO-8 或 PortMaster，以及通过 Flash Drive 更新，需要在电脑上的 ZyperOS Installer 中进行。它们要写入存储卡的游戏分区，这个应用做不到。</string>
     <string name="zy_need_action">请选择要做什么。</string>
     <string name="zy_need_board">请选择你的主板，或选择“不确定”。</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">你的 %1$s 用的是哪块主板？</string>
-    <string name="zy_board_sub">名称印在主板上，后盖下面。它告诉存储卡该驱动哪种屏幕。左上角、紧挨 Rockchip 芯片处只有一颗 RAM 芯片，就是克隆主板，即使印着 R36S-V12 也一样：它在克隆主板里。</string>
+    <string name="zy_board_sub">名称印在主板上，后盖下面。它告诉存储卡该驱动哪种屏幕。左上角、紧挨 Rockchip 芯片处只有一颗 RAM 芯片，就是仿制主板，即使印着 R36S-V12 也一样：它在“仿制主板”里。</string>
     <string name="zy_stock_head">看不到名称？</string>
     <string name="zy_stock_read">读取我的原装存储卡</string>
     <string name="zy_stock_pick">选择 .dtb 文件</string>
@@ -95,11 +95,11 @@
     <string name="zy_stock_put_back">然后把用于 ZyperOS 的存储卡放回读卡器。</string>
     <string name="zy_board_group_common">最常见</string>
     <string name="zy_board_group_other">其他主板</string>
-    <string name="zy_board_group_clone">克隆主板</string>
+    <string name="zy_board_group_clone">仿制主板</string>
     <string name="zy_board_group_panel">按屏幕</string>
-    <string name="zy_board_clone_hint">左上角、紧挨 Rockchip 芯片处只有一颗 RAM 芯片的主板是克隆板，即使上面印着 R36S-V12 也一样（正版 V12 有两颗）。这些名称来自 dArkOS。</string>
+    <string name="zy_board_clone_hint">左上角、紧挨 Rockchip 芯片处只有一颗 RAM 芯片的主板是仿制主板，即使上面印着 R36S-V12 也一样（正版 V12 有两颗）。这些名称来自 dArkOS。</string>
     <string name="zy_board_group_motor">振动马达</string>
-    <string name="zy_motor_title">为这台 R36S 加装的振动马达</string>
+    <string name="zy_motor_title">有振动马达</string>
     <string name="zy_motor_off">仅当你或店家在机内加装了马达时选择。不选的话，它会一直转。</string>
     <string name="zy_motor_on">游戏振动时才转动，其余时间保持静止。</string>
     <string name="zy_board_not_sure">不确定</string>
@@ -148,7 +148,7 @@
     <string name="zy_need_system">请至少开启一个系统。</string>
 
     <!-- Review -->
-    <string name="zy_review_title_erase">擦除这张存储卡？</string>
+    <string name="zy_review_title_erase">清空这张存储卡？</string>
     <string name="zy_review_title_update">更新这张存储卡？</string>
     <string name="zy_review_sub">请检查存储卡和你的选择，然后开始。</string>
     <string name="zy_review_gone">存储卡已不在</string>
@@ -159,15 +159,15 @@
     <string name="zy_review_systems_all">全部 %1$d 个</string>
     <string name="zy_review_systems_some">主屏幕显示 %1$d / %2$d 个</string>
     <string name="zy_zyperos_version">ZyperOS %1$s</string>
-    <string name="zy_review_erase_what">上面的所有内容都会被擦除。然后装入适用于 %2$s 的 %1$s。</string>
+    <string name="zy_review_erase_what">上面的所有内容都会被清除。然后装入适用于 %2$s 的 %1$s。</string>
     <string name="zy_review_update_what">%1$s 会替换存储卡上的系统。游戏、音乐和存档会保留。</string>
     <string name="zy_review_board">主板：%1$s。</string>
     <string name="zy_review_panel">屏幕面板：%1$s。</string>
     <string name="zy_review_motor_added">已加装振动马达</string>
     <string name="zy_review_motor">你加装的振动马达只在游戏中转动，不会一直转。</string>
-    <string name="zy_review_erase_tick">擦除 %1$s，%2$s</string>
+    <string name="zy_review_erase_tick">清空 %1$s，%2$s</string>
     <string name="zy_review_hint">写入存储卡期间，请保持手机和读卡器不动：读卡器一动就可能断开连接。</string>
-    <string name="zy_need_tick">请勾选复选框以擦除这张存储卡。</string>
+    <string name="zy_need_tick">请勾选复选框以清空这张存储卡。</string>
 
     <!-- The write -->
     <string name="zy_working_install">正在安装 ZyperOS</string>

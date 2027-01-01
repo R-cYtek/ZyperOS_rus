@@ -32,12 +32,15 @@ the search looks on this computer's loopback, at the stand-in's port. Then:
     slideshow: shorter, then empty. No place is ever outside it;
   - on a card with no picture, and on one whose only picture is a recording
     being made whole: the server's photos in the viewer, and the focus stays;
-  - a video of the server's: A plays it through the player's window
-    (src/farwin.h), whose bytes are the server's; the player is held as what
+  - a video of the server's: A plays it on MP4's player through its window
+    (src/farwin.h), whose bytes are the server's; L2 and R2 jump 10 seconds,
+    and Details has only what can be done with it; the player is held as what
     is there runs out, and goes on by itself; A before it is heard to go on
     holds it at its place; the player hears of the launcher while the server is
-    asked who it is; a no in the middle lets go of what is here and is said;
-    a video on its way and Right, and one the server does not give;
+    asked who it is; a no in the middle lets go of what is here and is said, in
+    the viewer; L1, R1 and B; one held before it is open, one the server does
+    not give, and one of which nothing comes: Try Again is the same video from
+    its place, and Back the viewer;
   - with no Wi-Fi adapter in and no other network, a connected account's
     settings open: the backup off and on, and Disconnect.
 
@@ -267,7 +270,8 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
         check(proc.poll() is None, 'the launcher is up still, and not put off by Auto Off')
         w.press('a')
         check(waits(lambda: verbs() == ['PLAY']) and '/.far/' in d.got[0], f'A plays it: {d.got}')
-        check(foot('Pause'), f'and has Pause: {w.drawn_afresh()}')
+        check(waits(lambda: w.at('Now Playing')), "on MP4's player")
+        check(foot('Pause') and 'Seek' in w.drawn_afresh() and not {'Rewind', 'Subtitles'} & set(w.drawn_afresh()), f'whose foot has Pause, and L2 and R2 that jump, with no word of subtitles: {w.drawn_afresh()}')
         # No buffer of Python's: it would give the same few bytes again
         with open(far, 'r+b', buffering=0) as f:
             check(waits(lambda: head(f)[2] == len(W.video)) and str(head(f)[0]) == d.got[0].rsplit('/', 1)[1], 'its window has its size, and the number of the PLAY')
@@ -282,7 +286,16 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
                     f.seek(4096 + s * BLOCK)
                     ok = ok and f.read(BLOCK) == W.video[(t - 1) * BLOCK: t * BLOCK]
             check(ok, 'each part is the file\'s')
-            waits(lambda: 'PAUSE' in verbs() or len(verbs()) > 1)
+            # Ten seconds a press, and nothing of the daemon's winding
+            d.got.clear()
+            for key, at in (('r2', 10), ('r2', 20), ('l2', 10)):
+                w.press(key)
+                check(waits(lambda: d.got and d.got[-1] == f'SEEK {at:.1f}'), f'{key}: to {at} s: {d.got}')
+            check(len(d.got) == 3, f'a jump a press: {d.got}')
+            # Details: what this one has, and no more
+            rows = aw.details_rows(w, dw)
+            check({'Speed', 'Loop', 'Picture', 'Sleep Timer'} <= set(rows) and not {'Save This Frame', 'Trim', 'Name', 'Subtitles', 'Audio'} & set(rows), f'with no row for what cannot be done with it: {rows}')
+            check(w.at('Now Playing') and verbs() == ['SEEK'] * 3, 'B: the player, which played on')
             # It plays: near the end of what is here
             reads(f, (3 << 20) - 1000)
             check(waits(lambda: verbs()[-1] == 'PAUSE') and 'waits for the server' in w.text(), f'the player is held as it runs out: {verbs()}')
@@ -302,7 +315,7 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
             w.press('a')
             w.state()
             w.state()
-            check(len(verbs()) == n + 1 and w.at('Album Viewer', photo(3)), f'A before it answered: not off, nor from its start: {verbs()[n:]}')
+            check(len(verbs()) == n + 1 and w.at('Now Playing'), f'A before it answered: not off, nor from its start: {verbs()[n:]}')
             # ...with nothing here as it answers, and a PAUSE that takes its time
             W.video_to = 0
             f.seek(TAG)
@@ -356,22 +369,32 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
             check(waits(lambda: verbs()[-1] == 'RESUME'), 'the server says no: let go, for what is here')
             d.say('ERROR\twhy=could not be read to its end')
             d.state('stopped')
-            check(waits(lambda: 'cannot be played' in w.text()) and 'video ended' not in w.text(), 'and it says that it cannot be played, not that it ended')
+            check(waits(lambda: w.at('Album Viewer', photo(3))) and w.text().count('mp4: Cannot play .far/') == 1, 'the viewer again, and it is said that it cannot be played')
             W.fail, W.video_cut, W.video_to = [], False, None
+        off = lambda: waits(lambda: verbs() and verbs()[-1] == 'STOP') and waits(lambda: not far.exists())
+        check(off(), 'its window is gone')
+        # The videos beside it, which are ten photos on
         d.got.clear()
         w.press('a')
-        check(waits(lambda: verbs() == ['PLAY']), 'A asks for it again')
+        check(waits(lambda: verbs() == ['PLAY']) and waits(lambda: w.at('Now Playing')), 'A asks for it again')
+        one = d.got[0]
+        w.press('r1')
+        check(waits(lambda: verbs() == ['PLAY', 'STOP', 'PLAY']) and d.got[-1] != one, f'R1: the next video: {d.got}')
+        check(w.step('b', 'Album Viewer', photo(13)) and off(), 'B: the viewer, on that one')
         d.got.clear()
-        check(w.step('right', 'Album Viewer', photo(4)) and waits(lambda: verbs() == ['STOP']) and waits(lambda: not far.exists()), 'Right: it stops, and its window is gone')
+        w.press('a')
+        check(waits(lambda: verbs() == ['PLAY']) and waits(lambda: w.at('Now Playing')), 'A plays it')
+        w.press('l1')
+        check(waits(lambda: verbs() == ['PLAY', 'STOP', 'PLAY']) and w.step('b', 'Album Viewer', photo(3)) and off(), f'L1: the one before: {d.got}')
         # Before it is open: the daemon says nothing yet
         d.mute = ('PLAY',)
         W.video_to = 0
-        check(w.step('left', 'Album Viewer', photo(3)), 'Left: the video')
         d.got.clear()
         w.press('a')
-        check(waits(lambda: verbs() == ['PLAY']), 'A, with a server that gives nothing yet')
+        check(waits(lambda: verbs() == ['PLAY']) and waits(lambda: w.at('Now Playing')), 'A, with a server that gives nothing yet')
         w.press('a')
-        check(waits(lambda: verbs()[-1] == 'STOP') and waits(lambda: not far.exists()), 'A again: off')
+        check(waits(lambda: verbs() == ['PLAY', 'PAUSE']), f'A again: it is to open held: {verbs()}')
+        check(w.step('b', 'Album Viewer', photo(3)) and off(), 'B: the viewer, and its window is gone')
         d.mute = ()
         W.video_to = None
         W.fail = [{'on': 'GET /assets/{id}/video/playback', 'how': 404}]
@@ -380,8 +403,24 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
         check(waits(lambda: verbs() == ['PLAY']) and waits(lambda: w.text().count('net: answered HTTP 404') == 2), 'one the server does not have')
         d.say('ERROR\twhy=cannot open the file')
         d.state('stopped')
-        check(waits(lambda: w.text().count('cannot be played') == 2) and w.at('Album Viewer', photo(3)), 'says so, over its picture')
-        check(w.step('b', 'Album Lisbon 2026', photo(3)) and waits(lambda: not far.exists()), 'B: the album')
+        check(waits(lambda: w.text().count('mp4: Cannot play .far/') == 2) and waits(lambda: w.at('Album Viewer', photo(3))) and off(), 'says so, in the viewer')
+        # Nothing comes of it, for as long as the launcher waits (src/farvid.c, 21 s)
+        W.fail, W.video_to = [], 0
+        d.got.clear()
+        w.press('a')
+        check(waits(lambda: verbs() == ['PLAY']) and waits(lambda: w.at('Now Playing')), 'A, with a server that is silent')
+        one, d.at = d.got[0], 12.0
+        d.state('playing')
+        check(waits(lambda: w.at(focus='Back') and 'Video stalled' in w.drawn()), f'after a while it is asked: {w.state()}')
+        check(w.step('down', focus='Try Again'), 'with Try Again')
+        d.at = 0.0
+        d.got.clear()
+        w.press('a')
+        check(waits(lambda: 'PLAY' in verbs()) and d.got[-1] != one and abs(d.at - 12.0) < 0.2, f'which asks for it anew, from its place: {d.got} at {d.at}')
+        check(waits(lambda: w.at(focus='Back')), 'silent still: asked again')
+        check(w.step('a', 'Album Viewer', photo(3)) and off(), 'Back: the viewer, on the same video')
+        W.video_to = None
+        check(w.step('b', 'Album Lisbon 2026', photo(3)), 'B: the album')
         bad = [(a['on'], a['bad']) for a in W.asked if a.get('bad')]
         check(not bad, f'and nothing was asked that the server\'s schema does not have: {bad[:5]}')
         check('made-for-the-check' not in w.text(), 'nor is the key in the log')
@@ -742,8 +781,8 @@ def main():
         check(w.step('a', 'Album Lisbon 2026', first), 'A opens it, on its newest photo')
         check(waits(lambda: w.text().count('album: in sight read') > read), 'its pictures come')
         n = len(fake.W.assets)
-        w.press('y')
-        check(w.step('x', 'Album Sheet', 'Save to Handheld') and w.step('b', 'Album Lisbon 2026', first), 'X opens its More, with no Delete first, and B is the album again')
+        check(w.step('y', 'Sort By', 'Newest First') and w.step('down', 'Sort By', 'Oldest First') and w.step('b', 'Album Lisbon 2026', first), 'Y: Sort By, its two orders, and B leaves the one there is')
+        check(w.step('x', 'Album Sheet', 'Save to Handheld') and w.step('b', 'Album Lisbon 2026', first), 'X opens its Details, with no Delete first, and B is the album again')
         check(w.step('right', 'Album Lisbon 2026', f'immich/{lisbon["assets"][1]}') and len(fake.W.assets) == n and not (card / '.album/deleted.txt').exists(), 'and nothing there has changed')
         check(w.step('a', 'Album Viewer', f'immich/{lisbon["assets"][1]}') and w.step('x', 'Album Sheet', 'Save to Handheld'), 'the viewer, and its More')
         w.press('a')
@@ -752,7 +791,12 @@ def main():
         check(waits(lambda: w.at('Album Viewer')) and w.step('menu', 'Album Sheet'), 'again')
         w.press('a')
         check(waits(lambda: len(saved()) == 2) and saved()[0].endswith('(2).jpg'), f'over nothing: {saved()}')
-        check(w.step('b', 'Album Lisbon 2026') and w.step('b', 'Album Immich', 'Lisbon 2026'), 'B, B: the tab')
+        # Select Several: two at once, each to a file of its own
+        check(w.step('b', 'Album Lisbon 2026') and w.step('menu', 'Album') and w.to('down', 'Select Several', 'Album') and w.step('a', 'Album Lisbon 2026'), 'Select Several on its photos')
+        w.press('a')
+        check(w.step('right', 'Album Lisbon 2026', f'immich/{lisbon["assets"][2]}') and w.press('a') and w.step('x', '2 ', 'Save to Handheld') and w.step('a', 'Album Lisbon 2026'), 'two picked: Save to Handheld')
+        check(waits(lambda: len(saved()) == 4) and len(set(saved())) == 4 and len(fake.W.assets) == n, f'both are in Pictures, and nothing there has changed: {saved()}')
+        check(w.step('b', 'Album Immich', 'Lisbon 2026'), 'B: the tab')
 
         check(w.step('menu', 'Album') and w.to('down', 'Immich', 'Album') and w.step('a', 'Immich', 'Account'), 'Album\'s menu has Immich')
         check(w.to('down', 'Photos Here', 'Immich') and w.step('a', 'Immich Show', 'some'), 'Photos Here: What to Show Here, on what is on')

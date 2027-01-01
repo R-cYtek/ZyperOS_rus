@@ -201,32 +201,37 @@ static void still(int w, int h)
 	fclose(f);
 }
 
+/* `name`, a PNG of 3 x 2, has these pixels, the top row first */
+static bool pic_is(const char *name, const unsigned char want[6])
+{
+	unsigned char b[256], raw[20];
+	uLongf n = sizeof raw;
+	FILE *f = fopen(in(name), "rb");
+	size_t len = f ? fread(b, 1, sizeof b, f) : 0;
+	int i;
+
+	if (f) fclose(f);
+	/* The signature, IHDR's 25 bytes, then the pixels' chunk; 10 bytes a row */
+	if (len < 57 || memcmp(b + 1, "PNG", 3) || b[19] != 3 || b[23] != 2 ||
+	    uncompress(raw, &n, b + 41, (uLong)(b[35] << 8 | b[36])) != Z_OK || n != 20) return false;
+	for (i = 0; i < 6 && raw[(i / 3) * 10 + 1 + (i % 3) * 3 + 2] == want[i]; i++) { }
+	return i == 6;
+}
+
 static void picture(void)
 {
-	unsigned char b[128];
-	FILE *f;
-	size_t n;
-
 	printf("the picture:\n");
 	still(3, 2);
-	ck(ps_picture(in("still"), in("p.bmp")), "written");
-	f = fopen(in("p.bmp"), "rb");
-	n = fread(b, 1, sizeof b, f);
-	fclose(f);
-	/* Rows of 9 bytes padded to 12, the last first */
-	ck(n == 54 + 24 && b[18] == 3 && b[22] == 2 && b[54] == 3 && b[54 + 6] == 5 && b[54 + 12] == 0,
-	   "a landscape panel's as it is");
+	put("p.bmp", "the one of before");
+	ck(ps_picture(in("still"), in("p.png")) && is("p.bmp", NULL), "written, and the .bmp of before gone");
+	ck(pic_is("p.png", (const unsigned char[]){ 0, 1, 2, 3, 4, 5 }), "a landscape panel's as it is");
 	still(2, 3);
-	ck(ps_picture(in("still"), in("p.bmp")), "written over the one before");
-	f = fopen(in("p.bmp"), "rb");
-	n = fread(b, 1, sizeof b, f);
-	fclose(f);
+	ck(ps_picture(in("still"), in("p.png")), "written over the one before");
 	/* Upright 3 x 2: the top row is the panel's first column from its foot
 	 * (4 2 0), the second its second (5 3 1) */
-	ck(n == 54 + 24 && b[18] == 3 && b[22] == 2 && b[54] == 5 && b[54 + 3] == 3 && b[54 + 6] == 1 &&
-	   b[54 + 12] == 4 && b[54 + 18] == 0, "a turned panel's upright");
+	ck(pic_is("p.png", (const unsigned char[]){ 4, 2, 0, 5, 3, 1 }), "a turned panel's upright");
 	put("still", "ZPST");
-	ck(!ps_picture(in("still"), in("q.bmp")) && is("q.bmp", NULL) && is("q.bmp.tmp", NULL),
+	ck(!ps_picture(in("still"), in("q.png")) && is("q.png", NULL) && is("q.png.tmp", NULL),
 	   "one cut short: none, and nothing left behind");
 }
 

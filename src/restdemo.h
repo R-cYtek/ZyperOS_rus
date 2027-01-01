@@ -5,7 +5,8 @@
  * and stays small until the focus moves. When, and how far: no buttons and
  * no drawing. The tutorial's screensaver step (src/tour.c) and Screensaver
  * Shows' list in MENU (src/saver_choice.c) are this one; src/tourdraw.h draws
- * it for both. Pure, for tools/tour-check.c. */
+ * it for both. The games Grid's video preview (src/shelf_draw.c) is this one
+ * with a time of its own (`hold`). Pure, for tools/tour-check.c. */
 #ifndef ZYPEROS_RESTDEMO_H
 #define ZYPEROS_RESTDEMO_H
 
@@ -17,6 +18,7 @@
 typedef struct {
 	unsigned can;     /* the choices with something to show, a bit each */
 	uint32_t from;    /* since when the focus has rested on the one it is on */
+	int      hold;    /* how long its line takes; 0, **hold-demo** */
 	bool     seen;    /* that one was shown and put away */
 	int      of;      /* whose has grown, and how far: `a` to `b` since t0 */
 	float    a, b;
@@ -71,10 +73,10 @@ static inline void restdemo_shut(restdemo *d, uint32_t now)
 /* The line round choice `on`, the focus's, 0 to 1; 0 while none fills */
 static inline float restdemo_line(const restdemo *d, int on, uint32_t now)
 {
-	const int t = (int)(int32_t)(now - d->from);
+	const int t = (int)(int32_t)(now - d->from), hold = d->hold ? d->hold : DS_MS_HOLD_DEMO;
 
 	if (d->seen || restdemo_up(d) || on < 0 || !(d->can & 1u << on) || t <= 0) return 0.0f;
-	return t >= DS_MS_HOLD_DEMO ? 1.0f : (float)t / DS_MS_HOLD_DEMO;
+	return t >= hold ? 1.0f : (float)t / (float)hold;
 }
 
 /* The choice to have ready: the one whose line fills or that is shown, from

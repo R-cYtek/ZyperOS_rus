@@ -243,6 +243,7 @@ def one_game(binary, card, tmp):
         check(str(card / 'Roms/cps1/sf2.zip') in words, "on Roms/cps1's file")
         state = [w for w in words if w.endswith('.state')]
         check(bool(state) and all('/.zyperos/cps1/' in w for w in state), f"its state in cps1's folder ({state[:1]})")
+        check('--firstdisc' not in words, 'with no auto state yet it is not said to be started over')
     walk(binary, card, tmp, '5-play', played)
 
     # With an auto state: it goes on from there, but for --fresh
@@ -257,6 +258,9 @@ def one_game(binary, card, tmp):
             got = fakediatom.games(card / 'ZyperOS')[-1].get('--resume', '') if ok else said
             check(ok and got == resume, f'px2-open{" --fresh" if more else ""}: '
                   f'{"from its beginning" if more else "on from its auto state"} ({got!r})')
+            # Several discs: started over is on the first one (diatom/src/lastdisc.h)
+            first = fakediatom.games(card / 'ZyperOS')[-1].get('--firstdisc') if ok else said
+            check(first == ('1' if more else None), f'and {"" if more else "not "}on its first disc ({first!r})')
         walk(binary, card, tmp, name, again)
 
     print('Delete Game on it')

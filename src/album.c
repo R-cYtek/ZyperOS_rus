@@ -5,6 +5,7 @@
 #include "macfiles.h"
 #include "recleft.h"
 #include "recproto.h"
+#include "../diatom/src/clipfile.h"
 #include "shotname.h"
 #include "vidstill.h"
 
@@ -163,6 +164,15 @@ static void video_facts(const char *path, alb_item *it)
 	fclose(f);
 }
 
+/* How long a clip is, which it says itself */
+static void clip_facts(const char *path, alb_item *it)
+{
+	char meta[CLIP_META_MOST], ms[24];
+
+	if (!clip_meta(path, meta, sizeof meta) || !clip_said(meta, "ms", ms, sizeof ms)) return;
+	it->ms = (unsigned)strtoul(ms, NULL, 10);
+}
+
 /* A recording's own while it is written, or after a cut: its file, its list or
  * the count of its tries */
 static bool part_left(const char *name)
@@ -303,6 +313,12 @@ static bool one_shot(DIR *d, const char *dir, const char *rel, const char *name,
 		it->kind = ALB_VIDEO;
 		snprintf(p, sizeof p, "%s/%s", dir, name);
 		video_facts(p, it);
+	} else if (!lost && shot_is_clip(name)) {
+		char p[1536];
+
+		it->kind = ALB_CLIP;
+		snprintf(p, sizeof p, "%s/%s", dir, name);
+		clip_facts(p, it);
 	}
 	return true;
 }
@@ -475,6 +491,18 @@ int alb_put_in(alb_item **it, int *n, const alb_item *x)
 	return lo;
 }
 
+bool alb_put_all(alb_item **it, int *n, const alb_item *x, int m)
+{
+	alb_item *g = realloc(*it, (size_t)(*n + m + 1) * sizeof *g);
+
+	if (!g) return false;
+	*it = g;
+	if (m > 0) memcpy(&g[*n], x, (size_t)m * sizeof *g);
+	*n += m;
+	qsort(g, (size_t)*n, sizeof *g, newest_first);
+	return true;
+}
+
 /* ---- the albums ----------------------------------------------------------- */
 
 const char *alb_base(const alb_item *it)
@@ -496,7 +524,7 @@ bool alb_in_album(const alb_album *a, const alb_item *it)
 	switch (a->kind) {
 	case ALB_A_FAV: return it->fav && !it->days;
 	case ALB_A_PICS: return it->kind == ALB_PIC && !it->days;
-	case ALB_A_VIDEOS: return it->kind == ALB_VIDEO && !it->days;
+	case ALB_A_VIDEOS: return (it->kind == ALB_VIDEO || it->kind == ALB_CLIP) && !it->days;
 	case ALB_A_GAME: return same_game(a, it) && !it->days;
 	case ALB_A_DELETED: return it->days > 0;
 	case ALB_A_IMMICH: return false;
@@ -536,6 +564,59 @@ int alb_albums(const alb_item *it, int n, const alb_item *del, int ndel, alb_alb
 	}
 	out[na] = (alb_album){ .kind = ALB_A_DELETED, .owner = -1, .count = ndel, .first = ndel > 0 && del ? 0 : -1 };
 	return na + 1;
+}
+
+/* ---- Sort By ------------------------------------------------------------- */
+
+typedef struct { int place; const char *word; long long bytes; } ordered;
+
+/* The list is the newest first, so a place's number is its age */
+static int by_oldest(const void *x, const void *y) { return ((const ordered *)y)->place - ((const ordered *)x)->place; }
+
+static int by_word(const void *x, const void *y)
+{
+	const ordered *a = x, *b = y;
+	int d = strcasecmp(a->word, b->word);
+
+	/* Two names that differ in their capitals alone are two headings still */
+	if (!d) d = strcmp(a->word, b->word);
+	return d ? d : a->place - b->place;
+}
+
+static int by_size(const void *x, const void *y)
+{
+	const ordered *a = x, *b = y;
+
+	return a->bytes != b->bytes ? (a->bytes < b->bytes ? 1 : -1) : a->place - b->place;
+}
+
+bool alb_order(alb_sort s, int *place, const char **word, long long *bytes, int n)
+{
+	ordered *o;
+
+	if (s == ALB_S_NEWEST || n < 2) return true;
+	if (!(o = malloc((size_t)n * sizeof *o))) return false;
+	for (int i = 0; i < n; i++) o[i] = (ordered){ place[i], word ? word[i] : "", bytes ? bytes[i] : 0 };
+	qsort(o, (size_t)n, sizeof *o, s == ALB_S_OLDEST ? by_oldest : s == ALB_S_LARGEST ? by_size : by_word);
+	for (int i = 0; i < n; i++) {
+		place[i] = o[i].place;
+		if (word) word[i] = o[i].word;
+		if (bytes) bytes[i] = o[i].bytes;
+	}
+	free(o);
+	return true;
+}
+
+void alb_sizes(const char *card, alb_item *it, int n, const atomic_bool *stop)
+{
+	char p[1536];
+	struct stat st;
+
+	for (int i = 0; i < n && !(stop && atomic_load(stop)); i++) {
+		if (it[i].bytes) continue;
+		snprintf(p, sizeof p, "%s/%s", card, it[i].path);
+		if (stat(p, &st) == 0) it[i].bytes = (long long)st.st_size;
+	}
 }
 
 /* ---- favorites ------------------------------------------------------------ */
@@ -738,17 +819,15 @@ static bool del_write(const char *card, const del_line *l, int n)
 	return !why;
 }
 
-/* The list without `path`'s line (every line of it), written */
-static bool del_drop(const char *card, const char *path)
+/* The list without the lines whose file left, written */
+static bool del_clean(const char *card)
 {
 	del_line *l;
-	int n = del_read(card, &l), k = 0;
+	int n = del_read(card, &l);
 	bool ok;
 
 	if (n < 0) return false;
-	for (int i = 0; i < n; i++)
-		if (strcmp(l[i].path, path)) l[k++] = l[i];
-	ok = del_write(card, l, k);
+	ok = del_write(card, l, n);
 	free(l);
 	return ok;
 }
@@ -823,48 +902,72 @@ static bool del_aside(const char *card, const char *rel)
 	return ok;
 }
 
-bool alb_delete(db *lib, const char *card, const alb_item *it, long today)
+/* A line for each of the first `n`, the last of them first: Recently Deleted
+ * turns its list round, and shows them in the order they had */
+static void del_lines(del_line *l, const alb_item *const *it, int n, long today)
+{
+	for (int i = 0; i < n; i++) {
+		l[i].day = today;
+		l[i].seen = 0;
+		snprintf(l[i].path, sizeof l[i].path, "%s", it[n - 1 - i]->path);
+	}
+}
+
+int alb_delete_all(db *lib, const char *card, const alb_item *const *it, int n, long today, alb_step step, void *ctx)
 {
 	char from[1536], to[1536];
-	del_line *l;
-	int n;
+	del_line *l, *g;
+	int was, ok = 0, done = 0, why = 0;
 
-	if (!del_path_ok(it->path)) return false;
-	snprintf(from, sizeof from, "%s/%s", card, it->path);
-	del_file_path(card, it->path, to, sizeof to);
-	if (access(from, F_OK) != 0) return false;
-	if (access(to, F_OK) == 0 && !del_aside(card, it->path)) return false;
-	/* Its line first: del_read keeps only lines whose file is there, so it
-	 * is written by hand here, after the lines that are good */
-	if ((n = del_read(card, &l)) < 0) return false;
-	{
-		del_line *g = realloc(l, (size_t)(n + 1) * sizeof *g);
-		bool ok;
-
-		if (!g) { free(l); return false; }
-		l = g;
-		l[n].day = today;
-		l[n].seen = 0;
-		snprintf(l[n].path, sizeof l[n].path, "%s", it->path);
-		ok = del_write(card, l, n + 1) && make_dirs(to) && rename(from, to) == 0;
-		if (!ok) {
-			const int why = errno;
-
-			/* The card would not have it: the list as it was */
-			del_write(card, l, n);
-			free(l);
-			del_tidy(card, it->path);
-			errno = why;
-			return false;
+	/* Those that can go; what is under the name there already is out of the way */
+	for (; ok < n; ok++) {
+		errno = EINVAL;
+		if (!del_path_ok(it[ok]->path)) break;
+		snprintf(from, sizeof from, "%s/%s", card, it[ok]->path);
+		del_file_path(card, it[ok]->path, to, sizeof to);
+		if (access(from, F_OK) != 0 || (access(to, F_OK) == 0 && !del_aside(card, it[ok]->path))) break;
+	}
+	if (ok < n) why = errno;
+	if (!ok || (was = del_read(card, &l)) < 0) return 0;
+	if (!(g = realloc(l, (size_t)(was + ok) * sizeof *g))) { free(l); return 0; }
+	l = g;
+	/* Their lines first: del_read keeps only lines whose file is there, so they
+	 * are written by hand here, after the lines that are good */
+	del_lines(l + was, it, ok, today);
+	if (del_write(card, l, was + ok)) {
+		while (done < ok) {
+			snprintf(from, sizeof from, "%s/%s", card, it[done]->path);
+			del_file_path(card, it[done]->path, to, sizeof to);
+			if (!make_dirs(to) || rename(from, to) != 0) break;
+			done++;
+			if (step) step(ctx, done);
 		}
-		free(l);
 	}
-	if (lib) {
-		alb_item k = *it;
+	if (done < ok) {
+		why = errno;
+		/* The card would not have the rest: the list without them */
+		del_lines(l + was, it, done, today);
+		del_write(card, l, was + done);
+		del_tidy(card, it[done]->path);
+	}
+	free(l);
+	if (lib && done) {
+		const bool one = done > 1 && db_begin(lib);
 
-		alb_fav_set(lib, &k, false);
+		for (int i = 0; i < done; i++) {
+			alb_item k = *it[i];
+
+			alb_fav_set(lib, &k, false);
+		}
+		if (one) db_commit(lib);
 	}
-	return true;
+	errno = why;
+	return done;
+}
+
+bool alb_delete(db *lib, const char *card, const alb_item *it, long today)
+{
+	return alb_delete_all(lib, card, &it, 1, today, NULL, NULL) == 1;
 }
 
 bool alb_remove(db *lib, const char *card, const alb_item *it)
@@ -909,7 +1012,8 @@ static bool free_name(const char *card, const char *rel, char *to, size_t n)
 	return false;
 }
 
-bool alb_restore(const char *card, alb_item *it)
+/* One file back where it was, its line not taken out yet */
+static bool put_back(const char *card, alb_item *it)
 {
 	char from[1536], to[1536], as[sizeof it->path], was[sizeof it->path];
 
@@ -925,23 +1029,54 @@ bool alb_restore(const char *card, alb_item *it)
 	}
 	if (!make_dirs(to) || rename(from, to) != 0) return false;
 	del_tidy(card, was);
-	del_drop(card, was);
 	/* A number before a screenshot's time is in the game's part of its name */
 	if (it->glen) it->glen = (unsigned short)(it->glen + strlen(as) - strlen(was));
 	snprintf(it->path, sizeof it->path, "%s", as);
 	return true;
 }
 
-bool alb_forever(const char *card, const alb_item *it)
+int alb_restore_all(const char *card, alb_item *const *it, int n, alb_step step, void *ctx)
+{
+	int done = 0, why = 0;
+
+	while (done < n && put_back(card, it[done])) {
+		done++;
+		if (step) step(ctx, done);
+	}
+	if (done < n) why = errno;
+	if (done) del_clean(card);
+	errno = why;
+	return done;
+}
+
+bool alb_restore(const char *card, alb_item *it)
+{
+	return alb_restore_all(card, &it, 1, NULL, NULL) == 1;
+}
+
+int alb_forever_all(const char *card, const alb_item *const *it, int n, alb_step step, void *ctx)
 {
 	char p[1536];
+	int done = 0, why = 0;
 
-	if (!del_path_ok(it->path)) return false;
-	del_file_path(card, it->path, p, sizeof p);
-	if (unlink(p) != 0) return false;
-	del_tidy(card, it->path);
-	del_drop(card, it->path);
-	return true;
+	while (done < n) {
+		errno = EINVAL;
+		if (!del_path_ok(it[done]->path)) break;
+		del_file_path(card, it[done]->path, p, sizeof p);
+		if (unlink(p) != 0) break;
+		del_tidy(card, it[done]->path);
+		done++;
+		if (step) step(ctx, done);
+	}
+	if (done < n) why = errno;
+	if (done) del_clean(card);
+	errno = why;
+	return done;
+}
+
+bool alb_forever(const char *card, const alb_item *it)
+{
+	return alb_forever_all(card, &it, 1, NULL, NULL) == 1;
 }
 
 int alb_deleted(const char *card, long today, alb_item **out)
@@ -970,6 +1105,10 @@ int alb_deleted(const char *card, long today, alb_item **out)
 				x->kind = ALB_VIDEO;
 				del_file_path(card, d->path, p, sizeof p);
 				video_facts(p, x);
+			} else if (shot_is_clip(x->path)) {
+				x->kind = ALB_CLIP;
+				del_file_path(card, d->path, p, sizeof p);
+				clip_facts(p, x);
 			}
 		} else {
 			x->kind = ALB_PIC;

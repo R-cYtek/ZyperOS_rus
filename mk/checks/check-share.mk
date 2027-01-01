@@ -53,7 +53,7 @@ CHECKS += check-share
 #| second list that ends after the first was taken, sizes, times and sums that are no numbers, names
 #| longer than their room
 
-SHARE_HARE_SRC = src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c \
+SHARE_HARE_SRC = src/hare.c src/shotname.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c \
                  src/mp4lib.c src/vidname.c src/captive.c src/atomic.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC)
 
 check-share: build-native/share-serve build-native/share-send build-native/portal-serve

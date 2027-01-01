@@ -31,7 +31,7 @@
  *   zyrun [--net] [--folder SRC NAME]... [--cache DIR]
  *         [--cards STAGE [--send]] [--eq SHARE CONF HOOK] [--rumble DIR [--motor]]
  *         [--keys FILE] [--fb] --app DIR --data DIR -- /app/PROGRAM [ARGS...]
- *   zyrun --probe --kernel LEVEL
+ *   zyrun --probe --kernel LEVEL [--box VERSION]
  *
  * --app: the pack's folder, /app in the box, read only. --data: the app's
  * own folder, /data. --cache: what it can make again, /cache. --folder: a
@@ -271,7 +271,7 @@ bool zyrun_closed_library(const char *name, const char *target);
 
 /* ---- Whether a box can be made here ----
  *
- * `zyrun --probe --kernel LEVEL`, those words alone, starts no app: it asks
+ * `zyrun --probe --kernel LEVEL --box VERSION`, those words alone, starts no app: it asks
  * the running kernel for what a box is made of and says the answer by its
  * status, 0 where this system can hold one. An image carries zyrun and
  * zyapp or it does not, which is said when it is built; whether its kernel
@@ -280,6 +280,8 @@ bool zyrun_closed_library(const char *name, const char *target);
  * launcher shows no Apps (sd/zyperos/launch.sh, "Whether this system holds
  * a box"). It asks in this order and stops at the first no, with one line
  * that says what is missing:
+ *   this box is of VERSION or a later one ("The box's version" below).
+ *   Without --box nobody asks for one, and the question is the kernel's;
  *   a process can give up new rights and take a system call filter (asked
  *   in a process of the probe's own, which ends with the question);
  *   it is run by user 0, as mounts are root's;
@@ -302,8 +304,21 @@ bool zyrun_closed_library(const char *name, const char *target);
  * kernel would pass the rest.
  *
  * True for a command line that is the question; `level` gets the word after
- * --kernel, NULL for none. */
-bool zyrun_probe_asked(int argc, char **argv, const char **level);
+ * --kernel and `box` the one after --box, NULL for none. */
+bool zyrun_probe_asked(int argc, char **argv, const char **level, const char **box);
+
+/* ---- The box's version ----
+ *
+ * The box is the image's, and launch.sh is the card's: a ZyperOS folder can
+ * be newer than the system it runs on. So the box has a version, raised with
+ * each change of what it allows, and launch.sh names the one that an app of
+ * the store needs (APPS_BOX, raised in that same change). A zyrun from
+ * before there was one knows no --box, and answers with its usage
+ * (ZYRUN_FAILED), as to any option it does not know. */
+#define ZYRUN_BOX 2
+/* Whether this box is of the version `asked` or a later one. NULL, nobody
+ * asked: yes. A word that is no number from 1 to 9999: no. */
+bool zyrun_box_holds(const char *asked);
 
 /* ---- /proc in the box ----
  *
@@ -521,6 +536,7 @@ enum zyrun_lack {
 	ZYRUN_LACK_LIMIT,              /* no limit for an app's processes ("How many processes") */
 	ZYRUN_LACK_LEVEL,              /* the kernel states less than apps here need ("What a kernel states") */
 	ZYRUN_LACK_GROUPS,             /* the kernel has the limit, and this start mounted no cgroup2 */
+	ZYRUN_LACK_BOX,                /* this box is older than was asked for ("The box's version") */
 };
 
 /* Whether the answer is this start's alone and no word about the system: a
@@ -746,8 +762,9 @@ struct zyrun_insn {
 
 /* linux/seccomp.h: the answers, and where the call's data is. An argument
  * is 64 bits, its low word first on the handhelds (little endian); a process
- * id, a socket's family, clone's flags and the command of an fcntl or an
- * ioctl are an int, which the kernel reads from that word alone. */
+ * id, a socket's family, clone's flags, a receive's and the command of a
+ * futex, an fcntl or an ioctl are an int, which the kernel reads from that
+ * word alone. */
 #define ZYRUN_RET_KILL   0x80000000u  /* SECCOMP_RET_KILL_PROCESS, from Linux 4.14 */
 /* SECCOMP_RET_KILL_THREAD, every kernel's: the answer of a kernel that does
  * not know the one above (zyrun_filter says why it is as strong) */
@@ -909,6 +926,45 @@ struct zyrun_insn {
 #define ZYRUN_SOCK_STREAM    1
 #define ZYRUN_SOCK_SEQPACKET 5
 
+/* A lock's wait and its wake (futex). Its command is the second argument,
+ * under two flags (linux/futex.h): a word of this process alone, and the
+ * wall clock. Seven commands go on, which are all that an app's libraries
+ * ask (the C library, C++'s, OpenMP's, Mesa, SDL2): the two waits, the three
+ * wakes and the two that move who waits from one word to another. Every
+ * other is answered ENOSYS, "this kernel has no such call", as a kernel
+ * answers a command it does not know. The C library asks once before it
+ * makes a mutex with PTHREAD_PRIO_INHERIT, and at ENOSYS pthread_mutex_init
+ * says ENOTSUP; at EPERM it would make one, and end the program at the
+ * first lock two threads meet at. */
+#define ZYRUN_NR_FUTEX 98
+#define ZYRUN_FUTEX_COMMAND 0xfffffe7fu  /* all but FUTEX_PRIVATE_FLAG and FUTEX_CLOCK_REALTIME */
+#define ZYRUN_FUTEX_WAIT        0
+#define ZYRUN_FUTEX_WAKE        1
+#define ZYRUN_FUTEX_REQUEUE     3
+#define ZYRUN_FUTEX_CMP_REQUEUE 4
+#define ZYRUN_FUTEX_WAKE_OP     5
+#define ZYRUN_FUTEX_WAIT_BITSET 9
+#define ZYRUN_FUTEX_WAKE_BITSET 10
+
+/* What is received is taken: recvfrom, which recv is, recvmsg and recvmmsg
+ * go on with every flag but MSG_PEEK, a look that leaves the bytes where
+ * they are, which is answered EPERM. No library in the API level's promise
+ * asks for one (libcurl, and OpenSSL under it on a stream). A filter does
+ * not see which kind of socket a call is for, so it is every socket's. */
+#define ZYRUN_NR_RECVFROM 207  /* its flags are the fourth argument */
+#define ZYRUN_NR_RECVMSG  212  /* the third */
+#define ZYRUN_NR_RECVMMSG 243  /* the fourth */
+#define ZYRUN_MSG_PEEK    0x00000002u
+
+/* Bytes moved from one open file to another with no copy in the program:
+ * sendfile, splice, tee, vmsplice and copy_file_range, each answered ENOSYS,
+ * "this kernel has no such call". No library in the API level's promise makes one, nor any
+ * that those need. A library that knows them (C++'s copy_file, GLib's) goes
+ * on to read and write at ENOSYS, as on a kernel without them, and would
+ * give up at EPERM. */
+#define ZYRUN_ABSENT(X) \
+	X(sendfile, 71) X(vmsplice, 75) X(splice, 76) X(tee, 77) X(copy_file_range, 285)
+
 /* The newest call this list was written against: rseq_slice_yield, 471, of
  * Linux 7.1 (one number on every architecture since 5.1). A number above it
  * is a call no rule here was thought through for, so it is answered ENOSYS,
@@ -931,8 +987,8 @@ struct zyrun_insn {
  * own a process has every capability again, over what that namespace owns.
  *
  * clone3 takes its flags in a structure, which a filter cannot read. It is
- * the one call answered ENOSYS, "this kernel has no such call", and not
- * EPERM: the C library asks clone3 first for a thread and goes on to clone
+ * answered ENOSYS, "this kernel has no such call", and not EPERM: the C
+ * library asks clone3 first for a thread and goes on to clone
  * only at ENOSYS; at EPERM it gives up, and no app could start a thread. */
 #define ZYRUN_NR_CLONE  220
 #define ZYRUN_NR_CLONE3 435  /* one number on every architecture */
@@ -1212,11 +1268,18 @@ struct zyrun_calls {
 	uint32_t arch;           /* its AUDIT_ARCH_ */
 	const uint16_t *never;   /* each answered EPERM */
 	int nnever;
+	const uint16_t *absent;  /* each answered ENOSYS */
+	int nabsent;
 	uint16_t self[4];        /* kill, tgkill, rt_sigqueueinfo, rt_tgsigqueueinfo */
 	uint16_t prctl;
 	uint16_t timer_create;
 	uint16_t socketpair;
 	uint16_t bind;
+	uint16_t futex;
+	struct {
+		uint16_t nr;
+		uint16_t flags;  /* which argument its flags are, from 0 */
+	} recv[3];               /* recvfrom, recvmsg, recvmmsg */
 	uint16_t newest;         /* the last number that is a call the list knows */
 	uint16_t own[5];         /* prlimit64, sched_setaffinity, _setscheduler, _setparam, _setattr */
 	uint16_t setpriority;
@@ -1248,12 +1311,15 @@ extern const struct zyrun_calls zyrun_aarch64;
  *   leaves a process one thread, and its first call of any kind is the
  *   one that ends it;
  *   a call whose number is above calls->newest is answered ENOSYS;
+ *   futex is answered ENOSYS unless its command is one of the seven above;
+ *   each of calls->recv is answered EPERM with MSG_PEEK among its flags;
  *   ioctl and fcntl, the two of these a game makes most, are answered EPERM
  *   for the commands above, the mixer's among them, every one of the
  *   pad's that has the write direction but its three and every one of the
  *   frame buffer's but its one, and go on for every other;
  *   clone is answered EPERM with a namespace flag, or with a signal for
  *   its parent that is neither none nor SIGCHLD, and clone3 ENOSYS;
+ *   each of calls->absent is answered ENOSYS;
  *   each of calls->never is answered EPERM;
  *   each of calls->self is answered EPERM unless its first argument, the
  *   process it signals, is pid, and with pid too where the signal is one

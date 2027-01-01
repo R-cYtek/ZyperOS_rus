@@ -24,7 +24,7 @@
 #include "diatom_port.h"
 #include "port_clock.h"
 #include "port_power.h"
-#include "toastplace.h"
+#include "ovplace.h"
 
 #define WINDOW_W 960
 #define WINDOW_H 720
@@ -538,6 +538,7 @@ void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 	if (g_ov_tex) { SDL_DestroyTexture(g_ov_tex); g_ov_tex = NULL; }
 	g_ov = NULL;
 	g_ov_until = 0;
+	g_ov_controls = false;
 	if (!bgra || ms == 0 || w <= 0 || h <= 0) return;
 
 	SDL_GetRendererOutputSize(g_renderer, &sw, &sh);
@@ -556,6 +557,16 @@ void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 	g_ov_w = w;
 	g_ov_h = h;
 	g_ov_until = diatom_port_now_us() + (uint64_t)ms * 1000ull;
+}
+
+void diatom_port_controls(const uint8_t *bgra, int x, int y, int w, int h)
+{
+	if (!bgra && !g_ov_controls) return;
+	if (!bgra || !g_ov_controls) printf("desktop: a clip's controls %s\n", bgra ? "on" : "off");   /* test/clips.py */
+	diatom_port_overlay(bgra, w, h, OV_STAYS);
+	g_ov_controls = bgra != NULL;
+	g_ov_x = x;
+	g_ov_y = y;
 }
 
 /* The Border (diatom_port_border): a texture made once a call, from a copy
@@ -592,8 +603,8 @@ static void draw_overlay(void)
 	SDL_GetRendererOutputSize(g_renderer, &sw, &sh);
 	r.w = g_ov_w;
 	r.h = g_ov_h;
-	r.x = (sw - g_ov_w) / 2;
-	r.y = toast_place_y(sw / 1024.0f, false);   /* no level bar here to stand under */
+	r.x = ov_place_x(sw, g_ov_w);
+	r.y = ov_place_y(sw / 1024.0f, false);      /* no level bar here to stand under */
 	SDL_RenderCopy(g_renderer, g_ov_tex, NULL, &r);
 }
 
@@ -636,6 +647,16 @@ static void count_missed(void)
 	if (after >= 0 && ++g_presents > (unsigned long)after) g_refreshes_missed++;
 }
 
+/* A buffer kept here and the host's exchanged, as a handheld's port does, so
+ * what the host does with a frame it gave away is the same in a check. The
+ * one given back is filled with 0xA5 under DIATOM_TEST_SWAP=1: read as a
+ * frame, it shows (test/frameswap.py); so is the one taken last, once other
+ * pixels are presented or the presents stop, when a handheld's port may have
+ * written the next frame over it or let it go. */
+static void  *g_swap_kept;
+static size_t g_swap_cap;
+static bool   g_swap_test;
+
 void diatom_port_present(const void *src, int w, int h, size_t pitch,
                          diatom_pixfmt fmt, diatom_rect dst,
                          diatom_filter filter)
@@ -666,16 +687,8 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 	deskfb_frame();
 	SDL_RenderPresent(g_renderer);
 	g_on_glass = true;
+	if (src && g_swap_test && g_swap_kept) memset(g_swap_kept, 0xA5, g_swap_cap);
 }
-
-/* A buffer kept here and the host's exchanged, as a handheld's port does, so
- * what the host does with a frame it gave away is the same in a check. The
- * one given back is filled with 0xA5 under DIATOM_TEST_SWAP=1: read as a
- * frame, it shows (test/frameswap.py); so is the one taken last once the
- * presents stop, when a handheld's port may let it go. */
-static void  *g_swap_kept;
-static size_t g_swap_cap;
-static bool   g_swap_test;
 
 const void *diatom_port_present_swap(void **pixels, size_t *cap, int w, int h, size_t pitch,
                                      diatom_pixfmt fmt, diatom_rect dst, diatom_filter filter)
@@ -979,6 +992,9 @@ static uint32_t script_held(uint32_t *tap)
 	return held;
 }
 
+/* The launcher's desk mode's buttons (DIATOM_DESKFB), as the last poll read them */
+static uint32_t g_fb_read;
+
 void diatom_port_input_poll(void)
 {
 	const Uint8 *keys;
@@ -1000,14 +1016,15 @@ void diatom_port_input_poll(void)
 	for (i = 0; i < sizeof keymap / sizeof keymap[0]; i++)
 		if (keys[keymap[i].key]) s |= DIATOM_BIT(keymap[i].btn);
 
-	g_buttons = s | script_held(&tap) |
-	            (g_fb ? __atomic_load_n(&g_fb->buttons, __ATOMIC_ACQUIRE) : 0);
+	if (g_fb) g_fb_read = __atomic_load_n(&g_fb->buttons, __ATOMIC_ACQUIRE);
+	g_buttons = s | script_held(&tap) | g_fb_read;
 	g_pressed = (g_buttons & ~before) | down | tap;
 	if (g_script_slow) diatom_test_clock_spend((uint64_t)g_script_slow * 1000);
 }
 
 uint32_t diatom_port_input_state(void) { return g_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
+uint64_t diatom_port_input_menu_up(void) { return 0; }   /* no kernel's times here */
 
 /* The script's pad, which nothing here can plug in (test/usb2.py) */
 bool diatom_port_usb(diatom_usb *u)
@@ -1128,6 +1145,27 @@ uint64_t diatom_port_now_us(void)
 	if (tclock_on()) return __atomic_load_n(&g_tclock_us, __ATOMIC_RELAXED);
 	return diatom_ticks_to_us(SDL_GetPerformanceCounter(),
 	                          SDL_GetPerformanceFrequency());
+}
+
+bool diatom_port_input_wait(double us)
+{
+	const uint64_t until = diatom_port_now_us() + (us > 0 ? (uint64_t)us : 0);
+
+	/* On the test clock nothing presses a key but the script, at a poll */
+	if (tclock_on()) {
+		if (us > 0) diatom_port_sleep_us(us);
+		return false;
+	}
+	for (;;) {
+		const uint64_t now = diatom_port_now_us();
+
+		SDL_PumpEvents();
+		if (SDL_HasEvent(SDL_KEYDOWN) || SDL_HasEvent(SDL_KEYUP) ||
+		    (g_fb && __atomic_load_n(&g_fb->buttons, __ATOMIC_ACQUIRE) != g_fb_read))
+			return true;
+		if (now >= until) return false;
+		diatom_nanosleep_us(until - now < 1000 ? (double)(until - now) : 1000);
+	}
 }
 
 void diatom_port_sleep_us(double us)
@@ -1282,7 +1320,7 @@ void diatom_port_present_stop(diatom_park park)
 {
 	(void)park;
 	g_on_glass = false;
-	/* The buffer taken last is no one's to read from here on (below) */
+	/* The buffer taken last is no one's to read from here on (g_swap_kept) */
 	if (g_swap_test && g_swap_kept) memset(g_swap_kept, 0xA5, g_swap_cap);
 }
 bool diatom_port_on_glass(void) { return g_on_glass; }

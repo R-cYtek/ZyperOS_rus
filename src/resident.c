@@ -99,9 +99,9 @@ static void dgone(void)
 
 /* The next RUN's own keys, and the stylus and the swap Diatom reports. See
  * platform.h. */
-/* RUN's keys beyond the usual: power, controller, stick, a DS game's
- * screens, the hotkeys and the screenshots' folder (a path) */
-static char d_run_keys[1536];
+/* RUN's keys beyond the usual: the display mode, power, controller, stick, a
+ * DS game's screens, the hotkeys and the screenshots' folder (a path) */
+static char d_run_keys[1600];
 static char d_map[256];          /* plat_resident_map, for the next RUN */
 static char d_opt[128];         /* plat_resident_opt, "key\tvalue=..." */
 /* The state a game was to go on from that its core refused (Diatom's
@@ -698,6 +698,17 @@ void plat_resident_on_battery_empty(bool (*fn)(void)) { d_battery_empty = fn; }
  * to 0 on each re-entry made a running game look like one that never started.
  * The cost was not cosmetic - see the ERROR arm in diatom_wait. */
 static int d_got_running;
+/* The clip that is shown: "back", "prev" or "next" once the player left it, and
+ * why it could not be ("version", "saves", "broken") */
+static char d_clip_go[8], d_clip_why[16];
+/* How it goes round as it was paused: 0 not, 1 all of it, 2 a part */
+static int d_clip_loop;
+static int d_clip_speed = 100;
+
+const char *plat_resident_clip_go(void) { return d_clip_go; }
+const char *plat_resident_clip_why(void) { return d_clip_why; }
+int plat_resident_clip_loop(void) { return d_clip_loop; }
+int plat_resident_clip_speed(void) { return d_clip_speed; }
 /* The refusal of the game last sent, from Diatom's ERROR before RUNNING
  * (plat_resident_start_error): kept by plat_resident_wait and taken by the
  * launcher once the wait says the game never started */
@@ -907,6 +918,9 @@ bool plat_resident_send(const plat_game_run *run)
 		/* card=, the frame the game's card shows (src/cardart.h): ignored
 		 * by an older Diatom, as its protocol promises unknown keys are */
 		d_shown = false;                /* the last game's */
+		d_clip_go[0] = d_clip_why[0] = '\0';
+		d_clip_loop = 0;
+		d_clip_speed = 100;
 		if (!dsend("RUN\tcore=%s\trom=%s\ttag=%s"
 		           "\tresume=%s\texit_state=%s\tpreview=%s\tcard=%s"
 		           "\tconsole=%d\tcheevos=%s\ttz=%s\tpanel_h_um=%d%s%s",
@@ -1645,7 +1659,7 @@ static int diatom_wait(void)
 			 * GKD Pixel 2 2026-10-02, raised to 18 in a game, and the menu's
 			 * first press went to 3. */
 			else if (strncmp(l, "PAUSED", 6) == 0)  {
-				{   /* PAUSED's fields: for= a hotkey's pause, rumble=1 */
+				{   /* PAUSED's fields: for= a hotkey's pause, rumble=1, up= */
 					const char *f = strstr(l, "\tfor=");
 					int fl = f ? (int)strcspn(f + 5, "\t") : 0;
 
@@ -1668,6 +1682,14 @@ static int diatom_wait(void)
 
 					d_rec_ms = r ? strtol(r + 7, NULL, 10) : -1;
 				}
+				{
+					/* When its MENU was let go: the menu's presses
+					 * begin there. With no time said, nothing in the
+					 * queue is the menu's */
+					const char *u = strstr(l, "\tup=");
+
+					plat_input_from(u ? strtoull(u + 4, NULL, 10) : 0);
+				}
 				d_shown = false;        /* the launcher draws from here */
 				d_apply_levels();
 				return RES_PAUSED;
@@ -1681,6 +1703,21 @@ static int diatom_wait(void)
 			}
 			else if (strncmp(l, "SHOT\tpath=", 10) == 0) {
 				if (d_on_hotkey) d_on_hotkey("shot", l + 10);
+			}
+			/* A clip of the last seconds saved, or a video of one
+			 * (src/clip_screen.c); and where the player goes from the one
+			 * that is shown */
+			else if (strncmp(l, "CLIP\tpath=", 10) == 0) {
+				if (d_on_hotkey) d_on_hotkey("clip-saved", l + 10);
+			}
+			else if (strncmp(l, "CLIP\tgo=", 8) == 0) {
+				snprintf(d_clip_go, sizeof d_clip_go, "%s", l + 8);
+			}
+			else if (strncmp(l, "CLIP\tloop=", 10) == 0) {
+				const char *x = strstr(l, "\tspeed=");
+
+				d_clip_loop = (int)strtol(l + 10, NULL, 10);
+				if (x) d_clip_speed = (int)strtol(x + 7, NULL, 10);
 			}
 			/* A recording of the game (src/record.h): begun, or held for in
 			 * a system that has none, or for the whole screen's, or that
@@ -1813,6 +1850,7 @@ static int diatom_wait(void)
 				char code[sizeof d_errcode];
 
 				fprintf(stderr, "diatom: %s\n", l);
+				if (strstr(l, "\tcode=clip_refused")) d_field(l, "why", d_clip_why, sizeof d_clip_why);
 				if (d_on_hotkey && d_got_running && strstr(l, "code=rec_failed")) {
 					const char *m = strstr(l, "\tmsg=");
 

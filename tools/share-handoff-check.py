@@ -64,6 +64,7 @@ static int count, motion_now;
 static struct {int motion, share;} P;
 static int cues, joins, menu_was, menu_rec;
 enum { PORT_MENU_CONTINUE, PORT_MENU_RECORD };
+static void pads_free(void) {}
 static void viewer_sound(bool joined) { cues++; joins+=joined; }
 #define pill_set(...) ((void)0)
 """ + port_pill + port_end + hud + game + '\nstatic void pause_game(void){\n' + pause + '}\nstatic void end_game(void){\n' + end + r"""

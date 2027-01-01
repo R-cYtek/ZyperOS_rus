@@ -736,7 +736,7 @@ static mp4_exit play(app *a, const feature *f)
 {
 	const char *path = g_mp4.tracks[f->track].path;
 	if (mpage_loaded() && !strcmp(mp4c_path(), path)) {
-		if (mp4c_now()->state == MU_PAUSED) mp4c_toggle();
+		mp4c_go_on();
 		return mp4_now_screen(a);
 	}
 	if (f->kind == MH_MUSIC) {

@@ -3183,7 +3183,20 @@ int main(void)
 		CHECK(open_in(), "File Transfer did not open again");
 		CHECK(get("/api/list?p=app.Books", g_cookie) == 403, "an app's folder stayed with no app that names it");
 		CHECK(stat(p, &sb) == 0, "the book went with the app's place");
+
+		/* This one opened before the start knew whether Apps are open: the
+		 * places come to the server that is up, to who is signed in */
+		hare_set_folders(names, 1);
+		CHECK(get("/api/list?p=app.Books", g_cookie) == 403, "an app's folder is a place by its name alone");
+		hare_add_folders();
+		hare_add_folders();
+		CHECK(req("GET", "/api/list", g_cookie, NULL, 0, b, sizeof b) == 200 && json_ok(b) &&
+		      strstr(b, "\"app.Books\"") && !strstr(strstr(b, "\"app.Books\"") + 1, "\"app.Books\""),
+		      "Books is not once a place after the apps are known: %s", b);
+		CHECK(req("GET", "/api/list?p=app.Books", g_cookie, NULL, 0, b, sizeof b) == 200 && strstr(b, "Emma.epub"),
+		      "the book is not in the place that came late: %s", b);
 		serve_down();
+		hare_add_folders();   /* no server: nothing */
 
 		/* A book half sent as the power went: its part is on the list. The
 		 * sign-in's page, which is told no apps' folders, leaves the list

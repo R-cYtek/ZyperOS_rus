@@ -97,7 +97,7 @@ jobs:
       - name: The release the tutorial names
         run: |
           tag=$(sed -n 's/^git clone .*--branch \([^ ]*\) .*/\1/p' sdk/docs/start.md)
-          [ -z "$tag" ] || git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          [ -z "$tag" ] || git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag" || echo "no tag $tag yet: the check decides"
 
       # A limit of its own, under the job's: a step that runs out of time
       # fails, and the logs below are kept, where a job that does is

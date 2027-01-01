@@ -120,7 +120,9 @@ if [ -d /work ] && [ -w /work ]; then BASE=/work; else BASE=${PLASTRON_BASE:-${T
 DIR=${KERNEL_DIR:-$BASE/rg35xxsp-kernel}
 SRC=$DIR/$LINUX
 OUT=$DIR/out
-export KBUILD_BUILD_VERSION=1 KBUILD_BUILD_USER=plastron KBUILD_BUILD_HOST=plastron
+# What it states about apps, as the image's kernel does (board/zyperos/apps-level.mk)
+APPS_LEVEL=$(sh "$(dirname "$0")/apps-level.sh" "$BOARD/linux/apps-level")
+export KBUILD_BUILD_VERSION="1 zyapps=$APPS_LEVEL" KBUILD_BUILD_USER=plastron KBUILD_BUILD_HOST=plastron
 export KBUILD_BUILD_TIMESTAMP="Sun Nov 29 00:00:00 UTC 2026"
 
 . "$(dirname "$0")/lock.sh"
@@ -240,6 +242,9 @@ ARCH=arm64 scripts/kconfig/merge_config.sh -m -O "$OUT" "$OUT/.config" \
 k olddefconfig
 # Every line of the fragment, against the config that came out of olddefconfig
 check_fragment "$OUT/.config" || exit 1
+# The level it states about apps is kept by the config it was made with
+# (board/zyperos/apps-level.needs), or nothing is built
+sh "$(dirname "$0")/apps-level.sh" "$BOARD/linux/apps-level" "$OUT/.config" > /dev/null || exit 1
 
 k Image $DTBS
 cp "$OUT/arch/arm64/boot/Image" "$DIR/"

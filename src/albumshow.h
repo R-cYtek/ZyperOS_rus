@@ -15,6 +15,8 @@ typedef struct {
 	int at;             /* the picture that is on */
 	int next;           /* the one read for after it; `at` when there is no other */
 	int passed;         /* pictures passed over since the last that came */
+	unsigned hold;      /* how long each stays */
+	bool asked;         /* `next` was asked for by hand: it does not wait for its time */
 	unsigned since;     /* when `at` was whole on the screen */
 	bool fading;
 	unsigned fade_at;
@@ -26,6 +28,12 @@ void ashow_begin(ashow *s, int n, int at, unsigned now);
  * is on or what to read next changed, so the caller has its pictures follow
  * `at` and `next`. */
 bool ashow_step(ashow *s, unsigned now, bool ready, bool failed);
+
+/* The picture `to` as soon as it is read, whatever time the one that is on
+ * has left. From the middle of a fade, that fade is over. */
+void ashow_go(ashow *s, int to, unsigned now);
+/* `ms` that do not count: it was paused, or something was open over it */
+void ashow_wait(ashow *s, unsigned ms);
 
 /* How much of `next` is over `at`: 0 while it stays, to 1 */
 float ashow_part(const ashow *s, unsigned now);

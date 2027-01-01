@@ -31,6 +31,14 @@ typedef struct {
  * short, or anything else by that name */
 bool vidstill_read(FILE *f, vidstill *v);
 
+/* The name the player gave it, which any player shows as its title (the
+ * file's own title, moov/udta/meta/ilst/\251nam); false for none */
+bool vidstill_name(FILE *f, char *out, size_t n);
+/* It says `name` from now on, "" for none, and its file's name stays. The index
+ * is written anew behind the file's end and only then is the first one let go
+ * of, by one byte: a power-off at any moment leaves one that is whole. */
+bool vidstill_rename(const char *path, const char *name);
+
 /* The still's bytes, malloc'd, a PNG's or a JPEG's; NULL for none */
 void *vidstill_bytes(FILE *f, size_t *n);
 

@@ -19,6 +19,8 @@
 /* How far one step of left or right seeks, for the press `b` held in `in` */
 double seek_step(const in_state *in, in_button b);
 /* `sec` as minutes and seconds */
+/* Y has something to do to the picture: it is not the screen's own shape */
+bool np_video_fills(void);
 void mmss(char *out, size_t n, double sec);
 /* A chapter as Now Playing names it */
 void chapter_label(int i, char *out, size_t n);
@@ -88,6 +90,22 @@ bool mp4_panel_run(app *a, const menu_style *st, menu_build_fn build, menu_key_f
 void np_video_notice(SDL_Renderer *r, const SDL_Rect *band, const mu_now *mn, Uint8 al);
 unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow);
 bool np_video_grows(void);
+
+/* The controls' parts, for a clip's (src/clipcontrols.h), which Diatom puts
+ * together from them: what the keys say, where `n` of them go with the times
+ * and the bar, and the header over a picture that fills the screen, on a band
+ * of its own, `y` its top. Of the hints `way` is the word of L2 and R2, and
+ * `y` Y's, NULL for none; `choosing` 1 as a part's start is being set and 2 as its end is. */
+typedef struct {
+	SDL_Rect band, row;     /* the controls' surface; the times and the bar between them */
+	int      keys_cy, head, gap;  /* the keys' middle, the header's height, and between a time and the bar */
+} np_foot;
+#define NP_VIDEO_DISC   120     /* the play disc of one that stands */
+#define NP_VIDEO_BAND   0.92f   /* how much of the controls' surface there is */
+#define NP_VIDEO_STANDS 0.45f   /* of the bar's fill in one that stands */
+int np_video_hints(key_hint *h, bool playing, const char *way, const char *y, int choosing);
+void np_video_foot(np_foot *f, const key_hint *h, int n);
+unsigned np_video_head(SDL_Renderer *r, const char *title, int index, float fill, int y);
 /* Now Playing, opened from the shelf or a list */
 mp4_exit mp4_now_screen(app *a);
 

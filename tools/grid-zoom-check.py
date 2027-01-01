@@ -18,17 +18,29 @@ probe = r'''
 #include "albumgrid.h"
 #include "design.h"
 enum { IN_L2, IN_R2, SCREEN_GAMES, SCREEN_SYSTEMS };
+enum { HOME_SPOTLIGHT, HOME_GALLERY, HOME_GRID };
 typedef struct { bool grid; struct { int count; } list; } sysview;
-typedef struct { int screen, sys_cursor, grid_zoom; sysview view[1];
-    struct { bool pressed[2], down[2]; } in; struct { int systems[1]; } sys; } app;
-static bool player, apps, album, mp4, music;
-static int tracks, cancels, writes, saved, edges, moves, bad;
+typedef struct { int zoom, grid_ax; } home;
+typedef struct { int screen, sys_cursor, grid_zoom, home_layout; home home; sysview view[1];
+    struct { bool pressed[2], down[2]; } in; struct { int systems[1], count; } sys; } app;
+static bool player, apps, album, mp4, music, empty;
+static int tracks, cancels, writes, saved, edges, moves, bad, homes;
 #define is_mp4(s) mp4
 #define is_apps(s) apps
 #define shots_shelf(a, s) album
 #define grid_preview_cancel() (cancels++)
 #include "gamegrid.h"
-#define db_set_int(d, key, z) do { saved=(z); writes++; if (strcmp(key,"grid.zoom")) bad++; } while (0)
+#define db_set_int(d, key, z) do { saved=(z); if (!strcmp(key,"home.zoom")) homes++; else { writes++; if (strcmp(key,"grid.zoom")) bad++; } } while (0)
+#define HOME_ZOOM_KEY "home.zoom"
+#define no_games(a) empty
+#define anim_now() 0u
+/* the home's rule itself, for `count` systems across the 4:3 canvas */
+static bool home_grid_zoom(home *h, int count, int dir, unsigned now) {
+    const int z=gh_zoom_step(count,1024-2*64,24,h->zoom,dir);
+    if (z<0) return false;
+    h->zoom=z;
+    return true;
+}
 #define db_set_str(d, k, t) ((void)0)
 #define mp4c_heard() player
 #define bgm_audible() music
@@ -68,6 +80,20 @@ int main(void) {
     album=true; press(&a,IN_R2); album=false;
     mp4=true; press(&a,IN_R2); mp4=false;
     CHECK(tracks==5 && writes==5 && cancels==5);
+    /* The home's Grid has both triggers too, the press at the last size as
+     * well, and its own setting; its other layouts and an empty card's home
+     * keep the track */
+    a.screen=SCREEN_SYSTEMS; a.home_layout=HOME_GRID; a.sys.count=20; a.home.grid_ax=300;
+    press(&a,IN_L2); CHECK(a.home.zoom==0 && homes==0 && tracks==5);
+    press(&a,IN_R2); CHECK(a.home.zoom==3 && saved==3 && homes==1 && a.home.grid_ax==-1);
+    press(&a,IN_R2); press(&a,IN_R2); press(&a,IN_R2);
+    CHECK(a.home.zoom==1 && saved==1 && homes==3 && tracks==5 && writes==5 && cancels==5);
+    press(&a,IN_L2); press(&a,IN_L2); press(&a,IN_L2);
+    CHECK(a.home.zoom==0 && saved==0 && homes==6 && tracks==5);
+    empty=true; press(&a,IN_R2); empty=false;
+    a.home_layout=HOME_SPOTLIGHT; press(&a,IN_L2);
+    a.home_layout=HOME_GALLERY; press(&a,IN_R2);
+    CHECK(tracks==6 && homes==6 && a.home.zoom==0);
     test_motion();
     if (!bad) puts("grid-zoom: direction, bounds, holds, settings, preview cancellation and other screens ok");
     return bad!=0;

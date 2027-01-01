@@ -60,4 +60,18 @@ bool vid_ready(void);
  * the sound again when somebody looks. */
 void vid_show(bool on);
 
+/* Rewind and fast forward: from `at` seconds the picture goes `rate` of the
+ * file's seconds a second, below 0 back, with no sound, until a rate of 0
+ * leaves it `at`. Another rate while it winds goes on from where it is. As
+ * many pictures as the CPU has time for: it decodes less of the file and
+ * never falls behind, down to the pictures that need no other. */
+void vid_wind(double rate, double at, double len);
+/* The time of the picture that is out: where the film goes on from */
+double vid_wind_at(void);
+
+/* Paused, the picture after the one shown (`by` 1) or before it (-1);
+ * vid_stepped once it is out, and `at` its time */
+void vid_step(int by);
+bool vid_stepped(double *at);
+
 #endif

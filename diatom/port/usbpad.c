@@ -27,6 +27,7 @@ static diatom_usb g_usb;
 static uint32_t   g_level_held, g_level_pressed;
 static bool       g_usb_menu;       /* MENU held on the handheld, and what is MENU too */
 static uint32_t   g_usb_menu_also;
+static uint64_t   g_usb_menu_up;    /* when it came up on one of these in the last poll */
 
 /* A button's edge. MENU, the d-pad and the rest are the host's; the level
  * keys are volume and brightness, as the handheld's own */
@@ -44,6 +45,8 @@ static void usb_say(void *ctx, in_button b, bool down)
 			g_usb.pressed |= DIATOM_BIT(btn);
 		} else {
 			g_usb.held &= ~DIATOM_BIT(btn);
+			if (!g_usb_menu_up && !padq_wall && (DIATOM_BIT(btn) & (DIATOM_BIT(DIATOM_BTN_MENU) | g_usb_menu_also)))
+				g_usb_menu_up = outdev_at;
 		}
 	}
 	if (down) {
@@ -67,6 +70,7 @@ void usbpad_poll(bool menu, uint32_t also)
 	}
 	outdev_plugs();
 	g_usb.pressed = 0;
+	g_usb_menu_up = 0;
 	outdev_read(usb_say, NULL);
 	outpad_sticks(&outdev, g_usb.axes);
 }
@@ -80,6 +84,10 @@ void usbpad_reset(void)
 }
 
 uint32_t usbpad_held(void) { return g_usb.held; }
+uint64_t usbpad_menu_up(void) { return g_usb_menu_up; }
+
+_Static_assert(USBPAD_FDS >= OUTDEV_FDS, "usbpad.h's room for the reader's files");
+int usbpad_fds(struct pollfd *p) { return outdev_started ? (int)outdev_fds(p) : 0; }
 
 uint32_t usbpad_level_keys(void)
 {

@@ -7,6 +7,7 @@
 
 #include <fcntl.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
@@ -26,6 +27,7 @@ static uint32_t     g_sar_num, g_sar_den;  /* the uploaded picture's, even while
 static bool         g_verified;            /* the upload completed from a stable slot */
 static bool         g_test;          /* mp4v_test_picture's, not the daemon's */
 static int          g_test_trouble = -1;  /* mp4v_test_trouble's, -1 for none */
+static uint8_t     *g_test_yuv;         /* ...its planes, for mp4v_pixels */
 static char         g_test_format[16];
 static unsigned     g_test_rate;
 
@@ -39,7 +41,14 @@ static bool mapped(void)
 	if (g_head) return true;
 	if (g_tried_ms && plat_now_ms() - g_tried_ms < 500) return false;
 	g_tried_ms = plat_now_ms();
-	if ((fd = open(MPF_PATH, O_RDONLY | O_CLOEXEC)) < 0) return false;
+	const char *path = MPF_PATH;
+#ifdef ZYPEROS_DESK
+	/* A check's stand-in daemon has frames of its own, as it has a socket
+	 * (ZYPEROS_MP4_SOCKET) */
+	const char *own = SDL_getenv("ZYPEROS_MP4_FRAMES");
+	if (own && *own) path = own;
+#endif
+	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return false;
 	p = mmap(NULL, MPF_SIZE, PROT_READ, MAP_SHARED, fd, 0);
 	close(fd);
 	if (p == MAP_FAILED) return false;
@@ -47,7 +56,7 @@ static bool mapped(void)
 	return true;
 }
 
-static bool update_texture(SDL_Renderer *r, unsigned play)
+bool mp4v_update(SDL_Renderer *r)
 {
 	const mpf_slot *sl;
 	const uint8_t *y;
@@ -65,7 +74,6 @@ static bool update_texture(SDL_Renderer *r, unsigned play)
 	const bool tagged = g_head->picture[s].serial == serial;
 	const unsigned owner = tagged ? g_head->picture[s].play : 0;
 
-	if (play && owner != play) return false;
 	turn = tagged ? g_head->picture[s].turn : g_head->turn;
 	num = tagged ? g_head->picture[s].sar_num : g_head->sar_num;
 	den = tagged ? g_head->picture[s].sar_den : g_head->sar_den;
@@ -125,14 +133,11 @@ static bool update_texture(SDL_Renderer *r, unsigned play)
 	return true;
 }
 
-bool mp4v_update(SDL_Renderer *r) { return update_texture(r, 0); }
-
-static SDL_Texture *texture(SDL_Rect *src, unsigned held)
+SDL_Texture *mp4v_texture(SDL_Rect *src)
 {
 	if (src) *src = (SDL_Rect){ 0, 0, g_tw, g_th };
 	if (g_test) return g_tex;
-	if (!g_tex || !g_head || !g_verified) return NULL;
-	if (g_file != g_head->file && (!held || held != g_seen)) return NULL;
+	if (!g_tex || !g_head || !g_verified || g_file != g_head->file) return NULL;
 	/* The matrix the GPU's YUV shader uses, which SDL reads as it draws:
 	 * set for this picture each time it is asked for. */
 	SDL_SetYUVConversionMode(g_color == MPF_FULL  ? SDL_YUV_CONVERSION_JPEG
@@ -141,20 +146,72 @@ static SDL_Texture *texture(SDL_Rect *src, unsigned held)
 	return g_tex;
 }
 
-SDL_Texture *mp4v_texture(SDL_Rect *src) { return texture(src, 0); }
-
-SDL_Texture *mp4v_album_texture(SDL_Renderer *r, SDL_Rect *src, bool ready, unsigned play, unsigned *shown)
+SDL_Texture *mp4v_texture_of(SDL_Rect *src, unsigned play)
 {
-	/* On replay the player can say PLAYING before or after opening the
-	 * file. Only this viewer's own verified frame bridges that interval.
-	 * No extra texture, sleep or wait for a command acknowledgement. */
-	if (!ready && !*shown) return NULL;
-	if (play) update_texture(r, play);
-	if ((!play || g_play != play) && (!*shown || *shown != g_seen)) return NULL;
-	SDL_Texture *frame = texture(src, *shown);
+	SDL_Texture *t = mp4v_texture(src);
 
-	if (frame) *shown = g_seen;
-	return frame;
+	return t && !g_test && play && g_play && g_play != play ? NULL : t;
+}
+
+static inline uint32_t to_byte(int v) { return v < 0 ? 0 : v > 255 * 65536 ? 255 : (uint32_t)v >> 16; }
+
+/* One picture's `src` part in `box` of the pixels, turned `q` quarters
+ * clockwise, a dot for a dot */
+static void pixels_of(uint32_t *px, int w, int h, const SDL_Rect *box, const SDL_Rect *src, const uint8_t *yp, uint32_t st,
+                      uint32_t rows, uint32_t color, int q)
+{
+	/* Y's scale and foot, then red from V, green from U and V, blue from U:
+	 * the matrices SDL's shader has, in 65536ths */
+	static const int M[3][6] = {
+		[MPF_BT601] = { 76309, 16, 104597, 25675, 53279, 132201 },
+		[MPF_BT709] = { 76309, 16, 117489, 13975, 34925, 138438 },
+		[MPF_FULL]  = { 65536, 0, 91881, 22554, 46802, 116130 },
+	};
+	const int *m = M[color <= MPF_FULL ? color : MPF_BT601];
+	const uint32_t cst = mpf_chroma(st);
+	const uint8_t *up = yp + (size_t)st * rows, *vp = up + (size_t)cst * mpf_chroma(rows);
+	int x, y;
+
+	for (y = box->y < 0 ? 0 : box->y; y < box->y + box->h && y < h; y++)
+		for (x = box->x < 0 ? 0 : box->x; x < box->x + box->w && x < w; x++) {
+			/* Where it is across and down the picture as it is seen, then as
+			 * it lies, in 65536ths */
+			const int64_t a = ((int64_t)(x - box->x) * 65536 + 32768) / box->w, b = ((int64_t)(y - box->y) * 65536 + 32768) / box->h;
+			const int64_t u = q == 1 ? b : q == 2 ? 65535 - a : q == 3 ? 65535 - b : a;
+			const int64_t v = q == 1 ? 65535 - a : q == 2 ? 65535 - b : q == 3 ? a : b;
+			const uint32_t sx = (uint32_t)(src->x + (u * src->w >> 16)), sy = (uint32_t)(src->y + (v * src->h >> 16));
+			const int Y = (yp[sy * st + sx] - m[1]) * m[0] + 32768;
+			const int U = up[(sy / 2) * cst + sx / 2] - 128, V = vp[(sy / 2) * cst + sx / 2] - 128;
+
+			px[y * w + x] = to_byte(Y + V * m[2]) << 16 | to_byte(Y - U * m[3] - V * m[4]) << 8 | to_byte(Y + U * m[5]);
+		}
+}
+
+void mp4v_pixels(uint32_t *px, int w, int h, const SDL_Rect *box, const SDL_Rect *src)
+{
+	const mpf_slot *sl;
+	SDL_Rect all = *src;
+	uint32_t seq;
+	int s;
+
+	memset(px, 0, (size_t)w * (size_t)h * sizeof *px);
+	if (box->w < 1 || box->h < 1 || src->w < 1 || src->h < 1) return;
+	if (g_test) {
+		if (g_test_yuv) pixels_of(px, w, h, box, &all, g_test_yuv, (uint32_t)g_tw, (uint32_t)g_th, MPF_BT601, 0);
+		return;
+	}
+	if (!g_tex || !g_verified || !mapped() || g_file != g_head->file || (s = mpf_peek(g_head, 0, &seq)) < 0) return;
+	sl = &g_head->slot[s];
+	/* Of the same PLAY as the texture's picture, where a player says it */
+	const bool tagged = g_head->picture[s].serial == sl->serial;
+
+	if (tagged && g_head->picture[s].play != g_play) return;
+	if (sl->w == 0 || sl->h == 0 || sl->h > MPF_MAX_H || sl->stride < sl->w || sl->stride > MPF_MAX_W) return;
+	/* `src` was of the texture's picture: the newest may be of another size */
+	if ((int)sl->w != g_tw || (int)sl->h != g_th) all = (SDL_Rect){ 0, 0, (int)sl->w, (int)sl->h };
+	/* Written over as it is read, it is torn for one frame at most, and the
+	 * next pass reads it again, as mp4v_update has it */
+	pixels_of(px, w, h, box, &all, mpf_slot_data(g_head, s), sl->stride, sl->h, sl->color, (int)((tagged ? g_head->picture[s].turn : g_head->turn) & 3));
 }
 
 /* On its side, as it is in the texture (plat_copy_turned) */
@@ -298,6 +355,14 @@ void mp4v_test_picture(SDL_Renderer *r, int w, int h)
 			up[y * cw + x] = bar ? BARS[x * 8 / cw][1] : 128;
 			vp[y * cw + x] = bar ? BARS[x * 8 / cw][2] : 128;
 		}
+	/* The planes as the daemon packs them, for mp4v_pixels */
+	SDL_free(g_test_yuv);
+	g_test_yuv = w & 1 ? NULL : SDL_malloc((size_t)w * h + 2 * (size_t)cw * ch);
+	if (g_test_yuv) {
+		memcpy(g_test_yuv, yp, (size_t)w * h);
+		memcpy(g_test_yuv + (size_t)w * h, up, (size_t)cw * ch);
+		memcpy(g_test_yuv + (size_t)w * h + (size_t)cw * ch, vp, (size_t)cw * ch);
+	}
 	mp4v_release();
 	g_tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_IYUV, SDL_TEXTUREACCESS_STREAMING, w, h);
 	if (!g_tex) goto done;

@@ -1,6 +1,7 @@
 {
  "Handheld": "Máy cầm tay",
  "GKD Pixel 2": "GKD Pixel 2",
+ "R36S": "R36S",
  "For": "Dành cho",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out.": "Ảnh H.264 và HEVC cho ứng dụng: đưa vào một luồng đơn vị, lấy ra một texture của trình vẽ của bạn.",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out. It is a header and a library of their own beside <code class=\"nb\">zyper.h</code>, <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a> and <code class=\"nb\">libzyvideo.so.1</code>, so an app that shows no video loads no decoder. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a> is a whole app with it.": "Ảnh H.264 và HEVC cho ứng dụng: đưa vào một luồng đơn vị, lấy ra một texture của trình vẽ của bạn. Nó có tệp tiêu đề và thư viện riêng, nằm cạnh <code class=\"nb\">zyper.h</code>, <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a> và <code class=\"nb\">libzyvideo.so.1</code>, nên ứng dụng không chiếu video thì không nạp bộ giải mã. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a> là một ứng dụng hoàn chỉnh dùng nó.",
@@ -51,5 +52,7 @@
  "Two videos can be open at once.": "Có thể mở hai video cùng lúc.",
  "<code class=\"nb\">zy_video_error</code> says why a call said no, in one sentence for a log.": "<code class=\"nb\">zy_video_error</code> cho biết vì sao lệnh gọi trả lời không, trong một câu để ghi nhật ký.",
  "A larger picture than the size given to <code class=\"nb\">zy_video_open</code> is refused.": "Ảnh lớn hơn kích thước đã đưa cho <code class=\"nb\">zy_video_open</code> bị từ chối.",
- "There is no sound here. An app decodes its own, and plays it through SDL.": "Ở đây không có âm thanh. Ứng dụng tự giải mã âm thanh và phát qua SDL."
+ "There is no sound here. An app decodes its own, and plays it through SDL.": "Ở đây không có âm thanh. Ứng dụng tự giải mã âm thanh và phát qua SDL.",
+ "The R36S's yes is for the R36S's own board. A clone board says no: its memory runs slower, or nobody has measured it.": "Chữ “Có” của R36S chỉ dành cho bo mạch của chính R36S. Bo mạch clone trả lời “không”: bộ nhớ của nó chạy chậm hơn, hoặc chưa ai đo.",
+ "An app that is nothing without video says <code class=\"nb\">needs video</code> in its manifest. The store then hides it on a handheld with no <code class=\"nb\">video</code> line. The word says that there is a line, not which: the app still asks <code class=\"nb\">zy_video_can</code> for its own size and rate.": "Ứng dụng không có video thì chẳng còn gì sẽ ghi <code class=\"nb\">needs video</code> trong tệp kê khai. Khi đó cửa hàng ẩn nó trên máy không có dòng <code class=\"nb\">video</code>. Từ này chỉ nói là có một dòng, không nói dòng nào: ứng dụng vẫn hỏi <code class=\"nb\">zy_video_can</code> về kích thước và tốc độ của riêng nó."
 }

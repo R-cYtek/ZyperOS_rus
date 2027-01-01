@@ -16,11 +16,14 @@
 #include <sys/inotify.h>
 
 #include "evown.h"
+#include "padq.h"
 #include "../outpad.h"
 
 #define OUTDEV_DIR   "/dev/input"
 #define OUTDEV_NODES 64
 #define OUTDEV_LONGS ((KEY_MAX + 8 * (int)sizeof(long)) / (8 * (int)sizeof(long)))
+
+_Static_assert(PADQ_MAX >= 3 + OUTPAD_MAX, "a kept event for each of the handheld's files and these");
 
 static outpads outdev;
 static int  outdev_fd[OUTPAD_MAX], outdev_node[OUTPAD_MAX];
@@ -29,6 +32,8 @@ static bool outdev_started;
 static bool outdev_port_copy;          /* a port can mirror the copy through uinput */
 static unsigned outdev_held_alone;      /* the kinds this process holds alone, bits of 1 << OUTPAD_* */
 static bool outdev_mine[OUTPAD_MAX];   /* and whether each one is: a grab may be refused */
+static uint64_t outdev_at;              /* the kernel's time of the event that is said, padq_us */
+static bool outdev_full;                /* the reader's to set as an edge is said: the rest is the next poll's */
 static bool outdev_busy;                /* a key of one went down or up, whatever it is; the reader's to clear */
 
 static void outdev_hush(void *ctx, in_button b, bool down) { (void)ctx; (void)b; (void)down; }
@@ -84,6 +89,7 @@ static void outdev_take(int node)
 	if (node < 0 || node >= OUTDEV_NODES || !outdev_usb(node)) return;
 	snprintf(path, sizeof path, OUTDEV_DIR "/event%d", node);
 	if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) return;
+	padq_open(fd);
 	memset(keys, 0, sizeof keys);
 	memset(abs, 0, sizeof abs);
 	memset(&id, 0, sizeof id);
@@ -152,27 +158,32 @@ static void outdev_plugs(void)
 	for (node = 0; lost && node < OUTDEV_NODES; node++) outdev_take(node);
 }
 
-/* Each device to the end of its queue, `say` told of the edges; one that is
- * gone (ENODEV) lets go of all it held. Then every node is looked at again:
- * one pulled out and put back since the last read has its old number, which
- * outdev_plugs passed over as the one still held, and one there was no place
- * for has one now. */
-static void outdev_read(outpad_say say, void *ctx)
+/* Each device to the end of its queue, or to what came after `to` when that
+ * is not 0, `say` told of the edges; one that is gone (ENODEV) lets go of all
+ * it held. Then every node is looked at again: one pulled out and put back
+ * since the last read has its old number, which outdev_plugs passed over as
+ * the one still held, and one there was no place for has one now. */
+static void outdev_read_to(outpad_say say, void *ctx, uint64_t to)
 {
 	bool gone = false;
 	int i;
 
-	for (i = 0; i < OUTPAD_MAX; i++) {
+	for (i = 0; i < OUTPAD_MAX && !outdev_full; i++) {
 		struct input_event ev;
-		ssize_t n = 0;
+		bool rest = false;
 
 		if (outdev.p[i].kind == OUTPAD_NONE) continue;
-		while ((n = read(outdev_fd[i], &ev, sizeof ev)) == (ssize_t)sizeof ev) {
+		errno = 0;
+		while (!rest && padq_read(outdev_fd[i], &ev)) {
+			if ((rest = padq_keep(outdev_fd[i], &ev, to))) break;
 			if (ev.type == EV_KEY) outdev_busy = true;
+			outdev_at = padq_us(&ev);
 			outpad_event(&outdev, i, ev.type, ev.code, ev.value, say, ctx);
+			rest = outdev_full;
 		}
-		if (n < 0 && (errno == EAGAIN || errno == EINTR)) continue;
+		if (rest || errno == EAGAIN || errno == EINTR) continue;
 		fprintf(stderr, "input: the USB device on event%d is gone\n", outdev_node[i]);
+		padq_gone(outdev_fd[i]);
 		close(outdev_fd[i]);
 		outpad_gone(&outdev, i, say, ctx);
 		gone = true;
@@ -180,13 +191,18 @@ static void outdev_read(outpad_say say, void *ctx)
 	for (i = 0; gone && i < OUTDEV_NODES; i++) outdev_take(i);
 }
 
-/* What queued up thrown away, and nothing held any more */
-__attribute__((unused)) static void outdev_flush(void)
+static void outdev_read(outpad_say say, void *ctx) { outdev_read_to(say, ctx, 0); }
+
+/* What queued up thrown away, to `to` when that is not 0, and nothing held
+ * any more */
+static void outdev_flush_to(uint64_t to)
 {
+	outdev_full = false;
 	outdev_plugs();
-	outdev_read(outdev_hush, NULL);
+	outdev_read_to(outdev_hush, NULL, to);
 	outpad_forget(&outdev);
 }
+__attribute__((unused)) static void outdev_flush(void) { outdev_flush_to(0); }
 
 /* Those of `kinds` held by this process alone, the others let go of: these,
  * and one plugged in meanwhile. Asked again, one that was refused is tried

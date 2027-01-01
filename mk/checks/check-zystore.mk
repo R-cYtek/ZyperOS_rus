@@ -30,7 +30,10 @@ CHECKS += check-zystore
 #| zyapp's status said of the icon; where a stop line names the app, a pack that does not say its
 #| build is stopped too (a file that is no pack, no manifest in it, one that breaks a rule, another
 #| app's pack, no pack, no zyapp), and with no stop line for it a pack is not even opened; with no
-#| list a handheld starts its apps;
+#| list a handheld starts its apps; the list the image brought (`res/apps/lists`) holds where the
+#| card keeps none, a spoiled one or an older one, and not over a newer one, no older list is
+#| taken from the catalog, one that no key of the image signed is none, and each list in
+#| `res/apps/lists` is signed by the store's key for the level in its name;
 #| `remove` takes the folder with its data, leaves the card folder and follows no link; `art`
 #| fetches the icon and pictures once, each checked, and for several apps every icon before any
 #| picture and then the first app's pictures, four files at once at the most over connections it
@@ -58,7 +61,7 @@ check-zystore: build-native/zystore-check build-native/zystore.check build-nativ
 # so and passes, as check-update does
 STORE_SRC := store/main.c store/rules.c store/status.c src/appcat.c src/signed/appcat_kept.c \
              src/signed/listsign.c src/zypack.c src/zyapp.c src/atomic.c
-STORE_HDR := store/store.h src/appcat.h src/appfirst.h src/signed/listsign.h src/zypack.h src/zyapp.h src/atomic.h
+STORE_HDR := store/store.h src/appcat.h src/appfirst.h src/appneeds.h src/signed/listsign.h src/zypack.h src/zyapp.h src/atomic.h
 STORE_CC = $(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' -Isrc -Istore
 build-native/zystore: $(STORE_SRC) $(STORE_HDR) FORCE
 	@mkdir -p build-native

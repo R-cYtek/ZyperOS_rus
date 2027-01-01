@@ -87,8 +87,8 @@ typedef struct {
  * read back for a screenshot when one is asked (plat_grab_next). `under` is
  * the video the device puts under this frame on the panel, NULL where the
  * frame holds all of it (the picture drawn into it, or no video): the frame
- * read back goes over it as the panel shows it. Nothing more is drawn while
- * no grab is asked. */
+ * read back goes over it as the panel shows it. And the same kept as a texture
+ * (plat_keep_next), before it. Nothing more is drawn while neither is asked. */
 void plat_grab_frame(SDL_Renderer *r, const plat_under *under);   /* shared: platform.c */
 /* SIGTERM arrived */
 bool plat_terminating(void);   /* shared: platform.c */

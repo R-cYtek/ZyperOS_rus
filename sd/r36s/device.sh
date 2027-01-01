@@ -29,9 +29,8 @@ HAS_PORT_CLOCKS=1  # ondemand, as plastron's S01governor sets it
 # states about apps"). Raised with plastron's board/r36s/linux/apps-level, in
 # one change.
 APPS_KERNEL=1
-# The Board item of the first app that was started on an R36S, by hand.
-# Empty: none yet, and a release has no apps here (launch.sh's apps_open).
-APPS_TRIED=124
+# Every app of the store opens here, in a release too (launch.sh's apps_open)
+APPS_OPEN=1
 # Your PICO-8 (ZyperOS/pico8/PICO-8.sh): the joypad as SDL knows it, for the
 # mapping line that puts O and X where fake08 has them (src/p8pad.h): its
 # GUID with its name, the name's CRC-16, the d-pad's four from SDL's button

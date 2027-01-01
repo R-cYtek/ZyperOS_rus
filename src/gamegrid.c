@@ -154,8 +154,21 @@ void gg_note(gg_arts *t, SDL_Renderer *r, int count, int i, SDL_Texture *of,
 
 	if (!of || !arts_fit(t, count) || i < 0 || i >= t->n) return;
 	e = &t->a[i];
-	if (e->blur) SDL_DestroyTexture(e->blur);
+	gg_art_make(e, r, of, key, s, generated, true);
+}
+
+void gg_art_free(gg_art *e)
+{
+	/* a cell's own ground is its texture too (src/gridcovers.c) */
+	if (e->blur && e->blur != e->of) SDL_DestroyTexture(e->blur);
 	if (e->card) SDL_DestroyTexture(e->card);
+	*e = (gg_art){ 0 };
+}
+
+void gg_art_make(gg_art *e, SDL_Renderer *r, SDL_Texture *of, unsigned key, SDL_Surface *s, bool generated,
+                 bool blur)
+{
+	gg_art_free(e);
 	*e = (gg_art){ .of = of, .key = key, .generated = generated };
 	if (!s) return;
 	if (generated) {
@@ -169,7 +182,7 @@ void gg_note(gg_arts *t, SDL_Renderer *r, int count, int i, SDL_Texture *of,
 		return;
 	}
 	e->cutout = gg_cutout(s);
-	if (!e->cutout) {
+	if (!e->cutout && blur) {
 		SDL_Surface *b = gg_blur_small(s);
 
 		if (b) {
@@ -192,17 +205,12 @@ gg_art *gg_art_of(const gg_arts *t, int i, const SDL_Texture *of, unsigned key)
 void gg_drop(gg_arts *t, int i)
 {
 	if (!t->a || i < 0 || i >= t->n) return;
-	if (t->a[i].blur) SDL_DestroyTexture(t->a[i].blur);
-	if (t->a[i].card) SDL_DestroyTexture(t->a[i].card);
-	t->a[i] = (gg_art){ 0 };
+	gg_art_free(&t->a[i]);
 }
 
 void gg_arts_free(gg_arts *t)
 {
-	for (int i = 0; t->a && i < t->n; i++) {
-		if (t->a[i].blur) SDL_DestroyTexture(t->a[i].blur);
-		if (t->a[i].card) SDL_DestroyTexture(t->a[i].card);
-	}
+	for (int i = 0; t->a && i < t->n; i++) gg_art_free(&t->a[i]);
 	free(t->a);
 	*t = (gg_arts){ 0 };
 }
@@ -248,6 +256,14 @@ int gg_cols(const gg_motion *m)
 	return geom_of(m).cols;
 }
 
+void gg_cell(const gg_motion *m, int *w, int *h)
+{
+	const gg_geom g = geom_of(m);
+
+	*w = g.cw;
+	*h = g.ch;
+}
+
 int gg_rows(const gg_motion *m)
 {
 	return geom_of(m).rows;
@@ -286,6 +302,12 @@ static void place(gg_motion *m, int cursor, int count)
 void gg_reset(gg_motion *m, int cursor, int count)
 {
 	*m = (gg_motion){ 0 };
+	place(m, cursor, count);
+}
+
+void gg_open(gg_motion *m, float kept, int zoom, int cursor, int count)
+{
+	*m = (gg_motion){ .shape = kept > 0 ? kept : GG_SHAPE_NONE, .zoom = zoom };
 	place(m, cursor, count);
 }
 
@@ -1183,10 +1205,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 		return wait;
 	}
 	if (!m->set || m->count != in->count) {
-		gg_reset(m, in->cursor, in->count);
-		m->shape = in->kept > 0 ? in->kept : GG_SHAPE_NONE;
-		m->zoom = zoom;
-		place(m, in->cursor, in->count);
+		gg_open(m, in->kept, zoom, in->cursor, in->count);
 		m->opened = now;
 	}
 	measure(m, in, ctx, now);
@@ -1227,7 +1246,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	first = (int)floorf(top) * g.cols;
 	const int last = first + (g.rows + (top > floorf(top))) * g.cols;
 	m->top_drawn = top;
-	m->holes = 0;
+	m->cells = m->holes = 0;
 	/* Twice: the covers out of focus, then over them the ones with a weight
 	 * in the focus's glide, each grown with it on its lift; every cover
 	 * with its hairline, and stepped back by what it is out of focus */
@@ -1244,6 +1263,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 		if ((wt > 0) != (pass == 1)) continue;
 		if (c.y > clip.y + clip.h || c.y + c.h < clip.y || c.x + c.w < clip.x || c.x > clip.x + clip.w) continue;
 		t = texture(ctx, i, &w, &h, &cb);
+		m->cells++;
 		if (!t || w <= 0 || h <= 0) {
 			/* A cold card still identifies the game while its art arrives. */
 			m->holes++;

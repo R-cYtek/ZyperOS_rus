@@ -1,6 +1,7 @@
 {
  "Handheld": "Handheld",
  "GKD Pixel 2": "GKD Pixel 2",
+ "R36S": "R36S",
  "For": "Für",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out.": "H.264- und HEVC-Bilder für eine App: ein Strom von Einheiten hinein, eine Textur deines Renderers heraus.",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out. It is a header and a library of their own beside <code class=\"nb\">zyper.h</code>, <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a> and <code class=\"nb\">libzyvideo.so.1</code>, so an app that shows no video loads no decoder. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a> is a whole app with it.": "H.264- und HEVC-Bilder für eine App: ein Strom von Einheiten hinein, eine Textur deines Renderers heraus. Es sind ein eigener Header und eine eigene Bibliothek neben <code class=\"nb\">zyper.h</code>, <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a> und <code class=\"nb\">libzyvideo.so.1</code>, sodass eine App, die kein Video zeigt, keinen Decoder lädt. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a> ist eine ganze App damit.",
@@ -51,5 +52,7 @@
  "Two videos can be open at once.": "Zwei Videos können gleichzeitig offen sein.",
  "<code class=\"nb\">zy_video_error</code> says why a call said no, in one sentence for a log.": "<code class=\"nb\">zy_video_error</code> sagt, warum ein Aufruf Nein gesagt hat, in einem Satz für ein Protokoll.",
  "A larger picture than the size given to <code class=\"nb\">zy_video_open</code> is refused.": "Ein Bild, das größer ist als die an <code class=\"nb\">zy_video_open</code> übergebene Größe, wird abgelehnt.",
- "There is no sound here. An app decodes its own, and plays it through SDL.": "Hier gibt es keinen Ton. Eine App dekodiert ihren eigenen und spielt ihn über SDL ab."
+ "There is no sound here. An app decodes its own, and plays it through SDL.": "Hier gibt es keinen Ton. Eine App dekodiert ihren eigenen und spielt ihn über SDL ab.",
+ "The R36S's yes is for the R36S's own board. A clone board says no: its memory runs slower, or nobody has measured it.": "Das Ja des R36S gilt für die eigene Platine des R36S. Eine Klon-Platine sagt Nein: Ihr Speicher läuft langsamer, oder niemand hat ihn gemessen.",
+ "An app that is nothing without video says <code class=\"nb\">needs video</code> in its manifest. The store then hides it on a handheld with no <code class=\"nb\">video</code> line. The word says that there is a line, not which: the app still asks <code class=\"nb\">zy_video_can</code> for its own size and rate.": "Eine App, die ohne Video nichts ist, schreibt <code class=\"nb\">needs video</code> in ihr Manifest. Der Store blendet sie dann auf einem Handheld ohne <code class=\"nb\">video</code>-Zeile aus. Das Wort sagt, dass es eine Zeile gibt, nicht welche: Die App fragt <code class=\"nb\">zy_video_can</code> weiterhin nach ihrer eigenen Größe und Rate."
 }

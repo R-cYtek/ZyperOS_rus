@@ -1,0 +1,392 @@
+panfrost: no wait for the GPU to write a part of a small buffer
+
+A program that writes a part of a buffer each frame, while the GPU still reads
+the buffer for the frame before, was held until the GPU was done with the part
+of that frame that reads it. The CPU could not prepare the next frame in that
+time, and the GPU had nothing to do after it: the two took turns in place of
+working at the same time.
+
+The driver already gives a buffer new memory when a batch that is not submitted
+yet reads it. It now does the same when a submitted batch still reads it, for a
+buffer of at most 1 MB with at most 64 KB to copy. The old memory is not cached
+by the CPU, so a large copy could cost more than the wait. At one time, at most
+512 KB of copies and 8 MB of old memory are counted. Above a limit a write waits
+as before. The count starts again at the end of a frame. For a program that
+never ends one, what was counted until half was used is over once the GPU is
+done with all that was submitted by then. So the old memory has a limit in each
+program.
+
+For a buffer, only what it holds is copied, in place of the whole memory, and
+without the range that is written when the caller discards that range. New
+memory has the size of the buffer, so it does not grow from one to the next.
+
+A mapped buffer keeps the memory it was mapped with until it is unmapped: a copy
+inside one buffer reads the old memory while the buffer gets new memory. While a
+buffer is mapped for writing, a write to a part of it gives it no new memory.
+The program may write beside its map with glBufferSubData, and what it then
+wrote through the map was lost, also before this change.
+
+A buffer that more than one context has used waits as before, as a context does
+not see what the batches of another one still need.
+
+diff --git a/src/gallium/drivers/panfrost/pan_context.c b/src/gallium/drivers/panfrost/pan_context.c
+--- a/src/gallium/drivers/panfrost/pan_context.c
++++ b/src/gallium/drivers/panfrost/pan_context.c
+@@ -102,6 +102,11 @@ panfrost_flush(struct pipe_context *pipe, struct pipe_fence_handle **fence,
+    /* Submit all pending jobs */
+    panfrost_flush_all_batches(ctx, "Gallium flush");
+ 
++   if (flags & PIPE_FLUSH_END_OF_FRAME) {
++      panfrost_fence_reference(pipe->screen, &ctx->busy_shadow.fence, NULL);
++      memset(&ctx->busy_shadow, 0, sizeof(ctx->busy_shadow));
++   }
++
+    if (fence) {
+       struct pipe_fence_handle *f = panfrost_fence_create(ctx);
+       pipe->screen->fence_reference(pipe->screen, fence, NULL);
+@@ -646,6 +651,8 @@ panfrost_destroy(struct pipe_context *pipe)
+    if (panfrost->blitter)
+       util_blitter_destroy(panfrost->blitter);
+ 
++   panfrost_fence_reference(pipe->screen, &panfrost->busy_shadow.fence, NULL);
++
+    util_unreference_framebuffer_state(&panfrost->pipe_framebuffer);
+    if (pipe->stream_uploader)
+       u_upload_destroy(pipe->stream_uploader);
+diff --git a/src/gallium/drivers/panfrost/pan_context.h b/src/gallium/drivers/panfrost/pan_context.h
+--- a/src/gallium/drivers/panfrost/pan_context.h
++++ b/src/gallium/drivers/panfrost/pan_context.h
+@@ -132,6 +132,15 @@ struct panfrost_context {
+    /* Sync obj used to keep track of in-flight jobs. */
+    uint32_t syncobj;
+ 
++   /* What writes to busy buffers cost, in bytes, and how much of it is over
++    * once the fence is signalled. See panfrost_busy_shadow_has_room().
++    */
++   struct {
++      unsigned copied, allocated;
++      unsigned fence_copied, fence_allocated;
++      struct pipe_fence_handle *fence;
++   } busy_shadow;
++
+    /* Set of 32 batches. When the set is full, the LRU entry (the batch
+     * with the smallest seqnum) is flushed to free a slot.
+     */
+diff --git a/src/gallium/drivers/panfrost/pan_job.c b/src/gallium/drivers/panfrost/pan_job.c
+--- a/src/gallium/drivers/panfrost/pan_job.c
++++ b/src/gallium/drivers/panfrost/pan_job.c
+@@ -365,6 +365,9 @@ panfrost_batch_read_rsrc(struct panfrost_batch *batch,
+ {
+    uint32_t access = PAN_BO_ACCESS_READ | panfrost_access_for_stage(stage);
+ 
++   /* Before the memory of the resource is looked up */
++   panfrost_resource_note_user(rsrc, batch->ctx);
++
+    pan_resource_update_access(batch->ctx, rsrc, false);
+ 
+    panfrost_batch_add_bo_old(batch, rsrc->bo, access);
+@@ -384,6 +387,9 @@ panfrost_batch_write_rsrc(struct panfrost_batch *batch,
+ {
+    uint32_t access = PAN_BO_ACCESS_WRITE | panfrost_access_for_stage(stage);
+ 
++   /* Before the memory of the resource is looked up */
++   panfrost_resource_note_user(rsrc, batch->ctx);
++
+    pan_resource_update_access(batch->ctx, rsrc, true);
+ 
+    panfrost_batch_add_bo_old(batch, rsrc->bo, access);
+diff --git a/src/gallium/drivers/panfrost/pan_resource.c b/src/gallium/drivers/panfrost/pan_resource.c
+--- a/src/gallium/drivers/panfrost/pan_resource.c
++++ b/src/gallium/drivers/panfrost/pan_resource.c
+@@ -30,6 +30,7 @@
+ #include "pan_afrc.h"
+ #include "pan_bo.h"
+ #include "pan_context.h"
++#include "pan_fence.h"
+ #include "pan_resource.h"
+ #include "pan_screen.h"
+ #include "pan_tiling.h"
+@@ -1559,6 +1560,116 @@ panfrost_can_discard(struct pipe_resource *resource, const struct pipe_box *box,
+            !(rsrc->bo->flags & PAN_BO_SHARED));
+ }
+ 
++/* What new memory of a buffer has to get from the old one: all that the buffer
++ * holds, without the range that the caller writes over. Returns the bytes.
++ */
++static unsigned
++panfrost_buffer_kept_ranges(struct pipe_resource *resource,
++                            const struct pipe_box *box, unsigned usage,
++                            unsigned start[2], unsigned size[2])
++{
++   struct panfrost_resource *rsrc = pan_resource(resource);
++   unsigned end = MIN2(rsrc->valid_buffer_range.end, resource->width0);
++   unsigned first = MIN2(rsrc->valid_buffer_range.start, end);
++   unsigned hole_first = end, hole_end = end;
++
++   if (usage & PIPE_MAP_DISCARD_RANGE) {
++      hole_first = CLAMP(box->x, first, end);
++      hole_end = CLAMP(box->x + box->width, first, end);
++   }
++
++   start[0] = first;
++   size[0] = hole_first - first;
++   start[1] = hole_end;
++   size[1] = end - hole_end;
++
++   return size[0] + size[1];
++}
++
++/* A write to a part of a buffer that a submitted batch still reads would wait
++ * until the GPU is done with that batch. The CPU then prepares nothing, and the
++ * GPU has nothing to do after it. New memory avoids the wait, as for a buffer
++ * that a pending batch reads.
++ *
++ * The old memory is not cached by the CPU, so a large copy can cost more than
++ * the wait: only a small buffer with little to copy gets new memory. One wait
++ * is enough for all buffers of a frame, but each buffer pays for its own copy
++ * and memory, so there is also a limit for what is counted at one time.
++ */
++#define PAN_SHADOW_BUSY_MAX_SIZE        (1024 * 1024)
++#define PAN_SHADOW_BUSY_MAX_COPY        (64 * 1024)
++#define PAN_SHADOW_BUSY_FRAME_COPY      (512 * 1024)
++#define PAN_SHADOW_BUSY_FRAME_ALLOCATED (8 * 1024 * 1024)
++
++static bool
++panfrost_busy_shadow_fits(const struct panfrost_context *ctx, unsigned copy,
++                          unsigned size)
++{
++   return ctx->busy_shadow.copied + copy <= PAN_SHADOW_BUSY_FRAME_COPY &&
++          ctx->busy_shadow.allocated + size <= PAN_SHADOW_BUSY_FRAME_ALLOCATED;
++}
++
++/* The count starts again at the end of a frame. A program can also never end
++ * one, for example when it shows its pictures without a window system. So when
++ * half is used, a fence is taken of all that was submitted, and once it is
++ * signalled, nothing of the old memory that was counted until then is in use.
++ */
++static bool
++panfrost_busy_shadow_has_room(struct panfrost_context *ctx, unsigned copy,
++                              unsigned size)
++{
++   struct pipe_screen *screen = ctx->base.screen;
++   bool room = panfrost_busy_shadow_fits(ctx, copy, size);
++
++   if (!room && ctx->busy_shadow.fence &&
++       panfrost_fence_finish(screen, NULL, ctx->busy_shadow.fence, 0)) {
++      ctx->busy_shadow.copied -= ctx->busy_shadow.fence_copied;
++      ctx->busy_shadow.allocated -= ctx->busy_shadow.fence_allocated;
++      panfrost_fence_reference(screen, &ctx->busy_shadow.fence, NULL);
++      room = panfrost_busy_shadow_fits(ctx, copy, size);
++   }
++
++   if (room) {
++      ctx->busy_shadow.copied += copy;
++      ctx->busy_shadow.allocated += size;
++   }
++
++   if (!ctx->busy_shadow.fence &&
++       (ctx->busy_shadow.copied > PAN_SHADOW_BUSY_FRAME_COPY / 2 ||
++        ctx->busy_shadow.allocated > PAN_SHADOW_BUSY_FRAME_ALLOCATED / 2)) {
++      ctx->busy_shadow.fence = panfrost_fence_create(ctx);
++      ctx->busy_shadow.fence_copied = ctx->busy_shadow.copied;
++      ctx->busy_shadow.fence_allocated = ctx->busy_shadow.allocated;
++   }
++
++   return room;
++}
++
++static bool
++panfrost_should_shadow_busy_buffer(struct panfrost_context *ctx,
++                                   struct pipe_resource *resource,
++                                   const struct pipe_box *box, unsigned usage)
++{
++   struct panfrost_resource *rsrc = pan_resource(resource);
++   unsigned start[2], size[2];
++
++   if (resource->target != PIPE_BUFFER ||
++       (usage & (PIPE_MAP_READ | PIPE_MAP_DISCARD_WHOLE_RESOURCE)) ||
++       (rsrc->bo->flags & PAN_BO_SHARED) ||
++       p_atomic_read(&rsrc->many_users) ||
++       rsrc->plane.layout.data_size_B > PAN_SHADOW_BUSY_MAX_SIZE)
++      return false;
++
++   unsigned copy =
++      panfrost_buffer_kept_ranges(resource, box, usage, start, size);
++
++   if (copy > PAN_SHADOW_BUSY_MAX_COPY || panfrost_bo_wait(rsrc->bo, 0, true))
++      return false;
++
++   return panfrost_busy_shadow_has_room(ctx, copy,
++                                        rsrc->plane.layout.data_size_B);
++}
++
+ static void *
+ panfrost_ptr_map(struct pipe_context *pctx, struct pipe_resource *resource,
+                  unsigned level,
+@@ -1591,6 +1702,9 @@ panfrost_ptr_map(struct pipe_context *pctx, struct pipe_resource *resource,
+    if (usage & PIPE_MAP_WRITE)
+       rsrc->constant_stencil = false;
+ 
++   if (resource->target == PIPE_BUFFER)
++      panfrost_resource_note_user(rsrc, ctx);
++
+    /* We don't have s/w routines for AFBC/AFRC, so use a staging texture */
+    if (drm_is_afbc(rsrc->modifier) ||
+        drm_is_afrc(rsrc->modifier)) {
+@@ -1660,13 +1774,19 @@ panfrost_ptr_map(struct pipe_context *pctx, struct pipe_resource *resource,
+ 
+    bool create_new_bo = usage & PIPE_MAP_DISCARD_WHOLE_RESOURCE;
+    bool copy_resource = false;
++   bool only_busy = false;
+ 
+    if (!(usage & PIPE_MAP_UNSYNCHRONIZED) &&
+        !(resource->flags & PIPE_RESOURCE_FLAG_MAP_PERSISTENT) &&
+-       (usage & PIPE_MAP_WRITE) && panfrost_any_batch_reads_rsrc(ctx, rsrc)) {
++       (usage & PIPE_MAP_WRITE) && !p_atomic_read(&rsrc->open_write_maps) &&
++       (panfrost_any_batch_reads_rsrc(ctx, rsrc) ||
++        (only_busy = panfrost_should_shadow_busy_buffer(ctx, resource, box,
++                                                        usage)))) {
+       /* When a resource to be modified is already being used by a
+        * pending batch, it is often faster to copy the whole BO than
+-       * to flush and split the frame in two.
++       * to flush and split the frame in two. The same goes for a small
++       * buffer that a submitted batch still reads. While the buffer is
++       * mapped for writing, its memory stays: the caller still writes there.
+        */
+ 
+       panfrost_flush_writer(ctx, rsrc, "Shadow resource creation");
+@@ -1706,15 +1826,39 @@ panfrost_ptr_map(struct pipe_context *pctx, struct pipe_resource *resource,
+           * doing to it.
+           */
+          if (!(bo->flags & PAN_BO_SHARED)) {
+-            newbo =
+-               panfrost_bo_create(dev, panfrost_bo_size(bo), flags, bo->label);
++            /* A BO can be larger than what was asked for. A buffer asks for
++             * its own size again, so that it does not grow with each new BO.
++             */
++            newbo = panfrost_bo_create(dev,
++                                       resource->target == PIPE_BUFFER
++                                          ? rsrc->plane.layout.data_size_B
++                                          : panfrost_bo_size(bo),
++                                       flags, bo->label);
+          }
+ 
+          if (newbo) {
+-            if (copy_resource) {
++            if (copy_resource && resource->target == PIPE_BUFFER) {
++               unsigned start[2], size[2];
++
++               panfrost_buffer_kept_ranges(resource, box, usage, start, size);
++               for (unsigned i = 0; i < 2; ++i) {
++                  memcpy((uint8_t *)newbo->ptr.cpu + start[i],
++                         (uint8_t *)bo->ptr.cpu + start[i], size[i]);
++               }
++            } else if (copy_resource) {
+                memcpy(newbo->ptr.cpu, rsrc->bo->ptr.cpu, panfrost_bo_size(bo));
+             }
++         }
+ 
++         /* Another context can have begun to use the buffer since we looked. It
++          * keeps its memory then, and we wait.
++          */
++         if (newbo && only_busy && p_atomic_read(&rsrc->many_users)) {
++            panfrost_bo_unreference(newbo);
++            newbo = NULL;
++         }
++
++         if (newbo) {
+             /* Swap the pointers, dropping a reference to
+              * the old BO which is no long referenced from
+              * the resource.
+@@ -1798,6 +1942,14 @@ panfrost_ptr_map(struct pipe_context *pctx, struct pipe_resource *resource,
+             transfer->base.box.x, transfer->base.box.width);
+       }
+ 
++      if (resource->target == PIPE_BUFFER) {
++         transfer->bo = bo;
++         panfrost_bo_reference(bo);
++
++         if (usage & PIPE_MAP_WRITE)
++            p_atomic_inc(&rsrc->open_write_maps);
++      }
++
+       return bo->ptr.cpu + rsrc->plane.layout.slices[level].offset_B +
+              box->z * transfer->base.layer_stride +
+              box_blocks.y *
+@@ -2427,6 +2579,13 @@ panfrost_ptr_unmap(struct pipe_context *pctx, struct pipe_transfer *transfer)
+                                   transfer->box.x, transfer->box.width);
+    }
+ 
++   if (trans->bo) {
++      if (transfer->usage & PIPE_MAP_WRITE)
++         p_atomic_dec(&prsrc->open_write_maps);
++
++      panfrost_bo_unreference(trans->bo);
++   }
++
+    /* Derefence the resource */
+    pipe_resource_reference(&transfer->resource, NULL);
+ 
+diff --git a/src/gallium/drivers/panfrost/pan_resource.h b/src/gallium/drivers/panfrost/pan_resource.h
+--- a/src/gallium/drivers/panfrost/pan_resource.h
++++ b/src/gallium/drivers/panfrost/pan_resource.h
+@@ -7,6 +7,7 @@
+ #define PAN_RESOURCE_H
+ 
+ #include "drm-uapi/drm.h"
++#include "util/u_atomic.h"
+ #include "util/u_range.h"
+ #include "pan_minmax_cache.h"
+ #include "pan_screen.h"
+@@ -103,6 +104,17 @@ struct panfrost_resource {
+ 
+    /* AFBC-P state */
+    struct pan_afbcp *afbcp;
++
++   /* Maps of a buffer that are open for writing. The caller writes through
++    * them into the memory that the buffer had when it was mapped.
++    */
++   int open_write_maps;
++
++   /* The first context that used a buffer, only to compare with, and whether
++    * another one used it too. See panfrost_resource_note_user().
++    */
++   const void *first_user;
++   bool many_users;
+ };
+ 
+ static inline struct panfrost_resource *
+@@ -111,6 +123,21 @@ pan_resource(struct pipe_resource *p)
+    return (struct panfrost_resource *)p;
+ }
+ 
++/* A context sees only its own batches. It must not give new memory to a buffer
++ * that a batch of another context can use at the same time.
++ */
++static inline void
++panfrost_resource_note_user(struct panfrost_resource *rsrc, const void *ctx)
++{
++   const void *first = p_atomic_read(&rsrc->first_user);
++
++   if (first == NULL)
++      first = p_atomic_cmpxchg_ptr(&rsrc->first_user, NULL, ctx);
++
++   if (first != NULL && first != ctx && !p_atomic_read(&rsrc->many_users))
++      p_atomic_set(&rsrc->many_users, true);
++}
++
+ static inline unsigned
+ pan_resource_plane_index(const struct panfrost_resource *rsc)
+ {
+@@ -126,6 +153,11 @@ pan_resource_plane_index(const struct panfrost_resource *rsc)
+ struct panfrost_transfer {
+    struct pipe_transfer base;
+    void *map;
++
++   /* The memory a mapped buffer had when it was mapped. The buffer can get
++    * other memory while this one is still read.
++    */
++   struct panfrost_bo *bo;
+    struct {
+       struct pipe_resource *rsrc;
+       struct pipe_box box;

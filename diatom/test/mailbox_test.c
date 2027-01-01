@@ -39,6 +39,12 @@ int main(void)
 	ck(!mailbox_turn_wait(false, 4, 4), "and goes on once it is");
 	ck(!mailbox_turn_wait(true, 3, 4), "in fast forward it does not wait");
 
+	/* MENU: the frame that waits is dropped, but the panel keeps one */
+	ck(mailbox_under(0, 1, true) == 1, "as the display goes: the frame being drawn to the panel stays");
+	ck(mailbox_under(0, -1, true) == 0, "or the one on it");
+	ck(mailbox_under(-1, 0, false) == 0, "the game's first one too, on its way");
+	ck(mailbox_under(0, -1, false) == -1, "none of this turn's on the panel: the waiting one is waited for");
+
 	/* A Vulkan core's frame goes to the panel's thread once it is drawn and
 	 * the host has said how frames are shown (port/vk_turn.h) */
 	{

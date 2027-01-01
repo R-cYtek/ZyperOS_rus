@@ -671,6 +671,26 @@ static void launcher_writes(void)
 	      !got.value[ZYAPP_ENV_SOUNDS][0] && !got.value[ZYAPP_ENV_SOUND_LEVEL][0] &&
 	      !strcmp(got.value[ZYAPP_ENV_THEME], "light") && !strcmp(got.value[ZYAPP_ENV_CLOCK], "24") && !got.card2[0],
 	      "an image with no facts by the handheld's name: its own; a voice it does not carry: no sounds said");
+	/* A board that plays none of the videos its handheld's facts name */
+	there_list[0] = APPENV_FACTS "/r36s.txt";
+	there_list[1] = APPENV_FACTS "/r36s-novideo.txt";
+	there_list[2] = NULL;
+	e.no_video = true;
+	n = appenv_text(&e, text, sizeof text);
+	zyapp_env_read(text, n, &got);
+	check(got.passed == 0 && !strcmp(got.value[ZYAPP_ENV_FACTS], "/usr/share/zyperos/sdk/facts/r36s-novideo.txt"),
+	      "a board that plays no video is told its handheld's facts without the video lines");
+	e.no_video = false;
+	n = appenv_text(&e, text, sizeof text);
+	zyapp_env_read(text, n, &got);
+	check(!strcmp(got.value[ZYAPP_ENV_FACTS], "/usr/share/zyperos/sdk/facts/r36s.txt"), "...and one that does, all of them");
+	e.no_video = true;
+	there_list[1] = NULL;
+	n = appenv_text(&e, text, sizeof text);
+	zyapp_env_read(text, n, &got);
+	check(!strcmp(got.value[ZYAPP_ENV_FACTS], "/usr/share/zyperos/sdk/facts/r36s.txt"),
+	      "...and where the image has no such file, the facts it has, which name no video");
+	e.no_video = false;
 	there_list[0] = NULL;
 	e.voice = NULL;
 	e.tone = "Deep Blue";

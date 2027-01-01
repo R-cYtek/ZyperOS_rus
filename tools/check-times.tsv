@@ -185,6 +185,7 @@ check-esmedia	10.6
 check-exfat-end	0.5
 check-exit-trap	2.2
 check-fan-steps	0.4
+check-farplay	0.5
 check-farvid	0.6
 check-favfirst	3.4
 check-favorites-shots	4.5
@@ -342,6 +343,7 @@ check-menus	6.9
 check-menushots	12.1
 check-menusnap	0.8
 check-mergetrain	57.5
+check-mesa-vulkan	1.5
 check-mesh	37.8
 check-mesh-page	62.9
 check-mesh-walk	351.0
@@ -477,6 +479,7 @@ check-portruntimes	12.2
 check-portstate	40.7
 check-portstates	1.6
 check-portsudo	0.6
+check-portvk	2.5
 check-portwhy	2.2
 check-portzip	1.7
 check-power-letgo	210.3

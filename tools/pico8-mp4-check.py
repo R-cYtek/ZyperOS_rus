@@ -26,11 +26,14 @@ follower, the port menu and the next launcher on temporary cards.
    - the follower takes the queue, sends the next track at an END, and
      writes the file as it ends, its lines in the log as "port: " ones,
      which plastron's splash leaves off the program's loading screen;
-   - the in-game menu over PICO-8, with the follower stopped as portkeys
-     stops it: SELECT opens MP4 on Now Playing of the song playing, L1 is
-     the song before, SELECT let go closes MP4 back to the menu, B is
-     Continue, and the file is written back; the follower, let go on, takes
-     that queue and plays on from it;
+   - the in-game menu over PICO-8, with the follower standing as portkeys
+     has it stand (SIGTSTP, taken between two of its rounds): SELECT opens
+     MP4 on Now Playing of the song playing, L1 is the song before, SELECT
+     let go closes MP4 back to the menu, B is Continue, and the file is
+     written back; the follower, let go on, takes that queue and plays on
+     from it;
+   - asked while it writes the settings, it stands once they are free, and
+     what is changed in the menu is kept;
    - and over a program MP4 is stopped for (no file), SELECT opens nothing.
    - the volume boost over PICO-8: the gain portkeys writes into the
      equalizer's shared file (ZYPEROS_EQ_FILE) reaches the daemon from the
@@ -560,6 +563,13 @@ deskwalk = module('deskwalk', ROOT / 'tools/deskwalk.py')
 drawn_lines = deskwalk.drawn_lines
 
 
+def stands(p):
+    """The follower stands, as portkeys has it stand for the in-game menu
+    (follow_hold): asked, and waited for until the kernel says stopped"""
+    p.send_signal(signal.SIGTSTP)
+    return deskwalk.until(lambda: os.waitpid(p.pid, os.WUNTRACED | os.WNOHANG)[0] == p.pid)
+
+
 def boost_db_cell():
     """src/boost.h's BOOST_DB_CELL: the dB of one boost cell"""
     for line in (ROOT / 'src/boost.h').read_text().splitlines():
@@ -756,8 +766,8 @@ def launcher(tmp):
         check(wait_for(lambda: 'GAIN\tdb=0' in daemon.got[n:]), 'and emptied (0 dB): MP4 told GAIN db=0')
         check(daemon.got.count(f'GAIN\tdb={two}') == 1, 'each gain said once, not ten times a second')
 
-        print('MENU over PICO-8, the follower stopped as portkeys stops it:')
-        f.send_signal(signal.SIGSTOP)
+        print('MENU over PICO-8, the follower standing as portkeys has it stand:')
+        check(stands(f), 'asked, it stands')
         m = start('menu', ['--port-menu', 'PICO8', f'{card}/Roms/PICO-8/celeste.p8'])
         check(desk_up(m, 'menu', 'Continue'), 'the in-game menu is up')
         key('select')
@@ -827,13 +837,49 @@ def launcher(tmp):
         # Shared PCM images keep MP4 for ordinary ports as well. Exercise
         # the real menu process and the follower handover, not just the tile.
         env['ZYPEROS_MIX_PCM'] = '1'
-        for level, (tag, name) in enumerate([('OPENBOR', 'OpenBOR/x.pak'), ('PICO8', 'PICO-8/celeste.p8')], 1):
+        base = card / 'userdata/zyperos.db'
+
+        def writable():
+            """Whether the settings take a write now, or another has them locked"""
+            with contextlib.closing(sqlite3.connect(base, timeout=0, isolation_level=None)) as db:
+                try:
+                    db.execute('BEGIN IMMEDIATE')
+                except sqlite3.OperationalError:
+                    return False
+                db.execute('ROLLBACK')
+                return True
+
+        for level, (tag, name, writes) in enumerate([
+                ('OPENBOR', 'OpenBOR/x.pak', False), ('PICO8', 'PICO-8/celeste.p8', False),
+                ('PICO8', 'PICO-8/celeste.p8', True)], 1):
+            # MENU as the follower writes: its row takes a second here, so that
+            # the middle of a write is a thing to wait for, not one to hit
+            if writes:
+                print('MENU while the follower writes the settings:')
+                with contextlib.closing(sqlite3.connect(base, isolation_level=None)) as db:
+                    db.execute('CREATE VIEW slow AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 '
+                               'FROM n WHERE i < 4000000) SELECT count(*) AS c FROM n')
+                    db.execute("CREATE TRIGGER slow_row AFTER INSERT ON settings WHEN NEW.key = 'mp4.resume' "
+                               'BEGIN SELECT c FROM slow; END')
             daemon.say('playing')
             hand.write_text(hand_text(card, 2))
             f = start('shared-follow-' + tag, ['--mp4-follow'])
+            if writes:
+                # A look that locks them just as it writes makes its write
+                # fail: it writes again at a pause and at the play after it
+                for state in ('playing', 'paused') * 4:
+                    daemon.say(state)
+                    locked = deskwalk.until(lambda: not writable(), 5)
+                    if locked and state == 'playing':
+                        break
+                    deskwalk.until(writable)
+                check(locked, 'the settings are locked: it is in the middle of it')
             check(wait_for(lambda: 'mp4 follow: beside the program' in logged('shared-follow-' + tag)),
                   tag + ': shared follower took the queue')
-            f.send_signal(signal.SIGSTOP)
+            check(stands(f) and writable(), tag + ': it stands, and the settings are the menu\'s to write')
+            if writes and writable():
+                with contextlib.closing(sqlite3.connect(base, isolation_level=None)) as db:
+                    db.execute('DROP TRIGGER slow_row')
             m = start('shared-' + tag, ['--port-menu', tag, f'{card}/Roms/{name}'])
             check(desk_up(m, 'shared-' + tag, 'Continue'), tag + ': shared port menu starts')
             key('select')
@@ -846,7 +892,7 @@ def launcher(tmp):
             check(at('Game', 'Continue'), tag + ': the sheet closes before Continue')
             key('b', last=True)
             check(ended(m) == 10, tag + ': Continue returns to the running program')
-            with contextlib.closing(sqlite3.connect(card / 'userdata' / 'zyperos.db')) as db:
+            with contextlib.closing(sqlite3.connect(base)) as db:
                 saved = db.execute("SELECT value FROM settings WHERE key='game_volume'").fetchone()
             check(saved and int(saved[0]) == level, tag + ': the next program inherits the saved Game Volume')
             f.send_signal(signal.SIGCONT)
@@ -1070,8 +1116,7 @@ def ordinary(tmp, case):
             if case == 'switch':
                 daemon.end()
                 wait(f, lambda: daemon.plays() == [str(card / TRACKS[1])], 'END during port')
-            f.proc.send_signal(signal.SIGSTOP)
-            assert deskwalk.until(lambda: os.waitpid(f.proc.pid, os.WUNTRACED | os.WNOHANG)[0] == f.proc.pid, 5)
+            assert stands(f.proc), (case, 'follower stands')
         m = start('menu', '--port-menu', tag, str(path), '--device', 'pixel2')
         wait(m, lambda: m.at('Game', 'Continue'), 'port menu')
         song = shared and case != 'empty'

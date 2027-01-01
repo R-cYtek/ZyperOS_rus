@@ -7,8 +7,10 @@ socket, its `state` read for where the cursor landed after every frame.
 On the Grid (DESIGN.md 11.1) a held Down walks a row at a time to the last
 row and stops there, a held Up back to the first and stops there, the
 window scrolling with it on a card of more systems than three rows show; a
-held Left stops at the first system. On Spotlight a held Down jumps
-forward group by group and never back.
+held Left stops at the first system. L2 and R2 there turn the stills a size
+smaller or larger, the focus staying on its system: the size is kept, a row
+is as long as the new size makes it, and at the largest R2 does nothing. On
+Spotlight a held Down jumps forward group by group and never back.
 
 Each step of a held direction once read the button twice in a frame
 (`in_repeat(UP) || in_repeat(DOWN)`, then `in_repeat(DOWN) ? 1 : -1`), and
@@ -27,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 import scratch
@@ -204,6 +207,34 @@ def run(tmp, n, cols):
         check(at > 0 and all(s == -cols for s in steps[:at - 1]),
               f'{n} systems, Grid: a held Up walks a row at a time to the first row ({seen})')
         check(at > 0 and len(seen) == at, f'{n} systems, Grid: held on at the first row, Up stays there ({seen})')
+
+        # L2 and R2: the largest stills are three across on every card
+        def zoom():
+            with closing(sqlite3.connect(f'file:{base}/userdata/zyperos.db?mode=ro', uri=True)) as db:
+                got = db.execute("select value from settings where key = 'home.zoom'").fetchone()
+            return int(got[0]) if got else 0
+
+        def turned(key, presses):
+            for _ in range(presses):
+                tap(sock, key)
+                settle(sock)
+            return ask(sock, 'state')['cursor']
+
+        tap(sock, 'right')
+        at = until(lambda: ask(sock, 'state')['cursor'], lambda c: c == 1)
+        now = turned('r2', 5)
+        check(at == 1 and now == 1 and until(zoom, lambda z: z == 1) == 1,
+              f'{n} systems, Grid: R2 to the largest stills keeps the system in focus ({at}, {now}) and the size ({zoom()})')
+        tap(sock, 'down')
+        now = until(lambda: ask(sock, 'state')['cursor'], lambda c: c == 4)
+        check(now == 4, f'{n} systems, Grid: Down goes a row of three there (1 to {now})')
+        now = turned('l2', 5)
+        small = 0 if n > 10 else 4
+        check(now == 4 and until(zoom, lambda z: z == small) == small,
+              f'{n} systems, Grid: L2 to the smallest keeps it too ({now}, size {zoom()})')
+        turned('r2', 0 if n > 10 else 2)
+        check(until(zoom, lambda z: z == 0) == 0, f'{n} systems, Grid: back at its own size, none is kept ({zoom()})')
+        hold(sock, 'left', lambda v: v[-1] == 0, on_frames=0, on_ms=0)
 
         # START: the Grid's next layout, Spotlight. Its Down jumps a group
         # (three by release date, an initial A to Z) and goes round the end,

@@ -34,6 +34,16 @@
 # mk/patches/pcsx_rearmed-discs.patch: 128 discs in an .m3u, not 8, as many
 # names as the launcher reads of a playlist (mk/pcsx-discs-check.sh).
 #
+# mk/patches/pcsx_rearmed-pbp-first-disc.patch: a .pbp with several discs
+# starts on its first one, also after another .pbp was left on its second:
+# upstream keeps that choice from one load to the next, and Diatom keeps the
+# core loaded (mk/pcsx-discs-check.sh).
+#
+# mk/patches/pcsx_rearmed-reset.patch: a reset starts the disc that is in.
+# With a real BIOS file upstream's could stop on a black screen when the disc was
+# changed in the same menu, and within 2 s of the change it ended in the BIOS's
+# own menu (mk/pcsx-discs-check.sh, with a BIOS made up for it).
+#
 # The patches are the only difference from the buildbot's build of the same
 # commit. The buildbot's compiler (mk/pcsx-rearmed.Dockerfile: Ubuntu 24.04's
 # gcc-12 12.4.0, as the core's .comment says), its Makefile.libretro
@@ -55,7 +65,7 @@ WORK=${1:-/tmp/zyperos-pcsx-rearmed}
 PIN=e18c57469424764a191275868fa292da5899cb42
 TAR_SHA=cab06e724c17d0b5122dcfa735d548f92fc5debc17a3a726ab792b8572024aff
 BUILDBOT_SHA=eff66f88f785f13f521646077f81aa603f178dd3d5ab7f12068bcebdd5359b8d   # PIN as the buildbot built it
-SHA=10eb3971586cfd5c1e0a3b2bc6663e9de7184a800b5f439efa7df83a8402ff73            # PIN with mk/patches/pcsx_rearmed-*
+SHA=1c41c080e3528da428546967c94cc268ef4895eb1951d3bc4c0ee50951a66793            # PIN with mk/patches/pcsx_rearmed-*
 DESCRIBE=r26l-178-ge18c574
 EPOCH=1797836059            # "build time: Dec 21 2026 06:54:19", the buildbot core's
 IMAGE=zyperos-pcsx-rearmed

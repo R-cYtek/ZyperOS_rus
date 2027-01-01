@@ -7,6 +7,7 @@
  * the whole card as one of those things, and the card folder that has no
  * row beside it; when a download cut by the network goes on, and when
  * `zystore auto` is started by itself. */
+#include "../src/appneeds.h"
 #include "../src/store_model.h"
 #include "../src/zyapp.h"
 
@@ -40,7 +41,10 @@ static const char LIST[] =
 	REC("charlie", "5", "0.5", "apps", "asks internet To fetch\nfolder Books\n")
 	REC("delta", "9", "0.9.3", "tools", "")
 	REC("echo", "4", "4.0", "tools", "")
-	"left foxtrot\nstop delta 9 It sent data.\nstop golf 2 Old and unsafe.\nend 5\n" SIGN;
+	REC("tidewater", "1", "1.0", "apps", "needs video\n")
+	REC("umbra", "1", "1.0", "apps", "needs lantern\n")
+	REC("vista", "1", "1.0", "games", "needs stick\nneeds video\n")
+	"left foxtrot\nstop delta 9 It sent data.\nstop golf 2 Old and unsafe.\nend 8\n" SIGN;
 
 static void status(void)
 {
@@ -121,6 +125,25 @@ static const stm_app *app_of(const stm_set *s, const char *id)
 	return at >= 0 ? &s->app[at] : NULL;
 }
 
+/* The apps the store's tabs offer a handheld that has what `says` says, in
+ * the words the launcher tells zystore (ZYPEROS_STORE_HAS) */
+static bool offered(const stm_list *l, const char *says, const char *want)
+{
+	const appneeds h = appneeds_read(says);
+	char got[256] = "";
+	stm_set s;
+
+	if (!stm_set_build(&s, l, NULL, 0, 1, h.word, h.n, NULL)) return false;
+	for (int i = 0; i < l->cat.napps; i++)
+		for (int t = STM_TAB_GAMES; t <= STM_TAB_TOOLS; t++)
+			for (int k = 0; k < s.ntab[t]; k++)
+				if (!strcmp(s.app[s.tab[t][k]].id, l->cat.apps[i].id))
+					snprintf(got + strlen(got), sizeof got - strlen(got), "%s%s", *got ? " " : "", l->cat.apps[i].id);
+	stm_set_free(&s);
+	if (strcmp(got, want)) printf("  one that has \"%s\" is offered: %s\n", says, got);
+	return !strcmp(got, want);
+}
+
 static void list_and_tabs(const char *card)
 {
 	static const char *const STICK[] = { "stick" };
@@ -141,7 +164,7 @@ static void list_and_tabs(const char *card)
 	f = fopen(path, "w");
 	if (f) { fputs(LIST, f); fclose(f); }
 	stm_list_load(card, 1, &l);
-	check(l.have && l.cat.napps == 5 && l.cat.seq == 7 && l.mtime > 0, "the kept list is read whole");
+	check(l.have && l.cat.napps == 8 && l.cat.seq == 7 && l.mtime > 0, "the kept list is read whole");
 	if (!l.have) { printf("  (%s)\n", l.why); return; }
 
 	/* On the card: alpha one build behind, delta stopped, foxtrot left,
@@ -359,6 +382,13 @@ static void list_and_tabs(const char *card)
 	}
 	check(stm_set_build(&s, &l, inst, n, 1, STICK, 1, NULL), "the set again, for a handheld with a stick");
 	check(s.ntab[STM_TAB_GAMES] == 2, "Games on a handheld with a stick has the game that needs one");
+	/* Each handheld by what it has (plat_app_needs) */
+	check(offered(&l, "", "alpha charlie echo"), "a handheld with no stick and no video: neither app that needs one");
+	check(offered(&l, "video", "alpha charlie echo tidewater"), "one that plays video and has no stick: the app that needs video");
+	check(offered(&l, "stick", "alpha bravo charlie echo"), "one with a stick and no video: no app that needs video");
+	check(offered(&l, "stick video", "alpha bravo charlie echo tidewater vista"), "one with both: the game that needs both");
+	check(offered(&l, "lantern stick vide videos video-2", "alpha bravo charlie echo"),
+	      "a word nobody knows is on no handheld, and part of a word is not the word");
 	{
 		stm_question q;
 

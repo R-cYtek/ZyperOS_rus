@@ -38,10 +38,20 @@ void pm_install_screen(app *a, const system_cfg *s, bool repair, const char *fai
 void pm_after_run(app *a);
 void port_after_run(app *a);
 void launch(app *a);
+/* A clip of a rewind (diatom/src/clipfile.h), shown by Diatom in the game's
+ * own core: `file` that core's name, `own` the game's shelf and entry, `nav` 1
+ * for a clip before it, 2 for one after it. No play of the game: no time
+ * played, no resume, no save, no achievement, and it is not the one a
+ * power-off goes back into. `menu` is asked for its menu while it is paused.
+ * CLIP_END_NOT with why in `msg`; CLIP_END_AWAY for a power-off, a TV or the
+ * launcher's own end, which it has dealt with. */
+typedef enum { CLIP_END_BACK, CLIP_END_PREV, CLIP_END_NEXT, CLIP_END_NOT, CLIP_END_AWAY } clip_end;
+clip_end launch_clip(app *a, int own, const game_entry *g, const char *path, const char *name, const char *file, int nav,
+                     void (*menu)(app *a, void *ctx), void *ctx, char *msg, size_t n);
 /* A port's Graphics (src/portgfx.h): the word it starts with, "opengl" or
  * "vulkan", for the port `file` of the shelf `s` in `root`/`folder`; ""
- * for a port with no choice (no FNA game, one with save states, or a system
- * without ZyperOS's FNA3D), and for what is no port. port_graphics_step keeps the other one
+ * for a port with no choice (one that src/portvk.h finds unable to, one with
+ * save states, or a system with no Vulkan for ports), and for what is no port. port_graphics_step keeps the other one
  * for it (zyperos.db; nothing kept for the one it starts with unasked). */
 const char *port_graphics(const system_cfg *s, const char *root, const char *folder, const char *file);
 void port_graphics_step(const system_cfg *s, const char *root, const char *folder, const char *file);

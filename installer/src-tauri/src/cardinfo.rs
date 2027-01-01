@@ -25,7 +25,7 @@ pub struct Save {
     pub bytes: u64,
     /// When it was written, seconds since 1970
     pub modified: Option<i64>,
-    /// A state's picture beside it (<base>.<slot>.bmp, gamedel.c), its path below the card
+    /// A state's picture beside it, the one of `pictures_of` the handheld shows, its path below the card
     pub picture: Option<String>,
     /// The older ones kept beside it (<name>.bak, .bak2...: migcopy.rs, cardsaves.rs), oldest name first
     pub backups: Vec<Backup>,
@@ -36,13 +36,45 @@ pub struct Backup {
     pub path: String,
     pub bytes: u64,
     pub modified: Option<i64>,
-    /// A state backup's picture, kept with the same ending (<base>.<slot>.bmp.bak2)
+    /// A state backup's picture, kept with the same ending (<base>.<slot>.png.bak2)
     pub picture: Option<String>,
 }
 
-/// A state's picture's path beside it: <base>.<slot>.bmp for <base>.<slot>.state
-pub(crate) fn picture_of(state: &str) -> Option<String> {
-    state.strip_suffix(".state").map(|b| format!("{b}.bmp"))
+/// What a state's picture ends in (src/picname.h): .png, and .bmp from the versions before, which a card keeps
+/// until that slot is saved again
+const PICTURES: [&str; 2] = [".png", ".bmp"];
+
+/// The two paths a state's picture can have beside it: <base>.<slot>.png and .bmp for <base>.<slot>.state
+pub(crate) fn pictures_of(state: &str) -> Option<[String; 2]> {
+    state.strip_suffix(".state").map(|b| PICTURES.map(|e| format!("{b}{e}")))
+}
+
+/// The state a picture beside one is of: <base>.<slot>.state for <base>.<slot>.png or .bmp
+pub(crate) fn state_of(picture: &str) -> Option<String> {
+    PICTURES.iter().find_map(|e| picture.strip_suffix(e)).map(|b| format!("{b}.state"))
+}
+
+/// Which of the two is the picture of a state written at `at`, as the handheld takes it (src/picname.h, pic_find):
+/// the one that is there, and with both the one written nearest the state, the .png when the times don't say. Each is
+/// its bytes and its time; an empty file is no picture
+pub(crate) fn own_picture(at: Option<i64>, pictures: [Option<(u64, Option<i64>)>; 2]) -> Option<usize> {
+    match pictures.map(|p| p.filter(|p| p.0 > 0)) {
+        [None, None] => None,
+        [Some(_), None] => Some(0),
+        [None, Some(_)] => Some(1),
+        [Some((_, png)), Some((_, bmp))] => match (at, png, bmp) {
+            (Some(at), Some(png), Some(bmp)) if (bmp - at).abs() < (png - at).abs() => Some(1),
+            _ => Some(0),
+        },
+    }
+}
+
+/// The picture of the state `rel` (below `volume`), or of its backup with the ending `end`, its path below the card
+fn picture_there(volume: &Path, rel: &str, end: &str) -> Option<String> {
+    let pictures = pictures_of(rel)?.map(|p| format!("{p}{end}"));
+    let at = meta(&volume.join(format!("{rel}{end}"))).and_then(|m| m.1);
+    let own = own_picture(at, [0, 1].map(|i: usize| meta(&volume.join(&pictures[i]))))?;
+    pictures.into_iter().nth(own)
 }
 
 /// The backups of `rel` (below `volume`): <name>.bak, <name>.bak2... as its folder has them, each with its ending
@@ -126,11 +158,10 @@ pub(crate) fn saves_of(volume: &Path, folder: &str, file: &str, name: &str, hook
     let mut out = Vec::new();
     let mut add = |rel: String, kind: &str| {
         if let Some((bytes, modified)) = meta(&volume.join(&rel)) {
-            let pic = |p: &str| picture_of(p).filter(|b| volume.join(b).is_file());
-            let picture = pic(&rel);
+            let picture = picture_there(volume, &rel, "");
             let backups = backups_of(volume, &rel).into_iter().filter_map(|(path, end)| {
                 let (bytes, modified) = meta(&volume.join(&path))?;
-                let picture = picture_of(&rel).map(|b| format!("{b}{end}")).filter(|b| volume.join(b).is_file());
+                let picture = picture_there(volume, &rel, &end);
                 Some(Backup { path, bytes, modified, picture })
             }).collect();
             out.push(Save { path: rel, kind: kind.to_string(), bytes, modified, picture, backups });
@@ -501,6 +532,56 @@ mod tests {
         // ZyperOS's own first, as the handheld takes it
         put(&d, "Roms/NES/.media/a.png", b"own");
         assert_eq!(media_path(&d, "NES", "a.zip", "a", false).unwrap(), d.join("Roms/NES/.media/a.png"));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// The picture shown for a state, and for a backup of one, is the one the handheld shows (src/picname.h):
+    /// a card from before has a .bmp, one of now a .png, and one two handhelds share on Sync may have both
+    #[test]
+    fn a_states_picture_is_the_one_the_handheld_shows() {
+        let d = std::env::temp_dir().join(format!("zyperos-cardinfo-pic-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let dir = ".userdata/shared/.zyperos/SNES";
+        let at = |rel: &str, body: &[u8], secs: u64| {
+            put(&d, &format!("{dir}/{rel}"), body);
+            let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000 + secs);
+            std::fs::File::options().write(true).open(d.join(dir).join(rel)).unwrap().set_modified(t).unwrap();
+        };
+        // each slot, and the same again as a backup of slot 6
+        let cases: [(&str, u64, Option<(&[u8], u64)>, Option<(&[u8], u64)>, Option<&str>); 7] = [
+            ("auto", 100, None, Some((b"old", 100)), Some("bmp")),
+            ("1", 100, Some((b"new", 101)), None, Some("png")),
+            ("2", 100, None, None, None),
+            // both: the one written with the state
+            ("3", 500, Some((b"new", 501)), Some((b"old", 100)), Some("png")),
+            ("4", 500, Some((b"new", 100)), Some((b"old", 500)), Some("bmp")),
+            // both of one time: the .png
+            ("5", 100, Some((b"new", 100)), Some((b"old", 100)), Some("png")),
+            // an empty file is no picture
+            ("undo", 100, Some((b"", 100)), Some((b"old", 900)), Some("bmp")),
+        ];
+        at("Z.sfc.6.state", b"now", 0);
+        for (i, (slot, t, png, bmp, _)) in cases.iter().enumerate() {
+            let end = format!(".bak{}", if i == 0 { String::new() } else { (i + 1).to_string() });
+            for (name, end) in [(format!("Z.sfc.{slot}"), ""), ("Z.sfc.6".to_string(), end.as_str())] {
+                at(&format!("{name}.state{end}"), b"state", *t);
+                for (e, p) in [("png", png), ("bmp", bmp)] {
+                    if let Some((body, t)) = p {
+                        at(&format!("{name}.{e}{end}"), body, *t);
+                    }
+                }
+            }
+        }
+        let saves = saves_of(&d, "SNES", "Z.sfc", "Z", false);
+        let six = saves.iter().find(|s| s.kind == "6").unwrap();
+        assert_eq!((six.picture.as_deref(), six.backups.len()), (None, cases.len()));
+        for (i, (slot, _, _, _, want)) in cases.iter().enumerate() {
+            let s = saves.iter().find(|s| s.kind == *slot).unwrap();
+            assert_eq!(s.picture, want.map(|e| format!("{dir}/Z.sfc.{slot}.{e}")), "slot {slot}");
+            let b = &six.backups[i];
+            let end = b.path.strip_prefix(&format!("{dir}/Z.sfc.6.state")).unwrap();
+            assert_eq!(b.picture, want.map(|e| format!("{dir}/Z.sfc.6.{e}{end}")), "backup {end}");
+        }
         std::fs::remove_dir_all(&d).unwrap();
     }
 

@@ -18,7 +18,11 @@
  * has to keep running under `make native` with no radio anywhere near it.
  */
 
+/* A network's name is its own bytes everywhere in here, up to 32 of any kind
+ * but zero: UTF-8 most of the time and never surely, with quotes, line ends
+ * and escapes in it when somebody chose so. */
 #define WIFI_SSID_MAX  33     /* 32 octets plus the terminator */
+#define WIFI_SSID_SAID 129    /* the same as wifi_ssid_said writes it */
 #define WIFI_BSSID_MAX 18     /* "aa:bb:cc:dd:ee:ff" plus the terminator */
 #define WIFI_MAX_NETS  24
 
@@ -68,6 +72,13 @@ long wifi_down_begin(void);
  * screen see it come and go as they always do. */
 void wifi_turn(bool on);
 
+/* A network's name for a line of text (a log, a terminal): printable ASCII
+ * alone, as wpa_supplicant writes it in its own log, \xNN for any other byte
+ * and \\ \" \e \n \r \t for those. So one name is written one way in all of
+ * them (src/logpack.h hides it there), and no name makes a line of its own.
+ * Returns `out`. Never for a comparison, a screen or a join. */
+const char *wifi_ssid_said(const char *ssid, char out[WIFI_SSID_SAID]);
+
 /* Trigger a scan and read the results, strongest first, one entry per SSID.
  * Returns the count, or -1 if the supplicant is not reachable. Hidden
  * networks are dropped: without an SSID there is nothing to show or select. */
@@ -109,7 +120,10 @@ int  wifi_scan_take_named(const char *prefix, wifi_net *out, int max);
  * `out`, strongest first; their count. With no `prefix` (NULL), the Wi-Fi
  * screen's list: one row per network name, its signal and radio the
  * strongest's, and those in `known` (`nknown` names) marked known. With a
- * `prefix`, wifi_scan_take_named's rows. Hidden networks are dropped.
+ * `prefix`, wifi_scan_take_named's rows. The names in `out` are the bytes the
+ * supplicant heard, its escapes read (`known` and `prefix` are such names
+ * too). Hidden networks are dropped, those that send zeros for a name too,
+ * and one with a zero in its name, which no string here can hold.
  * Destroys `buf`. Pure, and on every build, so a check reads it on any
  * machine. */
 int  wifi_scan_parse(char *buf, char known[][WIFI_SSID_MAX], int nknown,

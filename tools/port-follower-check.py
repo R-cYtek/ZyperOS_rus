@@ -186,6 +186,12 @@ MENU_TEST = r'''
 static const char *menu_elf, *menu_tag = "PORTS", *menu_game = "game", *menu_arg2;
 /* An app's word that it wants the network: a port has none */
 static bool net_wanted(pid_t pg) { (void)pg; return false; }
+/* The buttons' files it goes on reading: tools/padgift-check.c */
+#define PORTPAD_GIFT "ZYPEROS_MENU_PADS"
+static bool pads_name(char *v, size_t len) { (void)v; (void)len; return false; }
+static void pads_give(void) { }
+static void pads_free(void) { }
+static bool has_pidfds(void) { return true; }
 @MENU_SPAWN@
 /* portkeys: the menu started, its pid said, and once the menu is up (argv[2]
  * names a file it writes then), gone without waiting for it */

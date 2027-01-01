@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "ui.h"
+#include "picname.h"
 #include "roundrect.h"
 #include <stddef.h>
 
@@ -464,6 +465,23 @@ void ui_face_close(TTF_Font *f)
 			break;
 		}
 	TTF_CloseFont(f);
+	if (face_lock) SDL_UnlockMutex(face_lock);
+}
+
+bool ui_faces_hold(void)
+{
+	bool up;
+
+	if (face_lock) SDL_LockMutex(face_lock);
+	up = TTF_Init() == 0;
+	if (face_lock) SDL_UnlockMutex(face_lock);
+	return up;
+}
+
+void ui_faces_let_go(void)
+{
+	if (face_lock) SDL_LockMutex(face_lock);
+	TTF_Quit();
 	if (face_lock) SDL_UnlockMutex(face_lock);
 }
 
@@ -4913,9 +4931,12 @@ static SDL_Surface *game_art_card(card_faces *k, const ui_card_order *o)
 
 	if (!s) return NULL;
 	for (int i = 0; i < UI_CARD_FRAMES && !played; i++) {
+		char at[UI_CARD_PATH];
 		SDL_Surface *f;
 
-		if (!o->frame[i][0] || !(f = IMG_Load(o->frame[i]))) continue;
+		if (!o->frame[i][0]) continue;
+		pic_find(o->frame[i], at, sizeof at);   /* only which name: with neither, the open says so */
+		if (!(f = IMG_Load(at))) continue;
 		played = cardart_paint_frame(s, f, rgb, o->sharp);
 		SDL_FreeSurface(f);
 	}

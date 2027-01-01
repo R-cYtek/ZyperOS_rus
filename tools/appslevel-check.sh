@@ -19,7 +19,7 @@
 #   what it promises    each option of board/zyperos/apps-level.needs, over the files the kernel's config is made
 #                       from; what they leave to Kconfig is said, and the
 #                       build holds the made .config to all of it.
-#   the first app       APPS_TRIED there: a Board item's number, or nothing.
+#   whether it is open  APPS_OPEN there: 1, or nothing on a new handheld.
 #
 # So a word that is written otherwise, a number raised on one side alone or a
 # line that is gone turns this red. Then the three ways a kernel or a line can
@@ -43,7 +43,7 @@ bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
 # with the case around them where a file is two handhelds': nothing else of it
 line() {
 	{
-		echo "DEVICE_ID=$1 APPS_KERNEL= APPS_TRIED= HAS_APPS="
+		echo "DEVICE_ID=$1 APPS_KERNEL= APPS_OPEN= HAS_APPS="
 		awk -v name="$2" '
 			/^case \$DEVICE_ID in$/ { held = $0; inside = 1; next }
 			inside { held = held "\n" $0; if ($0 == "esac") { if (index(held, name "=")) print held; inside = 0 } ; next }
@@ -57,10 +57,8 @@ if [ "${1:-}" = --closed ]; then
 	for img in "$@"; do
 		if [ "$(line "$img" HAS_APPS)" != 1 ]; then
 			echo "$img: no tools for apps in its image"
-		else
-			case $(line "$img" APPS_TRIED) in
-			'' | 0* | *[!0-9]*) echo "$img: no app was started on it yet" ;;
-			esac
+		elif [ "$(line "$img" APPS_OPEN)" != 1 ]; then
+			echo "$img: not open for apps in a release (APPS_OPEN)"
 		fi
 	done
 	exit 0
@@ -142,7 +140,7 @@ for name in $(kernel_handhelds); do
 	[ -f "$fl" ] || { bad "$img: no one flavor of plastron's builds it"; continue; }
 	board=${fl%/*}
 	file=$board/linux/apps-level
-	has=$(line "$img" HAS_APPS) asks=$(line "$img" APPS_KERNEL) tried=$(line "$img" APPS_TRIED)
+	has=$(line "$img" HAS_APPS) asks=$(line "$img" APPS_KERNEL) open=$(line "$img" APPS_OPEN)
 	said=$(stated "$fl") || { bad "$img: its kernel's build stops at its level for apps ($file)"; continue; }
 	is=$("$L" "$(text "$said")" 1 2> /dev/null)
 	if [ -f "$file" ]; then
@@ -162,17 +160,22 @@ for name in $(kernel_handhelds); do
 			ok "$img's kernel states no level for apps yet, and its image has no tools for them"
 		fi
 	fi
-	case $tried in
-	0* | *[!0-9]*) bad "$img: APPS_TRIED is \"$tried\" in sd/$img/device.sh, no Board item's number" ;;
+	case $open in
 	'')
 		if [ "$has" = 1 ]; then
-			ok "$img: no app was started on it yet (APPS_TRIED is empty), so a release has no apps there"
+			ok "$img: not open yet (APPS_OPEN is empty), so a release has no apps there"
 		fi ;;
-	*) ok "$img: its first app is Board item $tried" ;;
+	1)
+		if [ "$has" = 1 ]; then
+			ok "$img: open, every app of the store, in a release too"
+		else
+			bad "$img: APPS_OPEN is 1 in sd/$img/device.sh, and its image has no tools for apps"
+		fi ;;
+	*) bad "$img: APPS_OPEN is \"$open\" in sd/$img/device.sh, not 1 and not empty" ;;
 	esac
 	if [ "$has" = 1 ]; then
 		tools="$tools $img"
-		grep -q '^[^#]*APPS_TRIED=' "sd/$img/device.sh" || bad "$img has the tools for apps and no APPS_TRIED line in its device.sh"
+		grep -q '^APPS_OPEN=' "sd/$img/device.sh" || bad "$img has the tools for apps and no APPS_OPEN line in its device.sh"
 	fi
 done
 [ "$seen" -gt 0 ] || bad "no handheld in config/handhelds: this check read no kernel"

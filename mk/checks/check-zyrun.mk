@@ -29,7 +29,7 @@ CHECKS += check-zyrun
 #| three sizes each (another mode, a pan, the screen off, its colors, a wait for the blank), but
 #| the one that reads the mode, and a call of another type with 0x46 as its number let through;
 #| `--fb` read as the frame buffer's node asked for; the question `--probe`: that option, with
-#| `--kernel` and a level or alone, and never beside an app's command line, a status and a line of
+#| `--kernel` and a level, with those and `--box` and a version, or alone, and never beside an app's command line, a status and a line of
 #| its own for each thing a system can lack (no_new_privs, the filter, root, a mount namespace, a
 #| loop device, squashfs, the limit on processes, the level), and squashfs found in the kernel's
 #| list of filesystems as a whole name; what a kernel states about apps (`zyapps=N` in its version
@@ -53,7 +53,7 @@ CHECKS += check-zyrun
 #| no word) on the computer that just held a box, where it limits processes and its kernel is made
 #| to state the level asked (`tools/uname-said.c`), no (18) where it does not limit them or (20)
 #| where no cgroup2 is mounted, no (19)
-#| for no level stated, a lower one, none asked and the computer's own kernel, whoever asked left with no filter and its rights
+#| for no level stated, a lower one, none asked and (21) a later box asked for, and the computer's own kernel, whoever asked left with no filter and its rights
 #| its own, nothing made or mounted, no (status 12, one line) by a user who is not root, and
 #| refused beside an app's command line; with `--fb`, where the computer has a frame buffer: its
 #| node in the box another user's and read only, never opened for writing, its mode read, another
@@ -93,7 +93,13 @@ CHECKS += check-zyrun
 #| `SIGCHLD`, all 256 values; `prctl(PR_SET_PDEATHSIG)` with one of the five; `timer_create` with
 #| a `sigevent`, a pointer whose low word alone is nothing too; a pair of local sockets that is
 #| no stream or sequenced packet, and `bind` without the internet permission; a call numbered
-#| above the newest the lists know (ENOSYS); shared memory and semaphores let through. The
+#| above the newest the lists know (ENOSYS); every `futex` command but the seven an app's libraries
+#| ask (ENOSYS, the first 128 with each of its two flags, and `pthread_mutex_init` with priority
+#| inheritance says ENOTSUP while the other locks work); `MSG_PEEK` in `recvfrom`, `recvmsg` and
+#| `recvmmsg`, alone and beside each other flag (EPERM, and the same bytes then received without
+#| it); `sendfile`, `splice`, `tee`, `vmsplice` and `copy_file_range` (ENOSYS, with nothing moved,
+#| and a file copied whole by read and write and by the C library's streams); shared memory and
+#| semaphores let through. The
 #| sound's nodes by their names: a card's control node and playback streams and the timer, never
 #| a capture stream, the sequencer or a MIDI node, and in the root half a `/dev/snd` made there
 #| with one of each. In the root half too: a child's signals and a signal to a child; a crowd

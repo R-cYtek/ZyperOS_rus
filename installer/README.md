@@ -518,6 +518,27 @@ failed download, `?fail=write` partway through the write; `?no3d` is a web
 view with no WebGL, which shows each handheld's poster in place of its
 model).
 
+### A new or changed text
+
+The page is in ZyperOS's eleven languages (`ui/i18n.js`), and a text's English
+is its key. Three steps for a new or changed one:
+
+1. Write it in English inside `tr("...")`, a count inside
+   `trn(n, "{n} file", "{n} files")`, and an element's in `ui/index.html` with
+   `data-tr` on the element. An error from Rust is written in English as it is;
+   the page translates it when it shows it (`trSaid`).
+2. Put its translation in each of the ten files of `ui/lang/`, under the same
+   English. `node tools/words.mjs` prints every text in the files' order. A
+   changed English text is a new key: change it in all ten.
+3. Run `node tools/check-lang.mjs`. It names each text a language has not,
+   each one left over, and each one the page shows without `tr()`. A sample's
+   name or a joke that stays in English is in its list, `ENGLISH`.
+
+"Update ZyperOS" is also in a picture on the handheld: the screen of a TrimUI
+card without the maker's files names the button. After a change of its
+translation, change `boot.closed_step2` in `res/strings/boot.txt` and run
+`make genclosed`. `check-lang.mjs` is red until the two have the same word.
+
 ### The installer's own updates
 
 Tauri's updater ([tauri-plugin-updater](https://v2.tauri.app/plugin/updater/))

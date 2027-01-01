@@ -148,6 +148,11 @@ typedef struct bottom_run {
 	/* A row whose value turns where it is read: true when this is one,
 	 * turned a step `d` */
 	bool (*turn)(struct bottom_run *b, int row, int d);
+	/* Set by `turn`: the row is taken, as A takes one, and the menu closes */
+	bool   take;
+	/* Asked before `under` draws: true when that draws the menu too (VHS
+	 * Effect), and the design system's is not. NULL for never. */
+	bool (*draw)(struct bottom_run *b);
 	void  *ctx;
 } bottom_run;
 

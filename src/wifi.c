@@ -26,6 +26,7 @@
 
 #include "spawn.h"
 #include "spawnread.h"
+#include "textadd.h"
 #include "wifi.h"
 #include "wifinow.h"
 
@@ -87,6 +88,66 @@ bool wifi_bssid_ok(const char *s)
 	return true;
 }
 
+/* The two digits of a \xNN, -1 for anything else */
+static int hex_byte(const char *s)
+{
+	static const char HEX[] = "0123456789abcdef";
+	const char *hi = strchr(HEX, s[0]), *lo = strchr(HEX, s[1]);
+
+	return hi && lo ? (int)(hi - HEX) * 16 + (int)(lo - HEX) : -1;
+}
+
+/* What wpa_supplicant escapes with a letter (printf_encode, its
+ * src/utils/common.c), and the letters */
+static const char SAID_IS[] = "\\\"\033\n\r\t", SAID_AS[] = "\\\"enrt";
+
+/* A network's name out of the `len` characters the supplicant prints for it,
+ * the same in scan_results, list_networks and status: a byte that is not
+ * printable ASCII is \xNN there, so an emoji's four are sixteen characters.
+ * Read here, where the text comes in, and nowhere else. False, and `out`
+ * empty, for no name and for one `out` cannot hold whole: a zero in it, more
+ * than 32 bytes, an escape the supplicant does not write. Part of a name
+ * would be another network's. */
+static bool ssid_read(const char *said, size_t len, char out[WIFI_SSID_MAX])
+{
+	size_t i = 0, n = 0;
+
+	while (i < len) {
+		int c = (unsigned char)said[i++];
+
+		if (c == '\\') {
+			const char *as = i < len ? strchr(SAID_AS, said[i]) : NULL;
+
+			c = as ? (unsigned char)SAID_IS[as - SAID_AS]
+			       : i + 2 < len && said[i] == 'x' ? hex_byte(said + i + 1) : -1;
+			i += as ? 1 : 3;
+		}
+		if (c <= 0 || n == WIFI_SSID_MAX - 1) {
+			out[0] = '\0';
+			return false;
+		}
+		out[n++] = (char)c;
+	}
+	out[n] = '\0';
+	return n > 0;
+}
+
+const char *wifi_ssid_said(const char *ssid, char out[WIFI_SSID_SAID])
+{
+	size_t at = 0;
+
+	for (; *ssid && at + 4 < WIFI_SSID_SAID; ssid++) {
+		const unsigned char c = (unsigned char)*ssid;
+		const char *is = strchr(SAID_IS, c);
+
+		if (is) text_addf(out, WIFI_SSID_SAID, &at, "\\%c", SAID_AS[is - SAID_IS]);
+		else if (c >= 32 && c <= 126) out[at++] = (char)c;
+		else text_addf(out, WIFI_SSID_SAID, &at, "\\x%02x", c);
+	}
+	out[at] = '\0';
+	return out;
+}
+
 /* Split out so the blocking and non-blocking entry points share one parser
  * rather than drifting apart, and the Link Cable's take reads the same
  * lines. Destroys `buf`. */
@@ -104,8 +165,7 @@ int wifi_scan_parse(char *buf, char known[][WIFI_SSID_MAX], int nknown,
 		wifi_net e;
 
 		if (!strncmp(line, "bssid", 5)) continue; /* header */
-		/* bssid \t freq \t signal \t flags \t ssid, and the ssid is last
-		 * because it may itself contain anything except a tab. */
+		/* bssid \t freq \t signal \t flags \t ssid */
 		while (col < 5) {
 			f[col++] = p;
 			p = strchr(p, '\t');
@@ -113,11 +173,10 @@ int wifi_scan_parse(char *buf, char known[][WIFI_SSID_MAX], int nknown,
 			*p++ = '\0';
 		}
 		if (col < 5) continue;                    /* hidden: no ssid column */
-		if (!f[4][0]) continue;
-		if (prefix && strncmp(f[4], prefix, plen)) continue;
-
 		memset(&e, 0, sizeof e);
-		snprintf(e.ssid, sizeof e.ssid, "%s", f[4]);
+		if (!ssid_read(f[4], strlen(f[4]), e.ssid)) continue;
+		if (prefix && strncmp(e.ssid, prefix, plen)) continue;
+
 		if (wifi_bssid_ok(f[0])) snprintf(e.bssid, sizeof e.bssid, "%s", f[0]);
 		e.signal = atoi(f[2]);
 		if (strlen(f[1]) == 4 && strspn(f[1], "0123456789") == 4)
@@ -212,15 +271,13 @@ bool wifi_rejoin_parse(const char *status, char *scan, char *nets, wifi_limit_fn
 	/* Scanning after a drop: back only to a network it holds, turned on,
 	 * that its scan still hears */
 	for (line = nets ? strtok_r(nets, "\n", &save) : NULL; line; line = strtok_r(NULL, "\n", &save)) {
-		char *ssid = strchr(line, '\t'), *end;
+		const char *ssid = strchr(line, '\t');
 
 		if (!ssid || !strncmp(line, "network id", 10)) continue;
 		if (strstr(line, "[DISABLED]") || strstr(line, "[TEMP-DISABLED]")) continue;
-		end = strchr(++ssid, '\t');
-		if (end) *end = '\0';
-		if (!ssid[0] || nknown >= WIFI_MAX_NETS) continue;
-		snprintf(id[nknown], sizeof id[0], "%.*s", (int)strcspn(line, "\t"), line);
-		snprintf(known[nknown++], WIFI_SSID_MAX, "%s", ssid);
+		ssid++;
+		if (nknown >= WIFI_MAX_NETS || !ssid_read(ssid, strcspn(ssid, "\t"), known[nknown])) continue;
+		snprintf(id[nknown++], sizeof id[0], "%.*s", (int)strcspn(line, "\t"), line);
 	}
 	if (!nknown || !scan) return false;
 	n = wifi_scan_parse(scan, known, nknown, NULL, heard, WIFI_MAX_NETS);
@@ -237,9 +294,13 @@ bool wifi_rejoin_parse(const char *status, char *scan, char *nets, wifi_limit_fn
 
 wifi_state wifi_status_read(const char *text, char *ssid, int ssid_cap, char *ip, int ip_cap)
 {
-	char state[64], addr[64];
+	char state[64], addr[64], said[WIFI_SSID_SAID], name[WIFI_SSID_MAX];
 
-	if (ssid && ssid_cap) status_value(text, "ssid", ssid, (size_t)ssid_cap);
+	if (ssid && ssid_cap) {
+		status_value(text, "ssid", said, sizeof said);
+		ssid_read(said, strlen(said), name);
+		snprintf(ssid, (size_t)ssid_cap, "%s", name);
+	}
 	if (ip && ip_cap) status_value(text, "ip_address", ip, (size_t)ip_cap);
 	status_value(text, "wpa_state", state, sizeof state);
 	if (!state[0]) return WIFI_OFF;
@@ -374,13 +435,12 @@ static int nets_read(char *text, char list[][WIFI_SSID_MAX], int max)
 
 	for (line = strtok_r(text, "\n", &save); line;
 	     line = strtok_r(NULL, "\n", &save)) {
-		char *tab = strchr(line, '\t');
-		char *end;
+		const char *tab = strchr(line, '\t');
+
 		if (!tab) continue;                       /* the header has no tabs */
 		if (!strncmp(line, "network id", 10)) continue;
-		end = strchr(++tab, '\t');
-		if (end) *end = '\0';
-		if (n < max) snprintf(list[n++], WIFI_SSID_MAX, "%s", tab);
+		tab++;
+		if (n < max && ssid_read(tab, strcspn(tab, "\t"), list[n])) n++;
 	}
 	return n;
 }
@@ -472,13 +532,13 @@ static void limit_heard(band_limits *l, const char *said)
 /* The id of an SSID in list_networks' answer */
 static bool id_in(const char *nets, const char *ssid, char *id, size_t cap)
 {
-	const size_t len = strlen(ssid);
+	char name[WIFI_SSID_MAX];
 	const char *line, *tab;
 
 	for (line = nets; line && *line; line = strchr(line, '\n'), line = line ? line + 1 : NULL) {
 		tab = strpbrk(line, "\t\n");
 		if (!tab || *tab != '\t' || !strncmp(line, "network id", 10)) continue;
-		if (strncmp(tab + 1, ssid, len) || !strchr("\t\n", tab[1 + len])) continue;
+		if (!ssid_read(tab + 1, strcspn(tab + 1, "\t\n"), name) || strcmp(name, ssid)) continue;
 		snprintf(id, cap, "%.*s", (int)(tab - line), line);
 		return true;
 	}
@@ -869,9 +929,23 @@ int wifi_rejoining(void)
 	return g_back.limits.want[0] && back_ask(4, "get_network", g_back.limits.want, "freq_list") ? -1 : 0;
 }
 
+/* The name of the network `id`, as hex: the supplicant's one form for bytes of
+ * any kind, where a quoted name ends at a quote and takes no escape. Its file
+ * is as it always was, for it writes a printable name quoted by itself. */
+static bool set_ssid(const char *id, const char *ssid)
+{
+	char hex[2 * WIFI_SSID_MAX];
+	const size_t len = strlen(ssid);
+	size_t i;
+
+	if (!len || len >= WIFI_SSID_MAX) return false;
+	for (i = 0; i < len; i++) snprintf(hex + 2 * i, 3, "%02x", (unsigned char)ssid[i]);
+	return wpa_ok("set_network", id, "ssid", hex);
+}
+
 static bool join(const char *ssid, const char *psk, const wifi_net *net, int band)
 {
-	char out[256], id[16], quoted[WIFI_SSID_MAX + 4], qpsk[80];
+	char out[256], id[16], qpsk[80];
 	char freqs[1024] = "0", prior[1024] = "0", caps[8192];
 	bool reused = false, changed = false;
 	int i;
@@ -911,12 +985,11 @@ static bool join(const char *ssid, const char *psk, const wifi_net *net, int ban
 	}
 	if (!id[0] || id[0] < '0' || id[0] > '9') return false;
 
-	/* wpa_supplicant wants the value quoted INSIDE the argument: the quotes
-	 * are part of the config syntax, not shell quoting, and execv would never
-	 * have stripped them anyway. */
+	/* wpa_supplicant wants the passphrase quoted INSIDE the argument: the
+	 * quotes are part of the config syntax, not shell quoting, and execv would
+	 * never have stripped them anyway. */
 	if (!reused) {
-		snprintf(quoted, sizeof quoted, "\"%s\"", ssid);
-		if (!wpa_ok("set_network", id, "ssid", quoted)) goto fail;
+		if (!set_ssid(id, ssid)) goto fail;
 
 		if (psk && *psk) {
 			snprintf(qpsk, sizeof qpsk, "\"%s\"", psk);
@@ -989,7 +1062,7 @@ bool wifi_join_network(const wifi_net *net, const char *psk, int band)
 
 bool wifi_forget(const char *ssid)
 {
-	char out[4096];
+	char out[4096], name[WIFI_SSID_MAX];
 	char *line, *save;
 	bool hit = false;
 
@@ -997,13 +1070,11 @@ bool wifi_forget(const char *ssid)
 	for (line = strtok_r(out, "\n", &save); line;
 	     line = strtok_r(NULL, "\n", &save)) {
 		char *tab = strchr(line, '\t');
-		char *end, id[16];
+		char id[16];
 		if (!tab || !strncmp(line, "network id", 10)) continue;
-		*tab = '\0';
+		*tab++ = '\0';
 		snprintf(id, sizeof id, "%.15s", line);
-		end = strchr(++tab, '\t');
-		if (end) *end = '\0';
-		if (strcmp(tab, ssid)) continue;
+		if (!ssid_read(tab, strcspn(tab, "\t"), name) || strcmp(name, ssid)) continue;
 		if (wpa_ok("remove_network", id, NULL, NULL)) hit = true;
 	}
 	if (hit) {
@@ -1015,7 +1086,7 @@ bool wifi_forget(const char *ssid)
 
 bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
 {
-	char out[256], id[16], quoted[WIFI_SSID_MAX + 4];
+	char out[256], id[16];
 	char *nl, *v;
 
 	if (!ssid || !*ssid || saved_id(ssid, id, sizeof id) == 0) return false;
@@ -1027,11 +1098,10 @@ bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
 	if (nl) v = nl + 1;
 	snprintf(id, sizeof id, "%.15s", v);
 	if (!id[0] || id[0] < '0' || id[0] > '9') return false;
-	snprintf(quoted, sizeof quoted, "\"%s\"", ssid);
 	/* As the other handheld's file has it: a passphrase in its quotes or
 	 * 64 hex digits, and its key management; enabled, never selected, so
 	 * the network joined now stays joined */
-	if (!wpa_ok("set_network", id, "ssid", quoted) ||
+	if (!set_ssid(id, ssid) ||
 	    (psk && *psk && !wpa_ok("set_network", id, "psk", psk)) ||
 	    (key_mgmt && *key_mgmt && !wpa_ok("set_network", id, "key_mgmt", key_mgmt)) ||
 	    !wpa_ok("enable_network", id, NULL, NULL)) {
@@ -1051,7 +1121,7 @@ static bool     g_temp_heard;    /* ...and it was answered */
 
 bool wifi_join_temp(const char *ssid, const char *bssid, const char *psk)
 {
-	char out[256], quoted[WIFI_SSID_MAX + 4], qpsk[80];
+	char out[256], qpsk[80];
 	char *nl, *v;
 
 	if (!ssid || !*ssid || g_temp_id[0]) return false;
@@ -1066,8 +1136,7 @@ bool wifi_join_temp(const char *ssid, const char *bssid, const char *psk)
 	v = nl ? nl + 1 : out;
 	if (*v < '0' || *v > '9') return false;
 	snprintf(g_temp_id, sizeof g_temp_id, "%.15s", v);
-	snprintf(quoted, sizeof quoted, "\"%s\"", ssid);
-	if (!wpa_ok("set_network", g_temp_id, "ssid", quoted)) goto fail;
+	if (!set_ssid(g_temp_id, ssid)) goto fail;
 	if (psk && *psk) {
 		snprintf(qpsk, sizeof qpsk, "\"%s\"", psk);
 		if (!wpa_ok("set_network", g_temp_id, "psk", qpsk)) goto fail;

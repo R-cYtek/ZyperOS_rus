@@ -334,8 +334,20 @@ static bool g_grab_shot, g_grab_sheet;
  * the picture small (src/private.h) */
 static bool g_shot_secret;
 
-static SDL_Surface *g_sheet_frame;       /* Quick Settings', until it takes it */
+/* Quick Settings', until it takes it: kept as a texture (plat_keep_next), or
+ * read back where it could not be */
+static SDL_Texture *g_sheet_frame;
+static SDL_Surface *g_sheet_read;
 static bool g_sheet_framed, g_sheet_secret;
+
+static void sheet_framed(void)
+{
+	g_sheet_framed = true;
+	g_sheet_secret = private_marked();
+	/* The page that asked looks for it at its next pass, which a still page
+	 * would wait with */
+	redraw_now();
+}
 
 static void grabbed(SDL_Surface *frame)
 {
@@ -344,12 +356,8 @@ static void grabbed(SDL_Surface *frame)
 
 	g_grab_shot = g_grab_sheet = false;
 	if (sheet) {
-		g_sheet_frame = g.sheet;
-		g_sheet_framed = true;
-		g_sheet_secret = private_marked();
-		/* The page that asked looks for it at its next pass, which a
-		 * still page would wait with */
-		redraw_now();
+		g_sheet_read = g.sheet;
+		sheet_framed();
 	}
 	if (shot) {
 		g_shot_secret = private_marked();
@@ -365,31 +373,45 @@ static void grab(bool *who)
 	redraw_now();
 }
 
+static void kept(SDL_Texture *frame)
+{
+	if (!frame) {
+		grab(&g_grab_sheet);     /* read back, this same frame */
+		return;
+	}
+	g_sheet_frame = frame;
+	sheet_framed();
+}
+
 void mk_frame_ask(void)
 {
 	mk_frame_drop();
-	grab(&g_grab_sheet);
+	plat_keep_next(kept);
+	/* The frame it keeps is the next one presented */
+	redraw_now();
 }
 
 bool mk_frame_there(void) { return g_sheet_framed; }
 
-SDL_Surface *mk_frame_take(bool *secret)
+SDL_Texture *mk_frame_take(SDL_Renderer *r, bool *secret)
 {
-	SDL_Surface *f = g_sheet_frame;
+	SDL_Texture *f = g_sheet_frame;
 
+	if (!f && g_sheet_read) f = SDL_CreateTextureFromSurface(r, g_sheet_read);
 	*secret = g_sheet_secret;
 	g_sheet_frame = NULL;
-	g_sheet_framed = false;
+	mk_frame_drop();
 	return f;
 }
 
 void mk_frame_drop(void)
 {
-	bool secret;
-	SDL_Surface *f = mk_frame_take(&secret);
-
-	g_grab_sheet = false;
-	if (f) SDL_FreeSurface(f);
+	plat_keep_next(NULL);
+	g_grab_sheet = g_sheet_framed = false;
+	if (g_sheet_frame) SDL_DestroyTexture(g_sheet_frame);
+	if (g_sheet_read) SDL_FreeSurface(g_sheet_read);
+	g_sheet_frame = NULL;
+	g_sheet_read = NULL;
 }
 
 static void shoot(in_button b)
@@ -711,7 +733,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live)
 		seg = unlock_pill(&l, &pill);
 		/* The volume keys get through, with their bar (mp4lock_passes) */
 		if (levels_keys(&a->in, BOOST_FILL)) vol = true;
-		video = live && mp4c_video();
+		video = live && mp4c_video_page();
 		awake = mp4lock_awake(&l);
 		/* Inside a shut lid all of it is dark, a video too, until POWER
 		 * lights the panel (src/lid.h) */
@@ -832,10 +854,6 @@ bool mk_lock_game(app *a)
 
 bool mk_lock_port(app *a)
 {
-	char s[96] = "";
-
-	db_get_str(db_dev(), MK_DB_KEY, s, sizeof s, "");
-	if (!mk_load(s, &g_mk)) fprintf(stderr, "menukeys: '%s' not read, ZyperOS's own\n", s);
 	return lock_run(a, LOCK_PORT, NULL);
 }
 
@@ -930,22 +948,43 @@ static void merge_shot(void)
 	db_set_int(db_dev(), MK_MERGED_KEY, 1);
 }
 
-void mk_init(app *a)
+/* The chords' keys and Hold to Unlock, as kept */
+static void table_read(void)
 {
 	char s[96] = "";
 
-	g_app = a;
 	db_get_str(db_dev(), MK_DB_KEY, s, sizeof s, "");
 	if (!mk_load(s, &g_mk)) fprintf(stderr, "menukeys: '%s' not read, ZyperOS's own\n", s);
-	merge_shot();
-	plat_set_menu_keys(take, run);
-	/* The MENU Button: a word this handheld does not offer (a card moved
-	 * from one with sticks) is its first choice */
+}
+
+/* The MENU Button, as kept: a word this handheld does not offer (a card moved
+ * from one with sticks) is its first choice */
+static void menu_button_read(void)
+{
+	char s[96] = "";
+
 	db_get_str(db_dev(), MB_DB_KEY, s, sizeof s, "");
 	g_tree_no_key = !access(plat_flag(MB_NO_KEY_TREE), F_OK);
 	g_no_key = db_get_int(db_dev(), MB_NO_KEY_DB, g_tree_no_key) != 0;
 	mb_no_key(g_no_key);
 	g_mb = mb_parse(plat_profile(), s);
+}
+
+void mk_init_port(void)
+{
+	table_read();
+	menu_button_read();
+	plat_menu_as(mb_stand_in(g_mb));
+	menu_button_show();
+}
+
+void mk_init(app *a)
+{
+	g_app = a;
+	table_read();
+	merge_shot();
+	plat_set_menu_keys(take, run);
+	menu_button_read();
 	plat_in_own_menu(own_menu);
 	/* Known by the tree alone: kept, its button too, as when the player
 	 * says it, for a port and a game, which read the database's word */

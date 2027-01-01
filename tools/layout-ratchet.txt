@@ -32,6 +32,7 @@
 2 mediapage.h
 1 menu_panel.c
 2 mp4d/snap.c
+2 mp4d/vid.c
 2 mp4frame.h
 2 notice.c
 7 nowplaying_screen.c

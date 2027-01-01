@@ -46,7 +46,7 @@ ifeq ($(REPLAY),1)
 BUILD := build/$(PORT)-replay
 CFLAGS += -DDIATOM_REPLAY
 endif
-SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procclock.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c src/rewind.c src/tapelook.c src/tapewords.c src/tapesound.c src/clip.c src/rewsave.c port/$(PORT).c src/rec.c
+SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procclock.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c src/rewind.c src/tapelook.c src/tapewords.c src/tapesound.c src/clipfile.c src/clipfoot.c src/rewsave.c src/lastdisc.c port/$(PORT).c src/rec.c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
@@ -148,7 +148,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-crashcode check-frameswap check-procclock check-procstate
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-pixrow check-loading check-startpaused check-mic check-menuquick check-menuup check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-crashcode check-frameswap check-procclock check-procstate
 # The two longest, half of the time all of them take. ZyperOS runs each as a check
 # of its own (check-diatom-rewind, check-diatom-rec) and names here what it
 # leaves out for that; make check in this folder runs them all.
@@ -170,6 +170,19 @@ $(LOADPIC_TEST): test/loadpic_test.c src/loadpic.c src/loadpic.h
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
 	      -fno-omit-frame-pointer -Isrc -o $@ test/loadpic_test.c src/loadpic.c -lm
 
+# A preview's rows (src/pixrow.h), sixteen pixels at a time on an ARM core:
+# byte for byte the pixel-by-pixel rule's, every RGB565 value, at every width
+# around the sixteen, under ASan and UBSan. Offline: the header alone.
+PIXROW_TEST := $(BUILD)/pixrow-test
+
+check-pixrow: $(PIXROW_TEST)
+	@./$(PIXROW_TEST)
+
+$(PIXROW_TEST): test/pixrow_test.c src/pixrow.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+	      -fno-omit-frame-pointer -Isrc -o $@ test/pixrow_test.c
+
 # The loading picture end to end (test/loading.py): a stub core whose load
 # takes longer than the hold asks for the picture, a stand-in launcher writes
 # it, the frames reach the desk's frame file, and the game's first frame
@@ -188,6 +201,17 @@ check-loading: all stub
 check-startpaused: all stub
 	@python3 test/startpaused.py $(BIN) $(STUB)
 .PHONY: check-startpaused
+
+# The lines that wait behind a RUN (test/startlines.py): the display's mode,
+# filter and strength in force before RUNNING, from a SETDISPLAY in the same
+# write and from RUN itself; a later achievement set over RUN's own; a
+# notice put up once the game goes, not in the warmup; STOP among them, out
+# in the first frame, none shown; and a launcher that goes away behind them,
+# the game going on. Counted and read, never timed.
+check: check-startlines
+check-startlines: all stub
+	@python3 test/startlines.py $(BIN) $(STUB)
+.PHONY: check-startlines
 
 # The state a game leaves as it ends (RUN exit_state=), on a card that takes
 # it and on one that does not: the one from before whole, with its own
@@ -258,7 +282,9 @@ RW_SRC := src/rewind.c $(LZ4_DIR)/lz4.c
 RW_INC := -Isrc -I$(LZ4_DIR)
 RW_CC  := $(CC) -std=gnu11 -Wall -Wextra -O1 -g -fno-omit-frame-pointer
 
-check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $(BUILD)/tapesound-test $(BUILD)/tapeback-test
+check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $(BUILD)/tapesound-test $(BUILD)/tapeback-test $(BUILD)/clipfile-test $(BUILD)/clipfoot-test
+	@./$(BUILD)/clipfoot-test
+	@./$(BUILD)/clipfile-test $(BUILD)/clipfile-test.clip
 	@./$(BUILD)/rewind-asan
 	@./$(BUILD)/rewind-tsan
 	@./$(BUILD)/tapelook-test
@@ -269,6 +295,18 @@ check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $
 	@python3 test/rewindsaves.py
 	@python3 test/rewindlimits.py
 	@python3 test/rewindkept.py
+	@python3 test/clips.py
+	@python3 test/clipsaves.py
+
+# A clip's controls (src/clipfoot.h)
+$(BUILD)/clipfoot-test: test/clipfoot_test.c src/clipfoot.c src/clipfoot.h src/tapelook.c src/tapelook.h src/tapewords.c src/tapewords.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -fsanitize=address,undefined $(RW_INC) -Iinclude -o $@ test/clipfoot_test.c src/clipfoot.c src/tapelook.c src/tapewords.c -lz -lm
+
+# A clip's file (src/clipfile.h), and a picture's writer (src/picpng.h)
+$(BUILD)/clipfile-test: test/clipfile_test.c src/clipfile.c src/clipfile.h src/picpng.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -fsanitize=address,undefined $(RW_INC) -o $@ test/clipfile_test.c src/clipfile.c -lz
 
 $(BUILD)/rewind-asan: test/rewind_test.c src/rewind.c src/rewind.h
 	@mkdir -p $(BUILD)
@@ -870,6 +908,15 @@ check-statereads:
 	@python3 test/statereads.py
 .PHONY: check-statereads
 
+# The disc a game on several discs was left on: the stub core's tray, a game
+# left on disc 2 and started again without a state, in the same Diatom and in
+# a new one. On check-stateplane's terms: a few seconds, skipped unbuilt.
+check: check-lastdisc
+check-lastdisc:
+	$(FRESH_IF_BUILT)
+	@python3 test/lastdisc.py
+.PHONY: check-lastdisc
+
 # SELECT's hotkeys end to end (src/chord.h): the pad by script, what the stub
 # core read written down, the quick slot's SAVE and LOAD answered while the
 # game runs. On check-stateplane's terms: about eight seconds, skipped unbuilt.
@@ -914,6 +961,14 @@ check-menuquick:
 	$(FRESH_IF_BUILT)
 	@python3 test/menuquick.py
 .PHONY: check-menuquick
+
+# MENU let go to PAUSED (test/menuup.py): before the game's next frame, not
+# after it, and nothing else pressed under MENU lost to that look. Skipped
+# unbuilt.
+check-menuup:
+	$(FRESH_IF_BUILT)
+	@python3 test/menuup.py
+.PHONY: check-menuup
 
 # Auto Off in a game played with the sticks alone (test/idlesticks.py): a
 # stick off its dead middle, the left or the right, whatever the core does
@@ -1037,10 +1092,10 @@ SAVEGAMES_TEST := $(BUILD)/savegames-test
 check: check-savegames
 check-savegames: $(SAVEGAMES_TEST)
 	@./$(SAVEGAMES_TEST)
-$(SAVEGAMES_TEST): test/savegames_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/onesector.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
+$(SAVEGAMES_TEST): test/savegames_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/onesector.h src/picname.h src/picpng.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g -Isrc -Iinclude -I$(LZ4_DIR) \
-	      -o $@ test/savegames_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread
+	      -o $@ test/savegames_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread -lz
 .PHONY: check-savegames
 
 # A battery save written back (src/save.c, by itself, on a card that can fill
@@ -1051,10 +1106,10 @@ SAVETAIL_TEST := $(BUILD)/savetail-test
 check: check-savetail
 check-savetail: $(SAVETAIL_TEST)
 	@./$(SAVETAIL_TEST)
-$(SAVETAIL_TEST): test/savetail_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/onesector.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
+$(SAVETAIL_TEST): test/savetail_test.c test/savealone.h src/save.c src/safemove.h src/leftover.h src/onesector.h src/picname.h src/picpng.h src/diatom.h src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 -g -Isrc -Iinclude -I$(LZ4_DIR) \
-	      -o $@ test/savetail_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread
+	      -o $@ test/savetail_test.c src/gbclock.c src/statefile.c $(LZ4_DIR)/lz4.c -lpthread -lz
 .PHONY: check-savetail
 
 # The frame for the launcher's card of a game with no art: written once, a

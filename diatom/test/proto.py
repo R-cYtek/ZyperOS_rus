@@ -17,7 +17,7 @@ here when one of them next needs changing.
 Fast and offline: no core, no ROM, no frames, about a second. It skips rather
 than builds when there is no binary, so `make check` keeps costing nothing.
 """
-import os, socket, subprocess, sys, tempfile, time
+import os, signal, socket, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN  = f"{ROOT}/build/desktop/diatom"
@@ -277,6 +277,90 @@ def main():
             ck(all(closed(c) for c in newer[:-1]),
                "and so is every one the newest displaced")
         for c in newer: c.close()
+
+    # And only a launcher that is gone gives its place up. With a game on an
+    # R36S another program, run over SSH, opened this socket and said
+    # "GET / HTTP/1.0" to it (Board #140, 2026-12-29). Diatom dropped the
+    # launcher for it, and the launcher took that for a crash and ended a game
+    # that was running well. Another process is turned away while the one that
+    # holds the connection lives, whether it speaks or not.
+    ASK = ("import socket, sys\n"
+           "c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n"
+           "c.settimeout(30)\n"
+           "c.connect(sys.argv[1])\n"
+           "print('there', flush=True)\n"
+           "if sys.argv[2] == 'leave': sys.exit(0)\n"
+           "got = b''\n"
+           "try:\n"
+           "    if sys.argv[2]: c.sendall(sys.argv[2].encode())\n"
+           "    got = c.recv(4096)\n"
+           "except (BrokenPipeError, ConnectionResetError): pass\n"
+           "sys.exit(3 if got else 0)\n")
+    for said, what in (("GET / HTTP/1.0\r\n\r\n", "asks for a web page"), ("", "says nothing")):
+        with Diatom() as d:
+            d.line("READY")
+            other = subprocess.run([sys.executable, "-I", "-c", ASK, SOCK, said],
+                                   stdout=subprocess.DEVNULL, timeout=60)
+            ck(other.returncode == 0, f"another program that {what} is turned away")
+            try:
+                d.send("AUDIO")
+                r = d.line()
+            except OSError:
+                r = None
+            ck(r == "AUDIO\tdevice=", "...and the launcher keeps its connection, with nothing said to it")
+
+    # Two orders that are a matter of microseconds, made certain by holding
+    # Diatom still: one that is gone again before it is looked at, and a
+    # launcher that closed its connection as another one's connect came.
+    with Diatom() as d:
+        d.line("READY")
+        d.p.send_signal(signal.SIGSTOP)
+        subprocess.run([sys.executable, "-I", "-c", ASK, SOCK, "leave"], stdout=subprocess.DEVNULL, timeout=60)
+        d.p.send_signal(signal.SIGCONT)
+        try:
+            d.send("AUDIO")
+            r = d.line()
+        except OSError:
+            r = None
+        ck(r == "AUDIO\tdevice=", "another program that left at once takes nothing either")
+        d.p.send_signal(signal.SIGSTOP)
+        other = subprocess.Popen([sys.executable, "-I", "-c", ASK, SOCK, ""], stdout=subprocess.PIPE)
+        other.stdout.readline()
+        d.c.close()
+        d.p.send_signal(signal.SIGCONT)
+        ck(other.wait(timeout=60) == 3, "a launcher that closed its connection gives its place up, alive or not")
+
+    # The case the newest wins for, whole: the launcher's process is gone, and
+    # one it had started holds its end open. The next launcher is let in.
+    GONE = ("import os, socket, sys, time\n"
+            "c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n"
+            "c.settimeout(30)\n"
+            "c.connect(sys.argv[1])\n"
+            "c.recv(4096)\n"
+            "pid = os.fork()\n"
+            "if pid == 0:\n"
+            "    os.close(1)\n"
+            "    time.sleep(60)\n"
+            "    os._exit(0)\n"
+            "print(pid, flush=True)\n"
+            "os._exit(0)\n")
+    with Diatom() as d:
+        d.line("READY")
+        d.c.close()
+        gone = subprocess.Popen([sys.executable, "-I", "-c", GONE, SOCK], stdout=subprocess.PIPE)
+        held = int(gone.stdout.readline())
+        # Its number came before its end. Dead is dead before its parent has
+        # asked for it too, where /proc says so
+        if sys.platform == "linux": os.waitid(os.P_PID, gone.pid, os.WEXITED | os.WNOWAIT)
+        else: gone.wait(timeout=60)
+        try:
+            d.c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            d.c.settimeout(0.5)
+            d.c.connect(SOCK)
+            ck(ready(d.c), "a launcher that is gone gives its place up, whoever still holds its end")
+        finally:
+            os.kill(held, signal.SIGKILL)
+            gone.wait(timeout=60)
 
     # PREMAP: the cores are mapped when the launcher says it has drawn, not
     # the moment Diatom listens, so the mapping doesn't read the card beside

@@ -1,4 +1,10 @@
 {
+ "Handheld": "Máy cầm tay",
+ "TrimUI Brick Pro": "TrimUI Brick Pro",
+ "Files": "Files",
+ "TrimUI Smart Pro S": "TrimUI Smart Pro S",
+ "BatleXP G350": "BatleXP G350",
+ "GKD Pixel 2": "GKD Pixel 2",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
  "A ZyperOS app runs from the Apps shelf on a compatible handheld. You can develop and test apps on your computer.": "Ứng dụng ZyperOS chạy từ danh sách Ứng dụng trên máy cầm tay tương thích. Bạn có thể phát triển và kiểm thử ứng dụng trên máy tính.",
  "In short": "Tóm tắt",
@@ -44,5 +50,17 @@
  "<a href=\"/docs/apps/first-app/\">Your first app</a>: make one and run it on your computer.": "<a href=\"/docs/apps/first-app/\">Ứng dụng đầu tiên của bạn</a>: tạo một ứng dụng và chạy trên máy tính.",
  "<a href=\"/docs/apps/on-a-handheld/\">On a handheld</a>: put it on your own handheld over a cable.": "<a href=\"/docs/apps/on-a-handheld/\">Trên máy cầm tay</a>: đưa ứng dụng lên máy của bạn qua cáp.",
  "<a href=\"/docs/apps/pack/\">The pack and the manifest</a>: what the file holds.": "<a href=\"/docs/apps/pack/\">Gói cài đặt và tệp kê khai</a>: tệp chứa những gì.",
- "<a href=\"/docs/apps/store/\">Prepare for the store</a>: what the catalog needs, and how an app is reviewed.": "<a href=\"/docs/apps/store/\">Chuẩn bị đưa lên cửa hàng</a>: danh mục cần gì, và ứng dụng được duyệt thế nào."
+ "<a href=\"/docs/apps/store/\">Prepare for the store</a>: what the catalog needs, and how an app is reviewed.": "<a href=\"/docs/apps/store/\">Chuẩn bị đưa lên cửa hàng</a>: danh mục cần gì, và ứng dụng được duyệt thế nào.",
+ "From <strong>ZyperOS 1.1.3-rc.3</strong>, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does. The whole system must be that version: with only a newer ZyperOS folder on the card, Files, Books and Limit Test open, and any other app asks for System Update. On the RG35XX SP no app opens before System Update.": "Từ <strong>ZyperOS 1.1.3-rc.3</strong>, mọi máy cầm tay đều mở được bất kỳ ứng dụng nào, kể cả của bạn, nếu các bước kiểm tra hệ thống và ứng dụng đạt. Ở 1.1.3-rc.2, chỉ bản hệ thống R36S làm được. Toàn bộ hệ thống phải đúng phiên bản đó: nếu thẻ chỉ có thư mục ZyperOS mới hơn, Files, Books và Limit Test mở được, còn ứng dụng khác yêu cầu Cập nhật hệ thống. Trên RG35XX SP, không ứng dụng nào mở được trước Cập nhật hệ thống.",
+ "Limit Test on a real one": "Limit Test trên máy thật",
+ "Our other apps seen on a real one": "Các ứng dụng khác của chúng tôi đã thấy trên máy thật",
+ "Yes": "Có",
+ "Passed on an R36S, 1.1.3-rc.1": "Đạt trên R36S, 1.1.3-rc.1",
+ "Books and Files": "Books và Files",
+ "Passed, 1.1.3-rc.2": "Đạt, 1.1.3-rc.2",
+ "Not run yet": "Chưa chạy",
+ "Only an early test version": "Chỉ một bản thử nghiệm sớm",
+ "TrimUI Brick and Smart Pro": "TrimUI Brick và Smart Pro",
+ "None yet": "Chưa có",
+ "Limit Test, Books and Files are our own apps. We have no report yet of an app from another maker on a real handheld. Limit Test starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.": "Limit Test, Books và Files là ứng dụng của chính chúng tôi. Chúng tôi chưa có báo cáo nào về ứng dụng của tác giả khác chạy trên máy thật. Limit Test khởi chạy nhiều chương trình nhất có thể, và hệ thống phải dừng nó ở 512. Ở máy chưa ai chạy thử, ứng dụng vẫn mở như thường."
 }
