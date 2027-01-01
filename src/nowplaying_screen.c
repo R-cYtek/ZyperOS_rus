@@ -1804,18 +1804,19 @@ static mp4_exit mp4_now_screen_run(app *a)
 				moved_sound(a, IN_R1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_next();
 			}
 		}
+		/* Once for all three: a held button's second read in a step is false */
+		const bool to_left = in_repeat(&a->in, IN_LEFT), to_right = in_repeat(&a->in, IN_RIGHT);
+
 		if (video && vplay_clip() && mp4c_named() && mn->state == MU_PAUSED && !vplay_choosing()) {
 			/* A clip that stands: a picture at a time */
-			const int by = (in_repeat(&a->in, IN_RIGHT) ? 1 : 0) - (in_repeat(&a->in, IN_LEFT) ? 1 : 0);
-
-			if (by) { mp4c_step(by); vplay_stepped(true); }
+			if (to_left != to_right) { mp4c_step(to_right ? 1 : -1); vplay_stepped(true); }
 		} else if (video && vplay_choosing()) {
 			/* A second a press as a loop's ends are found; L2 and R2 are its long way */
-			if (in_repeat(&a->in, IN_LEFT))  { moved_sound(a, IN_LEFT); mp4c_seek_by(-1); }
-			if (in_repeat(&a->in, IN_RIGHT)) { moved_sound(a, IN_RIGHT); mp4c_seek_by(1); }
+			if (to_left)  { moved_sound(a, IN_LEFT); mp4c_seek_by(-1); }
+			if (to_right) { moved_sound(a, IN_RIGHT); mp4c_seek_by(1); }
 		} else {
-			if (in_repeat(&a->in, IN_LEFT)) np_seek_key(a, IN_LEFT, &wind);
-			if (in_repeat(&a->in, IN_RIGHT)) np_seek_key(a, IN_RIGHT, &wind);
+			if (to_left) np_seek_key(a, IN_LEFT, &wind);
+			if (to_right) np_seek_key(a, IN_RIGHT, &wind);
 		}
 		if (video && vplay_jumps() && !a->in.held[IN_MENU]) {
 			if (in_repeat(&a->in, IN_L2)) { moved_sound(a, IN_L2); mp4c_seek_by(-JUMP_S); }
