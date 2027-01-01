@@ -1322,7 +1322,8 @@ typedef struct {
 	float bar_w;                       /* the light bar along the top edge (0 none) */
 	/* The shoulders: blocks from just behind the thin part to the back,
 	 * from under the ledge (where the back shows their faces) up to their
-	 * tops; a press takes a top this far down */
+	 * tops; a press takes a top this far down. key_low is a height, as the
+	 * ledge is, and never over it (tourdev_box_check) */
 	float key_low, key_press;
 	/* How far the shoulders stand out past the back (0: flush) */
 	float key_out;
@@ -3645,6 +3646,15 @@ int tourdev_box_check(const td_model *m, int *measured)
 		}
 	fprintf(stderr, "handheld-box: the tutorial's reaches x %.1f to %.1f, y %.1f to %.1f of its %d x %d box\n",
 	        reach.x, reach.x + reach.w, reach.y, reach.y + reach.h, box.w, box.h);
+	/* The slab just drawn, this handheld's where it is one: its shoulders'
+	 * backs start at the ledge or under it. Over it they hang in the air,
+	 * their ends alone reaching down: the R36S's 5.4, copied to a handheld
+	 * with a lower ledge */
+	if (g_slab->key_low > g_slab->ledge) {
+		fprintf(stderr, "HANDHELD-BOX: the shoulders' backs start %.1f mm over the ledge (key_low %.1f, "
+		        "ledge %.1f)\n", g_slab->key_low - g_slab->ledge, g_slab->key_low, g_slab->ledge);
+		bad++;
+	}
 	/* The same in the model's own sizes, as its keep_tour is written: the
 	 * smallest that holds every pose, whatever the box is now */
 	k = tourdev_fit(m, &cx, &cy);
