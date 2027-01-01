@@ -90,7 +90,10 @@ it once, and give `ZYPER_CC` its `bin/aarch64-buildroot-linux-gnu-gcc`,
 [On a handheld](handheld.md#the-compiler-one-time) shows the setup.
 The archive of a release requires a 64-bit ARM Linux build computer.
 
-Where that file does not run, a Mac or another CPU, there are two ways.
+On a Mac with Apple silicon it runs in Docker:
+[the steps](handheld.md#on-a-mac-with-apple-silicon).
+
+Where that file does not run, there are two ways.
 One is any aarch64 Linux
 toolchain whose C library is no newer than the handhelds', with SDL2 and
 SDL2_ttf for it. The other is for a computer where ZyperOS itself is built
