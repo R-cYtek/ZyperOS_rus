@@ -966,6 +966,11 @@ static void close_library(diatom_core *c)
 	c->handle = NULL;
 }
 
+void diatom_core_unload(diatom_core *c)
+{
+	if (c->handle && !c->game_loaded) close_library(c);
+}
+
 /* A game whose core could not get its frames shown on Vulkan is loaded once
  * more. The core asks whether Vulkan works here as it loads, hears no
  * (diatom_vk_ready), and draws with OpenGL ES. Put down and initialized again

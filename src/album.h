@@ -17,8 +17,9 @@
 #define ALB_PICTURES_DIR "Pictures"
 
 /* A screenshot, a recording of a game (the same folder and the same name,
- * .mp4), and a file of the player's own */
-typedef enum { ALB_SHOT, ALB_PIC, ALB_VIDEO } alb_kind;
+ * .mp4), a file of the player's own, and a clip of a rewind (.clip: a picture
+ * with the play in it, which Diatom plays, src/clip_screen.c) */
+typedef enum { ALB_SHOT, ALB_PIC, ALB_VIDEO, ALB_CLIP } alb_kind;
 
 /* A recording cut short by a power-off or a crash: given up, or still to be
  * made whole (src/albummend.h) */
@@ -33,13 +34,13 @@ typedef struct {
 	unsigned char kind, fav;
 	unsigned char lost;    /* a recording cut short, an alb_lost: its path is the file as it was left */
 	short days;            /* in Recently Deleted: the days it has left; else 0 */
-	/* A recording's: how long it is, and the size it is shown at, its
-	 * pixels' shape counted (src/vidstill.h); 0 for one that is no video */
+	/* A recording's or a clip's: how long it is; and a recording's size as it
+	 * is shown, its pixels' shape counted (src/vidstill.h); 0 for any other */
 	unsigned ms;
 	unsigned short vw, vh;
 } alb_item;
 
-/* Whether it is of a game, by its name: a screenshot or a recording */
+/* Whether it is of a game, by its name: a screenshot, a recording or a clip */
 static inline bool alb_of_game(const alb_item *it)
 {
 	return it->kind != ALB_PIC;

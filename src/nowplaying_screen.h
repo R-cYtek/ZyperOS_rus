@@ -19,6 +19,8 @@
 /* How far one step of left or right seeks, for the press `b` held in `in` */
 double seek_step(const in_state *in, in_button b);
 /* `sec` as minutes and seconds */
+/* Y has something to do to the picture: it is not the screen's own shape */
+bool np_video_fills(void);
 void mmss(char *out, size_t n, double sec);
 /* A chapter as Now Playing names it */
 void chapter_label(int i, char *out, size_t n);

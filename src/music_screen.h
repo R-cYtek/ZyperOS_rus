@@ -58,6 +58,9 @@ void music_paths_moved(void);
  * which pauses what plays when it is due; a turn of its row, round either
  * way; and the row's value: Off, the minutes left, End of Song */
 void music_sleep_step(void);
+/* A clip is up that the emulator plays: a timer that comes due is told to
+ * `due`, in place of MP4 being paused; NULL as it goes */
+void music_sleep_for(void (*due)(void));
 void music_sleep_turn(int d);
 /* Set to the end of what plays: End of Song, of the episode or the film */
 bool music_sleep_at_end(void);

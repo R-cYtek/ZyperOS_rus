@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""check-clip-walk: a clip of a rewind, the launcher and Diatom together
+(DESIGN.md 11.68, src/clip_screen.h, diatom/src/clipfile.h).
+
+    make check-clip-walk          (after make native; builds Diatom and its stub)
+
+The real launcher in desk mode's dummy window on tools/desk's sample card, as
+the Pixel 2, with Diatom's desktop build as the resident and its stub core
+standing in for the NES's:
+
+  - a game is played, and X while Rewind is held saves one clip, a picture by
+    the screenshots' own name and no video;
+  - Album has it, the newest, and A in the viewer plays it in Diatom;
+  - X there is its menu: Name (typed, and Album says it), Save This Frame,
+    Trim (two presses of A), Loop, and Play from Here, where MENU has
+    a menu: Save, in the game's first empty slot, and Back to Clip;
+  - B is Album again, on that clip, with the frame and the part in its list;
+  - the game's save, its state, its tape, its time played and Recents are
+    what they were before any of it, but for the state saved;
+  - and a clip whose game is not on the card, one of another version of its
+    core, and one cut short are not shown, and Album says which.
+
+Every wait is for an event (tools/deskwalk.py)."""
+import hashlib
+import importlib.machinery
+import importlib.util
+import os
+import shutil
+import sqlite3
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+from contextlib import closing
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scratch  # noqa: E402
+
+scratch.programs()
+ROOT = Path(__file__).resolve().parent.parent
+BINARY = ROOT / 'build-native/zyperos'
+DIATOM = ROOT / 'diatom/build/desktop/diatom'
+STUB = ROOT / 'diatom/build/desktop/stubcore.so'
+fails = []
+
+
+def check(ok, what):
+    print(('  ok   ' if ok else '  FAIL ') + what, flush=True)
+    if not ok:
+        fails.append(what)
+    return ok
+
+
+def module(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def chunks(data):
+    at, out = 8, []
+    while at < len(data):
+        n, kind = struct.unpack('>I4s', data[at:at + 8])
+        out.append((kind, data[at + 8:at + 8 + n]))
+        at += 12 + n
+    return out
+
+
+def meta(path):
+    said = dict(chunks(path.read_bytes())).get(b'zyMt', b'').decode()
+    return dict(line.split('=', 1) for line in said.splitlines())
+
+
+def resaid(path, **new):
+    """The clip's bytes with lines of what it says changed"""
+    out = b'\x89PNG\r\n\x1a\n'
+    said = {**meta(path), **new}
+    for kind, body in chunks(path.read_bytes()):
+        if kind == b'zyMt':
+            body = ''.join(f'{k}={v}\n' for k, v in said.items()).encode()
+        out += struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
+    return out
+
+
+def main():
+    if not all(p.exists() for p in (BINARY, DIATOM, STUB)):
+        print('check-clip-walk: skipped, not built')
+        return 0
+    desk, dw = module('desk', ROOT / 'tools/desk'), module('deskwalk', ROOT / 'tools/deskwalk.py')
+    dw.CEILING = 15
+    tmp = Path(scratch.folder('clip-walk-'))
+    place = Path(tempfile.mkdtemp(prefix='zyk-', dir='/tmp'))
+    card, cores = tmp / 'card', tmp / 'cores'
+    desk.make_card(card, 'pixel2', False)
+    desk.card_sounds(card)
+    for f in (card / 'Roms/NES').glob('*.nes'):
+        if f.stat().st_size == 0:
+            f.write_bytes(b'NES\x1a' + bytes(range(256)) * 64)
+    cores.mkdir()
+    shutil.copy(STUB, cores / 'fceumm_libretro.so')
+    for d in ('Saves', 'Bios'):
+        (card / d).mkdir(exist_ok=True)
+    (card / 'ZyperOS/diatom').symlink_to(DIATOM)
+    (card / 'ZyperOS/cores').symlink_to(cores)
+    w, h = desk.PANEL['pixel2']
+    env = desk.card_env(card, None)
+    ran, dlog = tmp / 'ran', tmp / 'diatom.log'
+    env.update(ZYPEROS_DIATOM_SOCKET=str(place / 'diatom'), ZYPEROS_DIATOM_PIDFILE=str(tmp / 'diatom.pid'),
+               ZYPEROS_DESK_FB=str(tmp / 'fb'), DIATOM_DESKFB=str(tmp / 'fb'), DIATOM_SURFACE=f'{w}x{h}',
+               SDL_AUDIODRIVER='dummy', SDL_VIDEODRIVER='dummy', STUBCORE_SAVE='64', STUBCORE_SAVE_WRITE='60:77',
+               STUBCORE_INPUT_LOG=str(ran), ZYPEROS_DESK_FORCE='1', ZYPEROS_DESK_SOCK=str(place / 'desk'),
+               ZYPEROS_FLAG_DIR=str(tmp / 'flags'), ZYPEROS_CTL_DIR=str(tmp / 'ctl'))
+    env.pop('ZYPEROS_HEADLESS', None)
+    (tmp / 'flags').mkdir()
+    diatom = subprocess.Popen([str(DIATOM), '--socket', str(place / 'diatom'), '--cores', str(cores), '--save',
+                               str(card / 'Saves'), '--system', str(card / 'Bios')],
+                              env=env, stdout=open(dlog, 'w'), stderr=subprocess.STDOUT)
+    (tmp / 'diatom.pid').write_text(f'{diatom.pid}\n')
+    keep = lambda key: subprocess.run([str(BINARY), '--set', key], env=env, check=True, stdout=subprocess.DEVNULL)
+    keep('tour.done=1')
+    procs = [diatom]
+
+    def launcher(name):
+        log = tmp / f'{name}.log'
+        proc = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=open(log, 'w'), stderr=subprocess.STDOUT)
+        procs.append(proc)
+        return dw.Walk(place / 'desk', proc, log)
+
+    text = lambda: dlog.read_text(errors='replace')
+    frames = lambda: ran.read_text().count('\n') if ran.exists() else 0
+    had = set((card / 'Screenshots').rglob('*.*')) if (card / 'Screenshots').exists() else set()
+    found = lambda kind: sorted(p for p in (card / 'Screenshots').rglob(f'*.{kind}') if p not in had)
+    until = dw.until
+
+    def theirs():
+        """All that is the game's or the player's: each file that a play writes, and the database's rows"""
+        out = {}
+        for p in sorted(card.rglob('*')):
+            if p.is_file() and p.suffix in ('.srm', '.state', '.rew', '.bmp') and p.name != 'pause.bmp':
+                out[str(p.relative_to(card))] = hashlib.md5(p.read_bytes()).hexdigest()
+        for p in card.rglob('*.db'):
+            with closing(sqlite3.connect(f'file:{p}?mode=ro', uri=True)) as db:
+                for (t,) in db.execute("select name from sqlite_master where type='table'").fetchall():
+                    if t == 'games':
+                        out['games'] = db.execute('select * from games').fetchall()
+        return out
+
+    try:
+        # A game, played a while, and X as it is rewound
+        v = launcher('play')
+        check(v.up('systems'), 'the home is up')
+        v.press('a')
+        check(until(lambda: v.state().get('screen') == 'games' and v.state().get('focus')), 'A opens the shelf')
+        v.press('a')
+        check(until(lambda: frames() > 240), 'A starts a game, and it is played a while')
+        dw.ask(v.sock, 'press select')
+        dw.ask(v.sock, 'press l2')
+        time.sleep(0.6)
+        v.press('x')
+        dw.ask(v.sock, 'release l2')
+        dw.ask(v.sock, 'release select')
+        check(until(lambda: found('clip')) and len(found('clip')) == 1 and not found('mp4') and not found('png'),
+              'X as it is rewound saves one clip, and no video or picture beside it')
+        if not found('clip'):
+            return 1
+        clip = found('clip')[0]
+        said = meta(clip)
+        check(said.get('file') == 'fceumm' and said.get('rom', '').startswith('NES/'), f'which says its core and its game ({said.get("file")}, {said.get("rom")})')
+        at = frames()
+        check(until(lambda: frames() > at + 30), 'the game goes on')
+        v.press('menu')
+        check(until(lambda: v.state().get('focus') == 'Continue'), 'MENU')
+        v.press('x')
+        check(until(lambda: v.state().get('screen') == 'games'), 'X quits it')
+        dw.ask(v.sock, 'quit')
+        v.proc.wait(30)
+        was = theirs()
+        check(any(k.endswith('.srm') for k in was) and any(k.endswith('.state') for k in was) and was.get('games'),
+              f'it left a save, a state and its time played ({sorted(was)})')
+
+        # From Album
+        def to_album(v):
+            # By name: with a game gone the home drops a row as it is read
+            # again, so a shelf's place in it is not the same for long
+            on = v.up('systems')
+            for _ in range(30):
+                name = v.state().get('focus')
+                if not on or name == 'SHOT':
+                    break
+                v.press('right')
+                on = until(lambda: v.state().get('focus') != name)
+            return on and v.at('systems', 'SHOT') and v.step('a', 'Album Library', rel)
+        v = launcher('album')
+        rel = str(clip.relative_to(card))
+        here = lambda: v.state().get('screen') == 'Album Viewer' and v.state().get('focus')
+        if not check(to_album(v) and v.step('a', 'Album Viewer', rel), 'Album has it, and A opens it in the viewer'):
+            return 1
+
+        def shown(what):
+            n, at = text().count(f'diatom: clip: {card}'), frames()
+            v.press('a')
+            return check(until(lambda: text().count(f'diatom: clip: {card}') > n and frames() > at + 20), what)
+
+        def menu(row=None):
+            v.press('x')
+            ok = until(lambda: v.state().get('screen') == 'Clip' and v.state().get('focus') == 'Play from Here')
+            return ok and (row is None or v.to('down', row, 'Clip'))
+
+        shown('A plays it')
+        check(menu('Name'), 'X is its menu, on Play from Here, and Down goes to Name')
+        dw.ask(v.sock, f'shot {tmp / "menu.png"}')
+        v.press('a')
+        time.sleep(0.6)
+        dw.ask(v.sock, 'type Best jump')
+        time.sleep(0.6)
+        v.press('start')
+        check(until(lambda: meta(clip).get('name') == 'Best jump'), f'the name typed is in the file ({meta(clip).get("name")})')
+        check(clip.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n' and dict(chunks(clip.read_bytes())).get(b'zyRw'), 'which is whole')
+        check(until(lambda: v.state().get('screen') == 'Clip') and v.to('up', 'Save This Frame', 'Clip'), 'and the menu is there again')
+        v.press('a')
+        check(until(lambda: len(found('png')) == 1), 'Save This Frame saves a picture')
+        check(menu('Trim'), 'X, Trim')
+        v.press('a')
+        check(until(lambda: "diatom: clip: a part's start is asked for" in text()), 'which asks for its start')
+        v.press('a')
+        check(until(lambda: 'diatom: clip: and its end' in text()), 'and with A for its end')
+        at = frames()             # wound on for it
+        dw.ask(v.sock, 'press r2')
+        until(lambda: frames() > at + 120)
+        dw.ask(v.sock, 'release r2')
+        v.press('a')
+        check(until(lambda: len(found('clip')) == 2), 'A at its start and A at its end: a second clip')
+        check(menu('Speed'), 'X, Speed')
+        v.press('right')
+        check(v.to('down', 'VHS Effect', 'Clip'), 'and VHS Effect')
+        v.press('a')
+        v.press('b')
+        check(until(lambda: 'diatom: clip: at 1.25x' in text() and 'diatom: clip: plain' in text()), 'it goes on at 1.25x, and as the game drew it')
+        check(menu('VHS Effect'), 'X again: the tape')
+        v.press('a')
+        check(v.to('up', 'Speed', 'Clip'), 'and its own speed')
+        v.press('left')
+        v.press('b')
+        check(until(lambda: text().count('diatom: clip: at 1x') >= 2 and text().rindex('on a tape') > text().rindex('plain')), 'both back')
+        check(menu('Loop'), 'X, Loop')
+        v.press('a')
+        v.press('b')
+        check(menu('Play from Here') is not None and until(lambda: v.state().get('screen') == 'Clip'), 'X again')
+        v.to('up', 'Play from Here', 'Clip')
+        v.press('a')
+        check(until(lambda: 'diatom: clip: played on from' in text()), 'Play from Here plays the game on')
+        at = frames()
+        check(until(lambda: frames() > at + 60), 'the game runs')
+        v.press('menu')
+        check(until(lambda: v.state().get('screen') == 'Played' and v.state().get('focus') == 'Continue'), 'MENU there is a menu of its own')
+        dw.ask(v.sock, f'shot {tmp / "played.png"}')
+        check(v.to('down', 'Save', 'Played'), 'with Save')
+        slots = lambda: v.state().get('screen') == 'Save to'
+        v.press('a')
+        check(until(slots), 'A on it is the game\'s slots')
+        dw.ask(v.sock, f'shot {tmp / "slots.png"}')
+        v.press('b')
+        check(until(lambda: v.state().get('screen') == 'Played' and v.state().get('focus') == 'Save'), 'B in them is the menu again')
+        v.press('a')
+        until(slots)
+        at = frames()
+        v.press('a')
+        new = lambda: sorted(set(theirs()) - set(was))
+        check(until(lambda: len(new()) == 3) and [k.rsplit('.nes.', 1)[-1] for k in new()] == ['1.bmp', '1.rew', '1.state'],
+              f'A in them saves a state in the first empty one, with its picture and its rewind ({new()})')
+        check(until(lambda: frames() > at + 60), 'and the game goes on')
+        v.press('menu')
+        check(until(lambda: v.state().get('screen') == 'Played') and v.to('up', 'Back to Clip', 'Played'), 'MENU, Back to Clip')
+        n = text().count('diatom: clip: shown from')
+        v.press('a')
+        check(until(lambda: text().count('diatom: clip: shown from') > n), 'is the clip')
+        v.press('b')
+        check(until(lambda: here() == rel), f'and B is Album, on that clip ({v.state().get("focus")})')
+        names = {str(p.relative_to(card)) for p in found('png') + found('clip')} - {rel}
+        seen = set()
+        for _ in range(6):
+            seen.add(v.state().get('focus'))
+            v.press('left')
+            time.sleep(0.15)
+        seen.add(v.state().get('focus'))
+        check(names <= seen, f'with the picture and the part in its list ({names - seen or "both"})')
+        check({k: w for k, w in theirs().items() if k in was} == was, f'the game\'s save, resume point, tape, time and Recents are as they were ({[k for k in was if theirs().get(k) != was[k]]})')
+        check('Best jump' in v.drawn(), 'and its name is on the screen')
+
+        # Those that cannot be shown: the file is read at each A
+        good = clip.read_bytes()
+
+        def refused(name, what):
+            v.press('a')
+            check(until(lambda: what in ' '.join(v.drawn())), f'{name}: Album says why')
+            v.press('b')
+            check(until(lambda: here() == rel) and v.proc.poll() is None, f'{name}: and is where it was')
+        v.to('right', rel, 'Album Viewer')
+        clip.write_bytes(resaid(clip, version='0'))
+        refused('another version', 'another version of the emulator')
+        clip.write_bytes(good[:len(good) * 2 // 3])
+        refused('cut short', 'This clip is damaged')
+        clip.write_bytes(good)
+        dw.ask(v.sock, 'quit')
+        v.proc.wait(30)
+        (card / 'Roms' / said['rom']).unlink()
+        for p in found('png') + [c for c in found('clip') if c != clip]:
+            p.unlink()
+        v = launcher('gone')
+        check(to_album(v) and v.step('a', 'Album Viewer', rel), 'its game taken off the card: the clip is in Album still')
+        refused('no game', 'The game of this clip is not on this card')
+        dw.ask(v.sock, 'quit')
+        v.proc.wait(30)
+        check(diatom.poll() is None, 'and Diatom is the one there was')
+    finally:
+        if '--keep' in sys.argv:
+            shutil.copytree(tmp, sys.argv[sys.argv.index('--keep') + 1], dirs_exist_ok=True, symlinks=True,
+                            ignore=shutil.ignore_patterns('*.sock'))
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
+        shutil.rmtree(place, ignore_errors=True)
+    print(f'check-clip-walk: {"ok" if not fails else f"{len(fails)} failed"}')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

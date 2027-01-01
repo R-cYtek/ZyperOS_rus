@@ -74,6 +74,7 @@ READS = {
     "src/boardtest_screen.c:run_keys": {"Y": "second"},                       # Again
     "src/bt_screen.c:bt_screen": {"X": "details", "Y": "second"},             # Search
     "src/cheats_screen.c:on_key": {"X": "quit", "Y": "second"},               # Search
+    "src/clip_screen.c:menu_over": {"X": "close"},                            # what X on the clip opened
     "src/coreopts_page.c:cop_key": {"X": "quit"},
     "src/ctltab_screen.c:a table": {"X": "names", "Y": "names"},
     "src/outpad.c:a table": {"X": "names", "Y": "names"},    # a USB pad's buttons, by the launcher's own
@@ -183,6 +184,8 @@ STAYS = {
         "src/hotkeys_screen.c:capture", "src/hotkeys_screen.c:capture_menu", "src/stickcal_screen.c:measure",
         "src/stickcal_screen.c:try_it",
     },
+    # A clip that Diatom holds paused: no game of the sheet's, and not the home
+    "clip": {"src/clip_screen.c:menu_over", "src/clip_screen.c:played_over"},
     # A slideshow: any press ends it
     "show": {"src/album_show.c:album_show"},
     # A lesson takes the button it teaches

@@ -49,6 +49,12 @@ SDL_Rect mp4v_fit(SDL_Rect box);
  * and foot where it is the taller. The whole of it in a box of its shape. */
 void mp4v_cut(const SDL_Rect *box, SDL_Rect *src);
 
+/* The same picture as pixels, XRGB8888, `w` x `h` of them: its `src` part in
+ * `box`, black around it, and nothing else with an empty `src`, which is a
+ * video whose first picture is not here. For what is drawn on by the CPU
+ * (vidtape.h). */
+void mp4v_pixels(uint32_t *px, int w, int h, const SDL_Rect *box, const SDL_Rect *src);
+
 /* What the daemon says became of the picture of the file playing
  * (src/mp4frame.h's trouble): MPF_FINE, MPF_TOO_BIG while this CPU drops
  * more than a quarter of its pictures, or MPF_NO_PICTURE for a format

@@ -35,8 +35,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "clip.h"
-
 /* A moment is a count of frames run since rw_start: 0 before the first */
 typedef struct {
 	size_t (*size)(void *ctx);                     /* a state's bytes now, 0 for none */
@@ -146,11 +144,6 @@ void rw_forget_undo(void);
  * `behind` and replay, and the tape stays as it is */
 bool rw_peek(long at, int *behind);
 
-/* The newest `frames` moments' pictures, copies packed as they are on the
- * tape, `at` counted from the first of those moments (clip.h). False with
- * none, or no memory. */
-bool rw_copy(long frames, clip_pic **pics, int *n, long *had);
-
 /* The newest `seconds` of the tape in one piece (rewsave.h), up to the machine
  * as it is now: the states' changes and the answers, no pictures. malloc'd;
  * NULL without a tape. And a tape just started given one back: its newest
@@ -158,6 +151,21 @@ bool rw_copy(long frames, clip_pic **pics, int *n, long *had);
  * piece is not whole. */
 uint8_t *rw_pack(double seconds, size_t *n);
 bool rw_unpack(const uint8_t *p, size_t n);
+/* The same for a clip (clipfile.h), while the tape is held too: it says where
+ * the tape was cut, which rw_thin does not join across */
+uint8_t *rw_pack_clip(double seconds, size_t *n);
+/* A piece with a state every `every` seconds in place of one every few
+ * frames: the frames between are run again from it. Of the piece alone, on
+ * any thread. malloc'd; NULL for one that is not whole. */
+uint8_t *rw_thin(const uint8_t *p, size_t len, double every, size_t *n);
+/* How many frames a piece has */
+long rw_piece(const uint8_t *p, size_t n);
+/* A part of a tape that is held, from the state before `from` to the machine
+ * as it is now, which the caller has run to `to` */
+uint8_t *rw_cut_out(long from, long to, size_t *n);
+/* As rw_peek, for a picture of `at`: `*behind` is never 0, so the frame that
+ * draws it is run */
+bool rw_peek_to(long at, int *behind);
 /* No picture was kept of the frames around `at` (rw_unpack's): the moment of
  * the first of them, or -1. rw_paste gives it one, the caller having run the
  * frame (rw_peek); with no `px` it is not asked for again. */

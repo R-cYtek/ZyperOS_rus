@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Album's page. See src/album_screen.h. */
+#include "../diatom/src/clipfile.h"
 #include "album_screen.h"
 
 #include "album_immich.h"
@@ -41,6 +42,7 @@
 #include "shotname.h"
 #include "stats.h"
 #include "texload.h"
+#include "clip_screen.h"
 #include "vidstill_img.h"
 #include "theme.h"
 #include "ui.h"
@@ -229,7 +231,7 @@ void album_words(album_state *st, const alb_item *it, char *name, size_t nn, cha
 {
 	app *a = st->a;
 	const char *base = alb_base(it), *sys;
-	char when[80];
+	char when[80], game[192];
 
 	if (st->list_imm) {
 		album_imm_words(st, it, name, nn, facts, fn);
@@ -243,6 +245,24 @@ void album_words(album_state *st, const alb_item *it, char *name, size_t nn, cha
 	} else {
 		game_title(st, it->owner, it->path, base, it->glen, name, nn);
 		sys = it->owner >= 0 && it->owner < sys_kept(a) ? a->sys.systems[it->owner].name : SHOT_LAUNCHER_DIR;
+		/* A clip the player named: that, and its game under it */
+		if (it->kind == ALB_CLIP || (it->kind == ALB_VIDEO && !it->lost)) {
+			char p[1536], meta[CLIP_META_MOST], own[128] = "";
+			FILE *f;
+
+			album_path(it, p, sizeof p);
+			if (it->kind == ALB_CLIP) {
+				if (clip_meta(p, meta, sizeof meta)) (void)clip_said(meta, "name", own, sizeof own);
+			} else if ((f = fopen(p, "rb"))) {
+				(void)vidstill_name(f, own, sizeof own);
+				fclose(f);
+			}
+			if (own[0]) {
+				snprintf(game, sizeof game, "%s", name);
+				snprintf(name, nn, "%s", own);
+				sys = game;
+			}
+		}
 	}
 	if (it->days > 0) {
 		snprintf(facts, fn, TN(S_ALBUM_GOES_IN, it->days), it->days);
@@ -633,6 +653,7 @@ static void mended_in(album_state *st)
 {
 	char rel[600], was[600];
 
+	clip_trimmed_in(st);
 	if (late_work_may()) albmend_go(P_CARD);
 	if (albmend_full(rel, sizeof rel)) hometoast_say(TOASTART_CAMERA, TOAST_WARNING, T(S_ALBUM_MEND_WAIT), false);
 	while (!st->rd && albmend_next(&st->mended, rel, sizeof rel)) {
@@ -674,6 +695,29 @@ static void mended_in(album_state *st)
 		}
 		tex_back(st, k, n);
 	}
+}
+
+void album_new_in(album_state *st, const char *rel)
+{
+	const int on = pictures(st) && !st->list_imm && !st->list_del && st->nlist ? st->list[st->cur] : -1;
+	kept_tex *k;
+	alb_item x;
+	int at, n;
+
+	/* While the card is read, that read has it or the next one does */
+	if (st->rd || !alb_one(P_CARD, rel, owner_of(st->a, rel), &x)) return;
+	for (int i = 0; i < st->n; i++)
+		if (!strcmp(st->it[i].path, rel)) return;
+	n = tex_keep(st, &k);
+	if ((at = alb_put_in(&st->it, &st->n, &x)) >= 0) {
+		list_again(st, st->cur);
+		for (int i = 0; on >= 0 && i < st->nlist; i++)
+			if (st->list[i] == on + (on >= at) && i != st->cur) {
+				list_build(st, i, st->top_to);
+				break;
+			}
+	}
+	tex_back(st, k, n);
 }
 
 /* The picture at place `at` left the list in sight (deleted, deleted
@@ -1324,7 +1368,7 @@ static void draw_cells(album_state *st, int top)
 			const alb_item *it = album_at(st, i);
 			ui_glyph cloud = album_backup_mark(it);
 
-			if (it->kind == ALB_VIDEO && !it->lost && !st->list_imm) draw_length(r, it, &q, c->w < SMALL_TILE);
+			if ((it->kind == ALB_VIDEO || it->kind == ALB_CLIP) && !it->lost && !st->list_imm) draw_length(r, it, &q, c->w < SMALL_TILE);
 			if (cloud != UI_GLYPH_COUNT) album_backup_mark_draw(r, &q, cloud);
 			if (st->list_imm && album_imm_ms(st, i)) album_imm_video_mark(r, &q, album_imm_ms(st, i));
 			/* On the smallest tiles the days are the line's to say, under the grid */

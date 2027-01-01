@@ -926,3 +926,241 @@ it = Avvia presentazione
 vi = Trình chiếu ảnh
 ko = 슬라이드쇼 재생
 ru = Слайд-шоу
+
+[album.clip_here]
+note = A clip (the last seconds of a game, saved from its rewind) that is paused, its menu's first row: the player plays the game on from that moment, for practice. Title Case in English.
+en = Play from Here
+zh-Hans = 从这里开始玩
+es = Jugar desde aquí
+pt-BR = Jogar a partir daqui
+fr = Jouer à partir d'ici
+de = Ab hier spielen
+ja = ここからプレイ
+it = Gioca da qui
+vi = Chơi từ đây
+ko = 여기부터 플레이
+ru = Играть отсюда
+
+[album.clip_back]
+note = The menu while a game is played on from a clip (album.clip_here), under Continue and Save: the game is left and the clip is shown again. Title Case in English.
+en = Back to Clip
+zh-Hans = 返回片段
+es = Volver al clip
+pt-BR = Voltar ao clipe
+fr = Retour au clip
+de = Zurück zum Clip
+ja = クリップに戻る
+it = Torna alla clip
+vi = Quay lại clip
+ko = 클립으로 돌아가기
+ru = Вернуться к клипу
+
+[album.clip_loop]
+note = The same menu's row: whether the clip starts again when it ends. Its values are Off, album.clip_whole and album.clip_part.
+en = Loop
+zh-Hans = 循环
+es = Repetir
+pt-BR = Repetir
+fr = Répéter
+de = Wiederholen
+ja = ループ
+it = Ripeti
+vi = Lặp lại
+ko = 반복
+ru = Повтор
+
+[album.clip_whole]
+note = A value of album.clip_loop: all of the clip goes round.
+en = Whole Clip
+zh-Hans = 整个片段
+es = Todo el clip
+pt-BR = Clipe inteiro
+fr = Tout le clip
+de = Ganzer Clip
+ja = クリップ全体
+it = Tutta la clip
+vi = Cả đoạn
+ko = 전체 클립
+ru = Весь клип
+
+[album.clip_part]
+note = A value of album.clip_loop: only a section of the clip or the video goes round, which the player sets next. Title Case in English, as the row's other values
+en = Section
+zh-Hans = 选段
+es = Sección
+pt-BR = Trecho
+fr = Passage
+de = Abschnitt
+ja = 区間
+it = Sezione
+vi = Đoạn
+ko = 구간
+ru = Фрагмент
+
+[album.clip_frame]
+note = The same menu's row: the picture on the screen is saved as a screenshot. Title Case in English.
+en = Save This Frame
+zh-Hans = 保存这一帧
+es = Guardar este cuadro
+pt-BR = Salvar este quadro
+fr = Enregistrer cette image
+de = Dieses Bild sichern
+ja = このコマを保存
+it = Salva questo fotogramma
+vi = Lưu khung hình này
+ko = 이 장면 저장
+ru = Сохранить этот кадр
+
+[album.clip_trim]
+note = The same menu's row: a part of the clip is saved as a clip of its own. The first one stays as it is.
+en = Trim
+zh-Hans = 剪辑
+es = Recortar
+pt-BR = Cortar
+fr = Couper
+de = Kürzen
+ja = トリミング
+it = Taglia
+vi = Cắt
+ko = 자르기
+ru = Обрезать
+
+[album.clip_name]
+note = The same menu's row, and the keyboard's heading under it: a name for the clip.
+en = Name
+zh-Hans = 名称
+es = Nombre
+pt-BR = Nome
+fr = Nom
+de = Name
+ja = 名前
+it = Nome
+vi = Tên
+ko = 이름
+ru = Название
+
+[album.clip_video]
+note = The same menu's row: a video file is made of the clip, for a phone or a computer. The clip stays. Title Case in English.
+en = Export as Video
+zh-Hans = 导出为视频
+es = Exportar como video
+pt-BR = Exportar como vídeo
+fr = Exporter en vidéo
+de = Als Video exportieren
+ja = 動画として書き出す
+it = Esporta come video
+vi = Xuất thành video
+ko = 동영상으로 내보내기
+ru = Экспорт в видео
+
+[album.clip_no_game]
+note = A clip that cannot be played: its game is not on the card.
+en = The game of this clip is not on this card.
+zh-Hans = 这张卡上没有这个片段的游戏。
+es = El juego de este clip no está en esta tarjeta.
+pt-BR = O jogo deste clipe não está neste cartão.
+fr = Le jeu de ce clip n'est pas sur cette carte.
+de = Das Spiel dieses Clips ist nicht auf dieser Karte.
+ja = このクリップのゲームはこのカードにありません。
+it = Il gioco di questa clip non è su questa scheda.
+vi = Trò chơi của đoạn này không có trên thẻ này.
+ko = 이 클립의 게임이 이 카드에 없어요.
+ru = Игры этого клипа нет на этой карте.
+
+[album.clip_version]
+note = A clip that cannot be played: the emulator that made it is a different version than the one here.
+en = This clip was made with another version of the emulator. It cannot be played.
+zh-Hans = 这个片段是用另一版本的模拟器录制的，无法播放。
+es = Este clip se hizo con otra versión del emulador. No se puede reproducir.
+pt-BR = Este clipe foi feito com outra versão do emulador. Não dá para reproduzir.
+fr = Ce clip vient d'une autre version de l'émulateur. Il ne peut pas être lu.
+de = Dieser Clip stammt von einer anderen Version des Emulators. Er lässt sich nicht abspielen.
+ja = このクリップは別のバージョンのエミュレーターで作られたため、再生できません。
+it = Questa clip è stata creata con un'altra versione dell'emulatore. Non si può riprodurre.
+vi = Đoạn này được tạo bằng phiên bản giả lập khác nên không phát được.
+ko = 이 클립은 다른 버전의 에뮬레이터로 만들어져 재생할 수 없어요.
+ru = Этот клип сделан в другой версии эмулятора. Его нельзя воспроизвести.
+
+[album.clip_saves]
+note = A clip that cannot be played: this emulator gives no way to keep the game's own save out of it.
+en = This emulator cannot play clips.
+zh-Hans = 这个模拟器无法播放片段。
+es = Este emulador no puede reproducir clips.
+pt-BR = Este emulador não reproduz clipes.
+fr = Cet émulateur ne peut pas lire les clips.
+de = Dieser Emulator kann keine Clips abspielen.
+ja = このエミュレーターはクリップを再生できません。
+it = Questo emulatore non può riprodurre le clip.
+vi = Giả lập này không phát được đoạn cắt.
+ko = 이 에뮬레이터는 클립을 재생할 수 없어요.
+ru = Этот эмулятор не воспроизводит клипы.
+
+[album.clip_broken]
+note = A clip that cannot be played: its file is damaged or cut short.
+en = This clip is damaged. It cannot be played.
+zh-Hans = 这个片段已损坏，无法播放。
+es = Este clip está dañado. No se puede reproducir.
+pt-BR = Este clipe está danificado. Não dá para reproduzir.
+fr = Ce clip est endommagé. Il ne peut pas être lu.
+de = Dieser Clip ist beschädigt. Er lässt sich nicht abspielen.
+ja = このクリップは壊れているため、再生できません。
+it = Questa clip è danneggiata. Non si può riprodurre.
+vi = Đoạn này bị hỏng nên không phát được.
+ko = 이 클립은 손상되어 재생할 수 없어요.
+ru = Этот клип повреждён. Его нельзя воспроизвести.
+
+[album.clip_saved]
+note = The pop-up as a trimmed clip is saved as a clip of its own, first line, beside a frame of it; under it where it went (Screenshots/SNES, a folder's name). As hotkeys.shot_saved
+en = Clip saved
+zh-Hans = 片段已保存
+es = Clip guardado
+pt-BR = Clipe salvo
+fr = Clip enregistré
+de = Clip gespeichert
+ja = クリップを保存しました
+it = Clip salvata
+vi = Đã lưu clip
+ko = 클립 저장됨
+ru = Клип сохранён
+
+[album.clip_not_saved]
+note = The same pop-up's first line where it could not be saved, and the message where the clip's new name could not be; album.check_card is under it in the pop-up
+en = The clip was not saved
+zh-Hans = 片段未保存
+es = El clip no se guardó
+pt-BR = O clipe não foi salvo
+fr = Le clip n'a pas été enregistré
+de = Der Clip wurde nicht gespeichert
+ja = クリップを保存できませんでした
+it = La clip non è stata salvata
+vi = Chưa lưu được clip
+ko = 클립을 저장하지 못했어요
+ru = Клип не сохранён
+
+[album.frame_not_saved]
+note = The pop-up's first line where Save This Frame could not save its screenshot; album.check_card is under it
+en = The screenshot was not saved
+zh-Hans = 截图未保存
+es = La captura no se guardó
+pt-BR = A captura não foi salva
+fr = La capture n'a pas été enregistrée
+de = Der Screenshot wurde nicht gespeichert
+ja = スクリーンショットを保存できませんでした
+it = Lo screenshot non è stato salvato
+vi = Chưa lưu được ảnh chụp
+ko = 스크린샷을 저장하지 못했어요
+ru = Снимок не сохранён
+
+[album.check_card]
+note = Under album.clip_not_saved and album.frame_not_saved: what to do
+en = Check the card and try again.
+zh-Hans = 请检查存储卡后重试。
+es = Revisa la tarjeta e inténtalo de nuevo.
+pt-BR = Verifique o cartão e tente de novo.
+fr = Vérifiez la carte et réessayez.
+de = Prüfe die Karte und versuch es noch einmal.
+ja = カードを確認して、もう一度お試しください。
+it = Controlla la scheda e riprova.
+vi = Hãy kiểm tra thẻ rồi thử lại.
+ko = 카드를 확인하고 다시 해 보세요.
+ru = Проверьте карту и попробуйте снова.

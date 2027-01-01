@@ -151,6 +151,9 @@ void album_play_mark(SDL_Renderer *r, float x, float cy, float h, SDL_Color c);
 /* The game a screenshot or a recording is of, where it is on the card: its shelf and
  * its place among the shelf's games. False when it is not there. */
 bool album_game_of(album_state *st, const alb_item *it, int *shelf, int *game);
+/* A file saved while the page is open, by its path from the card: into its
+ * place among the pictures, the focus on the one it was on */
+void album_new_in(album_state *st, const char *rel);
 /* What X, Y and the sheet's rows do to the picture at place `at`. Each is
  * heard and says what it did or why it could not; the list changes in
  * memory and the card is not read again. True when it was done. album_do_forever asks first. */

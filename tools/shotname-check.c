@@ -44,6 +44,11 @@ int main(void)
 
 	/* What is no shot: OpenBOR's own, a picture of another name, a cut name */
 	ck(!shot_parse("ScreenShot - 0000.png", game, sizeof game, NULL), "a name with no time is no shot");
+	ck(shot_parse("Super Metroid (USA) 2026-11-18 21.40.05.clip", game, sizeof game, &when) && !strcmp(game, "Super Metroid (USA)") &&
+	   when == shot_secs(2026, 11, 18, 21, 40, 5), "a clip's, whose end is one longer");
+	ck(shot_is_clip("a/b.CLIP") && !shot_is_clip(".clip") && !shot_is_clip("a.png") && !shot_is_clip(NULL) &&
+	   !shot_parse(" 2026-11-18 21.40.05.clip", game, sizeof game, NULL) && !shot_parse("Game 2026-11-18 21.40.0.clip", game, sizeof game, NULL),
+	   "and only a clip's");
 	ck(shot_parse("Super Metroid (USA) 2026-11-18 21.40.05.mp4", game, sizeof game, &when) &&
 	   when == shot_secs(2026, 11, 18, 21, 40, 5) && !strcmp(game, "Super Metroid (USA)"),
 	   "a recording of the game is named the same");

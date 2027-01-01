@@ -1342,3 +1342,9 @@ void video_shot(app *a, const char *page, int arg, int row)
 	}
 	g_mpage_shot = -1;
 }
+
+void video_repeat_set(muq_mode mode)
+{
+	mp4c_set_video_mode(mode);
+	db_set_str(db_dev(), "video.mode", MP4_MODES[mode].key);
+}

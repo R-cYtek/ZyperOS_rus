@@ -1895,7 +1895,7 @@ ROWS = [
     row("Display", "Album",
         "Yes on every handheld: shared code, with nothing of the hardware in it",
         everywhere, [],
-        add="nothing", check="`make check-album`, `make check-album-walk`", since="1.1.3"),
+        add="nothing", check="`make check-album`, `make check-album-walk`, `make check-clip-walk`", since="1.1.3"),
     row("Display", "Recording the whole screen",
         "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports; and "
         "`rec_measured` says that a game was measured on that handheld to keep its speed under it",

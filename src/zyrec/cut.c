@@ -553,7 +553,8 @@ int cut_finish(const char *part, long *ms, long *frames)
 		pace_row(&p, (double)r.pts / (r.stream == MP4_PICTURE ? h.v_tick : h.rate) - (double)first / h.v_tick, r.size);
 		if (r.stream != MP4_PICTURE) continue;
 		pictures++;
-		shown = r.pts + r.dur - first;
+		/* A trimmed one (trim.h) begins before what is seen of it */
+		shown = r.pts + r.dur - (first > 0 ? first : 0);
 	}
 	if (!in.bad && !pictures) goto out;
 	rc = 2;

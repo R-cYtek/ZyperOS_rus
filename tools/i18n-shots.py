@@ -1458,6 +1458,13 @@ for _name, _args, _files, _set in (
         ("video-next", ["--music", "video-player", "0", "4"], _ALL, _SEEN),
         ("video-next-controls", ["--music", "video-player", "1", "4"], _ALL, _SEEN),
         ("video-next-season", ["--music", "video-player", "0", "7"], _ALL, _SEEN),
+        ("video-tape", ["--music", "video-player", "19", "4"], _ALL, _SEEN),
+        ("video-tape-more", ["--music", "video-player", "20", "4"], _ALL, _SEEN),
+        ("video-tape-rewind", ["--music", "video-player", "21", "4"], _ALL, _SEEN),
+        ("video-tape-still", ["--music", "video-player", "22", "4"], _ALL, _SEEN),
+        ("video-tape-part", ["--music", "video-player", "23", "4"], _ALL, _SEEN),
+        ("video-forward", ["--music", "video-player", "24", "4"], _ALL, _SEEN),
+        ("video-part", ["--music", "video-player", "25", "4"], _ALL, _SEEN),
         ("video-player-more", ["--music", "video-player", "2", "4"], _ALL, _SEEN),
         ("video-player-more-end", ["--music", "video-player", "3", "4"], _ALL, _SEEN),
         ("video-from", ["--music", "video-player", "4", "4"], _ALL, _SEEN),
@@ -2284,6 +2291,26 @@ for _name, _arg in (("album-videos-library", "library"), ("album-videos-years", 
                     ("album-video-playing", "viewer-video-playing"), ("album-video-broken", "viewer-video-broken"), ("album-video-sheet", "sheet-video")):
     EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
     SHOT_TEXT[_name] = _ALBUM_VIDEOS
+# A clip of a rewind among them (diatom/src/clipfile.h: a PNG with two chunks
+# of its own): its tile, the viewer, its Details and the menu over it paused
+def clip_png(png, ms, **more):
+    """A clip as the launcher reads one: a picture and what it says of itself"""
+    import struct, zlib
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    said = "".join(f"{k}={v}\n" for k, v in {"v": 1, "file": "snes9x", "core": "Snes9x", "ms": ms, **more}.items())
+    return png[:33] + chunk(b"zyMt", said.encode()) + png[33:]
+
+
+_ALBUM_CLIPS = dict(_ALBUM_VIDEOS)
+_ALBUM_CLIPS["Screenshots/SNES/Super Metroid (USA) %s 21.41.10.clip" % _today] = \
+    clip_png(scene_png(256, 224, (60, 40, 80), (40, 80, 70), (240, 200, 90)), 30000)
+for _name, _arg in (("album-clips-library", "library"), ("album-clip", "viewer-clip"), ("album-clip-sheet", "sheet-clip"),
+                    ("album-clip-menu", "viewer-clip-menu"), ("album-clip-menu-part", "viewer-clip-menu-part"),
+                    ("album-clip-played", "viewer-clip-played"),
+                    *(("album-clip-said-%d" % _k, "viewer-clip-said-%d" % _k) for _k in range(4))):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
+    SHOT_TEXT[_name] = _ALBUM_CLIPS
 # One that a cut left, the newest: being repaired, and given up. Its tile, its
 # page, its Details, and the question before it goes
 _CUT = "Screenshots/SNES/.Super Metroid (USA) %s 21.41.00.mp4" % _today

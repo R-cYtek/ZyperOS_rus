@@ -89,6 +89,7 @@
 #include "strength.h"
 #include "tour_screen.h"
 #include "ui.h"
+#include "video_screen.h"
 #include "uisound.h"
 #include "update_screen.h"
 #include "usblink.h"
@@ -2875,8 +2876,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				if (d) {
 					int i = (repeat_at() + d + 3) % 3;
 
-					mp4c_set_video_mode(REPEAT_MODE[i]);
-					db_set_str(db_dev(), "video.mode", MP4_MODES[REPEAT_MODE[i]].key);
+					video_repeat_set(REPEAT_MODE[i]);
 				}
 				return MENU_STAY;
 			} else if (id == SMM_SLEEP) {

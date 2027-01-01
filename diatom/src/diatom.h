@@ -150,6 +150,12 @@ void diatom_core_stop(diatom_core *c);
 /* Whether its game's own save is one Diatom cannot see, written by the core
  * from what it holds (core.c) */
 bool diatom_core_hides_save(const diatom_core *c);
+/* The core put down and unloaded, its game over: the next one opens it anew */
+void diatom_core_unload(diatom_core *c);
+/* Whether a core asked for the save folder since this was last asked; and the
+ * folder it was given changed under it, where it kept the pointer (env.c) */
+bool diatom_env_save_asked(void);
+void diatom_env_save_dir_now(void);
 /* How many cores the registry holds open now */
 int diatom_cores_open(void);
 
@@ -490,6 +496,7 @@ typedef enum {
 	 * ends, answered REC with its path; in a pause at once, REC end=none
 	 * where there is none (after an ERROR where it failed). */
 	DIATOM_MSG_SETREC,
+	DIATOM_MSG_SETCLIP,
 	/* The launcher wants the battery save on the card now (the lid's sleep,
 	 * which is about to freeze this process), and Diatom answers FLUSHED
 	 * once it is there, a write still in the writer's hands with it; a save
@@ -661,15 +668,29 @@ typedef struct {
 	 * name ("/mnt/SDCARD/Screenshots/NES/Zelda"), the time and ".png" added;
 	 * absent, no screenshot */
 	char shots[1024];
+	/* RUN clipof=: what a clip of this game says it is of (clipfile.h), the
+	 * game's path under the card's folder of games; absent, X in a rewind
+	 * saves none */
+	char clipof[1024];
+	/* RUN clip=PATH: this is no game to play but a clip of one to show, for as
+	 * long as the player looks at it; clipnav=1: there is one before it,
+	 * =2: one after it, =3: both; clipenc=: what makes a video of it.
+	 * It ends with CLIP go=back, prev or next. */
+	char clip[1024], clipenc[1024];
+	int  clipnav;
+	int  clipvhs;     /* VHS Effect is on over it */
+	/* SETCLIP do=, for the clip that is paused for its menu (PAUSED
+	 * for=clip), done as it goes on: "here" plays the game from there,
+	 * "frame" saves the picture, "trim", "video", "loop" with loop=0 off, 1
+	 * all of it and 2 a part */
+	char clipdo[12];
+	int  clipon;
 	/* RUN rec=: what makes a screen recording's video of the game (ZyperOS's
 	 * zyrec, src/rec.h), a program's path: MENU's screenshot chord held
 	 * starts one and ends it. "off": this handheld records, and not this
 	 * system's games: the hold takes the screenshot and says so. Absent, no
 	 * hold at all: the chord is its press, as ever */
 	char rec[1024];
-	/* RUN clip=PATH: the encoder for a video of a rewind's tape, X while
-	 * Rewind is held (clip.h), where the game's own recording is not on too */
-	char clip[1024];
 	/* RUN tapewords=PATH: the words over a rewind and fast forward in the
 	 * player's language (tapewords.h); absent, English */
 	char tapewords[128];
@@ -903,6 +924,8 @@ bool diatom_save_same(void);
 /* The core shows battery RAM for this game */
 bool diatom_save_seen(void);
 void diatom_save_home(void);
+/* Whether a state core `name` `version` wrote is one for this core (save.c) */
+bool diatom_state_fits(diatom_core *c, const char *name, const char *version, bool shelf);
 bool diatom_state_save(diatom_core *c, const char *path);
 /* Whether that one came to nothing for the card's sake, full or at fault: the
  * file from before is there as it was. False for a core that keeps no state. */
@@ -1010,8 +1033,6 @@ void     diatom_audio_tape_moved(diatom_tape_move how, long back);
  * play again */
 void     diatom_audio_tape_cue(double back, bool mute);
 double   diatom_audio_tape_behind(void);
-/* The tape's newest frames' sound (tapesound.h, ts_copy) */
-bool     diatom_audio_tape_copy(long frames, int16_t (**out)[2], uint32_t **len, double *rate);
 void     diatom_audio_tape_play(double speed, double us);
 void     diatom_audio_tape_stop(void);
 bool     diatom_audio_tape_plays(void);
