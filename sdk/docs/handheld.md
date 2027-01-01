@@ -8,7 +8,7 @@ Check [app support for your image](what-an-app-is.md#an-app-never-asks-which-han
 
 The handheld build needs a compiler for aarch64 Linux and the handheld's SDL2 and SDL2_ttf libraries. Packaging also needs squashfs-tools 4.4 or later.
 
-The [release](https://github.com/tarikbc/ZyperOS/releases) with your SDK's version includes a toolchain for **64-bit ARM Linux** build computers. The archive does not run directly on macOS or x86 Linux. See [other build options](commands.md#build) for those systems.
+The [release](https://github.com/tarikbc/ZyperOS/releases) with your SDK's version includes a toolchain for **64-bit ARM Linux** build computers. On a Mac with Apple silicon, [the toolchain runs in Docker](#on-a-mac-with-apple-silicon). See [other computers](#on-other-computers) for the rest.
 
 Download the archive and `SHA256SUMS` into the same folder. Run these commands there. Stop if the checksum check fails.
 
@@ -28,6 +28,49 @@ export ZYPER_UNSQUASHFS="$T/bin/unsquashfs"
 files that name one. Put the four `export` lines in your shell's start
 file. The file's own `README.txt` has the same lines, and the C library
 that it asks of your computer.
+
+### On a Mac with Apple silicon
+
+The toolchain runs in a small Debian container. `zyper` starts it for each handheld build, and everything else runs on the Mac itself. You need Docker, such as [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/), and squashfs-tools for the pack.
+
+```sh title="Terminal, on a Mac"
+brew install squashfs
+```
+
+Run these commands one time. They check the archive and unpack it into a Docker volume with the name `zyperos-toolchain`. You can delete the two downloaded files after that.
+
+```sh title="Terminal, on a Mac"
+archive=zyperos-sdk-toolchain-1.1.3-rc.2-linux-aarch64.tar.xz
+release=https://github.com/tarikbc/ZyperOS/releases/download/v1.1.3-rc.2
+curl -fLO "$release/$archive"
+curl -fLO "$release/SHA256SUMS"
+grep -F "  $archive" SHA256SUMS | shasum -a 256 -c - &&
+docker run --rm -v "$PWD:/in:ro" -v zyperos-toolchain:/toolchain debian:12 sh -ec "
+  apt-get update; apt-get install -y xz-utils
+  tar -xJf /in/$archive -C /toolchain --strip-components=1
+  /toolchain/relocate-sdk.sh"
+```
+
+Put these four lines in your shell's start file:
+
+```sh title="Terminal, on a Mac"
+export ZYPER_DOCKER=debian:12
+export ZYPER_DOCKER_ARGS="-v zyperos-toolchain:/toolchain:ro"
+export ZYPER_CC=/toolchain/bin/aarch64-buildroot-linux-gnu-gcc
+export ZYPER_SYSROOT=/toolchain/aarch64-buildroot-linux-gnu/sysroot
+```
+
+A new app from `zyper new` gives the same pack here, byte for byte, as on ARM Linux. Before you unpack the toolchain of a newer SDK, run `docker volume rm zyperos-toolchain`.
+
+### On other computers
+
+- **x86 Linux:** You can write the app and test it on the computer. The toolchain does not run there. Docker can emulate an ARM computer, but this toolchain is not tested that way.
+- **A Mac with an Intel processor:** The SDK is not tested there. The toolchain has the same limit as on x86 Linux.
+- **Windows:** The SDK is not tested there. `zyper` is a shell script for macOS and Linux.
+
+[The commands](commands.md#build) has the ways for a computer that builds ZyperOS itself.
+
+### The four commands
 
 Then the whole way is four commands, in the app's folder:
 
