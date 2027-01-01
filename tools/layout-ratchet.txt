@@ -63,5 +63,4 @@
 7 update_screen.c
 1 update_screen.h
 7 usbdrive_screen.c
-1 vidtape.c
 2 xfer_screen.c

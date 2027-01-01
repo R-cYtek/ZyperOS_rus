@@ -13285,15 +13285,25 @@ is its picture alone. **A** in the viewer plays it (src/clip_screen.h):
 
 | Key | In the clip |
 |---|---|
-| A | holds it, and plays on; STILL while held |
-| L2, R2 held | back and ahead at about 4x, with sound |
+| A | holds it, and plays on |
+| L2, R2 held | back and ahead at 4x, with sound |
 | Left, Right | 5 seconds, or a picture while held still; kept down, end to end in 2 seconds, silent |
 | Y | slow motion |
 | L1, R1 | the clip before and after |
 | X | its menu |
 | B | the viewer, on the clip last shown |
 
-The time bar is there with a key and goes while it plays. The menu is the bottom
+Its controls are a film's (11.93) *(2027-01-01)*: the line at the top, the play
+disc on one that stands, the foot with its bar, its two times and its keys, and
+the pill of a held L2 or R2, with the same height, place, colors and letters, and
+they come and go as a film's do. Only a word for another key is its own: Slow in
+Fill's place, Clip in Episode's. Diatom plays the clip and has no font and no
+theme, so there is one source: the launcher draws each part with the code that
+draws it over a film, as the clip starts, in the theme, the language and the size
+of the screen that are on (src/clipcontrols.c), and Diatom puts the parts
+together (diatom/src/clipfoot.c). With VHS Effect on one code draws them for both
+(diatom/src/tapelook.c, `deck_draw`). `make check-clipcontrols` holds the two
+beside each other, dot for dot. The menu is the bottom
 menu (11.3): **Play from Here**, the game played on from that moment; **Loop**, Off, Whole Clip or Part; **Save This Frame**;
 **Trim**, A at its start and A at its end, a new clip; **Name**, kept in the
 file and not in its name; **Export as Video**, an MP4 beside it. What it saves

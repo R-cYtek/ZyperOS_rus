@@ -540,7 +540,7 @@ int clip_open(album_state *st, int at)
 			end = CLIP_END_NOT;
 		} else {
 			music_sleep_for(stand);
-			end = launch_clip(a, shelf, &sys_games(&a->view[shelf])->items[game], m.path, file,
+			end = launch_clip(a, shelf, &sys_games(&a->view[shelf])->items[game], m.path, m.name, file,
 			                  (prev >= 0 ? 1 : 0) | (next >= 0 ? 2 : 0), menu_over, &m, why, sizeof why);
 			music_sleep_for(NULL);
 		}

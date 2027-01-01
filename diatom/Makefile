@@ -46,7 +46,7 @@ ifeq ($(REPLAY),1)
 BUILD := build/$(PORT)-replay
 CFLAGS += -DDIATOM_REPLAY
 endif
-SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procclock.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c src/rewind.c src/tapelook.c src/tapewords.c src/tapesound.c src/clipfile.c src/rewsave.c src/lastdisc.c port/$(PORT).c src/rec.c
+SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/procfile.c src/procstate.c src/procclock.c src/procrecords.c src/statekey.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/gbclock.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c src/framerate.c src/autorate.c src/gpubusy.c src/rewind.c src/tapelook.c src/tapewords.c src/tapesound.c src/clipfile.c src/clipfoot.c src/rewsave.c src/lastdisc.c port/$(PORT).c src/rec.c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
@@ -282,7 +282,8 @@ RW_SRC := src/rewind.c $(LZ4_DIR)/lz4.c
 RW_INC := -Isrc -I$(LZ4_DIR)
 RW_CC  := $(CC) -std=gnu11 -Wall -Wextra -O1 -g -fno-omit-frame-pointer
 
-check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $(BUILD)/tapesound-test $(BUILD)/tapeback-test $(BUILD)/clipfile-test
+check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $(BUILD)/tapesound-test $(BUILD)/tapeback-test $(BUILD)/clipfile-test $(BUILD)/clipfoot-test
+	@./$(BUILD)/clipfoot-test
 	@./$(BUILD)/clipfile-test $(BUILD)/clipfile-test.clip
 	@./$(BUILD)/rewind-asan
 	@./$(BUILD)/rewind-tsan
@@ -296,6 +297,11 @@ check-rewind: $(BUILD)/rewind-asan $(BUILD)/rewind-tsan $(BUILD)/tapelook-test $
 	@python3 test/rewindkept.py
 	@python3 test/clips.py
 	@python3 test/clipsaves.py
+
+# A clip's controls (src/clipfoot.h)
+$(BUILD)/clipfoot-test: test/clipfoot_test.c src/clipfoot.c src/clipfoot.h src/tapelook.c src/tapelook.h src/tapewords.c src/tapewords.h
+	@mkdir -p $(BUILD)
+	$(RW_CC) -fsanitize=address,undefined $(RW_INC) -Iinclude -o $@ test/clipfoot_test.c src/clipfoot.c src/tapelook.c src/tapewords.c -lz -lm
 
 # A clip's file (src/clipfile.h), and a picture's writer (src/picpng.h)
 $(BUILD)/clipfile-test: test/clipfile_test.c src/clipfile.c src/clipfile.h src/picpng.h

@@ -1071,6 +1071,23 @@ static void np_next_name(char *next, size_t n)
  * time when it is not Off. */
 /* Whether Fill and Fit differ: the picture is not the screen's shape */
 
+int np_video_hints(key_hint *h, bool playing, const char *way, const char *y, int choosing)
+{
+	int n = 0;
+
+	h[n].key = "B"; h[n++].label = T(S_CONTROLS_BACK);
+	if (choosing) {
+		h[n].key = "A"; h[n++].label = T(choosing > 1 ? S_MP4_SET_END : S_MP4_SET_START);
+		h[n].key = "L2/R2"; h[n++].label = way;
+		return n;
+	}
+	h[n].key = "A"; h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
+	h[n].key = "L2/R2"; h[n++].label = way;
+	if (y) { h[n].key = "Y"; h[n++].label = y; }
+	h[n].key = "X"; h[n++].label = T(S_GAMES_DETAILS);
+	return n;
+}
+
 int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 {
 	int n = 0;
@@ -1082,24 +1099,12 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 		h[n].key = KEYHINT_LEFT_RIGHT; h[n++].label = T(S_MP4_HINT_SEEK);
 		return keyhints_one_row(h, n, ZYPEROS_SCREEN_W - 2 * DS_MARGIN, KEYHINTS_GAP_SPREAD, keyhints_width, "B");
 	}
-	if (video) {
-		const bool clip = vplay_clip();
-
-		h[n].key = "B"; h[n++].label = T(S_CONTROLS_BACK);
-		if (vplay_choosing()) {
-			h[n].key = "A"; h[n++].label = T(vplay_choosing_end() ? S_MP4_SET_END : S_MP4_SET_START);
-			h[n].key = "L2/R2"; h[n++].label = vplay_way_word();
-			return n;
-		}
-		h[n].key = "A"; h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
-		h[n].key = "L2/R2"; h[n++].label = vplay_way_word();
-		/* What Y makes of the picture; nothing where it is the screen's
-		 * shape already */
-		if (clip) { h[n].key = "Y"; h[n++].label = T(mp4c_speed() < 0.99 ? S_MP4_HINT_NORMAL : S_MP4_HINT_SLOW); }
-		else if (np_video_fills()) { h[n].key = "Y"; h[n++].label = T(vplay_filled() ? S_MP4_FIT : S_MP4_FILL); }
-		h[n].key = "X"; h[n++].label = T(S_GAMES_DETAILS);
-		return n;
-	}
+	/* Y: what it makes of the picture; nothing where it is the screen's
+	 * shape already */
+	if (video)
+		return np_video_hints(h, playing, vplay_way_word(), vplay_clip() ? T(mp4c_speed() < 0.99 ? S_MP4_HINT_NORMAL : S_MP4_HINT_SLOW)
+		                                  : np_video_fills() ? T(vplay_filled() ? S_MP4_FIT : S_MP4_FILL) : NULL,
+		                      !vplay_choosing() ? 0 : vplay_choosing_end() ? 2 : 1);
 	h[n].key = "A";  h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
 	h[n].key = "B";  h[n++].label = T(S_CONTROLS_BACK);
 	/* X is Details on everything (DESIGN.md 11.92, 11.93): a song's, a
@@ -1139,7 +1144,7 @@ static void np_video_bar(SDL_Renderer *r, const mu_now *mn, bool plays, int x, i
 	int fill = (int)(w * (k < 0 ? 0 : k > 1 ? 1 : k) + 0.5);
 
 	ds_bar_in(r, &(SDL_Rect){ x, y, w, UI_BAR_H }, fill, ui_col(theme()->track, a),
-	          plays ? acc : ui_fade(acc, 0.45f));
+	          plays ? acc : ui_fade(acc, NP_VIDEO_STANDS));
 }
 
 /* The picture under the header, the screen's width at 16:9, and no taller
@@ -1293,20 +1298,26 @@ bool np_video_fills(void)
 	return !np_video_texture(NULL) || !SDL_RectEquals(&fit, &full);
 }
 
-/* The header over a picture that fills the screen: on a band of its own, as
- * the controls are, down from the screen's top edge as they come */
-static unsigned filled_header(SDL_Renderer *r, const mu_now *mn, float k, float fill)
+unsigned np_video_head(SDL_Renderer *r, const char *title, int index, float fill, int y)
 {
-	const SDL_Rect at = { 0, -(int)lroundf((1 - k) * NPV_Y), ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H };
+	const SDL_Rect at = { 0, y, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H };
 	unsigned wait;
 
 	SDL_RenderSetViewport(r, &at);
 	ui_round_rect(r, &(SDL_Rect){ 0, 0, ZYPEROS_SCREEN_W, NPV_Y }, 0,
-	              ui_col(theme()->surface, (Uint8)(255 * fill * 0.92f)));
+	              ui_col(theme()->surface, (Uint8)(255 * fill * NP_VIDEO_BAND)));
 	draw_topbar(r, theme_index(), UI_TEXT_SOFT, true);
-	wait = np_video_title(r, vplay_title(mn), mn->index);
+	wait = np_video_title(r, title, index);
 	SDL_RenderSetViewport(r, NULL);
 	return wait;
+}
+
+void np_video_foot(np_foot *f, const key_hint *h, int n)
+{
+	np_player L;
+
+	np_player_layout(&L, h, n, "", "", 0);
+	*f = (np_foot){ .band = L.band, .row = { L.t0.x, L.t0.y, L.t1.x - L.t0.x, L.t0.h }, .keys_cy = L.keys_cy, .head = NPV_Y, .gap = NPV_BAR_GAP };
 }
 
 bool np_video_grows(void)
@@ -1453,7 +1464,8 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	 * one, on every device (over the Pixel 2's clear screen too: the blend
 	 * is the same there, premultiplied), and hidden it is not drawn. */
 	if (al > 0 && fill > 0) {
-		wait = filled_header(r, mn, k, fill);
+		/* Down from the screen's top edge as the controls come */
+		wait = np_video_head(r, vplay_title(mn), mn->index, fill, -(int)lroundf((1 - k) * NPV_Y));
 	} else if (al > 0) {
 		draw_topbar(r, theme_index(), UI_TEXT_SOFT, true);
 		wait = np_video_title(r, vplay_title(mn), mn->index);
@@ -1467,7 +1479,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	ring = np_video_ring(r, &pic, plays, tex);
 	if (ring < wait) wait = ring;
 	if (!plays && mp4c_winding() == 0 && !vplay_choosing() && !vplay_is_stepped()) {
-		int d = 120;
+		const int d = NP_VIDEO_DISC;
 
 		ds_play_disc(r, pic.x + (pic.w - d) / 2, pic.y + (pic.h - d) / 2, d, 255);
 	}
@@ -1477,7 +1489,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 		vplay_draw(a, L.band.y, 0);
 		return wait;
 	}
-	ui_round_rect(r, &L.band, 0, ui_col(theme()->surface, (Uint8)(al * 0.92f)));
+	ui_round_rect(r, &L.band, 0, ui_col(theme()->surface, (Uint8)(al * NP_VIDEO_BAND)));
 	soft.a = al;
 	np_video_bar(r, mn, plays, L.bar.x, L.bar.y, L.bar.w, al);
 	ui_text_tabular(r, fs, t0, L.t0.x, ui_cap_y(fs, L.t0.y + L.t0.h / 2), -1, soft);

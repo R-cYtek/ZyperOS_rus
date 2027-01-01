@@ -218,6 +218,15 @@ void diatom_port_strength(int percent);
  * screen is a bug that looks like a design choice. */
 void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms);
 
+/* The same kind of picture from (x, y) of the surface until the next call: the
+ * controls of a clip (src/clipfoot.h). It has the overlay's room in the port,
+ * so a notice that is put up takes its place, and the pointer is borrowed in
+ * the same way. NULL takes it off, and is nothing where none is up.
+ *
+ * Only a clip calls this; a game never does (test/clips.py). A port that
+ * has no such picture implements it as a no-op and is correct. */
+void diatom_port_controls(const uint8_t *bgra, int x, int y, int w, int h);
+
 /* A game's loading picture (the host's src/loading.h): a whole frame the
  * host made at the surface's size, XRGB8888, `w * 4` bytes a row, drawn as it
  * is over the whole surface - none of a game's frame under it, no Border, no

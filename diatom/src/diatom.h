@@ -682,9 +682,10 @@ typedef struct {
 	char clipof[1024];
 	/* RUN clip=PATH: this is no game to play but a clip of one to show, for as
 	 * long as the player looks at it; clipnav=1: there is one before it,
-	 * =2: one after it, =3: both; clipenc=: what makes a video of it.
+	 * =2: one after it, =3: both; clipenc=: what makes a video of it;
+	 * clipfoot=: the launcher's parts of its controls (clipfoot.h).
 	 * It ends with CLIP go=back, prev or next. */
-	char clip[1024], clipenc[1024];
+	char clip[1024], clipenc[1024], clipfoot[128];
 	int  clipnav;
 	int  clipvhs;     /* VHS Effect is on over it */
 	/* SETCLIP do=, for the clip that is paused for its menu (PAUSED
