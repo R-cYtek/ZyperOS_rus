@@ -21,7 +21,7 @@
 #define DEEP 3
 #define MAX_ENTRIES 20000
 #define MAX_PROGRAMS 16
-#define MAX_SCRIPT (256u << 10)
+#define MAX_SCRIPT (32u << 10)     /* PortMaster's longest is 13 KB */
 #define MAX_NAMES (8u << 20)     /* a program's symbols, and their names */
 
 typedef struct {
@@ -34,6 +34,7 @@ typedef struct {
 	program prog[MAX_PROGRAMS];
 	int n, entries;
 	char *text;              /* the script, without its comments */
+	unsigned char three[1u << 13];   /* each three letters in a row that it has, a bit for each */
 	char main[PI_NAME];      /* the program it names to gptokeyb, "" for none known */
 } port;
 
@@ -102,7 +103,8 @@ out:
 }
 
 /* The script's text without its comment lines, which often name what the port
- * does not start */
+ * does not start. NULL for one longer than any port's: its first part alone
+ * could hide what the rest starts */
 static char *script_text(const char *dir, const char *script)
 {
 	char path[1024], *text, *in, *out;
@@ -112,8 +114,9 @@ static char *script_text(const char *dir, const char *script)
 	if (snprintf(path, sizeof path, "%s/%s", dir, script) >= (int)sizeof path ||
 	    !(f = card2io_fopen(path, "rb"))) return NULL;
 	if (!(text = malloc(MAX_SCRIPT + 1))) { fclose(f); return NULL; }
-	n = fread(text, 1, MAX_SCRIPT, f);
+	n = fread(text, 1, MAX_SCRIPT + 1, f);
 	fclose(f);
+	if (n > MAX_SCRIPT) { free(text); return NULL; }
 	text[n] = '\0';
 	for (in = out = text; *in; ) {
 		size_t len = strcspn(in, "\n"), blank = strspn(in, " \t");
@@ -171,6 +174,34 @@ static void stem_of(const char *name, char *out, size_t n)
 	}
 }
 
+/* The bit of three letters in a row */
+static unsigned three_bit(const char *s)
+{
+	const unsigned char *u = (const unsigned char *)s;
+
+	return ((u[0] | (unsigned)u[1] << 8 | (unsigned)u[2] << 16) * 2654435761u) >> 16;
+}
+
+static void read_threes(port *p)
+{
+	const char *s;
+
+	for (s = p->text; s[0] && s[1] && s[2]; s++) p->three[three_bit(s) >> 3] |= 1u << (three_bit(s) & 7);
+}
+
+/* Whether the script has `name`, three letters or more, anywhere in it. Asked
+ * for each file of the port, of which there can be thousands, on the thread
+ * that draws the launcher: a name with three letters in a row that the script
+ * has nowhere is not looked for */
+static bool in_script(const port *p, const char *name)
+{
+	const char *s;
+
+	for (s = name; s[2]; s++)
+		if (!(p->three[three_bit(s) >> 3] & 1u << (three_bit(s) & 7))) return false;
+	return strstr(p->text, name) != NULL;
+}
+
 static void walk(port *p, const char *path, int deep)
 {
 	DIR *d = card2io_opendir(path);
@@ -185,7 +216,7 @@ static void walk(port *p, const char *path, int deep)
 		if (e->d_name[0] == '.') continue;
 		stem_of(e->d_name, stem, sizeof stem);
 		main = p->main[0] && !strcasecmp(e->d_name, p->main);
-		named = main || (strlen(stem) > 2 && !strstr(stem, ".so") && strstr(p->text, stem));
+		named = main || (strlen(stem) > 2 && !strstr(stem, ".so") && in_script(p, stem));
 		if (e->d_type == DT_REG && !named) continue;
 		if (snprintf(sub, sizeof sub, "%s/%s", path, e->d_name) >= (int)sizeof sub ||
 		    card2io_lstat(sub, &st) != 0) continue;
@@ -320,6 +351,7 @@ portvk_kind portvk_port(const char *dir, const char *script)
 	if (strstr(p->text, "weston") || strstr(p->text, "crusty") || strstr(p->text, "retroarch") ||
 	    says_32(p->text)) goto out;
 	main_name(p->text, p->main, sizeof p->main);
+	read_threes(p);
 	for (i = 0; i < n; i++) {
 		char folder[1024];
 

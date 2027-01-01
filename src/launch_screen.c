@@ -184,16 +184,16 @@ static const char *port_graphics_lib(const system_cfg *s, const char *root, cons
 
 	/* The system's libraries first, a stat each: a handheld with none reads
 	 * no port's folders for this */
-	const bool fna = portgfx_system(), second = portvk_system(false);
+	const bool fna = portgfx_system(), second = portvk_system(false), start = lib != NULL;
 	const char *word;
 	portvk_kind kind;
 
 	if (strcmp(s->core, PORT_CORE) || (!fna && !second)) return "";
 	portgfx_key(s->tag, file, key, sizeof key);
 	db_get_str(db_dev(), key, kept, sizeof kept, "");
-	word = portgfx_word(kept, plat_profile()->vulkan_ports, file);
+	word = portgfx_word(kept, plat_profile()->vulkan_ports, file, true);
 	/* A start with OpenGL, which most are, reads nothing of the port */
-	if (lib && strcmp(word, PORTGFX_VULKAN)) return word;
+	if (start && strcmp(word, PORTGFX_VULKAN)) return word;
 	/* A port with save states starts the same way each time, with OpenGL,
 	 * whatever was picked before it had them: no state of a port that
 	 * draws with Vulkan was ever saved and loaded. Asked of the port and
@@ -206,6 +206,9 @@ static const char *port_graphics_lib(const system_cfg *s, const char *root, cons
 	if (portgfx_fna(dir, file, lib, n)) {
 		if (!fna || !portgfx_fits(lib)) return "";
 	} else {
+		/* Of the name of a measured game and not that game */
+		word = portgfx_word(kept, plat_profile()->vulkan_ports, file, false);
+		if (start && strcmp(word, PORTGFX_VULKAN)) return word;
 		if (!second || (kind = portvk_port(dir, file)) == PORTVK_NONE ||
 		    (kind == PORTVK_GL && !portvk_system(true))) return "";
 		snprintf(lib, n, "%s", PORTGFX_VULKAN);
@@ -221,12 +224,14 @@ const char *port_graphics(const system_cfg *s, const char *root, const char *fol
 void port_graphics_step(const system_cfg *s, const char *root, const char *folder, const char *file)
 {
 	const char *now = port_graphics(s, root, folder, file), *to;
-	char key[CFG_STR + LIB_PATH + 16];
+	char key[CFG_STR + LIB_PATH + 16], dir[LIB_PATH * 2];
 
 	if (!now[0]) return;
 	to = portgfx_other(now);
+	snprintf(dir, sizeof dir, "%s/%s", root, folder);
 	portgfx_key(s->tag, file, key, sizeof key);
-	if (!strcmp(to, portgfx_word(NULL, plat_profile()->vulkan_ports, file))) db_del(db_dev(), key);
+	if (!strcmp(to, portgfx_word(NULL, plat_profile()->vulkan_ports, file, portgfx_fna(dir, file, NULL, 0))))
+		db_del(db_dev(), key);
 	else db_set_str(db_dev(), key, to);
 	fprintf(stderr, "port: %s/%s draws with %s\n", s->folder, file, portgfx_name(to));
 }

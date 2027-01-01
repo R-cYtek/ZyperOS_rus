@@ -61,7 +61,7 @@ def main():
         check(not wrong, f"a picture turned for a panel mounted turned, each pixel in its place {wrong}")
         wrong = header(tmp, "0006-first-picture-file.patch", "src/util/zy_first_picture.h", "first-picture",
                        str(tmp / "shown"))
-        check(not wrong, f"the first picture's note: made once, and not by a port's splash program {wrong}")
+        check(not wrong, f"the first picture's note: made once, and not by a port's splash program, but by a game called Splashdown {wrong}")
 
         # The hook that a build runs before it compiles, on a folder made here
         tools = ("mesa_clc", "vtn_bindgen2", "panfrost_compile")

@@ -35,6 +35,17 @@ int main(int argc, char **argv)
    assert(!there(path));
 
    said = false;
+   program = "splash";
+   zy_first_picture(&said);
+   assert(!there(path));
+
+   /* a game's name can begin with the same letters */
+   said = false;
+   program = "splashdown.aarch64";
+   zy_first_picture(&said);
+   assert(there(path) && !unlink(path));
+
+   said = false;
    program = "gta_sa";
    zy_first_picture(&said);
    assert(said && there(path));

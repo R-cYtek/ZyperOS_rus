@@ -26,7 +26,7 @@ index 6ddccee..66f15a2 100644
  
  static void
  zink_emit_xfb_counter_barrier(struct zink_context *ctx)
-@@ -199,6 +200,49 @@ draw_indexed(struct zink_context *ctx,
+@@ -199,6 +200,52 @@ draw_indexed(struct zink_context *ctx,
     }
  }
  
@@ -59,6 +59,9 @@ index 6ddccee..66f15a2 100644
 +   if (needs_drawid)
 +      update_drawid(ctx, draw_id);
 +   for (unsigned i = 0; i < num_draws; i++) {
++      /* No indices have no range for a driver that looks for one on the GPU */
++      if (!draws[i].count)
++         continue;
 +      cmds[i].indexCount = draws[i].count;
 +      cmds[i].instanceCount = dinfo->instance_count;
 +      cmds[i].firstIndex = draws[i].start;
@@ -76,7 +79,7 @@ index 6ddccee..66f15a2 100644
  template <zink_multidraw HAS_MULTIDRAW>
  ALWAYS_INLINE static void
  draw(struct zink_context *ctx,
-@@ -936,6 +980,9 @@ zink_draw(struct pipe_context *pctx,
+@@ -936,6 +983,9 @@ zink_draw(struct pipe_context *pctx,
        } else {
           if (need_index_buffer_unref)
              draw_indexed_need_index_buffer_unref(ctx, dinfo, draws, num_draws, drawid_offset, needs_drawid);

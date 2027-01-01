@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "../src/portvk.h"
@@ -161,6 +162,9 @@ int main(void)
 	port("Four.sh", "four", "$raloc/retroarch $raconf -L $GAMEDIR/four_libretro.so\n");
 	CHECK(portvk_port(dir, "Four.sh") == PORTVK_NONE, "nor one that asks for RetroArch, which is not here");
 
+	port("Four.sh", "four", "$controlfolder/libs/crusty.squashfs\n./four.aarch64\n");
+	CHECK(portvk_port(dir, "Four.sh") == PORTVK_NONE, "nor one that runs in crusty, whose own picture comes first");
+
 	port("Frt.sh", "frt", "runtime=\"frt_3.5.2\"\n\"$runtime\" --main-pack game.pck\n");
 	put("frt/game.pck", "GDPC");
 	CHECK(portvk_port(dir, "Frt.sh") == PORTVK_GL, "one that runs in PortMaster's runtime, with no program of its own");
@@ -191,6 +195,58 @@ int main(void)
 		wr(b + 0x2000 + 64 + 40, 77, 4);
 		bytes("broken/broken.bin", b, sizeof b);
 		CHECK(portvk_port(dir, "Broken.sh") == PORTVK_GL, "nor one whose names are in a section that is not there");
+		/* The names' own header, whole, one place past the last */
+		memcpy(b + 0x2000 + 3 * 64, b + 0x2000 + 2 * 64, 64);
+		wr(b + 0x2000 + 64 + 40, 3, 4);
+		bytes("broken/broken.bin", b, sizeof b);
+		CHECK(portvk_port(dir, "Broken.sh") == PORTVK_GL, "nor one whose names are in a section past its last");
+		wr(b + 0x2000 + 64 + 40, 2, 4);
+		bytes("broken/broken.bin", b, sizeof b);
+		CHECK(portvk_port(dir, "Broken.sh") == PORTVK_OWN, "and with its tables right again it has Vulkan");
+		/* Tables that are there, and larger than any program's: not read
+		 * into the launcher's memory. The files are mostly a hole */
+		wr(b + 0x2000 + 64 + 32, 24 * 400000, 8);
+		bytes("broken/broken.bin", b, sizeof b);
+		if (truncate(path, 10 << 20)) { printf("  FAIL cannot make %s larger\n", path); fails++; }
+		CHECK(portvk_port(dir, "Broken.sh") == PORTVK_GL, "one with 9 MB of symbols is not read");
+		wr(b + 0x2000 + 64 + 32, 24 * 5, 8);
+		wr(b + 0x2000 + 128 + 32, 9 << 20, 8);
+		bytes("broken/broken.bin", b, sizeof b);
+		if (truncate(path, 10 << 20)) { printf("  FAIL cannot make %s larger\n", path); fails++; }
+		CHECK(portvk_port(dir, "Broken.sh") == PORTVK_GL, "nor one with 9 MB of names");
+	}
+
+	/* The launcher's own thread reads a port: one made to take long must not
+	 * hold it. 5000 files whose names are all but in a script as long as is
+	 * read; the processor's time, so that other work here does not count */
+	{
+		static char text[(32 << 10) + 2];
+		const char *head = "#!/bin/bash\nGAMEDIR=\"/$directory/ports/long\"\n./long.bin\n";
+		char name[1200], stem[64];
+		clock_t t;
+		size_t i;
+		int k;
+
+		memset(text, 'a', sizeof text);
+		memcpy(text, head, strlen(head));
+		for (i = strlen(head) + 79; i < sizeof text; i += 80) text[i] = '\n';
+		memset(stem, 'a', sizeof stem);
+		stem[sizeof stem - 1] = '\0';
+		elf("long/long.bin", 64, true, ES2);
+		for (k = 0; k < 5000; k++) {
+			snprintf(name, sizeof name, "long/%sb%05d", stem, k);
+			put(name, "");
+		}
+		text[32 << 10] = '\0';
+		put("Long.sh", text);
+		t = clock();
+		CHECK(portvk_port(dir, "Long.sh") == PORTVK_GL, "a script of 32 KB is read whole");
+		t = clock() - t;
+		printf("       (%.3f s for 5000 files)\n", (double)t / CLOCKS_PER_SEC);
+		CHECK(t < CLOCKS_PER_SEC / 2, "and thousands of files beside it take no time worth a word");
+		text[32 << 10] = 'a';
+		put("Long.sh", text);
+		CHECK(portvk_port(dir, "Long.sh") == PORTVK_NONE, "one letter more, and the port has no choice: no guess from its first part");
 	}
 
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);

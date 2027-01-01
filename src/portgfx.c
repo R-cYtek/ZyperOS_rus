@@ -186,11 +186,11 @@ bool portgfx_measured(const char *faster, const char *script)
 	return false;
 }
 
-const char *portgfx_word(const char *kept, const char *faster, const char *script)
+const char *portgfx_word(const char *kept, const char *faster, const char *script, bool fna)
 {
 	if (kept && !strcmp(kept, PORTGFX_VULKAN)) return PORTGFX_VULKAN;
 	if (kept && !strcmp(kept, PORTGFX_OPENGL)) return PORTGFX_OPENGL;
-	return portgfx_measured(faster, script) ? PORTGFX_VULKAN : PORTGFX_OPENGL;
+	return fna && portgfx_measured(faster, script) ? PORTGFX_VULKAN : PORTGFX_OPENGL;
 }
 
 const char *portgfx_other(const char *word)

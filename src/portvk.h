@@ -16,7 +16,8 @@
  *   ES 3 by its name;
  *   a script that starts a window system of its own (Weston), whose first
  *   picture would be taken for the port's;
- *   one that asks for RetroArch, which ZyperOS does not have.
+ *   one that asks for RetroArch, which ZyperOS does not have;
+ *   one longer than any port's (32 KB), which is not read.
  *
  * What no file says is seen at the start: a port that shows no picture with
  * Vulkan starts again with OpenGL (src/portgfx.h).

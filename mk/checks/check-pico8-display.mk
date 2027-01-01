@@ -20,7 +20,8 @@ CHECKS += check-pico8-display
 #| one the player quit not started again; "vulkan" as that eighth field, for the image's second
 #| Mesa: its variables and nothing else, a start with OpenGL the same to the last variable with that
 #| Mesa in the image and without it, and so is the second start of one that crashed with no
-#| picture; one that something else drew for a minute not started again; then the real
+#| picture; one that something else drew for a minute not started again, and splash asked to note that
+#| for a start with that Mesa alone; then the real
 #| launcher in desk mode's dummy window as portkeys starts it (`--port-menu PICO8 CART`): a game's
 #| tabs, on Game's Continue, R1 the Display tab on its Display row (the mode `display.PICO8`
 #| keeps), Left and Right stepping nothing, A its list, another mode asking "Start the cart again?"

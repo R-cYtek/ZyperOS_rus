@@ -123,6 +123,7 @@ def launch_sh(tmp):
                 .replace('/usr/lib/zyperos/portroot', str(d / 'sys/portroot'))
                 .replace('/usr/lib/fna3d/libFNA3D.so.0', str(d / 'sys/libFNA3D.so.0'))
                 .replace('/usr/lib/zyperos/vulkan', str(d / 'sys/vulkan'))
+                .replace('/usr/lib/zyperos/splash', str(d / 'sys/splash'))
                 .replace('/usr/lib/zyperos/portstate', str(d / 'sys/portstate')).replace('/run/zyperos', str(d / 'run')))
 
     def put(path, text, run=True):
@@ -150,6 +151,17 @@ def launch_sh(tmp):
         # a panel mounted turned, as the Pixel 2's
         if 'turned' in system:
             put(d / 'sys/class/drm/card0-DSI-1/modes', '480x640\n', False)
+        # the loading screen's picture, and splash, which holds it: each start
+        # of it says where its note of a port that something else drew goes
+        if 'screen' in system:
+            put(d / 'tmp/zyperos_loading.raw', 'x', False)
+            put(d / 'sys/splash', f'''#!/bin/sh
+echo "splash note=$SPLASH_DREW" >> "{calls}"
+trap 'exit 0' TERM
+[ -z "$SPLASH_READY_FD" ] || echo ready >&3
+exec 3>&-
+while :; do sleep 0.05; done
+''')
         # splash's note of a port that something else drew for a minute: from
         # an earlier start ('olddrew'), and made while this one runs ('drew')
         if 'olddrew' in system:
@@ -398,6 +410,16 @@ exit 0
               f'on a panel mounted turned: its turn, for the driver too ({sorted(env - before - driver)})')
         lines, log, gfx, mounts, (env, again) = start(('vulkan', 'zink', 'turned'))
         check(env - before == {'SDL_KMSDRM_ROTATION=270'}, 'and with OpenGL there SDL\'s turn alone, as before')
+        mark = f'splash note={d}/tmp/zyperos_port_drew'
+
+        def holds(out):
+            return [l for l in out[0] if l.startswith('splash note=')]
+        held = holds(start(('vulkan', 'zink', 'turned', 'screen')))
+        check(held == ['splash note='], f'the loading screen of a start with OpenGL looks at nobody\'s picture ({held})')
+        held = holds(start(('vulkan', 'zink', 'turned', 'screen', 'draws'), asked))
+        check(held == [mark], f'the one of a start with that Mesa notes what else draws ({held})')
+        held = holds(start(('vulkan', 'zink', 'turned', 'screen', 'crashes'), asked))
+        check(held == [mark, 'splash note='], f'and after a start with no picture, the second one, with OpenGL, notes nothing ({held})')
         for old in ((), ('olddrew',)):
             lines, log, gfx, mounts, (env, again) = start(('vulkan', 'zink', 'crashes') + old, asked)
             check(env - before >= driver and again == before and 'again, with OpenGL' in log,

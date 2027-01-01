@@ -89,8 +89,10 @@ bool portgfx_fits(const char *lib);
  * on this handheld (its profile's vulkan_ports), "|" between, NULL for none */
 bool portgfx_measured(const char *faster, const char *script);
 /* What the port starts with: the kept word if it is one of the two, else
- * Vulkan for a measured port and OpenGL for every other */
-const char *portgfx_word(const char *kept, const char *faster, const char *script);
+ * Vulkan for a measured port and OpenGL for every other. What was measured is
+ * an FNA game with ZyperOS's FNA3D: `fna` false, for a port of the same name
+ * that is none, asks nothing of the list */
+const char *portgfx_word(const char *kept, const char *faster, const char *script, bool fna);
 /* The one Left, Right and A step to */
 const char *portgfx_other(const char *word);
 /* As the row says it: the two names, the same in every language */
