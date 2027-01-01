@@ -63,6 +63,7 @@ charge_limit_load
 charge_limit_sync the charger needs the saved limit before the charging screen opens
 chv_earned_load
 cli_asks
+clipcontrols_write a check's run alone (--shot with --clipcontrols, tools/clipcontrols-check.py): writes a picture and ends, never on a handheld
 clock24_load
 core_load
 coreopts_migrate
