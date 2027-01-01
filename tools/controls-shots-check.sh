@@ -203,7 +203,7 @@ done
 echo "the home's Controls pages, each its own"
 for th in light dark; do
 	p=0
-	while [ "$p" -lt 6 ]; do
+	while [ "$p" -lt 8 ]; do
 		shot "home-$p-$th" --theme "$th" --screen games --controls "$p"
 		[ "$p" -gt 0 ] && other "home page $p ($th) is page $((p - 1))" "home-$p-$th" "home-$((p - 1))-$th"
 		p=$((p + 1))

@@ -6,4 +6,5 @@ CHECKS += check-xfer
 #| (`xfer_set_share`): no place to the File Transfer page by any spelling, never among the roots it lists,
 #| its part-files the server's own at any open; an
 #| installed app's card folder (Books) a place of its own, and never one of the
-#| system's folders by that way: not by "..", a slash, another case of its letters, or a link
+#| system's folders by that way: not by "..", a slash, another case of its letters, or a link; and such a
+#| place come late, after the others, when File Transfer opened before the start knew the apps

@@ -2,11 +2,13 @@
 /* See vidstill.h. */
 #include "vidstill.h"
 
+#include <fcntl.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
 /* The most a still can be: a frame of 640x480 as a PNG is a few hundred
  * kilobytes, and nothing the size of a photo belongs here */
@@ -108,6 +110,141 @@ bool vidstill_read(FILE *f, vidstill *v)
 		v->bytes = (size_t)(b.end - b.at - 8);
 	}
 	return true;
+}
+
+/* ---- the player's name for it --------------------------------------------- */
+
+static const char NAM[4] = { '\251', 'n', 'a', 'm' };
+static const char *const WAY[3] = { "udta", "meta", "ilst" };
+/* All of a FAT card's file, and an index of one */
+#define FILE_MOST  (4ll * 1024 * 1024 * 1024 - 1)
+#define INDEX_MOST (256ll * 1024 * 1024)
+
+bool vidstill_name(FILE *f, char *out, size_t n)
+{
+	int64_t end;
+	box b;
+	size_t k;
+
+	*out = '\0';
+	if (fseeko(f, 0, SEEK_END) != 0 || (end = (int64_t)ftello(f)) <= 0) return false;
+	if (!find(f, 0, end, "moov", &b) || !find(f, b.at, b.end, "udta", &b) || !find(f, b.at, b.end, "meta", &b) ||
+	    !find(f, b.at + 4, b.end, "ilst", &b) || !find(f, b.at, b.end, NAM, &b) || !find(f, b.at, b.end, "data", &b) ||
+	    b.end - b.at <= 8)
+		return false;
+	k = (size_t)(b.end - b.at - 8);
+	if (k > n - 1) k = n - 1;
+	if (!get(f, b.at + 8, out, k)) k = 0;
+	/* Never half of a letter: one that goes on past the end goes whole */
+	if (k && b.at + 8 + (int64_t)k < b.end) {
+		uint8_t more;
+
+		if (get(f, b.at + 8 + (int64_t)k, &more, 1) && (more & 0xc0) == 0x80) {
+			while (k && ((uint8_t)out[k - 1] & 0xc0) == 0x80) k--;
+			if (k) k--;
+		}
+	}
+	out[k] = '\0';
+	return out[0] != '\0';
+}
+
+static void put32(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t)(v >> 24), p[1] = (uint8_t)(v >> 16), p[2] = (uint8_t)(v >> 8), p[3] = (uint8_t)v;
+}
+
+static size_t put_box(uint8_t *to, const char *four, size_t size)
+{
+	put32(to, (uint32_t)size);
+	memcpy(to + 4, four, 4);
+	return 8;
+}
+
+/* What is in a box, `n` bytes at `p`, written to `to` with the name in its place
+ * below WAY[deep]: how many bytes, or BAD where it is no boxes */
+#define BAD SIZE_MAX
+static size_t renamed(const uint8_t *p, size_t n, int deep, const char *name, uint8_t *to)
+{
+	const size_t len = strlen(name);
+	size_t at = 0, w = 0;
+	bool had = false;
+
+	/* A meta has four bytes before its boxes */
+	if (deep == 2) {
+		if (n < 4) return BAD;
+		memcpy(to, p, 4);
+		at = w = 4;
+	}
+	while (at + 8 <= n) {
+		const uint32_t size = be32(p + at);
+
+		if (size < 8 || size > n - at) return BAD;
+		if (deep < 3 && !had && !memcmp(p + at + 4, WAY[deep], 4)) {
+			const size_t k = renamed(p + at + 8, size - 8, deep + 1, name, to + w + 8);
+
+			if (k == BAD) return BAD;
+			put_box(to + w, WAY[deep], 8 + k);
+			w += 8 + k;
+			had = true;
+		} else if (deep < 3 || memcmp(p + at + 4, NAM, 4) != 0) {
+			memcpy(to + w, p + at, size);
+			w += size;
+		}
+		at += size;
+	}
+	if (deep == 3 && len) {
+		w += put_box(to + w, NAM, 24 + len);
+		w += put_box(to + w, "data", 16 + len);
+		put32(to + w, 1);              /* UTF-8 */
+		put32(to + w + 4, 0);
+		memcpy(to + w + 8, name, len);
+		w += 8 + len;
+	} else if (deep < 3 && !had && len) {
+		static const uint8_t none[4 + 33] = { 0, 0, 0, 0,   0, 0, 0, 33, 'h', 'd', 'l', 'r', 0, 0, 0, 0, 0, 0, 0, 0,
+		                                      'm', 'd', 'i', 'r', 'a', 'p', 'p', 'l' };
+		const size_t head = deep == 1 ? sizeof none : 0;
+		const size_t k = renamed(none, head, deep + 1, name, to + w + 8);
+
+		put_box(to + w, WAY[deep], 8 + k);
+		w += 8 + k;
+	}
+	return w;
+}
+
+bool vidstill_rename(const char *path, const char *name)
+{
+	const int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
+	FILE *f = fd >= 0 ? fdopen(fd, "r+b") : NULL;
+	int64_t end, n = 0;
+	uint8_t *was = NULL, *is = NULL;
+	size_t k = 0;
+	bool ok = false;
+	box moov;
+
+	if (!f) {
+		if (fd >= 0) close(fd);
+		return false;
+	}
+	/* All that is added at the most: the name, and the boxes it is in */
+	if (fseeko(f, 0, SEEK_END) != 0 || (end = (int64_t)ftello(f)) <= 0 || !find(f, 0, end, "moov", &moov)) goto out;
+	n = moov.end - moov.at;
+	if (n > INDEX_MOST || !(was = malloc((size_t)n)) || !(is = malloc((size_t)n + strlen(name) + 256)) ||
+	    !get(f, moov.at, was, (size_t)n) || (k = renamed(was, (size_t)n, 0, name, is + 8)) == BAD)
+		goto out;
+	put_box(is, "moov", 8 + k);
+	if (end + 8 + (int64_t)k > FILE_MOST) goto out;
+	if (pwrite(fd, is, 8 + k, (off_t)end) != (ssize_t)(8 + k) || fsync(fd) != 0) {
+		if (ftruncate(fd, (off_t)end) != 0) perror(path);
+		goto out;
+	}
+	/* "koov" is no box anything knows, and is stepped over as "free" is */
+	ok = pwrite(fd, "k", 1, (off_t)(moov.at - 4)) == 1 && fsync(fd) == 0;
+	if (ok && pwrite(fd, "free", 4, (off_t)(moov.at - 4)) != 4) perror(path);
+out:
+	free(was);
+	free(is);
+	if (fclose(f) != 0) ok = false;
+	return ok;
 }
 
 void *vidstill_bytes(FILE *f, size_t *n)

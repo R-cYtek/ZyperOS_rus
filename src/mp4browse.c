@@ -821,8 +821,8 @@ static mp4_exit play_film(app *a, const film_ctx *film)
 	const char *path = g_mp4.tracks[g_mp4.albums[film->al].first].path;
 	if (!mpage_loaded() || strcmp(mp4c_path(), path))
 		video_films(film->b->ids, film->b->n, film->al);
-	else if (!mp4c_playing())
-		mp4c_toggle();
+	else
+		mp4c_go_on();
 	return mp4_now_screen(a);
 }
 
@@ -990,9 +990,9 @@ static bool clip_accept(app *a, mpage *p, mp4_exit *how)
 		if (list->queue != mp4c_queue_left() || !mp4c_is_videos()) return false;
 		if (mp4c_now()->index != p->cursor) {
 			if (!mp4c_clip_jump(p->cursor)) return false;
-		} else if (!mp4c_playing()) {
+		} else {
 			/* The last item can finish while this page is open. */
-			mp4c_toggle();
+			mp4c_go_on();
 		}
 		*how = mp4_now_screen(a);
 	}

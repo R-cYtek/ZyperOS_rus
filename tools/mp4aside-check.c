@@ -46,6 +46,7 @@ static size_t g_have;
 static const char *g_state = "stopped";
 static double g_at;
 static unsigned g_play;
+static bool g_slow;              /* a PLAY's file is not open until opens() */
 
 static void say(const char *l)
 {
@@ -73,10 +74,10 @@ static void heard(const char *l)
 		snprintf(g_file, sizeof g_file, "%.*s", (int)strcspn(path + 5, "\t"), path + 5);
 		g_at = at ? atof(at + 4) : 0;
 		g_state = strstr(l, "\tpaused=1") ? "paused" : "playing";
-		state();
+		if (!g_slow) state();
 	} else if (!strcmp(l, "PAUSE") || !strcmp(l, "RESUME") || !strcmp(l, "STOP")) {
 		g_state = l[0] == 'P' ? "paused" : l[0] == 'R' ? "playing" : "stopped";
-		state();
+		if (!g_slow) state();
 	}
 }
 
@@ -127,6 +128,13 @@ static void ends(void)
 	turn();
 }
 
+static void opens(void)
+{
+	g_slow = false;
+	state();
+	turn();
+}
+
 static bool asked(const char *what)
 {
 	const bool there = strstr(g_said, what) != NULL;
@@ -134,6 +142,57 @@ static bool asked(const char *what)
 	if (!there) printf("       not said: %s; said: %s\n", what, g_said);
 	g_said[0] = '\0';
 	return there;
+}
+
+/* The music of Album's slideshow: songs beside the queue, silence in their
+ * place, and MP4 asked for a queue of its own over them */
+static void beside(const char *const *songs, int n)
+{
+	static const char *const OTHER[] = { "Music/B/x.mp3", "Music/B/y.mp3" };
+	const muq_mode was = mp4c_mode();
+
+	g_slow = false;
+	mp4c_play(songs, n, 1, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	g_at = 42;
+	state();
+	turn();
+	g_said[0] = '\0';
+	mp4c_aside_songs(OTHER, 2, false);
+	turn();
+	ck(asked("PLAY\tpath=/card/Music/B/x.mp3") && mp4c_aside_on() && !mp4c_is_videos(), "songs beside the queue play");
+	ends();
+	ends();
+	ck(!strcmp(g_file, "/card/Music/B/x.mp3") && mp4c_playing(), "round and round");
+	mp4c_aside_songs(OTHER, 2, true);
+	turn();
+	ck(mp4c_playing() && !strncmp(mp4c_path(), "Music/B/", 8) && mp4c_mode() == was, "a second list, shuffled, and MP4's own mode as it was");
+	mp4c_aside_quiet();
+	turn();
+	ck(mp4c_aside_on() && !mp4c_heard() && !strcmp(g_state, "stopped"), "silence in their place");
+	mp4c_aside_end();
+	turn();
+	ck(mp4c_playing() && !strcmp(mp4c_path(), "Music/A/02.mp3") && mp4c_track(2) && !strcmp(mp4c_track(2), "Music/A/03.mp3") && !mp4c_track(3),
+	   "and after them the album is back, on its song");
+	ck(fabs(g_at - 42) < 2 && mp4c_mode() == was && !strcmp(mp4c_now()->artist, "An Artist"), "where it was in it, in its mode, with its names");
+	/* A queue of its own asked of MP4 over the slideshow stays */
+	mp4c_aside_songs(OTHER, 2, false);
+	turn();
+	mp4c_aside_over();
+	mp4c_play(songs, n, 2, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	g_said[0] = '\0';
+	mp4c_aside_end();
+	turn();
+	ck(!mp4c_aside_on() && !g_said[0] && mp4c_playing() && !strcmp(mp4c_path(), "Music/A/03.mp3"), "a queue asked for over them stays as they end");
+	/* A video of Album's is not ended by it */
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
+	turn();
+	mp4c_aside_over();
+	ck(mp4c_aside_on(), "a video beside the queue is not over by that");
+	mp4c_aside_end();
+	turn();
+	ck(!strcmp(mp4c_path(), "Music/A/03.mp3"), "and gives it back");
 }
 
 int main(int argc, char **argv)
@@ -152,29 +211,29 @@ int main(int argc, char **argv)
 	mp4c_set_video_mode(MUQ_REPEAT_ONE);
 
 	/* Nothing before it */
-	mp4c_aside("Screenshots/SNES/a.mp4");
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
 	ck(mp4c_aside_on() && (mp4c_waiting() || mp4c_playing()), "a video is asked for");
 	turn();
 	ck(asked("PLAY\tpath=/card/Screenshots/SNES/a.mp4"), "and plays");
 	ck(mp4c_playing() && !mp4c_waiting() && mp4c_is_videos(), "as a video");
 	mp4c_toggle();
 	turn();
-	ck(g_play && mp4c_aside_play() == g_play, "pause keeps the Album PLAY number");
+	ck(g_play && mp4c_play_id() == g_play, "pause keeps the PLAY's number");
 	ck(asked("PAUSE") && mp4c_now()->state == MU_PAUSED, "held");
 	mp4c_toggle();
 	turn();
-	ck(mp4c_aside_play() == g_play, "resume keeps the Album PLAY number");
+	ck(mp4c_play_id() == g_play, "resume keeps the PLAY's number");
 	ck(asked("RESUME") && mp4c_playing(), "and on");
 	ends();
 	ck(!mp4c_playing() && !mp4c_waiting() && mp4c_now()->state == MU_STOPPED && !strstr(g_said, "PLAY"),
 	   "at its end it stops, whatever Repeat says");
 	mp4c_aside_end();
 	turn();
-	ck(!mp4c_aside_play(), "leaving Album clears the picture owner");
+	ck(!mp4c_play_id(), "leaving it, no picture is its");
 	ck(!mp4c_aside_on() && !mp4c_heard() && !mp4c_track(0) && !strstr(g_said, "PLAY"), "nothing was playing, and nothing is");
 	ck(asked("STOP") && !strcmp(g_state, "stopped"), "the daemon is told to stop");
 	/* Left in its middle, the same: never a video heard with no screen */
-	mp4c_aside("Screenshots/SNES/a.mp4");
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
 	turn();
 	mp4c_aside_end();
 	turn();
@@ -184,16 +243,16 @@ int main(int argc, char **argv)
 	 * another PLAY replaces it, including a replay of the very same file. */
 	for (int same = 0; same <= 1; same++) {
 		char late[512];
-		mp4c_aside("Screenshots/SNES/a.mp4");
+		mp4c_aside("Screenshots/SNES/a.mp4", 0);
 		turn();
 		unsigned old = g_play;
-		mp4c_aside(same ? "Screenshots/SNES/a.mp4" : "Screenshots/SNES/b.mp4");
+		mp4c_aside(same ? "Screenshots/SNES/a.mp4" : "Screenshots/SNES/b.mp4", 0);
 		snprintf(late, sizeof late, "ERROR\twhy=old\tpath=%s\tplay=%u\nSTATE\tstate=stopped\tpath=%s\tplay=%u\n",
 		         "/card/Screenshots/SNES/a.mp4", old, "/card/Screenshots/SNES/a.mp4", old);
 		g_said[0] = '\0';
 		say(late);
 		turn();
-		ck(g_play && g_play != old && mp4c_aside_play() == g_play, "replacement has its own PLAY number");
+		ck(g_play && g_play != old && mp4c_play_id() == g_play, "replacement has its own PLAY number");
 		ck(mp4c_playing() && !mp4c_take_failed() && !strstr(g_said, "STOP"),
 		   same ? "a late error cannot stop a replay" : "a late error cannot stop the next video");
 		say(late);
@@ -204,7 +263,7 @@ int main(int argc, char **argv)
 	turn();
 	/* A video can fail before the decoder identifies a picture. Only the
 	 * launcher knows it is a video, and will not ask for a next track. */
-	mp4c_aside("Screenshots/SNES/broken.mp4");
+	mp4c_aside("Screenshots/SNES/broken.mp4", 0);
 	turn();
 	g_said[0] = '\0';
 	say("ERROR\twhy=no picture\n");
@@ -221,11 +280,11 @@ int main(int argc, char **argv)
 	state();
 	turn();
 	g_said[0] = '\0';
-	mp4c_aside("Screenshots/SNES/a.mp4");
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
 	turn();
 	ck(asked("PLAY\tpath=/card/Screenshots/SNES/a.mp4\tat=0.0") && !strcmp(mp4c_track(0), "Screenshots/SNES/a.mp4") && !mp4c_track(1),
 	   "over music, the video alone");
-	mp4c_aside("Screenshots/SNES/b.mp4");
+	mp4c_aside("Screenshots/SNES/b.mp4", 0);
 	turn();
 	ck(asked("PLAY\tpath=/card/Screenshots/SNES/b.mp4"), "another in its place");
 	mp4c_aside_end();
@@ -272,7 +331,7 @@ int main(int argc, char **argv)
 	mp4c_toggle();
 	turn();
 	g_said[0] = '\0';
-	mp4c_aside("Screenshots/SNES/a.mp4");
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
 	turn();
 	mp4c_aside_end();
 	turn();
@@ -319,6 +378,58 @@ int main(int argc, char **argv)
 	ck(discarded && g_play != discarded && mp4c_playing() && !mp4c_take_ended(ended, sizeof ended) &&
 	   !mp4c_take_failed() && !strstr(g_said, "STOP") && !strstr(g_said, "PLAY"),
 	   "discarded ERROR, STATE and END cannot interrupt the same file on replay");
+
+	/* A video that still opens, after a song that was paused: "play" of it
+	 * leaves it alone, and the key that holds it lets it go again */
+	mp4c_play(SONGS, 3, 0, 0, false, 1.0, "An Artist", "An Album");
+	turn();
+	mp4c_toggle();
+	turn();
+	g_slow = true;
+	mp4c_play_videos(VIDEOS, 2, 0, 0, 1.0, NULL, NULL);
+	turn();
+	g_said[0] = '\0';
+	mp4c_go_on();
+	turn();
+	ck(!g_said[0] && mp4c_to_play(), "play again on a video that opens says nothing");
+	mp4c_toggle();
+	turn();
+	ck(asked("PAUSE") && !mp4c_to_play(), "held as it opens");
+	mp4c_toggle();
+	turn();
+	ck(asked("RESUME") && mp4c_to_play(), "and let go by the same key");
+	mp4c_toggle();
+	turn();
+	g_said[0] = '\0';
+	mp4c_go_on();
+	turn();
+	ck(asked("RESUME") && mp4c_to_play(), "or by play again");
+	ck(!mp4c_round_of(), "its first round follows none");
+	opens();
+	ck(mp4c_playing() && !mp4c_now()->index, "it opens, and plays");
+	mp4c_go_on();
+	turn();
+	ck(!strstr(g_said, "PAUSE") && !strstr(g_said, "PLAY"), "play on what plays says nothing");
+
+	/* Repeat One, its next round, and another video after it */
+	const unsigned round = g_play;
+	g_slow = true;
+	ends();
+	ck(asked("PLAY\tpath=/card/Videos/Artist Live/a.mp4") && mp4c_round_of() == round, "a round knows the one before it");
+	opens();
+	ck(mp4c_playing() && mp4c_round_of() == round, "and keeps it as it plays");
+	mp4c_next();
+	turn();
+	ck(asked("PLAY\tpath=/card/Videos/Artist/Set/b.mp4") && !mp4c_round_of(), "another video is no round of it");
+
+	/* Stopped as it opens */
+	g_slow = true;
+	mp4c_play_videos(VIDEOS, 2, 0, 0, 1.0, NULL, NULL);
+	turn();
+	mp4c_stop();
+	ck(!mp4c_to_play() && !mp4c_heard(), "a video stopped as it opens is not to play");
+
+	beside(SONGS, 3);
 
 	printf("mp4aside: %d checks, %d failed\n", checks, fails);
 	return fails != 0;

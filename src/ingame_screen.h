@@ -125,6 +125,11 @@ void game_menu(app *a);
 /* Reset Game's hotkey: its question over the paused game, then RESET or
  * not and back to the game (PAUSED for=reset) */
 void game_reset_ask(app *a);
+/* Back to what Diatom paused, over its frame `bg`, as every menu over a game
+ * goes back; and a clip's menu, or what is asked over it, ended by POWER
+ * (src/clip_screen.c) */
+void game_go_on(app *a, SDL_Texture *bg);
+void game_power_off(app *a);
 /* MENU's lock chord over a game Diatom paused for it (PAUSED for=lock):
  * the lock landscape while the game is paused,
  * then the game again (src/menukeys.h) */

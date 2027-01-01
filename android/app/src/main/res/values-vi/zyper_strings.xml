@@ -71,16 +71,16 @@
     <string name="zy_update_none">Thẻ này không có ZyperOS để cập nhật.</string>
     <string name="zy_fix_dark">Sửa màn hình tối</string>
     <string name="zy_fix_dark_what">Dành cho R36S không hiển thị gì kể từ khi cập nhật. Trò chơi và bản lưu của bạn vẫn còn.</string>
-    <string name="zy_install_zyperos">Cài đặt ZyperOS</string>
-    <string name="zy_erase_install">Xóa và cài đặt</string>
+    <string name="zy_install_zyperos">Cài ZyperOS</string>
+    <string name="zy_erase_install">Xóa sạch và cài đặt</string>
     <string name="zy_erase_what">Xóa mọi thứ trên thẻ, rồi cài ZyperOS lên.</string>
     <string name="zy_action_add_note">Thêm PICO-8 hoặc PortMaster vào thẻ đã có ZyperOS, và Cập nhật qua Flash Drive, có trong ZyperOS Installer trên máy tính. Chúng ghi vào phân vùng trò chơi của thẻ, việc mà ứng dụng này không làm được.</string>
     <string name="zy_need_action">Hãy chọn việc cần làm.</string>
-    <string name="zy_need_board">Hãy chọn bo mạch của bạn, hoặc Không chắc.</string>
+    <string name="zy_need_board">Hãy chọn bo mạch của bạn, hoặc chọn “Không chắc”.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">%1$s của bạn dùng bo mạch nào?</string>
-    <string name="zy_board_sub">Tên được in trên bo mạch, dưới nắp lưng. Nó cho thẻ biết cần điều khiển màn hình nào. Một chip RAM ở góc trên bên trái, cạnh chip Rockchip, nghĩa là bo mạch nhái, kể cả khi in R36S-V12: nó nằm trong Bo mạch nhái.</string>
+    <string name="zy_board_sub">Tên được in trên bo mạch, dưới nắp lưng. Nó cho thẻ biết cần điều khiển màn hình nào. Một chip RAM ở góc trên bên trái, cạnh chip Rockchip, nghĩa là bo mạch clone, kể cả khi in R36S-V12: nó nằm trong Bo mạch clone.</string>
     <string name="zy_stock_head">Không thấy tên?</string>
     <string name="zy_stock_read">Đọc thẻ gốc của tôi</string>
     <string name="zy_stock_pick">Chọn một tệp .dtb</string>
@@ -95,11 +95,11 @@
     <string name="zy_stock_put_back">Sau đó hãy cho thẻ dành cho ZyperOS vào lại đầu đọc.</string>
     <string name="zy_board_group_common">Phổ biến nhất</string>
     <string name="zy_board_group_other">Bo mạch khác</string>
-    <string name="zy_board_group_clone">Bo mạch nhái</string>
+    <string name="zy_board_group_clone">Bo mạch clone</string>
     <string name="zy_board_group_panel">Theo màn hình</string>
-    <string name="zy_board_clone_hint">Bo mạch có một chip RAM ở góc trên bên trái, cạnh chip Rockchip, là bản nhái, kể cả khi in R36S-V12 (V12 thật có hai chip). Tên gọi theo dArkOS.</string>
-    <string name="zy_board_group_motor">Động cơ rung</string>
-    <string name="zy_motor_title">Động cơ rung được lắp thêm vào R36S này</string>
+    <string name="zy_board_clone_hint">Bo mạch có một chip RAM ở góc trên bên trái, cạnh chip Rockchip, là bo mạch clone, kể cả khi in R36S-V12 (V12 thật có hai chip). Tên gọi theo dArkOS.</string>
+    <string name="zy_board_group_motor">Mô-tơ rung</string>
+    <string name="zy_motor_title">Có mô-tơ rung</string>
     <string name="zy_motor_off">Chỉ khi bạn hoặc cửa hàng đã lắp một cái bên trong. Nếu không bật, nó sẽ chạy liên tục.</string>
     <string name="zy_motor_on">Nó chạy khi trò chơi rung và đứng yên trong thời gian còn lại.</string>
     <string name="zy_board_not_sure">Không chắc</string>
@@ -148,7 +148,7 @@
     <string name="zy_need_system">Hãy bật ít nhất một hệ máy.</string>
 
     <!-- Review -->
-    <string name="zy_review_title_erase">Xóa thẻ này?</string>
+    <string name="zy_review_title_erase">Xóa sạch thẻ này?</string>
     <string name="zy_review_title_update">Cập nhật thẻ này?</string>
     <string name="zy_review_sub">Hãy kiểm tra thẻ và các lựa chọn của bạn, rồi bắt đầu.</string>
     <string name="zy_review_gone">Thẻ không còn ở đó</string>
@@ -163,11 +163,11 @@
     <string name="zy_review_update_what">%1$s thay hệ thống trên thẻ. Trò chơi, nhạc và bản lưu vẫn còn.</string>
     <string name="zy_review_board">Bo mạch: %1$s.</string>
     <string name="zy_review_panel">Tấm nền màn hình: %1$s.</string>
-    <string name="zy_review_motor_added">đã lắp thêm động cơ rung</string>
-    <string name="zy_review_motor">Động cơ rung bạn lắp thêm chạy trong trò chơi, không chạy liên tục.</string>
-    <string name="zy_review_erase_tick">Xóa %1$s, %2$s</string>
+    <string name="zy_review_motor_added">đã lắp thêm mô-tơ rung</string>
+    <string name="zy_review_motor">Mô-tơ rung bạn lắp thêm chạy trong trò chơi, không chạy liên tục.</string>
+    <string name="zy_review_erase_tick">Xóa sạch %1$s, %2$s</string>
     <string name="zy_review_hint">Hãy giữ yên điện thoại và đầu đọc thẻ trong lúc ghi thẻ: đầu đọc bị xê dịch có thể mất kết nối.</string>
-    <string name="zy_need_tick">Hãy đánh dấu ô để xóa thẻ này.</string>
+    <string name="zy_need_tick">Hãy đánh dấu ô để xóa sạch thẻ này.</string>
 
     <!-- The write -->
     <string name="zy_working_install">Đang cài ZyperOS</string>

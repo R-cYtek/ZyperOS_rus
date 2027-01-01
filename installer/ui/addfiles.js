@@ -103,10 +103,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	$("basic-tiles").after(sx);
 
 	const SN = (t) => zApp.SHELF_NAME[t] || t;
-	const names = (list, n = 3) => list.length <= n ? list.join(", ") : list.slice(0, n).join(", ") + " and " + (list.length - n) + " more";
-	const sys = (list) => (list.length > 1 ? list.length + " systems: " : "") + names(list);
+	const names = (list, n = 3) => list.length <= n ? trList(list) : tr("{list} and {list2} more", { list: trList(list.slice(0, n)), list2: list.length - n });
+	const sys = (list) => (list.length > 1 ? tr("{list} systems: {names}", { list: list.length, names: names(list) }) : names(list));
 	const size = (b) => zApp.size(b);
-	const btns = '<div class="sx-btns"><button type="button" class="go" data-sx-add>Add Folders…</button><button type="button" data-sx-add>Add Files…</button></div>';
+	const btns = "<div class=\"sx-btns\"><button type=\"button\" class=\"go\" data-sx-add=\"folders\">" + tr("Add Folders…") + "</button><button type=\"button\" data-sx-add>" + tr("Add Files…") + "</button></div>";
 	let whichOpen = false, whyOpen = false, noneOpen = false;
 	const draw = () => {
 		if (!zApp.state.basic) return;
@@ -132,7 +132,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (sx.dataset.key === key) return;
 		sx.dataset.key = key;
 		if (empty) {
-			sx.innerHTML = `<div class="sx-drop"><svg class="sx-plus" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M8 4.6v6.8M4.6 8h6.8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg><b>Add your games, music and videos</b><span class="sx-sub">Choose the folders on your computer that have them. Everything is sorted for you.</span>${btns}<span class="sx-sub">Or drag folders anywhere on this page.</span></div>`;
+			sx.innerHTML = `<div class="sx-drop"><svg class="sx-plus" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M8 4.6v6.8M4.6 8h6.8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg><b>${tr("Add your games, music and videos")}</b><span class="sx-sub">${tr("Choose the folders on your computer that have them. Everything is sorted for you.")}</span>${btns}<span class="sx-sub">${tr("Or drag folders anywhere on this page.")}</span></div>`;
 			return;
 		}
 		// Each row's pixel icon (tools/design-files.py puts them in px/: the
@@ -140,51 +140,50 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// one pixel a cell
 		const px = (name) => `<img class="px" src="px/${name}.png" width="20" height="20" alt="">`;
 		const row = (i, n, what, c, to, cls = "") => `<div class="sx-row ${cls}"><span class="sx-i">${i}</span><b>${n}</b><span class="sx-what">${what}</span><span class="sx-n">${c}</span><span class="sx-to">${to}</span></div>`;
-		const unit = (n, one, many) => n.toLocaleString() + " " + (n === 1 ? one : many);
-		let rows = row("", "Type", "Systems or folders", "Amount", "On the card", "sx-head");
-		if (g.scanning) rows += row(px("cart"), "Games", "Looking…", "", "");
+		const unit = (n, one, many) => trn(n, "{n} " + one, "{n} " + many, { n: n.toLocaleString() });
+		let rows = row("", tr("Type"), tr("Systems or folders"), tr("Amount"), tr("On the card"), "sx-head");
+		if (g.scanning) rows += row(px("cart"), tr("Games"), tr("Looking…"), "", "");
 		// (kept with every system deselected, so its Choose systems… can select one again)
-		else if (on.length || addable().length) rows += row(px("cart"), "Games", (on.length ? sys(gsys) : "No systems selected") + ' <button type="button" class="sx-link" data-sx-sys>Choose systems…</button>',
-			unit(on.length, "game", "games") + " · " + size(on.reduce((m, x) => m + x.bytes, 0)), "Each system's folder in Roms");
+		else if (on.length || addable().length) rows += row(px("cart"), tr("Games"), (on.length ? sys(gsys) : tr("No systems selected")) + " <button type=\"button\" class=\"sx-link\" data-sx-sys>" + tr("Choose systems…") + "</button>",
+			unit(on.length, "game", "games") + " · " + size(on.reduce((m, x) => m + x.bytes, 0)), tr("Each system's folder in Roms"));
 		if (bios.length || miss.length) {
 			const which = miss.map(([b]) => SN(b.tag) + ": " + (b.names || []).join(", ")).join("<br>");
-			rows += row(px(miss.length ? "bios-missing" : "bios"), "BIOS files",
-				(bios.length ? sys(bsys) : "None found") + (miss.length ? `<br><span class="sx-miss">Missing for ${names(msys)}: their games will not start.</span> <button type="button" class="sx-link" data-which>${whichOpen ? "Hide" : "Which files?"}</button>${whichOpen ? "<br>" + which : ""}` : ""),
-				unit(bios.length, "file", "files") + (miss.length ? `<br><span class="sx-miss">${miss.length} missing</span>` : ""),
-				"Bios" + (miss.length ? `<br><button type="button" class="sx-btn sx-fix" data-sx-bios>Add BIOS files…</button>` : "")
+			rows += row(px(miss.length ? "bios-missing" : "bios"), tr("BIOS files||label"),
+				(bios.length ? sys(bsys) : tr("None found")) + (miss.length ? `<br><span class="sx-miss">${tr("Missing for {names}: their games will not start.", { names: names(msys) })}</span> <button type="button" class="sx-link" data-which>${whichOpen ? tr("Hide") : tr("Which files?")}</button>${whichOpen ? "<br>" + which : ""}` : ""),
+				unit(bios.length, "file", "files") + (miss.length ? `<br><span class="sx-miss">${trn(miss.length, "{miss} missing", "{miss} missing", { miss: miss.length })}</span>` : ""),
+				"Bios" + (miss.length ? `<br><button type="button" class="sx-btn sx-fix" data-sx-bios>${tr("Add BIOS files…")}</button>` : "")
 				// a look that left some missing: each one chosen by itself (the user, 2026-12-21)
-				+ (miss.length && g.biosLooked ? miss.map(([b]) => `<br><button type="button" class="sx-link" data-sx-pick="${b.key}" title="Chooses this file on your computer">Choose ${String((b.names || [])[0] || SN(b.tag) + " BIOS").replace(/&/g, "&amp;").replace(/</g, "&lt;")}…</button>`).join("") : ""), miss.length ? "warn" : "");
+				+ (miss.length && g.biosLooked ? miss.map(([b]) => `<br><button type="button" class="sx-link" data-sx-pick="${b.key}" title="${tr("Chooses this file on your computer")}">${tr("Choose {names}…", { names: String((b.names || [])[0] || tr("{SN} BIOS", { SN: SN(b.tag) })).replace(/&/g, "&amp;").replace(/</g, "&lt;") })}</button>`).join("") : ""), miss.length ? "warn" : "");
 		}
 		const md = zApp.mediaOf();
 		const mb = mediaBytes();
-		if (md.games) rows += row(px("boxart"), "Box art and game videos", sys(gsys), unit(md.games, "game", "games") + " · " + size(mb), "Each system's images and videos");
+		if (md.games) rows += row(px("boxart"), tr("Box art and game videos"), sys(gsys), unit(md.games, "game", "games") + " · " + size(mb), tr("Each system's images and videos"));
 		const avRow = (k, i, n, u1, u2, to) => av[k].f ? row(i, n, unit(av[k].f, "folder", "folders"), unit(av[k].n, u1, u2) + " · " + size(av[k].b) + avMade(k).replace(" · ", "<br>"), to) : "";
-		rows += avRow("music", px("songs"), "Songs", "song", "songs", "Music");
-		rows += avRow("menu", px("menu-music"), "Menu Music", "song", "songs", "Menu Music");
-		rows += avRow("books", px("audiobook"), "Audiobooks", "file", "files", "Audiobooks");
-		rows += avRow("videos", px("video"), "Videos", "video", "videos", "Videos");
+		rows += avRow("music", px("songs"), tr("Songs"), "song", "songs", tr("Music"));
+		rows += avRow("menu", px("menu-music"), tr("Menu Music"), "song", "songs", tr("Menu Music"));
+		rows += avRow("books", px("audiobook"), tr("Audiobooks"), "file", "files", tr("Audiobooks"));
+		rows += avRow("videos", px("video"), tr("Videos"), "video", "videos", tr("Videos"));
 		{
 			const A = w.__mkArt;
 			if (A && (av.music.f || av.books.f)) {
 				const al = albums(), r = A.run, need = wanted().length;
 				const have = al.filter((a) => artOfAlbum(a.name) === "tags" || A.got.has(a.name)).length, nf = al.filter((a) => A.miss.has(a.name));
-				const what = r ? `Looking up ${r.at + 1} of ${r.all}: ${esc(r.now)}…`
-					: !A.on ? "Download is off" + (need ? ` · ${need} without art` : "")
-					: need ? `${need} without art` : nf.length ? `Not found: ${nf.map((a) => esc(a.name)).join(", ")}` : "Every album has art";
-				rows += row(px("album"), "Album art", what, `${have} of ${al.length} ${al.length === 1 ? "album" : "albums"}`, "Each album's folder" + (!A.on && need ? `<br><button type="button" class="sx-btn" data-sx-art>Download album art</button>` : ""));
+				const what = r ? tr("Looking up {at} of {all}: {now}…", { at: r.at + 1, all: r.all, now: esc(r.now) })
+					: !A.on ? tr("Download is off") + (need ? " · " + tr("{need} without art", { need }) : "")
+					: need ? tr("{need} without art", { need }) : nf.length ? tr("Not found: {nf}", { nf: nf.map((a) => esc(a.name)).join(", ") }) : tr("Every album has art");
+				rows += row(px("album"), tr("Album art"), what, trn(al.length, "{have} of {al} album", "{have} of {al} albums", { have, al: al.length }), tr("Each album's folder") + (!A.on && need ? `<br><button type="button" class="sx-btn" data-sx-art>${tr("Download album art")}</button>` : ""));
 			}
 		}
-		if (noneOf.length) rows += row(px("cant-copy"), "Not supported", esc(names(noneOf.map((x) => x.name))), notSupportedN(noneOf), `<button type="button" class="sx-btn" data-none aria-expanded="${noneOpen}">${noneOpen ? "Hide" : "Show"}</button>`, "sx-none")
-			+ `<div class="pb-w sx-nl${noneOpen ? " on" : ""}"${noneOpen ? "" : " inert"}><div>${noneOf.map((x) => `<div class="sx-nr" title="${esc(x.dirs.join("\n"))}"><b>${esc(x.name)}</b><span>${unit(x.n, x.unit, x.unit + "s")}</span></div>`).join("")}<p>${notSupportedWhy(noneOf)}</p></div></div>`;
-		if (cant.length) rows += row(px("cant-copy"), "Cannot be copied", whyOpen ? cant.map((x) => esc(x.name) + '<br><span class="sx-why">' + esc(sentence(x.why.charAt(0).toUpperCase() + x.why.slice(1))) + "</span>").join("<br>") : names(cant.map((x) => x.name), 2), unit(cant.length, "file", "files"), `<button type="button" class="sx-btn" data-why aria-expanded="${whyOpen}">${whyOpen ? "Hide" : "Why?"}</button>`, "bad");
+		if (noneOf.length) rows += row(px("cant-copy"), tr("Not supported"), esc(names(noneOf.map((x) => x.name))), notSupportedN(noneOf), `<button type="button" class="sx-btn" data-none aria-expanded="${noneOpen}">${noneOpen ? tr("Hide") : tr("Show")}</button>`, "sx-none") + "<div class=\"pb-w sx-nl" + (noneOpen ? " on" : "") + "\"" + (noneOpen ? "" : " inert") + "><div>" + noneOf.map((x) => `<div class="sx-nr" title="${esc(x.dirs.join("\n"))}"><b>${esc(x.name)}</b><span>${unit(x.n, x.unit, x.unit + "s")}</span></div>`).join("") + "<p>" + notSupportedWhy(noneOf) + "</p></div></div>";
+		if (cant.length) rows += row(px("cant-copy"), tr("Cannot be copied"), whyOpen ? cant.map((x) => esc(x.name) + '<br><span class="sx-why">' + esc(sentence(cap1(trSaid(x.why)))) + "</span>").join("<br>") : names(cant.map((x) => x.name), 2), unit(cant.length, "file", "files"), `<button type="button" class="sx-btn" data-why aria-expanded="${whyOpen}">${whyOpen ? tr("Hide") : tr("Why?")}</button>`, "bad");
 		// (drawn before: its table only. Compress files' row stays as it is, its slider maybe held)
 		const list = sx.querySelector(".sx-list");
 		if (list) { const n = d.createElement("div"); n.className = "sx-list"; n.innerHTML = rows; list.replaceWith(n); return; }
-		sx.innerHTML = `<div class="sx-drop small"><span class="sx-l"><svg class="sx-plus" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M8 4.6v6.8M4.6 8h6.8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg><b>Drag more folders here, or add them</b></span>${btns}</div><div class="sx-list">${rows}</div>`;
+		sx.innerHTML = `<div class="sx-drop small"><span class="sx-l"><svg class="sx-plus" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M8 4.6v6.8M4.6 8h6.8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg><b>${tr("Drag more folders here, or add them")}</b></span>${btns}</div><div class="sx-list">${rows}</div>`;
 		sx.querySelector(".sx-list").before(w.zCompRow());
 	};
 	sx.addEventListener("click", async (e) => {
-		{ const b = e.target.closest("[data-none]"); if (b) { noneOpen = !noneOpen; b.textContent = noneOpen ? "Hide" : "Show"; b.setAttribute("aria-expanded", String(noneOpen)); const l = sx.querySelector(".sx-nl"); l.classList.toggle("on", noneOpen); l.inert = !noneOpen; return; } }
+		{ const b = e.target.closest("[data-none]"); if (b) { noneOpen = !noneOpen; b.textContent = noneOpen ? tr("Hide") : tr("Show"); b.setAttribute("aria-expanded", String(noneOpen)); const l = sx.querySelector(".sx-nl"); l.classList.toggle("on", noneOpen); l.inert = !noneOpen; return; } }
 		if (e.target.closest("[data-why]")) { whyOpen = !whyOpen; draw(); return; }
 		if (e.target.closest("[data-which]")) { whichOpen = !whichOpen; draw(); return; }
 		if (e.target.closest("[data-sx-bios]")) { (zApp.$("bios-look").click()); return; }
@@ -203,7 +202,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const cs = e.target.closest("[data-sx-sys]");
 		if (cs) { e.stopPropagation(); if (d.querySelector(".sx-sysm")) d.querySelector(".sx-sysm").remove(); else sysMenu(); return; }
 		const add = e.target.closest("[data-sx-add]");
-		if (add) addPick(/Folders/.test(add.textContent));
+		if (add) addPick(add.dataset.sxAdd === "folders");
 	});
 	// Easy's Choose systems…: the systems the added folders hold, each selected while any of its games is; a system
 	// deselected leaves all its games out, as deselecting them in Advanced does; selected again, it takes the games a
@@ -215,8 +214,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const list = [...by].sort((a, b) => SN(a[0]).localeCompare(SN(b[0])));
 		const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 		const m = d.createElement("div"); m.className = "mv-menu mk-fmenu mk-fmenu-out sx-sysm";
-		m.innerHTML = `<div class="mk-fhead">Systems copied</div><div class="sx-sysl">` + list.map(([t], i) => `<label class="mk-fopt"><input type="checkbox" data-i="${i}"><span>${esc(SN(t))}</span></label>`).join("")
-			+ `</div><div class="mk-ffoot"><span></span><button type="button" class="mk-fgo">Done</button></div>`;
+		m.innerHTML = "<div class=\"mk-fhead\">" + tr("Systems copied") + "</div><div class=\"sx-sysl\">" + list.map(([t], i) => `<label class="mk-fopt"><input type="checkbox" data-i="${i}"><span>${esc(SN(t))}</span></label>`).join("") + "</div><div class=\"mk-ffoot\"><span></span><button type=\"button\" class=\"mk-fgo\">" + tr("Done") + "</button></div>";
 		const mark = () => list.forEach(([, xs], i) => {
 			m.querySelector(`[data-i="${i}"]`).checked = xs.some((x) => g.on.has(x.id));
 		});
@@ -330,7 +328,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const { key, to, rel } = window.__mv, [from, source, name] = key.split("\n"), a = zApp.state.av;
 			const i = a.items[from].findIndex((it) => it.source === source && it.name === name);
 			if (i < 0) return;
-			const fit = (t) => { t.wont = to === "menu" && !["MP3", "OGG"].includes(t.ext) ? "Menu Music plays MP3 and Ogg, not " + t.ext + "." : null; };
+			const fit = (t) => { t.wont = to === "menu" && !["MP3", "OGG"].includes(t.ext) ? tr("Menu Music plays MP3 and Ogg, not {ext}.", { ext: t.ext }) : null; };
 			let it;
 			if (rel) {
 				const src = a.items[from][i], j = src.tracks.findIndex((t) => t.rel === rel);
@@ -373,7 +371,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			{ t: "Dune (60th Anniversary)", y: 2025, what: "Audiobook · full cast", src: "Open Library", hue: 3 }],
 		"Peter And The Wolf": [
 			{ t: "Peter and the Wolf", y: 1994, what: "Audiobook · narrated by Sting", src: "Open Library", hue: 0 },
-			{ t: "Peter and the Wolf", y: 2004, what: "Audiobook · anniversary edition", src: "Open Library", hue: 1 }],
+			{ t: tr("Peter and the Wolf"), y: 2004, what: tr("Audiobook") + " · " + tr("anniversary edition"), src: "Open Library", hue: 1 }],
 	};
 	// which albums' files carry art themselves: the first song's tags, read once, one album at a time
 	const tagSeen = new Set(); let tagRun = null;
@@ -423,13 +421,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const artFindOne = async (what) => {
 		if (!DEMO) {
 			art.run = { at: 0, all: 1, now: what.name }; showInfo(infoAt);
-			try { await artFind({ k: what.k, name: what.name, n: (what.all || what.tracks).length }); } catch (err) { art.run = null; toast(String(err)); return showInfo(infoAt); }
+			try { await artFind({ k: what.k, name: what.name, n: (what.all || what.tracks).length }); } catch (err) { art.run = null; toast(trSaid(String(err))); return showInfo(infoAt); }
 			art.run = null;
 		}
 		const ms = RELEASES[what.name] || [];
-		if (ms.length > 1 && !isEasy()) { art.ask.add(what.name); art.miss.delete(what.name); toast("More than one release found: choose one"); }
-		else if (ms.length || FOUND[what.name]) { art.got.set(what.name, (ms[0] || {}).src || FOUND[what.name]); art.miss.delete(what.name); toast("Cover found on " + art.got.get(what.name)); }
-		else { art.miss.add(what.name); toast("No cover found online"); }
+		if (ms.length > 1 && !isEasy()) { art.ask.add(what.name); art.miss.delete(what.name); toast(tr("More than one release found: choose one")); }
+		else if (ms.length || FOUND[what.name]) { art.got.set(what.name, (ms[0] || {}).src || FOUND[what.name]); art.miss.delete(what.name); toast(tr("Cover found on {get}", { get: art.got.get(what.name) })); }
+		else { art.miss.add(what.name); toast(tr("No cover found online")); }
 		showInfo(infoAt);
 	};
 	w.__mkArt = art;
@@ -479,7 +477,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (!pop) return;
 		// the tab: Box art becomes Media (games' details, box art and videos, and album art)
 		const tab = d.getElementById("src-media");
-		if (tab) for (const n of tab.childNodes) if (n.nodeType === 3 && /Box art/.test(n.textContent)) n.textContent = "Media ";
+		if (tab) for (const n of tab.childNodes) if (n.nodeType === 3 && n.textContent.trim() === tr("Box art")) n.textContent = tr("Media") + " ";
 		let sec = pop.querySelector(".mk-artpane");
 		if (!sec) {
 			sec = d.createElement("section");
@@ -505,18 +503,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const key = JSON.stringify([al.length, tagged, dl, nf.length, need, r && r.at, r && r.now, art.on, art.how]);
 		if (sec.dataset.key === key) return;
 		sec.dataset.key = key;
-		const why = !al.length ? "Add music or audiobooks first."
-			: r ? `Looking up ${r.at + 1} of ${r.all}: ${esc(r.now)}…`
-			: art.how === "all" ? `Replace: art for all ${al.length} downloaded again. Where none is found, the art there stays.`
-			: need ? `${need} ${need === 1 ? "album has" : "albums have"} no art yet.`
-			: nf.length ? `Not found: ${nf.map((a) => esc(a.name)).join(", ")}. On the handheld, an album with no art gets a made-up cover.` : "Every album has art.";
-		sec.innerHTML = `<h2 class="mh">Album art</h2>
-			<p class="dl-scope"><b>${al.length} ${al.length === 1 ? "album or book" : "albums and books"}</b> on the list: ${tagged} with art in their files, ${dl} downloaded${nf.length ? ", " + nf.length + " not found" : ""}.</p>
-			<label class="dl-row"><input type="checkbox" id="mk-art-on"${art.on ? " checked" : ""}> Download missing album art</label>
-			<div class="dl-row dl-keep"><span>Existing art</span> <span class="seg" role="group" aria-label="Existing art"><button type="button" data-how="missing" aria-pressed="${art.how === "missing"}" data-tip="Download only for albums with no art. Art in the files is kept.">Keep</button><button type="button" data-how="all" aria-pressed="${art.how === "all"}" data-tip="Download for every album, art in the files too.">Replace</button></span></div>
-			<div class="dl-src"><div class="src-h">Download from</div><div class="src-o">MusicBrainz and the Cover Art Archive <span class="ii" data-tip="Albums: looked up by artist, album and number of songs, as the handheld's Album Art does. No account needed. One lookup a second.">ⓘ</span></div><div class="src-o">Open Library <span class="ii" data-tip="Audiobooks: looked up by title and author. No account needed.">ⓘ</span></div></div>
+		const why = !al.length ? tr("Add music or audiobooks first.")
+			: r ? tr("Looking up {at} of {all}: {now}…", { at: r.at + 1, all: r.all, now: esc(r.now) })
+			: art.how === "all" ? tr("Replace: art for all {al} downloaded again. Where none is found, the art there stays.", { al: al.length })
+			: need ? trn(need, "{need} album has no art yet.", "{need} albums have no art yet.", { need })
+			: nf.length ? tr("Not found: {nf}. On the handheld, an album with no art gets a made-up cover.", { nf: nf.map((a) => esc(a.name)).join(", ") }) : tr("Every album has art.");
+		sec.innerHTML = `<h2 class="mh">${tr("Album art")}</h2>
+			<p class="dl-scope">${(al.length === 1 ? (nf.length ? tr("<b>{al} album or book</b> on the list: {tagged} with art in their files, {dl} downloaded, {nf} not found.", { al: al.length, tagged, dl, nf: nf.length }) : tr("<b>{al} album or book</b> on the list: {tagged} with art in their files, {dl} downloaded.", { al: al.length, tagged, dl })) : (nf.length ? tr("<b>{al} albums and books</b> on the list: {tagged} with art in their files, {dl} downloaded, {nf} not found.", { al: al.length, tagged, dl, nf: nf.length }) : tr("<b>{al} albums and books</b> on the list: {tagged} with art in their files, {dl} downloaded.", { al: al.length, tagged, dl })))}</p>
+			<label class="dl-row"><input type="checkbox" id="mk-art-on"${art.on ? " checked" : ""}> ${tr("Download missing album art")}</label>
+			<div class="dl-row dl-keep"><span>${tr("Existing art")}</span> <span class="seg" role="group" aria-label="${tr("Existing art")}"><button type="button" data-how="missing" aria-pressed="${art.how === "missing"}" data-tip="${tr("Download only for albums with no art. Art in the files is kept.")}">${tr("Keep")}</button><button type="button" data-how="all" aria-pressed="${art.how === "all"}" data-tip="${tr("Download for every album, art in the files too.")}">${tr("Replace")}</button></span></div>
+			<div class="dl-src"><div class="src-h">${tr("Download from")}</div><div class="src-o">${tr("MusicBrainz and the Cover Art Archive")} <span class="ii" data-tip="${tr("Albums: looked up by artist, album and number of songs, as the handheld's Album Art does. No account needed. One lookup a second.")}">ⓘ</span></div><div class="src-o">${tr("Open Library")} <span class="ii" data-tip="${tr("Audiobooks: looked up by title and author. No account needed.")}">ⓘ</span></div></div>
 			${r ? `<span class="games-wait-bar mk-artbar"><i></i></span>` : ""}
-			<div class="dl-go"><span class="s-said" role="status"></span>${r ? '<button type="button" id="mk-art-stop">Stop</button>' : ""}<button type="button" class="go" id="mk-art-go"${r || !art.on || (!need && art.how === "missing") || !al.length ? " disabled" : ""}>Download Album Art</button></div>
+			<div class="dl-go"><span class="s-said" role="status"></span>${r ? "<button type=\"button\" id=\"mk-art-stop\">" + tr("Stop") + "</button>" : ""}<button type="button" class="go" id="mk-art-go"${r || !art.on || (!need && art.how === "missing") || !al.length ? " disabled" : ""}>${tr("Download Album Art")}</button></div>
 			<p class="dl-why">${why}</p>`;
 		// (its width set here, not in the HTML: the app's security policy drops style attributes written as HTML)
 		const bar = sec.querySelector(".mk-artbar i"); if (bar) bar.style.width = Math.round(r.at / r.all * 100) + "%";
@@ -534,17 +532,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const relPick = (name, after, host) => {
 		const ms = RELEASES[name] || [], [ar, al] = split(name);
 		const box = d.createElement("div"); box.className = "mk-lk" + (host ? " mk-lk-page" : "");
-		box.innerHTML = `<div class="mk-lk-box"><div class="mk-lk-top"><b>Album art for “${esc(name)}”</b>${host ? lkNav() : ""}<button type="button" class="s-nav mk-lk-x" title="Close (Esc)">×</button></div>
-			<p class="mk-lk-sub">Multiple releases found. Choose a cover.</p>
+		box.innerHTML = `<div class="mk-lk-box"><div class="mk-lk-top"><b>${tr("Album art for “{name}”", { name: esc(name) })}</b>${host ? lkNav() : ""}<button type="button" class="s-nav mk-lk-x" title="${tr("Close (Esc)")}">×</button></div>
+			<p class="mk-lk-sub">${tr("Multiple releases found. Choose a cover.")}</p>
 			<input class="mk-tin mk-lk-q" value="${esc(name)}" spellcheck="false" disabled><div class="mk-lk-list"></div>
-			<p class="mk-lk-credit">${esc((ms[0] || {}).src === "Open Library" ? "Source: Open Library" : "Source: MusicBrainz and Cover Art Archive")}</p></div>`;
+			<p class="mk-lk-credit">${esc((ms[0] || {}).src === "Open Library" ? tr("Source: Open Library") : tr("Source: MusicBrainz and Cover Art Archive"))}</p></div>`;
 		if (!host) lkPrevH = null;
 		(host || sh).append(box);
 		const bx = box.querySelector(".mk-lk-box");
 		const list = (all, first) => {
 			const from = first ? null : bx.getBoundingClientRect().height;
 			box.querySelector(".mk-lk-list").innerHTML = ms.slice(0, all ? ms.length : LK_MAX).map((m, i) => `<button type="button" class="mk-lk-m" data-i="${i}"><img class="mk-sqimg" src="${relPic(name, m, artOf(al + " ".repeat(m.hue), ar))}" alt=""><span><b>${esc(m.t)}</b> <i>${m.y} · ${esc(m.what)}</i><small>${esc(m.src)}</small></span></button>`).join("") + (all ? "" : lkMore(ms.length));
-			for (const b of box.querySelectorAll(".mk-lk-m")) b.onclick = () => { const m = ms[+b.dataset.i]; art.ask.delete(name); art.got.set(name, m.src); art.pick.set(name, m); picFor(m.url, "album_art_get", "about:blank#" + m.url); toast("Cover added: " + (name.split(" - ").slice(1).join(" - ") || name)); done(true); };
+			for (const b of box.querySelectorAll(".mk-lk-m")) b.onclick = () => { const m = ms[+b.dataset.i]; art.ask.delete(name); art.got.set(name, m.src); art.pick.set(name, m); picFor(m.url, "album_art_get", "about:blank#" + m.url); toast(tr("Cover added: {split}", { split: name.split(" - ").slice(1).join(" - ") || name })); done(true); };
 			const mo = box.querySelector(".mk-lk-more"); if (mo) mo.onclick = () => list(true);
 			if (!first) lkFit(bx, from);
 		};
@@ -578,7 +576,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			{ const c = list[n]; if (c && c.video) { const g = vids.find((x) => qOf(x) === c.video); if (g && pickedOf(g)) pst.ask = pst.ask.filter((x) => x !== c.video); } }
 			n += how === "prev" ? -1 : 1;
 			if (n < 0) n = 0;
-			if (n >= list.length) { lkRun = null; lkPrevH = null; if (!choices().length) setTimeout(() => toast("All artwork chosen"), 0); return; }
+			if (n >= list.length) { lkRun = null; lkPrevH = null; if (!choices().length) setTimeout(() => toast(tr("All artwork chosen")), 0); return; }
 			show();
 		};
 		step(false);
@@ -596,8 +594,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			if (one) { try { await applyNow(g, one); took++; } catch (err) { bad = bad || String(err); } } else if (ms.length) pst.ask.push(qOf(g));
 		}
 		pst.run = false;
-		if (bad) toast(bad);
-		if (!quiet) toast(took + (took === 1 ? " poster" : " posters") + " downloaded" + (pst.ask.length ? ". " + pst.ask.length + " need a choice." : ""));
+		if (bad) toast(trSaid(bad));
+		if (!quiet) toast(trn(took, "{took} poster downloaded", "{took} posters downloaded", { took }) + (pst.ask.length ? ". " + trn(pst.ask.length, "{n} needs a choice.", "{n} need a choice.", { n: pst.ask.length }) : ""));
 	};
 
 	// a download goes on with the pane closed: the Media tab shows how far, and a toast says when it's done
@@ -611,12 +609,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		let el = t.querySelector(".mk-tabdl");
 		if (busy && false) {
 			const m = (ga.said.match(/(\d+) of (\d+)/) || []);
-			const txt = r ? `Album art ${r.at + 1} of ${r.all}` : m[1] ? `Box art ${m[1]} of ${m[2]}` : "Downloading…";
+			const txt = r ? tr("Album art {at} of {all}", { at: r.at + 1, all: r.all }) : m[1] ? tr("Box art {m} of {m2}", { m: m[1], m2: m[2] }) : tr("Downloading…");
 			if (!el) { el = d.createElement("span"); el.className = "mk-tabdl"; t.append(el); }
 			if (el.textContent !== "↓ " + txt) el.textContent = "↓ " + txt;
-			t.dataset.tip = "Downloading " + txt + ". Click to view or stop.";
+			t.dataset.tip = tr("Downloading {name}. Click to view or stop.", { name: txt });
 		} else if (el) {
-			el.remove(); t.dataset.tip = "Box art, videos and game details";
+			el.remove(); t.dataset.tip = tr("Box art, videos and game details");
 			if (dlWas && !busy) dlDone();
 		} else if (dlWas && !busy) dlDone();
 	};
@@ -624,8 +622,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const dlDone = () => {
 		dlWas = false;
 		const cs = pickAfter ? choices() : []; pickAfter = false;
-		if (cs.length) toast("Downloads complete. " + cs.length + (cs.length === 1 ? " item needs" : " items need") + " a choice in Artwork.");
-		else toast("Downloads complete");
+		if (cs.length) toast(trn(cs.length, "Downloads complete. {cs} item needs a choice in Artwork.", "Downloads complete. {cs} items need a choice in Artwork.", { cs: cs.length }));
+		else toast(tr("Downloads complete"));
 	};
 	setInterval(tabDl, 250);
 
@@ -694,54 +692,55 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const PXreal = () => {
 		const out = [], nm = (p) => String(p || "").split(/[\\/]/).pop(), dir = (p) => String(p || "").replace(/[\\/][^\\/]*$/, "");
 		const miss = ((zApp.state.games.cardGames || []).filter(zApp.hasProb));
-		if (miss.length) out.push({ where: "SD card", what: miss.length > 1 ? "Games on your SD card are missing files" : "A game on your SD card is missing files",
+		if (miss.length) out.push({ where: "SD card", what: miss.length > 1 ? tr("Games on your SD card are missing files") : tr("A game on your SD card is missing files"),
 			unit: ["game", "games"], games: miss, items: miss.map((x) => ({ name: x.file, note: zApp.probText(x) })),
-			fixes: [[miss.reduce((n, x) => n + x.missing.length, 0) > 1 ? "Choose the Files…" : "Choose the File…", miss.length > 1 ? "Missing files chosen" : "Missing file chosen", "missing"]] });
+			fixes: [[miss.reduce((n, x) => n + x.missing.length, 0) > 1 ? tr("Choose the Files…") : tr("Choose the File…"), miss.length > 1 ? tr("Missing files chosen") : tr("Missing file chosen"), "missing"]] });
 		// the card's .m3u problems (cardprob.rs), each once: the same one is on every disc's row
 		const probs = new Map();
 		// (ScummVM games are their folders, copied whole: never checked for problems)
 		for (const x of (zApp.state.games.cardGames || [])) if (x.tag !== "SCUMMVM") for (const p of x.problems || []) { const k = p.kind + "\n" + p.folder + "\n" + (p.file || p.game) + "\n" + (p.discs || []).join("\n"); if (!probs.has(k)) probs.set(k, p); }
 		const pk = (kind) => [...probs.values()].filter((p) => p.kind === kind);
-		if (pk("no_m3u").length) out.push({ where: "SD card", what: "A game with several discs needs an .m3u file", unit: ["game", "games"], m3uMake: pk("no_m3u"),
-			note: "An .m3u file combines the discs into one game on the handheld.",
-			items: pk("no_m3u").map((p) => ({ name: p.game, note: p.discs.length + " discs · " + p.discs.map(nm).join(", ") })), fixes: [["Make " + (pk("no_m3u").length === 1 ? "the .m3u" : "each .m3u"), "Made at " + SAVE, "m3umake"]] });
-		if (pk("disc_missing").length) out.push({ where: "SD card", what: "A game is missing a disc", unit: ["game", "games"],
-			items: pk("disc_missing").map((p) => ({ name: nm(p.file), note: (p.missing.length === 1 ? "Disc " : "Discs ") + p.missing.join(", ") + " of " + p.discs.length + " missing" })),
-			none: "Add the missing disc in Add Files, or delete the game and copy all of its discs again." });
-		if (pk("m3u_outside").length) out.push({ where: "SD card", what: "A game's discs are in the wrong folder", unit: ["game", "games"],
-			items: pk("m3u_outside").map((p) => ({ name: nm(p.file), note: p.lines.join(" · ") })), none: "The handheld cannot open them there. Delete the game and copy it again." });
-		if (pk("empty_m3u").length) out.push({ where: "SD card", what: "An .m3u file is empty", unit: ["file", "files"],
-			items: pk("empty_m3u").map((p) => ({ name: nm(p.file), note: p.folder })), none: "An .m3u file should list the discs of a game. Delete the empty file from the SD card list." });
+		if (pk("no_m3u").length) out.push({ where: "SD card", what: tr("A game with several discs needs an .m3u file"), unit: ["game", "games"], m3uMake: pk("no_m3u"),
+			note: tr("An .m3u file combines the discs into one game on the handheld."),
+			items: pk("no_m3u").map((p) => ({ name: p.game, note: tr("{discs} discs", { discs: p.discs.length }) + " · " + p.discs.map(nm).join(", ") })), fixes: [[trn(pk("no_m3u").length, "Make the .m3u", "Make each .m3u"), tr("Made at {SAVE}", { SAVE }), "m3umake"]] });
+		if (pk("disc_missing").length) out.push({ where: "SD card", what: tr("A game is missing a disc"), unit: ["game", "games"],
+			items: pk("disc_missing").map((p) => ({ name: nm(p.file), note: trn(p.missing.length, "Disc {missing} of {discs} missing", "Discs {missing} of {discs} missing", { missing: p.missing.join(", "), discs: p.discs.length }) })),
+			none: tr("Add the missing disc in Add Files, or delete the game and copy all of its discs again.") });
+		if (pk("m3u_outside").length) out.push({ where: "SD card", what: tr("A game's discs are in the wrong folder"), unit: ["game", "games"],
+			items: pk("m3u_outside").map((p) => ({ name: nm(p.file), note: p.lines.join(" · ") })), none: tr("The handheld cannot open them there. Delete the game and copy it again.") });
+		if (pk("empty_m3u").length) out.push({ where: "SD card", what: tr("An .m3u file is empty"), unit: ["file", "files"],
+			items: pk("empty_m3u").map((p) => ({ name: nm(p.file), note: p.folder })), none: tr("An .m3u file should list the discs of a game. Delete the empty file from the SD card list.") });
 		const scan = zApp.state.games.scan, dups = zApp.duplicates();
 		if (scan && dups.size) {
 			const groups = new Map();
 			for (const g of scan.games) if (dups.has(g.id)) { const k = g.tag + "\n" + g.name.toLowerCase(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); }
-			for (const gs of groups.values()) out.push({ where: "This computer", what: "Two copies of the same game", unit: ["game", "games"], dup: true, ids: gs.map((g) => g.id), paths: gs.map((g) => g.path),
-				items: gs.map((g) => ({ name: nm(g.path), note: size(g.bytes || 0) + " · " + dir(g.path) })), fixes: [["Keep the selected copy", "One copy kept", "dup"]] });
+			for (const gs of groups.values()) out.push({ where: tr("This computer"), what: tr("Two copies of the same game"), unit: ["game", "games"], dup: true, ids: gs.map((g) => g.id), paths: gs.map((g) => g.path),
+				items: gs.map((g) => ({ name: nm(g.path), note: size(g.bytes || 0) + " · " + dir(g.path) })), fixes: [[tr("Keep the selected copy"), tr("One copy kept"), "dup"]] });
 		}
 		const conv = [], cant = [];
 		for (const k of zApp.AV_KINDS) for (const it of zApp.avItems(k)) for (const t of it.tracks) if (t.wont && zApp.avOn(k, it, t) && !(t.converts && zApp.state.basic)) (t.converts ? conv : cant).push({ name: nm(t.rel || t.path), note: it.name });
 		// (Easy says on its own row how many are converted)
-		if (conv.length) out.push({ where: "This computer", what: "Some songs cannot be played on the handheld", unit: ["song", "songs"], note: "The copies on the SD card are converted. The originals are not changed.",
-			items: conv, fixes: [["Convert " + (conv.length === 1 ? "it" : "all " + conv.length) + " to MP3", "Converted to MP3 when copied"]], agreed: true });
-		if (cant.length) out.push({ where: "This computer", what: "Some files cannot be played on the handheld", unit: ["file", "files"], items: cant,
-			none: "These files cannot be converted. Deselect them, or move them to another type in Audio and Video." });
+		if (conv.length) out.push({ where: tr("This computer"), what: tr("Some songs cannot be played on the handheld"), unit: ["song", "songs"], note: tr("The copies on the SD card are converted. The originals are not changed."),
+			items: conv, fixes: [[trn(conv.length, "Convert it to MP3", "Convert all {conv} to MP3", { conv: conv.length }), tr("Converted to MP3 when copied")]], agreed: true });
+		if (cant.length) out.push({ where: tr("This computer"), what: tr("Some files cannot be played on the handheld"), unit: ["file", "files"], items: cant,
+			none: tr("These files cannot be converted. Deselect them, or move them to another type in Audio and Video.") });
 		// (a file that cannot be added is a line under the list, with why; here, only a game that was selected and refused.
 		// In a migration both are under Not copied: the card they are on is not to be changed)
 		const ca = window.zMig && window.zMig.M.picked ? [] : zApp.cantAdd();
 		const noShelf = ca.filter((x) => x.noShelf), other = ca.filter((x) => x.tag);
-		if (noShelf.length) out.push({ where: "This computer", what: "The system for these files is unknown", unit: ["file", "files"], items: noShelf.map((x) => ({ name: nm(x.path), note: dir(x.path) })),
-			none: "Put each file in a folder named after its system, such as SNES or PlayStation, inside the folder you added. Then click Look Again.", again: true });
-		if (other.length) out.push({ where: "This computer", what: "Some files cannot be added", unit: ["file", "files"], items: other.map((x) => ({ name: nm(x.path), note: x.why })),
-			none: "What is wrong is shown under each file. Once it is fixed, click Look Again. A missing file goes in the same folder. Files you skip will not be copied.", again: true });
+		if (noShelf.length) out.push({ where: tr("This computer"), what: tr("The system for these files is unknown"), unit: ["file", "files"], items: noShelf.map((x) => ({ name: nm(x.path), note: dir(x.path) })),
+			none: tr("Put each file in a folder named after its system, such as SNES or PlayStation, inside the folder you added. Then click Look Again."), again: true });
+		if (other.length) out.push({ where: tr("This computer"), what: tr("Some files cannot be added"), unit: ["file", "files"], items: other.map((x) => ({ name: nm(x.path), note: x.why })),
+			none: tr("What is wrong is shown under each file. Once it is fixed, click Look Again. A missing file goes in the same folder. Files you skip will not be copied."), again: true });
 		const bm = biosMissing();
-		if (bm.length) out.push({ where: "BIOS", what: bm.length === 1 ? "A BIOS file is missing" : "BIOS files are missing", unit: ["file", "files"], items: bm.map(([b, n]) => ({ name: SN(b.tag) + " · " + b.names[0], note: n + (n === 1 ? " game will not" : " games will not") + " start without it." })),
-			fixes: [["Add BIOS Files…", "BIOS files added", "addbios"]] });
+		if (bm.length) out.push({ where: "BIOS", what: trn(bm.length, "A BIOS file is missing", "BIOS files are missing"), unit: ["file", "files"], items: bm.map(([b, n]) => ({ name: SN(b.tag) + " · " + b.names[0], note: trn(n, "{n} game will not start without it.", "{n} games will not start without it.", { n }) })),
+			fixes: [[tr("Add BIOS Files…"), tr("BIOS files added"), "addbios"]] });
 		return out;
 	};
 	w.__mkPXreal = PXreal;
-	const SYSTEMS = ["Game Boy", "Game Boy Color", "Game Boy Advance", "NES", "SNES", "Sega Genesis", "PlayStation"];
-	const pxCount = (st) => st.sum || st.items.length.toLocaleString() + " " + (st.items.length === 1 ? st.unit[0] : st.unit[1]);
+	const SYSTEMS = [tr("Game Boy"), tr("Game Boy Color"), tr("Game Boy Advance"), "NES", "SNES", tr("Sega Genesis"), tr("PlayStation")];
+	const whereOf = (st) => st.where === "SD card" ? tr("SD card") : st.where;	// (its name in the code is English: compared)
+	const pxCount = (st) => st.sum || plural(st.items.length, ...st.unit);
 	// The marks on a problem's rows, drawn in pixels like everything of Zyper's (he is Dr. Zyper here: play.js)
 	const ZS = 1.5, zCheck = new w.Image(); zCheck.src = "zyper/scene-check.svg";
 	const px = (c, col, list) => { c.fillStyle = col; for (const [x, y, ww, hh] of list) c.fillRect(x, y, ww || 1, hh || 1); };
@@ -774,7 +773,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		row.classList.add("mk-px-fail"); shove(row);
 	};
 	// (changes waiting for Save to Card, made by a fix that is taken back)
-	const unstageFrom = (list) => zApp.cardChange("undo a fix", () => { for (const c of list) { const k = cardStage.indexOf(c); if (k >= 0) cardStage.splice(k, 1); } });
+	const unstageFrom = (list) => zApp.cardChange(tr("undo a fix"), () => { for (const c of list) { const k = cardStage.indexOf(c); if (k >= 0) cardStage.splice(k, 1); } });
 	const fixer = () => {
 		zApp.popClose();
 		if (d.getElementById("mk-px")) return;
@@ -783,15 +782,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// what was fixed, for Review's Fixes row (not opening the BIOS tab, not keeping things as they are, not failures)
 		// (after those of the times this window was open before, which stay fixed)
 		const had = w.__mkFixRes || [];
-		const pub = () => { w.__mkFixRes = had.concat(steps.map((st, k) => res[k] && res[k].fixed && st.where !== "BIOS" && !/^Kept/.test(res[k].text) ? { card: st.where === "SD card", what: st.what, text: (st.more ? pxCount(st) + " · " : "") + res[k].text } : null).filter(Boolean)); };
+		const pub = () => { w.__mkFixRes = had.concat(steps.map((st, k) => res[k] && res[k].fixed && st.where !== "BIOS" && !/^Kept/.test(res[k].text) ? { card: st.where === "SD card", what: st.what, text: (st.more ? pxCount(st) + " · " + res[k].text : res[k].text) } : null).filter(Boolean)); };
 		let i = 0, one = -1, oneRes = [];
 		const box = d.createElement("div"); box.id = "mk-px"; box.className = "mk-px";
-		box.innerHTML = `<div class="mk-px-card" role="dialog" aria-modal="true" aria-labelledby="mk-px-h"><div class="mk-px-top"><span class="mk-pxz-home"></span><h3 id="mk-px-h">Fix Problems with Dr. Zyper</h3><span class="mk-px-of"></span><button type="button" class="s-nav mk-px-x" title="Close (Esc)" aria-label="Close">×</button></div><div class="mk-px-body"></div></div>`;
+		box.innerHTML = `<div class="mk-px-card" role="dialog" aria-modal="true" aria-labelledby="mk-px-h"><div class="mk-px-top"><span class="mk-pxz-home"></span><h3 id="mk-px-h">${tr("Fix Problems with Dr. Zyper")}</h3><span class="mk-px-of"></span><button type="button" class="s-nav mk-px-x" title="${tr("Close (Esc)")}" aria-label="${tr("Close")}">×</button></div><div class="mk-px-body"></div></div>`;
 		d.body.append(box);
 		const card = box.querySelector(".mk-px-card"), body = box.querySelector(".mk-px-body"), of = box.querySelector(".mk-px-of");
 		// a fix, made at once
 		const zFix = (then) => { body.querySelectorAll(".mk-px-list .mk-px-f").forEach(zPatch); then(); };
-		const fileRow = (x, k, st) => `<div class="mk-px-f"${x.fail ? ` data-fail="${esc(x.fail)}"` : ""}>${st.dup ? `<input type="radio" name="mk-px-dup" value="${k}"${k ? "" : " checked"}>` : ""}<span class="mk-px-fn"><b>${esc(x.name)}</b><small>${esc(x.note || "")}</small></span>${st.pick ? `<select data-k="${k}"><option value="">Choose a system…</option>${SYSTEMS.map((y) => `<option>${y}</option>`).join("")}</select>` : ""}</div>`;
+		const fileRow = (x, k, st) => `<div class="mk-px-f"${x.fail ? ` data-fail="${esc(x.fail)}"` : ""}>${st.dup ? `<input type="radio" name="mk-px-dup" value="${k}"${k ? "" : " checked"}>` : ""}<span class="mk-px-fn"><b>${esc(x.name)}</b><small>${esc(x.note || "")}</small></span>${st.pick ? `<select data-k="${k}"><option value="">${tr("Choose a system…")}</option>${SYSTEMS.map((y) => `<option>${y}</option>`).join("")}</select>` : ""}</div>`;
 		// "Do this for the other N games with two copies": what the copy selected here has that its others do not, its folder
 		// or, in one folder, its ending. A game is only done the same way when exactly one of its copies has that too: which
 		// one to keep is never guessed, and the rest are asked about as before
@@ -800,10 +799,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const all = st.paths.map(cut), [dir, ext] = all[k], rest = all.filter((x, j) => j !== k);
 			let n = 0; while (n < dir.length && rest.every(([l]) => l[n] === dir[n])) n++;
 			const under = (l, m) => l.length >= m && dir.slice(0, m).every((x, j) => l[j] === x);
-			if (n < dir.length) return { say: "the copies in “" + dir[n] + "”", has: ([l]) => under(l, n + 1) };
+			if (n < dir.length) return { say: tr("the copies in “{dir}”", { dir: dir[n] }), has: ([l]) => under(l, n + 1) };
 			// (its folder is the one the others are in folders of)
-			if (rest.every(([l]) => l.length > dir.length)) return { say: "the copies directly in “" + (dir[dir.length - 1] || "/") + "”", has: ([l]) => l.length === dir.length && under(l, dir.length) };
-			return rest.every(([, x]) => x !== ext) ? { say: "the " + ext + " copies", has: ([, x]) => x === ext } : null;
+			if (rest.every(([l]) => l.length > dir.length)) return { say: tr("the copies directly in “{dir}”", { dir: dir[dir.length - 1] || "/" }), has: ([l]) => l.length === dir.length && under(l, dir.length) };
+			return rest.every(([, x]) => x !== ext) ? { say: tr("the {ext} copies", { ext }), has: ([, x]) => x === ext } : null;
 		};
 		// the steps after this one done the same way, each with the copy to keep; -1: every copy (Keep Both)
 		const alike = (st, k) => {
@@ -815,9 +814,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const dupAt = () => +((body.querySelector('input[name="mk-px-dup"]:checked') || {}).value || 0);
 		const alikeSay = (st) => {
 			const k = dupAt(), by = sameAs(st, k), n = alike(st, k).length, no = steps.slice(i + 1).filter((x) => x.dup).length - n;
-			if (!by) return "These copies are in one folder, so this only works with Keep Both.";
-			if (!n) return "No other game has exactly one of " + by.say + ", so this only works with Keep Both.";
-			return "Keeps " + by.say + "." + (no ? " " + no.toLocaleString() + (no === 1 ? " other game is" : " other games are") + " still asked about." : "");
+			if (!by) return tr("These copies are in one folder, so this only works with Keep Both.");
+			if (!n) return tr("No other game has exactly one of {say}, so this only works with Keep Both.", { say: by.say });
+			return (no ? trn(no, "Keeps {say}. {no} other game is still asked about.", "Keeps {say}. {no} other games are still asked about.", { say: by.say, no: no.toLocaleString() }) : tr("Keeps {say}.", { say: by.say }));
 		};
 		// they are part of this step from now: Back takes all of them back
 		const alikeTake = (st, l) => {
@@ -825,7 +824,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const mine = new Set(l.map(([x]) => x));
 			st.more = steps.map((x, k) => [k, x]).filter(([, x]) => mine.has(x));
 			for (const [k] of [...st.more].reverse()) { steps.splice(k, 1); res.splice(k, 1); }
-			st.sum = (l.length + 1).toLocaleString() + " games";
+			st.sum = tr("{l} games", { l: (l.length + 1).toLocaleString() });
 			w.zProblemLater([...mine], l[0][1] < 0);
 		};
 		const alikeBack = (st) => { if (!st.more) return; for (const [k, x] of st.more) { steps.splice(k, 0, x); res.splice(k, 0, null); } w.zProblemLater(st.more.map(([, x]) => x), false); st.more = null; st.sum = ""; };
@@ -836,36 +835,36 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				card.classList.remove("must");
 				// (nothing to fix, or both copies kept: neither is left for later)
 				const wait = steps.filter((st, k) => !res[k] && !st.none && !st.dup && !st.must).length, stop = steps.some((st, k) => st.must && !res[k]), hive = steps.some((st, k) => st.ways && res[k]) ? zApp.picked().filter((x) => x.make === "hive").length : 0;
-				body.innerHTML = `<p class="mk-px-what">${stop ? "Not fixed yet" : "Done"}</p><p class="mk-px-sum">${[stop && "1 must be fixed", fixed && fixed + " fixed", wait && wait + " to fix later"].filter(Boolean).join(" · ")}</p>
-					<div class="mk-px-list">${steps.map((st, k) => `<div class="mk-px-f"><span class="mk-px-fn"><b>${st.ways && res[k] ? "Everything fits on the ZyperOS SD card" : esc(st.what)}</b>${st.ways && res[k] ? "" : `<small>${[st.must ? "" : st.where, pxCount(st)].filter(Boolean).join(" · ")}</small>`}</span><span class="mk-px-out${res[k] && res[k].fixed ? " ok" : res[k] && res[k].failed ? " bad" : ""}">${res[k] ? esc(res[k].text) : st.must ? "Must be fixed" : st.dup ? "Both kept" : st.none ? "Skipped" : "Fix later"}</span><span class="mk-px-mark ${res[k] && res[k].failed ? "bad" : res[k] && res[k].fixed ? "ok" : "skip"}" aria-hidden="true">${res[k] && res[k].failed ? "✕" : res[k] && res[k].fixed ? "✓" : "–"}</span></div>`).join("")}</div>
-					${hive ? `<div class="mk-px-hive">${w.zProblemTri}<span>${hive === 1 ? "1 game will be a .hive file. It plays" : hive.toLocaleString() + " games will be .hive files. They play"} only in the Beehive cores, which are only in some versions of ZyperOS. Keep your originals.</span></div>` : ""}
-					${steps.some((st, k) => st.where === "SD card" && res[k]) ? `<p class="mk-px-note">Nothing on the SD card is changed until after Review.</p>` : ""}
-					<div class="mk-px-foot"><button type="button" class="mk-px-back">‹ Back</button><span></span><button type="button" class="go mk-px-done">${stop ? "Close" : "Done"}</button></div>`;
+				body.innerHTML = `<p class="mk-px-what">${stop ? tr("Not fixed yet") : tr("Done")}</p><p class="mk-px-sum">${[stop && tr("1 must be fixed"), fixed && tr("{fixed} fixed", { fixed }), wait && tr("{wait} to fix later", { wait })].filter(Boolean).join(" · ")}</p>
+					<div class="mk-px-list">${steps.map((st, k) => `<div class="mk-px-f"><span class="mk-px-fn"><b>${st.ways && res[k] ? tr("Everything fits on the ZyperOS SD card") : esc(st.what)}</b>${st.ways && res[k] ? "" : `<small>${[st.must ? "" : whereOf(st), pxCount(st)].filter(Boolean).join(" · ")}</small>`}</span><span class="mk-px-out${res[k] && res[k].fixed ? " ok" : res[k] && res[k].failed ? " bad" : ""}">${res[k] ? esc(res[k].text) : st.must ? tr("Must be fixed") : st.dup ? tr("Both kept") : st.none ? tr("Skipped") : tr("Fix later")}</span><span class="mk-px-mark ${res[k] && res[k].failed ? "bad" : res[k] && res[k].fixed ? "ok" : "skip"}" aria-hidden="true">${res[k] && res[k].failed ? "✕" : res[k] && res[k].fixed ? "✓" : "–"}</span></div>`).join("")}</div>
+					${hive ? `<div class="mk-px-hive">${w.zProblemTri}<span>${trn(hive, "1 game will be a .hive file. It plays only in the Beehive cores, which are only in some versions of ZyperOS. Keep your originals.", "{hive} games will be .hive files. They play only in the Beehive cores, which are only in some versions of ZyperOS. Keep your originals.", { hive: hive.toLocaleString() })}</span></div>` : ""}
+					${steps.some((st, k) => st.where === "SD card" && res[k]) ? `<p class="mk-px-note">${tr("Nothing on the SD card is changed until after Review.")}</p>` : ""}
+					<div class="mk-px-foot"><button type="button" class="mk-px-back">${tr("‹ Back")}</button><span></span><button type="button" class="go mk-px-done">${stop ? tr("Close") : tr("Done")}</button></div>`;
 				body.querySelector(".mk-px-back").onclick = () => go(-1);
 				body.querySelector(".mk-px-done").onclick = close;
 				return;
 			}
 			const st = steps[i];
-			of.textContent = "Step " + (i + 1) + " of " + steps.length;
+			of.textContent = tr("Step {i} of {steps}", { i: i + 1, steps: steps.length });
 			const single = one >= 0, items = single ? [st.items[one]] : st.items;
 			let fix = "";
-			if (st.again) fix = `<button type="button" class="go mk-px-do" data-t="Fixed" data-act="again">Look Again</button>`;
+			if (st.again) fix = `<button type="button" class="go mk-px-do" data-t="Fixed" data-act="again">${tr("Look Again")}</button>`;
 			else if (st.none || st.ways) fix = "";
 			else if (single) fix = `<button type="button" class="go mk-px-do" data-t="${esc(st.done)}">${esc(st.one)}</button>`;
 			else if (st.all && st.items.length > 1) fix = `<button type="button" class="go mk-px-do" data-t="${esc(st.done)}">${esc(st.all)}</button>`;
 			else if (st.all) fix = `<button type="button" class="go mk-px-do" data-t="${esc(st.done)}">${esc(st.one)}</button>`;
 			else fix = st.fixes.map(([l, t, act], k) => `<button type="button" class="${k ? "mk-px-alt" : "go"} mk-px-do" data-t="${esc(t)}"${act ? ` data-act="${act}"` : ""}>${esc(l)}</button>`).join("");
 			card.classList.toggle("must", !!st.must);
-			body.innerHTML = `${st.must ? `<div class="mk-px-stop">${w.zProblemTri}<span><b>${st.where}</b>${st.stop}</span></div>` : `<span class="mk-px-where">${st.where}${st.later ? " · Can be fixed later" : st.none ? " · Can be skipped" : ""}</span>`}
+			body.innerHTML = `${st.must ? `<div class="mk-px-stop">${w.zProblemTri}<span><b>${st.where}</b>${st.stop}</span></div>` : `<span class="mk-px-where">${whereOf(st)}${st.later ? " · " + tr("Can be fixed later") : st.none ? " · " + tr("Can be skipped") : ""}</span>`}
 				<p class="mk-px-what">${esc(st.what)}</p>
-				<p class="mk-px-sum">${single ? st.unit[0][0].toUpperCase() + st.unit[0].slice(1) + " " + (one + 1) + " of " + st.items.length : pxCount(st)}</p>
+				<p class="mk-px-sum">${single ? tr("{unit} {one} of {items}", { unit: st.unit[0][0].toUpperCase() + st.unit[0].slice(1), one: one + 1, items: st.items.length }) : pxCount(st)}</p>
 				${st.note ? `<p class="mk-px-note">${esc(st.note)}</p>` : ""}
 				<div class="mk-px-list">${items.map((x, k) => fileRow(x, single ? one : k, st)).join("")}</div>
-				${st.dup && steps.slice(i + 1).some((x) => x.dup) ? `<label class="mk-px-all"><input type="checkbox"><span><b>${((n) => n === 1 ? "Do this for the other game with two copies" : "Do this for the other " + n.toLocaleString() + " games with two copies")(steps.slice(i + 1).filter((x) => x.dup).length)}</b><small></small></span></label>` : ""}
+				${st.dup && steps.slice(i + 1).some((x) => x.dup) ? `<label class="mk-px-all"><input type="checkbox"><span><b>${((n) => trn(n, "Do this for the other game with two copies", "Do this for the other {n} games with two copies", { n: n.toLocaleString() }))(steps.slice(i + 1).filter((x) => x.dup).length)}</b><small></small></span></label>` : ""}
 				${st.ways ? `<div class="mk-px-ways">${st.ways.map((y, k) => `<div class="mk-px-way"><p><b>${esc(y.b)}</b>${esc(y.p)}${y.del ? ` <span class="del">${esc(y.del)}</span>` : ""}</p><button type="button" class="${k ? "mk-px-alt" : "go"}" data-way="${k}">${esc(y.go)}</button></div>`).join("")}</div>` : ""}
 				${st.none ? `<p class="mk-px-none">${esc(st.none)}</p>` : ""}
-				${st.all && st.items.length > 1 && !single ? `<button type="button" class="link mk-px-one">Go through one at a time</button>` : ""}
-				${st.ways && steps.length === 1 ? "" : `<div class="mk-px-foot"><button type="button" class="mk-px-back"${i || one > 0 ? "" : " disabled"}>‹ Back</button><span></span><button type="button" class="mk-px-skip">${st.must ? "Next" : st.dup ? "Keep Both" : st.none ? "Skip" : "Fix Later"}</button>${fix}</div>`}`;
+				${st.all && st.items.length > 1 && !single ? `<button type="button" class="link mk-px-one">${tr("Go through one at a time")}</button>` : ""}
+				${st.ways && steps.length === 1 ? "" : `<div class="mk-px-foot"><button type="button" class="mk-px-back"${i || one > 0 ? "" : " disabled"}>${tr("‹ Back")}</button><span></span><button type="button" class="mk-px-skip">${st.must ? tr("Next") : st.dup ? tr("Keep Both") : st.none ? tr("Skip") : tr("Fix Later")}</button>${fix}</div>`}`;
 			const bk = body.querySelector(".mk-px-back"), sk = body.querySelector(".mk-px-skip");
 			if (bk) bk.onclick = () => go(-1);
 			const all = body.querySelector(".mk-px-all"), rest = () => !!all && all.querySelector("input").checked;
@@ -883,21 +882,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const o = body.querySelector(".mk-px-one"); if (o) o.onclick = () => { one = 0; oneRes = []; swap(1); };
 			body.querySelectorAll(".mk-px-do").forEach((btn) => btn.onclick = () => {
 				if (btn.dataset.act === "bios") { close(); const t = d.querySelector('#src-row [data-src="bios"], #src-row .src-btn[data-tab="bios"]') || [...d.querySelectorAll("#src-row .src-btn")].find((x) => /BIOS/.test(x.textContent)); if (t) t.click(); return; }
-				if (st.pick) { const left = [...body.querySelectorAll("select")].filter((x) => !x.value).length; if (left) { toast("Choose a system for each file, or Fix Later"); return; } }
+				if (st.pick) { const left = [...body.querySelectorAll("select")].filter((x) => !x.value).length; if (left) { toast(tr("Choose a system for each file, or Fix Later")); return; } }
 				// the folders looked through again (their watch says which changed: main.rs, scan_games): gone, it is fixed; else what is left
 				if (btn.dataset.act === "again") {
-					btn.textContent = "Looking…"; body.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+					btn.textContent = tr("Looking…"); body.querySelectorAll("button").forEach((x) => { x.disabled = true; });
 					scanGames().then(() => {
 						if (!box.isConnected) return;
 						const now = w.zProblems().find((x) => x.what === st.what);
 						if (!now) return zFix(() => done(btn.dataset.t));
 						const same = now.items.length === st.items.length; steps[i] = now; swap(1);
-						toast(zApp.state.games.error ? String(zApp.state.games.error) : same ? "Nothing has changed" : pxCount(now) + " left");
+						toast(zApp.state.games.error ? String(zApp.state.games.error) : same ? tr("Nothing has changed") : tr("{pxCount} left", { pxCount: pxCount(now) }));
 					});
 					return;
 				}
 				if (btn.dataset.act === "addbios") {
-					w.zAddBios().then((ok) => { if (!box.isConnected) return; const left = biosMissing(); if (ok && !left.length) return zFix(() => done(btn.dataset.t)); if (ok) { const now = w.zProblems().find((x) => x.where === "BIOS"); if (now) { if (now.items.length === st.items.length) toast("Added. The missing file is still needed."); steps[i] = now; swap(1); return; } } btn.focus({ preventScroll: true }); });
+					w.zAddBios().then((ok) => { if (!box.isConnected) return; const left = biosMissing(); if (ok && !left.length) return zFix(() => done(btn.dataset.t)); if (ok) { const now = w.zProblems().find((x) => x.where === "BIOS"); if (now) { if (now.items.length === st.items.length) toast(tr("Added. The missing file is still needed.")); steps[i] = now; swap(1); return; } } btn.focus({ preventScroll: true }); });
 					return;
 				}
 				// the Make .m3u pane, one game at a time; the step is fixed once the last is made, Cancel leaves it as it was
@@ -914,10 +913,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 						st.undo = () => { if (had) had(); for (const [x, m] of was) x.missing = m; unstageFrom(mine); };
 						const mine = [];
 						for (const x of st.games) for (const name of [...x.missing]) {
-							const path = await zApp.invoke("pick_missing_file", { name }).catch((err) => { toast(String(err)); return null; });
+							const path = await zApp.invoke("pick_missing_file", { name }).catch((err) => { toast(trSaid(String(err))); return null; });
 							if (!path) { btn.focus({ preventScroll: true }); return; }
 							const card = zApp.gamesCard().id, { folder, file } = x;
-							zApp.stageCard("Add “" + name.split("/").pop() + "” to “" + x.name + "”", ["card_add_missing", { card, folder, file, name }]);
+							zApp.stageCard(tr("Add “{pop}” to “{name}”", { pop: name.split("/").pop(), name: x.name }), ["card_add_missing", { card, folder, file, name }]);
 							mine.push(cardStage[cardStage.length - 1]);
 							x.missing = x.missing.filter((n) => n !== name);
 						}
@@ -931,7 +930,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					const card = zApp.gamesCard().id;
 					const mine = [];
 					st.undo = () => unstageFrom(mine);
-					for (const p of st.m3uMake) { zApp.stageCard("Make “" + p.game + ".m3u” of " + p.discs.length + " discs", ["card_make_m3u", { card, system: p.tag, name: p.game, discs: p.discs }]); mine.push(cardStage[cardStage.length - 1]); }
+					for (const p of st.m3uMake) { zApp.stageCard(tr("Make “{game}.m3u” of {discs} discs", { game: p.game, discs: p.discs.length }), ["card_make_m3u", { card, system: p.tag, name: p.game, discs: p.discs }]); mine.push(cardStage[cardStage.length - 1]); }
 				}
 				// the copy chosen stays selected, the others don't
 				if (btn.dataset.act === "dup") {
@@ -949,7 +948,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		};
 		const done = (t) => {
 			const st = steps[i];
-			logPage("fixer: " + st.where + ": " + st.what + " (" + st.items.length + "): " + (t ? (one >= 0 ? "one fixed: " : "fixed: ") + t : "left for later"));
+			logPage("fixer: " + st.where + ": " + st.what + " (" + st.items.length + "): " + (t ? (one >= 0 ? "one fixed: " + t : "fixed: " + t) : "left for later"));
 			// gone through: not counted again until it changes
 			// (`agreed`: the copy does it, so nothing on the page changes: not asked again)
 			if (one < 0 || one + 1 >= st.items.length) w.zProblemLater(st, !!t === !!st.agreed && !oneRes.some(Boolean) || !t && !oneRes.some(Boolean));
@@ -958,11 +957,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				if (one + 1 < st.items.length) { one++; return swap(1); }
 				const n = oneRes.filter(Boolean).length;
 				const nf = st.items.filter((x, k) => oneRes[k] && x.fail).length;
-				res[i] = n ? { fixed: n > nf, failed: nf, text: st.done + " · " + (n - nf) + " of " + st.items.length + (nf ? " · " + nf + " cannot be fixed" : "") } : null;
+				res[i] = n ? { fixed: n > nf, failed: nf, text: st.done + " · " + tr("{n} of {items}", { n: n - nf, items: st.items.length }) + (nf ? " · " + tr("{nf} cannot be fixed", { nf }) : "") } : null;
 				one = -1; i++; pub(); return swap(1);
 			}
 			const nf = t ? st.items.filter((x) => x.fail).length : 0;
-			res[i] = t ? { fixed: nf < st.items.length, failed: nf, text: nf ? (nf < st.items.length ? t + " · " + nf + " cannot be fixed" : "Cannot be fixed") : t } : null;
+			res[i] = t ? { fixed: nf < st.items.length, failed: nf, text: nf ? (nf < st.items.length ? t + " · " + tr("{nf} cannot be fixed", { nf }) : tr("Cannot be fixed")) : t } : null;
 			i++; pub(); swap(1);
 			if (i === steps.length && res.every((r) => r && r.fixed)) w.zFeat("fixed");
 		};
@@ -1024,30 +1023,31 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (tab === "games") {
 			const st = (({ cant: zApp.cantAdd().length, dups: [...new Set([...duplicates().keys()].map((id) => { const x = addable().find((y) => y.id === id); return x ? x.tag + "|" + x.name.toLowerCase() : id; }))].length, repl: addable().filter((x) => x.card === "different").length }));
 			const bios = Object.values(gameStatus(false)).filter((l) => l.some((x) => x[0] === "bios")).length;
-			if (st.cant) L.push(["warn", pl(st.cant, "file cannot be added", "files cannot be added"), () => fixer((zApp.cantAdd().map((x) => ({ name: x.name || x.path || '', why: x.why || x.warn || '' }))))]);
-			if (bios) L.push(["warn", pl(bios, "game needs a missing BIOS", "games need a missing BIOS"), () => setTimeout(() => selectTab("bios"), 0)]);
-			if (st.dups) L.push(["choose", pl(st.dups, "duplicate game", "duplicate games"), () => listShow(false, "dup")]);
-			if (st.repl) L.push(["choose", pl(st.repl, "game will replace a different version", "games will replace a different version"), () => listShow(false, "repl")]);
+			if (st.cant) L.push(["warn", (trn(st.cant, "{cant} file cannot be added", "{cant} files cannot be added", { cant: st.cant })), () => fixer((zApp.cantAdd().map((x) => ({ name: x.name || x.path || '', why: x.why || x.warn || '' }))))]);
+			if (bios) L.push(["warn", (trn(bios, "{bios} game needs a missing BIOS", "{bios} games need a missing BIOS", { bios })), () => setTimeout(() => selectTab("bios"), 0)]);
+			if (st.dups) L.push(["choose", (trn(st.dups, "{dups} duplicate game", "{dups} duplicate games", { dups: st.dups })), () => listShow(false, "dup")]);
+			if (st.repl) L.push(["choose", (trn(st.repl, "{repl} game will replace a different version", "{repl} games will replace a different version", { repl: st.repl })), () => listShow(false, "repl")]);
 			// the SD card's games: a sheet's missing file, .m3u problems (each once: on every disc's row)
 			const cp = ((() => { const s = new Set(); let miss = 0; for (const x of zApp.state.games.cardGames || []) { if (zApp.hasProb(x)) miss++; if (x.tag !== "SCUMMVM") for (const p of x.problems || []) s.add(p.kind + "|" + p.folder + "|" + (p.file || p.game)); } return { miss, m3u: s.size }; })());
-			if (cp.miss + cp.m3u) L.push(["warn", pl(cp.miss + cp.m3u, "problem on the SD card", "problems on the SD card"), () => fixer()]);
+			if (cp.miss + cp.m3u) L.push(["warn", (trn(cp.miss + cp.m3u, "{miss} problem on the SD card", "{miss} problems on the SD card", { miss: cp.miss + cp.m3u })), () => fixer()]);
 		} else if (tab === "av") {
 			const wont = (zApp.AV_KINDS.reduce((n, k) => n + zApp.avWont(k).length, 0));
-			if (wont) L.push(["warn", pl(wont, "unsupported file", "unsupported files"), () => listShow(true, "bad")]);
-			if (TEST_ISSUES.av.length && samplesIn()) L.push(["warn", pl(TEST_ISSUES.av.length, "corrupted file", "corrupted files"), () => fixer(TEST_ISSUES.av)]);
+			if (wont) L.push(["warn", (trn(wont, "{wont} unsupported file", "{wont} unsupported files", { wont })), () => listShow(true, "bad")]);
+			if (TEST_ISSUES.av.length && samplesIn()) L.push(["warn", (trn(TEST_ISSUES.av.length, "{av} corrupted file", "{av} corrupted files", { av: TEST_ISSUES.av.length })), () => fixer(TEST_ISSUES.av)]);
 		} else if (tab === "bios") {
-			const txt = (d.getElementById("bios-sum") || {}).textContent || "", n = +((txt.match(/(\d+) missing/) || [])[1] || 0);
+			const sum = (d.getElementById("bios-sum") || { dataset: {} }).dataset, n = +(sum.missing || 0), wrong = +(sum.wrong || 0);
 			const open = () => setTimeout(() => selectTab("bios"), 0);
-			if (n) L.push(["warn", pl(n, "missing BIOS file", "missing BIOS files"), open]);
-			if (TEST_ISSUES.bios.length && samplesIn()) L.push(["warn", pl(TEST_ISSUES.bios.length, "unrecognized BIOS file", "unrecognized BIOS files"), open]);
+			if (n) L.push(["warn", (trn(n, "{n} missing BIOS file", "{n} missing BIOS files", { n })), open]);
+			if (wrong) L.push(["warn", tr("{wrong} wrong size", { wrong }), open]);
+			if (TEST_ISSUES.bios.length && samplesIn()) L.push(["warn", (trn(TEST_ISSUES.bios.length, "{bios} unrecognized BIOS file", "{bios} unrecognized BIOS files", { bios: TEST_ISSUES.bios.length })), open]);
 		} else if (tab === "media") {
-			if (art.ask.size) L.push(["choose", pl(art.ask.size, "album with multiple cover matches", "albums with multiple cover matches"), () => { selectTab("media"); setTimeout(() => { const run = d.getElementById("mk-mcrun"); if (run && !run.querySelector(".mk-lk")) pickAll("album", run); const c = d.getElementById("mk-mchoose"); if (c) c.scrollIntoView({ block: "start", behavior: stillMo() ? "auto" : "smooth" }); }, 50); }]);
-			if (pst.ask.length) L.push(["choose", pl(pst.ask.length, "video with multiple matches", "videos with multiple matches"), () => { selectTab("media"); setTimeout(() => { const run = d.getElementById("mk-mcrun"); if (run && !run.querySelector(".mk-lk")) pickAll("video", run); const c = d.getElementById("mk-mchoose"); if (c) c.scrollIntoView({ block: "start", behavior: stillMo() ? "auto" : "smooth" }); }, 50); }]);
+			if (art.ask.size) L.push(["choose", (trn(art.ask.size, "{ask} album with multiple cover matches", "{ask} albums with multiple cover matches", { ask: art.ask.size })), () => { selectTab("media"); setTimeout(() => { const run = d.getElementById("mk-mcrun"); if (run && !run.querySelector(".mk-lk")) pickAll("album", run); const c = d.getElementById("mk-mchoose"); if (c) c.scrollIntoView({ block: "start", behavior: stillMo() ? "auto" : "smooth" }); }, 50); }]);
+			if (pst.ask.length) L.push(["choose", (trn(pst.ask.length, "{ask} video with multiple matches", "{ask} videos with multiple matches", { ask: pst.ask.length })), () => { selectTab("media"); setTimeout(() => { const run = d.getElementById("mk-mcrun"); if (run && !run.querySelector(".mk-lk")) pickAll("video", run); const c = d.getElementById("mk-mchoose"); if (c) c.scrollIntoView({ block: "start", behavior: stillMo() ? "auto" : "smooth" }); }, 50); }]);
 		}
 		return L;
 	};
 	const tabKey = (t) => ({ "src-files": "games", "src-av": "av", "src-bios": "bios", "src-media": "media" })[t.id] || null;
-	const markTip = (list) => list.map((x) => x[1]).join("\n") + (list.length === 1 ? "\nClick to fix" : "\nClick for options");
+	const markTip = (l) => { const list = l.map((x) => x[1]).join("\n"); return l.length === 1 ? tr("{list}\nClick to fix", { list }) : tr("{list}\nClick for options", { list }); };
 	// a mark comes in: the tab widens to make room, then the mark grows in; it goes: it shrinks out, then the tab narrows
 	const stillMo = () => w.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	// one spring for every small motion: a little inertia, about 9% past the mark, then settling (none with reduced motion)
@@ -1273,42 +1273,42 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (!pop.classList.contains("mk-one")) {
 			pop.classList.add("mk-one");
 			const cols = mp.querySelector(".media-cols");
-			cols.querySelector(".media-what").textContent = "On computer";
-			const mh = d.createElement("span"); mh.className = "mk-miss"; mh.textContent = "Missing";
+			cols.querySelector(".media-what").textContent = tr("On computer");
+			const mh = d.createElement("span"); mh.className = "mk-miss"; mh.textContent = tr("Missing");
 			cols.querySelector(".media-what").after(mh);
-			cols.querySelector(".media-col-small").textContent = "Compress";
+			cols.querySelector(".media-col-small").textContent = tr("Compress");
 			for (const r of mp.querySelectorAll(".media-row:not(.media-cols)")) {
 				const m = d.createElement("span"); m.className = "mk-miss"; m.dataset.miss = r.querySelector(".sw").dataset.media;
 				r.querySelector(".media-what").after(m);
 				if (!r.querySelector("select")) { const f = d.createElement("span"); f.className = "mk-fill"; r.append(f); }
 			}
-			d.getElementById("media-videos-name").textContent = "Game videos";
-			d.getElementById("media-covers-name").textContent = "Game box art";
+			d.getElementById("media-videos-name").textContent = tr("Game videos");
+			d.getElementById("media-covers-name").textContent = tr("Game box art");
 			// Album art's row
 			const ar = d.createElement("div");
 			ar.className = "media-row mk-artrow";
-			ar.innerHTML = '<button class="sw" type="button" role="switch" id="mk-art-sw" aria-labelledby="mk-art-name"></button><span class="media-name" id="mk-art-name">Album art</span><span class="media-what" id="mk-art-have"></span><span class="mk-miss" id="mk-art-miss"></span><span class="mk-fill"></span>';
+			ar.innerHTML = "<button class=\"sw\" type=\"button\" role=\"switch\" id=\"mk-art-sw\" aria-labelledby=\"mk-art-name\"></button><span class=\"media-name\" id=\"mk-art-name\">" + tr("Album art") + "</span><span class=\"media-what\" id=\"mk-art-have\"></span><span class=\"mk-miss\" id=\"mk-art-miss\"></span><span class=\"mk-fill\"></span>";
 			mp.querySelector("#media-level-what").before(ar);
 			const pr = d.createElement("div");
 			pr.className = "media-row mk-pstrow";
-			pr.innerHTML = '<button class="sw" type="button" role="switch" id="mk-pst-sw" aria-labelledby="mk-pst-name"></button><span class="media-name" id="mk-pst-name">Video posters</span><span class="media-what" id="mk-pst-have"></span><span class="mk-miss" id="mk-pst-miss"></span><span class="mk-fill"></span>';
+			pr.innerHTML = "<button class=\"sw\" type=\"button\" role=\"switch\" id=\"mk-pst-sw\" aria-labelledby=\"mk-pst-name\"></button><span class=\"media-name\" id=\"mk-pst-name\">" + tr("Video posters") + "</span><span class=\"media-what\" id=\"mk-pst-have\"></span><span class=\"mk-miss\" id=\"mk-pst-miss\"></span><span class=\"mk-fill\"></span>";
 			ar.after(pr);
 			pr.querySelector("#mk-pst-sw").addEventListener("click", () => { pst.copy = !pst.copy; });
 			ar.querySelector("#mk-art-sw").addEventListener("click", () => { art.copy = !art.copy; });
 			// one set of controls under the table
 			const f = d.createElement("div");
 			f.className = "mk-mfoot";
-			f.innerHTML = `<div class="dl-row dl-keep"><span>Existing art</span><span class="seg" role="group" aria-label="Existing art"><button type="button" data-mhow="missing" data-tip="Download only what's missing. Art you have is kept.">Keep</button><button type="button" data-mhow="all" data-tip="Download box art and album art again for everything selected. Where none is found, what you have stays.">Replace</button></span></div>
-				<div class="dl-src mk-src"><span class="src-h">Download from</span> Box art: free box art library <span class="ii" data-tip="No account needed.">ⓘ</span> · Album art: MusicBrainz, Cover Art Archive, Open Library <span class="ii" data-tip="No account needed. Albums by artist, album and number of songs, as the handheld's Album Art does; books by title and author. One lookup a second.">ⓘ</span>${tmdbOn() ? ` · Films and shows: <span class="mk-tmdb">TMDB</span><span class="ii" data-tip="Posters and details (title, year, genre, plot; a show's episode titles), looked up by name and year as Kodi does. No account needed. This product uses the TMDB API but is not endorsed or certified by TMDB.">ⓘ</span>` : ""}</div>
+			f.innerHTML = `<div class="dl-row dl-keep"><span>${tr("Existing art")}</span><span class="seg" role="group" aria-label="${tr("Existing art")}"><button type="button" data-mhow="missing" data-tip="${tr("Download only what's missing. Art you have is kept.")}">${tr("Keep")}</button><button type="button" data-mhow="all" data-tip="${tr("Download box art and album art again for everything selected. Where none is found, what you have stays.")}">${tr("Replace")}</button></span></div>
+				<div class="dl-src mk-src"><span class="src-h">${tr("Download from")}</span> ${tr("Box art: free box art library")} <span class="ii" data-tip="${tr("No account needed.")}">ⓘ</span> · ${tr("Album art: MusicBrainz, Cover Art Archive, Open Library")} <span class="ii" data-tip="${tr("No account needed. Albums by artist, album and number of songs, as the handheld's Album Art does; books by title and author. One lookup a second.")}">ⓘ</span>${tmdbOn() ? ` · ${tr("Films and shows:")} <span class="mk-tmdb">${tr("TMDB")}</span><span class="ii" data-tip="${tr("Posters and details (title, year, genre, plot; a show's episode titles), looked up by name and year as Kodi does. No account needed. This product uses the TMDB API but is not endorsed or certified by TMDB.")}">ⓘ</span>` : ""}</div>
 				<p class="dl-why mk-mwhy"></p><button type="button" class="link mk-pickall" hidden></button>
-				<div class="mk-dlwhat"><span class="src-h">Download</span>
-					<label data-tip="Source: free box art library. No account needed."><input type="checkbox" data-dl="covers"> Box art <span class="mk-dln" data-dln="covers"></span></label>
-					<label data-tip="Source: MusicBrainz and Cover Art Archive (albums), Open Library (audiobooks). No account needed."><input type="checkbox" data-dl="album"> Album art <span class="mk-dln" data-dln="album"></span></label>
-					<label data-tip="Source: TMDB, matched by name and year. No account needed. This product uses the TMDB API but is not endorsed or certified by TMDB."><input type="checkbox" data-dl="posters"> Video posters and details <span class="mk-dln" data-dln="posters"></span></label>
-					<label><input type="checkbox" data-dl="details"> Game details</label>
-					<label><input type="checkbox" data-dl="videos"> Game videos</label>
+				<div class="mk-dlwhat"><span class="src-h">${tr("Download")}</span>
+					<label data-tip="${tr("Source: free box art library. No account needed.")}"><input type="checkbox" data-dl="covers"> ${tr("Box art")} <span class="mk-dln" data-dln="covers"></span></label>
+					<label data-tip="${tr("Source: MusicBrainz and Cover Art Archive (albums), Open Library (audiobooks). No account needed.")}"><input type="checkbox" data-dl="album"> ${tr("Album art")} <span class="mk-dln" data-dln="album"></span></label>
+					<label data-tip="${tr("Source: TMDB, matched by name and year. No account needed. This product uses the TMDB API but is not endorsed or certified by TMDB.")}"><input type="checkbox" data-dl="posters"> ${tr("Video posters and details")} <span class="mk-dln" data-dln="posters"></span></label>
+					<label><input type="checkbox" data-dl="details"> ${tr("Game details")}</label>
+					<label><input type="checkbox" data-dl="videos"> ${tr("Game videos")}</label>
 					</div>
-				<div class="dl-go mk-mgo"><span class="mk-kept"></span><span class="mk-slot"><button type="button" id="mk-mstop" hidden>Stop</button><button type="button" id="mk-mgo">Download Now</button></span></div>`;
+				<div class="dl-go mk-mgo"><span class="mk-kept"></span><span class="mk-slot"><button type="button" id="mk-mstop" hidden>${tr("Stop")}</button><button type="button" id="mk-mgo">${tr("Download Now")}</button></span></div>`;
 			mp.append(f);
 			f.querySelector(".mk-kept").append(d.getElementById("dl-kept"));
 			f.addEventListener("change", (e) => {
@@ -1325,7 +1325,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				else if (b.id === "mk-mgo") {
 					zApp.popClose();
 					const onlyPicks = !(zApp.artAny() && zApp.artTodo().length) && !(art.on && wanted().length) && !(pst.on && vidWhats().some((x) => !pickedOf(x) && (oneMatch(x) || !looked(x))));
-					if (onlyPicks) { const n = choices().length; toast("Nothing to download. " + n + (n === 1 ? " item needs" : " items need") + " a choice."); return; }
+					if (onlyPicks) { const n = choices().length; toast(trn(n, "Nothing to download. {n} item needs a choice.", "Nothing to download. {n} items need a choice.", { n })); return; }
 					dlStart();
 					if (zApp.artAny() && zApp.artTodo().length) d.getElementById("dl-go").click();
 					if (art.on) { if (art.how === "all") art.redo = new Set(albums().map((a) => a.name)); artRun(); }
@@ -1370,7 +1370,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		zSrc.strip(mp);
 		set(mp.querySelector('[data-dln="covers"]'), indexing ? "(…)" : "(" + gt.covers + ")");
 		set(mp.querySelector('[data-dln="album"]'), "(" + (art.how === "all" ? al.length : need) + ")"); cb.disabled = ca.disabled = !!(r || ga.run);
-		set(mp.querySelector("#mk-art-have"), al.length ? have + " of " + al.length : "No albums");
+		set(mp.querySelector("#mk-art-have"), al.length ? tr("{have} of {al}", { have, al: al.length }) : tr("No albums"));
 		set(mp.querySelector("#mk-art-miss"), String(al.length - have));
 		const how = art.how;
 		for (const b of mp.querySelectorAll("[data-mhow]")) { b.setAttribute("aria-pressed", String(b.dataset.mhow === how)); b.disabled = !!(r || ga.run); }
@@ -1379,7 +1379,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const vmiss = vw.length - vhave, vneed = vtodo.length;
 		pst.ask = vw.filter((x) => !pickedOf(x) && !oneMatch(x) && (matchesOf(x).length > 1)).map(qOf);
 		mp.querySelector("#mk-pst-sw").setAttribute("aria-checked", String(pst.copy)); mp.querySelector(".mk-pstrow").classList.toggle("off", !pst.copy);
-		set(mp.querySelector("#mk-pst-have"), vw.length ? vhave + " of " + vw.length : "No videos");
+		set(mp.querySelector("#mk-pst-have"), vw.length ? tr("{vhave} of {vw}", { vhave, vw: vw.length }) : tr("No videos"));
 		set(mp.querySelector("#mk-pst-miss"), String(vmiss));
 		const cp = mp.querySelector('[data-dl="posters"]'); cp.checked = pst.on; cp.disabled = !!(r || ga.run);
 		set(mp.querySelector('[data-dln="posters"]'), "(" + vneed + ")");
@@ -1387,10 +1387,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const busy = !!(r || ga.run);
 		const go = mp.querySelector("#mk-mgo");
 		go.hidden = busy; go.disabled = !total;
-		set(go, "Download Now");
+		set(go, tr("Download Now"));
 		mp.querySelector("#mk-mstop").hidden = !busy;
-		{ const pk = mp.querySelector(".mk-pickall"), nc = choices().length; pk.hidden = busy || !nc; set(pk, nc === 1 ? "Choose match…" : "Choose " + nc + " matches…"); }
-		setNote(mp.querySelector(".mk-mwhy"), busy ? "" : choices().length ? "Some items have multiple matches." : !ga.on && !art.on && !pst.on ? "Choose what to download." : indexing ? "Box art is available after indexing finishes." : total ? (ssOn() && items ? (zSrc.long(5 * ga.todo) + " for games.").replace(/^./, (c) => c.toUpperCase()) : "") : nf.length ? `No album art found for ${nf.map((a) => a.name).join(", ")}. ZyperOS creates a cover for these.` : how === "missing" ? "Nothing missing. Choose Replace to download again." : "Choose what to download.");
+		{ const pk = mp.querySelector(".mk-pickall"), nc = choices().length; pk.hidden = busy || !nc; set(pk, trn(nc, "Choose match…", "Choose {nc} matches…", { nc })); }
+		setNote(mp.querySelector(".mk-mwhy"), busy ? "" : choices().length ? tr("Some items have multiple matches.") : !ga.on && !art.on && !pst.on ? tr("Choose what to download.") : indexing ? tr("Box art is available after indexing finishes.") : total ? (ssOn() && items ? (tr("{long} for games.", { long: zSrc.long(5 * ga.todo) })).replace(/^./, (c) => c.toUpperCase()) : "") : nf.length ? tr("No album art found for {nf}. ZyperOS creates a cover for these.", { nf: nf.map((a) => a.name).join(", ") }) : how === "missing" ? tr("Nothing missing. Choose Replace to download again.") : tr("Choose what to download."));
 	};
 	setInterval(mediaPane, 300);
 
@@ -1404,21 +1404,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const gameStatus1 = (card) => ((() => {
 		const o = {}, gone = biosMissing(), miss = new Set(gone.map(([b]) => b.key));
 		// (only a game that needs the missing file: a cartridge beside the system's disc games doesn't)
-		const bios = (x) => miss.size && miss.has(zApp.biosNeedOf(x, gone)) ? [["bios", "⚠", zApp.SHELF_NAME[x.tag] + " BIOS missing: the game will not start until it's added"]] : [];
+		const bios = (x) => miss.size && miss.has(zApp.biosNeedOf(x, gone)) ? [["bios", "⚠", tr("{SHELF_NAME} BIOS missing: the game will not start until it's added", { SHELF_NAME: zApp.SHELF_NAME[x.tag] })]] : [];
 		if ((card)) {
 			for (const x of zApp.state.games.cardGames || []) {
 				const l = bios(x);
-				if (/\.(cue|iso|gdi|ccd|cdi|toc)$/i.test(x.file) && !(x.missing && x.missing.length)) l.push(["could", "⇣", "Could be compressed to .chd, freeing space: Compress in its info"]);
+				if (/\.(cue|iso|gdi|ccd|cdi|toc)$/i.test(x.file) && !(x.missing && x.missing.length)) l.push(["could", "⇣", tr("Could be compressed to .chd, freeing space: Compress in its info")]);
 				o[x.id] = l;
 			}
 		} else {
 			// each game's Compressed, from what compressing makes of it (as its cell says): every game, drawn or not
 			for (const x of addable()) {
 				const l = bios(x);
-				if (x.card === "different") l.push(["repl", "↻", "A different file of this name is on the card: copying replaces it"]);
-				if (x.card === "same") l.push(["same", "✓", x.card_as ? "Already on the card as ." + x.card_as + ": not copied" : "Already on the card, the same file: not copied"]);
+				if (x.card === "different") l.push(["repl", "↻", tr("A different file of this name is on the card: copying replaces it")]);
+				if (x.card === "same") l.push(["same", "✓", x.card_as ? tr("Already on the card as .{card_as}: not copied", { card_as: x.card_as }) : tr("Already on the card, the same file: not copied")]);
 				const sv = x.card !== "same" && zApp.savingOf(x);
-				if (sv) l.push(["make", "⇄", "Compressed before copying: " + zApp.size(sv.bytes) + " · " + sv.pct + "%"]);
+				if (sv) l.push(["make", "⇄", tr("Compressed before copying: {size}", { size: zApp.size(sv.bytes) }) + " · " + sv.pct + "%"]);
 				o[x.id] = l;
 			}
 		}
@@ -1436,7 +1436,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		document.getElementById("gt-body").dataset.key = ""; zApp.render(); })()), 500);
 	setInterval(() => ((() => { const g = zApp.state.games; if (!g.cardGames || g.cardGames.some((x) => x.name === "Sonic CD (USA)")) return;
 		const l = g.cardGames.find((x) => /Lunar/.test(x.name)); if (!l) return;
-		g.cardGames.push({ ...structuredClone(l), id: g.cardGames.length, name: "Sonic CD (USA)", file: "Sonic CD (USA).cue", bytes: 540e6, files: 35, missing: [] });
+		g.cardGames.push({ ...structuredClone(l), id: g.cardGames.length, name: "Sonic CD (USA)", file: tr("Sonic CD (USA).cue"), bytes: 540e6, files: 35, missing: [] });
 		zApp.render(); })()), 500);
 
 	// searching Audio and Video reaches everything in the list: closed types open while searching (as closed systems do on Games), and the card's folders are searched inside
@@ -1466,15 +1466,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	setInterval(() => { for (const b of d.querySelectorAll(".src-row .src-btn:not(.src-extra)")) if (!b.querySelector(".mk-caret")) { const c = d.createElement("span"); c.className = "mk-caret"; c.textContent = "▾"; c.setAttribute("aria-hidden", "true"); b.append(c); } }, 500);
 	let stSort = 0;
 	// ---- the status filter: a chip for each status the list has, with how many; one chosen shows only those games
-	const CHIPS = [["prob", "⚠", "Problems", ["prob", "bios"]], ["dup", "⧉", "Duplicates", ["dup"]], ["repl", "↻", "Replaces", ["repl"]], ["make", "⇄", "Compressed", ["make"]], ["could", "⇣", "Could be .chd", ["could"]], ["same", "✓", "Already on the card", ["same"]]];
-	const AV_CHIPS = [["bad", "⚠", "Cannot play", ["bad"]], ["conv", "⇄", "Converts", ["conv"]]];
+	const CHIPS = [["prob", "⚠", tr("Problems"), ["prob", "bios"]], ["dup", "⧉", tr("Duplicates"), ["dup"]], ["repl", "↻", tr("Replaces"), ["repl"]], ["make", "⇄", tr("Compressed"), ["make"]], ["could", "⇣", tr("Could be .chd"), ["could"]], ["same", "✓", tr("Already on the card"), ["same"]]];
+	const AV_CHIPS = [["bad", "⚠", tr("Cannot play"), ["bad"]], ["conv", "⇄", tr("Converts"), ["conv"]]];
 	const chip = { add: new Set(), card: new Set(), "add-av": new Set(), "card-av": new Set() };
 	// which list the Filter is for: games or Audio and Video, on the computer or the card
 	const isAv = () => zApp.state.av.kind === "audio" && !d.getElementById("av-table").hidden;
 	const lkey = () => zApp.state.games.view + (isAv() ? "-av" : "");
 	// (choosing what to copy in a migration: what is selected and what is left out, as they were when the filter was applied)
 	const migPick = () => d.body.classList.contains("mig-pick");
-	const SEL_CHIPS = [["sel", "✓", "Selected", ["sel"]], ["unsel", "–", "Left out", ["unsel"]]];
+	const SEL_CHIPS = [["sel", "✓", tr("Selected"), ["sel"]], ["unsel", "–", tr("Left out"), ["unsel"]]];
 	let selWas = null, selV = 0;
 	const chipsOf = (key) => key.endsWith("-av") ? AV_CHIPS : migPick() && key === "add" ? [...SEL_CHIPS, ...CHIPS] : CHIPS;
 	// Audio and Video: every file's status, open or not: {track: [item, part, kinds]}
@@ -1514,7 +1514,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// one Filter button beside Find; its menu lists the statuses the list has, with how many; any chosen show only those games
 	const chipBar = d.createElement("span");
 	chipBar.className = "mk-filter";
-	chipBar.innerHTML = `<button type="button" class="src-btn mk-fbtn" aria-haspopup="true"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 3h12l-4.6 5.4V13l-2.8 1.2V8.4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="mk-flabel">Filter</span><span class="mk-fn" hidden></span></button><button type="button" class="mk-fclear" aria-label="Show every game" title="Show every game" hidden>×</button><button type="button" class="src-btn mk-fbtn mk-gbtn" aria-label="Group by system"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 3.5h12M5 6.5h9M5 9h9M2 12h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>`;
+	chipBar.innerHTML = `<button type="button" class="src-btn mk-fbtn" aria-haspopup="true"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 3h12l-4.6 5.4V13l-2.8 1.2V8.4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="mk-flabel">${tr("Filter")}</span><span class="mk-fn" hidden></span></button><button type="button" class="mk-fclear" aria-label="${tr("Show every game")}" title="${tr("Show every game")}" hidden>×</button><button type="button" class="src-btn mk-fbtn mk-gbtn" aria-label="${tr("Group by system")}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 3.5h12M5 6.5h9M5 9h9M2 12h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>`;
 	// Group by system, both games lists: on, games under their systems; off, one list
 	chipBar.querySelector(".mk-gbtn").addEventListener("click", (e) => {
 		e.stopPropagation();
@@ -1532,13 +1532,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const on = C.filter((c) => chip[view].has(c[0]));
 		const hid = !!d.getElementById("gt-hide-there")?.checked;
 		const n = on.length + (hid ? 1 : 0);
-		const label = n === 0 ? "Filter" : n === 1 && on.length === 1 ? on[0][1] + " " + on[0][2] : n === 1 ? "Not on the card" : "Filter · " + n;
+		const label = n === 0 ? tr("Filter") : n === 1 && on.length === 1 ? on[0][1] + " " + on[0][2] : n === 1 ? tr("Not on the card") : tr("Filter") + " · " + n;
 		const l = chipBar.querySelector(".mk-flabel"); if (l.textContent !== label) l.textContent = label;
-		{ const b = chipBar.querySelector(".mk-fbtn"), f = chipBar.querySelector(".mk-fn"); const tip = n ? "Filter: " + (n === 1 ? label : on.map((c) => c[2]).concat(hid ? ["Not on the card"] : []).join(", ")) : "Filter"; if (b.dataset.tip !== tip) { b.dataset.tip = tip; b.title = tip; } b.setAttribute("aria-label", tip); f.hidden = !n; if (f.textContent !== String(n)) f.textContent = n; }
+		{ const b = chipBar.querySelector(".mk-fbtn"), f = chipBar.querySelector(".mk-fn"); const tip = n ? tr("Filter: {label}", { label: n === 1 ? label : trList(on.map((c) => c[2]).concat(hid ? [tr("Not on the card")] : [])) }) : tr("Filter"); if (b.dataset.tip !== tip) { b.dataset.tip = tip; b.title = tip; } b.setAttribute("aria-label", tip); f.hidden = !n; if (f.textContent !== String(n)) f.textContent = n; }
 		chipBar.querySelector(".mk-fbtn").classList.toggle("on", n > 0);
 		chipBar.querySelector(".mk-fbtn").style.display = migPick() && view.endsWith("-av") ? "none" : "";
 		chipBar.querySelector(".mk-fclear").hidden = !n;
-		{ const b = chipBar.querySelector(".mk-gbtn"), on = !!zApp.state.games.group, tip = on ? "Show all games in one list, to sort them together" : "Group games by system";
+		{ const b = chipBar.querySelector(".mk-gbtn"), on = !!zApp.state.games.group, tip = on ? tr("Show all games in one list, to sort them together") : tr("Group games by system");
 			b.hidden = view.endsWith("-av"); b.classList.toggle("mk-gon", on); b.setAttribute("aria-pressed", String(on)); if (b.dataset.tip !== tip) b.dataset.tip = tip; }
 	};
 	const fOpenMenu = () => {
@@ -1548,8 +1548,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const count = (c) => ids.filter((id) => kindsList(all[id]).some((k) => c[3].includes(k))).length;
 		const have = C.map((c) => [c, count(c)]).filter(([, n]) => n);
 		const menu = d.createElement("div"); menu.className = "mv-menu mk-fmenu";
-		const hideIn = d.getElementById("gt-hide-there"), hideTx = (d.getElementById("gt-hide-label")?.textContent || " Hide games already on the card").trim();
-		menu.innerHTML = `<label class="mk-fopt mk-fhide"><input type="checkbox" data-hide ${hideIn?.checked ? "checked" : ""}><i>✓</i><span></span><b></b></label><div class="mk-fhead">Show only</div>` + (have.length ? have.map(([c, n]) => `<label class="mk-fopt mk-chip-${c[0]}"><input type="checkbox" data-chip="${c[0]}" ${chip[view].has(c[0]) ? "checked" : ""}><i>${c[1]}</i><span>${c[2]}</span><b>${n}</b></label>`).join("") : `<div class="mk-fnone">Nothing to filter: ${view.endsWith("-av") ? "every file plays" : "every game is fine"}.</div>`) + `<div class="mk-ffoot"><button type="button" class="mk-fall">Clear</button><button type="button" class="mk-fgo">Apply Filters</button></div>`;
+		const hideIn = d.getElementById("gt-hide-there"), hideTx = (d.getElementById("gt-hide-label")?.textContent || (" " + tr("Hide games already on the card"))).trim();
+		menu.innerHTML = "<label class=\"mk-fopt mk-fhide\"><input type=\"checkbox\" data-hide " + (hideIn?.checked ? "checked" : "") + "><i>✓</i><span></span><b></b></label><div class=\"mk-fhead\">" + tr("Show only") + "</div>" + (have.length ? have.map(([c, n]) => `<label class="mk-fopt mk-chip-${c[0]}"><input type="checkbox" data-chip="${c[0]}" ${chip[view].has(c[0]) ? "checked" : ""}><i>${c[1]}</i><span>${c[2]}</span><b>${n}</b></label>`).join("") : `<div class="mk-fnone">${(view.endsWith("-av") ? tr("Nothing to filter: every file plays.") : tr("Nothing to filter: every game is fine."))}</div>`) + "<div class=\"mk-ffoot\"><button type=\"button\" class=\"mk-fall\">" + tr("Clear||filters") + "</button><button type=\"button\" class=\"mk-fgo\">" + tr("Apply Filters") + "</button></div>";
 		menu.querySelector(".mk-fhide span").textContent = hideTx;
 		menu.addEventListener("click", (e) => e.stopPropagation());
 		// choices take effect with Apply, which also closes the box; clicking elsewhere closes it unchanged
@@ -1644,10 +1644,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const freeShort = () => {
 		const f = d.getElementById("gt-free"); if (!f) return;
 		for (const n of f.childNodes) if (n.nodeType === 3) {
-			const m = n.textContent.match(/^\s*([\d.,]+\s*[KMGT]?B free)\s*(.+)$/);
-			if (m) { f.dataset.full = n.textContent.trim(); n.textContent = m[1]; }
+			const s = f.dataset.short, t = n.textContent.trim();
+			if (s && t === f.dataset.said && t !== s) { f.dataset.full = t; n.textContent = s; }
 		}
-		if (f.dataset.full) { const tip = f.dataset.full + " · Space on the SD card"; if (f.dataset.tip !== tip) f.dataset.tip = tip; }
+		if (f.dataset.full) { const tip = f.dataset.full + " · " + tr("Space on the SD card"); if (f.dataset.tip !== tip) f.dataset.tip = tip; }
 	};
 	setInterval(freeShort, 300);
 	{ const f = d.getElementById("gt-free"); if (f) new w.MutationObserver(freeShort).observe(f, { childList: true, characterData: true, subtree: true }); }
@@ -1656,7 +1656,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// the footer's note: just what's selected (when it's copied is said above the list)
 	{
 		const note = d.getElementById("note");
-		const trim = () => { const t = note.textContent, s = t.replace(/ · copied (after Review|once ZyperOS is installed)$/, ""); if (s !== t) note.textContent = s; tipCut(); };
+		const when = [" · " + tr("copied after Review"), " · " + tr("copied once ZyperOS is installed")];
+		const trim = () => { const t = note.textContent, w = when.find((x) => t.endsWith(x)), s = w ? t.slice(0, -w.length) : t; if (s !== t) note.textContent = s; tipCut(); };
 		// cut short in a narrow window: its full words on hover
 		const tipCut = () => { const tip = note.scrollWidth > note.clientWidth ? note.textContent : ""; if ((note.dataset.tip || "") !== tip) { if (tip) note.dataset.tip = tip; else delete note.dataset.tip; } };
 		if (note) { trim(); new w.MutationObserver(trim).observe(note, { childList: true, characterData: true, subtree: true }); w.addEventListener("resize", tipCut); }
@@ -1664,14 +1665,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const oneRow = () => {
 		const cz = d.getElementById("cz"), next = d.getElementById("next");
 		const v = d.getElementById("games-view"), k = d.getElementById("list-kind");
-		if (v && !v.title) v.title = "Showing files from";
-		if (k && !k.title) k.title = "List";
+		if (v && !v.title) v.title = tr("Showing files from");
+		if (k && !k.title) k.title = tr("List");
 		// (Next's tooltip, what the next page is for, is the app's own: app.js, PAGE_ASKS)
 		// the Compressed heading explains itself
-		for (const hd of d.querySelectorAll("#games-table .gt-head > *, #av-table .gt-head > *")) if (/^Compressed/.test(hd.textContent.trim()) && !hd.dataset.mkTip) { hd.dataset.mkTip = 1; hd.dataset.tip = "Size after compression, using the settings on the next page. Your original files are not changed."; hd.insertAdjacentHTML("beforeend", ` <span class="mk-hi">ⓘ</span>`); }
+		for (const hd of d.querySelectorAll("#games-table .gt-head > *, #av-table .gt-head > *")) if (hd.textContent.trim().startsWith(tr("Compressed")) && !hd.dataset.mkTip) { hd.dataset.mkTip = 1; hd.dataset.tip = tr("Size after compression, using the settings on the next page. Your original files are not changed."); hd.insertAdjacentHTML("beforeend", ` <span class="mk-hi">ⓘ</span>`); }
 		// Options goes: the choices are the next page's; a short note says so, beside the switch
 		const opt = d.getElementById("cz-opt");
-		if (cz && opt && !cz.querySelector(".mk-czn")) { const n = d.createElement("span"); n.className = "mk-czn"; n.textContent = "Settings on the next page"; opt.after(n); const tx = cz.querySelector(".cz-tx"); if (tx) tx.dataset.tip = "Compress the selected games now, using the settings on the next page."; }
+		if (cz && opt && !cz.querySelector(".mk-czn")) { const n = d.createElement("span"); n.className = "mk-czn"; n.textContent = tr("Settings on the next page"); opt.after(n); const tx = cz.querySelector(".cz-tx"); if (tx) tx.dataset.tip = tr("Compress the selected games now, using the settings on the next page."); }
 	};
 	setInterval(onChange(oneRow), 400);
 	d.addEventListener("click", (e) => { if (!e.target.closest(".mk-nmenu")) d.querySelector(".mk-sortmenu")?.remove(); });
@@ -1682,7 +1683,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			table.classList.add("mk-st");
 			const head = table.querySelector(".gt-head");
 			if (head && !head.querySelector(".mk-sth")) {
-				const b = d.createElement("button"); b.type = "button"; b.className = "gt-sort mk-sth"; b.textContent = "⚠"; b.title = "Sort by status"; b.setAttribute("aria-label", "Status");
+				const b = d.createElement("button"); b.type = "button"; b.className = "gt-sort mk-sth"; b.textContent = "⚠"; b.title = tr("Sort by status"); b.setAttribute("aria-label", tr("Status"));
 				b.addEventListener("click", (e) => { e.stopPropagation(); stSort = stSort === 1 ? 0 : 1; for (const x of d.querySelectorAll(".mk-sth")) x.classList.toggle("on", !!stSort); zApp.state.games.stSort = !!stSort; zApp.render(); });
 				head.querySelector(".gt-sort").before(b);
 			}
@@ -1691,7 +1692,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			if (body.id === "ct-body") {
 				if (head && !head.querySelector(".mk-dotsh")) { const c = d.createElement("span"); c.className = "mk-dotsh"; head.append(c); }
 				for (const r of body.querySelectorAll(".gt-row.gt-game")) if (!r.querySelector(".mk-dots")) {
-					const b = d.createElement("button"); b.type = "button"; b.className = "mk-dots mk-gdots"; b.textContent = "⋯"; b.setAttribute("aria-label", "More for " + r.querySelector(".gt-title").textContent); b.setAttribute("aria-haspopup", "menu"); r.append(b);
+					const b = d.createElement("button"); b.type = "button"; b.className = "mk-dots mk-gdots"; b.textContent = "⋯"; b.setAttribute("aria-label", tr("More for {textContent}", { textContent: r.querySelector(".gt-title").textContent })); b.setAttribute("aria-haspopup", "menu"); r.append(b);
 				}
 			}
 			for (const r of body.querySelectorAll(".gt-row.gt-game")) {
@@ -1701,14 +1702,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				for (const m of r.querySelectorAll(".gt-name > .gt-prob, .gt-name > .gt-dup")) {
 					m.classList.add("mk-stm");
 					if (m.classList.contains("gt-prob")) m.textContent = "⚠";
-					else if (m.classList.contains("gt-dup")) { m.dataset.tip = m.title || "Duplicate?"; m.title = "Duplicate? " + (m.title || ""); m.textContent = "⧉"; }
+					else if (m.classList.contains("gt-dup")) { m.dataset.tip = m.title || "Duplicate?"; m.title = tr("Duplicate? {title}", { title: m.title || "" }); m.textContent = "⧉"; }
 					st.append(m);
 				}
 				// the row's statuses: one icon, the most important; every one of them on hover
 				const id = body.id === "ct-body" ? r.dataset.cid : r.dataset.id;
 				const list = (gs[id] || []).slice();
-				if (st.querySelector(".gt-dup")) list.unshift(["dup", "⧉", "Duplicate? Another game of this name is in your folders"]);
-				if (st.querySelector(".gt-prob")) list.unshift(["prob", "⚠", st.querySelector(".gt-prob").title || "Problem: click to see it"]);
+				if (st.querySelector(".gt-dup")) list.unshift(["dup", "⧉", tr("Duplicate? Another game of this name is in your folders")]);
+				if (st.querySelector(".gt-prob")) list.unshift(["prob", "⚠", st.querySelector(".gt-prob").title || tr("Problem: click to see it")]);
 				const rank = { prob: 0, bios: 1, dup: 2, repl: 3, make: 4, could: 4, same: 5 };
 				list.sort((x, y) => rank[x[0]] - rank[y[0]]);
 				const top = list[0];
@@ -1728,9 +1729,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			for (const g of body.querySelectorAll(".gt-group")) {
 				const tag = g.dataset.group || g.dataset.cgroup, c = per.get(tag);
 				let m = g.querySelector(".mk-gst");
-				const text = c ? [c.p ? "⚠ " + c.p + (c.p === 1 ? " problem" : " problems") : "", c.d ? c.d + " duplicates?" : ""].filter(Boolean).join(" · ") : "";
+				const text = c ? [c.p ? trn(c.p, "⚠ {p} problem", "⚠ {p} problems", { p: c.p }) : "", c.d ? trn(c.d, "{d} duplicates?", "{d} duplicates?", { d: c.d }) : ""].filter(Boolean).join(" · ") : "";
 				if (!text) { if (m) m.remove(); continue; }
-				if (!m) { m = d.createElement("span"); m.className = "mk-gst"; m.title = "Games with issues. Sort by Status to show them first."; (g.querySelector(".mk-bios") || g.querySelector(".gt-title")).after(m); }
+				if (!m) { m = d.createElement("span"); m.className = "mk-gst"; m.title = tr("Games with issues. Sort by Status to show them first."); (g.querySelector(".mk-bios") || g.querySelector(".gt-title")).after(m); }
 				if (m.textContent !== text) m.textContent = text;
 			}
 			// a system missing a BIOS file: ⚠ beside its name
@@ -1749,11 +1750,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					g.querySelector(".gt-title").after(m);
 					const s = g.querySelector(".mk-gst"); if (s) m.after(s);
 				}
-				const text = n === all ? "⚠ BIOS missing" : "⚠ " + n.toLocaleString() + (n === 1 ? " game needs a BIOS" : " games need a BIOS");
+				const text = n === all ? "⚠ " + tr("BIOS missing") : trn(n, "⚠ {n} game needs a BIOS", "⚠ {n} games need a BIOS", { n: n.toLocaleString() });
 				if (m.textContent !== text) m.textContent = text;
 				const off = w.zMigPick && w.zMigBios && w.zMigBios(b) === "off";
-				m.title = "Missing BIOS for " + (zApp.SHELF_NAME[tag] || tag) + ": " + (b.names || []).join(", ") + ". " + (n === 1 ? "This game will not" : "These games will not") + " start without it. "
-					+ (off ? "BIOS files are not selected. Click to select them." : w.zMigPick ? "It is not with the files you're migrating." : "Click to add it.");
+				m.title = (n === 1 ? (off ? tr("Missing BIOS for {SHELF_NAME}: {names}. This game will not start without it. BIOS files are not selected. Click to select them.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }) : (w.zMigPick ? tr("Missing BIOS for {SHELF_NAME}: {names}. This game will not start without it. It is not with the files you're migrating.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }) : tr("Missing BIOS for {SHELF_NAME}: {names}. This game will not start without it. Click to add it.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }))) : (off ? tr("Missing BIOS for {SHELF_NAME}: {names}. These games will not start without it. BIOS files are not selected. Click to select them.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }) : (w.zMigPick ? tr("Missing BIOS for {SHELF_NAME}: {names}. These games will not start without it. It is not with the files you're migrating.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }) : tr("Missing BIOS for {SHELF_NAME}: {names}. These games will not start without it. Click to add it.", { SHELF_NAME: zApp.SHELF_NAME[tag] || tag, names: (b.names || []).join(", ") }))));
 			}
 		}
 		chipFilter();
@@ -1804,9 +1804,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const made = new Map([["card|Final Fantasy VII (USA)", { lines: ["Disc 1.chd", "Disc 2.chd"], missing: ["Disc 2.chd"] }]]);
 		// the demo's folders: what Make .m3u… offers beside a game
 		const FOLDER = {
-			"Final Fantasy VII (USA)": ["Final Fantasy VII (USA) (Disc 1).cue", "Final Fantasy VII (USA) (Disc 3).cue", "Final Fantasy VII (USA) (Disc 2).cue", "Final Fantasy VIII (USA) (Disc 1).cue", "Castlevania - Symphony of the Night (USA).cue"],
-			"Castlevania - Symphony of the Night (USA)": ["Castlevania - Symphony of the Night (USA).cue", "Castlevania - Symphony of the Night (USA) (Track 2).cue", "Final Fantasy VII (USA) (Disc 1).cue"],
-			"Lunar - The Silver Star (USA)": ["Lunar - The Silver Star (USA).cue", "Lunar - The Silver Star (USA) (Making Of).cue", "Snatcher (USA).cue"],
+			"Final Fantasy VII (USA)": [tr("Final Fantasy VII (USA) (Disc 1).cue"), tr("Final Fantasy VII (USA) (Disc 3).cue"), tr("Final Fantasy VII (USA) (Disc 2).cue"), tr("Final Fantasy VIII (USA) (Disc 1).cue"), tr("Castlevania - Symphony of the Night (USA).cue")],
+			"Castlevania - Symphony of the Night (USA)": [tr("Castlevania - Symphony of the Night (USA).cue"), tr("Castlevania - Symphony of the Night (USA) (Track 2).cue"), tr("Final Fantasy VII (USA) (Disc 1).cue")],
+			"Lunar - The Silver Star (USA)": [tr("Lunar - The Silver Star (USA).cue"), tr("Lunar - The Silver Star (USA) (Making Of).cue"), tr("Snatcher (USA).cue")],
 		};
 		const discNo = (n) => { const m = n.match(/\((?:Disc|CD|Disk)\s*(\d+)\)/i); return m ? +m[1] : null; };
 		const base = (n) => n.replace(/\s*\((?:Disc|CD|Disk)\s*\d+\)/i, "").replace(/\.[^.]+$/, "");
@@ -1828,7 +1828,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			if (icons && can && (!b || b.dataset.key !== g.key || b.dataset.made !== String(made.has(g.key)))) {
 				if (b) b.remove();
 				b = d.createElement("button"); b.dataset.key = g.key; b.type = "button"; b.className = "s-ico mk-m3u-ico"; b.dataset.for = g.name; b.dataset.made = String(made.has(g.key));
-				b.innerHTML = PL_ICON; b.title = (is || made.has(g.key) ? "Edit .m3u…" : "Make .m3u…") + " · list this game's discs in order";
+				b.innerHTML = PL_ICON; b.title = (is || made.has(g.key) ? tr("Edit .m3u…") : tr("Make .m3u…")) + " · " + tr("list this game's discs in order");
 				b.addEventListener("click", () => openPane(info()));
 				(icons.querySelector(".s-gap") || icons.lastChild).before(b);
 			} else if (b && !can) b.remove();
@@ -1836,7 +1836,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const facts = g.sh.querySelector(".s-right > table.s-facts");
 			if (facts) {
 				const sec = d.createElement("details"); sec.className = "s-sec mk-facts"; sec.open = true;
-				sec.innerHTML = "<summary>File info</summary>";
+				sec.innerHTML = "<summary>" + tr("File info") + "</summary>";
 				facts.before(sec); sec.append(facts);
 			}
 			// every section in the column beside the pictures, so labels and values line up in one grid
@@ -1846,15 +1846,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const pl = made.get(g.key), have = g.sh.querySelector(".mk-pl");
 			if (have && (!pl || have.dataset.for !== g.key || have.dataset.v !== JSON.stringify(pl))) have.remove();
 			if (pl && !g.sh.querySelector(".mk-pl")) {
-				const files = [...g.sh.querySelectorAll("details.s-sec")].find((x) => /^Files/.test(x.querySelector("summary").textContent));
+				const files = [...g.sh.querySelectorAll("details.s-sec")].find((x) => x.querySelector("summary").textContent.startsWith(tr("Files")));
 				const sec = d.createElement("details"); sec.className = "s-sec mk-pl"; sec.open = true; sec.dataset.for = g.key; sec.dataset.v = JSON.stringify(pl);
 				const bad = pl.lines.filter((l) => pl.missing.includes(l)).length;
-				sec.innerHTML = `<summary>Playlist (${pl.lines.length})<span class="s-sa">${bad ? `<span class="mk-pl-bad">⚠ ${bad} missing</span>` : `<span class="mk-pl-ok">✓ every disc found</span>`}</span></summary>
-					<div class="mk-pl-top"><span class="s-mono">${esc(g.name)}.m3u</span><button type="button" class="link mk-pl-raw">View as text</button><button type="button" class="link mk-pl-edit">Edit…</button></div>
-					<ol class="mk-pl-list">${pl.lines.map((l) => `<li class="${pl.missing.includes(l) ? "bad" : ""}"><span class="s-mono">${esc(l)}</span><span class="mk-pl-st">${pl.missing.includes(l) ? "⚠ Missing" : "✓"}</span></li>`).join("")}</ol>
+				sec.innerHTML = `<summary>${tr("Playlist ({lines})", { lines: pl.lines.length })}<span class="s-sa">${bad ? `<span class="mk-pl-bad">${trn(bad, "⚠ {bad} missing", "⚠ {bad} missing", { bad })}</span>` : `<span class="mk-pl-ok">${tr("✓ every disc found")}</span>`}</span></summary>
+					<div class="mk-pl-top"><span class="s-mono">${esc(g.name)}.m3u</span><button type="button" class="link mk-pl-raw">${tr("View as text")}</button><button type="button" class="link mk-pl-edit">${tr("Edit…")}</button></div>
+					<ol class="mk-pl-list">${pl.lines.map((l) => `<li class="${pl.missing.includes(l) ? "bad" : ""}"><span class="s-mono">${esc(l)}</span><span class="mk-pl-st">${pl.missing.includes(l) ? tr("⚠ Missing") : "✓"}</span></li>`).join("")}</ol>
 					<pre class="mk-pl-text" hidden>${esc(pl.lines.join("\n"))}</pre>`;
 				sec.querySelector(".mk-pl-edit").addEventListener("click", () => openPane(info()));
-				sec.querySelector(".mk-pl-raw").addEventListener("click", (e) => { const pre = sec.querySelector(".mk-pl-text"), ol = sec.querySelector(".mk-pl-list"); pre.hidden = !pre.hidden; ol.hidden = !pre.hidden; e.target.textContent = pre.hidden ? "View as text" : "View as list"; });
+				sec.querySelector(".mk-pl-raw").addEventListener("click", (e) => { const pre = sec.querySelector(".mk-pl-text"), ol = sec.querySelector(".mk-pl-list"); pre.hidden = !pre.hidden; ol.hidden = !pre.hidden; e.target.textContent = pre.hidden ? tr("View as text") : tr("View as list"); });
 				(files || g.sh.querySelector(".s-scroll").lastChild).before(sec);
 			}
 		};
@@ -1879,15 +1879,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const draw = () => {
 				const rest = [...new Set([...folder, ...(pl ? pl.lines : [])])].filter((f) => !order.includes(f) && f[0] !== "\u0001");
 				const n = order.length - gaps();
-				pane.innerHTML = `<div class="mk-m3u-card" role="dialog" aria-label="${pl ? "Edit" : "Make"} .m3u">
-					<h3>${pl ? "Edit" : "Make"} .m3u</h3>
-					<p class="mk-m3u-why">${g.card ? "Sets the disc order. The discs are moved into a hidden folder so the game appears once." : "Sets the disc order. Your files are not changed. The .m3u file is created on the SD card."}</p>
-					<label class="mk-m3u-name">Name <input type="text" value="${esc(stem)}" spellcheck="false"><span>.m3u</span></label>
-					<div class="mk-m3u-h">In the .m3u <span>${obvious ? "ordered by disc number" : "drag to order"}</span></div>
-					<ol class="mk-m3u-ord">${order.map((f, i) => f[0] === "\u0001" ? `<li data-f="${esc(f)}" class="gap"><span class="mk-grip" aria-hidden="true"></span><span class="mk-n">${i + 1}</span><span class="mk-f">Disc ${esc(f.slice(1))} not found</span><button type="button" class="link mk-pick">Choose file…</button><button type="button" class="mk-rm" title="Take out">✕</button></li>` : `<li draggable="true" data-f="${esc(f)}" class="${pl && pl.missing.includes(f) ? "bad" : ""}"><span class="mk-grip" aria-hidden="true">⋮⋮</span><span class="mk-n">${i + 1}</span><span class="s-mono mk-f">${esc(f)}</span>${pl && pl.missing.includes(f) ? '<span class="mk-pl-st">⚠ Missing</span>' : ""}<button type="button" class="mk-up" title="Up" ${i ? "" : "disabled"}>▲</button><button type="button" class="mk-dn" title="Down" ${i < order.length - 1 ? "" : "disabled"}>▼</button><button type="button" class="mk-rm" title="Take out">✕</button></li>`).join("")}</ol>
-					<div class="mk-m3u-h">Also in this folder</div>
-					<ul class="mk-m3u-more">${rest.length ? rest.map((f) => `<li><label><input type="checkbox" data-add="${esc(f)}"><span class="s-mono">${esc(f)}</span></label></li>`).join("") : '<li class="mk-none">No other disc files.</li>'}</ul>
-					<div class="mk-m3u-foot"><button type="button" class="btn mk-m3u-x">Cancel</button><button type="button" class="btn primary mk-m3u-go" ${n < 1 || gaps() ? "disabled" : ""}>${pl ? "Save .m3u" : "Make .m3u"} (${n} ${n === 1 ? "disc" : "discs"})</button></div>
+				pane.innerHTML = `<div class="mk-m3u-card" role="dialog" aria-label="${pl ? tr("Edit") : tr("Make")} .m3u">
+					<h3>${pl ? tr("Edit") : tr("Make")} .m3u</h3>
+					<p class="mk-m3u-why">${g.card ? tr("Sets the disc order. The discs are moved into a hidden folder so the game appears once.") : tr("Sets the disc order. Your files are not changed. The .m3u file is created on the SD card.")}</p>
+					<label class="mk-m3u-name">${tr("Name")} <input type="text" value="${esc(stem)}" spellcheck="false"><span>.m3u</span></label>
+					<div class="mk-m3u-h">${tr("In the .m3u")} <span>${obvious ? tr("ordered by disc number") : tr("drag to order")}</span></div>
+					<ol class="mk-m3u-ord">${order.map((f, i) => f[0] === "\u0001" ? `<li data-f="${esc(f)}" class="gap"><span class="mk-grip" aria-hidden="true"></span><span class="mk-n">${i + 1}</span><span class="mk-f">${tr("Disc {f} not found", { f: esc(f.slice(1)) })}</span><button type="button" class="link mk-pick">${tr("Choose file…")}</button><button type="button" class="mk-rm" title="${tr("Take out")}">✕</button></li>` : `<li draggable="true" data-f="${esc(f)}" class="${pl && pl.missing.includes(f) ? "bad" : ""}"><span class="mk-grip" aria-hidden="true">⋮⋮</span><span class="mk-n">${i + 1}</span><span class="s-mono mk-f">${esc(f)}</span>${pl && pl.missing.includes(f) ? "<span class=\"mk-pl-st\">" + tr("⚠ Missing") + "</span>" : ""}<button type="button" class="mk-up" title="${tr("Up")}" ${i ? "" : "disabled"}>▲</button><button type="button" class="mk-dn" title="${tr("Down")}" ${i < order.length - 1 ? "" : "disabled"}>▼</button><button type="button" class="mk-rm" title="${tr("Take out")}">✕</button></li>`).join("")}</ol>
+					<div class="mk-m3u-h">${tr("Also in this folder")}</div>
+					<ul class="mk-m3u-more">${rest.length ? rest.map((f) => `<li><label><input type="checkbox" data-add="${esc(f)}"><span class="s-mono">${esc(f)}</span></label></li>`).join("") : "<li class=\"mk-none\">" + tr("No other disc files.") + "</li>"}</ul>
+					<div class="mk-m3u-foot"><button type="button" class="btn mk-m3u-x">${tr("Cancel")}</button><button type="button" class="btn primary mk-m3u-go" ${n < 1 || gaps() ? "disabled" : ""}>${pl ? tr("Save .m3u") : tr("Make .m3u")} (${n} ${n === 1 ? "disc" : "discs"})</button></div>
 				</div>`;
 			};
 			draw();
@@ -1902,7 +1902,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				else if (e.target.closest(".mk-m3u-go")) {
 					const nm = pane.querySelector(".mk-m3u-name input").value.trim() || stem;
 					made.set(g.key, { lines: order.map((x) => (g.card ? "." + nm + "/" : "") + x.replace(/^\.[^/]+\//, "")), missing: pl ? pl.missing.filter((m) => order.includes(m)) : [] });
-					pane.remove(); if (g.onDone) { g.onDone(nm, order); return; } decorate(); sayIn((pl ? "Saved " : "Made ") + nm + ".m3u · " + order.length + (order.length === 1 ? " disc" : " discs") + (g.card ? "" : " · written on the card when copying"));
+					pane.remove(); if (g.onDone) { g.onDone(nm, order); return; } decorate(); sayIn((pl ? tr("Saved {file}", { file: nm + ".m3u" }) : tr("Made {file}", { file: nm + ".m3u" })) + " · " + trn(order.length, "{n} disc", "{n} discs", { n: order.length }) + (g.card ? "" : " · " + tr("written on the card when copying")));
 				}
 			});
 			pane.addEventListener("change", (e) => { const f = e.target.dataset.add; if (f && e.target.checked) { order.push(f); draw(); } });
@@ -2028,10 +2028,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// the demo has nothing that won't play: a Menu Music folder for it, as one dropped there would be
 		if (DEMO) setInterval(() => ((() => { if (zApp.state.av.items.menu.some((it) => it.name === "Arcade Loops") || !zApp.state.av.items.music.some((x) => x.name === "Beck - Morning Phase")) return;
 			const src = "/Users/you/Music/Menu Loops";
-			zApp.state.av.items.menu.push({ kind: "menu", source: src, name: "Arcade Loops", dest: "Arcade Loops", tracks: [
+			zApp.state.av.items.menu.push({ kind: "menu", source: src, name: "Arcade Loops", dest: tr("Arcade Loops"), tracks: [
 				{ rel: "01 Title Theme.mp3", path: src + "/Arcade Loops/01 Title Theme.mp3", ext: "MP3", bytes: 3.1e6, kbps: 192 },
-				{ rel: "02 Select Screen.wav", path: src + "/Arcade Loops/02 Select Screen.wav", ext: "WAV", bytes: 21e6, kbps: 1411, lossless: true, wont: "Menu Music only supports MP3 and Ogg.", converts: true },
-				{ rel: "03 High Scores.mid", path: src + "/Arcade Loops/03 High Scores.mid", ext: "MID", bytes: 42e3, kbps: 2, wont: "Menu Music only supports MP3 and Ogg. MIDI files cannot be converted." },
+				{ rel: "02 Select Screen.wav", path: src + "/Arcade Loops/02 Select Screen.wav", ext: "WAV", bytes: 21e6, kbps: 1411, lossless: true, wont: tr("Menu Music only supports MP3 and Ogg."), converts: true },
+				{ rel: "03 High Scores.mid", path: src + "/Arcade Loops/03 High Scores.mid", ext: "MID", bytes: 42e3, kbps: 2, wont: tr("Menu Music only supports MP3 and Ogg. MIDI files cannot be converted.") },
 				{ rel: "04 Game Over.ogg", path: src + "/Arcade Loops/04 Game Over.ogg", ext: "OGG", bytes: 2.2e6, kbps: 160 } ] });
 			if (!zApp.state.av.paths.menu.length) zApp.state.av.paths.menu.push(src);
 			zApp.render(); })()), 400);
@@ -2063,7 +2063,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					for (const it of zApp.avItems(k)) { let b = 0, c = 0;
 						for (const t of it.tracks) {
 							const conv = !!t.wont && zApp.avConverts(t), x = conv ? zApp.avBecomes(k, t) : null;
-							o[zApp.avTrackKey(k, it, t)] = t.wont ? (conv ? ["conv", "Converted to " + (x ? x.fmt.toUpperCase() : "MP3") + ": " + t.wont] : ["bad", t.wont]) : ["ok"];
+							o[zApp.avTrackKey(k, it, t)] = t.wont ? (conv ? ["conv", (x ? tr("Converted to {fmt}: {wont}", { fmt: x.fmt.toUpperCase(), wont: t.wont }) : tr("Converted to MP3: {wont}", { wont: t.wont }))] : ["bad", t.wont]) : ["ok"];
 							if (t.wont && !conv) b++; else if (conv) c++;
 						}
 						o[zApp.avItemKey(k, it)] = [b ? "bad" : "ok", b, c]; pb += b; pc += c;
@@ -2077,29 +2077,29 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				// one column for chevrons and status: a folder's or part's chevron takes the status's color; a file's status sits where a chevron would
 				const nm = r.querySelector(".gt-name");
 				const chev = nm && nm.querySelector(".gt-discs, .gt-chev");
-				if (chev) { chev.classList.toggle("mk-cv-bad", st[0] === "bad"); chev.classList.toggle("mk-cv-ok", st[0] !== "bad"); chev.title = st[1] ? (st[1] + (st[1] === 1 ? " file will not play there" : " files will not play there")) : "Everything here plays"; }
+				if (chev) { chev.classList.toggle("mk-cv-bad", st[0] === "bad"); chev.classList.toggle("mk-cv-ok", st[0] !== "bad"); chev.title = st[1] ? (trn(st[1], "{st} file will not play there", "{st} files will not play there", { st: st[1] })) : tr("Everything here plays"); }
 				let c = nm && nm.querySelector(":scope > .mk-avst");
 				if (chev) { if (c) c.remove(); }
 				else if (nm && !c) { c = d.createElement("span"); c.className = "mk-avst"; nm.prepend(c); }
 				if (!c) {
-					if (!r.dataset.avTrack) { let g = r.querySelector(".mk-gst"); const text = st[1] ? "⚠ " + st[1] + " cannot play" : ""; if (!text) { if (g) g.remove(); } else { if (!g) { g = d.createElement("span"); g.className = "mk-gst"; (r.querySelector(".gt-count") || r.querySelector(".gt-title")).before(g); } if (g.textContent !== text) g.textContent = text; } }
+					if (!r.dataset.avTrack) { let g = r.querySelector(".mk-gst"); const text = st[1] ? tr("⚠ {st} cannot play", { st: st[1] }) : ""; if (!text) { if (g) g.remove(); } else { if (!g) { g = d.createElement("span"); g.className = "mk-gst"; (r.querySelector(".gt-count") || r.querySelector(".gt-title")).before(g); } if (g.textContent !== text) g.textContent = text; } }
 					continue;
 				}
 				const icon = st[0] === "bad" ? "⚠" : st[0] === "conv" ? "⇄" : "";
-				const tip = r.dataset.avTrack ? (st[1] || "") : st[1] ? st[1] + (st[1] === 1 ? " file will not play there" : " files will not play there") : "";
+				const tip = r.dataset.avTrack ? (st[1] || "") : st[1] ? trn(st[1], "{st} file will not play there", "{st} files will not play there", { st: st[1] }) : "";
 				if (c.textContent !== icon) c.textContent = icon;
 				c.className = "mk-avst " + st[0]; c.title = tip;
 				// a folder or part: what's inside, in words, folded or open
 				if (!r.dataset.avTrack) {
 					let g = r.querySelector(".mk-gst");
-					const text = st[1] ? "⚠ " + st[1] + " cannot play" : "";
+					const text = st[1] ? tr("⚠ {st} cannot play", { st: st[1] }) : "";
 					if (!text) { if (g) g.remove(); }
 					else { if (!g) { g = d.createElement("span"); g.className = "mk-gst"; (r.querySelector(".gt-count") || r.querySelector(".gt-title")).before(g); } if (g.textContent !== text) g.textContent = text; }
 				}
 			}
 			const head = d.querySelector("#av-table .gt-head");
 			const hn = head && head.querySelector(":scope > :nth-child(2)");
-			if (hn && !hn.querySelector(".mk-avsth")) { const h2 = d.createElement("span"); h2.className = "mk-avsth"; h2.textContent = "⚠"; h2.title = "Status"; hn.prepend(h2); }
+			if (hn && !hn.querySelector(".mk-avsth")) { const h2 = d.createElement("span"); h2.className = "mk-avsth"; h2.textContent = "⚠"; h2.title = tr("Status"); hn.prepend(h2); }
 		};
 		let avBusy = false;
 		const avObs = new MutationObserver(() => { if (avBusy) return; avBusy = true; try { avStatus(); } finally { avObs.takeRecords(); avBusy = false; } });
@@ -2122,14 +2122,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		w.statusJobs = function () {
 			const jobs = appJobs();
 			const ga = (({ run: zApp.state.games.art.running, said: zApp.state.games.art.said || '' }));
-			const m = ga.said.match(/Downloading (\d+) of (\d+): (.*)/);
-			if (ga.run) jobs.push({ key: "boxart", state: "down", label: "Box art ·", pct: m ? m[1] + " of " + m[2] : "", frac: m ? (m[1] - 1) / m[2] : 0.25, title: m ? "Downloading box art: " + m[3] : "Downloading box art" });
-			else if (/^Downloaded box art/.test(ga.said)) jobs.push({ key: "boxart", state: "done", label: ga.said.replace(/^Downloaded box art for /, "Box art · ").replace(/\. Install.*$/, ""), pct: "", frac: 1, title: ga.said });
+			const m = zApp.state.games.art.at;
+			if (ga.run) jobs.push({ key: "boxart", state: "down", label: tr("Box art ·"), pct: m ? tr("{m} of {m2}", { m: m[1], m2: m[2] }) : "", most: m ? tr("{m} of {m2}", { m: m[2], m2: m[2] }) : "", frac: m ? (m[1] - 1) / m[2] : 0.25, title: m ? tr("Downloading box art: {m}", { m: m[3] }) : tr("Downloading box art") });
+			else if (zApp.state.games.art.gotArt) jobs.push({ key: "boxart", state: "done", label: tr("Box art") + " · " + trn(zApp.state.games.art.gotArt, "{n} game", "{n} games", { n: zApp.state.games.art.gotArt.toLocaleString() }), pct: "", frac: 1, title: ga.said });
 			const r = art.run;
-			if (r) { artDone = { all: r.all }; jobs.push({ key: "albumart", state: "down", label: "Album art ·", pct: (r.at + 1) + " of " + r.all, frac: r.at / r.all, title: "Looking up " + r.now + " (one a second, as MusicBrainz asks)" }); }
+			if (r) { artDone = { all: r.all }; jobs.push({ key: "albumart", state: "down", label: tr("Album art ·"), pct: tr("{at} of {all}", { at: r.at + 1, all: r.all }), most: tr("{at} of {all}", { at: r.all, all: r.all }), frac: r.at / r.all, title: tr("Looking up {now} (one a second, as MusicBrainz asks)", { now: r.now }) }); }
 			else if (artDone) {
 				const al = albums(), got = al.filter((a) => art.got.has(a.name)).length, nf = al.filter((a) => art.miss.has(a.name)).map((a) => a.name);
-				jobs.push({ key: "albumart", state: "done", label: "Album art · " + got + " downloaded" + (nf.length ? ", " + nf.length + " not found" : ""), pct: "", frac: 1, title: nf.length ? "Not found: " + nf.join(", ") + ". The handheld makes a cover for those." : "Every album has art." });
+				jobs.push({ key: "albumart", state: "done", label: tr("Album art") + " · " + (nf.length ? tr("{got} downloaded, {nf} not found", { got, nf: nf.length }) : tr("{got} downloaded", { got })), pct: "", frac: 1, title: nf.length ? tr("Not found: {nf}. The handheld makes a cover for those.", { nf: nf.join(", ") }) : tr("Every album has art.") });
 			}
 			return jobs;
 		};
@@ -2138,9 +2138,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 	// ---- what a row is: its part, folder, file, figures, and its tags
 	const isMac = true;
-	const ART = { "Carpenter Brut": [2015, "Synthwave"], "Portishead": [2008, "Trip hop"], "Natalie Merchant": [2003, "Folk"], "Beck": [2014, "Alternative"],
-		"Gunship": [2015, "Synthwave"], "Coldplay": [2002, "Alternative rock"], "Daft Punk": [2001, "Electronic"], "J. R. R. Tolkien": [1937, "Audiobook"] };
-	const split = (n) => { const m = n.match(/^(.*?) - (.*)$/); return m ? [m[1], m[2]] : ["Various Artists", n]; };
+	const ART = { "Carpenter Brut": [2015, tr("Synthwave")], "Portishead": [2008, tr("Trip hop")], "Natalie Merchant": [2003, tr("Folk")], "Beck": [2014, tr("Alternative")],
+		"Gunship": [2015, tr("Synthwave")], "Coldplay": [2002, tr("Alternative rock")], "Daft Punk": [2001, tr("Electronic")], "J. R. R. Tolkien": [1937, tr("Audiobook")] };
+	const split = (n) => { const m = n.match(/^(.*?) - (.*)$/); return m ? [m[1], m[2]] : [tr("Various Artists"), n]; };
 	const titleOf = (f) => f.replace(/\.[^.]+$/, "").replace(/^\d+\s*/, "");
 	const numOf = (f) => { const m = f.match(/^(\d+)/); return m ? +m[1] : null; };
 	const whatOf = (row) => {
@@ -2168,9 +2168,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const id = window.__row.split("\n"), k = id[0], it = zApp.avItems(k).find((x) => x.source === id[1] && x.name === id[2]);
 			if (!it) return null;
 			const rel = id.length > 3 ? id.slice(3).join("\n") : null;
-			const tr = it.tracks.map((t) => ({ name: t.rel, path: t.path, ext: t.ext, bytes: t.bytes, kbps: t.lossless ? null : (t.kbps || 256), lossless: !!t.lossless, secs: t.unread ? null : t.bytes * 8 / ((t.kbps || (t.lossless ? 900 : 256)) * 1000), unread: !!t.unread, there: !!t.there, path: t.path,
+			const trs = it.tracks.map((t) => ({ name: t.rel, path: t.path, ext: t.ext, bytes: t.bytes, kbps: t.lossless ? null : (t.kbps || 256), lossless: !!t.lossless, secs: t.unread ? null : t.bytes * 8 / ((t.kbps || (t.lossless ? 900 : 256)) * 1000), unread: !!t.unread, there: !!t.there, path: t.path,
 				made: (() => { const b = zApp.avBecomes(k, t); return b && !b.unknown ? b.bytes : null; })(), madeUnknown: !!(zApp.avBecomes(k, t) || {}).unknown, on: zApp.avOn(k, it, t) }));
-			return { k, name: it.name, source: it.source, rel, tracks: rel ? tr.filter((t) => t.name === rel) : tr, all: tr };
+			return { k, name: it.name, source: it.source, rel, tracks: rel ? trs.filter((t) => t.name === rel) : trs, all: trs };
 		})());
 		if (!r) return null;
 		const itemKey = key.split("\n").slice(0, 3).join("\n");
@@ -2182,12 +2182,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const t0 = t || what.tracks[0], g = (f) => realTag(t0, f), [nar, nal] = split(what.name.replace(/\.[^.]+$/, ""));
 			const n = t ? numOf(t.name.split("/").pop()) || what.all.indexOf(t) + 1 : null;
 			return { title: g("title") || (t ? titleOf(t.name.split("/").pop()) : nal), artist: g("artist") || nar, album: g("album") || nal, year: g("year"), genre: g("genre"),
-				track: g("track") || (n ? n + " of " + what.all.length : null), narrator: what.k === "books" ? g("narrator") || null : null };
+				track: g("track") || (n ? tr("{n} of {all}", { n, all: what.all.length }) : null), narrator: what.k === "books" ? g("narrator") || null : null };
 		}
 		const [artist, album] = what.k === "books" ? (what.name === "The Hobbit" ? ["J. R. R. Tolkien", "The Hobbit"] : ["Sergei Prokofiev", what.name]) : split(what.name);
 		const [year, genre] = ART[artist] || [1999, what.k === "books" ? "Audiobook" : "Pop"];
 		const n = t ? (numOf(t.name) || what.all.indexOf(t) + 1) : null;
-		return { title: t ? titleOf(t.name) : album, artist, album, year, genre, track: n ? n + " of " + what.all.length : null,
+		return { title: t ? titleOf(t.name) : album, artist, album, year, genre, track: n ? tr("{n} of {all}", { n, all: what.all.length }) : null,
 			narrator: what.k === "books" ? (album === "The Hobbit" ? "Andy Serkis" : "Sting") : null };
 	};
 	// album art: drawn from the album's name here; the real app reads the picture in the file's tags
@@ -2244,45 +2244,45 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const unread = what.tracks.some((t) => t.unread);
 		const total = what.tracks.reduce((m, t) => m + t.secs, 0), bytes = what.tracks.reduce((m, t) => m + t.bytes, 0);
 		const ext = (t1 || what.tracks[0] || {}).ext || "";
-		const quality = (t) => t.unread ? "Unknown" : t.lossless ? "Lossless" : t.kbps + " kbps";
+		const quality = (t) => t.unread ? tr("Unknown") : t.lossless ? tr("Lossless") : tr("{kbps} kbps", { kbps: t.kbps });
 		const qs = [...new Set(what.tracks.map(quality))];
 		const sysColor = { music: "#8FBF3F", menu: "#D9A441", books: "#5B9BD5", videos: "#C0679A" }[what.k];
 		const cov = video ? null : coverOf(what);
 		const pic = video
-			? (unread || /^(mkv|avi)$/i.test(ext) ? `<figure class="s-pic"><div class="s-pic-box s-pic-vid s-pic-still"><span class="s-none">${unread ? "On the card you're migrating from" : "Cannot be played"}</span></div><figcaption>Video · ${size(bytes)}</figcaption></figure>` : `<figure class="s-pic"><div class="s-pic-box mk-vbox"><video data-vsrc="${esc((t1 || what.tracks[0] || {}).path || what.path || "")}" controls playsinline preload="metadata"></video></div><figcaption>Video · ${size(bytes)}</figcaption></figure>`)
+			? (unread || /^(mkv|avi)$/i.test(ext) ? `<figure class="s-pic"><div class="s-pic-box s-pic-vid s-pic-still"><span class="s-none">${unread ? tr("On the card you're migrating from") : tr("Cannot be played")}</span></div><figcaption>${tr("Video")} · ${size(bytes)}</figcaption></figure>` : `<figure class="s-pic"><div class="s-pic-box mk-vbox"><video data-vsrc="${esc((t1 || what.tracks[0] || {}).path || what.path || "")}" controls playsinline preload="metadata"></video></div><figcaption>${tr("Video")} · ${size(bytes)}</figcaption></figure>`)
 			: (() => {
-				const st = what.k === "videos" ? "tags" : artOfAlbum(what.name), word = what.k === "books" ? "Cover" : "Album art";
-				const acts = tagRO(what) ? "" : `<div class="mk-covacts"><button type="button" class="link" data-cv="pick">Change…</button>${cov === "none" ? "" : ' · <button type="button" class="link" data-cv="none">Remove</button>'} · <button type="button" class="link" data-cv="find">Find online</button></div>`;
-				if (cov === "none") return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${word} · removed <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption>${acts}</figure>`;
+				const st = what.k === "videos" ? "tags" : artOfAlbum(what.name), word = what.k === "books" ? tr("Cover") : tr("Album art");
+				const acts = tagRO(what) ? "" : `<div class="mk-covacts"><button type="button" class="link" data-cv="pick">${tr("Change…")}</button>${cov === "none" ? "" : " · <button type=\"button\" class=\"link\" data-cv=\"none\">" + tr("Remove") + "</button>"} · <button type="button" class="link" data-cv="find">${tr("Find online")}</button></div>`;
+				if (cov === "none") return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${word} · ${tr("removed")} <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption>${acts}</figure>`;
 				const ce = tags[tview(what)][tid(what, what.tracks[0])] || {};
-				if (cov === "pick") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(ce.coverData || artOf(tg.album + " ", tg.artist + " "))}" alt=""></div><figcaption>${word} · ${esc(ce.coverPath ? ce.coverPath.split("/").pop() : "cover.jpg")}, chosen${DEMO ? " · 1000 × 1000" : ""} <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption>${acts}</figure>`;
+				if (cov === "pick") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(ce.coverData || artOf(tg.album + " ", tg.artist + " "))}" alt=""></div><figcaption>${word} · ${tr("{pop}, chosen", { pop: esc(ce.coverPath ? ce.coverPath.split("/").pop() : "cover.jpg") })}${DEMO ? " · 1000 × 1000" : ""} <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption>${acts}</figure>`;
 				const busy = art.run && art.run.now === what.name;
-				if (st === "choose") return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>Multiple releases found · <button type="button" class="link" data-relpick="1">Choose…</button></figcaption></figure>`;
-				if (st === "tags") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(artOf(tg.album, tg.artist))}" alt=""></div><figcaption>${word} · in the files · 600 × 600</figcaption>${acts}</figure>`;
-				if (st === "dl") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(relPic(what.name, relOf(what.name), artOf(tg.album, tg.artist)))}" alt=""></div><figcaption>${word} · downloaded from ${esc(art.got.get(what.name))}${DEMO ? " · 500 × 500" : ""}</figcaption>${acts}</figure>`;
-				return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${busy ? "Looking it up…" : st === "notfound" ? word + " · not found. The handheld makes a cover like this one." : "No " + word.toLowerCase() + " yet"}</figcaption>${acts.replace(/ · <button type="button" class="link" data-cv="none">Remove<\/button>/, "")}</figure>`;
+				if (st === "choose") return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${tr("Multiple releases found")} · <button type="button" class="link" data-relpick="1">${tr("Choose…")}</button></figcaption></figure>`;
+				if (st === "tags") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(artOf(tg.album, tg.artist))}" alt=""></div><figcaption>${word} · ${tr("in the files")} · 600 × 600</figcaption>${acts}</figure>`;
+				if (st === "dl") return `<figure class="s-pic"><div class="s-pic-box mk-sq"><img src="${esc(relPic(what.name, relOf(what.name), artOf(tg.album, tg.artist)))}" alt=""></div><figcaption>${word} · ${tr("downloaded from {get}", { get: esc(art.got.get(what.name)) })}${DEMO ? " · 500 × 500" : ""}</figcaption>${acts}</figure>`;
+				return `<figure class="s-pic"><div class="s-pic-box mk-sq mk-noart"><span>${esc(tg.album)}</span><small>${esc(tg.artist)}</small></div><figcaption>${busy ? tr("Looking it up…") : st === "notfound" ? word + " · " + tr("not found. The handheld makes a cover like this one.") : tr("No {word} yet", { word: trLow(word) })}</figcaption>${acts.replace(/ · <button type="button" class="link" data-cv="none">[^<]*<\/button>/, "")}</figure>`;
 			})();
 		const details = tagTable(what, t1);
 		const where = what.onCard
-			? [["On the card", esc(what.path), true], ["Type", esc(ext) + " · " + (qs.length === 1 ? qs[0] : "Mixed") + (video ? "" : " · 44.1 kHz · stereo")], ["Length", unread ? "Unknown" : hms(total)], ["Size", size(bytes)], ["On computer", what.elsewhere]]
-			: [["Location", esc(zApp.pathShown(what.path)), true], ["Type", esc(ext) + " · " + (qs.length === 1 ? qs[0] : "Mixed") + (video ? "" : " · 44.1 kHz · stereo")], ["Length", unread ? "Unknown" : hms(total)], ["Size", size(bytes)],
-				["On the card", what.tracks.every((t) => t.there) ? "Same" : what.tracks.some((t) => t.there) ? "Some" : "Not yet"],
-				["Will take", (() => { const m = what.tracks.reduce((n, t) => n + (t.on ? (t.made || t.bytes) : 0), 0); return !m ? "Nothing: not selected" : what.tracks.some((t) => t.on && t.madeUnknown) ? "Unknown" : size(m) + (what.tracks.some((t) => t.made) ? " once compressed" : ""); })()]];
+			? [[tr("On the card"), esc(what.path), true], [tr("Type"), esc(ext) + " · " + trn(qs.length, "{qs}", "Mixed", { qs: qs[0] }) + (video ? "" : " · 44.1 kHz · stereo")], [tr("Length"), unread ? tr("Unknown") : hms(total)], [tr("Size"), size(bytes)], [tr("On computer"), what.elsewhere]]
+			: [[tr("Location"), esc(zApp.pathShown(what.path)), true], [tr("Type"), esc(ext) + " · " + trn(qs.length, "{qs}", "Mixed", { qs: qs[0] }) + (video ? "" : " · 44.1 kHz · stereo")], [tr("Length"), unread ? tr("Unknown") : hms(total)], [tr("Size"), size(bytes)],
+				[tr("On the card"), what.tracks.every((t) => t.there) ? tr("Same") : what.tracks.some((t) => t.there) ? tr("Some") : tr("Not yet")],
+				[tr("Will take"), (() => { const m = what.tracks.reduce((n, t) => n + (t.on ? (t.made || t.bytes) : 0), 0); return !m ? tr("Nothing: not selected") : what.tracks.some((t) => t.on && t.madeUnknown) ? tr("Unknown") : (what.tracks.some((t) => t.made) ? tr("{size} once compressed", { size: size(m) }) : size(m)); })()]];
 		const many = what.tracks.length > 1;
-		const trackRows = what.tracks.map((t, j) => `<tr class="s-track" data-j="${j}"><td><button type="button" class="s-play" data-j="${j}" title="Play">▶</button></td><td class="num">${numOf(t.name) || j + 1}</td><td>${esc(titleOf(t.name))}</td><td class="num">${hms(t.secs)}</td></tr>`).join("");
-		const playWord = what.k === "books" ? "Play book" : video ? "Play" : many ? "Play album" : "Play";
-		sh.innerHTML = `<div class="s-head"><div><div class="s-eyebrow"><span class="gt-sys">${PLACE[what.k]}</span><span class="s-vchip">.${esc(ext.toLowerCase())}</span>${what.onCard ? '<span class="s-vchip">On the card</span>' : ""}</div>
+		const trackRows = what.tracks.map((t, j) => `<tr class="s-track" data-j="${j}"><td><button type="button" class="s-play" data-j="${j}" title="${tr("Play")}">▶</button></td><td class="num">${numOf(t.name) || j + 1}</td><td>${esc(titleOf(t.name))}</td><td class="num">${hms(t.secs)}</td></tr>`).join("");
+		const playWord = what.k === "books" ? tr("Play book") : video ? tr("Play") : many ? tr("Play album") : tr("Play");
+		sh.innerHTML = `<div class="s-head"><div><div class="s-eyebrow"><span class="gt-sys">${PLACE[what.k]}</span><span class="s-vchip">.${esc(ext.toLowerCase())}</span>${what.onCard ? "<span class=\"s-vchip\">" + tr("On the card") + "</span>" : ""}</div>
 			<h2>${esc(video ? (what.folder && !isLoose(what) ? what.name : tagOf(what, t1 || what.tracks[0], "title") || tg.title) : isLoose(what) || t1 ? tagOf(what, t1 || what.tracks[0], "title") : tagOf(what, what.tracks[0], "album"))}</h2>
 			<div class="s-acts s-head-acts"><div class="s-icons">
 				${video ? "" : `<button type="button" class="s-ico s-ico-l mk-playall">▶ ${playWord}</button>`}
-				${video && tmdbOn() ? '<button type="button" class="s-ico s-ico-l" data-lk="1">Look up details…</button>' : ""}
-				${unread ? "" : `<button type="button" class="s-ico s-ico-l" data-a="finder">Show in Finder</button>`}
-				${what.onCard ? '<button type="button" class="s-ico s-ico-l" data-a="rename">Rename…</button><button type="button" class="s-ico s-ico-l mk-danger" data-a="delete">Delete</button>' : ""}
+				${video && tmdbOn() ? "<button type=\"button\" class=\"s-ico s-ico-l\" data-lk=\"1\">" + tr("Look up details…") + "</button>" : ""}
+				${unread ? "" : `<button type="button" class="s-ico s-ico-l" data-a="finder">${tr("Show in Finder")}</button>`}
+				${what.onCard ? "<button type=\"button\" class=\"s-ico s-ico-l\" data-a=\"rename\">" + tr("Rename…") + "</button><button type=\"button\" class=\"s-ico s-ico-l mk-danger\" data-a=\"delete\">" + tr("Delete") + "</button>" : ""}
 			</div></div></div>
-			<div class="s-navs"><button type="button" class="s-nav" data-n="-1" ${i <= 0 ? "disabled" : ""} title="Previous (←)">‹</button><span class="s-pos">${i + 1} of ${infoRows.length}</span><button type="button" class="s-nav" data-n="1" ${i >= infoRows.length - 1 ? "disabled" : ""} title="Next (→)">›</button><button type="button" class="s-nav s-close" title="Close (Esc)">×</button></div></div>
+			<div class="s-navs"><button type="button" class="s-nav" data-n="-1" ${i <= 0 ? "disabled" : ""} title="${tr("Previous (←)")}">‹</button><span class="s-pos">${tr("{i} of {infoRows}", { i: i + 1, infoRows: infoRows.length })}</span><button type="button" class="s-nav" data-n="1" ${i >= infoRows.length - 1 ? "disabled" : ""} title="${tr("Next (→)")}">›</button><button type="button" class="s-nav s-close" title="${tr("Close (Esc)")}">×</button></div></div>
 			<div class="s-scroll"><div class="s-top"><div class="s-left"><div class="s-pics">${video ? pic + posterFig(what) : pic}</div></div>
-			<div class="s-right"><details class="s-sec" open><summary>Details</summary><div>${details}<p class="s-note">${tagNote(what)}</p></div></details>${facts(where)}</div></div>
-			${video ? "" : `<details class="s-sec" open><summary>${many ? (what.k === "books" ? "Parts" : "Tracks") + " (" + what.tracks.length + ")" : "Track"}</summary><table class="s-parts s-tracks"><tr><th></th><th class="num">#</th><th>${what.k === "books" ? "Part" : "Track"}</th><th class="num">Length</th></tr>${trackRows}</table><span>${hms(total)} in all</span></details>`}
+			<div class="s-right"><details class="s-sec" open><summary>${tr("Details")}</summary><div>${details}<p class="s-note">${tagNote(what)}</p></div></details>${facts(where)}</div></div>
+			${video ? "" : `<details class="s-sec" open><summary>${many ? (what.k === "books" ? tr("Parts ({tracks})", { tracks: what.tracks.length }) : tr("Tracks ({tracks})", { tracks: what.tracks.length })) : tr("Track")}</summary><table class="s-parts s-tracks"><tr><th></th><th class="num">#</th><th>${what.k === "books" ? tr("Part") : tr("Track")}</th><th class="num">${tr("Length")}</th></tr>${trackRows}</table><span>${tr("{hms} in all", { hms: hms(total) })}</span></details>`}
 			</div>`;
 		// (the kind's color set here, not in the HTML: the app's security policy drops style attributes written as HTML)
 		sh.querySelector(".s-eyebrow .gt-sys").style.setProperty("--sys", sysColor);
@@ -2293,7 +2293,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const pa = sh.querySelector(".mk-playall"); if (pa) pa.onclick = () => mp.toggle(Math.max(0, mp.i));
 		for (const b of sh.querySelectorAll(".s-play")) b.onclick = () => mp.toggle(+b.dataset.j);
 		for (const r of sh.querySelectorAll("tr.s-track")) r.ondblclick = () => mp.play(+r.dataset.j);
-		if (sh.querySelector('[data-a="finder"]')) sh.querySelector('[data-a="finder"]').onclick = () => DEMO ? toast("Opens Finder at " + what.path) : zApp.invoke("show_av", { path: what.path }).catch((err) => toast(String(err)));
+		if (sh.querySelector('[data-a="finder"]')) sh.querySelector('[data-a="finder"]').onclick = () => DEMO ? toast(tr("Opens Finder at {path}", { path: what.path })) : zApp.invoke("show_av", { path: what.path }).catch((err) => toast(trSaid(String(err))));
 		const rn = sh.querySelector('[data-a="rename"]'); if (rn) rn.onclick = () => renameOnCard(what);
 		const dl = sh.querySelector('[data-a="delete"]'); if (dl) dl.onclick = () => deleteOnCard(what);
 		const ga = sh.querySelector('[data-a="getart"]'); if (ga) ga.onclick = () => artFindOne(what);
@@ -2309,20 +2309,20 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const tags = { add: {}, card: {} };
 	w.__mkTags = tags;
 	const tview = (what) => what.onCard ? "card" : "add";
-	const tid = (what, t) => what.onCard ? (what.item && what.item.dir ? "card\n" + what.k + "\n" + what.name + "\n" + t.name : "card\n" + what.k + "\n" + what.name) : what.itemKey + "\n" + t.name;
+	const tid = (what, t) => what.onCard ? (what.item && what.item.dir ? tr("card") + "\n" + what.k + "\n" + what.name + "\n" + t.name : tr("card") + "\n" + what.k + "\n" + what.name) : what.itemKey + "\n" + t.name;
 	// what can't take tags: a MIDI file has none; MKV and AVI tags aren't written
-	const tagRO = (what) => { const x = (what.tracks[0] || {}).ext || ""; return /^(MID|MIDI)$/i.test(x) ? "MIDI files do not have tags." : /^(MKV|AVI)$/i.test(x) ? x.toUpperCase() + " tags cannot be edited. A poster can still be added." : ""; };
+	const tagRO = (what) => { const x = (what.tracks[0] || {}).ext || ""; return /^(MID|MIDI)$/i.test(x) ? tr("MIDI files do not have tags.") : /^(MKV|AVI)$/i.test(x) ? tr("{x} tags cannot be edited. A poster can still be added.", { x: x.toUpperCase() }) : ""; };
 	const FIELDS = {
-		music: (one) => [one && ["title", "Title"], ["artist", "Artist"], ["album", "Album"], ["albumartist", "Album artist"], one && ["track", "Track"], ["disc", "Disc"], ["year", "Year"], ["genre", "Genre"]],
-		menu: (one) => [one && ["title", "Title"], ["artist", "Artist"], ["album", "Album"], one && ["track", "Track"], ["year", "Year"]],
-		books: () => [["album", "Title"], ["artist", "Author"], ["narrator", "Narrator"], ["year", "Year"], ["genre", "Genre"]],
-		videos: (one, inFolder) => [one && ["title", "Title"], inFolder && ["show", "Show"], inFolder && ["season", "Season"], one && inFolder && ["episode", "Episode"], ["year", "Year"], ["genre", "Genre"], (one || inFolder) && ["plot", one && inFolder ? "Episode plot" : "Plot"]],
+		music: (one) => [one && ["title", tr("Title")], ["artist", tr("Artist")], ["album", tr("Album")], ["albumartist", tr("Album artist")], one && ["track", tr("Track")], ["disc", tr("Disc")], ["year", tr("Year")], ["genre", tr("Genre")]],
+		menu: (one) => [one && ["title", tr("Title")], ["artist", tr("Artist")], ["album", tr("Album")], one && ["track", tr("Track")], ["year", tr("Year")]],
+		books: () => [["album", tr("Title")], ["artist", tr("Author")], ["narrator", tr("Narrator")], ["year", tr("Year")], ["genre", tr("Genre")]],
+		videos: (one, inFolder) => [one && ["title", tr("Title")], inFolder && ["show", tr("Show")], inFolder && ["season", tr("Season")], one && inFolder && ["episode", tr("Episode")], ["year", tr("Year")], ["genre", tr("Genre")], (one || inFolder) && ["plot", one && inFolder ? tr("Episode plot") : tr("Plot")]],
 	};
 	// a loose file: its name is the song's, "Artist - Title.ext"; it has no album until one is typed
 	const isLoose = (what) => what.tracks.length === 1 && /\.[a-z0-9]{2,4}$/i.test(what.name);
 	const baseTag = (what, t, f) => {
 		if (!DEMO) return realTag(t || what.tracks[0], f);
-		if (isLoose(what) && what.k !== "videos") { const [ar, ti] = split(what.name.replace(/\.[^.]+$/, "")); const y = (ART[ar] || [1999, "Pop"]); return { title: ti, artist: ar, album: "", albumartist: ar, track: "", disc: "", year: y[0], genre: y[1], narrator: "" }[f]; }
+		if (isLoose(what) && what.k !== "videos") { const [ar, ti] = split(what.name.replace(/\.[^.]+$/, "")); const y = (ART[ar] || [1999, tr("Pop")]); return { title: ti, artist: ar, album: "", albumartist: ar, track: "", disc: "", year: y[0], genre: y[1], narrator: "" }[f]; }
 		const tg = tagsOf(what, t);
 		if (what.k === "videos") { const nm = (t ? t.name : what.name).replace(/\.[^.]+$/, ""), y = (nm.match(/\((\d{4})\)/) || (what.name.match(/\((\d{4})\)/)) || [])[1]; return { title: isLoose(what) ? nm.replace(/\s*\(\d{4}\)$/, "") : t ? titleOf(t.name) : what.name, show: what.name, season: 1, episode: t ? numOf(t.name) || 1 : "", year: y || "", genre: "", plot: "" }[f]; }
 		return { title: tg.title, artist: tg.artist, album: tg.album, albumartist: tg.artist, track: tg.track, disc: "1 of 1", year: tg.year, genre: tg.genre, narrator: tg.narrator }[f];
@@ -2343,8 +2343,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	};
 	const tagOf = (what, t, f) => { const e = tags[tview(what)][tid(what, t)]; return e && f in e ? e[f] : baseTag(what, t, f); };
 	const edited = (what, t, f) => { const e = tags[tview(what)][tid(what, t)]; return !!e && f in e; };
-	const dotTip = (what) => what.onCard ? "Edited. Saved after Review." : "Edited. Your original file is not changed.";
-	const tagNote = (what) => { if (what.k === "videos" && pickedOf(what)) return '<span class="mk-tmdb">TMDB</span>' + (tagRO(what) ? tagRO(what).replace("A poster can still be added.", "The poster from TMDB is saved next to it.") : "Details and poster from TMDB. Click a tag to edit it."); const ro = tagRO(what); return ro ? ro : (what.onCard ? "Click a tag to edit it. Saved after Review." : "Click a tag to edit it. Your original file is not changed."); };
+	const dotTip = (what) => what.onCard ? tr("Edited. Saved after Review.") : tr("Edited. Your original file is not changed.");
+	const tagNote = (what) => { if (what.k === "videos" && pickedOf(what)) return "<span class=\"mk-tmdb\">" + tr("TMDB") + "</span>" + (tagRO(what) ? tagRO(what).replace(tr("A poster can still be added."), tr("The poster from TMDB is saved next to it.")) : tr("Details and poster from TMDB. Click a tag to edit it.")); const ro = tagRO(what); return ro ? ro : (what.onCard ? tr("Click a tag to edit it. Saved after Review.") : tr("Click a tag to edit it. Your original file is not changed.")); };
 	const scopeTracks = (what, t1) => t1 ? [t1] : what.tracks;
 	const tagTable = (what, t1) => {
 		const ro = !!tagRO(what), inFolder = what.k === "videos" && !isLoose(what);
@@ -2353,15 +2353,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const vals = [...new Set(ts.map((t) => String(tagOf(what, t, f) ?? "")))];
 			const v = vals.length > 1 ? null : vals[0];
 			const dot = ts.some((t) => edited(what, t, f)) ? ` <span class="mk-tdot" title="${dotTip(what)}">●</span>` : "";
-			const shown = v === null ? '<i class="mk-mixed">Mixed</i>' : esc(v || "—");
-			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="Click to edit"`}>${shown}${dot}</td></tr>`;
+			const shown = v === null ? "<i class=\"mk-mixed\">" + tr("Mixed") + "</i>" : esc(v || "—");
+			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="${tr("Click to edit")}"`}>${shown}${dot}</td></tr>`;
 		});
 		return `<table class="s-facts mk-tags">${rows.join("")}</table>`;
 	};
 	// a field's box: Enter keeps it (one Undo step), Esc or leaving it unchanged, an empty box clears the field
 	const setTag = (what, ts, f, value, label) => {
 		const view = tview(what);
-		record(view, "change " + label + " of " + (ts.length === 1 ? "“" + ts[0].name + "”" : ts.length + " files"), () => {
+		record(view, trn(ts.length, "change {label} of “{name}”", "change {label} of {ts} files", { label, name: ts[0].name, ts: ts.length }), () => {
 			for (const t of ts) {
 				const id = tid(what, t), e = { ...(tags[view][id] || {}) };
 				if (String(value) === String(baseTag(what, t, f) ?? "")) delete e[f]; else e[f] = value;
@@ -2376,13 +2376,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				if (td.querySelector("input")) return;
 				const f = td.dataset.f, label = td.previousElementSibling.textContent;
 				const vals = [...new Set(ts.map((t) => String(tagOf(what, t, f) ?? "")))];
-				const inp = d.createElement("input"); inp.className = "mk-tin"; inp.value = vals.length > 1 ? "" : vals[0]; inp.placeholder = vals.length > 1 ? "Mixed · type to set all " + ts.length : "";
+				const inp = d.createElement("input"); inp.className = "mk-tin"; inp.value = vals.length > 1 ? "" : vals[0]; inp.placeholder = vals.length > 1 ? tr("Mixed") + " · " + tr("type to set all {ts}", { ts: ts.length }) : "";
 				td.replaceChildren(inp); inp.focus(); inp.select();
 				let done = false;
 				const finish = (keep) => {
 					if (done) return; done = true;
 					const nv = inp.value.trim();
-					if (keep && !(vals.length > 1 && nv === "") && !(vals.length === 1 && nv === vals[0])) { setTag(what, ts, f, nv, label); toast(label + " changed" + (ts.length > 1 ? " on " + ts.length + " files" : "") + (what.onCard ? ". Saved after Review." : "")); }
+					if (keep && !(vals.length > 1 && nv === "") && !(vals.length === 1 && nv === vals[0])) { setTag(what, ts, f, nv, label); toast((ts.length > 1 ? tr("{label} changed on {ts} files", { label, ts: ts.length }) : tr("{label} changed", { label })) + (what.onCard ? ". " + tr("Saved after Review.") : "")); }
 					showInfo(infoAt);
 				};
 				inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); } else e.stopPropagation(); });
@@ -2397,21 +2397,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// the cover: a picture chosen, removed, or looked up
 		for (const b of sh.querySelectorAll("[data-cv]")) b.onclick = () => {
 			const act = b.dataset.cv;
-			if (act === "find") { if (coverOf(what)) setTag(what, what.tracks, "cover", "", "the cover"); artFindOne(what); return; }
+			if (act === "find") { if (coverOf(what)) setTag(what, what.tracks, "cover", "", tr("the cover")); artFindOne(what); return; }
 			if (act === "pick" && !DEMO) {
 				// a picture on the computer: shown here, put in the copies' tags at the copy (one Undo step)
 				zApp.invoke("pick_cover_file").then((pc) => {
 					if (!pc) return;
 					const view = tview(what);
-					record(view, "change the cover of " + (what.tracks.length === 1 ? "“" + what.tracks[0].name + "”" : what.tracks.length + " files"), () => {
+					record(view, trn(what.tracks.length, "change the cover of “{name}”", "change the cover of {tracks} files", { name: what.tracks[0].name, tracks: what.tracks.length }), () => {
 						for (const t of what.tracks) { const id = tid(what, t); tags[view][id] = { ...(tags[view][id] || {}), cover: "pick", coverPath: pc.path, coverData: pc.data }; }
 					});
-					toast("Cover chosen: " + pc.path.split("/").pop()); showInfo(infoAt);
-				}, (err) => toast(String(err)));
+					toast(tr("Cover chosen: {pop}", { pop: pc.path.split("/").pop() })); showInfo(infoAt);
+				}, (err) => toast(trSaid(String(err))));
 				return;
 			}
-			setTag(what, what.tracks, "cover", act, "the cover");
-			toast(act === "pick" ? "Cover chosen: cover.jpg (you'd choose it)" : "Cover removed"); showInfo(infoAt);
+			setTag(what, what.tracks, "cover", act, tr("the cover"));
+			toast(act === "pick" ? tr("Cover chosen: cover.jpg (you'd choose it)") : tr("Cover removed")); showInfo(infoAt);
 		};
 	};
 	// every source of an album's or a book's cover, and a video's poster, on the picture itself
@@ -2423,12 +2423,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (acts) acts.hidden = true;
 		// (what is under a choice: its own picture, or one downloaded before; with neither there is nothing to go back to)
 		const inFiles = !poster && artOfAlbum(what.name) === "tags";
-		const own = cov && (poster || inFiles || art.got.has(what.name)) ? [poster ? "TMDB Poster" : inFiles ? "Your Files" : "Downloaded", poster ? "The poster downloaded before" : inFiles ? "The picture in the files" : "The cover downloaded before", () => { setTag(what, ts, "cover", "", poster ? "the poster" : "the cover"); showInfo(infoAt); }] : null;
-		const file = () => zApp.invoke("pick_cover_file").then((pc) => { if (!pc) return; record(tview(what), "change the poster of “" + what.name + "”", () => { for (const t of ts) { const id = tid(what, t); tags[tview(what)][id] = { ...(tags[tview(what)][id] || {}), cover: "pick", coverPath: pc.path, coverData: pc.data }; } }); showInfo(infoAt); }, (e) => toast(String(e)));
-		zSrc.bar(b, poster ? "Poster source" : what.k === "books" ? "Cover source" : "Album art source", () => poster
-			? [tmdbOn() ? ["TMDB", "Poster and details", () => lookup(what, null, null, true)] : null, what.onCard ? null : ["Choose a File…", "A picture on this computer", file], what.onCard || !pickedOf(what) ? null : own,
-				what.onCard || cov === "none" ? null : ["None", "No picture on the card", () => { setTag(what, ts, "cover", "none", "the poster"); showInfo(infoAt); }]]
-			: [[what.k === "books" ? "Open Library" : "MusicBrainz", "No account needed", act("find")], ["Choose a File…", "A picture on this computer", act("pick")], own, cov === "none" || !act("none") ? null : ["None", "No picture on the card", act("none")]]);
+		const own = cov && (poster || inFiles || art.got.has(what.name)) ? [poster ? "TMDB Poster" : inFiles ? tr("Your Files") : tr("Downloaded"), poster ? tr("The poster downloaded before") : inFiles ? tr("The picture in the files") : tr("The cover downloaded before"), () => { setTag(what, ts, "cover", "", poster ? tr("the poster") : tr("the cover")); showInfo(infoAt); }] : null;
+		const file = () => zApp.invoke("pick_cover_file").then((pc) => { if (!pc) return; record(tview(what), tr("change the poster of “{name}”", { name: what.name }), () => { for (const t of ts) { const id = tid(what, t); tags[tview(what)][id] = { ...(tags[tview(what)][id] || {}), cover: "pick", coverPath: pc.path, coverData: pc.data }; } }); showInfo(infoAt); }, (e) => toast(trSaid(String(e))));
+		zSrc.bar(b, poster ? tr("Poster source") : what.k === "books" ? tr("Cover source") : tr("Album art source"), () => poster
+			? [tmdbOn() ? ["TMDB", tr("Poster and details"), () => lookup(what, null, null, true)] : null, what.onCard ? null : [tr("Choose a File…"), tr("A picture on this computer"), file], what.onCard || !pickedOf(what) ? null : own,
+				what.onCard || cov === "none" ? null : [tr("None"), tr("No picture on the card"), () => { setTag(what, ts, "cover", "none", tr("the poster")); showInfo(infoAt); }]]
+			: [[what.k === "books" ? tr("Open Library") : tr("MusicBrainz"), tr("No account needed"), act("find")], [tr("Choose a File…"), tr("A picture on this computer"), act("pick")], own, cov === "none" || !act("none") ? null : [tr("None"), tr("No picture on the card"), act("none")]]);
 	};
 	const coverOf = (what) => { const v = [...new Set(what.tracks.map((t) => { const e = tags[tview(what)][tid(what, t)]; return e && e.cover ? e.cover : ""; }))]; return v.length === 1 ? v[0] : ""; };
 
@@ -2502,19 +2502,19 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	};
 	const allOf = (what) => what.all || what.tracks;
 	const pickedOf = (what) => { const e = tags[tview(what)][tid(what, allOf(what)[0])]; return e && e.tmdb ? e.tmdb : null; };
-	const posterName = (what) => isLoose(what) ? what.name.replace(/\.[^.]+$/, "") + ".jpg next to the video" : "cover.jpg in its folder";
+	const posterName = (what) => isLoose(what) ? tr("{file} next to the video", { file: what.name.replace(/\.[^.]+$/, "") + ".jpg" }) : tr("cover.jpg in its folder");
 	const posterFig = (what) => {
 		const m = pickedOf(what), ce = tags[tview(what)][tid(what, allOf(what)[0])] || {};
-		if (ce.cover === "none") return `<figure class="s-pic"><div class="s-pic-box mk-poster ss-none-pic"><span class="s-none">None</span></div><figcaption>Poster · none <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption></figure>`;
-		if (ce.cover === "pick") return `<figure class="s-pic"><div class="s-pic-box mk-poster"><img src="${esc(ce.coverData || "")}" alt=""></div><figcaption>Poster · ${esc((ce.coverPath || "cover.jpg").split("/").pop())}, chosen · saved as ${esc(posterName(what))} <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption></figure>`;
-		if (m) return `<figure class="s-pic"><div class="s-pic-box mk-poster"><img src="${esc(posterOf(m))}" alt=""></div><figcaption>Poster from TMDB · saved as ${esc(posterName(what))} <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption></figure>`;
-		return `<figure class="s-pic"><div class="s-pic-box mk-poster mk-noart"><span>${esc(qOf(what))}</span></div><figcaption>No poster yet</figcaption></figure>`;
+		if (ce.cover === "none") return `<figure class="s-pic"><div class="s-pic-box mk-poster ss-none-pic"><span class="s-none">${tr("None")}</span></div><figcaption>${tr("Poster")} · ${tr("none")} <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption></figure>`;
+		if (ce.cover === "pick") return `<figure class="s-pic"><div class="s-pic-box mk-poster"><img src="${esc(ce.coverData || "")}" alt=""></div><figcaption>${tr("Poster")} · ${tr("{pop}, chosen", { pop: esc((ce.coverPath || "cover.jpg").split("/").pop()) })} · ${tr("saved as {posterName}", { posterName: esc(posterName(what)) })} <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption></figure>`;
+		if (m) return `<figure class="s-pic"><div class="s-pic-box mk-poster"><img src="${esc(posterOf(m))}" alt=""></div><figcaption>${tr("Poster from TMDB")} · ${tr("saved as {posterName}", { posterName: esc(posterName(what)) })} <span class="mk-tdot" title="${dotTip(what)}">●</span></figcaption></figure>`;
+		return `<figure class="s-pic"><div class="s-pic-box mk-poster mk-noart"><span>${esc(qOf(what))}</span></div><figcaption>${tr("No poster yet")}</figcaption></figure>`;
 	};
 	// write a match: the poster and details on every file; a show's episodes get their titles
 	const apply = (what, m, poster) => {
 		const view = tview(what), ts = allOf(what);
 		const mp4 = !tagRO(what);
-		record(view, "look up “" + m.t + "”", () => ts.forEach((t, j) => {
+		record(view, tr("look up “{t}”", { t: m.t }), () => ts.forEach((t, j) => {
 			const id = tid(what, t), e = { ...(tags[view][id] || {}) };
 			e.tmdb = m;
 			if (poster) { delete e.cover; delete e.coverPath; delete e.coverData; }
@@ -2525,7 +2525,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			}
 			tags[view][id] = e;
 		}));
-		toast((mp4 ? "Poster and details" : "Poster") + " added: " + m.t + (view === "card" ? ". Saved after Review." : ""));
+		toast((mp4 ? tr("Poster and details added: {t}", { t: m.t }) : tr("Poster added: {t}", { t: m.t })) + (view === "card" ? ". " + tr("Saved after Review.") : ""));
 	};
 	// the matches: a search box with the name, each match with its poster, year and a line of its plot
 	// the picker: pinned at its top; its height eases to fit when what's in it changes (the next item, More, a search)
@@ -2538,10 +2538,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	};
 	// in a run of several: ‹ › at the top left, to the previous or next item
 	let lkRun = null;
-	const lkNav = () => lkRun ? `<span class="mk-lk-nav"><button type="button" class="s-nav mk-lk-prev" title="Previous"${lkRun.i <= 0 ? " disabled" : ""}>‹</button><button type="button" class="s-nav mk-lk-next" title="Next"${lkRun.i >= lkRun.n - 1 ? " disabled" : ""}>›</button></span>` : "";
+	const lkNav = () => lkRun ? `<span class="mk-lk-nav"><button type="button" class="s-nav mk-lk-prev" title="${tr("Previous")}"${lkRun.i <= 0 ? " disabled" : ""}>‹</button><button type="button" class="s-nav mk-lk-next" title="${tr("Next")}"${lkRun.i >= lkRun.n - 1 ? " disabled" : ""}>›</button></span>` : "";
 	// three choices at most, then "More (N)"
 	const LK_MAX = 3;
-	const lkMore = (n) => n > LK_MAX ? `<button type="button" class="link mk-lk-more">More (${n - LK_MAX})</button>` : "";
+	const lkMore = (n) => n > LK_MAX ? `<button type="button" class="link mk-lk-more">${tr("More ({n})", { n: n - LK_MAX })}</button>` : "";
 	// (`poster`: looked up for its poster, which takes the place of one chosen, or of none)
 	const lookup = (what, after, host, poster) => {
 		const box = d.createElement("div"); box.className = "mk-lk" + (host ? " mk-lk-page" : "");
@@ -2551,25 +2551,25 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const key = DEMO ? Object.keys(TMDB).find((k) => k.toLowerCase().startsWith(q.toLowerCase().trim()) || q.toLowerCase().trim().startsWith(k.toLowerCase().split(" - ")[0])) : q.trim();
 			// (the app: searched once typing stops; "Searching…" meanwhile)
 			if (!DEMO && key && !TMDB[key]) {
-				box.querySelector(".mk-lk-list").innerHTML = `<p class="mk-lk-none">Searching…</p>`;
+				box.querySelector(".mk-lk-list").innerHTML = `<p class="mk-lk-none">${tr("Searching…")}</p>`;
 				clearTimeout(box.wait);
 				box.wait = setTimeout(() => tmdbFind(key, q.trim() === qOf(what) ? yearOf(what) : null).then(() => { if (box.isConnected && box.querySelector(".mk-lk-q").value === q) draw(q); },
-					(err) => { if (box.isConnected) box.querySelector(".mk-lk-list").innerHTML = `<p class="mk-lk-none">${esc(String(err))}</p>`; }), first ? 0 : 400);
+					(err) => { if (box.isConnected) box.querySelector(".mk-lk-list").innerHTML = `<p class="mk-lk-none">${esc(trSaid(String(err)))}</p>`; }), first ? 0 : 400);
 				return;
 			}
 			const ms = key ? TMDB[key] || [] : [];
-			box.querySelector(".mk-lk-list").innerHTML = ms.length ? ms.slice(0, all ? ms.length : LK_MAX).map((m, i) => `<button type="button" class="mk-lk-m" data-i="${i}"><img src="${esc(posterOf(m))}" alt=""><span><b>${esc(m.t)}</b> <i>${m.y} · ${m.tv ? "TV show" + (m.eps ? " · " + m.eps.length + " episodes" : "") : "Movie"} · ${esc(m.by)}</i><small>${esc(m.plot)}</small></span></button>`).join("") + (all ? "" : lkMore(ms.length)) : `<p class="mk-lk-none">Nothing found for “${esc(q)}”. Try another name.</p>`;
+			box.querySelector(".mk-lk-list").innerHTML = ms.length ? ms.slice(0, all ? ms.length : LK_MAX).map((m, i) => `<button type="button" class="mk-lk-m" data-i="${i}"><img src="${esc(posterOf(m))}" alt=""><span><b>${esc(m.t)}</b> <i>${m.y} · ${m.tv ? tr("TV show") + (m.eps ? " · " + tr("{eps} episodes", { eps: m.eps.length }) : "") : tr("Movie")} · ${esc(m.by)}</i><small>${esc(m.plot)}</small></span></button>`).join("") + (all ? "" : lkMore(ms.length)) : `<p class="mk-lk-none">${tr("Nothing found for “{q}”. Try another name.", { q: esc(q) })}</p>`;
 			for (const b of box.querySelectorAll(".mk-lk-m")) b.onclick = async () => {
 				b.disabled = true;
-				try { await tmdbFill(what, ms[+b.dataset.i]); } catch (err) { b.disabled = false; toast(String(err)); return; }
+				try { await tmdbFill(what, ms[+b.dataset.i]); } catch (err) { b.disabled = false; toast(trSaid(String(err))); return; }
 				box.remove(); apply(what, ms[+b.dataset.i], poster); if (after) after(true); else { lkPrevH = null; showInfo(infoAt); }
 			};
 			const mo = box.querySelector(".mk-lk-more"); if (mo) mo.onclick = () => { all = true; draw(q); };
 			if (!first) lkFit(bx, from);
 		};
-		box.innerHTML = `<div class="mk-lk-box"><div class="mk-lk-top"><b>Look up “${esc(qOf(what))}”</b>${host ? lkNav() : ""}<button type="button" class="s-nav mk-lk-x" title="Close (Esc)">×</button></div>
-			<p class="mk-lk-sub">Choose the matching movie or show.</p><input class="mk-tin mk-lk-q" value="${esc(qOf(what))}" spellcheck="false"><div class="mk-lk-list"></div>
-			<p class="mk-lk-credit"><span class="mk-tmdb">TMDB</span>This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>`;
+		box.innerHTML = `<div class="mk-lk-box"><div class="mk-lk-top"><b>${tr("Look up “{qOf}”", { qOf: esc(qOf(what)) })}</b>${host ? lkNav() : ""}<button type="button" class="s-nav mk-lk-x" title="${tr("Close (Esc)")}">×</button></div>
+			<p class="mk-lk-sub">${tr("Choose the matching movie or show.")}</p><input class="mk-tin mk-lk-q" value="${esc(qOf(what))}" spellcheck="false"><div class="mk-lk-list"></div>
+			<p class="mk-lk-credit"><span class="mk-tmdb">${tr("TMDB")}</span>${tr("This product uses the TMDB API but is not endorsed or certified by TMDB.")}</p></div>`;
 		if (!host) lkPrevH = null;
 		(host || sh).append(box);
 		const q = box.querySelector(".mk-lk-q");
@@ -2610,18 +2610,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const k = kinds.length === 1 ? kinds[0] : "music";
 		const flat = groups.flatMap((g) => g.tracks.map((t) => [g, t]));
 		const ro = groups.some((g) => tagRO(g));
-		const fields = (kinds.length === 1 ? FIELDS[k](false, false) : [["artist", "Artist"], ["album", "Album"], ["year", "Year"], ["genre", "Genre"]]).filter(Boolean);
+		const fields = (kinds.length === 1 ? FIELDS[k](false, false) : [["artist", tr("Artist")], ["album", tr("Album")], ["year", tr("Year")], ["genre", tr("Genre")]]).filter(Boolean);
 		const rows = fields.map(([f, label]) => {
 			const vals = [...new Set(flat.map(([g, t]) => String(tagOf(g, t, f) ?? "")))];
 			const dot = flat.some(([g, t]) => edited(g, t, f)) ? ` <span class="mk-tdot" title="${dotTip(groups[0])}">●</span>` : "";
-			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="Click to edit all ${flat.length}"`}>${vals.length > 1 ? '<i class="mk-mixed">Mixed</i>' : esc(vals[0] || "—")}${dot}</td></tr>`;
+			return `<tr><th>${label}</th><td${ro ? "" : ` class="mk-tedit" data-f="${f}" tabindex="0" title="${tr("Click to edit all {n}", { n: flat.length })}"`}>${vals.length > 1 ? "<i class=\"mk-mixed\">" + tr("Mixed") + "</i>" : esc(vals[0] || "—")}${dot}</td></tr>`;
 		}).join("");
 		mp.stop();
-		sh.innerHTML = `<div class="s-head"><div><div class="s-eyebrow"><span class="s-vchip">${flat.length} files</span>${view === "card" ? '<span class="s-vchip">On the card</span>' : ""}</div><h2>${groups.length} highlighted</h2>${kinds.length === 1 && k === "videos" && tmdbOn() ? '<div class="s-acts s-head-acts"><div class="s-icons"><button type="button" class="s-ico s-ico-l" data-lkall="1">Look up details…</button></div></div>' : ""}</div>
-			<div class="s-navs"><button type="button" class="s-nav s-close" title="Close (Esc)">×</button></div></div>
-			<div class="s-scroll"><details class="s-sec" open><summary>What they share</summary><div><table class="s-facts mk-tags">${rows}</table>
-			<p class="s-note">${ro ? groups.map(tagRO).find(Boolean) : "Mixed means the files differ. Leave it to keep each file's value, or type to set all " + flat.length + "."}</p></div></details>
-			<details class="s-sec" open><summary>Files</summary><table class="s-parts">${groups.map((g) => `<tr><td>${esc(g.name)}</td><td class="num">${g.tracks.length === 1 && g.tracks[0].name !== g.name ? esc(g.tracks[0].name) : g.tracks.length + (g.tracks.length === 1 ? " file" : " files")}</td></tr>`).join("")}</table></details></div>`;
+		sh.innerHTML = `<div class="s-head"><div><div class="s-eyebrow"><span class="s-vchip">${tr("{flat} files", { flat: flat.length })}</span>${view === "card" ? "<span class=\"s-vchip\">" + tr("On the card") + "</span>" : ""}</div><h2>${trn(groups.length, "{groups} highlighted", "{groups} highlighted", { groups: groups.length })}</h2>${kinds.length === 1 && k === "videos" && tmdbOn() ? "<div class=\"s-acts s-head-acts\"><div class=\"s-icons\"><button type=\"button\" class=\"s-ico s-ico-l\" data-lkall=\"1\">" + tr("Look up details…") + "</button></div></div>" : ""}</div>
+			<div class="s-navs"><button type="button" class="s-nav s-close" title="${tr("Close (Esc)")}">×</button></div></div>
+			<div class="s-scroll"><details class="s-sec" open><summary>${tr("What they share")}</summary><div><table class="s-facts mk-tags">${rows}</table>
+			<p class="s-note">${ro ? groups.map(tagRO).find(Boolean) : tr("Mixed means the files differ. Leave it to keep each file's value, or type to set all {flat}.", { flat: flat.length })}</p></div></details>
+			<details class="s-sec" open><summary>${tr("Files")}</summary><table class="s-parts">${groups.map((g) => `<tr><td>${esc(g.name)}</td><td class="num">${g.tracks.length === 1 && g.tracks[0].name !== g.name ? esc(g.tracks[0].name) : trn(g.tracks.length, "{tracks} file", "{tracks} files", { tracks: g.tracks.length })}</td></tr>`).join("")}</table></details></div>`;
 		iv.hidden = false;
 		sh.querySelector(".s-close").onclick = infoClose;
 		// each looked up: one match is taken; more than one, asked one after another
@@ -2631,29 +2631,29 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			let took = 0;
 			la.disabled = true;
 			for (const g of groups) {
-				try { await tmdbFind(qOf(g), yearOf(g)); } catch (err) { toast(String(err)); break; }
+				try { await tmdbFind(qOf(g), yearOf(g)); } catch (err) { toast(trSaid(String(err))); break; }
 				const key = Object.keys(TMDB).find((x) => x.toLowerCase() === qOf(g).toLowerCase());
 				const ms = key ? TMDB[key] : [];
 				const yr = yearOf(g);
 				const one = ms.length === 1 ? ms[0] : yr ? ms.find((m) => String(m.y) === yr) : null;
 				if (one) { try { await applyNow(g, one); took++; } catch (err) { ask.push(g); } } else ask.push(g);
 			}
-			const next = () => { const g = ask.shift(); if (g) lookup(g, next); else { toast(took + " matched automatically"); multiInfo(view); } };
+			const next = () => { const g = ask.shift(); if (g) lookup(g, next); else { toast(tr("{took} matched automatically", { took })); multiInfo(view); } };
 			next();
 		};
 		for (const td of sh.querySelectorAll(".mk-tedit")) td.onclick = () => {
 			if (td.querySelector("input")) return;
 			const f = td.dataset.f, label = td.previousElementSibling.textContent;
 			const vals = [...new Set(flat.map(([g, t]) => String(tagOf(g, t, f) ?? "")))];
-			const inp = d.createElement("input"); inp.className = "mk-tin"; inp.value = vals.length > 1 ? "" : vals[0]; inp.placeholder = vals.length > 1 ? "Mixed · type to set all " + flat.length : "";
+			const inp = d.createElement("input"); inp.className = "mk-tin"; inp.value = vals.length > 1 ? "" : vals[0]; inp.placeholder = vals.length > 1 ? tr("Mixed") + " · " + tr("type to set all {flat}", { flat: flat.length }) : "";
 			td.replaceChildren(inp); inp.focus(); inp.select();
 			let done = false;
 			const finish = (keep) => {
 				if (done) return; done = true;
 				const nv = inp.value.trim();
 				if (keep && !(vals.length > 1 && nv === "") && !(vals.length === 1 && nv === vals[0])) {
-					record(view, "change " + label + " of " + flat.length + " files", () => { for (const [g, t] of flat) { const id = tid(g, t), e = { ...(tags[view][id] || {}) }; if (nv === String(baseTag(g, t, f) ?? "")) delete e[f]; else e[f] = nv; if (Object.keys(e).length) tags[view][id] = e; else delete tags[view][id]; } });
-					toast(label + " changed on " + flat.length + " files" + (view === "card" ? ". Saved after Review." : ""));
+					record(view, tr("change {label} of {flat} files", { label, flat: flat.length }), () => { for (const [g, t] of flat) { const id = tid(g, t), e = { ...(tags[view][id] || {}) }; if (nv === String(baseTag(g, t, f) ?? "")) delete e[f]; else e[f] = nv; if (Object.keys(e).length) tags[view][id] = e; else delete tags[view][id]; } });
+					toast(tr("{label} changed on {flat} files", { label, flat: flat.length }) + (view === "card" ? ". " + tr("Saved after Review.") : ""));
 				}
 				multiInfo(view);
 			};
@@ -2671,8 +2671,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		w.__mkMuted = m;
 		const sp = d.getElementById("tg-sfx");
 		sp.setAttribute("aria-pressed", String(!m));
-		sp.title = m ? "Sound: muted (click to unmute)" : "Sound: on (click to mute everything)";
-		sp.setAttribute("aria-label", "Mute");
+		sp.title = m ? tr("Sound: muted (click to unmute)") : tr("Sound: on (click to mute everything)");
+		sp.setAttribute("aria-label", tr("Mute"));
 		(zApp.settings.sfx = (!m));
 		try { localStorage.setItem("zyperos-installer.sfx", m ? "off" : "on"); } catch (_) { /* not kept */ }
 		hush();
@@ -2715,7 +2715,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			this.what = what; this.i = -1; this.pos = 0;
 			const el = d.createElement("div");
 			el.className = "s-mp";
-			el.innerHTML = '<button type="button" class="mp-prev" title="Previous track">⏮</button><button type="button" class="mp-big" title="Play or pause (Space)">▶</button><button type="button" class="mp-next" title="Next track">⏭</button><span class="mp-name"></span><input type="range" class="mp-pos" min="0" max="1000" value="0" aria-label="Move through the track"><span class="mp-t"></span><button type="button" class="mk-mute" aria-label="Music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="tg-on" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="tg-off" d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><input type="range" class="mp-vol" min="0" max="100" value="80" aria-label="Volume">';
+			el.innerHTML = "<button type=\"button\" class=\"mp-prev\" title=\"" + tr("Previous track") + "\">⏮</button><button type=\"button\" class=\"mp-big\" title=\"" + tr("Play or pause (Space)") + "\">▶</button><button type=\"button\" class=\"mp-next\" title=\"" + tr("Next track") + "\">⏭</button><span class=\"mp-name\"></span><input type=\"range\" class=\"mp-pos\" min=\"0\" max=\"1000\" value=\"0\" aria-label=\"" + tr("Move through the track") + "\"><span class=\"mp-t\"></span><button type=\"button\" class=\"mk-mute\" aria-label=\"" + tr("Music") + "\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 9h4l5-4v14l-5-4H4z\" fill=\"currentColor\"/><path class=\"tg-on\" d=\"M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/><path class=\"tg-off\" d=\"M16 9l5 6M21 9l-5 6\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg></button><input type=\"range\" class=\"mp-vol\" min=\"0\" max=\"100\" value=\"80\" aria-label=\"" + tr("Volume") + "\">";
 			el.querySelector(".mp-prev").onclick = () => this.skip(-1);
 			el.querySelector(".mp-next").onclick = () => this.skip(1);
 			el.querySelector(".mp-big").onclick = () => this.toggle(Math.max(0, this.i));
@@ -2743,9 +2743,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				const a = this.audio;
 				a.addEventListener("loadedmetadata", () => { if (real && isFinite(a.duration) && a.duration > 0) { t.secs = a.duration; this.draw(); } });
 				a.addEventListener("ended", () => { if (this.audio !== a) return; if (this.i < this.what.tracks.length - 1) this.play(this.i + 1); else this.stop(); });
-				a.addEventListener("error", () => { if (this.audio !== a) return; this.stop(); toast("“" + titleOf(t.name) + "” could not be played here."); });
+				a.addEventListener("error", () => { if (this.audio !== a) return; this.stop(); toast(tr("“{titleOf}” could not be played here.", { titleOf: titleOf(t.name) })); });
 				a.play().catch(() => {});
-			} catch (err) { if (ask === this.ask) { this.stop(); toast(String(err)); } return; }
+			} catch (err) { if (ask === this.ask) { this.stop(); toast(trSaid(String(err))); } return; }
 			this.timer = setInterval(() => {
 				// the audio's own clock in the app; the demo's tone loops, so its time is counted here
 				this.pos = real && this.audio ? this.audio.currentTime : (performance.now() - this.t0) / 1000;
@@ -2760,7 +2760,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const on = this.on();
 			if (this.audio) this.audio.volume = on ? this.vol : 0;
 			const b = this.el && this.el.querySelector(".mk-mute");
-			if (b) { b.setAttribute("aria-pressed", String(on)); b.title = on ? "Mute everything" : "Unmute"; }
+			if (b) { b.setAttribute("aria-pressed", String(on)); b.title = on ? tr("Mute everything") : tr("Unmute"); }
 		},
 		halt() { clearInterval(this.timer); if (this.audio) { this.audio.pause(); this.audio = null; } if (this.url) { URL.revokeObjectURL(this.url); this.url = null; } },
 		// (in the app the file stays loaded while paused, and goes on from where it was)
@@ -2792,7 +2792,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				r.style.setProperty("--p", on && this.what.tracks[k] ? Math.min(100, this.pos / this.what.tracks[k].secs * 100).toFixed(1) + "%" : "0%");
 				const b = r.querySelector(".s-play"); if (b) b.textContent = k === this.i && this.playing ? "❚❚" : "▶";
 			});
-			const pa = sh.querySelector(".mk-playall"); if (pa) pa.textContent = this.playing ? "❚❚ Pause" : "▶ " + (this.what.k === "books" ? "Play book" : this.what.tracks.length > 1 ? "Play album" : "Play");
+			const pa = sh.querySelector(".mk-playall"); if (pa) pa.textContent = this.playing ? "❚❚ Pause" : (this.what.k === "books" ? tr("▶ Play book") : (this.what.tracks.length > 1 ? tr("▶ Play album") : tr("▶ Play")));
 		},
 	};
 
@@ -2800,7 +2800,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const ask = (title, body, okText, danger, input) => new Promise((res) => {
 		const v = d.createElement("div");
 		v.className = "sheet-veil mk-ask"; 
-		v.innerHTML = `<div class="sheet mk-asksheet" role="alertdialog" aria-modal="true"><h2>${title}</h2>${body ? `<p>${body}</p>` : ""}${input != null ? `<input type="text" class="mk-in" value="${esc(input)}">` : ""}<div class="mk-askb"><button type="button" class="mk-no">Cancel</button><button type="button" class="go${danger ? " erase" : ""} mk-yes">${okText}</button></div></div>`;
+		v.innerHTML = `<div class="sheet mk-asksheet" role="alertdialog" aria-modal="true"><h2>${title}</h2>${body ? `<p>${body}</p>` : ""}${input != null ? `<input type="text" class="mk-in" value="${esc(input)}">` : ""}<div class="mk-askb"><button type="button" class="mk-no">${tr("Cancel")}</button><button type="button" class="go${danger ? " erase" : ""} mk-yes">${okText}</button></div></div>`;
 		d.body.append(v);
 		const inp = v.querySelector(".mk-in");
 		const done = (ok) => { v.remove(); res(ok ? (inp ? inp.value.trim() : true) : null); };
@@ -2813,9 +2813,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const redrawCard = () => { (() => { zApp.state.av.cdel.clear(); zApp.$("av-body").dataset.key = ""; zApp.render() })(); };
 	const renameOnCard = async (what) => {
 		const old = what.file || what.name;
-		const nn = await ask("Rename", null, "Rename", false, old);
+		const nn = await ask(tr("Rename"), null, tr("Rename"), false, old);
 		if (!nn || nn === old) return;
-		record("card", "rename “" + old + "”", () => {
+		record("card", tr("rename “{old}”", { old }), () => {
 		cardOps = [...cardOps, { op: "rename", from: old, to: nn, ...realOp({ op: "rename", kind: what.k, from: what.file ? what.name + "/" + old : old, to: nn }) }];
 		if (what.file) { const f = filesOf(what.k, what.name, what.item).find((x) => x[0] === old); if (f) f[0] = nn; }
 		else {
@@ -2824,24 +2824,24 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			((() => { const { k, old, nn } = window.__rn, x = zApp.state.av.card.find((x) => x.kind === k && x.name === old); if (x) x.name = nn; })());
 		}
 		});
-		redrawCard(); mvToast("Renamed to “" + nn + "” at " + SAVE, "card", "undo");
+		redrawCard(); mvToast(tr("Renamed to “{nn}” at {SAVE}", { nn, SAVE }), "card", "undo");
 		if (!iv.hidden) infoClose();
 	};
 	const newFolderOnCard = async (k) => {
-		const nn = await ask("New folder in " + PLACE[k], null, "Create", false, "New folder");
+		const nn = await ask(tr("New folder in {PLACE}", { PLACE: PLACE[k] }), null, tr("Create"), false, tr("New folder"));
 		if (!nn) return;
 		w.__nf = { k, nn };
-		record("card", "new folder “" + nn + "”", () => {
+		record("card", tr("new folder “{nn}”", { nn }), () => {
 			cardOps = [...cardOps, { op: "folder", to: nn, in: PLACE[k], ...realOp({ op: "mkdir", kind: k, name: nn }) }];
 			((() => { const { k, nn } = window.__nf; zApp.state.av.card.push({ kind: k, name: nn, dir: true, files: 0, bytes: 0 }); })());
 		});
-		redrawCard(); mvToast("New folder “" + nn + "” in " + PLACE[k], "card", "undo");
+		redrawCard(); mvToast(tr("New folder “{nn}” in {PLACE}", { nn, PLACE: PLACE[k] }), "card", "undo");
 	};
 	const deleteOnCard = async (what) => {
 		const n = what.tracks.length, b = what.tracks.reduce((m, t) => m + t.bytes, 0);
 		const name = what.file || what.name;
 		// waits for Save to Card, like a move, so it can be undone: no question first
-		record("card", "delete “" + name + "”", () => {
+		record("card", tr("delete “{name}”", { name }), () => {
 		cardOps = [...cardOps, { op: "delete", from: name, b, ...realOp({ op: "delete", kind: what.k, path: what.file ? what.name + "/" + what.file : what.name }) }];
 		if (what.file) {
 			const fl = filesOf(what.k, what.name, what.item), fi = fl.findIndex((x) => x[0] === what.file);
@@ -2854,7 +2854,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		}
 		});
 		if (!iv.hidden) infoClose();
-		redrawCard(); mvToast("“" + name + "” deleted at " + SAVE, "card", "undo");
+		redrawCard(); mvToast(tr("“{name}” deleted at {SAVE}", { name, SAVE }), "card", "undo");
 	};
 	// double-click a row: its info
 	$("av-body").addEventListener("dblclick", (e) => {
@@ -2867,9 +2867,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const PLAYS_X = ["MP3", "M4A", "M4B", "MP4", "AAC", "FLAC", "OGG", "OGA", "OPUS", "WAV"];
 	// how one file does in part `to`, as audio.rs judges it: refused, plays, or converted to MP3
 	const fitOne = (from, to, ext) => {
-		if ((from === "videos") !== (to === "videos")) return { no: to === "videos" ? "Videos takes video files only." : PLACE[to] + " takes audio files only." };
-		const wont = to === "menu" && !["MP3", "OGG"].includes(ext) ? "Menu Music plays MP3 and Ogg, not " + ext + "."
-			: to !== "videos" && !PLAYS_X.includes(ext) ? PLACE[to] + " does not play " + ext + "." : null;
+		if ((from === "videos") !== (to === "videos")) return { no: to === "videos" ? tr("Videos takes video files only.") : tr("{PLACE} takes audio files only.", { PLACE: PLACE[to] }) };
+		const wont = to === "menu" && !["MP3", "OGG"].includes(ext) ? tr("Menu Music plays MP3 and Ogg, not {ext}.", { ext })
+			: to !== "videos" && !PLAYS_X.includes(ext) ? tr("{PLACE} does not play {ext}.", { PLACE: PLACE[to], ext }) : null;
 		return { wont, conv: !!wont && !["MID", "MIDI"].includes(ext) };
 	};
 	// all of a move's files: refused (why), or how many are converted; a file that already can't play doesn't stop the move
@@ -2878,7 +2878,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		for (const f of srcFiles(src)) {
 			const r = fitOne(src.k, tgt.k, f.ext);
 			if (r.no) return { no: r.no };
-			if (r.wont && !r.conv && !f.bad) return { no: "“" + f.name + "” cannot play in " + PLACE[tgt.k] + ": " + r.wont };
+			if (r.wont && !r.conv && !f.bad) return { no: tr("“{name}” cannot play in {PLACE}: {wont}", { name: f.name, PLACE: PLACE[tgt.k], wont: r.wont }) };
 			if (r.wont && r.conv) conv++;
 			fits.push([r.wont, r.conv]);
 		}
@@ -2891,7 +2891,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (src.type === "cfile") return filesOf(src.k, src.name, x).filter((f) => f[0] === src.file).map(([f, ext]) => ({ name: f, ext }));
 		return x.dir ? filesOf(src.k, src.name, x).map(([f, ext]) => ({ name: f, ext })) : [{ name: x.name, ext: x.name.split(".").pop().toUpperCase() }];
 	};
-	const where = (k, sub) => PLACE[k] + (sub ? " › " + sub : "");
+	const where = (k, sub) => (sub ? PLACE[k] + " › " + sub : PLACE[k]);
 	// what a row is, to drag or to drop on
 	const srcOf = (row) => {
 		const card = zApp.state.games.view === "card";
@@ -2938,7 +2938,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (view === "add") { w.__mvs = o.s; ((() => { const o = JSON.parse(window.__mvs); zApp.state.av.items = o.items; zApp.state.av.paths = o.paths; zApp.$("av-body").dataset.key = ""; zApp.render(); })()); mvMarks.add = o.m; if (o.p && w.zPlLoad) w.zPlLoad(o.p); }
 		else { w.__mvs = JSON.stringify(o.c); (zApp.state.av.card = JSON.parse(window.__mvs)); fileCache.clear(); for (const [k, v] of o.f) fileCache.set(k, v); mvMarks.card = o.m; cmpCard = o.z || {}; cardOps = o.x || []; cardMv = o.v || []; cardOpen.clear(); for (const k of o.o) cardOpen.add(k); if (o.g) w.cardWaitLoad(o.g); redrawCard(); }
 	};
-	const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+	const lc = (t) => (I18N.words ? t : t.charAt(0).toLowerCase() + t.slice(1));
 	let recording = false;
 	const record = (view, label, fn) => {
 		// (one step: a change made inside another is part of it)
@@ -2968,14 +2968,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		download: "downloaded", edit: "edited", look: "looked", make: "made", move: "moved", put: "put", remove: "removed",
 		rename: "renamed", replace: "replaced", reset: "reset", restore: "restored", revert: "reverted", set: "set", turn: "turned" };
 	const past = (label) => {
+		// (English turns the order into what was done; another language says the order itself)
+		if (I18N.words) return label;
 		const t = lc(label), m = t.match(/^(do not compress|new folder) /);
-		if (m) return (m[1] === "new folder" ? "made the new folder " : "turned off compression for ") + t.slice(m[0].length);
+		if (m) return (m[1] === "new folder" ? tr("made the new folder {t}", { t: t.slice(m[0].length) }) : tr("turned off compression for {t}", { t: t.slice(m[0].length) }));
 		const w = t.split(" ")[0];
 		return PAST[w] ? PAST[w] + t.slice(w.length) : t;
 	};
-	const undo = (view) => { const h = hist[view], e = h.u.pop(); if (!e) return; load(view, e.before); h.r.push(e); mvBar(); mvToast("Undo: " + past(e.label), view, "redo"); };
-	const redo = (view) => { const h = hist[view], e = h.r.pop(); if (!e) return; load(view, e.after); h.u.push(e); mvBar(); mvToast("Redo: " + past(e.label), view, "undo"); };
-	const reset = (view) => { const h = hist[view]; if (!h.base || snap(view) === h.base) return; const base = h.base; record(view, "reset all changes", () => load(view, base)); mvToast(view === "card" ? "All changes to the SD card reset" : "All changes reset", view, "undo"); };
+	const undo = (view) => { const h = hist[view], e = h.u.pop(); if (!e) return; load(view, e.before); h.r.push(e); mvBar(); mvToast(tr("Undo: {past}", { past: past(e.label) }), view, "redo"); };
+	const redo = (view) => { const h = hist[view], e = h.r.pop(); if (!e) return; load(view, e.after); h.u.push(e); mvBar(); mvToast(tr("Redo: {past}", { past: past(e.label) }), view, "undo"); };
+	const reset = (view) => { const h = hist[view]; if (!h.base || snap(view) === h.base) return; const base = h.base; record(view, tr("reset all changes"), () => load(view, base)); mvToast(view === "card" ? tr("All changes to the SD card reset") : tr("All changes reset"), view, "undo"); };
 
 	// ---- Highlighting on Audio and Video, as on Games and in the Finder: a click highlights (again, un-highlights),
 	// ⌘-click adds or takes one, ⇧-click the run between, ⌘A all, Esc or empty space none; the chevron opens and closes
@@ -3058,7 +3060,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const key = "g" + n;
 			if (pill.dataset.key === key) return;
 			pill.dataset.key = key;
-			pill.innerHTML = `<b>${n === 1 ? "1 game" : n + " games"} highlighted</b><button type="button" data-hp="gdel" class="danger">Delete</button><button type="button" data-hp="gclear" aria-label="Clear the highlights" title="Clear the highlights">×</button>`;
+			pill.innerHTML = `<b>${trn(n, "1 game highlighted", "{n} games highlighted", { n })}</b><button type="button" data-hp="gdel" class="danger">${tr("Delete")}</button><button type="button" data-hp="gclear" aria-label="${tr("Clear the highlights")}" title="${tr("Clear the highlights")}">×</button>`;
 			const body = d.getElementById("ct-body").getBoundingClientRect();
 			pill.style.left = (body.left + body.width / 2) + "px"; pill.style.top = (body.bottom - 54) + "px";
 			return;
@@ -3071,7 +3073,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const key = view + n;
 		if (pill.dataset.key === key) return;
 		pill.dataset.key = key;
-		pill.innerHTML = `<b>${n} highlighted</b>` + (view === "add" ? `<button type="button" data-hp="sel">Select for copying</button><button type="button" data-hp="desel">Deselect</button>` : "") + `<button type="button" data-hp="move">Move to ▾</button>` + (view === "card" ? `<button type="button" data-hp="cmp">Compress</button><button type="button" data-hp="del" class="danger">Delete</button>` : "") + `<button type="button" data-hp="clear" aria-label="Clear the highlights" title="Clear the highlights">×</button>`;
+		pill.innerHTML = "<b>" + trn(n, "{n} highlighted", "{n} highlighted", { n }) + "</b>" + (view === "add" ? `<button type="button" data-hp="sel">${tr("Select for copying")}</button><button type="button" data-hp="desel">${tr("Deselect")}</button>` : "") + "<button type=\"button\" data-hp=\"move\">" + tr("Move to ▾") + "</button>" + (view === "card" ? `<button type="button" data-hp="cmp">${tr("Compress")}</button><button type="button" data-hp="del" class="danger">${tr("Delete")}</button>` : "") + "<button type=\"button\" data-hp=\"clear\" aria-label=\"" + tr("Clear the highlights") + "\" title=\"" + tr("Clear the highlights") + "\">×</button>";
 		const body = $("av-body").getBoundingClientRect();
 		pill.style.left = (body.left + body.width / 2) + "px"; pill.style.top = (body.bottom - 54) + "px";
 	};
@@ -3092,8 +3094,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const hlDelete = async () => {
 		const srcs = hlSrcs("card"), sizeOf = hlSize;
 		const b = srcs.reduce((m, x) => m + sizeOf(x), 0);
-		const one = srcs.length === 1 ? "“" + (srcs[0].file || srcs[0].name) + "”" : srcs.length + " items";
-		record("card", "delete " + one, () => {
+		const one = trn(srcs.length, "“{file}”", "{srcs} items", { file: srcs[0].file || srcs[0].name, srcs: srcs.length });
+		record("card", tr("delete {one}", { one }), () => {
 		cardOps = [...cardOps, ...srcs.map((x) => ({ op: "delete", from: x.file || x.name, b: sizeOf(x), n: filesIn(x), ...realOp({ op: "delete", kind: x.k, path: x.type === "cfile" ? x.name + "/" + x.file : x.name }) }))];
 		const list = zApp.state.av.card;
 		for (const x of srcs) {
@@ -3102,7 +3104,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			else list.splice(list.indexOf(it), 1);
 		}
 		});
-		hl.card.clear(); redrawCard(); mvToast(one + " will be deleted", "card", "undo");
+		hl.card.clear(); redrawCard(); mvToast(tr("{one} will be deleted", { one }), "card", "undo");
 	};
 	// the card's highlighted games: the app's own Delete sheet, for them
 	const gamesDelete = () => ((() => { const g = zApp.state.games, list = (g.cardGames || []).filter((x) => g.cardSel.has(zApp.ckey(x))); if (list.length) zApp.delAsk(list); })());
@@ -3110,7 +3112,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// with no boxes on the card, a system's "0 of 2" (how many ticked) is just how many
 	const cardCounts = () => {
 		if (zApp.state.games.view !== "card") return;
-		for (const c of d.querySelectorAll("#ct-body .gt-group .gt-count, #av-body .gt-group .gt-count")) { const t = c.textContent.replace(/^\s*[\d,]+ of ([\d,]+)/, (_, n) => n + (c.closest("#ct-body") ? (n === "1" ? " game" : " games") : "")); if (t !== c.textContent) c.textContent = t; }
+		for (const c of d.querySelectorAll("#ct-body .gt-group .gt-count, #av-body .gt-group .gt-count")) { const t = c.textContent.replace(new RegExp("^\\s*" + tr("{n} of {all}", { n: "[\\d.,\\s]+", all: "([\\d.,]+)" })), (_, n) => c.closest("#ct-body") ? trn(+n.replace(/\D/g, ""), "{n} game", "{n} games", { n }) : n); if (t !== c.textContent) c.textContent = t; }
 	};
 	setInterval(onChange(cardCounts), 300);
 	for (const id of ["ct-body", "av-body"]) new w.MutationObserver(cardCounts).observe(d.getElementById(id), { childList: true, subtree: true, characterData: true });
@@ -3125,12 +3127,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (!gamesCardList() || !e.target.closest || !e.target.closest("#ct-body [data-cid]")) return;
 		setTimeout(() => {
 			const m = d.getElementById("row-menu"); if (!m || m.hidden) return;
-			for (const b of [...m.children]) if (b.tagName === "BUTTON" && /^(Select|Deselect)/.test(b.firstChild.textContent)) b.remove();
+			for (const b of [...m.children]) if (b.tagName === "BUTTON" && b.dataset.k === "select") b.remove();
 			while (m.firstElementChild && m.firstElementChild.classList.contains("sep")) m.firstElementChild.remove();
 			const n = zApp.state.games.cardSel.size;
 			const sep = d.createElement("div"); sep.className = "sep";
 			const b = d.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitem"); b.className = "mk-danger";
-			b.append(n > 1 ? "Delete " + n + " games" : "Delete"); const k = d.createElement("small"); k.textContent = "⌘⌫"; b.append(k);
+			b.append(n > 1 ? tr("Delete {n} games", { n }) : tr("Delete")); const k = d.createElement("small"); k.textContent = "⌘⌫"; b.append(k);
 			b.onclick = () => { zApp.popClose(); gamesDelete(); };
 			if (m.children.length) m.append(sep);
 			m.append(b);
@@ -3154,8 +3156,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (act === "clear") { hl[view].clear(); hlDraw(); }
 		else if (act === "sel" || act === "desel") hlTick(act === "sel");
 		else if (act === "del") hlDelete();
-		else if (act === "cmp") { const cks = hlSrcs("card").map(ckOf); cmpApply(cks, true, cks.length + " items"); }
-		else if (act === "move") { const r = b.getBoundingClientRect(); cmShow("Move " + hlSrcs(view).length + " items to", [["sep"], ...moveMenu(view)], r.left, r.top - 8 - 4 * 34); }
+		else if (act === "cmp") { const cks = hlSrcs("card").map(ckOf); cmpApply(cks, true, tr("{cks} items", { cks: cks.length })); }
+		else if (act === "move") { const r = b.getBoundingClientRect(); cmShow(tr("Move {hlSrcs} items to", { hlSrcs: hlSrcs(view).length }), [["sep"], ...moveMenu(view)], r.left, r.top - 8 - 4 * 34); }
 	};
 	w.__mkPillAct = pillAct;
 	pill.addEventListener("click", (e) => { const b = e.target.closest("[data-hp]"); if (!b) return; e.stopPropagation(); pillAct(b.dataset.hp, b); });
@@ -3168,11 +3170,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (set.size < 2) return;
 		e.preventDefault(); e.stopImmediatePropagation();
 		const n = hlSrcs(view).length;
-		const items = [["Move " + n + (n === 1 ? " item" : " items") + " to", null, moveMenu(view)]];
-		items.push(["Edit tags…", () => multiInfo(view), null, null, false, "⌘I"]);
-		if (view === "add") items.push(["sep"], ["Select to copy", () => hlTick(true)], ["Deselect, do not copy", () => hlTick(false)]);
-		else items.push(["sep"], ["Compress " + n + (n === 1 ? " item" : " items"), () => cmpApply(hlSrcs("card").map(ckOf), true, n + " items")], ["Do not compress", () => cmpApply(hlSrcs("card").map(ckOf), false, n + " items")], ["sep"], ["Delete " + n + (n === 1 ? " item" : " items") + "…", () => hlDelete(), null, null, true]);
-		cmShow(set.size + " highlighted", items, e.clientX, e.clientY);
+		const items = [[trn(n, "Move {n} item to", "Move {n} items to", { n }), null, moveMenu(view)]];
+		items.push([tr("Edit tags…"), () => multiInfo(view), null, null, false, "⌘I"]);
+		if (view === "add") items.push(["sep"], [tr("Select to copy"), () => hlTick(true)], [tr("Deselect, do not copy"), () => hlTick(false)]);
+		else items.push(["sep"], [trn(n, "Compress {n} item", "Compress {n} items", { n }), () => cmpApply(hlSrcs("card").map(ckOf), true, tr("{n} items", { n }))], [tr("Do not compress"), () => cmpApply(hlSrcs("card").map(ckOf), false, tr("{n} items", { n }))], ["sep"], [trn(n, "Delete {n} item…", "Delete {n} items…", { n }), () => hlDelete(), null, null, true]);
+		cmShow(trn(set.size, "{set} highlighted", "{set} highlighted", { set: set.size }), items, e.clientX, e.clientY);
 	}, true);
 	// Delete… on the card's list: the highlighted ones, when any are
 	d.addEventListener("click", (e) => { if (!e.target.closest || !e.target.closest("#ct-del") || !isAvList() || vkey() !== "card" || !hl.card.size) return; e.stopPropagation(); e.preventDefault(); if (hl.card.size === 1) { const x = hlSrcs("card")[0]; const row = [...$("av-body").children].find((r) => { const s2 = srcOf(r); return s2 && idOf(s2) === idOf(x); }); const what = row && whatOf(row); if (what) deleteOnCard(what); } else hlDelete(); }, true);
@@ -3238,24 +3240,24 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const fits = [];
 		for (const x of srcs) { const f = fitAll(x, tgt); if (f.no) { toast(srcs.length > 1 ? f.no.replace(/^(?!“)/, "“" + (x.file || x.name) + "”: ") : f.no); return; } fits.push(f); }
 		const view = srcs[0].view, to = where(tgt.k, tgt.sub), one = srcs.length === 1;
-		const what = one ? (srcs[0].file || srcs[0].name) : srcs.length + " items";
+		const what = one ? (srcs[0].file || srcs[0].name) : tr("{srcs} items", { srcs: srcs.length });
 		const conv = fits.reduce((m, f) => m + f.conv, 0);
 		const out = [];
-		record(view, "move " + (one ? "“" + what + "”" : what) + " to " + to, () => { srcs.forEach((x, n) => mvApply(x, tgt, fits[n], out)); });
+		record(view, (one ? tr("move “{what}” to {to}", { what, to }) : tr("move {what} to {to}", { what, to })), () => { srcs.forEach((x, n) => mvApply(x, tgt, fits[n], out)); });
 		// moved, they stay highlighted, as in the Finder
 		hl[view] = new Set(out.map((o) => o.id)); hlDraw();
 		flashId.v = out.length ? out[out.length - 1] : null;
 		// back where it started: nothing left to do on the card
 		const staged = out.some((o) => mvMarks[view][o.id]);
-		mvToast(view === "card" && !staged ? (one ? "“" + what + "”" : what) + " back in " + to + " · nothing to change on the card"
-			: (view === "card" ? "Will move " : "Moved ") + (one ? "“" + what + "”" : what) + " to " + to + (conv ? " · " + conv + " converted to MP3" : ""), view, "undo");
+		mvToast(view === "card" && !staged ? (one ? tr("“{what}” back in {to}", { what, to }) : tr("{what} back in {to}", { what, to })) + " · " + tr("nothing to change on the card")
+			: (view === "card" ? (one ? tr("Will move “{what}” to {to}", { what, to }) : tr("Will move {what} to {to}", { what, to })) : (one ? tr("Moved “{what}” to {to}", { what, to }) : tr("Moved {what} to {to}", { what, to }))) + (conv ? " · " + tr("{conv} converted to MP3", { conv }) : ""), view, "undo");
 	};
 
 	// the toast after a move, with Undo (or Redo after an undo)
 	const mvToast = (text, view, act) => {
 		tst.innerHTML = "";
 		tst.append(...chipped(text), " ");
-		const b = d.createElement("button"); b.type = "button"; b.className = "mk-tact"; b.textContent = act === "undo" ? "Undo" : "Redo";
+		const b = d.createElement("button"); b.type = "button"; b.className = "mk-tact"; b.textContent = act === "undo" ? tr("Undo") : tr("Redo");
 		b.onclick = () => { tst.hidden = true; act === "undo" ? undo(view) : redo(view); };
 		tst.append(b); tst.hidden = false; clearTimeout(tstT); tstT = setTimeout(() => { tst.hidden = true; }, 6000);
 	};
@@ -3283,10 +3285,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// a loose file's ▶: a song's preview, or the video player
 	const playBtn = (k, id, path, ext, name) => {
 		const b = d.createElement("button"); b.type = "button"; b.className = "av-play mk-lplay";
-		if (k === "videos") { b.dataset.mkVideo = name; b.dataset.path = path; b.title = "Play"; b.textContent = "▶"; return b; }
+		if (k === "videos") { b.dataset.mkVideo = name; b.dataset.path = path; b.title = tr("Play"); b.textContent = "▶"; return b; }
 		const on = (zApp.state.av.play && zApp.state.av.play.id) === id;
 		b.dataset.avPlay = id; b.dataset.path = path; b.dataset.ext = ext;
-		b.classList.toggle("on", on); b.title = on ? "Stop" : "Play a preview"; b.textContent = on ? "■" : "▶";
+		b.classList.toggle("on", on); b.title = on ? tr("Stop") : tr("Play a preview"); b.textContent = on ? "■" : "▶";
 		return b;
 	};
 	const looseRows = () => {
@@ -3318,7 +3320,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			if (!q && !body.querySelector(":scope > .gt-empty")) for (const k of order) {
 				if (body.querySelector(`:scope > [data-av-part="${k}"]`)) continue;
 				const g = d.createElement("div"); g.className = "gt-row gt-group mk-empty"; g.dataset.avPart = k;
-				g.innerHTML = `<span class="gt-name"><span class="gt-title">${PLACE[k]}</span><span class="gt-count">Empty · drag albums or files here</span></span>`;
+				g.innerHTML = `<span class="gt-name"><span class="gt-title">${PLACE[k]}</span><span class="gt-count">${tr("Empty")} · ${tr("drag albums or files here")}</span></span>`;
 				// (at the bottom, after the types that have something)
 				body.append(g);
 			}
@@ -3333,7 +3335,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				const tv = tags[view === "card" ? "card" : "add"], pre = view === "card" ? "card\n" + id : id;
 				const has = Object.keys(tv).some((x) => x === pre || x.startsWith(pre + "\n"));
 				let dot = r.querySelector(".mk-rowdot");
-				if (has && !dot) { dot = d.createElement("span"); dot.className = "mk-rowdot"; dot.textContent = "●"; dot.title = view === "card" ? "Tags edited. Saved after Review." : "Tags edited. Your original file is not changed."; r.querySelector(".gt-title").after(dot); }
+				if (has && !dot) { dot = d.createElement("span"); dot.className = "mk-rowdot"; dot.textContent = "●"; dot.title = view === "card" ? tr("Tags edited. Saved after Review.") : tr("Tags edited. Your original file is not changed."); r.querySelector(".gt-title").after(dot); }
 				else if (!has && dot) dot.remove();
 			}
 			const mk = m[id]; let tag = r.querySelector(".mk-moved");
@@ -3341,7 +3343,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const text = "↷ " + mk.from.split(" › ")[0];
 			if (!tag) { tag = d.createElement("span"); tag.className = "mk-moved"; const ti = r.querySelector(".gt-title"); ti.after(tag); }
 			if (tag.textContent !== text) tag.textContent = text;
-			tag.title = view === "card" ? "Moves here from " + mk.from + " when the card is written, after Review" + (mk.conv ? ", converted to MP3" : "") + "." : "Goes to " + mk.to + " on the card. Nothing moves on this computer.";
+			tag.title = view === "card" ? (mk.conv ? tr("Moves here from {from} when the card is written, after Review, converted to MP3.", { from: mk.from }) : tr("Moves here from {from} when the card is written, after Review.", { from: mk.from })) : tr("Goes to {to} on the card. Nothing moves on this computer.", { to: mk.to });
 		}
 		if (flashId.v && flashId.v.view === (view === "card" ? "card" : "add")) {
 			const id = flashId.v.id;
@@ -3361,7 +3363,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const body = $("av-body");
 		for (const k of ["music", "menu", "books", "videos"]) if (!body.querySelector(`:scope > [data-av-part="${k}"]`)) {
 			const g = d.createElement("div"); g.className = "gt-row gt-group mk-ghost"; g.dataset.avPart = k;
-			g.innerHTML = `<span class="gt-name"><span class="gt-title">${PLACE[k]}</span><span class="gt-count">Empty · drop here</span></span>`;
+			g.innerHTML = `<span class="gt-name"><span class="gt-title">${PLACE[k]}</span><span class="gt-count">${tr("Empty")} · ${tr("drop here")}</span></span>`;
 			body.append(g);
 		}
 	};
@@ -3413,7 +3415,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// (an album can't go in an album: with one among them, a drop goes to the type)
 		const lead = srcs.find((x) => x.type === "item" || (x.type === "citem" && x.dir)) || s;
 		drag = { src: lead, srcs, row, cache: new Map() };
-		if (many) { const g = d.createElement("div"); g.className = "mk-dragimg"; g.textContent = srcs.length + " items"; d.body.append(g); e.dataTransfer.setDragImage(g, -10, -10); setTimeout(() => g.remove(), 0); }
+		if (many) { const g = d.createElement("div"); g.className = "mk-dragimg"; g.textContent = tr("{srcs} items", { srcs: srcs.length }); d.body.append(g); e.dataTransfer.setDragImage(g, -10, -10); setTimeout(() => g.remove(), 0); }
 		row.classList.add("mk-dragging");
 		// (a row the list draws again is gone from the page: its end still reaches here)
 		row.addEventListener("dragend", end, { once: true });
@@ -3446,7 +3448,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (!place) { e.dataTransfer.dropEffect = "none"; return; }
 		const to = where(tgt.k, tgt.sub);
 		if (res.no) { place.classList.add("mk-dropno"); dtip.className = "mk-dtip no"; dtip.textContent = res.no; e.dataTransfer.dropEffect = "none"; }
-		else { e.preventDefault(); e.dataTransfer.dropEffect = "move"; place.classList.add("mk-dropok"); dtip.className = "mk-dtip ok"; dtip.textContent = "Move " + (drag.srcs.length > 1 ? res.n + (res.n === 1 ? " item" : " items") + " " : "") + "to " + to + (res.conv ? " · ⇄ " + res.conv + " converted to MP3" : ""); }
+		else { e.preventDefault(); e.dataTransfer.dropEffect = "move"; place.classList.add("mk-dropok"); dtip.className = "mk-dtip ok"; dtip.textContent = (drag.srcs.length > 1 ? trn(res.n, "Move {n} item to {to}", "Move {n} items to {to}", { n: res.n, to }) : tr("Move to {to}", { to })) + (res.conv ? " · " + tr("⇄ {conv} converted to MP3", { conv: res.conv }) : ""); }
 		dtip.style.left = (e.clientX + 14) + "px"; dtip.style.top = (e.clientY + 16) + "px";
 	});
 	$("av-body").addEventListener("drop", (e) => {
@@ -3469,7 +3471,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// Undo, Redo and Reset in the toolbar: on Audio and Video once something's been moved there
 	const bar = d.createElement("span");
 	bar.id = "mk-mvbar";
-	bar.innerHTML = `<button type="button" class="src-btn mk-mvb" data-mv="undo" aria-label="Undo"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M5.5 3.5 2.5 6.5l3 3M2.8 6.5H10a3.5 3.5 0 0 1 0 7H7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="src-btn mk-mvb" data-mv="redo" aria-label="Redo"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3M13.2 6.5H6a3.5 3.5 0 0 0 0 7h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="src-btn mk-mvb mk-mvreset" data-mv="reset" aria-label="Reset all changes"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.6 2.2v3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+	bar.innerHTML = `<button type="button" class="src-btn mk-mvb" data-mv="undo" aria-label="${tr("Undo")}"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M5.5 3.5 2.5 6.5l3 3M2.8 6.5H10a3.5 3.5 0 0 1 0 7H7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="src-btn mk-mvb" data-mv="redo" aria-label="${tr("Redo")}"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3M13.2 6.5H6a3.5 3.5 0 0 0 0 7h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="src-btn mk-mvb mk-mvreset" data-mv="reset" aria-label="${tr("Reset all changes")}"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.6 2.2v3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
 	bar.addEventListener("click", (e) => { const b = e.target.closest("[data-mv]"); if (!b || b.disabled) return; const view = zApp.state.games.view === "card" ? "card" : "add"; ({ undo, redo, reset })[b.dataset.mv](view); });
 	// where Undo works: Audio and Video's lists, and the SD card's Games list (its renames and deletes)
 	const undoHere = () => isAvList() || (zApp.state.step === "games" && zApp.state.games.view === "card" && (w.__mkTab || "games") === "games" && !isEasy());
@@ -3485,12 +3487,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		bar.style.visibility = "visible";
 		const [u, r, z] = bar.children;
 		u.disabled = !h.u.length; r.disabled = !h.r.length;
-		u.dataset.tip = u.title = h.u.length ? "Undo: " + past(h.u[h.u.length - 1].label) + " (⌘Z)" : "Nothing to undo";
-		r.dataset.tip = r.title = h.r.length ? "Redo: " + past(h.r[h.r.length - 1].label) + " (⇧⌘Z)" : "Nothing to redo";
+		u.dataset.tip = u.title = h.u.length ? tr("Undo: {past} (⌘Z)", { past: past(h.u[h.u.length - 1].label) }) : tr("Nothing to undo");
+		r.dataset.tip = r.title = h.r.length ? tr("Redo: {past} (⇧⌘Z)", { past: past(h.r[h.r.length - 1].label) }) : tr("Nothing to redo");
 		const moved = !!h.base && (Object.keys(mvMarks[view]).length > 0 || Object.keys(tags[view]).length > 0
 			|| (view === "card" && (cardOps.length > 0 || zApp.cardStage.length > 0)));
 		z.disabled = !moved;
-		z.dataset.tip = z.title = view === "card" ? "Reset all changes to the SD card" : "Reset all changes";
+		z.dataset.tip = z.title = view === "card" ? tr("Reset all changes to the SD card") : tr("Reset all changes");
 	};
 	setInterval(mvBar, 400); w.__mkMvBar = mvBar;
 	d.addEventListener("keydown", (e) => {
@@ -3507,7 +3509,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		e.stopPropagation();
 		const ck = box.dataset.ck, on = box.checked, hs = hlSrcs("card").map(ckOf);
 		const cks = hs.length > 1 && hs.includes(ck) ? hs : [ck];
-		cmpApply(cks, on, cks.length === 1 ? "“" + ck.split("\n").pop() + "”" : cks.length + " items");
+		cmpApply(cks, on, trn(cks.length, "“{pop}”", "{cks} items", { pop: ck.split("\n").pop(), cks: cks.length }));
 	}, true);
 	d.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".mk-cmpbox")) e.stopPropagation(); }, true);
 	// the column heading's box: every item on the card
@@ -3515,9 +3517,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	setInterval(() => {
 		if (zApp.state.games.view !== "card") { const o = d.querySelector(".mk-cmphead"); if (o) o.remove(); return; }
 		const head = d.querySelector("#av-table .gt-head"); if (!head) return;
-		const col = [...head.children].find((c) => /^Compressed/.test(c.textContent.trim())); if (!col) return;
+		const col = [...head.children].find((c) => c.textContent.trim().startsWith(tr("Compressed"))); if (!col) return;
 		let b = col.querySelector(".mk-cmphead");
-		if (!b) { b = d.createElement("label"); b.className = "mk-cmpbox mk-cmphead"; b.dataset.tip = "Compress all"; b.innerHTML = '<input type="checkbox" aria-label="Compress everything">'; col.prepend(b);
+		if (!b) { b = d.createElement("label"); b.className = "mk-cmpbox mk-cmphead"; b.dataset.tip = tr("Compress all"); b.innerHTML = "<input type=\"checkbox\" aria-label=\"" + tr("Compress everything") + "\">"; col.prepend(b);
 			b.querySelector("input").addEventListener("change", (e) => { e.stopPropagation(); cmpApply(cmpAllKeys(), e.target.checked, "everything"); }); }
 		const ks = cmpAllKeys(), sts = ks.map(cmpState), inp = b.querySelector("input");
 		inp.checked = ks.length > 0 && sts.every((x) => x === "all"); inp.indeterminate = !inp.checked && sts.some(Boolean);
@@ -3551,7 +3553,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (!xs.length) { rvDrop("mk-rv-cmp"); return; }
 		if (!row) { row = d.createElement("div"); row.id = "mk-rv-cmp"; row.className = "sum-row mk-rvrow"; }
 		const b = xs.reduce((m, x) => m + x.b, 0), a = xs.reduce((m, x) => m + x.a, 0);
-		const html = `<span class="sum-k">${rvPic("compress")}Compress</span><span class="sum-v two"><b>${xs.length === 1 ? "1 item" : xs.length + " items"} · saves ${size(b - a)}</b><span class="mk-rvsub">Each file is compressed, checked, then replaced.</span>${only ? `<span class="mk-cmpwarn">⚠ ${only === 1 ? "1 item is not" : only + " items are not"} backed up. Compressing cannot be undone.</span>` : ""}<span class="mk-rvlist">${xs.map((x) => `<span>“${esc(x.label)}”: ${size(x.b)} → ${size(x.a)}</span>`).join("")}</span></span><span></span><button class="link" type="button" data-mk-rvback>Change</button>`;
+		const html = `<span class="sum-k">${tr("{rvPic}Compress", { rvPic: rvPic("compress") })}</span><span class="sum-v two"><b>${trn(xs.length, "1 item", "{xs} items", { xs: xs.length })} · ${tr("saves {size}", { size: size(b - a) })}</b><span class="mk-rvsub">${tr("Each file is compressed, checked, then replaced.")}</span>${only ? `<span class="mk-cmpwarn">${trn(only, "⚠ 1 item is not backed up. Compressing cannot be undone.", "⚠ {only} items are not backed up. Compressing cannot be undone.", { only })}</span>` : ""}<span class="mk-rvlist">${xs.map((x) => `<span>“${esc(x.label)}”: ${size(x.b)} → ${size(x.a)}</span>`).join("")}</span></span><span></span><button class="link" type="button" data-mk-rvback>${tr("Change")}</button>`;
 		if (row.innerHTML !== html) row.innerHTML = html;
 		rvPlace(sum, row);
 	};
@@ -3561,9 +3563,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const artGaps = () => {
 		tagScan();
 		const l = artLacks(), sum = (k) => l.reduce((m, x) => m + x[k], 0);
-		return [[sum("box"), "box art", "box art"], [sum("det"), "game details", "game details"], [sum("vid"), "game video", "game videos"],
-			[art.copy ? albums().filter((a) => a.on() && ["none", "choose"].includes(artOfAlbum(a.name))).length : 0, "album art", "album art"],
-			[pst.copy && tmdbOn() ? vidWhats().filter((x) => !pickedOf(x) && zApp.avItems("videos").some((it) => it.name === x.name && it.tracks.some((y) => zApp.avOn("videos", it, y)))).length : 0, "video poster", "video posters"]].filter(([n]) => n);
+		return [[sum("box"), tr("box art"), tr("box art")], [sum("det"), tr("game details"), tr("game details")], [sum("vid"), tr("game video"), tr("game videos")],
+			[art.copy ? albums().filter((a) => a.on() && ["none", "choose"].includes(artOfAlbum(a.name))).length : 0, tr("album art"), tr("album art")],
+			[pst.copy && tmdbOn() ? vidWhats().filter((x) => !pickedOf(x) && zApp.avItems("videos").some((it) => it.name === x.name && it.tracks.some((y) => zApp.avOn("videos", it, y)))).length : 0, tr("video poster"), tr("video posters")]].filter(([n]) => n);
 	};
 	w.zArtNeeds = artNeeds;
 	const artAll = () => artGaps().reduce((n, [c]) => n + c, 0);
@@ -3575,8 +3577,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (!ms.length) { rvDrop("mk-rv-moves"); return; }
 		if (!row) { row = d.createElement("div"); row.id = "mk-rv-moves"; row.className = "sum-row mk-rvrow"; }
 		const conv = ms.filter((x) => x.conv).length;
-		const head = (ms.length === 1 ? "1 move" : ms.length + " moves") + " on the SD card" + (conv ? " · " + conv + " converted to MP3" : "");
-		const html = `<span class="sum-k">${rvPic("sdcard")}Moves</span><span class="sum-v two"><b>${head}</b><span class="mk-rvsub">Done first. Nothing is copied.${conv ? " Converting takes longer." : ""}</span><span class="mk-rvlist">${ms.map((x) => `<span>“${esc(x.what)}”: ${esc(x.from)} → ${esc(x.to)}</span>`).join("")}</span></span><span></span><button class="link" type="button" data-mk-rvback>Change</button>`;
+		const head = trn(ms.length, "1 move on the SD card", "{ms} moves on the SD card", { ms: ms.length }) + (conv ? " · " + tr("{conv} converted to MP3", { conv }) : "");
+		const html = `<span class="sum-k">${tr("{rvPic}Moves", { rvPic: rvPic("sdcard") })}</span><span class="sum-v two"><b>${head}</b><span class="mk-rvsub">${tr("Done first. Nothing is copied.")}${conv ? " " + tr("Converting takes longer.") : ""}</span><span class="mk-rvlist">${ms.map((x) => `<span>“${esc(x.what)}”: ${esc(x.from)} → ${esc(x.to)}</span>`).join("")}</span></span><span></span><button class="link" type="button" data-mk-rvback>${tr("Change")}</button>`;
 		if (row.innerHTML !== html) row.innerHTML = html;
 		rvPlace(sum, row);
 	};
@@ -3586,8 +3588,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		let row = d.getElementById("mk-rv-tags");
 		if (!nc && !na) { rvDrop("mk-rv-tags"); return; }
 		if (!row) { row = d.createElement("div"); row.id = "mk-rv-tags"; row.className = "sum-row mk-rvrow"; }
-		const parts = [nc && (nc === 1 ? "1 file" : nc + " files") + " on the SD card", na && (na === 1 ? "1 file" : na + " files") + " being copied"].filter(Boolean);
-		const html = `<span class="sum-k">${rvPic("library")}Tags</span><span class="sum-v two"><b>${parts.join(" · ")}</b><span class="mk-rvsub">Only the tags change.${na ? " Your original files are not changed." : ""}</span></span><span></span><button class="link" type="button" data-mk-rvback>Change</button>`;
+		const parts = [nc && trn(nc, "1 file on the SD card", "{nc} files on the SD card", { nc }), na && trn(na, "1 file being copied", "{na} files being copied", { na })].filter(Boolean);
+		const html = `<span class="sum-k">${tr("{rvPic}Tags", { rvPic: rvPic("library") })}</span><span class="sum-v two"><b>${parts.join(" · ")}</b><span class="mk-rvsub">${tr("Only the tags change.")}${na ? " " + tr("Your original files are not changed.") : ""}</span></span><span></span><button class="link" type="button" data-mk-rvback>${tr("Change")}</button>`;
 		if (row.innerHTML !== html) row.innerHTML = html;
 		rvPlace(sum, row);
 	};
@@ -3602,16 +3604,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const more = zApp.cardStage.map((x) => x.line).concat(zApp.soundLine() || []);
 		if (!cardOps.length && !more.length) { rvDrop("mk-rv-card"); return; }
 		if (!row) { row = d.createElement("div"); row.id = "mk-rv-card"; row.className = "sum-row mk-rvrow"; }
-		const mo = (w) => more.filter((l) => l.startsWith(w)).length, other = more.length - mo("Delete") - mo("Rename");
-		const n = (op) => cardOps.filter((x) => x.op === op).length, dl = n("delete") + mo("Delete"), rn = n("rename") + mo("Rename"), nf = n("folder");
+		const mo = (w) => more.filter((l) => l.startsWith(w)).length, other = more.length - mo("Delete") - mo(tr("Rename"));
+		const n = (op) => cardOps.filter((x) => x.op === op).length, dl = n("delete") + mo("Delete"), rn = n("rename") + mo(tr("Rename")), nf = n("folder");
 		const freed = cardOps.reduce((m, x) => m + (x.b || 0), 0) + (zApp.cardStage.reduce((n, x) => n + (x.bytes || 0), 0));
 		// (an album or a show is the files in it)
 		const songs = cardOps.reduce((m, x) => m + (x.op === "delete" && x.n > 1 ? x.n : 0), 0);
-		const dlSaid = (k) => (k === 1 ? "1 item" : k + " items") + (songs ? ", " + songs.toLocaleString("en-US") + " files in " + (k === 1 ? "it" : "them") : "");
-		const head = [dl && "Deletes " + dlSaid(dl) + (freed ? " · frees " + size(freed) : ""), rn && (rn === 1 ? "1 rename" : rn + " renames"), nf && (nf === 1 ? "1 new folder" : nf + " new folders"),
-			other && (other === 1 ? "1 other change" : other + " other changes")].filter(Boolean).join(" · ");
-		const line = (x) => x.op === "delete" ? `Delete “${esc(x.from)}” · ${size(x.b)}` : x.op === "rename" ? `Rename “${esc(x.from)}” → “${esc(x.to)}”` : `New folder “${esc(x.to)}” in ${esc(x.in)}`;
-		const html = `<span class="sum-k">${rvPic("sdcard")}SD card</span><span class="sum-v two"><b>${head}</b><span class="mk-rvsub">Done first, before copying.</span><span class="mk-rvlist">${cardOps.map((x) => `<span>${line(x)}</span>`).join("")}${more.map((l) => `<span>${esc(l)}</span>`).join("")}</span></span><span></span><button class="link" type="button" data-mk-rvback>Change</button>`;
+		const dlSaid = (k) => (k === 1 ? (songs ? tr("1 item, {songs} files in it", { songs: songs.toLocaleString("en-US") }) : tr("1 item")) : (songs ? trn(k, "{k} item, {songs} files in it", "{k} items, {songs} files in them", { k, songs: songs.toLocaleString("en-US") }) : trn(k, "{k} item", "{k} items", { k })));
+		const head = [dl && tr("Deletes {dlSaid}", { dlSaid: dlSaid(dl) }) + (freed ? " · " + tr("frees {size}", { size: size(freed) }) : ""), rn && (trn(rn, "1 rename", "{rn} renames", { rn })), nf && (trn(nf, "1 new folder", "{nf} new folders", { nf })),
+			other && (trn(other, "1 other change", "{other} other changes", { other }))].filter(Boolean).join(" · ");
+		const line = (x) => x.op === "delete" ? tr("Delete “{from}”", { from: esc(x.from) }) + " · " + size(x.b) : x.op === "rename" ? tr("Rename “{from}”", { from: esc(x.from) }) + " → “" + esc(x.to) + "”" : tr("New folder “{to}” in {in}", { to: esc(x.to), in: esc(x.in) });
+		const html = `<span class="sum-k">${tr("{rvPic}SD card", { rvPic: rvPic("sdcard") })}</span><span class="sum-v two"><b>${head}</b><span class="mk-rvsub">${tr("Done first, before copying.")}</span><span class="mk-rvlist">${cardOps.map((x) => `<span>${line(x)}</span>`).join("")}${more.map((l) => `<span>${esc(l)}</span>`).join("")}</span></span><span></span><button class="link" type="button" data-mk-rvback>${tr("Change")}</button>`;
 		if (row.innerHTML !== html) row.innerHTML = html;
 		rvPlace(sum, row);
 	};
@@ -3624,9 +3626,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		let row = d.getElementById("mk-rv-fix");
 		if (!xs.length) { rvDrop("mk-rv-fix"); return; }
 		if (!row) { row = d.createElement("div"); row.id = "mk-rv-fix"; row.className = "sum-row mk-rvrow"; }
-		const head = (xs.length === 1 ? "1 fix" : xs.length + " fixes") + (nc ? " · " + nc + " on the SD card" : "");
-		const sub = nc === xs.length ? "Done first, before copying." : nc ? "SD card fixes are done first. Your original files are not changed." : "Done to the copies. Your original files are not changed.";
-		const html = `<span class="sum-k">${rvPic("settings")}Fixes</span><span class="sum-v two"><b>${head}</b><span class="mk-rvsub">${sub}</span><span class="mk-rvlist">${xs.map((x) => `<span>${esc(x.what)}: ${esc(x.text)}</span>`).join("")}</span></span><span></span><button class="link" type="button" data-mk-rvfix>Change</button>`;
+		const head = trn(xs.length, "1 fix", "{xs} fixes", { xs: xs.length }) + (nc ? " · " + tr("{nc} on the SD card", { nc }) : "");
+		const sub = nc === xs.length ? tr("Done first, before copying.") : nc ? tr("SD card fixes are done first. Your original files are not changed.") : tr("Done to the copies. Your original files are not changed.");
+		const html = `<span class="sum-k">${tr("{rvPic}Fixes", { rvPic: rvPic("settings") })}</span><span class="sum-v two"><b>${head}</b><span class="mk-rvsub">${sub}</span><span class="mk-rvlist">${xs.map((x) => `<span>${esc(x.what)}: ${esc(x.text)}</span>`).join("")}</span></span><span></span><button class="link" type="button" data-mk-rvfix>${tr("Change")}</button>`;
 		if (row.innerHTML !== html) row.innerHTML = html;
 		rvPlace(sum, row);
 	};
@@ -3645,16 +3647,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	d.addEventListener("mousedown", (e) => { if (!cm.hidden && !e.target.closest(".mk-cm, .mk-dots")) cmClose(); }, true);
 	d.addEventListener("keydown", (e) => { if (e.key === "Escape") cmClose(); });
 	d.addEventListener("scroll", cmClose, true);
-	const PLACE = { music: "Music", menu: "Menu Music", books: "Audiobooks", videos: "Videos" };
+	const PLACE = { music: tr("Music"), menu: tr("Menu Music"), books: tr("Audiobooks"), videos: tr("Videos") };
 	// a part's folder on the card, where the card is mounted
 	const cardBase = (k) => ((zApp.selected() || {}).volume || "") + "/" + PLACE[k] + "/";
-	const finder = "Show in Finder";
+	const finder = tr("Show in Finder");
 	$("av-body").addEventListener("contextmenu", (e) => {
 		const part = e.target.closest(".gt-group[data-av-part]");
 		if (part && zApp.state.games.view === "card") {
 			e.preventDefault();
 			const k = part.dataset.avPart;
-			cmShow(PLACE[k], [["New folder in " + PLACE[k] + "…", () => newFolderOnCard(k)]], e.clientX, e.clientY);
+			cmShow(PLACE[k], [[tr("New folder in {PLACE}…", { PLACE: PLACE[k] }), () => newFolderOnCard(k)]], e.clientX, e.clientY);
 			return;
 		}
 		const row = e.target.closest(".av-item, .av-track");
@@ -3691,30 +3693,30 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const what = whatOf(row);
 		// (a loose file, a video beside the folders, is a file: no folder to open)
 		const isFile = track || !!what && (onCard ? !what.folder : what.all.length === 1 && what.all[0].name === what.name);
-		if (what && !isFile && (what.k === "music" || what.k === "books")) items.push([what.k === "books" ? "Play book" : "Play album", () => openInfo(row, true)]);
-		else if (play) items.push([play.classList.contains("on") ? "Stop" : (play.dataset.mkVideo || onCard ? "Play" : "Play a preview"), () => play.click()]);
-		if (what) items.push(["Info…", () => openInfo(row)]);
+		if (what && !isFile && (what.k === "music" || what.k === "books")) items.push([what.k === "books" ? tr("Play book") : tr("Play album"), () => openInfo(row, true)]);
+		else if (play) items.push([play.classList.contains("on") ? tr("Stop") : (play.dataset.mkVideo || onCard ? tr("Play") : tr("Play a preview")), () => play.click()]);
+		if (what) items.push([tr("Info…"), () => openInfo(row)]);
 		if (!isFile && what) {
 			const open = !!row.querySelector(".gt-discs.open");
-			items.push([open ? "Close folder" : "Open folder", () => row.querySelector(".gt-name").click()]);
+			items.push([open ? tr("Close folder") : tr("Open folder"), () => row.querySelector(".gt-name").click()]);
 		}
-		if (tick && !tick.disabled) items.push([tick.checked ? (onCard ? "Deselect" : "Deselect, do not copy") : (onCard ? "Select" : "Select to copy"), () => tick.click()]);
+		if (tick && !tick.disabled) items.push([tick.checked ? (onCard ? tr("Deselect") : tr("Deselect, do not copy")) : (onCard ? tr("Select") : tr("Select to copy")), () => tick.click()]);
 		const others = (from) => Object.entries(PLACE).filter(([k]) => k !== from);
 		if (!onCard && what) {
 			const rel = what.rel || null;
-			items.push(["sep"], ["Move " + (isFile ? "this file" : "this folder") + " to", null, others(what.k).map(([k, n]) => [n, () => { const sr = srcOf(row); if (sr) mvDo(sr, { k }); }])]);
+			items.push(["sep"], [(isFile ? tr("Move this file to") : tr("Move this folder to")), null, others(what.k).map(([k, n]) => [n, () => { const sr = srcOf(row); if (sr) mvDo(sr, { k }); }])]);
 		}
 		if (onCard && what) {
 			items.push(["sep"],
-				["Rename…", () => renameOnCard(what)],
-				...(what.folder ? [["New folder in " + PLACE[what.k] + "…", () => newFolderOnCard(what.k)]] : []),
-				["Move " + (isFile ? "this file" : "this folder") + " to", null, others(what.k).map(([k, n]) => [n, () => { const sr = srcOf(row); if (sr) mvDo(sr, { k }); }])],
-				...(DEMO ? [["Copy to " + (isMac ? "Mac" : "computer") + "…", () => toast("Copied “" + (what.file || what.name) + "” to ~/Music (you'd choose where)")]] : []),
-				(() => { const ck = what.k + "\n" + what.name + (what.file ? "\n" + what.file : ""), on = cmpState(ck) === "all"; return [on ? "Do not compress" : "Compress", () => cmpApply([ck], !on, "“" + (what.file || what.name) + "”")]; })());
+				[tr("Rename…"), () => renameOnCard(what)],
+				...(what.folder ? [[tr("New folder in {PLACE}…", { PLACE: PLACE[what.k] }), () => newFolderOnCard(what.k)]] : []),
+				[(isFile ? tr("Move this file to") : tr("Move this folder to")), null, others(what.k).map(([k, n]) => [n, () => { const sr = srcOf(row); if (sr) mvDo(sr, { k }); }])],
+				...(DEMO ? [[(isMac ? tr("Copy to Mac…") : tr("Copy to computer…")), () => toast(tr("Copied “{file}” to ~/Music (you'd choose where)", { file: what.file || what.name }))]] : []),
+				(() => { const ck = what.k + "\n" + what.name + (what.file ? "\n" + what.file : ""), on = cmpState(ck) === "all"; return [on ? tr("Do not compress") : tr("Compress"), () => cmpApply([ck], !on, "“" + (what.file || what.name) + "”")]; })());
 		}
-		if (!(what && what.tracks.some((t) => t.unread))) items.push(["sep"], [finder, () => DEMO || !what ? toast("Opens Finder at " + (what ? what.path : "it")) : zApp.invoke("show_av", { path: what.path }).catch((err) => toast(String(err)))]);
-		if (onCard && what) items.push(["sep"], ["Delete", () => deleteOnCard(what), null, null, true]);
-		else if (!track && what) items.push(["sep"], ["Take off the list", () => { const rm = row.querySelector("[data-av-rm]"); if (rm) rm.click(); }]);
+		if (!(what && what.tracks.some((t) => t.unread))) items.push(["sep"], [finder, () => DEMO || !what ? toast((what ? tr("Opens Finder at {path}", { path: what.path }) : tr("Opens Finder at it"))) : zApp.invoke("show_av", { path: what.path }).catch((err) => toast(trSaid(String(err))))]);
+		if (onCard && what) items.push(["sep"], [tr("Delete"), () => deleteOnCard(what), null, null, true]);
+		else if (!track && what) items.push(["sep"], [tr("Take off the list"), () => { const rm = row.querySelector("[data-av-rm]"); if (rm) rm.click(); }]);
 		cmShow(head, items, x, y, alignRight);
 	};
 	const cmShow = (head, items, x, y, alignRight) => {
@@ -3740,8 +3742,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	};
 
 	// Advanced: Move to on each song folder, moving it to another part
-	const place = { music: "Music", menu: "Menu Music", books: "Audiobooks", videos: "Videos" };
-	const note = { menu: "MP3 and Ogg only", books: "A folder for each book", videos: "Films and series" };
+	const place = { music: tr("Music"), menu: tr("Menu Music"), books: tr("Audiobooks"), videos: tr("Videos") };
+	const note = { menu: tr("MP3 and Ogg only"), books: tr("A folder for each book"), videos: tr("Films and series") };
 	// each part's row: its totals in the Size, Compressed and On card columns
 	const totals = () => {
 		// (Choose What to Copy, onto a card that has files: the rows say it themselves, app.js)
@@ -3757,7 +3759,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				row.querySelector(".gt-name").style.gridColumn = "2 / 4";
 				const cnt = row.querySelector(".gt-name .gt-count");
 				const nd = its.filter((x) => x.dir).length, nf = its.length - nd;
-				if (cnt) cnt.textContent = [nd ? nd + (nd === 1 ? " folder" : " folders") : "", nf ? nf + (nf === 1 ? " file" : " files") : ""].filter(Boolean).join(" · ");
+				if (cnt) cnt.textContent = [nd ? trn(nd, "{nd} folder", "{nd} folders", { nd }) : "", nf ? trn(nf, "{nf} file", "{nf} files", { nf }) : ""].filter(Boolean).join(" · ");
 				const c = d.createElement("span"); c.className = "gt-num gt-size mk-tot"; c.style.gridColumn = "6"; c.textContent = size(its.reduce((m, x) => m + x.bytes, 0)); row.append(c);
 				const l = d.createElement("span"); l.className = "mk-cc num mk-lq mk-tot"; l.style.gridColumn = "4"; l.textContent = hms(its.reduce((m, x) => m + lenOf(k, x.bytes), 0)); row.append(l);
 				continue;
@@ -3778,14 +3780,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			for (const c of row.querySelectorAll(".mk-tot")) c.remove();
 			row.querySelector(".gt-name").style.gridColumn = "2 / 4";
 			const cnt = row.querySelector(".gt-name .gt-count");
-			if (cnt) cnt.textContent = t.on === t.all ? t.all.toLocaleString() : t.on.toLocaleString() + " of " + t.all.toLocaleString();
+			if (cnt) cnt.textContent = t.on === t.all ? t.all.toLocaleString() : tr("{on} of {all}", { on: t.on.toLocaleString(), all: t.all.toLocaleString() });
 			const pct = t.b && t.made < t.b ? Math.round(100 * (1 - t.made / t.b)) : 0;
 			// (in the folder rows' own columns: Size 5, Compressed 6, On card 7)
 			const cell = (cls, col, html) => { const c = d.createElement("span"); c.className = cls + " mk-tot"; c.style.gridColumn = col; c.innerHTML = html; row.append(c); };
-			cell("mk-cc num mk-lq", "4", t.unread ? "Unknown" : hms(t.secs));
+			cell("mk-cc num mk-lq", "4", t.unread ? tr("Unknown") : hms(t.secs));
 			cell("gt-num gt-size", "6", size(t.b));
-			cell("gt-made gt-num", "7", t.unknown ? `<span class="gt-madesize">Unknown</span>` : pct ? `<span class="gt-madesize">${size(t.made)}</span><span class="gt-pct">· ${pct}%</span>` : "—");
-			cell("gt-card", "8", t.there === t.all ? "Same" : t.there ? "Some" : "Not yet");
+			cell("gt-made gt-num", "7", t.unknown ? `<span class="gt-madesize">${tr("Unknown")}</span>` : pct ? `<span class="gt-madesize">${size(t.made)}</span><span class="gt-pct">· ${pct}%</span>` : "—");
+			cell("gt-card", "8", t.there === t.all ? tr("Same") : t.there ? tr("Some") : tr("Not yet"));
 		}
 	};
 	setInterval(totals, 300);
@@ -3795,30 +3797,30 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const cardOpen = new Set();
 	const cardFiles = (k, name, files, bytes) => Array.from({ length: files }, (_, i) => {
 		const ext = k === "videos" ? "MP4" : k === "books" ? "M4B" : "MP3";
-		const t = k === "videos" ? "Episode " : k === "books" ? "Part " : "Track ";
+		const t = k === "videos" ? tr("Episode") + " " : k === "books" ? tr("Part") + " " : tr("Track") + " ";
 		return [String(i + 1).padStart(2, "0") + " " + t + (i + 1) + "." + ext.toLowerCase(), ext, Math.round(bytes / files * (0.7 + ((i * 37) % 60) / 100))];
 	});
 	// the card's sample figures: a song's length from its size at its bitrate,
 	// and whether the computer's added folders have it
 	const KBPS = { music: 256, menu: 192, books: 64, videos: 1800 };
-	const hms = (sec) => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return h ? h + " h " + m + " m" : m + ":" + String(x).padStart(2, "0"); };
+	const hms = (sec) => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return h ? tr("{h} h {m} m", { h, m }) : m + ":" + String(x).padStart(2, "0"); };
 	const lenOf = (k, bytes) => bytes * 8 / (KBPS[k] * 1000);
-	const onComputer = (k, name) => zApp.AV_KINDS.some((kk) => (zApp.avItems((kk))).some((it) => it.name === name)) ? "Yes" : "No";
+	const onComputer = (k, name) => zApp.AV_KINDS.some((kk) => (zApp.avItems((kk))).some((it) => it.name === name)) ? tr("Yes") : tr("No");
 	// ---- Easy and Advanced: what each does (tooltips), a line under Easy's title, and the list's line glowing the first time Advanced opens
 	let advGlowed = false, wasEasy = null;
 	setInterval(() => {
 		const eb = d.querySelector('#add-mode [data-mode="basic"]'), ab = d.querySelector('#add-mode [data-mode="adv"]'); if (!eb || !ab) return;
-		const et = "Add folders and copy everything. Recommended settings are used.", at = "Choose each file, edit tags, manage your SD card and set compression.";
+		const et = tr("Add folders and copy everything. Recommended settings are used."), at = tr("Choose each file, edit tags, manage your SD card and set compression.");
 		if (eb.dataset.tip !== et) eb.dataset.tip = et;
 		if (ab.dataset.tip !== at) ab.dataset.tip = at;
 		const easy = isEasy(), title = d.querySelector(".basic-head h1");
 		let n = d.getElementById("mk-easynote");
-		if (easy && title && /Choose Your Files/.test(title.textContent)) {
+		if (easy && title && title.textContent.trim() === tr("Choose Your Files")) {
 			if (n && n.previousElementSibling !== title.parentElement) { n.remove(); n = null; }
-			if (!n) { n = d.createElement("p"); n.id = "mk-easynote"; n.textContent = "Everything you add that ZyperOS can play is copied. Files already on the card and second copies are left out. Switch to Advanced to choose files one by one."; title.parentElement.after(n); }
+			if (!n) { n = d.createElement("p"); n.id = "mk-easynote"; n.textContent = tr("Everything you add that ZyperOS can play is copied. Files already on the card and second copies are left out. Switch to Advanced to choose files one by one."); title.parentElement.after(n); }
 			// (a card that keeps its games: where they are deleted and renamed)
 			const c = zApp.state.action === "games" && !(w.zMig && w.zMig.M.picked), l = d.getElementById("mk-easycard");
-			if (c && !l) { const p = d.createElement("p"); p.id = "mk-easycard"; p.innerHTML = 'Delete or rename games on the card: <button type="button" class="ex-link">Manage SD Card…</button>'; p.lastElementChild.onclick = () => { w.sfx("tap"); w.zMig.manage(); }; n.after(p); }
+			if (c && !l) { const p = d.createElement("p"); p.id = "mk-easycard"; p.innerHTML = tr("Delete or rename games on the card:") + " <button type=\"button\" class=\"ex-link\">" + tr("Manage SD Card…") + "</button>"; p.lastElementChild.onclick = () => { w.sfx("tap"); w.zMig.manage(); }; n.after(p); }
 			else if (!c && l) l.remove();
 		} else { if (n) n.remove(); const l = d.getElementById("mk-easycard"); if (l) l.remove(); }
 		if (wasEasy === true && !easy && !advGlowed) { const vn = d.getElementById("mk-viewnote"); if (vn) { advGlowed = true; noteGlow(vn); } }
@@ -3864,7 +3866,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// (Manage SD card: the card's own)
 		if (zApp.state.games.view === "card") {
 			return (zApp.biosKnown() || []).map((b) => [b, zApp.biosOnCard(b.key)]).filter(([, c]) => c)
-				.map(([b, c]) => ({ key: b.key, name: c.name, sys: zApp.SHELF_NAME[b.tag] || b.tag, size: c.bytes, fate: { text: c.good ? "On the card" : "On the card, wrong size", on: null, warn: !c.good } }))
+				.map(([b, c]) => ({ key: b.key, name: c.name, sys: zApp.SHELF_NAME[b.tag] || b.tag, size: c.bytes, fate: { text: c.good ? tr("On the card") : tr("On the card, wrong size"), on: null, warn: !c.good } }))
 				.sort((a, b) => a.sys.localeCompare(b.sys) || a.name.localeCompare(b.name));
 		}
 		const found = zApp.biosAllFound(), miss = biosMissing(), SN = (t) => zApp.SHELF_NAME[t] || t;
@@ -3909,11 +3911,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const rows = biosRows();
 		// (none yet: the empty box says what to add, in its place)
 		if (!rows.length && !card) { t.hidden = true; return; }
-		if (!rows.length) { const none = '<p class="mk-bt-none">There are no BIOS files on your SD card.</p>'; if (t.dataset.h !== none) { t.dataset.h = none; t.dataset.view = "card"; t.innerHTML = none; } return; }
+		if (!rows.length) { const none = "<p class=\"mk-bt-none\">" + tr("There are no BIOS files on your SD card.") + "</p>"; if (t.dataset.h !== none) { t.dataset.h = none; t.dataset.view = "card"; t.innerHTML = none; } return; }
 		t.classList.toggle("mk-bt-card", card);
-		const dots = (r) => card ? `<button type="button" class="mk-dots" data-mk-bdots title="More" aria-label="More for ${esc(r.name)}">⋯</button>` : "";
-		const html = `<div class="mk-bt-row mk-bt-head"><span></span><span>Name</span><span>System</span><span class="num">Size</span><span>Status</span>${card ? "<span></span>" : ""}</div><div class="mk-bt-body">`
-			+ rows.map((r) => `<div class="mk-bt-row${r.bad ? " bad" : ""}"${card ? ` data-mk-bkey="${esc(r.key)}"` : ""}><span>${r.bad ? '<span class="mk-bt-warn">⚠</span>' : r.fate && r.fate.on == null ? "" : '<input type="checkbox"' + (!r.fate || r.fate.on ? " checked" : "") + (r.key ? ' data-mk-bsel="' + esc(r.key) + '"' : "") + ' aria-label="Copy ' + esc(r.name) + '">'}</span><span class="mk-bt-name">${esc(r.name)}${r.path && !card ? `<small>${esc(r.path)}</small>` : card ? "<small>Bios/" + esc(r.name) + "</small>" : ""}</span><span>${esc(r.sys)}</span><span class="num">${size(r.size)}</span><span${r.fate && r.fate.warn ? ' class="mk-bt-warn"' : ""}>${r.bad ? `<span class="mk-bt-st">Missing: ${r.n === 1 ? "1 game will not start" : r.n + " games will not start"}<button type="button" class="link" data-mk-bfind>Find…</button></span>` : esc(plainSave(r.fate ? r.fate.text : "Found · copied at " + SAVE))}</span>${dots(r)}</div>`).join("") + "</div>";
+		const dots = (r) => card ? `<button type="button" class="mk-dots" data-mk-bdots title="${tr("More")}" aria-label="${tr("More for {name}", { name: esc(r.name) })}">⋯</button>` : "";
+		const html = "<div class=\"mk-bt-row mk-bt-head\"><span></span><span>" + tr("Name") + "</span><span>" + tr("System") + "</span><span class=\"num\">" + tr("Size") + "</span><span>" + tr("Status") + "</span>" + (card ? "<span></span>" : "") + "</div><div class=\"mk-bt-body\">" + rows.map((r) => `<div class="mk-bt-row${r.bad ? " bad" : ""}"${card ? ` data-mk-bkey="${esc(r.key)}"` : ""}><span>${r.bad ? '<span class="mk-bt-warn">⚠</span>' : r.fate && r.fate.on == null ? "" : "<input type=\"checkbox\"" + (!r.fate || r.fate.on ? " checked" : "") + (r.key ? ' data-mk-bsel="' + esc(r.key) + '"' : "") + " aria-label=\"" + tr("Copy {name}", { name: esc(r.name) }) + "\">"}</span><span class="mk-bt-name">${esc(r.name)}${r.path && !card ? `<small>${esc(r.path)}</small>` : card ? "<small>" + tr("Bios/{name}", { name: esc(r.name) }) + "</small>" : ""}</span><span>${esc(r.sys)}</span><span class="num">${size(r.size)}</span><span${r.fate && r.fate.warn ? ' class="mk-bt-warn"' : ""}>${r.bad ? `<span class="mk-bt-st">${trn(r.n, "Missing: 1 game will not start", "Missing: {n} games will not start", { n: r.n })}<button type="button" class="link" data-mk-bfind>${tr("Find…")}</button></span>` : esc(plainSave(r.fate ? r.fate.text : tr("Found") + " · " + tr("copied at {SAVE}", { SAVE })))}</span>${dots(r)}</div>`).join("") + "</div>";
 		if (t.dataset.h === html) return;
 		// (a deletion taken back: its row opens where it was, the others there already)
 		const had = t.dataset.view === "card" && card ? new Set([...t.querySelectorAll("[data-mk-bkey]")].map((r) => r.dataset.mkBkey)) : null;
@@ -3929,7 +3930,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// Manage SD card: Delete on a BIOS file (⋯, or a right click), as its other lists have it: gone at Save to Card, Undo takes it back
 	const biosMenu = (row, x, y, right) => {
 		const key = row.dataset.mkBkey;
-		cmShow("", [["Delete", () => { if (!zApp.biosOnCard(key)) return; biosFold(row, false).then(() => zApp.biosCardDelete(key)); }, null, null, true]], x, y, right);
+		cmShow("", [[tr("Delete"), () => { if (!zApp.biosOnCard(key)) return; biosFold(row, false).then(() => zApp.biosCardDelete(key)); }, null, null, true]], x, y, right);
 	};
 	d.addEventListener("contextmenu", (e) => { const r = e.target.closest && e.target.closest("[data-mk-bkey]"); if (r) { e.preventDefault(); biosMenu(r, e.clientX, e.clientY); } });
 	d.addEventListener("click", (e) => {
@@ -3940,13 +3941,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const r = b.getBoundingClientRect(); biosMenu(row, r.right, r.bottom + 4, true); cm.dataset.for = at; b.classList.add("on");
 	}, true);
 	d.addEventListener("change", (e) => { const t = e.target.closest && e.target.closest("[data-mk-bsel]"); if (t) { zApp.biosSelect(t.dataset.mkBsel, t.checked); biosDraw(); } });
-	d.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-mk-bfind]")) { e.preventDefault(); const b = d.getElementById("bios-look"); if (b) b.click(); else toast("Opens a file picker to find the BIOS file"); } }, true);
+	d.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-mk-bfind]")) { e.preventDefault(); const b = d.getElementById("bios-look"); if (b) b.click(); else toast(tr("Opens a file picker to find the BIOS file")); } }, true);
 	// ---- the Compress page: an Artwork section, as Game Audio Quality: one slider for every kind, then each kind's own menu.
 	// Its slider, and Audio and Video's, run as Game Audio Quality's and Beehive's: smallest on the left, the original on
 	// the right (each level's index counts the other way, Original first, so the slider shows 4 - it)
-	const CZA_PIC = [["", "Original"], ["lossless", "Lossless"], ["sharp", "Sharp"], ["balanced", "Balanced"], ["smallest", "Smallest"]];
-	const CZA_VID = [["", "Original"], ["light", "Light"], ["balanced", "Balanced"], ["small", "Small"], ["smallest", "Smallest"]];
-	const CZA_DESC = ["Copied as they are.", "Smaller, with no change to the picture.", "Smaller. Looks the same on the handheld's screen.", "Much smaller. Small changes up close.", "Smallest. Some blur up close."];
+	const CZA_PIC = [["", tr("Original")], ["lossless", tr("Lossless")], ["sharp", tr("Sharp")], ["balanced", tr("Balanced")], ["smallest", tr("Smallest")]];
+	const CZA_VID = [["", tr("Original")], ["light", tr("Light||quality")], ["balanced", tr("Balanced")], ["small", tr("Small")], ["smallest", tr("Smallest")]];
+	const CZA_DESC = [tr("Copied as they are."), tr("Smaller, with no change to the picture."), tr("Smaller. Looks the same on the handheld's screen."), tr("Much smaller. Small changes up close."), tr("Smallest. Some blur up close.")];
 	const CZA_PART = [1, .85, .55, .4, .25];
 	// (the games' box art and videos by a sample of them: app.js, mediaShares)
 	const czaPart = (x, lv) => !lv ? 1 : x.vid ? videosShare(CZA_VID[lv][0]) : x.k === "covers" ? coversShare(CZA_PIC[lv][0]) : CZA_PART[lv];
@@ -3958,10 +3959,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const md = zApp.mediaOf();
 		const al = albums().length, vp = vidWhats().length;
 		return [
-			{ k: "covers", name: "Game box art", n: md.games, unit: ["picture", "pictures"], b: md.covers, vid: false, app: "cover-level" },
-			{ k: "album", name: "Album art", n: al, unit: ["picture", "pictures"], b: al * 0.35e6, vid: false },
-			{ k: "posters", name: "Video posters", n: vp, unit: ["picture", "pictures"], b: vp * 0.25e6, vid: false },
-			{ k: "videos", name: "Game videos", n: md.games && md.videos ? md.games : 0, unit: ["video", "videos"], b: md.videos, vid: true, app: "video-level" },
+			{ k: "covers", name: tr("Game box art"), n: md.games, unit: ["picture", "pictures"], b: md.covers, vid: false, app: "cover-level" },
+			{ k: "album", name: tr("Album art"), n: al, unit: ["picture", "pictures"], b: al * 0.35e6, vid: false },
+			{ k: "posters", name: tr("Video posters"), n: vp, unit: ["picture", "pictures"], b: vp * 0.25e6, vid: false },
+			{ k: "videos", name: tr("Game videos"), n: md.games && md.videos ? md.games : 0, unit: ["video", "videos"], b: md.videos, vid: true, app: "video-level" },
 		];
 	};
 	// the app's own box art and game video levels follow
@@ -3971,10 +3972,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		let el = d.getElementById("mk-cz-art");
 		if (!el) {
 			el = d.createElement("div"); el.id = "mk-cz-art";
-			el.innerHTML = `<div class="sec-head"><h3>Artwork</h3><span class="sec-sw">Compress<button type="button" class="sw" role="switch" id="mk-cza-sw" aria-label="Compress artwork"></button></span></div>
-				<div class="group mk-cza-q"><h2>Artwork Quality <span class="sys-count" id="mk-cza-name"></span></h2>
-				<input type="range" id="mk-cza-q" min="0" max="4" step="1" aria-label="Artwork Quality"><div class="quality-ticks mk-cza-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-				<div class="quality-ends" aria-hidden="true"><span>Smaller files</span><span>Better pictures</span></div>
+			el.innerHTML = `<div class="sec-head"><h3>${tr("Artwork")}</h3><span class="sec-sw">${tr("Compress")}<button type="button" class="sw" role="switch" id="mk-cza-sw" aria-label="${tr("Compress artwork")}"></button></span></div>
+				<div class="group mk-cza-q"><h2>${tr("Artwork Quality")} <span class="sys-count" id="mk-cza-name"></span></h2>
+				<input type="range" id="mk-cza-q" min="0" max="4" step="1" aria-label="${tr("Artwork Quality")}"><div class="quality-ticks mk-cza-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+				<div class="quality-ends" aria-hidden="true"><span>${tr("Smaller files")}</span><span>${tr("Better pictures")}</span></div>
 				<p class="mk-cza-desc" id="mk-cza-desc"></p></div>
 				<div class="group"><div class="mk-cza-rows" id="mk-cza-rows"></div><p class="sec-total" id="mk-cza-total"></p></div>`;
 			(d.getElementById("cz-panes-in") || sec).append(el);
@@ -3991,18 +3992,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const q = el.querySelector("#mk-cza-q"); q.disabled = !cza.on; w.zRange(q, cza.on ? 4 - cza.q : 4);
 		el.querySelectorAll(".mk-cza-ticks i").forEach((t, i) => t.classList.toggle("on", cza.on && i === 4 - cza.q));
 		const mixed = ks.some((x) => cza.k[x.k] !== (x.vid ? CZA_VMAP[cza.q] : cza.q));
-		const nm = !cza.on ? "Original" : mixed ? "Custom" : CZA_PIC[cza.q][1];
+		const nm = !cza.on ? tr("Original") : mixed ? tr("Custom") : CZA_PIC[cza.q][1];
 		const ne = el.querySelector("#mk-cza-name"); if (ne.textContent !== nm) ne.textContent = nm;
-		const ds = !cza.on ? "Artwork is copied as it is." : mixed ? "Each kind has its own setting below." : CZA_DESC[cza.q];
+		const ds = !cza.on ? tr("Artwork is copied as it is.") : mixed ? tr("Each kind has its own setting below.") : CZA_DESC[cza.q];
 		const de = el.querySelector("#mk-cza-desc"); if (de.textContent !== ds) de.textContent = ds;
 		let before = 0, after = 0;
 		const rows = ks.map((x) => {
 			const lv = cza.on ? cza.k[x.k] : 0, a = x.b * czaPart(x, lv); before += x.b; after += a;
 			const opts = (x.vid ? CZA_VID : CZA_PIC).map(([, l], i) => `<option value="${i}"${i === lv ? " selected" : ""}>${l}</option>`).join("");
-			return `<div class="mk-cza-row"><span class="mk-cza-k">${x.name}</span><span class="mk-cza-n">${x.n} ${x.n === 1 ? x.unit[0] : x.unit[1]}</span><select data-czak="${x.k}"${cza.on ? "" : " disabled"} aria-label="${x.name} quality">${opts}</select><span class="mk-cza-s">${lv ? size(x.b) + " → " + size(a) : size(x.b)}</span></div>`;
+			return `<div class="mk-cza-row"><span class="mk-cza-k">${x.name}</span><span class="mk-cza-n">${x.n} ${x.n === 1 ? x.unit[0] : x.unit[1]}</span><select data-czak="${x.k}"${cza.on ? "" : " disabled"} aria-label="${tr("{name} quality", { name: x.name })}">${opts}</select><span class="mk-cza-s">${lv ? size(x.b) + " → " + size(a) : size(x.b)}</span></div>`;
 		}).join("");
 		const re = el.querySelector("#mk-cza-rows"); if (re.dataset.h !== rows) { re.dataset.h = rows; re.innerHTML = rows; }
-		const tt = cza.on && after < before ? `Artwork: ${size(before)} → ${size(after)}, saves ${size(before - after)}` : `Artwork: ${size(before)}`;
+		const tt = cza.on && after < before ? tr("Artwork: {size}", { size: size(before) }) + " → " + tr("{size}, saves {size2}", { size: size(after), size2: size(before - after) }) : tr("Artwork: {size}", { size: size(before) });
 		const te = el.querySelector("#mk-cza-total"); if (te.textContent !== tt) te.textContent = tt;
 	};
 	setInterval(czaDraw, 400);
@@ -4105,13 +4106,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// ---- the Compress page in tabs, as Add Files: Games, Audio and Video, Artwork; each tab says what it saves, the
 		// line above them what it all comes to, and what's below the tabs (after they're on the card) stays on every tab
 		const CZ = [
-			{ k: "games", name: "Games", icon: "src-files", parts: ["#compress-games-head", "#compress-off", "#compress-opts"], total: "#compress-total", sw: "#compress-sw" },
-			{ k: "av", name: "Audio and Video", icon: "src-av", parts: ["#cz-av", "#cz-av-none"], total: "#cz-av-total", sw: "#cz-av .sec-sw .sw" },
-			{ k: "art", name: "Artwork", icon: "src-media", parts: ["#mk-cz-art"], total: "#mk-cza-total", sw: "#mk-cza-sw" },
+			{ k: "games", name: tr("Games"), icon: "src-files", parts: ["#compress-games-head", "#compress-off", "#compress-opts"], total: "#compress-total", sw: "#compress-sw" },
+			{ k: "av", name: tr("Audio and Video"), icon: "src-av", parts: ["#cz-av", "#cz-av-none"], total: "#cz-av-total", sw: "#cz-av .sec-sw .sw" },
+			{ k: "art", name: tr("Artwork"), icon: "src-media", parts: ["#mk-cz-art"], total: "#mk-cza-total", sw: "#mk-cza-sw" },
 		];
 		let czTab = "games";
+		// ("12.3 GB free", as this language says it)
+		const roomSaid = new RegExp(tr("{size} free").replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace("{size}", "([\\d.]+\\s*[KMGT]B)"));
 		const bytes = (t) => { const m = /([\d.]+)\s*(KB|MB|GB|TB)/i.exec(t || ""); return m ? parseFloat(m[1]) * { KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }[m[2].toUpperCase()] : 0; };
-		const sz = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.round(b / 1e3) + " KB";
+		const sz = (b) => b >= 1e9 ? tr("{b} GB", { b: (b / 1e9).toFixed(1) }) : b >= 1e6 ? tr("{round} MB", { round: Math.round(b / 1e6) }) : tr("{round} KB", { round: Math.round(b / 1e3) });
 		const czSizes = (c) => { const sec = d.querySelector('section[data-step="compress"]'); const t = sec?.querySelector(c.total)?.textContent || ""; const [a, b] = t.split("→"); const before = bytes(a), after = b ? bytes(b) : before; const sw = sec?.querySelector(c.sw); const on = !sw || sw.getAttribute("aria-checked") !== "false"; return { before, after: on ? after : before, on }; };
 		const czDraw = () => {
 			const sec = d.querySelector('section[data-step="compress"]'); if (!sec || !d.getElementById("mk-cz-art")) return;
@@ -4137,20 +4140,20 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			for (const c of CZ) {
 				const b = row.querySelector(`[data-cz="${c.k}"]`); b.classList.toggle("mk-tabon", c.k === czTab); b.setAttribute("aria-selected", String(c.k === czTab));
 				const z = czSizes(c); all0 += z.before; all1 += z.after;
-				const t = !z.on ? "Off" : z.before - z.after > 5e5 ? "−" + sz(z.before - z.after) : "";
+				const t = !z.on ? tr("Off") : z.before - z.after > 5e5 ? "−" + sz(z.before - z.after) : "";
 				// (eased to its new width: 'Off' to '−1.0 GB' had pushed the tabs beside it over at once)
 				const sc = b.querySelector(".scope"); if (sc.textContent !== t) widthEase(b, () => { sc.textContent = t; });
 			}
 			{ const n = w.zPlain ? w.zPlain() : 0; all0 += n; all1 += n; const a = czSizes(CZ[2]); w.zPictures = a.after; }
-			const free = w.zFree() ?? bytes(/([\d.]+\s*[KMGT]B) free/.exec(d.body.textContent)?.[1]);
+			const free = w.zFree() ?? bytes(roomSaid.exec(d.body.textContent)?.[1]);
 			const fits = w.zMigTotals && w.zMigTotals() ? w.zMigTotals()[1] <= free : !free || w.zNeed() <= free;
 			const tot = w.zMigTotals && w.zMigTotals(); if (tot) { all0 = tot[0]; all1 = tot[1]; }
-			const st = `Everything: ${sz(all0)} → ~ ${sz(all1)}` + (free ? (fits ? ". Fits on your SD card." : `. ${sz((tot ? all1 : w.zNeed()) - free)} more than your SD card has free.`) : ".");
+			const st = tr("Everything: {sz}", { sz: sz(all0) }) + " → " + (free ? (fits ? tr("~ {sz}. Fits on your SD card.", { sz: sz(all1) }) : tr("~ {sz}. {sz2} more than your SD card has free.", { sz: sz(all1), sz2: sz((tot ? all1 : w.zNeed()) - free) })) : "~ " + sz(all1) + ".");
 			const sum = d.getElementById("mk-cz-sum"); if (state.step === "compress") {
 			sum.classList.toggle("warn", !fits && w.zIndexed()); 
 			const seen = w.zIndexed(), m = seen ? null : w.zMeasured();
 			// (measuring takes about a second a game: how many are done, so it never looks stuck)
-			const say = seen ? st : "Calculating space…" + (m ? ` ${m[0]} of ${m[1]}` : "");
+			const say = seen ? st : (m ? tr("Calculating space… {m} of {m2}", { m: m[0], m2: m[1] }) : tr("Calculating space…"));
 			const NUM = /([\d.]+ [KMGT]?B|\d+(?= of \d))/, words = (t) => (t || "").split(NUM).map((x, i) => i % 2 ? "#" : x).join("");
 			if (words(sum.dataset.text) !== words(say)) textSwap(sum, say);
 			else if (sum.dataset.text !== say && !sum.classList.contains("mk-swapping")) {
@@ -4177,30 +4180,30 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		};
 		setInterval(czDraw, 300);
 		// each tab's formats, on the page under its slider (Audio and Video: under its heading, until it has a slider)
-		const PLAYS = { hive: "Plays only in the Beehive cores.", chd: "Plays in most emulators." };
+		const PLAYS = { hive: tr("Plays only in the Beehive cores."), chd: tr("Plays in most emulators.") };
 		const FMT = {
-			games: [[".hive (MSU-1, MSU-MD, Sega CD, PC Engine CD, and Saturn only)", "Beehive's compression format. Game data is compressed. CD audio is compressed (Ogg Vorbis). Much smaller for games with CD audio. " + PLAYS.hive],
-				[".chd", "Compressed disk image. Game data and CD audio (FLAC) are compressed in a lossless format. " + PLAYS.chd],
-				["Ogg Vorbis", "Compressed audio. Smaller than MP3 at the same quality."],
-				["FLAC", "Lossless audio. Same as the original, about half the size."]],
-			av: [[".flac", "Lossless audio. Same as the CD, but large."],
-				[".mp3", "Compressed audio. Plays everywhere."],
-				[".ogg", "Compressed audio (Ogg Vorbis). Smaller than MP3 at the same quality."],
-				[".mp4", "Video format. H.264 video, AAC audio, up to 30 fps."],
-				["H.264", "Compressed video. Plays smoothly on the handheld."],
-				["AAC", "Compressed audio. Better than MP3 at the same size."]],
-			art: [[".png", "All pictures are saved as PNG, shrunk to 512 px (the largest ZyperOS shows) and reduced to 256 colors or fewer. Smallest uses the fewest colors and may show banding."],
-				["Lossless", "PNG with every color kept."]],
+			games: [[".hive (MSU-1, MSU-MD, Sega CD, PC Engine CD, and Saturn only)", tr("Beehive's compression format. Game data is compressed. CD audio is compressed (Ogg Vorbis). Much smaller for games with CD audio. {hive}", { hive: PLAYS.hive })],
+				[".chd", tr("Compressed disk image. Game data and CD audio (FLAC) are compressed in a lossless format. {chd}", { chd: PLAYS.chd })],
+				[tr("Ogg Vorbis"), tr("Compressed audio. Smaller than MP3 at the same quality.")],
+				["FLAC", tr("Lossless audio. Same as the original, about half the size.")]],
+			av: [[".flac", tr("Lossless audio. Same as the CD, but large.")],
+				[".mp3", tr("Compressed audio. Plays everywhere.")],
+				[".ogg", tr("Compressed audio (Ogg Vorbis). Smaller than MP3 at the same quality.")],
+				[".mp4", tr("Video format. H.264 video, AAC audio, up to 30 fps.")],
+				["H.264", tr("Compressed video. Plays smoothly on the handheld.")],
+				["AAC", tr("Compressed audio. Better than MP3 at the same size.")]],
+			art: [[".png", tr("All pictures are saved as PNG, shrunk to 512 px (the largest ZyperOS shows) and reduced to 256 colors or fewer. Smallest uses the fewest colors and may show banding.")],
+				[tr("Lossless"), tr("PNG with every color kept.")]],
 		};
-		const SAME = "If compressing does not save space, the original is copied.", MUST = "Formats the handheld cannot use are always converted.";
+		const SAME = tr("If compressing does not save space, the original is copied."), MUST = tr("Formats the handheld cannot use are always converted.");
 		const FMT_NOTE = { games: [SAME], av: [SAME, MUST], art: [SAME, MUST] };
 		// each tab's formats behind a small "Formats" link beside its slider's name: hover shows them, a click opens them in a box
 		const fmtLines = (k) => FMT[k].map(([n, t]) => `<p><b>${n}:</b> ${t}</p>`).join("") + `<p class="mk-fmt-note">${FMT_NOTE[k].join(" ")}</p>`;
-		const fmtBox = (k) => "<b class=\"mk-fmt-t\">Formats</b>" + fmtLines(k);
+		const fmtBox = (k) => "<b class=\"mk-fmt-t\">" + tr("Formats") + "</b>" + fmtLines(k);
 		const fmtOpen = (k) => {
 			if (d.getElementById("mk-fmt-dlg")) return;
 			const o = d.createElement("div"); o.id = "mk-fmt-dlg"; o.className = "mk-fmt-dlg";
-			o.innerHTML = `<div class="mk-fmt-card" role="dialog" aria-modal="true" aria-labelledby="mk-fmt-h"><h3 id="mk-fmt-h">Formats</h3>${fmtLines(k)}<div class="mk-fmt-foot"><button type="button" class="go" id="mk-fmt-close">Close</button></div></div>`;
+			o.innerHTML = `<div class="mk-fmt-card" role="dialog" aria-modal="true" aria-labelledby="mk-fmt-h"><h3 id="mk-fmt-h">${tr("Formats")}</h3>${fmtLines(k)}<div class="mk-fmt-foot"><button type="button" class="go" id="mk-fmt-close">${tr("Close")}</button></div></div>`;
 			d.body.appendChild(o);
 			const card = o.querySelector(".mk-fmt-card");
 			if (!stillMo()) { o.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); card.animate([{ transform: "translateY(16px) scale(.97)" }, { transform: "none" }], { duration: 480, easing: SPRING }); }
@@ -4216,7 +4219,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				const h = d.querySelector(head);
 				if (!h || h.querySelector(".mk-fi")) continue;
 				const i = d.createElement("button"); i.type = "button"; i.className = "mk-fi link";
-				i.innerHTML = `Formats<span class="mk-fmt-pop" role="tooltip">${fmtBox(k)}</span>`;
+				i.innerHTML = `${tr("Formats")}<span class="mk-fmt-pop" role="tooltip">${fmtBox(k)}</span>`;
 				i.addEventListener("click", (e) => { e.stopPropagation(); i.blur(); fmtOpen(k); });
 				h.appendChild(i);
 			}
@@ -4250,7 +4253,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				let sel = row.querySelector("select.mk-alb");
 				if (!sel) {
 					sel = d.createElement("select"); sel.className = "mk-alb"; sel.dataset.mkAlb = key;
-					sel.setAttribute("aria-label", (row.querySelector(".cpav-n")?.textContent.trim() || "") + " setting");
+					sel.setAttribute("aria-label", tr("{x} setting", { x: row.querySelector(".cpav-n")?.textContent.trim() || "" }));
 					row.classList.add("mk-alb-row"); row.querySelector(".cpav-n").after(sel);
 				}
 				const html = opts(AV.find(([k]) => k === g)[3], v);
@@ -4264,7 +4267,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					if (!ks) continue;
 					const mixed = [...ovr].some(([k, v]) => k.startsWith(g + "|") && v !== c[g]);
 					let mo = ks.querySelector("option[data-mk-mixed]");
-					if (mixed && !mo) { mo = d.createElement("option"); mo.dataset.mkMixed = "1"; mo.textContent = "Mixed"; mo.disabled = true; ks.prepend(mo); }
+					if (mixed && !mo) { mo = d.createElement("option"); mo.dataset.mkMixed = "1"; mo.textContent = tr("Mixed"); mo.disabled = true; ks.prepend(mo); }
 					if (!mixed && mo) mo.remove();
 					if (mixed) mo.selected = true; else if (!(c.copy && g !== "menu")) ks.value = c[g];	/* (off: its one choice is Original) */
 					continue;
@@ -4279,15 +4282,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		};
 		// column headings that need saying get an ⓘ, as Art has: hover for one line; the heading itself still sorts
 		{
-			const VIDEO = "✓ has one · • missing · ↓ downloading · green ✓ downloaded, copied with the games at " + SAVE;
+			const VIDEO = tr("✓ has one") + " · " + tr("• missing") + " · " + tr("↓ downloading") + " · " + tr("green ✓ downloaded, copied with the games at {SAVE}", { SAVE });
 			const II = [
-				["#games-table [data-sort=card]", () => "Not yet: not on the SD card · Same: already there · Different: another version is there"],
+				["#games-table [data-sort=card]", () => tr("Not yet: not on the SD card") + " · " + tr("Same: already there") + " · " + tr("Different: another version is there")],
 				["#games-table [data-sort=video]", () => VIDEO],
 				["#card-table [data-csort=video]", () => VIDEO],
-				["#card-table [data-csort=added]", () => "When the game was copied to the SD card."],
-				["#card-table [data-csort=media]", () => "Space its box art and video take on the SD card."],
-				["#card-table [data-csort=saves]", () => "Saves and save states on the SD card."],
-				["#av-table [data-avsort=card]", () => zApp.state.games.view === "card" ? "Yes: a copy is in your added folders · No: not found there" : "Not yet: not on the SD card · Same: already there · Some: part of it is there"],
+				["#card-table [data-csort=added]", () => tr("When the game was copied to the SD card.")],
+				["#card-table [data-csort=media]", () => tr("Space its box art and video take on the SD card.")],
+				["#card-table [data-csort=saves]", () => tr("Saves and save states on the SD card.")],
+				["#av-table [data-avsort=card]", () => zApp.state.games.view === "card" ? tr("Yes: a copy is in your added folders") + " · " + tr("No: not found there") : tr("Not yet: not on the SD card") + " · " + tr("Same: already there") + " · " + tr("Some: part of it is there")],
 			];
 			const heads = () => {
 				for (const [sel, tip] of II) {
@@ -4296,13 +4299,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					if (!wrap) {
 						wrap = d.createElement("span"); wrap.className = "art-h mk-iih" + (b.classList.contains("gt-num") ? " gt-num" : "");
 						b.classList.remove("art-h"); b.before(wrap); wrap.append(b);
-						const i = d.createElement("button"); i.type = "button"; i.className = "ii"; i.textContent = "ⓘ"; i.setAttribute("aria-label", "What it means"); wrap.append(i);
-						b.removeAttribute("title"); b.dataset.tip = "Sort by " + b.textContent.trim().toLowerCase();
+						const i = d.createElement("button"); i.type = "button"; i.className = "ii"; i.textContent = "ⓘ"; i.setAttribute("aria-label", tr("What it means")); wrap.append(i);
+						b.removeAttribute("title"); b.dataset.tip = tr("Sort by {column}", { column: I18N.words ? b.textContent.trim() : b.textContent.trim().toLowerCase() });
 					}
 					const i = wrap.querySelector(".ii"), t = tip(); if (i.dataset.tip !== t) i.dataset.tip = t;
 				}
-				// (Video has its own now: Art's says only what Art's marks mean)
-				for (const l of d.querySelectorAll(".art-h .ii[data-legend]")) for (const at of ["title", "data-tip"]) { const v = l.getAttribute(at); if (v && / · — no video| to the card /.test(v)) l.setAttribute(at, v.replace(" · — no video", "").replace(" to the card ", " to the SD card ")); }
 			};
 			heads(); setInterval(heads, 400);
 		}
@@ -4320,7 +4321,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 						// Audio and Video's (and the SD card games') highlight bar: its words and buttons, but no ×
 						// (Esc or a click on empty space clears the highlight)
 						const pl = d.querySelector(".mk-hlpill"), pOn = pl && !pl.hidden && pl.querySelector("b");
-						const html = on ? `<b>${esc(d.getElementById("hl-n").textContent.trim())}</b> <button type="button" class="link" data-hl="hl-sel">Select for copying</button> · <button type="button" class="link" data-hl="hl-desel">Deselect</button>`
+						const html = on ? `<b>${esc(d.getElementById("hl-n").textContent.trim())}</b> <button type="button" class="link" data-hl="hl-sel">${tr("Select for copying")}</button> · <button type="button" class="link" data-hl="hl-desel">${tr("Deselect")}</button>`
 							: pOn ? `<b>${esc(pl.querySelector("b").textContent)}</b> ` + [...pl.querySelectorAll("button[data-hp]")].filter((b) => !/clear$/.test(b.dataset.hp))
 								.map((b) => `<button type="button" class="link${b.classList.contains("danger") ? " mk-dangerlink" : ""}" data-hpf="${b.dataset.hp}">${esc(b.textContent)}</button>`).join(" · ") : null;
 						if (html && note.innerHTML !== html) {
@@ -4377,13 +4378,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			for (const [i, sp] of [...head.querySelectorAll("span.gt-sort:not(.mk-ch)")].entries()) {
 				const b = d.createElement("button"); b.type = "button"; b.className = sp.className; if (sp.id) b.id = sp.id;
 				// (its contents moved over as they are: the Name heading holds the status mark)
-				b.dataset.avsort = KEYS[i]; b.title = "Sort by " + [...sp.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim().toLowerCase(); b.append(...sp.childNodes); sp.replaceWith(b);
+				b.dataset.avsort = KEYS[i]; b.title = tr("Sort by {x}", { x: trLow([...sp.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()) }); b.append(...sp.childNodes); sp.replaceWith(b);
 			}
 			const sortOf = () => { const st = zApp.state; return st.games.view === "card" ? st.av.sort.card : st.av.sort.comp; };
 			// (each one's "Sort by …" from what it reads now: the SD card list renames On card to Backed up)
 			const mark = () => {
 				zApp.sortHeads(head.querySelectorAll("[data-avsort]"), "avsort", sortOf());
-				for (const b of head.querySelectorAll("[data-avsort]")) { const t = "Sort by " + [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim().toLowerCase(); if (b.dataset.tip !== t) { b.dataset.tip = t; b.removeAttribute("title"); } }
+				for (const b of head.querySelectorAll("[data-avsort]")) { const t = tr("Sort by {x}", { x: trLow([...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()) }); if (b.dataset.tip !== t) { b.dataset.tip = t; b.removeAttribute("title"); } }
 			};
 			head.addEventListener("click", (e) => {
 				const b = e.target.closest("[data-avsort]"); if (!b) return;
@@ -4401,11 +4402,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		}, true);
 		// Audio and Video's slider: five stops, each a choice for every kind (Balanced is what the rows start at)
 		const AVQ = [
-			["Original", "Copied as they are. Unsupported files are still converted.", { lossless: "keep", lossy: "keep", books: "keep", menu: "mp3-192", video: "keep" }],
-			["High", "Smaller. Sounds and looks the same.", { lossless: "ogg-256", lossy: "ogg-192", books: "ogg-96", menu: "mp3-192", video: "720p" }],
-			["Balanced", "Much smaller. Sounds the same on the handheld.", { lossless: "ogg-256", lossy: "ogg-128", books: "ogg-48", menu: "mp3-192", video: "fit" }],
-			["Small", "Smaller still. Some loss on headphones.", { lossless: "ogg-160", lossy: "ogg-96", books: "ogg-48", menu: "mp3-128", video: "fit" }],
-			["Smallest", "Smallest. Some loss on the speaker.", { lossless: "ogg-96", lossy: "ogg-48", books: "ogg-48", menu: "ogg-96", video: "fit" }],
+			[tr("Original"), tr("Copied as they are. Unsupported files are still converted."), { lossless: "keep", lossy: "keep", books: "keep", menu: "mp3-192", video: "keep" }],
+			[tr("High"), tr("Smaller. Sounds and looks the same."), { lossless: "ogg-256", lossy: "ogg-192", books: "ogg-96", menu: "mp3-192", video: "720p" }],
+			[tr("Balanced"), tr("Much smaller. Sounds the same on the handheld."), { lossless: "ogg-256", lossy: "ogg-128", books: "ogg-48", menu: "mp3-192", video: "fit" }],
+			[tr("Small"), tr("Smaller still. Some loss on headphones."), { lossless: "ogg-160", lossy: "ogg-96", books: "ogg-48", menu: "mp3-128", video: "fit" }],
+			[tr("Smallest"), tr("Smallest. Some loss on the speaker."), { lossless: "ogg-96", lossy: "ogg-48", books: "ogg-48", menu: "ogg-96", video: "fit" }],
 		];
 		let avq = 2;
 		w.zAVQ = AVQ; w.zAvq = (n) => { avq = n; };
@@ -4415,9 +4416,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			let g = d.getElementById("mk-czav-q");
 			if (!g) {
 				g = d.createElement("div"); g.className = "group mk-cza-q"; g.id = "mk-czav-q";
-				g.innerHTML = `<h2 id="mk-czav-head">Audio and Video Quality <span class="sys-count" id="mk-czav-name"></span></h2>
-					<input type="range" id="mk-czav-r" min="0" max="4" step="1" aria-label="Audio and Video Quality"><div class="quality-ticks mk-czav-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-					<div class="quality-ends" aria-hidden="true"><span>Smaller files</span><span>Better sound and video</span></div>
+				g.innerHTML = `<h2 id="mk-czav-head">${tr("Audio and Video Quality")} <span class="sys-count" id="mk-czav-name"></span></h2>
+					<input type="range" id="mk-czav-r" min="0" max="4" step="1" aria-label="${tr("Audio and Video Quality")}"><div class="quality-ticks mk-czav-ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+					<div class="quality-ends" aria-hidden="true"><span>${tr("Smaller files")}</span><span>${tr("Better sound and video")}</span></div>
 					<p class="mk-cza-desc" id="mk-czav-desc"></p>`;
 				sh.after(g);
 				g.querySelector("#mk-czav-r").addEventListener("input", (e) => { w.zHeld(e.target); avq = 4 - e.target.value; zApp.state.av.czAlbum.clear(); Object.assign(zApp.state.av.cz, AVQ[avq][2]); zApp.render(); });
@@ -4427,9 +4428,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			g.classList.toggle("off", !on);
 			const r = g.querySelector("#mk-czav-r"); r.disabled = !on; w.zRange(r, on ? 4 - avq : 4);
 			g.querySelectorAll(".mk-czav-ticks i").forEach((t, i) => t.classList.toggle("on", on && i === 4 - avq));
-			const nm = !on ? "Original" : mixed ? "Custom" : AVQ[avq][0];
+			const nm = !on ? tr("Original") : mixed ? tr("Custom") : AVQ[avq][0];
 			const ne = g.querySelector("#mk-czav-name"); if (ne.textContent !== nm) ne.textContent = nm;
-			const ds = !on ? "Copied as they are. Unsupported files are still converted." : mixed ? "Each kind has its own setting below." : AVQ[avq][1];
+			const ds = !on ? tr("Copied as they are. Unsupported files are still converted.") : mixed ? tr("Each kind has its own setting below.") : AVQ[avq][1];
 			const de = g.querySelector("#mk-czav-desc"); if (de.textContent !== ds) de.textContent = ds;
 		}, 300);
 		w.addEventListener("click", (e) => {
@@ -4476,7 +4477,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// (kept in data-mk: the app sets each ring's class again on every draw)
 	{
 		const line = d.getElementById("status-line");
-		const SHORT = { Indexed: "Files indexed" };
+		const SHORT = { Indexed: tr("Files indexed") };
 		const shortOf = (t) => { const a = t.split(" · ")[0].trim(); const m = a.match(/^(.*?)\s+\d/); const k = (m ? m[1] : a).replace(/[·:]\s*$/, "").trim(); return SHORT[k] || k; };
 		// a knock passed along: the rings after this one (in the push's direction) jolt a few pixels, one after another
 		const bump = (e, dir, wait = 0) => {
@@ -4561,7 +4562,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				}
 				const full = e.querySelector(".st-label").textContent;
 				let sh = e.querySelector(".mk-sts"); if (!sh) { sh = d.createElement("span"); sh.className = "mk-sts"; e.querySelector(".st-label").after(sh); }
-				if (sh.textContent !== shortOf(full)) sh.textContent = shortOf(full);
+				const say = I18N.words ? e.dataset.short || full.split(" · ")[0].replace(/[·:]\s*$/, "").trim() : shortOf(full);
+				if (sh.textContent !== say) sh.textContent = say;
 				compose(e);
 			}
 		}, 200);
@@ -4647,29 +4649,29 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const mItems = (card) => {
 		const out = [];
 		if (card) {
-			for (const x of ((zApp.state.games.cardGames || []).map((x) => ({ name: x.name, tag: x.tag, art: !!x.art })))) out.push({ g: "games", id: "g" + x.name, name: x.name, sub: SN(x.tag), pic: x.art ? artOf(x.name, x.tag) : "", st: x.art ? "ok" : "miss", words: x.art ? "On your SD card" : "Missing", src: "" });
+			for (const x of ((zApp.state.games.cardGames || []).map((x) => ({ name: x.name, tag: x.tag, art: !!x.art })))) out.push({ g: "games", id: "g" + x.name, name: x.name, sub: SN(x.tag), pic: x.art ? artOf(x.name, x.tag) : "", st: x.art ? "ok" : "miss", words: x.art ? tr("On your SD card") : tr("Missing"), src: "" });
 			for (const x of zApp.state.av.card) { const g = x.kind === "videos" ? "videos" : "albums"; let h = 0; for (const c of x.name) h = (h * 31 + c.charCodeAt(0)) % 7; const ok = h > 1;
-				out.push({ g, id: g + x.name, name: x.name.replace(/\.[^.]+$/, ""), sub: { music: "Album", menu: "Menu Music", books: "Audiobook", videos: x.dir ? "TV show" : "Movie" }[x.kind] || "", pic: ok ? artOf(x.name, x.kind) : "", poster: g === "videos", st: ok ? "ok" : "miss", words: ok ? "On your SD card" : "Missing", src: "" }); }
+				out.push({ g, id: g + x.name, name: x.name.replace(/\.[^.]+$/, ""), sub: { music: tr("Album"), menu: tr("Menu Music"), books: tr("Audiobook"), videos: x.dir ? tr("TV show") : tr("Movie") }[x.kind] || "", pic: ok ? artOf(x.name, x.kind) : "", poster: g === "videos", st: ok ? "ok" : "miss", words: ok ? tr("On your SD card") : tr("Missing"), src: "" }); }
 			return out;
 		}
 		for (const x of (addable().map((x) => ({ name: x.name, tag: x.tag, st: zApp.artState(x, false) })))) {
-			const [st, words, src] = { has: ["ok", "On your computer", "Your files"], got: ["ok", "Downloaded", "Free box art library"], regot: ["ok", "Downloaded", "Free box art library"], missing: ["miss", "Missing", ""], none: ["nf", "Not found", "Free box art library"], download: ["busy", "Downloading…", ""], replace: ["busy", "Downloading…", ""] }[x.st] || ["miss", "Missing", ""];
+			const [st, words, src] = { has: ["ok", tr("On your computer"), tr("Your files")], got: ["ok", tr("Downloaded"), tr("Free box art library")], regot: ["ok", tr("Downloaded"), tr("Free box art library")], missing: ["miss", tr("Missing"), ""], none: ["nf", tr("Not found"), tr("Free box art library")], download: ["busy", tr("Downloading…"), ""], replace: ["busy", tr("Downloading…"), ""] }[x.st] || ["miss", tr("Missing"), ""];
 			out.push({ g: "games", id: "g" + x.name, name: x.name, sub: SN(x.tag), pic: st === "ok" ? artOf(x.name, x.tag) : "", st, words, src });
 		}
 		for (const a of albums()) {
 			const s0 = artOfAlbum(a.name), [ar, al] = split(a.name), now = art.run && art.run.now === a.name;
-			const [st, words, src] = now ? ["busy", "Looking up…", ""] : { tags: ["ok", "On your computer", "Your files"], dl: ["ok", "Downloaded", art.got.get(a.name) || ""], choose: ["choose", (RELEASES[a.name] || []).length + " matches", ""], notfound: ["nf", "Not found", ""], none: ["miss", "Missing", ""] }[s0];
-			out.push({ g: "albums", id: "a" + a.name, name: al, sub: (a.k === "books" ? "Audiobook · " : "Album · ") + ar, pic: st === "ok" ? artOf(al, ar) : "", st, words, src, album: a.name });
+			const [st, words, src] = now ? ["busy", tr("Looking up…"), ""] : { tags: ["ok", tr("On your computer"), tr("Your files")], dl: ["ok", tr("Downloaded"), art.got.get(a.name) || ""], choose: ["choose", tr("{RELEASES} matches", { RELEASES: (RELEASES[a.name] || []).length }), ""], notfound: ["nf", tr("Not found"), ""], none: ["miss", tr("Missing"), ""] }[s0];
+			out.push({ g: "albums", id: "a" + a.name, name: al, sub: (a.k === "books" ? tr("Audiobook · {ar}", { ar }) : tr("Album · {ar}", { ar })), pic: st === "ok" ? artOf(al, ar) : "", st, words, src, album: a.name });
 		}
 		for (const v of vidWhats()) {
 			const pk = pickedOf(v), ms = matchesOf(v), one = oneMatch(v);
-			const [st, words, src] = pk ? ["ok", "Downloaded", "TMDB"] : ms.length > 1 && !one ? ["choose", ms.length + " matches", ""] : one ? ["miss", "Missing", ""] : ["nf", "Not found", ""];
-			out.push({ g: "videos", id: "v" + v.name, name: qOf(v), sub: pk ? (pk.tv ? "TV show" : "Movie") + " · " + pk.y : v.all.length > 1 ? v.all.length + " files" : "Video", pic: pk ? posterOf(pk) : "", poster: true, st, words, src, video: v });
+			const [st, words, src] = pk ? ["ok", tr("Downloaded"), "TMDB"] : ms.length > 1 && !one ? ["choose", tr("{ms} matches", { ms: ms.length }), ""] : one ? ["miss", tr("Missing"), ""] : ["nf", tr("Not found"), ""];
+			out.push({ g: "videos", id: "v" + v.name, name: qOf(v), sub: pk ? (pk.tv ? tr("TV show") : tr("Movie")) + " · " + pk.y : v.all.length > 1 ? tr("{all} files", { all: v.all.length }) : tr("Video"), pic: pk ? posterOf(pk) : "", poster: true, st, words, src, video: v });
 		}
 		return out;
 	};
 	const mChoices = (r) => r.album ? (RELEASES[r.album] || []).map((m) => { const [ar, al] = split(r.album); return { pic: relPic(r.album, m, artOf(al + " ".repeat(m.hue), ar)), t: m.t, sub: m.y + " · " + m.what, m }; })
-		: r.video ? matchesOf(r.video).map((m) => ({ pic: posterOf(m), t: m.t, sub: m.y + " · " + (m.tv ? "TV show" : "Movie") + (m.by ? " · " + m.by : ""), m, poster: true })) : [];
+		: r.video ? matchesOf(r.video).map((m) => ({ pic: posterOf(m), t: m.t, sub: m.y + " · " + (m.tv ? tr("TV show") : tr("Movie")) + (m.by ? " · " + m.by : ""), m, poster: true })) : [];
 	// the table's rows: only the kinds the files added can have; Copy only where the computer has some; how much of it the
 	// card has. Under it, what is missing and that it comes with the copy
 	const mediaRows = (mp) => {
@@ -4680,13 +4682,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const e = r.querySelector("[data-onc]"); if (!e) continue;
 			const k = e.dataset.onc, said = r.querySelector(".media-what"), n = parseInt(said.textContent.replace(/\D.*$/, ""), 10) || 0;
 			r.hidden = !has[k]; r.classList.toggle("mk-nohere", !n);
-			const t = onc[k] == null || !list.length ? "—" : onc[k].toLocaleString("en-US") + " of " + list.length.toLocaleString("en-US");
+			const t = onc[k] == null || !list.length ? "—" : tr("{onc} of {list}", { onc: onc[k].toLocaleString("en-US"), list: list.length.toLocaleString("en-US") });
 			if (e.textContent !== t) e.textContent = t;
 		}
 		const none = !games && !al && !vw;
 		mp.classList.toggle("mk-empty", none); mp.querySelector(".media-cols").hidden = none;
 		const n = artAll(), l = mp.querySelector("#mk-dlsay") || (() => { const e = d.createElement("p"); e.id = "mk-dlsay"; mp.querySelector(".mk-mfoot").prepend(e); return e; })();
-		const t = none ? "Add files to see the artwork they have" : !n ? (art.miss.size ? "Nothing more to download" : "Nothing is missing") : n.toLocaleString("en-US") + " missing" + (g.dlArt ? ", downloaded while copying" : "");
+		const t = none ? tr("Add files to see the artwork they have") : !n ? (art.miss.size ? tr("Nothing more to download") : tr("Nothing is missing")) : (g.dlArt ? trn(n, "{n} missing, downloaded while copying", "{n} missing, downloaded while copying", { n: n.toLocaleString("en-US") }) : trn(n, "{n} missing", "{n} missing", { n: n.toLocaleString("en-US") }));
 		if (l.textContent !== t) l.textContent = t;
 	};
 	const mediaTab = () => {
@@ -4703,7 +4705,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			v.addEventListener("click", (e) => {
 				const c = e.target.closest("[data-mc]");
 				if (c) { const r = mItems(false).find((x) => x.id === c.dataset.row), ch = r && mChoices(r)[+c.dataset.mc]; if (!ch) return;
-					if (r.album) { art.ask.delete(r.album); art.got.set(r.album, ch.m.src); art.pick.set(r.album, ch.m); picFor(ch.m.url, "album_art_get", "about:blank#" + ch.m.url); art.miss.delete(r.album); toast("Cover added: " + r.name); } else { applyNow(r.video, ch.m).then(() => mediaTab(), (err) => toast(String(err))); }
+					if (r.album) { art.ask.delete(r.album); art.got.set(r.album, ch.m.src); art.pick.set(r.album, ch.m); picFor(ch.m.url, "album_art_get", "about:blank#" + ch.m.url); art.miss.delete(r.album); toast(tr("Cover added: {name}", { name: r.name })); } else { applyNow(r.video, ch.m).then(() => mediaTab(), (err) => toast(trSaid(String(err)))); }
 					mt.open.delete(r.id); mt.more.delete(r.id); return mediaTab(); }
 				const mo = e.target.closest("[data-mmore]"); if (mo) { mt.more.add(mo.dataset.mmore); return mediaTab(); }
 				if (e.target.closest("#mk-mcgo")) { pickAll(null, d.getElementById("mk-mcrun")); return mediaTab(); }
@@ -4717,32 +4719,32 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// Compress: a menu on every kind of picture (album art and posters as box art); the menus say just the level
 		if (mp && !mp.querySelector("[data-mkcz]")) {
 			const src = mp.querySelector('.media-row select');
-			for (const [rs, k, tip] of [[".mk-artrow", "album", "Album art copied at " + SAVE], [".mk-pstrow", "posters", "Video posters copied at " + SAVE]]) {
+			for (const [rs, k, tip] of [[".mk-artrow", "album", tr("Album art copied at {SAVE}", { SAVE })], [".mk-pstrow", "posters", tr("Video posters copied at {SAVE}", { SAVE })]]) {
 				const row = mp.querySelector(rs), fill = row && row.querySelector(".mk-fill");
 				if (!src || !fill) continue;
 				const sel = src.cloneNode(true); sel.removeAttribute("id"); sel.dataset.mkcz = k; sel.value = src.value; sel.dataset.say = tip;
-				sel.setAttribute("aria-label", "Compress " + (k === "album" ? "album art" : "video posters"));
+				sel.setAttribute("aria-label", (k === "album" ? tr("Compress album art") : tr("Compress video posters")));
 				fill.replaceWith(sel);
 			}
 		}
 		if (mp) for (const e of mp.querySelectorAll("[data-mkcz][data-say]")) { const t = plainSave(e.dataset.say); if (e.dataset.tip !== t) e.dataset.tip = t; }
-		if (mp) for (const o of mp.querySelectorAll(".media-row select option")) { const t = o.textContent.replace(/^Smaller · /, ""); if (o.textContent !== t) o.textContent = t; }
+		if (mp) for (const o of mp.querySelectorAll(".media-row select option")) { const t = o.value ? o.textContent.replace(/^[^·]* · /, "") : o.textContent; if (o.textContent !== t) o.textContent = t; }
 		// one row per kind: Media · On your computer · Missing · Download (its box) · Copy to SD card (its switch)
 		if (mp && mp.querySelector(".mk-artrow") && !mp.dataset.rd) {
 			mp.dataset.rd = "1";
 			const cols = mp.querySelector(".media-cols");
-			cols.querySelector(".media-what").textContent = "On your computer";
-			const dh = d.createElement("span"); dh.className = "mk-dlc"; dh.textContent = "Download missing";
-			const oh = d.createElement("span"); oh.className = "mk-onc"; oh.textContent = "On the card";
-			const ch = d.createElement("span"); ch.className = "mk-cpc"; ch.textContent = "Copy";
+			cols.querySelector(".media-what").textContent = tr("On your computer");
+			const dh = d.createElement("span"); dh.className = "mk-dlc"; dh.textContent = tr("Download missing||column");
+			const oh = d.createElement("span"); oh.className = "mk-onc"; oh.textContent = tr("On the card");
+			const ch = d.createElement("span"); ch.className = "mk-cpc"; ch.textContent = tr("Copy||column");
 			cols.querySelector(".media-what").before(ch); cols.querySelector(".mk-miss").after(dh); dh.after(oh);
-			const DL = { covers: ["covers", "Box art: free box art library. No account needed."], album: ["album", "Album art: MusicBrainz and Cover Art Archive; audiobooks: Open Library. No account needed."], posters: ["posters", "Posters and details: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB."], details: ["details", ""], videos: ["videos", ""] };
+			const DL = { covers: ["covers", tr("Box art: free box art library. No account needed.")], album: ["album", tr("Album art: MusicBrainz and Cover Art Archive; audiobooks: Open Library. No account needed.")], posters: ["posters", tr("Posters and details: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.")], details: ["details", ""], videos: ["videos", ""] };
 			for (const r of mp.querySelectorAll(".media-row:not(.media-cols)")) {
 				const sw = r.querySelector(".sw"), kind = r.classList.contains("mk-artrow") ? "album" : r.classList.contains("mk-pstrow") ? "posters" : sw && sw.dataset.media;
 				const c = d.createElement("span"); c.className = "mk-dlc";
-				if (DL[kind]) { c.innerHTML = `<button type="button" class="sw" role="switch" data-mkdl="${DL[kind][0]}" aria-label="Download missing: ${esc(r.querySelector(".media-name").textContent)}"></button>`; if (DL[kind][1]) c.dataset.tip = DL[kind][1]; }
+				if (DL[kind]) { c.innerHTML = `<button type="button" class="sw" role="switch" data-mkdl="${DL[kind][0]}" aria-label="${tr("Download missing: {textContent}", { textContent: esc(r.querySelector(".media-name").textContent) })}"></button>`; if (DL[kind][1]) c.dataset.tip = DL[kind][1]; }
 				// (these two from ScreenScraper alone: its name there until it is where they come from)
-				if (kind === "details" || kind === "videos") { c.classList.add("ss-dl"); c.insertAdjacentHTML("afterbegin", '<span class="ss-need">Needs ScreenScraper</span>'); }
+				if (kind === "details" || kind === "videos") { c.classList.add("ss-dl"); c.insertAdjacentHTML("afterbegin", "<span class=\"ss-need\">" + tr("Needs ScreenScraper") + "</span>"); }
 				r.querySelector(".mk-miss").after(c);
 				const oc = d.createElement("span"); oc.className = "mk-onc"; oc.dataset.onc = kind; c.after(oc);
 				// (its copy switch, only while the computer has some: mediaRows)
@@ -4761,16 +4763,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const running = !!run.querySelector(".mk-lk");
 		if (!card) {
 			const items = mItems(false), n = choices().length, nf = items.filter((r) => r.st === "nf");
-			html = `<h2 class="mk-mh">Choose artwork</h2>`;
+			html = `<h2 class="mk-mh">${tr("Choose artwork")}</h2>`;
 			nothing = !n && !running;
-			if (!running) html += n ? `<div class="mk-mcrow"><p>${n === 1 ? "1 item has" : n + " items have"} multiple matches.</p><button type="button" class="go" id="mk-mcgo">${n === 1 ? "Choose match…" : "Choose " + n + " matches…"}</button></div>` : "";
-			const nft = nf.length ? "Not found: " + nf.map((r) => r.name.replace(/\.(flac|mp3|m4a|ogg|wav|mp4|mkv|avi)$/i, "")).join(", ") : "";
+			if (!running) html += n ? `<div class="mk-mcrow"><p>${trn(n, "1 item has multiple matches.", "{n} items have multiple matches.", { n })}</p><button type="button" class="go" id="mk-mcgo">${trn(n, "Choose match…", "Choose {n} matches…", { n })}</button></div>` : "";
+			const nft = nf.length ? tr("Not found: {nf}", { nf: nf.map((r) => r.name.replace(/\.(flac|mp3|m4a|ogg|wav|mp4|mkv|avi)$/i, "")).join(", ") }) : "";
 			const ne = d.getElementById("mk-mcnf"); if (ne.textContent !== nft) ne.textContent = nft; ne.hidden = !nft;
 		}
 		strip.hidden = card; sec.hidden = card || nothing;
 		{ const x = d.getElementById("mk-mcnf"); if (x.parentElement !== v) sec.after(x); if (card) x.hidden = true; }
 		// (the card's own pictures are with their games: nothing here is about them)
-		let no = v.querySelector(".mk-bt-none"); if (!no) { no = d.createElement("p"); no.className = "mk-bt-none"; no.textContent = "The box art on your SD card is with its games. Click a game on the Games tab to see or change it."; v.append(no); }
+		let no = v.querySelector(".mk-bt-none"); if (!no) { no = d.createElement("p"); no.className = "mk-bt-none"; no.textContent = tr("The box art on your SD card is with its games. Click a game on the Games tab to see or change it."); v.append(no); }
 		no.hidden = !card;
 		if (hd.dataset.h !== html) { hd.dataset.h = html; hd.innerHTML = html; }
 	};
@@ -4782,9 +4784,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const t = d.getElementById(id); if (!t) continue;
 			t.classList.toggle("mk-tabon", tabSel === k); t.setAttribute("aria-selected", tabSel === k);
 			const tn = [...t.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
-			const name = { games: "Games", av: "Audio and Video", bios: "BIOS", media: "Artwork" }[k];
+			const name = { games: tr("Games"), av: tr("Audio and Video"), bios: "BIOS", media: tr("Artwork") }[k];
 			if (tn && tn.textContent.trim() !== name) tn.textContent = name + " ";
-			const tip = { games: "Your games", av: "Your music, audiobooks and videos", bios: "BIOS files your games need", media: "Box art, album art and game details" }[k];
+			const tip = { games: tr("Your games"), av: tr("Your music, audiobooks and videos"), bios: tr("BIOS files your games need"), media: tr("Box art, album art and game details") }[k];
 			if (t.dataset.tip !== tip) t.dataset.tip = tip;
 		}
 		// Artwork: a tab again, after BIOS
@@ -4801,9 +4803,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (tabSel === "media") { /* Download Now is in the tab's settings */ }
 		else {
 		const n = tabSel === "av" ? (zApp.AV_KINDS.reduce((n, k) => n + zApp.state.av.paths[k].length, 0)) : zApp.state.games.paths.length;
-		const ft = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.4 1.5h5.6c.7 0 1.2.5 1.2 1.2v6.4c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 7v4M6 9h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>' + (tabSel === "bios" ? "Add BIOS folder" : tabSel === "av" ? "Add Audio and Video folders" : "Add game folders");
+		const ft = "<svg viewBox=\"0 0 16 16\" width=\"15\" height=\"15\" aria-hidden=\"true\"><path d=\"M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.4 1.5h5.6c.7 0 1.2.5 1.2 1.2v6.4c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path d=\"M8 7v4M6 9h4\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>" + (tabSel === "bios" ? tr("Add BIOS folder") : tabSel === "av" ? tr("Add Audio and Video folders") : tr("Add game folders"));
 		if (fb.dataset.h !== ft) { const first = !fb.dataset.h; const put = () => { fb.dataset.h = ft; fb.innerHTML = ft; }; if (first) put(); else { widthEase(fb, put); if (!stillMo()) { for (const c of fb.childNodes) if (c.nodeType === 1) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out" }); fb.animate([{ color: "transparent" }, { color: getComputedStyle(fb).color }], { duration: 300, easing: "ease-out" }); } } }
-		const ftip = tabSel === "av" ? "Add or remove folders of music, audiobooks and videos" : tabSel === "bios" ? "Add a folder that has your BIOS files" : "Add or remove folders of games and BIOS files";
+		const ftip = tabSel === "av" ? tr("Add or remove folders of music, audiobooks and videos") : tabSel === "bios" ? tr("Add a folder that has your BIOS files") : tr("Add or remove folders of games and BIOS files");
 		if (fb.dataset.tip !== ftip) fb.dataset.tip = ftip;
 		fb.disabled = false; fb.classList.remove("mk-dlbtn");
 		}
@@ -4816,7 +4818,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// the search box and Filter fold away on the BIOS tab, and open again on the others
 		for (const el of d.querySelectorAll("#gt-tools > #gt-search, #gt-tools > .mk-filter")) { el.classList.remove("mk-tabhide"); el.classList.toggle("mk-srchoff", tabSel === "bios" || tabSel === "media"); if (el.id === "gt-search") el.tabIndex = tabSel === "bios" || tabSel === "media" ? -1 : 0; }
 		// (beside what adds them: what a BIOS file is)
-		let bw = d.getElementById("mk-bioswhat"); if (!bw) { bw = d.createElement("button"); bw.type = "button"; bw.id = "mk-bioswhat"; bw.className = "ex-link"; bw.dataset.explain = "bios"; bw.textContent = "What is a BIOS file?"; }
+		let bw = d.getElementById("mk-bioswhat"); if (!bw) { bw = d.createElement("button"); bw.type = "button"; bw.id = "mk-bioswhat"; bw.className = "ex-link"; bw.dataset.explain = "bios"; bw.textContent = tr("What is a BIOS file?"); }
 		if (bw.parentElement !== tools) tools.append(bw);
 		bw.hidden = tabSel !== "bios";
 		biosDraw(); mediaTab();
@@ -4828,7 +4830,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		let r = d.getElementById("mk-dlrow");
 		if (!r) {
 			r = d.createElement("div"); r.id = "mk-dlrow";
-			r.innerHTML = `<button type="button" class="sw" role="switch" id="mk-dlsw" aria-label="Download missing artwork while copying"></button><img class="px" src="px/boxart.png" width="20" height="20" alt=""><b>Download missing artwork while copying</b><span id="mk-dln"></span>`;
+			r.innerHTML = `<button type="button" class="sw" role="switch" id="mk-dlsw" aria-label="${tr("Download missing artwork while copying")}"></button><img class="px" src="px/boxart.png" width="20" height="20" alt=""><b>${tr("Download missing artwork while copying")}</b><span id="mk-dln"></span>`;
 			r.querySelector(".sw").addEventListener("click", () => { sfx("tap"); zApp.state.games.dlArt = !zApp.state.games.dlArt; zApp.render(); });
 		}
 		if (r.nextElementSibling !== tools) tools.before(r);
@@ -4836,21 +4838,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (r.hidden !== !here) r.hidden = !here;
 		if (!here) return;
 		r.querySelector(".sw").setAttribute("aria-checked", String(!!g.dlArt));
-		r.querySelector(".sw").dataset.tip = cap1(artKinds()) + ". Can be slow with large libraries";
-		const n = artAll(), t = g.scanning || g.mediaLooking ? "" : n ? n.toLocaleString("en-US") + " missing" : "Nothing is missing", e = r.querySelector("#mk-dln");
+		r.querySelector(".sw").dataset.tip = tr("{kinds}. Can be slow with large libraries", { kinds: cap1(artKinds()) });
+		const n = artAll(), t = g.scanning || g.mediaLooking ? "" : n ? trn(n, "{n} missing", "{n} missing", { n: n.toLocaleString("en-US") }) : tr("Nothing is missing"), e = r.querySelector("#mk-dln");
 		if (e.textContent !== t) e.textContent = t;
 	};
 	setInterval(onChange(dlRow), 300);
 	// ---- an empty list: what to add, the two buttons, and dragging
 	const EMPTY = {
-		games: ["Add your games", "Choose the folders on your computer that have your games and BIOS files. Games are sorted by system."],
-		av: ["Add your music, audiobooks and videos", "Choose the folders on your computer that have them. They're sorted by type."],
-		bios: ["Add your BIOS files", "Choose the folders on your computer that have them. Each goes to the card's Bios folder."],
+		games: [tr("Add your games"), tr("Choose the folders on your computer that have your games and BIOS files. Games are sorted by system.")],
+		av: [tr("Add your music, audiobooks and videos"), tr("Choose the folders on your computer that have them. They're sorted by type.")],
+		bios: [tr("Add your BIOS files"), tr("Choose the folders on your computer that have them. Each goes to the card's Bios folder.")],
 	};
 	setInterval(() => {
 		const box = d.getElementById("gt-add-empty"); if (!box || !box.getClientRects().length) return;
 		const [h, sub] = EMPTY[tabSel === "bios" ? "bios" : zApp.state.av.kind === "audio" ? "av" : "games"] || EMPTY.games;
-		const html = `<b>${h}</b><span class="drop-sub">${sub}</span><div class="sx-btns"><button type="button" class="go" data-mk-add>Add Folders…</button><button type="button" data-mk-add>Add Files…</button></div><span class="hint">Or drag folders here.</span><span id="drop-sub" hidden></span><span id="drop-hint" hidden></span>`;
+		const html = `<b>${h}</b><span class="drop-sub">${sub}</span><div class="sx-btns"><button type="button" class="go" data-mk-add="folders">${tr("Add Folders…")}</button><button type="button" data-mk-add>${tr("Add Files…")}</button></div><span class="hint">${tr("Or drag folders here.")}</span><span id="drop-sub" hidden></span><span id="drop-hint" hidden></span>`;
 		if (box.dataset.mk === html) return;
 		const was = box.dataset.mk;
 		box.dataset.mk = html;
@@ -4872,9 +4874,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// the footer with nothing added, and Review's tooltip
 	setInterval(onChange(() => {
 		const nx = d.getElementById("next"); if (!nx) return;
-		const tip = nx.disabled && state.step === "games" ? state.games.scanning || state.games.mediaLooking ? "Still reading your files" : "Add files first" : nx.dataset.nextTip || ""; if ((nx.dataset.tip || "") !== tip) { if (tip) nx.dataset.tip = tip; else delete nx.dataset.tip; }
+		const tip = nx.disabled && state.step === "games" ? state.games.scanning || state.games.mediaLooking ? tr("Still reading your files") : tr("Add files first") : nx.dataset.nextTip || ""; if ((nx.dataset.tip || "") !== tip) { if (tip) nx.dataset.tip = tip; else delete nx.dataset.tip; }
 	}), 300);
-	d.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-mk-add]"); if (b) { e.preventDefault(); addPick(/Folders/.test(b.textContent)); } }, true);
+	d.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-mk-add]"); if (b) { e.preventDefault(); addPick(b.dataset.mkAdd === "folders"); } }, true);
 	// ---- which list this is: the buttons say it, and a line above the list
 	// on switching lists, the line glows white, then keeps a gentle pulse
 	const noteGlow = (n) => {
@@ -4898,13 +4900,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// the line's words wider than the room it has: cut short with … (looked at as the page changes, on Add Files alone: its
 	// look made the web view work out the whole page's styles in every frame, on every page)
 	{ const tight = () => { const { screen, step } = zApp.state; if (screen !== "main" || step !== "games") return; const n = d.getElementById("mk-viewnote"); if (n && !n.classList.contains("mk-swapping")) { const room = n.parentElement ? n.parentElement.clientWidth - [...n.parentElement.children].filter((x) => x !== n && x.getClientRects().length).reduce((a, x) => a + x.getBoundingClientRect().width, 0) - 12 : Infinity; const r = d.createRange(); r.selectNodeContents(n); n.classList.toggle("mk-tight", r.getBoundingClientRect().width + 12 > room); } }; pageKeep(tight); }
-	const VIEWNOTE = () => ({ add: w.zMigPick ? w.zMigPick() : "Choose files to copy. Nothing is copied until " + CLICK + ".", card: "Manage files on your SD card. Nothing changes until " + CLICK + "." });
+	const VIEWNOTE = () => ({ add: w.zMigPick ? w.zMigPick() : tr("Choose files to copy. Nothing is copied until {CLICK}.", { CLICK }), card: tr("Manage files on your SD card. Nothing changes until {CLICK}.", { CLICK }) });
 	setInterval(() => {
 		// during a migration each side named for what it lists (migration.js, zMigViews): the old card, its backup or a
 		// folder | the new card, which isn't there on a New Install (erased first). A long name is cut short with …, the
 		// whole of it, and the reader, on hover
 		const mv = w.zMigViews ? w.zMigViews() : null;
-		for (const [v, t, tip] of mv ? [["add", mv.add, mv.tipAdd], ["card", mv.card, mv.tipCard]] : [["add", "This computer", ""], ["card", "Manage SD card", ""]]) {
+		for (const [v, t, tip] of mv ? [["add", mv.add, mv.tipAdd], ["card", mv.card, mv.tipCard]] : [["add", tr("This computer"), ""], ["card", tr("Manage SD card"), ""]]) {
 			const b = d.querySelector(`#gt-tools [data-view="${v}"]`); if (!b) continue;
 			if (b.hidden !== !t) b.hidden = !t;
 			if (!t) { if (v === "card" && zApp.state.games.view === "card") { zApp.state.games.view = "add"; zApp.render(); } continue; }
@@ -4928,7 +4930,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		{ const x = d.getElementById("mk-dlrow") || tools; if (nr.nextElementSibling !== x) x.before(nr); }
 		if (n.parentElement !== nr) nr.prepend(n);
 		const fr = d.getElementById("gt-free"); if (fr && fr.parentElement !== nr) nr.append(fr);
-		const t = (typeof tabSel !== "undefined" && tabSel === "bios" ? { add: "BIOS files your games need. Selected files are copied at " + SAVE + ".", card: "BIOS files on your SD card." } : typeof tabSel !== "undefined" && tabSel === "media" ? { add: "Artwork and details for the files you add. Downloads are copied to your SD card.", card: "Artwork on your SD card." } : VIEWNOTE())[zApp.state.games.view] || "";
+		const t = (typeof tabSel !== "undefined" && tabSel === "bios" ? { add: tr("BIOS files your games need. Selected files are copied at {SAVE}.", { SAVE }), card: tr("BIOS files on your SD card.") } : typeof tabSel !== "undefined" && tabSel === "media" ? { add: tr("Artwork and details for the files you add. Downloads are copied to your SD card."), card: tr("Artwork on your SD card.") } : VIEWNOTE())[zApp.state.games.view] || "";
 		if (n.dataset.text !== t) { const was = n.dataset.text; textSwap(n, t); if (was) noteGlow(n); }
 	}, 200);
 	// ---- compressing what's on the card: the Compression page's settings, chosen per item; made after Review
@@ -4979,13 +4981,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	const tagsRun = async (view) => {
 		if (view !== "card") return;
 		for (const [id, e] of Object.entries(tags.card)) {
-			const [, k, name, ...file] = id.split("\n"), path = cardBase(k) + name + (file.length ? "/" + file.join("\n") : "");
+			const [, k, name, ...file] = id.split("\n"), path = (file.length ? (cardBase(k) + name) + "/" + file.join("\n") : cardBase(k) + name);
 			const set = tagSet(e), cover = e.cover === "none" ? { path: null } : e.cover === "pick" && e.coverPath ? { path: e.coverPath } : null;
 			if (Object.keys(set).length || cover) await zApp.invoke("tags_write", { path, set, cover });
 		}
 	};
 	// at Save to Card, before the copy (app.js's begin): every change in the order made, then the tags the card's files were given
-	w.zFreed = () => cardOps.reduce((m, x) => m + (x.op === "delete" ? x.b || 0 : 0), 0) + zApp.cardStage.reduce((n, x) => n + (/^Delete/.test(x.line) ? x.bytes || 0 : 0), 0);
+	w.zFreed = () => cardOps.reduce((m, x) => m + (x.op === "delete" ? x.b || 0 : 0), 0) + zApp.cardStage.reduce((n, x) => n + (x.bytes || 0), 0);
 	w.cardOpsCount = () => cardOps.filter((x) => x.real).length + cardMv.length + Object.keys(tags.card).length;
 	w.cardOpsRun = async () => {
 		const card = zApp.selected();
@@ -4993,7 +4995,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (ops.length) {
 			const res = await zApp.invoke("card_apply_changes", { card: card.id, ops });
 			const bad = res.find((r) => !r.done);
-			if (bad) throw new Error(bad.what + ": " + (bad.error || "not done"));
+			if (bad) throw new Error(bad.what + ": " + (bad.error || tr("not done")));
 		}
 		await tagsRun("card");
 		cardOps = []; cardMv = []; mvForget("card"); tags.card = {}; fileCache.clear();
@@ -5019,7 +5021,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			}
 			return made.get(e);
 		};
-		const opText = (x) => x.op === "delete" ? "Delete “" + x.from + "” · " + size(x.b) : x.op === "rename" ? "Rename “" + x.from + "” to “" + x.to + "”" : "New folder “" + x.to + "” in " + x.in;
+		const opText = (x) => x.op === "delete" ? tr("Delete “{from}”", { from: x.from }) + " · " + size(x.b) : x.op === "rename" ? tr("Rename “{from}” to “{to}”", { from: x.from, to: x.to }) : tr("New folder “{to}” in {in}", { to: x.to, in: x.in });
 		const treeLines = () => {
 			const now = new Set([...cardOps, ...cardMv].map((y) => y.seq)), out = [];
 			hist.card.u.forEach((e) => {
@@ -5037,7 +5039,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			return !fs || fs.some((f) => f[0] === file);
 		};
 		const revertTree = (e, later) => {
-			record("card", "revert " + lc(e.label) + (later ? " and " + (later === 1 ? "1 later change" : later + " later changes") : ""), () => {
+			record("card", (later ? trn(later, "revert {lc} and 1 later change", "revert {lc} and {later} later changes", { lc: lc(e.label), later }) : tr("revert {lc}", { lc: lc(e.label) })), () => {
 				const now = JSON.parse(snap("card")), was = JSON.parse(e.before);
 				load("card", JSON.stringify({ ...now, c: was.c, f: was.f, m: was.m, o: was.o, x: was.x, v: was.v }));
 				for (const id of Object.keys(tags.card)) { const [, k, name, ...file] = id.split("\n"); if (!hasItem(k, name, file.length ? file.join("\n") : null)) delete tags.card[id]; }
@@ -5049,8 +5051,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const lines = () => {
 			const out = zApp.cardStage.map((c, i) => ({ k: "stage", c, i, text: c.line }));
 			out.push(...treeLines());
-			for (const id of Object.keys(tags.card)) { const [, , name, ...file] = id.split("\n"); out.push({ k: "tags", id, text: "Change the tags of “" + (file.length ? file.join("\n") : name) + "”" }); }
-			for (const ck of Object.keys(cmpCard)) { const [k, name, file] = ck.split("\n"); if (hasItem(k, name, file)) out.push({ k: "cmp", ck, text: "Compress “" + (file || name) + "”" }); }
+			for (const id of Object.keys(tags.card)) { const [, , name, ...file] = id.split("\n"); out.push({ k: "tags", id, text: tr("Change the tags of “{file}”", { file: file.length ? file.join("\n") : name }) }); }
+			for (const ck of Object.keys(cmpCard)) { const [k, name, file] = ck.split("\n"); if (hasItem(k, name, file)) out.push({ k: "cmp", ck, text: tr("Compress “{file}”", { file: file || name }) }); }
 			const sl = zApp.soundLine();
 			if (sl) out.push({ k: "sound", text: sl });
 			return out;
@@ -5058,7 +5060,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const revert = (x, all) => {
 			if (x.k === "stage") {
 				// the waiting game changes as they'd be without it: a delete brings its game back, a rename its name (app.js, cardWaitLoad)
-				zApp.cardChange("Revert " + lc(x.text), () => {
+				zApp.cardChange(tr("Revert {lc}", { lc: lc(x.text) }), () => {
 					const o = w.cardWaitSnap(), c = o.s[x.i], key = c.key;
 					o.s.splice(x.i, 1);
 					if (c.call[0] === "card_delete") o.del = o.del.filter((q) => q !== key);
@@ -5066,16 +5068,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					w.cardWaitLoad(o);
 				});
 			} else if (x.k === "tree") revertTree(x.e, all.filter((y) => y.k === "tree" && hist.card.u.indexOf(y.e) > hist.card.u.indexOf(x.e)).length);
-			else if (x.k === "tags") record("card", "revert " + lc(x.text), () => { delete tags.card[x.id]; });
-			else if (x.k === "cmp") record("card", "revert " + lc(x.text), () => { delete cmpCard[x.ck]; });
-			else if (x.k === "sound") zApp.cardChange("Revert " + lc(x.text), () => { const o = w.cardWaitSnap(); o.noSound = true; w.cardWaitLoad(o); });
+			else if (x.k === "tags") record("card", tr("revert {lc}", { lc: lc(x.text) }), () => { delete tags.card[x.id]; });
+			else if (x.k === "cmp") record("card", tr("revert {lc}", { lc: lc(x.text) }), () => { delete cmpCard[x.ck]; });
+			else if (x.k === "sound") zApp.cardChange(tr("Revert {lc}", { lc: lc(x.text) }), () => { const o = w.cardWaitSnap(); o.noSound = true; w.cardWaitLoad(o); });
 			redrawCard();
 			zApp.render();
 		};
 		const revertAll = () => {
 			const all = lines();
 			if (!all.length) return;
-			zApp.cardChange("Revert " + (all.length === 1 ? "1 change" : all.length + " changes") + " to the SD card", () => {
+			zApp.cardChange(trn(all.length, "Revert 1 change to the SD card", "Revert {all} changes to the SD card", { all: all.length }), () => {
 				const tree = all.find((y) => y.k === "tree");
 				if (tree) revertTree(tree.e, 0);
 				const o = w.cardWaitSnap(), dels = o.s.filter((c) => c.call[0] === "card_delete").map((c) => c.key), rens = new Set(o.s.filter((c) => c.call[0] === "card_rename").map((c) => c.key));
@@ -5094,8 +5096,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		// the panel: above the footer, its left edge at the count's; opens and closes, and changes its size, on the spring
 		const pop = d.createElement("div");
 		pop.className = "pending-pop"; pop.id = "pending-pop";
-		pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Changes to the SD card");
-		pop.innerHTML = '<div class="pending-head"><p class="pending-say"></p><button type="button" class="link pending-all">Revert All</button></div><ul class="pending-list"></ul>';
+		pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", tr("Changes to the SD card"));
+		pop.innerHTML = "<div class=\"pending-head\"><p class=\"pending-say\"></p><button type=\"button\" class=\"link pending-all\">" + tr("Revert All") + "</button></div><ul class=\"pending-list\"></ul>";
 		pop.inert = true;
 		d.body.append(pop);
 		const say = pop.querySelector(".pending-say"), list = pop.querySelector(".pending-list");
@@ -5109,11 +5111,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		};
 		const draw = () => {
 			const all = zApp.state.step === "games" && zApp.state.screen === "main" ? lines() : [];
-			const n = all.length, t = n ? (n === 1 ? "1 SD card change waiting" : n + " SD card changes waiting") : "";
+			const n = all.length, t = n ? (trn(n, "1 SD card change waiting", "{n} SD card changes waiting", { n })) : "";
 			if (nb.textContent !== t) nb.textContent = t;
 			nb.hidden = !n;
 			if (!n) { if (open) setOpen(false); shown = []; return; }
-			const st = (n === 1 ? "1 change to the SD card. It's" : n + " changes to the SD card. They're") + " made at " + SAVE + ".";
+			const st = trn(n, "1 change to the SD card. It's made at {SAVE}.", "{n} changes to the SD card. They're made at {SAVE}.", { SAVE, n });
 			if (say.dataset.t !== st) { say.dataset.t = st; sayText(say, st); }
 			shown = all;
 			// (a file change's Revert names the later ones it takes with it)
@@ -5126,9 +5128,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					const li = d.createElement("li"), sp = d.createElement("span"), b = d.createElement("button");
 					sp.textContent = x.text; sp.title = x.text;
 					const later = x.k === "tree" ? trees.slice(trees.indexOf(x) + 1) : [];
-					b.type = "button"; b.className = "link"; b.dataset.rv = i; b.textContent = "Revert";
-					b.setAttribute("aria-label", "Revert " + lc(x.text));
-					if (later.length) b.dataset.tip = "Also reverts " + (later.length === 1 ? "1 later change" : later.length + " later changes") + ": " + later.map((y) => y.text).join(", ");
+					b.type = "button"; b.className = "link"; b.dataset.rv = i; b.textContent = tr("Revert");
+					b.setAttribute("aria-label", tr("Revert {lc}", { lc: lc(x.text) }));
+					if (later.length) b.dataset.tip = trn(later.length, "Also reverts 1 later change: {list}", "Also reverts {later} later changes: {list}", { later: later.length, list: later.map((y) => y.text).join(", ") });
 					li.append(sp, b);
 					return li;
 				}));
@@ -5160,12 +5162,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		delete cmpCard[ck];
 	};
 	const cmpApply = (cks, on, label) => {
-		record("card", (on ? "Turn on compression for " : "Do not compress ") + label, () => { for (const ck of cks) cmpSet(ck, on); });
+		record("card", (on ? tr("Turn on compression for {label}", { label }) : tr("Do not compress {label}", { label })), () => { for (const ck of cks) cmpSet(ck, on); });
 		redrawCard();
 	};
 	const ckOf = (x) => x.k + "\n" + x.name + (x.type === "cfile" ? "\n" + x.file : "");
 	const cmpOn = (ck) => { const p = ck.split("\n"); return !!(cmpCard[ck] || (p.length === 3 && cmpCard[p[0] + "\n" + p[1]])); };
-	const onlyCopy = (k, name) => onComputer(k, name) !== "Yes";
+	const onlyCopy = (k, name) => onComputer(k, name) !== tr("Yes");
 	const cardCells = (row, k, bytes, name, ck) => {
 		for (const c of row.querySelectorAll(".mk-cc")) c.remove();
 		const add = (cls, col, text) => { const c = d.createElement("span"); c.className = "mk-cc " + cls; c.style.gridColumn = col; c.textContent = text; row.append(c); };
@@ -5174,19 +5176,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		if (ck) {
 			const st = cmpState(ck), a = cmpAfter(k, bytes), nm = ck.split("\n")[1];
 			const c = d.createElement("span"); c.className = "mk-cc mk-cmpc" + (st ? " on" : ""); c.style.gridColumn = "7";
-			c.innerHTML = (onlyCopy(k, nm) ? '<span class="mk-cmpwarn" data-tip="Not backed up. Compressing cannot be undone.">⚠</span>' : "")
-				+ `<label class="mk-cmpbox"><input type="checkbox" data-ck="${esc(ck)}" aria-label="Compress ${esc(ck.split("\n").pop())}"></label><span class="num">${size(a)}</span>`;
+			c.innerHTML = (onlyCopy(k, nm) ? "<span class=\"mk-cmpwarn\" data-tip=\"" + tr("Not backed up. Compressing cannot be undone.") + "\">⚠</span>" : "") + "<label class=\"mk-cmpbox\"><input type=\"checkbox\" data-ck=\"" + esc(ck) + "\" aria-label=\"" + tr("Compress {pop}", { pop: esc(ck.split("\n").pop()) }) + "\"></label><span class=\"num\">" + size(a) + "</span>";
 			const box = c.querySelector("input"); box.checked = st === "all"; box.indeterminate = st === "some";
-			c.dataset.tip = st === "all" ? "Will be compressed to " + size(a) : "Compress to " + size(a) + " (" + CMPN[k] + ")";
+			c.dataset.tip = st === "all" ? tr("Will be compressed to {size}", { size: size(a) }) : tr("Compress to {size} ({format})", { size: size(a), format: CMPN[k] });
 			row.append(c);
 		} else add("num same", "7", "—");
-		if (name !== null) { const o = onComputer(k, name); add(o === "Yes" ? "same" : "new", "8", o); const c = row.querySelector(".mk-cc:last-child"); c.dataset.tip = o === "Yes" ? "Found in your added folders" : "Not found in your added folders"; }
+		if (name !== null) { const o = onComputer(k, name); add(o === tr("Yes") ? "same" : "new", "8", o); const c = row.querySelector(".mk-cc:last-child"); c.dataset.tip = o === tr("Yes") ? tr("Found in your added folders") : tr("Not found in your added folders"); }
 	};
 	const cardHead = () => {
 		const head = d.querySelector("#av-table .gt-head");
 		if (!head || head.querySelector(".mk-ch")) return;
-		for (const [col, t, num] of [["4", "Length", 1], ["5", "Quality", 1]]) {
-			const c = d.createElement("button"); c.type = "button"; c.dataset.avsort = t === "Length" ? "len" : "q"; c.title = "Sort by " + t.toLowerCase(); c.className = "gt-sort mk-ch mk-lq" + (t === "Quality" ? " mk-lqq" : "") + (num ? " gt-num" : ""); c.style.gridColumn = col; c.textContent = t; head.append(c);
+		for (const [col, t, num] of [["4", tr("Length"), 1], ["5", tr("Quality"), 1]]) {
+			const c = d.createElement("button"); c.type = "button"; c.dataset.avsort = t === tr("Length") ? "len" : "q"; c.title = tr("Sort by {t}", { t: trLow(t) }); c.className = "gt-sort mk-ch mk-lq" + (t === tr("Quality") ? " mk-lqq" : "") + (num ? " gt-num" : ""); c.style.gridColumn = col; c.textContent = t; head.append(c);
 		}
 	};
 	setInterval(cardHead, 300);
@@ -5198,19 +5199,19 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const f = ((() => {
 				const id = window.__row.split("\n"), k = id[0], it = zApp.avItems(k).find((x) => x.source === id[1] && x.name === id[2]);
 				if (!it) return null;
-				const tr = id.length > 3 ? it.tracks.filter((t) => t.rel === id.slice(3).join("\n")) : it.tracks;
+				const trs = id.length > 3 ? it.tracks.filter((t) => t.rel === id.slice(3).join("\n")) : it.tracks;
 				// (an old card's video, not read yet: its length and bitrate not known)
-				const q = (t) => t.unread ? "Unknown" : t.lossless ? "Lossless" : (t.kbps || 256) + " kbps";
-				const qs = [...new Set(tr.map(q))];
-				return { secs: tr.some((t) => t.unread) ? null : tr.reduce((m, t) => m + t.bytes * 8 / ((t.kbps || (t.lossless ? 900 : 256)) * 1000), 0), q: qs.length === 1 ? qs[0] : "Mixed" };
+				const q = (t) => t.unread ? tr("Unknown") : t.lossless ? tr("Lossless") : tr("{kbps} kbps", { kbps: t.kbps || 256 });
+				const qs = [...new Set(trs.map(q))];
+				return { secs: trs.some((t) => t.unread) ? null : trs.reduce((m, t) => m + t.bytes * 8 / ((t.kbps || (t.lossless ? 900 : 256)) * 1000), 0), q: qs.length === 1 ? qs[0] : tr("Mixed") };
 			})());
 			if (!f) continue;
-			for (const [col, text] of [["4", f.secs == null ? "Unknown" : hms(f.secs)], ["5", f.q]]) { const c = d.createElement("span"); c.className = "mk-cc num mk-lq" + (col === "5" ? " mk-lqq" : ""); c.style.gridColumn = col; c.textContent = text; row.append(c); }
+			for (const [col, text] of [["4", f.secs == null ? tr("Unknown") : hms(f.secs)], ["5", f.q]]) { const c = d.createElement("span"); c.className = "mk-cc num mk-lq" + (col === "5" ? " mk-lqq" : ""); c.style.gridColumn = col; c.textContent = text; row.append(c); }
 		}
 	};
 	setInterval(compCells, 300);
 	// the last column's name, as the list shows
-	setInterval(() => { const h = d.getElementById("av-h-card"); if (h) h.textContent = zApp.state.games.view === "card" ? "Backed up" : window.zMigTo ? "On the ZyperOS card" : "On card"; }, 300);
+	setInterval(() => { const h = d.getElementById("av-h-card"); if (h) h.textContent = zApp.state.games.view === "card" ? tr("Backed up") : window.zMigTo ? tr("On the ZyperOS card") : tr("On card"); }, 300);
 	const fileCache = new Map();
 	// a card folder's files: the app reads them from the card (card_av_files), once, then draws again
 	const filesOf = (k, name, item) => {
@@ -5226,7 +5227,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 					for (const r of d.querySelectorAll("#av-body .av-item")) delete r.dataset.mk;
 					zApp.render();
 					refreshInfo();
-				}, (err) => toast(String(err)));
+				}, (err) => toast(trSaid(String(err))));
 			}
 		}
 		return fileCache.get(key);
@@ -5253,7 +5254,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 				cardCells(row, k, item.bytes, name, k + "\n" + name);
 				const c = row.querySelector(".gt-count"); if (c) c.remove();
 				const st = row.querySelector(".gt-name > .mk-avst"); if (st) st.remove();
-				if (!row.querySelector(".mk-lplay")) row.querySelector(".gt-title").before(playBtn(k, "card\n" + k + "\n" + name, cardBase(k) + name, ext, name));
+				if (!row.querySelector(".mk-lplay")) row.querySelector(".gt-title").before(playBtn(k, tr("card") + "\n" + k + "\n" + name, cardBase(k) + name, ext, name));
 				continue;
 			}
 			row.dataset.mk = "1";
@@ -5287,17 +5288,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const playing = (zApp.state.av.play && zApp.state.av.play.id);
 		let after = row;
 		for (const [f, ext, b] of filesOf(k, name, item).filter(([f]) => !byFile || f.toLowerCase().includes(q))) {
-			const id = "card\n" + key + "\n" + f, path = cardBase(k) + name + "/" + f;
+			const id = tr("card") + "\n" + key + "\n" + f, path = cardBase(k) + name + "/" + f;
 			const r = d.createElement("div");
 			r.className = "gt-row gt-game av-track mk-file" + (playing === id ? " playing" : "");
 			r.dataset.avTrack = id;
 			r.style.setProperty("--sys", row.style.getPropertyValue("--sys"));
 			const play = k === "videos"
-				? `<button type="button" class="av-play" data-mk-video="${esc(f)}" data-path="${esc(path)}" title="Play">▶</button>`
-				: `<button type="button" class="av-play${playing === id ? " on" : ""}" data-av-play="${esc(id)}" data-path="${esc(path)}" data-ext="${esc(ext)}" title="${playing === id ? "Stop" : "Play a preview"}">${playing === id ? "■" : "▶"}</button>`;
-			r.innerHTML = `<label class="gt-tick"><input type="checkbox" aria-label="Select ${esc(f)}"></label><span class="gt-name">${play}<span class="gt-title">${esc(f)}</span></span><span class="gt-type"><span class="gt-ext">${esc(ext)}</span></span><span class="gt-num gt-size">${size(b)}</span>`;
+				? `<button type="button" class="av-play" data-mk-video="${esc(f)}" data-path="${esc(path)}" title="${tr("Play")}">▶</button>`
+				: `<button type="button" class="av-play${playing === id ? " on" : ""}" data-av-play="${esc(id)}" data-path="${esc(path)}" data-ext="${esc(ext)}" title="${playing === id ? tr("Stop") : tr("Play a preview")}">${playing === id ? "■" : "▶"}</button>`;
+			r.innerHTML = `<label class="gt-tick"><input type="checkbox" aria-label="${tr("Select {f}", { f: esc(f) })}"></label><span class="gt-name">${play}<span class="gt-title">${esc(f)}</span></span><span class="gt-type"><span class="gt-ext">${esc(ext)}</span></span><span class="gt-num gt-size">${size(b)}</span>`;
 			cardCells(r, k, b, null, key + "\n" + f);
-			{ const o = onComputer(k, name); const c = d.createElement("span"); c.className = "mk-cc " + (o === "Yes" ? "same" : "new"); c.style.gridColumn = "8"; c.textContent = o; c.dataset.tip = o === "Yes" ? "Found in your added folders" : "Not found in your added folders"; r.append(c); }
+			{ const o = onComputer(k, name); const c = d.createElement("span"); c.className = "mk-cc " + (o === tr("Yes") ? "same" : "new"); c.style.gridColumn = "8"; c.textContent = o; c.dataset.tip = o === tr("Yes") ? tr("Found in your added folders") : tr("Not found in your added folders"); r.append(c); }
 			after.after(r); after = r;
 		}
 	};
@@ -5313,8 +5314,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 			const t = ((() => { const p = window.__vt.split("\n"), it = zApp.state.av.items[p[0]].find((x) => x.source === p[1] && x.name === p[2]); return it && it.tracks.find((x) => x.rel === p.slice(3).join("\n")); })());
 			if (t && t.unread) continue;
 			const b = d.createElement("button");
-			b.type = "button"; b.className = "av-play"; b.title = "Play"; b.textContent = "▶";
-			b.dataset.mkVideo = r.querySelector(".gt-title") ? r.querySelector(".gt-title").textContent : "Video";
+			b.type = "button"; b.className = "av-play"; b.title = tr("Play"); b.textContent = "▶";
+			b.dataset.mkVideo = r.querySelector(".gt-title") ? r.querySelector(".gt-title").textContent : tr("Video");
 			b.dataset.path = t ? t.path : "";
 			gap.replaceWith(b);
 		}
@@ -5323,7 +5324,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// a video's source: the file itself, streamed (the app lets that one file through its asset protocol); the demo's sample
 	const videoSrc = async (path) => {
 		if (DEMO) return "../_mockup/sample-video.mp4";
-		if (!path) throw new Error("That video's file is not known.");
+		if (!path) throw new Error(tr("That video's file is not known."));
 		await zApp.invoke("video_allow", { path });
 		return zApp.TAURI.core.convertFileSrc(path);
 	};
@@ -5331,7 +5332,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 	// the video player: a window over the page, closed with × or Esc
 	const vp = d.createElement("div");
 	vp.className = "mk-vp"; vp.hidden = true;
-	vp.innerHTML = `<div class="mk-vp-box"><div class="mk-vp-top"><b></b><button type="button" class="mk-vp-x" aria-label="Close">×</button></div><video controls playsinline></video></div>`;
+	vp.innerHTML = `<div class="mk-vp-box"><div class="mk-vp-top"><b></b><button type="button" class="mk-vp-x" aria-label="${tr("Close")}">×</button></div><video controls playsinline></video></div>`;
 	d.body.append(vp);
 	const vclose = () => { const v = vp.querySelector("video"); v.pause(); v.removeAttribute("src"); v.load(); vp.hidden = true; };
 	vp.addEventListener("click", (e) => { if (e.target === vp || e.target.closest(".mk-vp-x")) vclose(); });
@@ -5344,13 +5345,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		vp.querySelector("b").textContent = b.dataset.mkVideo;
 		const v = vp.querySelector("video");
 		vp.hidden = false;
-		videoSrc(b.dataset.path).then((u) => { if (vp.hidden) return; v.src = u; v.play().catch(() => {}); }, (err) => { vclose(); toast(String(err)); });
+		videoSrc(b.dataset.path).then((u) => { if (vp.hidden) return; v.src = u; v.play().catch(() => {}); }, (err) => { vclose(); toast(trSaid(String(err.message || err))); });
 	}, true);
 	const decorate = () => {
 		for (const row of d.querySelectorAll("#av-body .av-item, #av-body .av-track")) {
 			if (row.querySelector(".mk-dots")) continue;
 			const b = d.createElement("button");
-			b.type = "button"; b.className = "mk-dots"; b.textContent = "⋯"; b.title = "More";
+			b.type = "button"; b.className = "mk-dots"; b.textContent = "⋯"; b.title = tr("More");
 			b.dataset.for = row.dataset.avItem || row.dataset.avTrack || (row.querySelector("input") || {}).dataset?.avCtick || Math.random().toString(36);
 			row.append(b);
 		}
@@ -5383,7 +5384,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 		const from = b.dataset.key.split("\n")[0];
 		const m = d.createElement("div");
 		m.className = "mv-menu";
-		m.innerHTML = Object.entries(place).map(([k, n]) => k === from ? `<div class="on">${n} (here now)</div>`
+		m.innerHTML = Object.entries(place).map(([k, n]) => k === from ? `<div class="on">${tr("{n} (here now)", { n })}</div>`
 			: `<div data-to="${k}">${n}${note[k] ? `<small>${note[k]}</small>` : ""}</div>`).join("");
 		b.append(m);
 	}, true);

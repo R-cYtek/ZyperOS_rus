@@ -297,6 +297,12 @@ void plat_in_own_menu(void (*fn)(void));   /* shared: platform.c */
  * under it (plat_video_under) is in it, where the panel shows it, with the
  * frame over it as on the panel. */
 void plat_grab_next(void (*done)(SDL_Surface *frame));   /* shared: platform.c */
+/* The same frame as a texture, for what is drawn over it next: the display's
+ * own copy, a millisecond, where reading it back and giving it back again is
+ * 70 on an R36S. The caller's to destroy. NULL where the frame has no texture
+ * to copy (the Brick's own panel) or none could be made: plat_grab_next, asked
+ * for from inside `done`, then reads this same frame. */
+void plat_keep_next(void (*done)(SDL_Texture *frame));   /* shared: platform.c */
 
 /* The sticks read as they are (src/inengine.h, ie_sticks_raw): while on,
  * their pushes are no buttons; for the sticks' calibration and its Try It
@@ -365,6 +371,24 @@ void plat_input_poll(in_state *st);   /* required */
  * since something was asked for, on whatever page */
 unsigned plat_presses(void);   /* shared: platform.c */
 void plat_input_flush(void);   /* required */
+/* Only what the kernel has from `us` (CLOCK_MONOTONIC, microseconds) or
+ * before: what came after it stays for the next poll. All of it for 0, and
+ * on a computer, where nobody says the time. */
+void plat_input_flush_to(uint64_t us);   /* required */
+/* A screen that MENU may open is about to read the pad, in place of the
+ * flush: the presses that are not its own go, and one made since MENU was let
+ * go stays, a second MENU on its way to Quick Settings among them. `menu`:
+ * MENU opened it, a poll or two ago. Also known here: that the last poll
+ * ended with MENU (each does, at its let-go) and nothing was emptied since, and
+ * a game's (plat_input_from). Anything else opened it: a plain flush. */
+void plat_input_open(bool menu);   /* shared: platform.c */
+/* The in-game menu over a port, first of all: portkeys's own files of the
+ * buttons taken for this program's, and when its MENU was let go, 0 for no
+ * such word. Each platform file includes padgift.h, whose files they are. */
+uint64_t plat_input_given(void);   /* shared: device/padgift.h */
+/* A game's pause: its MENU was let go at `us` (PAUSED up=), for the next
+ * plat_input_open, until a poll; 0 for one that says no time. */
+void plat_input_from(uint64_t us);   /* shared: platform.c */
 /* A keyboard plugged into the handheld types in the on-screen keyboard
  * (src/keyboard.c): plat_text(true) as it opens, false as it goes. While on,
  * a keyboard's letters, digits and symbols are text and no button
@@ -783,6 +807,15 @@ bool plat_resident_sync_rect(int timeout_ms);   /* shared: resident.c */
 /* Keys for the next RUN only, tab separated - "screens=2\tframeskip=late"
  * for a DS game. Cleared by the RUN that carries them. */
 void plat_resident_run_keys(const char *keys);   /* shared: resident.c */
+/* A game sent with clip= (src/clip_screen.h): how the player left the clip,
+ * "back", "prev" or "next", and why it could not be shown, "version", "saves"
+ * or "broken"; each "" for not */
+const char *plat_resident_clip_go(void);   /* shared: resident.c */
+const char *plat_resident_clip_why(void);   /* shared: resident.c */
+/* ...and how it went round as it was paused: 0 not, 1 all of it, 2 a part */
+int plat_resident_clip_loop(void);   /* shared: resident.c */
+/* ...and its speed then, in hundredths */
+int plat_resident_clip_speed(void);   /* shared: resident.c */
 /* The next game's whole button map, the SETMAP form, sent after its RUN as
  * given: the launcher builds it (src/remapstore.c). NULL or "" for none.
  * Like the RUN keys, it is for the next plat_resident_send only. */
@@ -1238,6 +1271,10 @@ void plat_side_lights_say(const char *line);   /* optional: nothing */
  * before anything is drawn for it (the main loop). Called only on a change. A
  * device with no memory clock of its own to set does nothing. */
 void plat_ram_idle(bool idle);   /* optional: nothing */
+/* And what became of that, for the log: the clock the memory is held to now,
+ * or PLAT_RAM_ONE where it has only one, whatever was asked for */
+typedef enum { PLAT_RAM_ONE, PLAT_RAM_FULL, PLAT_RAM_SLOW } plat_ram;
+plat_ram plat_ram_held(void);    /* optional: PLAT_RAM_ONE */
 
 /* The launcher's own sound, MP4's music or the menu's, playing or not, with
  * one of the launcher's screens up (src/aout_route.c): said as it starts and

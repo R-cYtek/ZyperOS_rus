@@ -31,7 +31,7 @@ extern int g_shot_clock_ms;
 extern bool g_shot_clock_south;
 
 /* The time now, for a screen that tells it; false on a handheld whose clock
- * was never set (a host shot's is 10:08) */
+ * was never set (a host shot's is its top line's, 10:08 with none) */
 bool clock_saver_time(struct tm *tm);
 
 #endif

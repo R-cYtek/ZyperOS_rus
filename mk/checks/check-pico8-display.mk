@@ -17,7 +17,12 @@ CHECKS += check-pico8-display
 #| Vulkan that showed no frame leaving the port's key for the launcher, one that drew leaving
 #| nothing, one that crashed before its first frame started once more with OpenGL and only once,
 #| one that Vulkan could not start for and that ended by the game's own Exit not started again,
-#| one the player quit not started again; then the real
+#| one the player quit not started again; "vulkan" as that eighth field, for the image's second
+#| Mesa: its variables and nothing else, a start with OpenGL the same to the last variable with that
+#| Mesa in the image and without it, and so is the second start of one that crashed with no
+#| picture, and one more variable for a program on `portvulkan.txt`; one that something else drew
+#| for a minute not started again, and splash asked to note that for a start with that Mesa alone;
+#| then the real
 #| launcher in desk mode's dummy window as portkeys starts it (`--port-menu PICO8 CART`): a game's
 #| tabs, on Game's Continue, R1 the Display tab on its Display row (the mode `display.PICO8`
 #| keeps), Left and Right stepping nothing, A its list, another mode asking "Start the cart again?"

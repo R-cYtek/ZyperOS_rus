@@ -2,7 +2,7 @@
 against the stub core (RUN's card=, main.c's card_frame):
 
   - written once the game has run a minute (here DIATOM_CARD_FRAME_MS, 300
-    ms), as a BMP, whole (written aside and renamed);
+    ms), as a PNG, whole (written aside and renamed);
   - never written over: a second game with the same path leaves it as it was,
     so a card keeps its look;
   - not written by a game that ends before the minute: the launcher shows the
@@ -107,14 +107,14 @@ def read(path):
         with open(path, "rb") as f: return f.read()
     except OSError: return None
 
-card = f"{TMP}/game.card.bmp"
+card = f"{TMP}/game.card.png"
 r = Run("once", DIATOM_CARD_FRAME_MS="300")
 r.pump(30, "READY")
 r.game(card)
 first = read(card)
 check("a game run past the minute leaves its card frame", first is not None, os.listdir(TMP))
-check("as a whole BMP", first is not None and first[:2] == b"BM" and len(first) > 54 and
-      int.from_bytes(first[2:6], "little") == len(first), first[:16] if first else None)
+check("as a whole PNG", first is not None and first[:4] == b"\x89PNG" and first[-8:-4] == b"IEND",
+      first[:16] if first else None)
 check("with nothing left aside", not os.path.exists(card + ".tmp"), os.listdir(TMP))
 before = os.stat(card).st_mtime_ns if first else 0
 r.game(card, 60)                # a second of its clock, past the 300 ms
@@ -122,7 +122,7 @@ said = r.close()
 check("a second game never writes over it", first is not None and read(card) == first and
       os.stat(card).st_mtime_ns == before and len(said) == 1, said)
 
-early = f"{TMP}/early.card.bmp"
+early = f"{TMP}/early.card.png"
 r = Run("early", clock=False, DIATOM_CARD_FRAME_MS="60000")
 r.pump(30, "READY")
 r.game(early, 60)               # a second of its minute

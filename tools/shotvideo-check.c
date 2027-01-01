@@ -31,6 +31,14 @@
  * The frame before it, with no shot asked, makes no texture and reads
  * nothing back in its present.
  *
+ * And the same frame kept as a texture (plat_keep_next), for what is drawn
+ * over it: noise at every alpha, with the video under it and without, kept
+ * and read back in one present, is the same in both in every pixel; kept
+ * alone it is one texture and no read. Where it has no texture to copy (the
+ * Brick's own panel), or no texture can be made, the frame is read back in
+ * that same present. `--gles`: that part alone, on SDL's OpenGL ES 2 renderer
+ * (Linux: SDL_VIDEODRIVER=offscreen).
+ *
  *   SDL_VIDEODRIVER=dummy build-native/shotvideo/pixel2-check
  *   SDL_VIDEODRIVER=dummy build-native/shotvideo/rg35xxsp-check
  *   SDL_VIDEODRIVER=dummy build-native/shotvideo/brick-check
@@ -92,9 +100,12 @@ static void signal_splash(int sig) { (void)sig; }
 /* What the present makes and reads back, counted: with no shot asked, a
  * frame over a video is to cost nothing more */
 static int g_made, g_reads;
+static bool g_full;              /* no texture can be made */
+static bool g_gles;
 
 static SDL_Texture *made(SDL_Renderer *r, Uint32 format, int access, int w, int h)
 {
+	if (g_full) { SDL_SetError("no memory, as the check has it"); return NULL; }
 	g_made++;
 	return SDL_CreateTexture(r, format, access, w, h);
 }
@@ -261,7 +272,7 @@ static bool case_open(const sv_case *c)
 	canvas_h = c->tall;
 	fx_on = fx_curved = c->curve;
 	win = SDL_CreateWindow("shotvideo", 0, 0, c->win_w, c->win_h, SDL_WINDOW_HIDDEN);
-	ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE) : NULL;
+	ren = win ? SDL_CreateRenderer(win, -1, g_gles ? SDL_RENDERER_ACCELERATED : SDL_RENDERER_SOFTWARE) : NULL;
 	if (!ren) {
 		printf("  FAIL %s: no window (%s)\n", c->name, SDL_GetError());
 		fails++;
@@ -397,6 +408,126 @@ static void case_run(const sv_case *c)
 	case_close();
 }
 
+/* ---- the frame kept as a texture ---- */
+
+static SDL_Texture *g_kept;
+static int g_keeps;
+static bool g_reads_on;
+static SDL_Texture *g_drawn;     /* what the frame was drawn into */
+static bool g_back;              /* it is the target again */
+
+static void kept(SDL_Texture *t)
+{
+	g_kept = t;
+	g_keeps++;
+	g_back = SDL_GetRenderTarget(ren) == g_drawn;
+	/* As the launcher does (src/menukeys_screen.c) */
+	if (!t && g_reads_on) plat_grab_next(got);
+}
+
+/* A frame that a copy which blends, or reads between two pixels, gets wrong */
+static void noise_frame(SDL_Texture *noise, SDL_Texture *vid)
+{
+	const SDL_Rect src = { 0, 0, VID_W, PIC_H }, dst = { 64, 96, 640, 360 };
+
+	plat_draw_to_screen();
+	SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
+	SDL_RenderClear(ren);
+	if (vid) plat_video_under(vid, &src, &dst, (SDL_Color){ 24, 40, 56, 255 });
+	SDL_SetTextureBlendMode(noise, vid ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
+	SDL_RenderCopy(ren, noise, NULL, NULL);
+	SDL_SetRenderDrawColor(ren, 1, 2, 3, 4);
+	g_drawn = SDL_GetRenderTarget(ren);
+	g_made = g_reads = g_keeps = g_shots = 0;
+	g_kept = NULL;
+	g_shot = NULL;
+}
+
+/* How many pixels of the kept texture are not the read frame's */
+static int differ(void)
+{
+	SDL_Texture *was = SDL_GetRenderTarget(ren);
+	SDL_Surface *k = SDL_CreateRGBSurfaceWithFormat(0, g_shot->w, g_shot->h, 32, SDL_PIXELFORMAT_ARGB8888);
+	int n = 0, w = 0, h = 0;
+
+	SDL_QueryTexture(g_kept, NULL, NULL, &w, &h);
+	if (w != g_shot->w || h != g_shot->h) n = w * h;
+	SDL_SetRenderTarget(ren, g_kept);
+	SDL_RenderReadPixels(ren, NULL, SDL_PIXELFORMAT_ARGB8888, k->pixels, k->pitch);
+	SDL_SetRenderTarget(ren, was);
+	for (int y = 0; !n && y < k->h; y++)
+		for (int x = 0; x < k->w; x++) n += px(k, x, y) != px(g_shot, x, y);
+	SDL_FreeSurface(k);
+	return n;
+}
+
+static void keep_run(const sv_case *c)
+{
+	const bool texture = c->screen || c->curve;
+	SDL_Texture *vid, *noise;
+	Uint32 *n, seed = 1;
+	char what[256];
+
+	printf("%s, %s, kept:\n", SV_FILE, c->name);
+	if (!case_open(c)) return;
+	vid = video_make();
+	noise = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_STATIC, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H);
+	n = malloc((size_t)ZYPEROS_SCREEN_W * ZYPEROS_SCREEN_H * 4);
+	for (int i = 0; i < ZYPEROS_SCREEN_W * ZYPEROS_SCREEN_H; i++) n[i] = seed = seed * 1664525u + 1013904223u;
+	SDL_UpdateTexture(noise, NULL, n, ZYPEROS_SCREEN_W * 4);
+	free(n);
+	for (int v = 0; v < 2; v++) {
+		Uint8 r, g, b, a;
+
+		noise_frame(noise, v ? vid : NULL);
+		g_reads_on = false;
+		plat_keep_next(kept);
+		plat_grab_next(got);
+		plat_present();
+		SDL_GetRenderDrawColor(ren, &r, &g, &b, &a);
+		if (texture) {
+			const int d = g_kept && g_shot ? differ() : -1;
+
+			snprintf(what, sizeof what, "%s: the texture is the frame read back, in every pixel (%d differ)",
+			         v ? "over a video" : "a frame", d);
+			CHECK(d == 0 && g_keeps == 1 && g_shots == 1, what);
+		} else {
+			CHECK(!g_kept && g_keeps == 1 && g_shots == 1, "no texture is made of a frame drawn into the window");
+		}
+		CHECK(g_back && r == 1 && g == 2 && b == 3 && a == 4, "  ...and the frame's target and draw color given back");
+		if (g_kept) SDL_DestroyTexture(g_kept);
+		if (g_shot) SDL_FreeSurface(g_shot);
+
+		noise_frame(noise, v ? vid : NULL);
+		g_reads_on = true;
+		plat_keep_next(kept);
+		plat_present();
+		if (texture) CHECK(g_kept && g_made == 1 && !g_reads && !g_shots, "  ...kept alone: one texture, and no read");
+		else CHECK(!g_kept && g_reads == 1 && g_shots == 1 && g_shot, "  ...so it is read back, in the same present");
+		if (g_kept) SDL_DestroyTexture(g_kept);
+		if (g_shot) SDL_FreeSurface(g_shot);
+
+		noise_frame(noise, v ? vid : NULL);
+		plat_keep_next(kept);
+		g_full = true;
+		plat_present();
+		g_full = false;
+		CHECK(!g_kept && g_keeps == 1 && g_shots == 1 && g_shot, "  ...and with no texture to be had: read back, in the same present");
+		if (g_shot) SDL_FreeSurface(g_shot);
+
+		noise_frame(noise, v ? vid : NULL);
+		plat_keep_next(kept);
+		plat_keep_next(NULL);
+		plat_present();
+		CHECK(!g_keeps && !g_made && !g_reads, "  ...and one asked for and let go of: nothing");
+	}
+	g_shot = NULL;
+	g_shots = 0;
+	SDL_DestroyTexture(noise);
+	SDL_DestroyTexture(vid);
+	case_close();
+}
+
 /* Whether ID is one of the words of IDS */
 static bool sv_stands_for(const char *ids, const char *id)
 {
@@ -455,6 +586,12 @@ int main(int argc, char **argv)
 	for (a = 1; a < argc; a++) {
 		bool found = false;
 
+		if (!strcmp(argv[a], "--gles")) {
+			SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
+			SDL_SetHint(SDL_HINT_RENDER_BATCHING, "1");     /* as a handheld draws (src/device/pixel2.c) */
+			g_gles = true;
+			continue;
+		}
 		for (i = 0; i < sizeof cases / sizeof cases[0]; i++) found |= sv_stands_for(cases[i].ids, argv[a]);
 		if (!found) {
 			printf("  FAIL %s (config/handhelds) runs %s's present code and has no case in "
@@ -472,7 +609,7 @@ int main(int argc, char **argv)
 	 * SDL 3, has (a Mac's Homebrew SDL2). Without it nothing here can
 	 * compose a frame as the device's GPU does. */
 	pw = SDL_CreateWindow("probe", 0, 0, 8, 8, SDL_WINDOW_HIDDEN);
-	probe = pw ? SDL_CreateRenderer(pw, -1, SDL_RENDERER_SOFTWARE) : NULL;
+	probe = pw ? SDL_CreateRenderer(pw, -1, g_gles ? SDL_RENDERER_ACCELERATED : SDL_RENDERER_SOFTWARE) : NULL;
 	pt = probe ? SDL_CreateTexture(probe, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, 8, 8) : NULL;
 	if (!pt || SDL_SetTextureBlendMode(pt, SDL_ComposeCustomBlendMode(
 	               SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
@@ -481,10 +618,20 @@ int main(int argc, char **argv)
 		SDL_Quit();
 		return 0;
 	}
+	if (g_gles) {
+		SDL_RendererInfo info;
+
+		if (SDL_GetRendererInfo(probe, &info) || strcmp(info.name, "opengles2")) {
+			printf("  FAIL --gles: the renderer is not OpenGL ES 2 (%s)\n", SDL_GetError());
+			return 1;
+		}
+		printf("on %s\n", info.name);
+	}
 	SDL_DestroyRenderer(probe);
 	SDL_DestroyWindow(pw);
 
-	for (i = 0; i < sizeof cases / sizeof cases[0]; i++) case_run(&cases[i]);
+	for (i = 0; !g_gles && i < sizeof cases / sizeof cases[0]; i++) case_run(&cases[i]);
+	for (i = 0; i < sizeof cases / sizeof cases[0]; i++) keep_run(&cases[i]);
 	SDL_Quit();
 	if (fails) printf("check-shotvideo (%s): %d FAILED\n", SV_FILE, fails);
 	else printf("check-shotvideo (%s): all passed\n", SV_FILE);

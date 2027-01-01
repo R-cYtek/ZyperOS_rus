@@ -921,6 +921,32 @@ trial_of 1 0.2.0
 printf 'version 0.2.0\nupdate 1\n' > "$T/system"
 apply
 expect "  ...on its own system it is counted as ever" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial" 2>/dev/null)" "0.2.0:2"
+# A charger's start: not one of the version's to count, and the folder of
+# another system goes back in it all the same (POWER held on the charging
+# screen goes on to the home, which takes a folder off trial)
+charged() { # charged COUNT SYSTEM-OF-THE-FOLDER SYSTEM: the folder, its count and the one before, after a charger's start
+	trial_of "$1" "$2"
+	[ -n "$2" ] || rm -f "$CARD/ZyperOS/.system"
+	[ -z "${4:-}" ] || rm -rf "$CARD/ZyperOS.prev"
+	printf 'version %s\nupdate 1\n' "$3" > "$T/system"
+	echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0 zycharge=1" > "$SL/cmdline"
+	apply
+	got="$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial" 2>/dev/null):$(cat "$CARD/ZyperOS.prev/VERSION" 2>/dev/null)"
+}
+charged 1 0.2.0 0.1.0
+expect "slots: a charger's start of slot a: the folder goes back with its system" "$got:$(cat "$CARD/.userdata/pixel2/update/result" 2>/dev/null)" "0.1.0:::failed 0.2.0"
+apply
+expect "  ...and the start after it leaves it there" "$(cat "$CARD/ZyperOS/VERSION"):$(cat "$CARD/ZyperOS/.trial" 2>/dev/null)" "0.1.0:"
+charged 0 0.2.0 0.1.0
+expect "  ...a folder that no start was counted of, too" "$got" "0.1.0::"
+charged 1 0.2.0 0.2.0
+expect "  ...on its own system it is not counted" "$got" "0.2.0:1:0.1.0"
+charged 2 0.2.0 0.2.0
+expect "  ...and is never the one too many" "$got" "0.2.0:2:0.1.0"
+charged 1 "" 0.1.0
+expect "  ...nor for a folder that does not say its system" "$got" "0.2.0:1:0.1.0"
+charged 1 0.2.0 0.1.0 alone
+expect "  ...with no folder to go back to, it stays as it is" "$got" "0.2.0:1:"
 
 # Slot b's 0.2.0 and its folder were kept, so the folder is off trial, and slot
 # b is given up later. Slot a (0.1.0) runs from then on, and a folder that
@@ -999,6 +1025,9 @@ expect "  ...and said" "$(rolls_back; apply; said)" "rolled-back 0.2.0"
 rolls_back_low() { rolls_back; echo 0.1.0 > "$CARD/ZyperOS/MIN-SYSTEM"; }
 cuts "  ...also of a folder that would run here" rolls_back_low 7 "0.1.0:0.2.0:::"
 cuts "a folder that goes back with slot b, the power gone at any place" kept_b 4 "0.1.0:0.2.0:::"
+trial_b_charger() { kept_b; echo 1 > "$CARD/ZyperOS/.trial"; echo "root=/dev/vda2 zyperos.slot=a zyperos.trial=0 zycharge=1" > "$SL/cmdline"; }
+trial_b_runs_here() { trial_b_charger; echo 0.1.0 > "$CARD/ZyperOS/MIN-SYSTEM"; }
+cuts "  ...one on trial, in a charger's start" trial_b_runs_here 4 "0.1.0::::"
 rolls_back; echo 0.1.0 > "$CARD/ZyperOS/VERSION"; echo kept > "$CARD/ZyperOS.prev/mark"; apply
 expect "a Roll Back between two folders of one version still swaps them" "$(cat "$CARD/ZyperOS/mark" 2>/dev/null):$(ended)" "kept:0.1.0:0.1.0:::"
 rolls_back_low; echo "0.0.9 0.1.0" > "$RB"; apply

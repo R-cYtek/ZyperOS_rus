@@ -60,6 +60,9 @@ farvid_state farvid_now(void);
  * here plays, and the player says that the rest is not. `s` is the video's length, for how many
  * bytes a second of it is; 0 where it is not known. */
 bool farvid_short(double s, bool held);
+/* A reader is at a place that has not come: after a jump to one, or as the
+ * file is opened. Never once the server said no. */
+bool farvid_waits(void);
 /* How much of the file came over the network, for the log and the checks */
 long long farvid_came(void);
 

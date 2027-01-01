@@ -45,5 +45,6 @@
  "<strong>It says what it sends.</strong> In the manifest's reason, and in the pull request.": "<strong>何を送るかを示します。</strong>マニフェストの理由とプルリクエストに書きます。",
  "<strong>It holds an answer to a size.</strong> An answer must not fill the memory.": "<strong>応答のサイズを制限します。</strong>応答でメモリを埋め尽くしてはいけません。",
  "<strong>It checks who answers</strong>, when it does HTTPS: the certificate against the server's name. libcurl does it by itself. Never turn that check off.": "<strong>誰が応答しているかを確認します</strong>。HTTPS を使う場合は、証明書をサーバー名と照合します。libcurl が自動で行います。この確認は決してオフにしないでください。",
- "<strong>Its checks use no internet.</strong> The example's own check fetches from <code class=\"nb\">serve.py</code> on the same computer.": "<strong>検査でインターネットを使いません。</strong>サンプル自身の検査は、同じパソコン上の <code class=\"nb\">serve.py</code> から取得します。"
+ "<strong>Its checks use no internet.</strong> The example's own check fetches from <code class=\"nb\">serve.py</code> on the same computer.": "<strong>検査でインターネットを使いません。</strong>サンプル自身の検査は、同じパソコン上の <code class=\"nb\">serve.py</code> から取得します。",
+ "TCP and UDP, IPv4 and IPv6, as the C library gives them, but for <code class=\"nb\">MSG_PEEK</code>: a receive with it fails with <code class=\"nb\">EPERM</code>. Read the bytes and keep them.": "C ライブラリが提供するとおりの TCP と UDP、IPv4 と IPv6。ただし <code class=\"nb\">MSG_PEEK</code> は例外で、これを付けた受信は <code class=\"nb\">EPERM</code> で失敗します。バイトを読み取って、手元に保持してください。"
 }

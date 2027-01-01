@@ -284,6 +284,10 @@ check-shelfkeys: native
 check-videoview: native
 	@'$(PYIMG)' tools/videoview-check.py
 
+# The Grid's covers in desk mode: none empty once the shelf is in hand
+check-gridcovers: native
+	@'$(PYIMG)' tools/gridcovers-check.py
+
 # MENU's chords in desk mode: a screenshot of the screen, the lock
 check-menukeys: native
 	@'$(PYIMG)' tools/menukeys-check.py
@@ -393,8 +397,9 @@ release:
 check-installer:
 	@sh tools/check-version.sh
 	@sh installer/tools/check-design.sh
-	@if command -v node > /dev/null 2>&1; then node installer/tools/check-card.mjs && node installer/tools/check-setup.mjs; \
-	else echo "check-card and check-setup: skipped, they need node"; fi
+	@if command -v node > /dev/null 2>&1; then node installer/tools/check-card.mjs && node installer/tools/check-setup.mjs \
+		&& node installer/tools/check-lang.mjs; \
+	else echo "check-card, check-setup and check-lang: skipped, they need node"; fi
 	@python3 installer/tools/check-ci-paths.py
 
 # The ScreenScraper developer pair, from .screenscraper.env in this directory
@@ -454,12 +459,12 @@ HARE_GAME_MEDIA = src/esmedia.c src/library.c src/snaps.c src/db.c
 HARE_CARD2_LIB = src/card2lib.c src/folderpick.c src/config.c src/savedlib.c src/gamedel.c \
                  src/portinfo.c src/favorites.c src/stats.c src/mediafile.c src/artsrc.c
 
-build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/hare-check: tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c src/shotname.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DHARE_RENAME_WAIT_MS=500 -Dfsync=check_fsync -Drenameatx_np=check_renameatx_np -DPICK_TMP='"$(CURDIR)/build-native/hare-check-albumpick"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/hare-check-artnames"' -DREPO_WEB='"$(CURDIR)/res/web"' \
-	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c \
+	      -o $@ tools/hare-check.c src/hare.c src/gamern.c src/gamern_ask.c src/collect.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/atomic.c src/syncconfl.c src/syncolder.c src/synchold.c src/syncfile.c src/resumesave.c src/shotname.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lsqlite3 -lpthread
 
 # The File Transfer page on the host, over a scratch card: the same routes and
@@ -487,13 +492,13 @@ check-mesh-walk: native
 check-select-walk: native
 	@python3 tools/select-walk-check.py
 
-build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
+build-native/portal-serve: tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/clip.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -D_GNU_SOURCE -O1 -g \
 	      -DHARE_PORTS=0 -DPICK_TMP='"$(CURDIR)/build-native/portal-serve-albumpick"' \
 	      -DBORDER_TMP='"$(CURDIR)/build-native/portal-serve-border"' \
 	      -DART_NAMES_TMP='"$(CURDIR)/build-native/portal-serve-artnames"' \
-	      -o $@ tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c \
+	      -o $@ tools/portal-serve.c src/album_share.c src/border_share.c src/border.c src/dmodefit.c src/album.c src/shotname.c src/vidstill.c src/clip.c src/spawn.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/cardwork.c src/xfer.c src/card2.c src/mp4lib.c src/vidname.c src/captive.c src/meshrule.c src/meshseal.c src/cableid.c src/atomic.c src/look.c \
 	      $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) -lz -lm -lsqlite3 -lpthread
 
 # Hare's transport, driven by a real client over a real socket. An HTTP parser
@@ -638,11 +643,11 @@ check-album: build-native/album-check
 
 build-native/album-check: tools/album-check.c tools/mp4make.h src/album.c src/album.h src/albumgrid.c src/albumgrid.h \
                           src/albumkeys.c src/albumkeys.h src/albumshow.c src/albumshow.h src/inbutton.h src/design.h \
-                          src/vidstill.c src/vidstill.h src/recproto.h \
+                          src/vidstill.c src/vidstill.h src/recproto.h src/clip.c diatom/src/clipfile.c diatom/src/clipfile.h src/picpng.h \
                           src/shotname.c src/shotname.h src/db.c src/db.h src/atomic.c src/atomic.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/album-check.c src/album.c src/albumgrid.c src/albumkeys.c src/albumshow.c \
-	      src/shotname.c src/vidstill.c src/atomic.c src/db.c -lsqlite3 -lm
+	      src/shotname.c src/vidstill.c src/atomic.c src/db.c src/clip.c -lsqlite3 -lz -lm
 
 # A cut recording made whole beside the screen (src/albummend.h)
 check-albummend: build-native/albummend-check
@@ -652,7 +657,7 @@ build-native/albummend-check: tools/albummend-check.c tools/mp4make.h src/albumm
                               src/recproto.h src/recname.h src/recnone.h src/spawn.c src/spawn.h src/shotname.c src/db.c src/atomic.c tools/read-fault.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -include tools/read-fault.h -O1 -g -o $@ tools/albummend-check.c src/albummend.c src/album.c src/vidstill.c \
-	      src/spawn.c src/shotname.c src/atomic.c src/db.c -lsqlite3 -lm -lpthread
+	      src/spawn.c src/shotname.c src/atomic.c src/db.c src/clip.c -lsqlite3 -lz -lm -lpthread
 
 # Immich as words alone (tools/immich-check.c): its requests and replies
 # (src/immich.h), the card's list of what is there (src/immichup.h), and the
@@ -732,6 +737,7 @@ check-zyrec:
 	@if pkg-config --exists $(ZYREC_PKGS) zlib 2> /dev/null; then \
 		$(MAKE) -s build-native/zyrec-check build-native/zyrec-fault && rm -rf build-native/zyrec-files && mkdir -p build-native/zyrec-files && \
 		ZYREC_FAULT=$(CURDIR)/build-native/zyrec-fault ./build-native/zyrec-check ./build-native/zyrec build-native/zyrec-files 2> build-native/zyrec.log && \
+		./build-native/zyrec-check --trimmed ./build-native/zyrec build-native/zyrec-files 2>> build-native/zyrec.log && \
 		$(MAKE) -s build-native/recindex-check && ./build-native/recindex-check build-native/zyrec-files && \
 		$(MAKE) -s build-native/zycap-fake && \
 		./build-native/zyrec-check --capture ./build-native/zyrec build-native/zyrec-files ./build-native/zycap-fake 2>> build-native/zyrec.log && \
@@ -1723,13 +1729,13 @@ check-portstates: build-native/portstates-check
 check-portkeep: build-native/portkeep-check
 	@./build-native/portkeep-check
 
-build-native/portkeep-check: tools/portkeep-check.c src/portkeep.h src/leftover.h src/safemove.h FORCE
+build-native/portkeep-check: tools/portkeep-check.c src/portkeep.h src/picname.h src/leftover.h src/safemove.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portkeep-check.c
 
-build-native/portstates-check: tools/portstates-check.c src/portstates.h src/portkeep.h src/leftover.h src/safemove.h FORCE
+build-native/portstates-check: tools/portstates-check.c src/portstates.h src/portkeep.h src/picname.h src/picpng.h src/picwrite.h src/leftover.h src/safemove.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portstates-check.c
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portstates-check.c -lz
 
 # The display taken back after a game, a crashed one too (src/displayback.h):
 # master asked for until a dying Diatom lets go, and a CRTC left with nothing
@@ -1802,6 +1808,15 @@ check-full-card:
 # the shell
 check-seed-version:
 	@sh tools/seed-version-check.sh
+
+# Whose ZyperOS folder a card ends with when a new system does not start: the
+# launcher's word (src/sysupdate.c, su_trial_word), on starts from U-Boot on
+check-trialword: build-native/trialword
+	@sh tools/trialword-check.sh
+
+build-native/trialword: tools/trialword.c src/sysupdate.c src/sysupdate.h src/menu.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/trialword.c src/sysupdate.c $(I18N_SRC)
 
 # System Update's program on the host. check-update and check-checksync both
 # read it, so it is built by its sources rather than FORCE, and in check-prep,
@@ -3073,7 +3088,7 @@ check-board:
 # models: the head by tools/zyperdef.py, the body by src/zyperbody.c. The
 # check holds the committed pictures to what they draw now.
 check-installer-zyper:
-	@python3 tools/installer-zyper.py --check
+	@'$(PYIMG)' tools/installer-zyper.py --check
 
 # Every string a player reads, in English, 简体中文, Español, Português
 # (Brasil) and Français: res/strings/*.txt, the source, and tools/i18n.py,

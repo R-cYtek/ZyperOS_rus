@@ -128,6 +128,8 @@ static const str_id NAMES[CTL_PAGES] = {
 	[CTL_GAME]     = S_CONTROLS_PAGE_GAME,
 	[CTL_HOTKEYS]  = S_CONTROLS_PAGE_HOTKEYS,
 	[CTL_MP4]     = S_CONTROLS_PAGE_MP4,
+	[CTL_ALBUM]    = S_CONTROLS_PAGE_ALBUM,
+	[CTL_CLIP]     = S_CONTROLS_PAGE_CLIP,
 	[CTL_ANYWHERE] = S_CONTROLS_PAGE_ANYWHERE,
 };
 
@@ -167,8 +169,8 @@ static int moving(menu_row *out)
 	 * 2026-11-06), in one row as the guide has it */
 	out[n++] = (menu_row){ "L1/R1", T(S_CONTROLS_JUMP_SYSTEMS), false };
 	/* The songs, on the home and the shelf alike: MP4's while it plays
-	 * behind them, else the menu music's. Here and not on the shelf's page,
-	 * which Favorite fills. */
+	 * behind them, else the menu music's; on either's Grid, its size. Here
+	 * and not on the shelf's page, which Favorite fills. */
 	out[n++] = (menu_row){ "L2/R2", T(S_CONTROLS_SONGS), false };
 	/* Here rather than on Anywhere, which is full: it works outside a game,
 	 * and in one L2 and R2 are the game's. On the shelf's page until
@@ -290,22 +292,57 @@ static int mp4(menu_row *out)
 	 * 2026-09-20 - the rest of that sentence was saying what the screen was
 	 * about to show anyway. "Or speed" since 2026-09-30: on a book, which
 	 * plays in order, Y is its speed instead. */
-	/* "Or repeat" since 2026-11-19: on a video, Y turns MP4's Repeat
-	 * (Off, One, All), as its MENU's row does; it was the view, before the
-	 * controls came and went by themselves. */
+	/* On a video whose shape is not the screen's, Y is its picture: Fit or
+	 * Fill, as MENU's Picture row. */
+	/* A video's alone, and held: on a song L2 and R2 have Now Playing's look */
+	out[n++] = (menu_row){ "L2/R2", T(S_CONTROLS_REWIND_FFWD), false };
 	out[n++] = (menu_row){ "Y",     T(S_CONTROLS_MODE), false };
 	/* B is not here. It goes back in MP4 exactly as it does everywhere else,
 	 * and the shelf's page already says so. */
-	/* The lock screen, on X since 2026-11-05: every button blocked
-	 * until SELECT and START are held, which the lock screen itself says. It
-	 * took the row of the pocket lock's chord, F1+F2 held (MENU and both
-	 * volume keys on the Pixel 2), which it replaced: one button anyone can
-	 * find instead of three held together. */
-	out[n++] = (menu_row){ "X",     T(S_CONTROLS_LOCK), false };
-	/* MP4's MENU has a Quit row and X does it from any row, as the in-game
-	 * menu's (2026-11-18): said as the In a game page says it. The sixth
-	 * row, which the page holds without scrolling. */
-	out[n++] = row_quit();
+	/* X in MP4's MENU is its Quit, whose row there draws X's glyph: no row
+	 * here, which holds six */
+	out[n++] = (menu_row){ "X",     T(S_GAMES_DETAILS), false };
+	return n;
+}
+
+/* Album's buttons: the four its Shortcuts change as they are now, the rest
+ * as they always are. B goes back as everywhere, and the shelf's page says
+ * so. */
+static char g_zoom[12] = "L2/R2", g_turn[12] = "L1/R1";
+static bool g_show = true;
+
+void ctl_set_album(const char *const zoom[2], const char *const turn[2], bool show)
+{
+	snprintf(g_zoom, sizeof g_zoom, "%s/%s", zoom[0], zoom[1]);
+	snprintf(g_turn, sizeof g_turn, "%s/%s", turn[0], turn[1]);
+	g_show = show;
+}
+
+static int album(menu_row *out)
+{
+	int n = 0;
+
+	out[n++] = (menu_row){ "A",    T(S_CONTROLS_ALBUM_OPEN), false };
+	out[n++] = (menu_row){ "X",    T(S_GAMES_DETAILS), false };
+	out[n++] = (menu_row){ "Y",    T(S_SYSMENU_SORT_BY), false };
+	out[n++] = (menu_row){ g_zoom, T(S_ALBUM_ZOOM), false };
+	out[n++] = (menu_row){ g_turn, T(S_CONTROLS_ALBUM_TURN), false };
+	if (g_show) out[n++] = (menu_row){ "START", T(S_CONTROLS_ALBUM_SHOW), false };
+	return n;
+}
+
+/* The player of a game's recordings and of its last 30 seconds alike, where
+ * Left and Right, held still, go one picture at a time */
+static int clip(menu_row *out)
+{
+	int n = 0;
+
+	out[n++] = (menu_row){ "A",     T(S_CONTROLS_PLAY_PAUSE), false };
+	out[n++] = (menu_row){ T(S_CONTROLS_KEY_LEFT_RIGHT), T(S_CONTROLS_CLIP_STEP), false };
+	out[n++] = (menu_row){ "L2/R2", T(S_CONTROLS_REWIND_FFWD), false };
+	out[n++] = (menu_row){ "Y",     T(S_CONTROLS_CLIP_SLOW), false };
+	out[n++] = (menu_row){ "L1/R1", T(S_CONTROLS_CLIP_TURN), false };
+	out[n++] = (menu_row){ "X",     T(S_GAMES_DETAILS), false };
 	return n;
 }
 
@@ -335,6 +372,8 @@ int ctl_rows(ctl_page p, menu_row *out)
 	case CTL_GAME:     n = game(out);        break;
 	case CTL_HOTKEYS:  n = hotkeys(out);     break;
 	case CTL_MP4:     n = mp4(out);        break;
+	case CTL_ALBUM:    n = album(out);       break;
+	case CTL_CLIP:     n = clip(out);        break;
 	case CTL_ANYWHERE: n = anywhere(out);    break;
 	default:           n = moving(out); break;
 	}

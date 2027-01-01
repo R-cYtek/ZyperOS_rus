@@ -56,6 +56,7 @@ typedef struct album_state {
 	 * list_del). The Albums tab: nothing here, the albums are al's. */
 	int *list;
 	int nlist;
+	const char **word;            /* sorted by a name: the heading of each in `list`; NULL by any other */
 	bool list_del;
 	unsigned list_no;             /* another each time a list under the viewer was made again (imm_pass) */
 	bool list_imm;                /* each a place in the server's list (src/album_immich.h) */
@@ -77,7 +78,7 @@ typedef struct album_state {
 	float ring_from[4], ring_to[4];
 	unsigned ring_at;
 	int keep_cur[ALBUM_TABS], keep_top[ALBUM_TABS];   /* each tab's place while another is up */
-	bool oldest;                  /* Sort By: Oldest First */
+	alb_sort sort;                /* Sort By, as picked; what the page in sight has is album_sort_now */
 	int zoom;                     /* the grid's (src/albumgrid.h's ALB_ZOOMS) */
 	int tile_side;                /* what a cell's picture is read at in this list */
 	/* A zoom's move: the cells grow or shrink about the focused one, from
@@ -87,6 +88,14 @@ typedef struct album_state {
 	unsigned zoom_at;
 	abk_keys keys;                /* the shortcuts */
 	bool show_asked;              /* Play Slideshow, picked in the menu */
+	/* Select Several (album_screen.c): the card's pictures have their own mark
+	 * (alb_item.pick), the server's are marked here by their place */
+	bool picking;
+	bool *sel;
+	int sel_of;                   /* how many `sel` has room for */
+	int nsel;                     /* how many are picked */
+	unsigned pick_at;             /* when it began or ended, which the circles come and go from */
+	int doing, doing_of;          /* what is done to all of them, under way: how many of how many; 0 of 0 for nothing */
 	/* The focused picture's words, made when the focus moves */
 	int words_for;
 	char name[192], facts[224];
@@ -132,6 +141,11 @@ static inline alb_group album_group(const album_state *st)
 	return st->tab == ALBUM_TAB_IMMICH && st->zoom == ALB_ZOOM_SHIPS ? ALB_G_MONTHS : (alb_group)st->zoom;
 }
 
+/* What the list in sight is sorted by: what was picked, where that is one of
+ * its sorts, and else the newest first */
+alb_sort album_sort_now(const album_state *st);
+static inline bool album_oldest(const album_state *st) { return album_sort_now(st) == ALB_S_OLDEST; }
+
 /* The page's own, for its viewer */
 bool pictures_in_sight(const album_state *st);
 /* The art workers' finished pictures, taken */
@@ -151,6 +165,9 @@ void album_play_mark(SDL_Renderer *r, float x, float cy, float h, SDL_Color c);
 /* The game a screenshot or a recording is of, where it is on the card: its shelf and
  * its place among the shelf's games. False when it is not there. */
 bool album_game_of(album_state *st, const alb_item *it, int *shelf, int *game);
+/* A file saved while the page is open, by its path from the card: into its
+ * place among the pictures, the focus on the one it was on */
+void album_new_in(album_state *st, const char *rel);
 /* What X, Y and the sheet's rows do to the picture at place `at`. Each is
  * heard and says what it did or why it could not; the list changes in
  * memory and the card is not read again. True when it was done. album_do_forever asks first. */
@@ -169,5 +186,9 @@ bool album_do_restore(album_state *st, int at);
 bool album_do_forever(album_state *st, int at);
 bool album_do_fav(album_state *st, int at);
 bool album_do_cover(album_state *st, int at, int shelf, int game);
+/* The same to every picture that is picked, and said once; Delete Forever asks
+ * once, with how many they are. What could not be done stays picked. */
+typedef enum { ALBUM_ALL_FAV, ALBUM_ALL_UNFAV, ALBUM_ALL_DELETE, ALBUM_ALL_RESTORE, ALBUM_ALL_FOREVER } album_all;
+void album_do_all(album_state *st, album_all what);
 
 #endif

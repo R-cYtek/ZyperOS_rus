@@ -10,7 +10,8 @@
  * signal let through to the app's own process id alone, and tkill never;
  * limits and the scheduler for its own process alone, by its id or by 0;
  * clone refused with any namespace flag and let through with a thread's or
- * a fork's, clone3 answered ENOSYS; the fcntl and ioctl commands that give a
+ * a fork's, clone3 answered ENOSYS; sendfile, splice, tee, vmsplice and
+ * copy_file_range answered ENOSYS; the fcntl and ioctl commands that give a
  * file an owner to signal or type into a terminal refused, and the sound
  * card's mixer's (a control set, locked, made or taken away), every other
  * let through; every ioctl of the pad's that has the write direction
@@ -404,7 +405,7 @@ static void probe_words(void)
 	static const enum zyrun_lack LACKS[] = {
 		ZYRUN_LACK_NO_NEW_PRIVS, ZYRUN_LACK_FILTER, ZYRUN_LACK_ROOT, ZYRUN_LACK_NAMESPACE,
 		ZYRUN_LACK_LOOP, ZYRUN_LACK_SQUASHFS, ZYRUN_LACK_ASKED, ZYRUN_LACK_PROC,
-		ZYRUN_LACK_LIMIT, ZYRUN_LACK_LEVEL, ZYRUN_LACK_GROUPS,
+		ZYRUN_LACK_LIMIT, ZYRUN_LACK_LEVEL, ZYRUN_LACK_GROUPS, ZYRUN_LACK_BOX,
 	};
 	/* /proc/filesystems as a handheld's kernel writes it */
 	static const char LIST[] = "nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\n\text4\n\tsquashfs\n\tvfat\n\texfat\n";
@@ -421,21 +422,40 @@ static void probe_words(void)
 		char *other[] = { "zyrun", "--probes", NULL }, *asks[] = { "zyrun", "--probe", "--kernel", "3", NULL };
 		char *empty[] = { "zyrun", "--probe", "--kernel", "", NULL }, *cut[] = { "zyrun", "--probe", "--kernel", NULL };
 		char *wrong[] = { "zyrun", "--probe", "--net", "3", NULL };
-		const char *level = "left over";
+		char *both[] = { "zyrun", "--probe", "--kernel", "3", "--box", "2", NULL };
+		char *half[] = { "zyrun", "--probe", "--kernel", "3", "--box", NULL };
+		char *turned[] = { "zyrun", "--probe", "--box", "2", "--kernel", "3", NULL };
+		char *other_word[] = { "zyrun", "--probe", "--kernel", "3", "--boxes", "2", NULL };
+		const char *level = "left over", *box = "left over";
 
-		check(zyrun_probe_asked(2, alone, &level) && level == NULL, "--probe, alone: the question, with no level named");
-		check(zyrun_probe_asked(4, asks, &level) && level && strcmp(level, "3") == 0 &&
-		      zyrun_probe_asked(4, empty, &level) && level && !*level,
+		check(zyrun_probe_asked(2, alone, &level, &box) && !level && !box, "--probe, alone: the question, with no level and no box named");
+		check(zyrun_probe_asked(4, asks, &level, &box) && level && strcmp(level, "3") == 0 && !box &&
+		      zyrun_probe_asked(4, empty, &level, &box) && level && !*level && !box,
 		      "--probe --kernel and a word: the question, with that word as it is, an empty one too");
-		check(!zyrun_probe_asked(3, more, &level) && !zyrun_probe_asked(3, late, &level) &&
-		      !zyrun_probe_asked(1, none, &level) && !zyrun_probe_asked(2, other, &level) &&
-		      !zyrun_probe_asked(3, cut, &level) && !zyrun_probe_asked(4, wrong, &level),
+		check(zyrun_probe_asked(6, both, &level, &box) && level && strcmp(level, "3") == 0 && box && strcmp(box, "2") == 0,
+		      "--box and a word after them: the question, with that word too");
+		check(!zyrun_probe_asked(5, half, &level, &box) && !zyrun_probe_asked(6, turned, &level, &box) &&
+		      !zyrun_probe_asked(6, other_word, &level, &box),
+		      "--box with nothing after it, before --kernel, or another word there: not the question");
+		check(!zyrun_probe_asked(3, more, &level, &box) && !zyrun_probe_asked(3, late, &level, &box) &&
+		      !zyrun_probe_asked(1, none, &level, &box) && !zyrun_probe_asked(2, other, &level, &box) &&
+		      !zyrun_probe_asked(3, cut, &level, &box) && !zyrun_probe_asked(4, wrong, &level, &box),
 		      "with another word beside it, with none, --kernel with nothing after it, or a word that only starts "
 		      "like it: not the question");
 	}
 	check(parse(&p, &at, LINE("--probe", "--app", "/a", "--data", "/d", "--", "/app/x")) == ZYRUN_BAD_OPTION &&
 	      at && strcmp(at, "--probe") == 0, "and in a command line that starts an app it is an option zyrun "
 	      "does not know: no app is started by a line that asks");
+	{
+		char now[16], next[16];
+
+		snprintf(now, sizeof now, "%d", ZYRUN_BOX);
+		snprintf(next, sizeof next, "%d", ZYRUN_BOX + 1);
+		check(zyrun_box_holds(NULL) && zyrun_box_holds("1") && zyrun_box_holds(now) && !zyrun_box_holds(next),
+		      "the box's version: this one and those before it are held, the next is not, and with none asked it is");
+		check(!zyrun_box_holds("") && !zyrun_box_holds("0") && !zyrun_box_holds("02") && !zyrun_box_holds("-1") &&
+		      !zyrun_box_holds("1x") && !zyrun_box_holds("10000"), "and a word that is no version is held by none");
+	}
 	check(ZYRUN_HOLDS == 0, "a system that holds a box: status 0");
 	ok = 1;
 	for (i = 0; i < n; i++) {
@@ -954,6 +974,19 @@ static const struct {
 	{ "nr 0xc0 of 'E', read", 0x801845c0 }, { "nr 0x45 of 'd', write", 0x40046445 },
 };
 
+/* Bytes moved between two files with no copy in the program, and the calls
+ * that copy a file */
+static const struct {
+	const char *name;
+	uint32_t nr;
+} MOVES[] = {
+	{ "sendfile", 71 }, { "vmsplice", 75 }, { "splice", 76 }, { "tee", 77 },
+	{ "copy_file_range", 285 },
+}, COPIES[] = {
+	{ "read", 63 }, { "write", 64 }, { "readv", 65 }, { "writev", 66 }, { "pread64", 67 }, { "pwrite64", 68 },
+	{ "preadv", 69 }, { "pwritev", 70 }, { "lseek", 62 }, { "ftruncate", 46 }, { "fsync", 82 }, { "pipe2", 59 },
+};
+
 /* Calls every program makes */
 static const struct {
 	const char *name;
@@ -980,6 +1013,7 @@ static const struct {
 #define SETPRIORITY 140
 #define FCNTL       25
 #define IOCTL       29
+#define FUTEX       98
 #define ME          4321u  /* the app's process id */
 
 static uint32_t answer2(const struct zyrun_insn *f, int n, uint32_t nr, uint32_t arg0, uint32_t arg1)
@@ -1003,6 +1037,17 @@ static uint32_t answer_wide(const struct zyrun_insn *f, int n, uint32_t nr, uint
 	struct call c = call_of(AARCH64, nr, 1, arg1_low);
 
 	c.word[ZYRUN_DATA_ARG(1) / 4 + 1] = arg1_high;
+	return run(f, n, &c);
+}
+
+/* nr with one argument, the at'th from 0, and every other one `rest` */
+static uint32_t answer_at(const struct zyrun_insn *f, int n, uint32_t nr, int at, uint32_t value, uint32_t rest)
+{
+	struct call c = call_of(AARCH64, nr, rest, rest);
+	int i;
+
+	for (i = 2; i < 6; i++) c.word[ZYRUN_DATA_ARG(i) / 4] = rest;
+	c.word[ZYRUN_DATA_ARG(at) / 4] = value;
 	return run(f, n, &c);
 }
 
@@ -1388,6 +1433,80 @@ static void filter(void)
 	check(answer(plain, nplain, 203, 3) == ALLOW && answer(plain, nplain, 206, 3) == ALLOW &&
 	      answer(plain, nplain, 211, 3) == ALLOW && answer(plain, nplain, 212, 3) == ALLOW,
 	      "what goes over a pair goes on: connect, sendto, sendmsg, recvmsg");
+
+	/* futex(word, command, ...): the command under its two flags, for a word
+	 * of this process alone (128) and for the wall clock (256) */
+	printf("a lock's wait and its wake\n");
+	ok = 1;
+	for (i = 0; i < 4; i++) {
+		static const uint32_t FLAGS[] = { 0, 128, 256, 128 | 256 };
+
+		for (j = 0; j < 128; j++) {
+			int goes = j == 0 || j == 1 || j == 3 || j == 4 || j == 5 || j == 9 || j == 10;
+			uint32_t want = goes ? ALLOW : ENOSYS_, op = (uint32_t)j | FLAGS[i];
+
+			if (answer2(plain, nplain, FUTEX, 0, op) == want && answer2(net, nnet, FUTEX, 0, op) == want &&
+			    answer_wide(plain, nplain, FUTEX, op, 1) == want && answer2(older, nolder, FUTEX, 0, op) == want)
+				continue;
+			printf("       futex command %d with flags %u is not answered %s\n", j, (unsigned)FLAGS[i],
+			       goes ? "by the kernel" : "ENOSYS");
+			ok = 0;
+		}
+	}
+	check(ok && zyrun_aarch64.futex == FUTEX,
+	      "futex's waits, its wakes and its two moves of who waits (0, 1, 3, 4, 5, 9, 10), which is what an app's "
+	      "libraries ask, go on with each of its flags; every other of the first 128 commands: ENOSYS, as a kernel "
+	      "without it answers");
+	check(answer2(plain, nplain, FUTEX, 0, 512) == ENOSYS_ && answer2(plain, nplain, FUTEX, 0, 0xffffffffu) == ENOSYS_ &&
+	      answer2(net, nnet, FUTEX, 0, 0x80000001u) == ENOSYS_,
+	      "and one with a bit no kernel knows: ENOSYS");
+
+	/* recvfrom(socket, buffer, size, flags, ...), recvmsg(socket, message,
+	 * flags) and recvmmsg(socket, messages, how many, flags, ...) */
+	printf("what is received is taken\n");
+	ok = 1;
+	for (i = 0; i < 3; i++) {
+		static const struct { const char *name; uint32_t nr; int flags_at; } RECV[] = {
+			{ "recvfrom", 207, 3 }, { "recvmsg", 212, 2 }, { "recvmmsg", 243, 3 },
+		};
+
+		for (j = 0; j < 32; j++) {
+			uint32_t bit = (uint32_t)1 << j, want = bit == 2 ? EPERM_ : ALLOW;
+
+			if (answer_at(plain, nplain, RECV[i].nr, RECV[i].flags_at, bit, 0) == want &&
+			    answer_at(net, nnet, RECV[i].nr, RECV[i].flags_at, bit, 0) == want &&
+			    answer_at(plain, nplain, RECV[i].nr, RECV[i].flags_at, bit | 2, 0) == EPERM_ &&
+			    answer_at(net, nnet, RECV[i].nr, RECV[i].flags_at, bit | 2, 0) == EPERM_)
+				continue;
+			printf("       %s with flags 0x%x\n", RECV[i].name, (unsigned)bit);
+			ok = 0;
+		}
+		/* The flags alone are looked at: a size or a socket of 2 is no flag */
+		if (answer_at(plain, nplain, RECV[i].nr, RECV[i].flags_at, 0, 0xffffffffu) != ALLOW ||
+		    answer_at(net, nnet, RECV[i].nr, RECV[i].flags_at, 0, 2) != ALLOW || zyrun_aarch64.recv[i].nr != RECV[i].nr)
+			ok = 0;
+	}
+	check(ok, "recvfrom (which recv is), recvmsg and recvmmsg go on with every flag but MSG_PEEK, which is answered "
+	          "EPERM, alone and beside each other flag, with and without the internet permission");
+
+	printf("bytes from one file to another\n");
+	ok = 1;
+	for (i = 0; i < (int)(sizeof MOVES / sizeof MOVES[0]); i++) {
+		if (answer(plain, nplain, MOVES[i].nr, 0) == ENOSYS_ && answer(net, nnet, MOVES[i].nr, 3) == ENOSYS_ &&
+		    answer(older, nolder, MOVES[i].nr, 0) == ENOSYS_)
+			continue;
+		printf("       %s (%u) is not answered ENOSYS\n", MOVES[i].name, (unsigned)MOVES[i].nr);
+		ok = 0;
+	}
+	check(ok, "sendfile, vmsplice, splice, tee and copy_file_range: ENOSYS, so a library that knows them goes on to "
+	          "read and write");
+	ok = 1;
+	for (i = 0; i < (int)(sizeof COPIES / sizeof COPIES[0]); i++) {
+		if (answer(plain, nplain, COPIES[i].nr, 0) == ALLOW && answer(net, nnet, COPIES[i].nr, 3) == ALLOW) continue;
+		printf("       %s (%u) does not go on\n", COPIES[i].name, (unsigned)COPIES[i].nr);
+		ok = 0;
+	}
+	check(ok, "what copies a file goes on: read, write and their like at a place and in parts");
 
 	printf("shared memory and semaphores, which the sound's mix is made of\n");
 	ok = 1;

@@ -894,7 +894,7 @@ static void buttons(void)
 	ck(tour_buttons(&t, pressed, NULL, 0, T0, snd) == 2 && t.wrong && !t.done,
 	   "even in Quick Settings, whose note names them: its line asks for SELECT, and a shoulder "
 	   "taken there read as right (the Pixel 2 test of 1.1.1-test.3)");
-	ck(!strcmp(tour_step_info(TOUR_SELECT)->note, "L2/R2 play the previous or next song."),
+	ck(!strcmp(tour_step_info(TOUR_SELECT)->note, "L2/R2 change the song, or a Grid's size."),
 	   "Quick Settings' note says what L2/R2 do");
 	tour_press(&t, TK_SELECT, T0);
 	tour_tick(&t, T0 + DS_MS_TOUR_REWARD);

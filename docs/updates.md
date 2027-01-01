@@ -171,7 +171,11 @@ the other slot ran for one time. The system's own folder always goes in.
    version that reaches a third start without that goes back by itself to
    `ZyperOS.prev/`, and `update/result` says `failed <version>`. A folder that
    came with a system (`ZyperOS/.system` has the version) goes back at the first
-   start of another one, as U-Boot has gone back from its system.
+   start of another one, as U-Boot has gone back from its system. A charger's
+   start (`zycharge=1`) is not counted, but takes such a folder back too. The
+   launcher leaves the file where the system that runs is not the one the folder
+   came with (`src/sysupdate.c`, `su_trial_word`): a system before 1.1.3 only
+   counts, and its next starts take the folder back.
 
 A folder that is off trial can lose its system too: the slot it came with was
 kept, and is given up later. The system that runs from then on takes a folder

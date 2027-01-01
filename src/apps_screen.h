@@ -28,6 +28,11 @@
 bool apps_has(void);
 const char *apps_first_list(void);
 void apps_receive(app *a);
+/* Whether the card's apps may be read for File Transfer's places: 1, 0, or -1
+ * while launch.sh has not said it yet. It may know that before the home has
+ * its Apps shelf: apps_has follows on the shelf's next pass, and no pass of
+ * the shelf's comes while a page is open over it. */
+int  apps_folders(void);
 bool apps_store_has(void);
 /* Whether this handheld starts no apps yet, as the start said it (the "has"
  * line says `apps-closed`, which launch.sh writes where its answer is no):

@@ -209,6 +209,14 @@ OpenGL with `PM_DESKTOP_GL=1` in its `sd/<id>/portmaster.txt`. A port goes
 on the list once it was played both ways on a handheld; `make check-pmlibgl`
 runs the file for each handheld.
 
+What ZyperOS brings for one of those ports goes in a file with the name of the
+port's folder, which `libgl_ZyperOS.txt` reads after the port's script has set
+its own words (`ZyperOS/portmaster/ports/` on the card). Stardew Valley has one,
+`res/portmaster/stardew-light/`: it draws the game's light and rain in one step
+with the way to the panel, on a Mali-G31 with a 640 x 480 panel. Another GPU or
+a larger panel gets it once it was measured there, by its name in
+`StardewLight.cs`.
+
 gl4es tries the GPU as it is loaded, on EGL's default display. A driver that
 has none, ARM's on the Smart Pro S, leaves every frame black, and the port's
 log says `(eglInitialize: EGL_BAD_DISPLAY), default to none`. Such a handheld
@@ -338,8 +346,10 @@ and `ZYPEROS_SDL_PAD` where they are needed. Copy the closest one and turn
 off what is not tried. `HAS_APPS=1` says the image carries the tools for
 apps and the handheld has portkeys; whether its kernel can hold an app's
 box is asked of the kernel when the first app is started. Leave
-`APPS_KERNEL` and `APPS_TRIED` out of a new port: with no line there are no
-apps and Apps on the home says that they are not ready there, and both come with the handheld's first app (docs/apps.md, "Which
+`APPS_KERNEL` and `APPS_OPEN` out of a new port: with no line there are no
+apps, and Apps on the home says that they are not ready there. `APPS_KERNEL`
+comes with the kernel's level, and a test card's build then starts the first
+app. `APPS_OPEN=1` opens every app in a release (docs/apps.md, "Which
 handhelds start apps").
 
 **Flash Drive** (the image's `usbdrive`, `HAS_USBDRIVE=1`) has the Pixel 2's
@@ -463,6 +473,11 @@ the kernel's line) before its slot script. A port decides each of these:
   charging screen read (`src/powerscreens.c`, `charge_boot`). For a charger
   that comes during a power-off, plastron's `lastoff` restarts the handheld
   (`etc/default/lastoff`'s `ONLINE`) and `device.sh` says `HAS_OFF_PENDING=1`.
+- **A first start before anybody gets it.** `make check-spl-start` starts the
+  committed file's first stage on this computer, for the A133 and the H700 so
+  far (a new board is a row in `tools/spl-start.c`). It cannot say that a real
+  unit starts: no image goes out with a boot loader that no unit of that
+  handheld has started from a freshly written card.
 
 ### The start's time
 
@@ -850,7 +865,8 @@ say how each was found):
   `diatom_port_fast_clock` set the ceilings and floors of the CPU, the GPU and
   the memory from a table of the chip's own operating points
   (`diatom/port/port_power.h`); a port whose clocks are not measured has none.
-  `plat_ram_idle` slows the memory on a still shelf, and `plat_sound_clocks`
+  `plat_ram_idle` slows the memory on a still shelf, `plat_ram_held` says for
+  the log what became of that, and `plat_sound_clocks`
   holds the clocks still while the launcher plays sound, where a change would
   be heard. The image picks the governor (the Pixel 2's `S01governor`:
   performance until the splash ends, then ondemand) and the CPU's ceiling for
@@ -1174,15 +1190,19 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **GPU shaders.** Add the profile's `gpu_shaders`; its row in `tools/gpu-upright-check.py`'s `PORTS`. Check: `make check-gpu-upright`. Say it in [the guide](guide.md#shaders).
 - **GPU consoles (N64, Dreamcast, PSP, Saturn).** Add the profile's `gpu_frames`. Check: `make check-gpuframes`.
 - **PSP on Vulkan.** Add `BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in its core options (`src/device/pixel2_coreopts.c`). Check: `make check-diatom`.
-- **Album.** Add nothing. Check: `make check-album`, `make check-album-walk`.
+- **Album.** Add nothing. Check: `make check-album`, `make check-album-walk`, `make check-clip-walk`.
+- **Album: Select Several, Sort By and slideshow music.** Add nothing. Check: `make check-album-walk`, `make check-mp4aside`.
 - **Recording the whole screen.** Add `DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer, and `REC_SCREEN` in `rec_measured` once it passed what `src/recsys.h` asks. Check: `make check-zycap`, `make check-sysrec`.
 - **Clock screensaver.** Add nothing. Check: `make check-saver`.
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
 - **Russian language.** Add nothing: it comes with the launcher. Check: `make check-strings`, `make check-i18n-shots`.
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
 - **Shows and films in MP4.** Add nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured. Check: `make check-video-pages`, `make check-vidwatch`.
+- **One video player in MP4 and Album.** Add nothing: it comes with the launcher. Check: `make check-video-opens`, `make check-video-pages`.
+- **Immich videos in the video player.** Add nothing of its own, where it has Wi-Fi. Check: `make check-immich-walk`.
 - **Fast Forward Sound.** Add nothing. Diatom and the launcher's hotkeys provide it. Check: `make -C diatom check-fastforward`, `make check-hotkeys`. Say it in [the guide](guide.md#in-a-game).
-- **Rewind and Slow Motion.** Add nothing. Diatom and the launcher's Rewind and Speed page provide it. Check: `make -C diatom check-rewind`, `make check-hotkeys`. Say it in [the guide](guide.md#in-a-game).
+- **Rewind and Slow Motion.** Add nothing. Diatom and the launcher's Rewind and Speed page provide it. A core of its own build gets its row with `mk/clipcores-check.sh`. Check: `make -C diatom check-rewind`, `make check-hotkeys`, `make check-clipcores`. Say it in [the guide](guide.md#in-a-game).
+- **Clips from a rewind.** Add nothing. A new or changed core is measured first (`mk/clipcores-check.sh`). Check: `make check-clipcores`, `make check-clip-walk`.
 - **Game Volume.** Add nothing to the profile. Build the launcher, Diatom and mp4d together so `mk/payload.sh` includes `mix-v1`. Check: `make check-pcmmix` on Linux, `make check-audioout`. Say it in [the guide](guide.md#mp4).
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
 - **Headphones noticed when they go in.** Add the jack's line in its tree, and `RK_JACK` or `plat_headphones_present` in its platform layer. Check: `make check-audioout`.
@@ -1214,11 +1234,11 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Rumble in ports.** Add its motor's force feedback, or its line as `pkdev_motor` in its `tools/pkdev_<backend>.c`. Check: `make check-rumble`, `make check-pkmotor`. Say it in [the guide](guide.md#rumble).
 - **32-bit ports.** Add `zyperos/ports-lib32.config` in its flavor where its GPU's driver has a 32-bit build, `zyperos/ports-lib32gl.config` where it has none. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
 - **Desktop OpenGL for ports.** Add `BR2_PACKAGE_LIBGLVND=y` in its defconfig, on a Mesa driver. Check: `make check-portlibs`. Say it in [the guide](guide.md#portmaster).
-- **Vulkan for ports.** Add `BR2_PACKAGE_FNA3D=y` in its defconfig, on a Mesa Vulkan driver, and a port seen with it on a real one. Check: `make check-portgfx`, `make check-pico8-display`. Say it in [the guide](guide.md#portmaster).
-- **App store.** Add `DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's level (`docs/apps.md`), and `APPS_TRIED` once Limit Test ran on one. Check: `make check-zyapp`, `make check-appslevel`, `make check-app-run`. Say it in [the guide](guide.md#apps).
+- **Vulkan for ports.** Add `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its defconfig, on a GPU that Mesa has a Vulkan driver for, and a port of each kind seen with it on a real one. Check: `make check-portgfx`, `make check-portvk`, `make check-pico8-display`. Say it in [the guide](guide.md#portmaster).
+- **App store.** Add `DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's level (`docs/apps.md`), `APPS_OPEN=1` to open it in a release, and Limit Test passed on one. Check: `make check-zyapp`, `make check-appslevel`, `make check-app-run`. Say it in [the guide](guide.md#apps).
 - **Files, with its text editor.** Add nothing of its own, where it starts apps. Check: `make check-zyapp`. Say it in [the guide](guide.md#files).
 - **Book reader.** Add nothing of its own, where it starts apps. Check: `make check-zyapp`. Say it in [the guide](guide.md#books).
-- **Video in apps.** Add the profile's `video`, from `tools/zyvideo-bench.c` run on one. Check: `make check-zyvideo`.
+- **Video in apps.** Add the profile's `video`, from `tools/zyvideo-bench.c` run on one, and its `video_memory` where boards of it differ in their memory. Check: `make check-zyvideo`, `make check-devices`.
 - **Save states for Java games.** Add `BR2_PACKAGE_ZYPEROS_CRIU=y` in its image's defconfig, the kernel options `linux-px2.config` has for it, and a Java game saved and loaded on a real one. Check: `make check-savekernel`, `make check-resumesave`. Say it in [the guide](guide.md#j2me).
 - **Save states in ports.** Add as for Java games, and a port on the list, saved and loaded on a real one. Check: `make check-portstate`, `make check-port-nostates`. Say it in [the guide](guide.md#portmaster).
 - **PICO-8 Shader and Border.** Add `DEV_HELPER_P8FX` in its build. Check: `make check-p8fx`, `make check-gpu-upright`. Say it in [the guide](guide.md#pico-8).

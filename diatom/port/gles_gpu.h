@@ -8,6 +8,8 @@
  * GPU path. Its log lines start with PORT_NAME. Definitions, for the one
  * file that includes it, which has the mailbox and its thread. */
 
+#include "pixrow.h"
+
 /* The slot the core's next frame goes into (port/mailbox_pick.h), and the
  * fence that says the thread has read it, for the caller to wait on outside
  * the lock. The same slot until that frame is presented. */
@@ -426,7 +428,7 @@ bool diatom_port_gpu_read(void *xrgb, int *w, int *h, size_t cap)
 	GLint prev_fb = 0, prev_align = 4;
 	uint8_t *rgba;
 	uint32_t *out = xrgb;
-	int x, y, fw, fh;
+	int y, fw, fh;
 
 	int last, rfd = -1;
 
@@ -467,10 +469,8 @@ bool diatom_port_gpu_read(void *xrgb, int *w, int *h, size_t cap)
 	for (y = 0; y < fh; y++) {
 		int row = g_gpu_top_down ? y : fh - 1 - y;
 		const uint8_t *s = rgba + (size_t)row * (size_t)fw * 4;
-		uint32_t *d = out + (size_t)y * (size_t)fw;
 
-		for (x = 0; x < fw; x++, s += 4)
-			d[x] = (uint32_t)s[0] << 16 | (uint32_t)s[1] << 8 | s[2];
+		pixrow_8888_rgba(out + (size_t)y * (size_t)fw, s, fw);
 	}
 	free(rgba);
 	*w = fw;

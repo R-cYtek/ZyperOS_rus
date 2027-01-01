@@ -178,65 +178,31 @@ static void one_size(SDL_Renderer *r, SDL_Surface *surf, uint32_t w, uint32_t h,
 	      "%ux%u at %u:%u: fitted to %dx%d, not its shape", w, h, sar_num, sar_den, fit.w, fit.h);
 }
 
-/* The last frame stays in Album at the end. A replay gets a new
- * file number before it publishes its first picture. PLAYING may
- * arrive on either side of that change. A different viewer has no
- * claim to the old picture. */
-static void album_replay(SDL_Renderer *r)
+/* Another round of one video: the daemon goes on in the same file, and its
+ * last picture is the round before's (mp4c_round_of) until the new round has
+ * its own. */
+static void round_again(SDL_Renderer *r)
 {
-	unsigned shown = 0, other = 0;
-	SDL_Rect src, box = { 0, 0, 1024, 768 };
-	SDL_Texture *last;
+	SDL_Rect src;
 
 	g_shm->file++;
 	g_shm->turn = 1;
+	play = 4;
 	publish(720, 480, 8, 9);
-	CHECK(mp4v_update(r), "Album has a last picture");
-	CHECK(!mp4v_album_texture(r, &src, false, play, &shown), "first PLAY still waits");
-	last = mp4v_album_texture(r, &src, true, play, &shown);
-	CHECK(last && shown == g_serial, "Album took the final frame");
-	play++;
-	CHECK(mp4v_album_texture(r, &src, false, play, &shown) == last, "hold from replay request to PLAYING");
-	CHECK(mp4v_album_texture(r, &src, true, play, &shown) == last, "early PLAYING");
-	g_shm->file++;
-	g_shm->turn = 0;
-	g_shm->sar_num = g_shm->sar_den = 1;
-	CHECK(!mp4v_update(r) && !mp4v_texture(NULL), "ordinary player still excludes the old file");
-	CHECK(!mp4v_album_texture(r, &src, true, play, &other), "another viewer cannot hold this frame");
-	CHECK(mp4v_album_texture(r, &src, true, play, &shown) == last, "no preview between files after PLAYING");
-	CHECK(mp4v_album_texture(r, &src, false, play, &shown) == last, "no preview if PLAYING comes later");
-	SDL_Rect fit = mp4v_fit(box);
-	CHECK(fit.w == 576 && fit.h == 768, "held frame retains its own turn and pixel aspect: %dx%d", fit.w, fit.h);
-	publish(1280, 720, 1, 1);
-	CHECK(mp4v_update(r) && mp4v_album_texture(r, &src, true, play, &shown) && shown == g_serial,
-	      "the new picture takes over");
-	fit = mp4v_fit(box);
-	CHECK(fit.w == 1024 && fit.h == 576, "new frame uses its own format");
-	publish(1280, 720, 1, 1);
-	CHECK(mp4v_update(r) && mp4v_album_texture(r, &src, true, play, &shown) && shown == g_serial,
-	      "same-file seek or resume advances");
-	CHECK(mp4v_album_texture(r, &src, true, play, &shown) && !mp4v_update(r), "a pause keeps its picture");
-
-	/* Playback stopped part way. Another old slot arrived after the
-	 * viewer's last draw. The new header does not describe that slot. */
-	const unsigned partial = shown;
-	publish(1280, 720, 1, 1);
-	play++;
-	g_shm->file++;
-	g_shm->turn = 3;
-	CHECK(!mp4v_update(r) && mp4v_album_texture(r, &src, true, play, &shown) && shown == partial,
-	      "partial playback retains the last frame actually shown");
-	CHECK(!mp4v_album_texture(r, &src, true, play, &other), "no held picture for a different item");
+	CHECK(mp4v_update(r) && mp4v_texture_of(&src, 4), "a round's last picture");
+	CHECK(!mp4v_texture_of(&src, 5), "which is not the next round's own");
+	CHECK(mp4v_texture_of(&src, 4) && !mp4v_update(r), "and stands");
+	play = 5;
 	publish(720, 480, 8, 9);
-	CHECK(mp4v_update(r) && mp4v_album_texture(r, &src, true, play, &shown) && shown == g_serial,
-	      "the first new publication replaces a partial hold");
+	CHECK(mp4v_update(r) && mp4v_texture_of(&src, 5) && !mp4v_texture_of(&src, 4), "until that one's first");
+	g_shm->file++;
+	CHECK(!mp4v_update(r) && !mp4v_texture(NULL) && !mp4v_texture_of(&src, 5), "nothing of it over another file");
 }
 
 /* PLAYING for B can arrive while the header, the texture and even
  * a late publication still belong to A. A is white, B is black. */
-static void album_replacement(SDL_Renderer *r, SDL_Surface *surf)
+static void next_video(SDL_Renderer *r, SDL_Surface *surf)
 {
-	unsigned a = 0, b = 0;
 	SDL_Rect src;
 	SDL_Texture *frame;
 
@@ -244,20 +210,18 @@ static void album_replacement(SDL_Renderer *r, SDL_Surface *surf)
 	g_shm->turn = 0;
 	play = 10;
 	publish(640, 360, 1, 1);
-	CHECK(mp4v_update(r) && mp4v_album_texture(r, &src, true, 10, &a), "A has a verified picture");
-	CHECK(!mp4v_album_texture(r, &src, true, 11, &b) && !b, "fresh B inherits no A before open");
+	CHECK(mp4v_update(r) && mp4v_texture_of(&src, 10), "A has a verified picture");
+	CHECK(!mp4v_texture_of(&src, 11), "B inherits no A before it is open");
 	publish(640, 360, 1, 1);
-	CHECK(!mp4v_album_texture(r, &src, true, 11, &b) && !b, "fresh B rejects late A");
-	CHECK(g_seen == a, "a late A slot cannot overwrite a held texture during B");
-	CHECK(mp4v_album_texture(r, &src, false, 11, &a) == g_tex, "same-item replay retains A until B arrives");
+	CHECK(mp4v_update(r) && !mp4v_texture_of(&src, 11), "nor a late A");
 	g_shm->file++;
-	CHECK(!mp4v_album_texture(r, &src, true, 11, &b) && !b, "fresh B cannot carry A across open");
+	CHECK(!mp4v_texture_of(&src, 11), "nor A once B is open");
 	play = 11;
 	luma = 16;
 	publish(640, 360, 1, 1);
-	CHECK(!mp4v_album_texture(r, &src, true, 0, &b) && !b, "no claim before PLAY goes out");
-	frame = mp4v_album_texture(r, &src, true, 11, &b);
-	CHECK(frame && b == g_serial, "B owns its first frame");
+	CHECK(mp4v_update(r), "B's first picture");
+	frame = mp4v_texture_of(&src, 11);
+	CHECK(frame && !mp4v_texture_of(&src, 10), "which is B's");
 	if (frame) {
 		SDL_SetRenderDrawColor(r, 255, 255, 255, 255);
 		SDL_RenderClear(r);
@@ -338,8 +302,8 @@ int main(void)
 	printf("MP4 pictures of every shape, read into their texture and drawn:\n");
 	for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++)
 		one_size(r, surf, SIZES[i].w, SIZES[i].h, SIZES[i].sn, SIZES[i].sd, SIZES[i].file);
-	album_replay(r);
-	album_replacement(r, surf);
+	round_again(r);
+	next_video(r, surf);
 	metadata_race(r);
 	mp4v_release();
 	SDL_DestroyRenderer(r);

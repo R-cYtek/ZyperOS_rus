@@ -3,7 +3,9 @@
 #define ZYPEROS_PORTGFX_H
 /* Graphics on every port's details page: Default or a choice of OpenGL and Vulkan.
  *
- * Only an FNA game has the choice. FNA draws through FNA3D, which has an
+ * Two kinds of port have the choice.
+ *
+ * An FNA game draws through FNA3D, which has an
  * OpenGL renderer and a Vulkan one, and a port brings its own
  * libFNA3D.so.0, whose Vulkan renderer does not start on Mali-G31. A system
  * with ZyperOS's build of it (plastron's package/fna3d, in /usr/lib/fna3d)
@@ -13,14 +15,23 @@
  * (tools/portroot.c), and tells it to draw with Vulkan. The port's files
  * and its script stay as they are: a port's script sets its own library
  * path and often its own FNA3D_FORCE_DRIVER just before the game, and
- * calls nothing of the system's after that. Without a choice, the row
- * says Default: the launcher leaves the port's renderer alone. It cannot
- * infer a renderer from a missing or incompatible library.
+ * calls nothing of the system's after that.
+ *
+ * Any other port that src/portvk.h finds able to: the system's second Mesa
+ * (plastron's package/mesa3d-vulkan) has Vulkan 1.3 for a port that draws
+ * with Vulkan itself, and OpenGL on top of Vulkan for one that draws with
+ * OpenGL. The request says PORTGFX_VULKAN in the library's place, and
+ * launch.sh names that Mesa to the port in variables. A port that starts
+ * with OpenGL is given none of them, so it meets the system as it was.
+ *
+ * Without a choice, the row says Default: the launcher leaves the port's
+ * renderer alone. It cannot infer a renderer from a missing or incompatible
+ * library.
  *
  * Vulkan is the start of a port only on a handheld where it was measured
  * faster with it, same scene, picture checked (the profile's vulkan_ports,
  * src/device/profile.h: Celeste is faster with Vulkan on the Pixel 2 and
- * with OpenGL on the R36S, which has the same GPU); every other FNA port
+ * with OpenGL on the R36S, which has the same GPU); every other port
  * starts with OpenGL, as its script set it, until the player picks Vulkan
  * here. Vulkan takes more memory (Celeste about 100 MB, TMNT: Shredder's
  * Revenge about 170 MB) and is not faster everywhere.
@@ -41,9 +52,10 @@
  * OpenGL. The launcher leaves the port's key in PORTGFX_NOTE as it hands a
  * Vulkan start to launch.sh. ZyperOS's FNA3D makes the file launch.sh names
  * for it (FNA3D_SYSTEM_DRIVER_SHOWN) when its first frame is on the
- * display, and where its Vulkan cannot start at all it draws that start
+ * display, as the second Mesa does with its own (ZYPEROS_VULKAN_SHOWN), and where its Vulkan cannot start at all it draws that start
  * with the game's own driver and writes "own" into the file, as launch.sh
- * does where it cannot cover the port's library. A port that ended with no
+ * does where it cannot cover the port's library, and where the port drew
+ * with something other than the second Mesa (splash's note, SPLASH_DREW). A port that ended with no
  * such file, or with a word in it, had no frame from Vulkan: launch.sh
  * moves the note to PORTGFX_FAILED, and the launcher's --port-played, which
  * launch.sh runs after every port, keeps "opengl" for that key. The row
@@ -77,8 +89,10 @@ bool portgfx_fits(const char *lib);
  * on this handheld (its profile's vulkan_ports), "|" between, NULL for none */
 bool portgfx_measured(const char *faster, const char *script);
 /* What the port starts with: the kept word if it is one of the two, else
- * Vulkan for a measured port and OpenGL for every other */
-const char *portgfx_word(const char *kept, const char *faster, const char *script);
+ * Vulkan for a measured port and OpenGL for every other. What was measured is
+ * an FNA game with ZyperOS's FNA3D: `fna` false, for a port of the same name
+ * that is none, asks nothing of the list */
+const char *portgfx_word(const char *kept, const char *faster, const char *script, bool fna);
 /* The one Left, Right and A step to */
 const char *portgfx_other(const char *word);
 /* As the row says it: the two names, the same in every language */

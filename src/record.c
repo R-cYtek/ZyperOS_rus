@@ -32,12 +32,12 @@
 
 #define WORDS_FILE "/tmp/zyperos-rec-words.dtov"
 /* The words' line in the pill, in units: the type, the glyphs, and the
- * air between them and round a "+" */
+ * air between them, and before a comma or a word's own ending */
 #define WORDS_H    DS_LINE_META
 #define WORDS_TYPE 27
 #define WORDS_KEY  32
 #define KEY_GAP    DS_REC_KEY_GAP
-#define PLUS_GAP   7
+#define END_GAP    5
 #define WORDS_EDGE 4
 
 /* The longest a stop in the game's menu waits for the file to be whole */
@@ -89,11 +89,7 @@ void record_run_keys(const system_cfg *s, const char *shots, char *keys, size_t 
 		snprintf(add, sizeof add, "recwhole=%d\trecms=%ld", g_told, sysrec_ms());
 		key_on(keys, n, add);
 	}
-	if (!encoder(bin, sizeof bin)) return;
-	/* And a video off a rewind's tape, which asks no system */
-	snprintf(add, sizeof add, "clip=%s", bin);
-	key_on(keys, n, add);
-	if (on == RECSYS_NONE) return;
+	if (on == RECSYS_NONE || !encoder(bin, sizeof bin)) return;
 	if (on == RECSYS_OFF) snprintf(add, sizeof add, "rec=off");
 	else snprintf(add, sizeof add, "rec=%s%s", bin, on == RECSYS_ALL ? "\trecgpu=1" : "");
 	g_own_can = on != RECSYS_OFF;
@@ -112,45 +108,37 @@ void record_tick(void)
 /* ---- the pill's words ---------------------------------------------------- */
 
 /* The line laid out from its left end, or measured alone with no `r`; its
- * width, a margin at each end */
+ * width, a margin at each end. MENU, held, and the Screenshot's button, then
+ * pressed, stand as their glyphs where the words have their two %s. In that
+ * order: a game and a port take the button as their own when it comes first,
+ * and SELECT held as MENU is SELECT's own hotkey until its hold is done. A
+ * space of the words beside a glyph is the gap there. */
 static int stop_line(SDL_Renderer *r, TTF_Font *f)
 {
-	const char *fmt = T(S_HOTKEYS_REC_STOP), *at = strstr(fmt, "%s"), *k;
-	const SDL_Color ink = UI_TEXT_SOFT;
+	const char *const key[] = { "MENU", hk_key_name(mk_now()->key[MK_SHOT]) };
+	const char *p = T(S_HOTKEYS_REC_STOP);
 	const int mid = WORDS_H / 2;
-	char head[96], chord[32], key[16];
-	int hn = at ? (int)(at - fmt) : (int)strlen(fmt), x = WORDS_EDGE;
+	int x = WORDS_EDGE;
 
-	while (hn > 0 && fmt[hn - 1] == ' ') hn--;
-	snprintf(head, sizeof head, "%.*s", hn, fmt);
-	if (head[0]) {
-		if (r) ui_text(r, f, head, x, ui_cap_y(f, mid), -1, ink);
-		x += ui_text_width(f, head) + KEY_GAP;
-	}
-	/* MENU+L1: each key its glyph, a + between */
-	mk_chord(mk_now(), MK_SHOT, chord, sizeof chord);
-	for (k = chord; *k;) {
-		const size_t len = strcspn(k, "+");
+	for (size_t k = 0;; k++) {
+		const char *at = k < sizeof key / sizeof key[0] ? strstr(p, "%s") : NULL;
+		size_t n = at ? (size_t)(at - p) : strlen(p);
+		char part[96];
 
-		snprintf(key, sizeof key, "%.*s", (int)len, k);
-		if (r) ui_button(r, key, x + ui_button_width(key, WORDS_KEY) / 2, mid, WORDS_KEY, UI_BUTTON_PLAIN);
-		x += ui_button_width(key, WORDS_KEY);
-		k += len;
-		if (*k == '+') {
-			k++;
-			x += PLUS_GAP;
-			if (r) ui_text(r, f, "+", x, ui_cap_y(f, mid), -1, ink);
-			x += ui_text_width(f, "+") + PLUS_GAP;
+		if (k && *p) x += *p == ' ' ? KEY_GAP : END_GAP;
+		while (n && *p == ' ') p++, n--;
+		while (n && p[n - 1] == ' ') n--;
+		snprintf(part, sizeof part, "%.*s", (int)n, p);
+		if (part[0]) {
+			if (r) ui_text(r, f, part, x, ui_cap_y(f, mid), -1, UI_TEXT_SOFT);
+			x += ui_text_width(f, part);
 		}
+		if (!at) return x + WORDS_EDGE;
+		if (part[0]) x += at[-1] == ' ' ? KEY_GAP : END_GAP;
+		if (r) ui_button(r, key[k], x + ui_button_width(key[k], WORDS_KEY) / 2, mid, WORDS_KEY, UI_BUTTON_PLAIN);
+		x += ui_button_width(key[k], WORDS_KEY);
+		p = at + 2;
 	}
-	at = at ? at + 2 : "";
-	while (*at == ' ') at++;
-	if (*at) {
-		x += KEY_GAP;
-		if (r) ui_text(r, f, at, x, ui_cap_y(f, mid), -1, ink);
-		x += ui_text_width(f, at);
-	}
-	return x + WORDS_EDGE;
 }
 
 static int half_line(SDL_Renderer *r, TTF_Font *f)

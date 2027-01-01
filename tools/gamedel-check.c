@@ -541,7 +541,8 @@ static void make_card(void)
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.state", "state");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.bmp", "bmp");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.1.state", "state");
-	put("shared/.zyperos/Game Boy/Tetris (World).gb.1.bmp", "bmp");
+	put("shared/.zyperos/Game Boy/Tetris (World).gb.1.png", "png");
+	put("shared/.zyperos/Game Boy/Tetris (World).gb.1.bmp", "bmp");   /* and one from before: src/picname.h */
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.auto.rew", "rew");              /* a saved rewind */
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.1.rew", "rew");
 	put("shared/.zyperos/Game Boy/Tetris (World).gb.undo.state", "state");   /* Undo Load's */
@@ -799,6 +800,7 @@ int main(void)
 			"shared/.zyperos/Game Boy/Tetris (World).gb.auto.bmp",
 			"shared/.zyperos/Game Boy/Tetris (World).gb.auto.rew",
 			"shared/.zyperos/Game Boy/Tetris (World).gb.1.state",
+			"shared/.zyperos/Game Boy/Tetris (World).gb.1.png",
 			"shared/.zyperos/Game Boy/Tetris (World).gb.1.bmp",
 			"shared/.zyperos/Game Boy/Tetris (World).gb.1.rew",
 			"shared/.zyperos/Game Boy/Tetris (World).gb.undo.state",
@@ -810,7 +812,7 @@ int main(void)
 			NULL
 		};
 		deleted("a cartridge: Tetris (World).gb, and not its Rev 1 beside it:",
-		        GB, "Tetris (World).gb", "Tetris (World)", gone, 21);
+		        GB, "Tetris (World).gb", "Tetris (World)", gone, 22);
 		rows_there("the cartridge's neighbour", GB, "Tetris (World) (Rev 1).gb", true);
 	}
 	{
@@ -929,6 +931,8 @@ int main(void)
 			"Saves/Game Boy/Pokemon Gold.srm",
 			"Saves/Game Boy/Pokemon Gold.rtc",
 			"Saves/Pokemon Gold.rtc",
+			"Saves/Game Boy/Pokemon Gold.disc",
+			"Saves/Pokemon Gold.disc",
 			"shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state",
 			"shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp",
 			NULL
@@ -952,12 +956,14 @@ int main(void)
 		put("Saves/Game Boy/Pokemon Gold.srm", "restored save");
 		put("Saves/Game Boy/Pokemon Gold.rtc", "clock");
 		put("Saves/Pokemon Gold.rtc", "flat clock");
+		put("Saves/Game Boy/Pokemon Gold.disc", "its disc");
+		put("Saves/Pokemon Gold.disc", "its flat disc");
 		put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.state", "restored state");
 		put("shared/.zyperos/Game Boy/Pokemon Gold.gb.1.bmp", "restored picture");
 		for (size_t i = 0; i < sizeof kept / sizeof kept[0]; i++) put(kept[i].path, kept[i].text);
 		rows_for(GB, "Pokemon Gold.gb", "Pokemon Gold");
 		deleted("Sync off: its saves, clocks, state and picture go, every backup stays:",
-		        GB, "Pokemon Gold.gb", "Pokemon Gold", gone, 6);
+		        GB, "Pokemon Gold.gb", "Pokemon Gold", gone, 8);
 		for (size_t i = 0; i < sizeof kept / sizeof kept[0]; i++)
 			CHECK(still_holds(kept[i].path, kept[i].text));
 	}

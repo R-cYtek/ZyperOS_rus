@@ -61,13 +61,14 @@
 #include "panelunits.h"
 #include "hud.h"
 #include "osdbar.h"
-#include "toastplace.h"
+#include "ovplace.h"
 #include "panelgamma.h"
 #include "panelgamma_sunxi.h"
 #include "cpuborder.h"
 #include "fbrefresh.h"
 #include "page_pick.h"
 #include "port_clock.h"
+#include "padwait.h"
 #include "port_cpufreq.h"
 #include "speakerquiet.h"
 #include "sunxisign.h"
@@ -128,6 +129,7 @@ static int              g_page_front;
 static int              g_page_inflight = -1;
 static int              g_page_pending  = -1;
 static page_ages        g_page_ages;
+static bool             g_page_plain[3];        /* a loading picture's (diatom_port_loading) */
 static bool             g_flip_stop;
 static bool             g_flip_running;
 
@@ -138,6 +140,8 @@ static uint32_t          g_buttons;
 /* MENU as the host says it besides MENU's own key (diatom_port_input_menu):
  * the buttons that are MENU too, and MENU held by its rule */
 static uint32_t g_menu_also;
+static uint64_t g_menu_up;          /* when MENU came up in the last poll (padwait.h) */
+static bool     g_pad_mono;         /* the pad says its times by CLOCK_MONOTONIC */
 static bool     g_menu_held;
 
 void diatom_port_input_menu(uint32_t also, bool held)
@@ -502,6 +506,7 @@ static void input_scan(void)
 			struct input_absinfo ax;
 
 			g_pad_fd = fd;
+			g_pad_mono = diatom_pad_clock(fd);
 			if (ioctl(fd, EVIOCGABS(ABS_X), &ax) == 0 && ax.maximum > 0)
 				g_axis_max = ax.maximum;
 		}
@@ -894,11 +899,11 @@ static uint32_t *g_ov_under;
 static size_t    g_ov_under_cap;     /* in pixels */
 static bool      g_ov_live;          /* drawn this frame: decided once, in present */
 
-static int ov_x0(void) { return ((int)g_vinfo.xres - g_ov_w) / 2; }
+static int ov_x0(void) { return ov_place_x((int)g_vinfo.xres, g_ov_w); }
 static bool g_bar_live;              /* the level bar's, below: bar_frame decides it before the blit */
 static int ov_y0(void)
 {
-	return toast_place_y(panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres), g_bar_live);
+	return ov_place_y(panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres), g_bar_live);
 }
 
 static void cpu_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
@@ -1281,6 +1286,21 @@ static void cpu_present_stop(diatom_park park_mode)
 
 	rec_beside_off();
 	if (!g_fb) return;
+	/* A page that still waits for the pan before it is dropped, as the GPU
+	 * path's is (drop_waiting): the launcher has the frame in its preview,
+	 * and a refresh sooner. Not the game's first one, nor one over a
+	 * loading picture. */
+	if (park_mode == DIATOM_PARK_KEEP) {
+		int over;
+
+		pthread_mutex_lock(&g_flip_mx);
+		over = mailbox_under(g_page_front, g_page_inflight, __atomic_load_n(&g_on_glass, __ATOMIC_RELAXED));
+		if (over >= 0 && !g_page_plain[over]) {
+			g_page_pending = -1;
+			pthread_cond_broadcast(&g_flip_idle);
+		}
+		pthread_mutex_unlock(&g_flip_mx);
+	}
 	front = flip_drain();
 
 	was_presenting = g_presented;
@@ -2700,6 +2720,16 @@ void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 {
 	cpu_overlay(bgra, w, h, ms);
 	if (g_thread_running) gl_overlay(bgra, w, h, ms);
+	g_ov_controls = false;
+}
+void diatom_port_controls(const uint8_t *bgra, int x, int y, int w, int h)
+{
+	if (!bgra && !g_ov_controls) return;
+	cpu_overlay(bgra, w, h, OV_STAYS);
+	if (g_thread_running) gl_controls(bgra, x, y, w, h);
+	g_ov_controls = bgra != NULL;
+	g_ov_x = x;
+	g_ov_y = y;
 }
 
 /* The Border to both: the CPU path keeps the picture and makes its
@@ -2889,6 +2919,7 @@ publish:
 	pthread_mutex_lock(&g_flip_mx);
 	g_presented = true;
 	g_page_pending = page;
+	g_page_plain[page] = g_plain;
 	pthread_cond_signal(&g_flip_cv);
 	pthread_mutex_unlock(&g_flip_mx);
 
@@ -3178,6 +3209,7 @@ void diatom_port_input_poll(void)
 	/* Every press since the last poll, a tap gone up again too
 	 * (diatom_port_input_pressed) */
 	g_pressed = 0;
+	g_menu_up = 0;
 	while (g_pad_fd >= 0 && (n = read(g_pad_fd, ev, sizeof ev)) > 0) {
 		for (i = 0; i < (size_t)n / sizeof ev[0]; i++) {
 			if (ev[i].type == EV_SYN && ev[i].code == SYN_DROPPED) {
@@ -3211,6 +3243,9 @@ void diatom_port_input_poll(void)
 					g_pressed |= DIATOM_BIT(keymap[k].btn);
 				} else {
 					g_buttons &= ~DIATOM_BIT(keymap[k].btn);
+					if (g_pad_mono && !g_menu_up &&
+					    (DIATOM_BIT(keymap[k].btn) & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also)))
+						g_menu_up = diatom_pad_us(&ev[i]);
 				}
 			}
 		}
@@ -3245,6 +3280,7 @@ void diatom_port_input_poll(void)
 
 uint32_t diatom_port_input_state(void) { return g_buttons; }
 uint32_t diatom_port_input_pressed(void) { return g_pressed; }
+uint64_t diatom_port_input_menu_up(void) { return g_menu_up ? g_menu_up : usbpad_menu_up(); }
 
 bool diatom_port_input_axes(int16_t axes[4])
 {
@@ -3756,6 +3792,16 @@ uint64_t diatom_port_now_us(void)
 }
 
 void diatom_port_sleep_us(double us) { diatom_nanosleep_us(us); }
+
+bool diatom_port_input_wait(double us)
+{
+	struct pollfd p[2 + USBPAD_FDS];
+	int n = 0;
+
+	if (g_pad_fd >= 0)  p[n++] = (struct pollfd){ .fd = g_pad_fd,  .events = POLLIN };
+	if (g_keys_fd >= 0) p[n++] = (struct pollfd){ .fd = g_keys_fd, .events = POLLIN };
+	return diatom_wait_fds(p, n + usbpad_fds(p + n), us);
+}
 
 void diatom_port_log(diatom_log_level lvl, const char *msg)
 {

@@ -80,8 +80,12 @@ void desk_note_dim(bool dim);
  * slow, the screen still, or full, for `state`'s "ram_slow", and as it was
  * when the socket's last press went down, "ram_slow_pressed": the host has
  * no DDR to slow, so this is where a script sees which a screen runs at and
- * which a press was read at (tools/playtime-frames-check.py) */
+ * which a press was read at (tools/playtime-frames-check.py). And how many
+ * times it was asked for since the start, "ram_changes": a clock that goes
+ * up and down is seen there, between two looks at "ram_slow"
+ * (tools/putdown-walk-check.py) */
 void desk_note_ram(bool slow);
+bool desk_ram_slow(void);
 /* How many times MP4 has looked on the card for an album's cover (a folder
  * listed, a file asked after), "cover_looks": a look is made once for an
  * album and not once a frame while its card waits for its picture
@@ -119,8 +123,8 @@ unsigned desk_game_wait(unsigned ms);
 
 /* plat_input_flush's: the queued presses dropped, as on a handheld, and the
  * rest kept for the next poll (the socket's commands, the window closed, a
- * controller plugged in) */
-void desk_flush(void);
+ * controller plugged in), with the keys that came after `us` (platform.h) */
+void desk_flush(uint64_t us);
 
 /* POWER in a game: 1 down, 0 up, -1 none left (device_power_pressed) */
 int desk_power_edge(void);
@@ -131,7 +135,8 @@ int desk_power_edge(void);
  * same of itself (src/menu_runner.c, a question's in src/main.c): its
  * heading ("" for none, the in-game menu over a program's) as the screen,
  * the row under the cursor and its words, so a check's walk waits for the
- * screen a key opens rather than for a time (tools/deskwalk.py). `state`
+ * screen a key opens rather than for a time (tools/deskwalk.py). A menu over a
+ * game is said once a press is its own, and no more as the game goes on. `state`
  * also says each cursor drawn since its last ask (`trail`), so a held key's
  * every step is read however late the ask comes. */
 void desk_note_focus(const char *screen, int cursor, const char *name);
@@ -140,6 +145,12 @@ void desk_note_focus(const char *screen, int cursor, const char *name);
  * for `stats`' "media_reads", which a held list leaves as it was
  * (tools/allgames-check.py) */
 void desk_media_read(void);
+
+/* A frame of a shelf's Grid: its cells in sight, and how many of them had no
+ * cover yet (src/gamegrid.h), and what the covers kept for it hold now and at
+ * most, in bytes (src/gridcovers.h), for `stats`' "grid"
+ * (tools/gridcovers-check.py) */
+void desk_note_grid(int cells, int empty, size_t bytes, size_t most);
 
 /* A keyboard's text in desk mode (platform.h's plat_text): the computer's
  * keyboard is the handheld's buttons here, so text comes from tools/desk's

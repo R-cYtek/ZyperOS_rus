@@ -1,0 +1,23 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Stardew Valley, where it draws with the GPU driver's own OpenGL. Sourced by
+# libgl_ZyperOS.txt, after the port's script named its patch for the game
+# (MONOGAME_PATCH) and before the game.
+#
+# StardewLight.dll, beside this file, draws the light and the rain's tints in
+# one step with the way to the panel. It loads the port's patch first, and it
+# does nothing with a game, a port, a GPU or a panel it does not know: its
+# README.md says which. Only the port as PortMaster has it gets it: its patch
+# by its name, in its folder.
+pm_light=${BASH_SOURCE[0]%/*}/StardewLight.dll
+case ${MONOGAME_PATCH:-} in
+*/stardewvalley/dlls/StardewPatches.dll)
+  if [ -f "$MONOGAME_PATCH" ] && [ -f "$pm_light" ]; then
+    export ZYPEROS_PORT_PATCH=$MONOGAME_PATCH
+    export MONOGAME_PATCH=$pm_light
+    # Left by a start that ended in its first frames (StardewLight.cs, Mark)
+    export ZYPEROS_LIGHT_MARK=${USERDATA_PATH:+$USERDATA_PATH/stardew-light}
+  fi
+  ;;
+esac
+unset pm_light

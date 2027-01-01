@@ -15,6 +15,13 @@
  * verified again each time, and whether an app may start (gate) is answered
  * from that list and the pack itself, never from state-<level>.txt.
  *
+ * An image can bring its level's list (STORE_IMAGE_LISTS). A system with a new
+ * API level finds no list of it on the card, and with no network it would
+ * know no stop. The image's list holds while the card keeps none, one that
+ * does not verify, or one with a lower seq. Its signature is checked each
+ * time too, and it is never copied to the card: the launcher shows what can
+ * be installed from the card's own list, after the first refresh.
+ *
  * The commands
  * ------------
  *   zystore refresh          fetch this API level's list, verify it, keep it
@@ -66,8 +73,9 @@
  *                            new, one at a time, never a running app's
  *   zystore status           print the status file
  *
- * The launcher's device profile supplies ZYPEROS_STORE_STICK=1 for a
- * stick on either side. No other value grants the capability. Where
+ * The launcher says in ZYPEROS_STORE_HAS what an app may need and this
+ * handheld has, by its profile (src/appneeds.h: "stick video").
+ * Any other word grants nothing, and with none said it has nothing. Where
  * ZYPEROS_APPS_FIRST is set, only the exact listed id=digest pairs
  * are eligible. These constraints also apply to state and auto.
  *
@@ -204,6 +212,7 @@
  * with no handheld runs every command against a list it signed itself:
  *
  *   ZYSTORE_CHECK_KEYS     the keys' folder
+ *   ZYSTORE_CHECK_IMAGE    the folder of the image's own list
  *   ZYSTORE_CHECK_SOURCE   where the list is (http:// and file:// too)
  *   ZYSTORE_CHECK_MIRROR   stands in for "https://<host>/" in every pack's
  *                          and picture's address
@@ -220,6 +229,7 @@
 /* No first pack (ZYPEROS_APPS_FIRST, store/main.c) is larger: launch.sh's
  * APPS_FIRST_MOST */
 #include "appfirst.h"
+#include "appneeds.h"
 #define STORE_FIRST_MAX APPFIRST_MAX
 
 #include <stdbool.h>
@@ -246,6 +256,9 @@ enum {
 /* Where the catalog publishes its lists (docs/apps.md, "The list"): the
  * file is apps-<level>.txt there */
 #define STORE_SOURCE   "https://github.com/tarikbc/ZyperOS-Apps/releases/latest/download/"
+/* The list the image brought, apps-<level>.txt in this folder: res/apps/lists
+ * of the ZyperOS it was built from */
+#define STORE_IMAGE_LISTS "/usr/share/zyperos/catalog"
 /* The box's starter, which copies a pack's manifest and icon out (extract) */
 #define STORE_ZYAPP    "/usr/lib/zyperos/zyapp"
 /* The app launch.sh is running, its id on one line (run_app writes it

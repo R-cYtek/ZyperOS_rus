@@ -15,6 +15,7 @@
 #ifndef ZYPEROS_STORE_RUN_H
 #define ZYPEROS_STORE_RUN_H
 
+#include "appneeds.h"
 #include "store_model.h"
 
 #include <SDL.h>
@@ -140,7 +141,7 @@ typedef struct {
 	/* STW_CONSENT (src/store_run.c's own): a consent held to the kept
 	 * list's record of the app, as the card has it now */
 	stm_consent consent;
-	bool stick;
+	appneeds has;
 	const char *first; /* immutable for this launcher */
 	bool holds;
 } stw_req;

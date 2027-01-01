@@ -480,8 +480,8 @@ static void draw_scene(const mailbox_frame *f, bool border, bool overlay_live, b
 		 * a cell, so it is laid one to one; at the top, and under the level
 		 * bar while that is up (toastplace.h) */
 		const float ow = g_ov_w, oh = g_ov_h;
-		const float x0 = toast_place_x(g_surface_w, g_ov_w);
-		const float y0 = toast_place_y(unit_scale(), osd_live);
+		const float x0 = ov_place_x(g_surface_w, g_ov_w);
+		const float y0 = ov_place_y(unit_scale(), osd_live);
 
 		glBindTexture(GL_TEXTURE_2D, g_overlay_tex);
 		glUseProgram(g_prog_plain);

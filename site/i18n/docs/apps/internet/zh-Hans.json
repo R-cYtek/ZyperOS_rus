@@ -45,5 +45,6 @@
  "<strong>It says what it sends.</strong> In the manifest's reason, and in the pull request.": "<strong>说明它发送什么。</strong>写在清单的理由和拉取请求中。",
  "<strong>It holds an answer to a size.</strong> An answer must not fill the memory.": "<strong>限定响应的大小。</strong>响应不得占满内存。",
  "<strong>It checks who answers</strong>, when it does HTTPS: the certificate against the server's name. libcurl does it by itself. Never turn that check off.": "<strong>核实是谁在响应</strong>，在使用 HTTPS 时：将证书与服务器名称核对。libcurl 会自动完成。永远不要关闭这项检查。",
- "<strong>Its checks use no internet.</strong> The example's own check fetches from <code class=\"nb\">serve.py</code> on the same computer.": "<strong>它的检查不使用互联网。</strong>示例自带的检查从同一台电脑上的 <code class=\"nb\">serve.py</code> 抓取。"
+ "<strong>Its checks use no internet.</strong> The example's own check fetches from <code class=\"nb\">serve.py</code> on the same computer.": "<strong>它的检查不使用互联网。</strong>示例自带的检查从同一台电脑上的 <code class=\"nb\">serve.py</code> 抓取。",
+ "TCP and UDP, IPv4 and IPv6, as the C library gives them, but for <code class=\"nb\">MSG_PEEK</code>: a receive with it fails with <code class=\"nb\">EPERM</code>. Read the bytes and keep them.": "C 库提供的 TCP 和 UDP、IPv4 和 IPv6，但 <code class=\"nb\">MSG_PEEK</code> 除外：带它的接收会以 <code class=\"nb\">EPERM</code> 失败。请读出字节并自行保存。"
 }

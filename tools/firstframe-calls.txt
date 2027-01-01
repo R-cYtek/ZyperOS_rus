@@ -63,6 +63,7 @@ charge_limit_load
 charge_limit_sync the charger needs the saved limit before the charging screen opens
 chv_earned_load
 cli_asks
+clipcontrols_write a check's run alone (--shot with --clipcontrols, tools/clipcontrols-check.py): writes a picture and ends, never on a handheld
 clock24_load
 core_load
 coreopts_migrate
@@ -132,6 +133,7 @@ home_saved_write after the first picture: the next start's home
 home_select
 home_song_update
 home_touch
+home_zoom_load the Grid's size, which the first home is drawn at
 homesys_load
 homesys_setup
 hotend_main the hotspot's end, run beside the launcher as this program again: a run with its own argument, no home
@@ -299,6 +301,7 @@ restart_said_keys a key of the home, no work
 restore_place
 result_message
 saver_load
+saver_memory_slow two flags read, once the screensaver took the pass
 saver_pass
 scan_thread
 scraper_after_run
@@ -430,6 +433,7 @@ usleep
 view_load
 wdog_start
 wifi_scan
+wifi_ssid_said the --wifi argument's lines on a terminal: not in a normal start
 wifi_status
 wifi_up
 xs_moving

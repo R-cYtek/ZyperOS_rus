@@ -202,9 +202,13 @@ pub fn backup(src: &Source, parent: &Path, name: &str, progress: &mut dyn FnMut(
         return Err(CARD_GONE.into());
     }
     if let Some(m) = missed.first() {
-        let more = if missed.len() > 1 { format!(", nor {} more", missed.len() - 1) } else { String::new() };
-        let what = if m.path == "/" { "The card".to_string() } else { format!("\u{201c}{}\u{201d} on the card", m.path) };
-        return Err(format!("{what} could not be read{more}, so no backup was made: {}.", m.why));
+        // (each a whole message, which a language says in its own order)
+        return Err(match (m.path.as_str(), missed.len() - 1) {
+            ("/", 0) => format!("The card could not be read, so no backup was made: {}.", m.why),
+            ("/", more) => format!("The card could not be read, nor {more} more, so no backup was made: {}.", m.why),
+            (path, 0) => format!("\u{201c}{path}\u{201d} on the card could not be read, so no backup was made: {}.", m.why),
+            (path, more) => format!("\u{201c}{path}\u{201d} on the card could not be read, nor {more} more, so no backup was made: {}.", m.why),
+        });
     }
     if let Some((name, _)) = files.iter().find(|(_, e)| e.bytes > FAT_MOST).filter(|_| fat(parent)) {
         return Err(format!("{name} is larger than 4 GB, and that drive cannot hold a file that large. Save the backup somewhere else."));
@@ -441,6 +445,39 @@ mod tests {
         let p = crate::migplan::plan(&r, None, "roms");
         for l in links {
             assert!(p.skipped.iter().any(|s| s.path == l), "{l}: {:?}", p.skipped);
+        }
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// The folder has its name in the page's language ("ROCKNIX カード 2026-12-31"): each language's makes one on
+    /// this computer, which on Windows takes no : and the like, nor a dot or a space at the end
+    #[test]
+    fn a_backup_has_its_name_in_every_language() {
+        let base = std::env::temp_dir().join(format!("zyperos-migbackup-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let card = base.join("card");
+        std::fs::create_dir_all(card.join("roms/gba")).unwrap();
+        std::fs::write(card.join("roms/gba/A.gba"), b"game").unwrap();
+        let lang = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/lang");
+        let mut names = Vec::new();
+        for f in std::fs::read_dir(lang).unwrap() {
+            let f = f.unwrap().path();
+            let js = std::fs::read_to_string(&f).unwrap();
+            for key in ["\"Card\": \"", "\"{os} card\": \""] {
+                let at = js.find(key).unwrap_or_else(|| panic!("{} has no {key}", f.display())) + key.len();
+                let word = js[at..].split('"').next().unwrap().replace("{os}", "ROCKNIX");
+                names.push(format!("{word} 2026-12-31"));
+            }
+        }
+        assert_eq!(names.len(), 20, "two in each of the ten languages");
+        for name in names {
+            assert!(!name.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*']), "{name}: Windows takes no such name");
+            let b = backup(&Source::Folder { path: card.clone() }, &base, &name, &mut |_, _| {}, &AtomicBool::new(false)).unwrap();
+            assert_eq!(b.path, base.join(&name));
+            // (as the computer lists it, not only as it was asked for)
+            assert!(std::fs::read_dir(&base).unwrap().any(|e| e.unwrap().file_name() == name.as_str()), "{name} is not in its folder");
+            assert_eq!(std::fs::read(b.path.join("roms/gba/A.gba")).unwrap(), b"game");
+            delete(&b.path).unwrap();
         }
         std::fs::remove_dir_all(&base).unwrap();
     }

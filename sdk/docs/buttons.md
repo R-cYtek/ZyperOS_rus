@@ -62,7 +62,7 @@ else aim_with_the_dpad();
 
 An app that cannot work without a part says so in its manifest, with a `needs` line. The store then hides it on a handheld that lacks the part.
 
-An app that cannot work without a stick says `needs stick` in its manifest, and the store hides it on a handheld with none. `stick` is the one word there is: a stick of either side.
+An app that cannot work without a stick says `needs stick` in its manifest, and the store hides it on a handheld with none. `stick` is a stick of either side. The other word there is, `video`, is in [Video](video.md).
 
 ## Show a button as the handheld prints it
 

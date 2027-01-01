@@ -1,7 +1,7 @@
 # The R36S card's boot settings, read by its boot script before it
 # starts Linux. Edit on any computer; a line starting with # is off.
 # ZyperOS Installer writes the lines for the board you pick on its Board
-# step, and Update card changes the board and keeps your games.
+# step, and Update ZyperOS changes the board and keeps your games.
 #
 # BLACK SCREEN? R36S units come with different screens (panels), and the
 # card cannot tell which one yours has. With nothing set here it drives
@@ -160,9 +160,9 @@
 # line below and it stays with the first one; a handheld that already has the
 # quick one goes back at the start after next.
 # A screen that stays dark: hold POWER for ten seconds and start again. Still
-# dark? ZyperOS Installer's Update card brings the first loader back and keeps
-# your games. Then, before the first start, take the # off this line on the
-# card: without it the quick one is tried again after three starts.
+# dark? Update ZyperOS in ZyperOS Installer brings the first loader back and
+# keeps your games. Then, before the first start, take the # off this line on
+# the card: without it the quick one is tried again after three starts.
 #zy_quick=0
 #
 # The board ZyperOS Installer made this card for, by its id there (v21,

@@ -444,6 +444,119 @@ int main(void)
 		ck(land(400), "and the tape after it is right");
 	}
 
+	/* A clip: the last seconds, thinned to a state a second, on another tape */
+	for (i = 0; i < 4; i++) {
+		size_t n = 0, thin_n = 0, part_n = 0;
+		uint8_t *raw, *thin, *part;
+		static long map[LONGEST];
+		long frames, at, k;
+		int left, behind;
+
+		vary = i & 1;
+		fresh(30, 64u << 20);
+		play(900);
+		if (i & 2) {                     /* a state loaded and a reset in it */
+			ck(rw_cut_for(RW_LOAD), "a load in it");
+			M.sum ^= 0x99;
+			sums[901] = whole();
+			play(200);
+			ck(rw_cut_for(RW_RESET), "and a reset");
+			M.mem[5] ^= 9;
+			sums[1102] = whole();
+			play(200);
+		}
+		rw_hold();
+		live = whole();
+		raw = rw_pack_clip(10, &n);
+		ck(raw != NULL && whole() == live, "a clip is taken, the machine as it was");
+		thin = rw_thin(raw, n, 1.0, &thin_n);
+		ck(thin && thin_n < n, "with fewer states it is smaller");
+		frames = rw_piece(thin, thin_n);
+		ck(frames == rw_piece(raw, n) && frames >= 600 && frames < 600 + 60, "and as long, ten seconds");
+		/* The moment a load takes on the tape is no frame, and the clip has
+		 * none of it: what it is at the moment `at` was first at map[at] */
+		for (k = rw_last(), at = frames; at >= 0; at--, k--) {
+			while (i & 2 && (k == 901 || k == 1102)) k--;
+			map[at] = k;
+		}
+		ck(land(rw_last()), "and the game goes on");
+		free(raw);
+
+		/* On its own tape, as a clip is shown */
+		rw_stop();
+		memset(&M, 0, sizeof M);
+		M.n = MEM - 100;
+		ck(rw_start(&CORE, 60, 60.0, 64u << 20) && rw_unpack(thin, thin_n) && rw_began() && rw_hold(), "it goes on a tape");
+		ck(rw_last() - rw_first() == frames && whole() == live, "as long as it was, its end the machine's");
+		for (bad = 0, at = rw_first(); at < rw_last(); ) {
+			if (!rw_cell(at, &left) || left < 1) { bad++; break; }
+			for (k = 0; k < left; k++) {
+				rw_replay((int)k);
+				run();
+				rw_replay_end();
+				at++;
+				/* The moment before a load is the load's own frame */
+				bad += whole() != sums[map[at - rw_first()]];
+			}
+		}
+		ck(!bad, "played, every frame of it is the one there was");
+		for (bad = 0, k = 0; k < 60; k++) {
+			at = rw_first() + 1 + rand() % frames;
+			if (!rw_peek_to(at, &behind) || behind < 1) { bad++; continue; }
+			for (left = 0; left < behind; left++) { rw_replay(left); run(); }
+			rw_replay_end();
+			bad += whole() != sums[map[at - rw_first()]];
+		}
+		ck(!bad, "and so is any one looked at");
+		for (bad = 0, k = 0; k < 20; k++) {  /* pictures come in any order */
+			at = rw_first() + 1 + rand() % frames;
+			for (left = 0; left < W * H; left++) px[left] = (uint16_t)at;
+			rw_paste(at, px, W, H, W * 2, 2);
+			bad += !rw_show(at, &p) || p.at != at || ((const uint16_t *)p.px)[0] != (uint16_t)at;
+		}
+		ck(!bad, "a picture put in is there");
+
+		/* Trim: a part of it, from a state on */
+		at = rw_kept(rw_first() + 200);
+		{
+			const long end = at + 250, was = at - rw_first();
+
+			ck(rw_peek_to(end, &behind), "the part's end");
+			for (left = 0; left < behind; left++) { rw_replay(left); run(); }
+			rw_replay_end();
+			live = whole();
+			part = rw_cut_out(at, end, &part_n);
+			ck(part && rw_piece(part, part_n) == 250, "a part is cut out, as long as asked");
+			rw_stop();
+			ck(part && rw_start(&CORE, 60, 60.0, 64u << 20) && rw_unpack(part, part_n) && rw_began() && rw_hold(), "and is a clip");
+			ck(rw_last() - rw_first() == 250 && whole() == live, "with its own end");
+			for (bad = 0, at = rw_first(); at < rw_last(); ) {
+				if (!rw_cell(at, &left) || left < 1) { bad++; break; }
+				for (k = 0; k < left; k++) {
+					rw_replay((int)k);
+					run();
+					rw_replay_end();
+					at++;
+					bad += whole() != sums[map[was + (at - rw_first())]];
+				}
+			}
+			ck(!bad, "every frame of the part too");
+			for (k = 0; part && k < 200; k++) {   /* cut short anywhere: refused, nothing read past it */
+				const size_t cut = (size_t)rand() % part_n;
+				uint8_t *q = malloc(cut ? cut : 1);
+
+				memcpy(q, part, cut);
+				(void)rw_piece(q, cut);
+				free(rw_thin(q, cut, 1.0, &n));
+				free(q);
+			}
+		}
+		free(part);
+		free(thin);
+	}
+	vary = false;
+	fresh(30, 64u << 20);
+
 	/* A core that stops giving states: no rewind, and nothing else */
 	refuse = true;
 	play(30);

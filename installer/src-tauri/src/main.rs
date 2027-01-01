@@ -67,6 +67,7 @@ mod pico8;
 mod prefetch;
 mod pickers;
 mod savelogs;
+mod say;
 mod session;
 mod portmaster;
 mod panels;
@@ -379,7 +380,7 @@ fn import_backup_parent(app: AppHandle, folder: Option<String>) -> Result<(Strin
 async fn import_backup_pick(app: AppHandle, source: Option<migsource::Source>) -> Result<Option<(String, Option<u64>)>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let dialog = app.dialog().file().set_title("Choose where to save the backup");
+        let dialog = app.dialog().file().set_title(say::say("Choose where to save the backup"));
         let Some(p) = pickers::start(&app, pickers::BACKUP_TO, dialog).blocking_pick_folder() else { return Ok(None) };
         let p = p.into_path().map_err(|e| format!("Opening that: {e}"))?;
         if source.is_some_and(|s| migbackup::on_source(&s, &p)) {
@@ -398,7 +399,7 @@ async fn import_backup_pick(app: AppHandle, source: Option<migsource::Source>) -
 async fn import_pick_folder(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let picked = pickers::start(&app, pickers::BACKUP, app.dialog().file().set_title("Choose the card's backup")).blocking_pick_folder();
+        let picked = pickers::start(&app, pickers::BACKUP, app.dialog().file().set_title(say::say("Choose the card's backup"))).blocking_pick_folder();
         let picked = picked.map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).transpose()?;
         Ok(picked.map(|p| p.to_string_lossy().into_owned()))
     })
@@ -1251,7 +1252,7 @@ async fn check_image(path: String) -> Result<LocalImage, String> {
 async fn find_bios(app: AppHandle) -> Result<Option<Vec<bios::Found>>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let dialog = pickers::start(&app, pickers::BIOS, app.dialog().file().set_title("Choose a folder to look for BIOS files in"));
+        let dialog = pickers::start(&app, pickers::BIOS, app.dialog().file().set_title(say::say("Choose a folder to look for BIOS files in")));
         match dialog.blocking_pick_folder().map(|p| p.into_path()) {
             None => Ok(None),
             Some(Ok(dir)) => {
@@ -1281,7 +1282,7 @@ async fn bios_files(paths: Vec<String>) -> Result<Vec<bios::Found>, String> {
 async fn add_bios(app: AppHandle) -> Result<Option<(Vec<bios::Found>, Vec<String>)>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let Some(files) = pickers::start(&app, pickers::BIOS, app.dialog().file().set_title("Choose BIOS files")).blocking_pick_files() else { return Ok(None) };
+        let Some(files) = pickers::start(&app, pickers::BIOS, app.dialog().file().set_title(say::say("Choose BIOS files"))).blocking_pick_files() else { return Ok(None) };
         let paths = files.into_iter().map(|p| p.into_path()).collect::<Result<Vec<_>, _>>().map_err(|e| format!("Opening that file: {e}"))?;
         if let Some(d) = paths.first().and_then(|p| pickers::around(p)) {
             pickers::keep(&app, pickers::BIOS, d);
@@ -1305,7 +1306,7 @@ async fn add_bios(app: AppHandle) -> Result<Option<(Vec<bios::Found>, Vec<String
 async fn pick_bios(app: AppHandle, key: String) -> Result<Option<bios::Found>, String> {
     use tauri_plugin_dialog::DialogExt;
     let what = bios::ALL.iter().find(|b| b.key == key).ok_or("Unknown BIOS")?;
-    let title = format!("Choose your {}", what.names[0].rsplit('/').next().unwrap_or(what.names[0]));
+    let title = say::say_name("Choose your {name}", what.names[0].rsplit('/').next().unwrap_or(what.names[0]));
     tauri::async_runtime::spawn_blocking(move || {
         match pickers::start(&app, pickers::BIOS, app.dialog().file().set_title(title)).blocking_pick_file().map(|p| p.into_path()) {
             None => Ok(None),
@@ -1330,8 +1331,8 @@ async fn pick_image(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
         let picked = pickers::start(&app, pickers::IMAGE, app.dialog().file())
-            .set_title("Choose a ZyperOS card image")
-            .add_filter("ZyperOS card image", &["xz", "img"])
+            .set_title(say::say("Choose a ZyperOS card image"))
+            .add_filter(say::say("ZyperOS card image"), &["xz", "img"])
             .blocking_pick_file();
         match picked.map(|p| p.into_path()) {
             None => Ok(None),
@@ -1386,8 +1387,8 @@ async fn pick_stock_tree(app: AppHandle) -> Result<Option<stocktree::Stock>, Str
         let picked = app
             .dialog()
             .file()
-            .set_title("Choose the stock card's .dtb file")
-            .add_filter("Device tree", &["dtb"])
+            .set_title(say::say("Choose the stock card's .dtb file"))
+            .add_filter(say::say("Device tree"), &["dtb"])
             .blocking_pick_file();
         match picked.map(|p| p.into_path()) {
             None => Ok(None),
@@ -1407,8 +1408,8 @@ async fn pick_pico8(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
         let picked = pickers::start(&app, pickers::PICO8, app.dialog().file())
-            .set_title("Choose your PICO-8 for Raspberry Pi zip")
-            .add_filter("PICO-8 for Raspberry Pi", &["zip"])
+            .set_title(say::say("Choose your PICO-8 for Raspberry Pi zip"))
+            .add_filter(say::say("PICO-8 for Raspberry Pi"), &["zip"])
             .blocking_pick_file();
         match picked.map(|p| p.into_path()) {
             None => Ok(None),
@@ -1433,9 +1434,9 @@ async fn pick_games(app: AppHandle, folders: bool) -> Result<Vec<String>, String
     tauri::async_runtime::spawn_blocking(move || {
         let dialog = pickers::start(&app, pickers::GAMES, app.dialog().file());
         let picked = if folders {
-            dialog.set_title("Choose folders with your games").blocking_pick_folders()
+            dialog.set_title(say::say("Choose folders with your games")).blocking_pick_folders()
         } else {
-            dialog.set_title("Choose your games").blocking_pick_files()
+            dialog.set_title(say::say("Choose your games")).blocking_pick_files()
         }
         .unwrap_or_default();
         if let Some(d) = picked.first().and_then(|p| p.as_path()).and_then(pickers::around) {
@@ -1455,18 +1456,19 @@ async fn pick_games(app: AppHandle, folders: bool) -> Result<Vec<String>, String
 #[tauri::command]
 async fn pick_av(app: AppHandle, kind: audio::Kind, folders: bool) -> Result<Vec<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    let (key, what) = match kind {
-        audio::Kind::Music => (pickers::AV_MUSIC, "music"),
-        audio::Kind::Menu => (pickers::AV_MENU, "menu music"),
-        audio::Kind::Books => (pickers::AV_BOOKS, "audiobooks"),
-        audio::Kind::Videos => (pickers::AV_VIDEOS, "videos"),
+    // (each title whole: another language does not put one together this way)
+    let (key, of_folders, of_files) = match kind {
+        audio::Kind::Music => (pickers::AV_MUSIC, say::say("Choose folders with your music"), say::say("Choose your music")),
+        audio::Kind::Menu => (pickers::AV_MENU, say::say("Choose folders with your menu music"), say::say("Choose your menu music")),
+        audio::Kind::Books => (pickers::AV_BOOKS, say::say("Choose folders with your audiobooks"), say::say("Choose your audiobooks")),
+        audio::Kind::Videos => (pickers::AV_VIDEOS, say::say("Choose folders with your videos"), say::say("Choose your videos")),
     };
     tauri::async_runtime::spawn_blocking(move || {
         let dialog = pickers::start(&app, key, app.dialog().file());
         let picked = if folders {
-            dialog.set_title(format!("Choose folders with your {what}")).blocking_pick_folders()
+            dialog.set_title(of_folders).blocking_pick_folders()
         } else {
-            dialog.set_title(format!("Choose your {what}")).blocking_pick_files()
+            dialog.set_title(of_files).blocking_pick_files()
         }
         .unwrap_or_default();
         if let Some(d) = picked.first().and_then(|p| p.as_path()).and_then(pickers::around) {
@@ -1616,7 +1618,7 @@ pub(crate) fn picked(cover: &Option<PathBuf>, video: &Option<PathBuf>) {
 async fn pick_art_file(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let picked = pickers::start(&app, pickers::ART, app.dialog().file().set_title("Choose the box art").add_filter("Pictures", &["png", "jpg", "jpeg"])).blocking_pick_file();
+        let picked = pickers::start(&app, pickers::ART, app.dialog().file().set_title(say::say("Choose the box art")).add_filter(say::say("Pictures"), &["png", "jpg", "jpeg"])).blocking_pick_file();
         let picked = picked.map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).transpose()?;
         if let Some(d) = picked.as_ref().and_then(|p| p.parent()) {
             pickers::keep(&app, pickers::ART, d);
@@ -1688,7 +1690,7 @@ fn chosen(picks: &std::sync::Mutex<Vec<PathBuf>>, from: Option<String>) -> Optio
 async fn pick_video_file(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let picked = pickers::start(&app, pickers::VIDEO, app.dialog().file().set_title("Choose the video").add_filter("MP4 videos", &["mp4"])).blocking_pick_file();
+        let picked = pickers::start(&app, pickers::VIDEO, app.dialog().file().set_title(say::say("Choose the video")).add_filter(say::say("MP4 videos"), &["mp4"])).blocking_pick_file();
         let picked = picked.map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).transpose()?;
         if let Some(d) = picked.as_ref().and_then(|p| p.parent()) {
             pickers::keep(&app, pickers::VIDEO, d);
@@ -1835,7 +1837,7 @@ async fn picked_picture(path: String) -> Result<tauri::ipc::Response, String> {
 async fn pick_save_file(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let d = app.dialog().file().set_title("Choose a save file").add_filter("Save files", &["srm", "sav", "dsv"]);
+        let d = app.dialog().file().set_title(say::say("Choose a save file")).add_filter(say::say("Save files"), &["srm", "sav", "dsv"]);
         let picked = pickers::start(&app, pickers::SAVES, d).blocking_pick_file();
         let picked = picked.map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).transpose()?;
         if let Some(p) = &picked {
@@ -1852,8 +1854,8 @@ async fn pick_save_file(app: AppHandle) -> Result<Option<String>, String> {
 async fn pick_state_files(app: AppHandle) -> Result<Vec<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let d = app.dialog().file().set_title("Choose a state, and its picture")
-            .add_filter("States and pictures", &["state", "bmp", "png", "jpg", "jpeg"]);
+        let d = app.dialog().file().set_title(say::say("Choose a state, and its picture"))
+            .add_filter(say::say("States and pictures"), &["state", "bmp", "png", "jpg", "jpeg"]);
         let picked = pickers::start(&app, pickers::SAVES, d).blocking_pick_files().unwrap_or_default();
         let picked: Vec<PathBuf> = picked.into_iter().map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).collect::<Result<_, _>>()?;
         if let Some(p) = picked.first() {
@@ -2027,7 +2029,7 @@ fn backup_folder(app: AppHandle) -> Option<String> {
 async fn pick_backup_folder(app: AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
-        let picked = pickers::start(&app, pickers::BACKUP, app.dialog().file().set_title("Choose where to copy the game")).blocking_pick_folder();
+        let picked = pickers::start(&app, pickers::BACKUP, app.dialog().file().set_title(say::say("Choose where to copy the game"))).blocking_pick_folder();
         let picked = picked.map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).transpose()?;
         if let Some(d) = &picked {
             pickers::keep(&app, pickers::BACKUP, d);
@@ -2185,7 +2187,7 @@ async fn save_logs(app: AppHandle, facts: Vec<(String, String)>, day: String) ->
             Ok(_) => return Ok(Some("the Desktop".into())),
             Err(e) => log_line!("the logs on the Desktop: {e}"),
         }
-        let picked = app.dialog().file().set_title("Save the logs").set_file_name(format!("{name}.zip")).add_filter("Zip", &["zip"]).blocking_save_file();
+        let picked = app.dialog().file().set_title(say::say("Save the logs")).set_file_name(format!("{name}.zip")).add_filter("Zip", &["zip"]).blocking_save_file();
         let Some(path) = picked else { return Ok(None) };
         let path = path.into_path().map_err(|e| e.to_string())?;
         std::fs::write(&path, &bytes).map_err(|e| format!("The logs were not saved: {e}"))?;
@@ -2250,7 +2252,7 @@ async fn pick_replace_file(app: AppHandle, tag: String) -> Result<Option<String>
     use tauri_plugin_dialog::DialogExt;
     let exts: Vec<&'static str> = games::SHELVES.iter().find(|s| s.tag == tag).map(|s| s.exts.iter().copied().filter(|e| *e != "m3u").collect()).unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
-        let picked = pickers::start(&app, pickers::REPLACE, app.dialog().file().set_title("Choose the new game file").add_filter("Game files", &exts)).blocking_pick_file();
+        let picked = pickers::start(&app, pickers::REPLACE, app.dialog().file().set_title(say::say("Choose the new game file")).add_filter(say::say("Game files"), &exts)).blocking_pick_file();
         let picked = picked.map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).transpose()?;
         if let Some(d) = picked.as_ref().and_then(|p| p.parent()) {
             pickers::keep(&app, pickers::REPLACE, d);
@@ -2275,7 +2277,7 @@ async fn pick_missing_file(app: AppHandle, name: String) -> Result<Option<String
     use tauri_plugin_dialog::DialogExt;
     let ext = Path::new(&name).extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
-        let title = format!("Choose {}", Path::new(&name).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        let title = say::say_name("Choose {name}", &Path::new(&name).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
         let picked = pickers::start(&app, pickers::MISSING, app.dialog().file().set_title(title).add_filter(&ext, &[ext.as_str()])).blocking_pick_file();
         let picked = picked.map(|p| p.into_path().map_err(|e| format!("Opening that: {e}"))).transpose()?;
         if let Some(d) = picked.as_ref().and_then(|p| p.parent()) {
@@ -5126,7 +5128,7 @@ fn main() {
                                                  game_on_card,
                                                  tmdb::tmdb_search, tmdb::tmdb_details, tmdb::tmdb_season,
                                                  tmdb::tmdb_poster, albumart::album_art_find, albumart::album_art_get, lookup::lookup_picture, lookup::video_allow, lookup::show_av, lookup::pick_cover_file,
-            art::art_region, art_search, art_one, picked_video, open_page, artwork::artwork_skip, appset::settings_load, appset::settings_theme, appset::settings_tmdb_key, appset::cache_sizes, appset::cache_clear, doneshow::notify_allow, doneshow::notify_done,
+            art::art_region, art_search, art_one, picked_video, open_page, artwork::artwork_skip, appset::settings_load, appset::settings_theme, appset::settings_tmdb_key, appset::cache_sizes, appset::cache_clear, doneshow::notify_allow, doneshow::notify_done, say::say_in,
             screenscraper::ss_state, screenscraper::ss_sign_in, screenscraper::ss_sign_out, screenscraper::ss_search, screenscraper::ss_picture, screenscraper::ss_take, screenscraper::ss_fetch])
         .build(tauri::generate_context!())
         .expect("ZyperOS Installer could not start")

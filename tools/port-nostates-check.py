@@ -110,7 +110,7 @@ def launcher(tmp, desk, listed, old=False, stuck=False, shared=False, queue_fail
     desk.card_sounds(card)
     pm = card / 'Roms/Ports/PortMaster'
     pm.mkdir(parents=True, exist_ok=True)
-    (pm / 'pugwash').touch()
+    (pm / 'pugwash').write_text('#\n')
     flags.mkdir()
     shutil.copy(LIST, card / 'ZyperOS/portstates.txt')
     if listed:

@@ -59,6 +59,44 @@ def reading(fd):
 '''
 
 
+def given(others, more=''):
+    """The menu over a port: portkeys's files taken for its own, nothing opened for a look, and with one missing
+    the look of any other start. `others` lets go of what the case found before"""
+    return f'''	{{
+		char gift[128];
+		uint64_t up;
+
+		{others}
+		w_opens = w_shut = 0;
+		snprintf(gift, sizeof gift, "up=1234567890123 motor=%d %d:%d %d:%d %d:%d %d:%d", w_node(W_PAD), w_node(W_PAD),
+		         FD(W_PAD), w_node(W_KEYS), FD(W_KEYS), w_node(W_JACK), FD(W_JACK), w_node(W_POWER), FD(W_POWER));
+		setenv(PORTPAD_GIFT, gift, 1);
+		up = plat_input_given();
+		CHECK(up == 1234567890123u && w_shut == 4 && !getenv(PORTPAD_GIFT), "the files taken, for this program alone");
+		input_scan();
+		CHECK(fd_pad == FD(W_PAD) && fd_keys == FD(W_KEYS) && fd_power == FD(W_POWER) && jack_fd == FD(W_JACK), "each in its place");
+		CHECK(w_opens == 0, "and no device opened for a look");
+		{more}
+		CHECK(!padgift_again(false), "all of them there: no second look");
+		CHECK(plat_input_given() == 0, "no word of them: none");
+		{others}
+		w_opens = 0;
+		snprintf(gift, sizeof gift, "up=0 motor=-1 %d:%d", w_node(W_PAD), FD(W_PAD));
+		setenv(PORTPAD_GIFT, gift, 1);
+		CHECK(plat_input_given() == 0, "no MENU let go");
+		input_scan();
+		CHECK(fd_pad == FD(W_PAD) && fd_keys == -1 && w_opens == 0, "the one that was given");
+		CHECK(padgift_again(true), "one is missing");
+		input_scan();
+		CHECK(fd_pad == FD(W_PAD) && fd_keys == FD(W_KEYS) && fd_power == FD(W_POWER) && jack_fd == FD(W_JACK), "found by a look");
+		CHECK(w_opens == w_all() - 1, "and the one that was given not opened again");
+		setenv(PORTPAD_GIFT, "up=5 motor=-1 3:7 garbage", 1);
+		CHECK(plat_input_given() == 5 && padgift_n == 0, "a file that is not there is passed over");
+		unsetenv(PORTPAD_GIFT);
+	}}
+'''
+
+
 def function(path, head):
     """A function of `path` whole, from its first line to the brace that closes it"""
     text = (ROOT / path).read_text()
@@ -77,8 +115,19 @@ def between(path, first, last):
     return f'#line {text[:at].count(chr(10)) + 1} "{path}"\n' + text[at:text.index(last, at)]
 
 
+# What each kept device is asked as it is opened (src/device/padq.h, diatom/port/padwait.h)
+PADQ = 'static bool padq_wall;\n' + function('src/device/padq.h', 'static inline void padq_open(int fd)\n{')
+# And the files portkeys gives the in-game menu over a port (src/device/padgift.h), with its two names from
+# src/portpad.h, whose portpad_is_copy is NOCOPY's here
+GIFT_NAMES = ''.join(l + '\n' for l in (ROOT / 'src/portpad.h').read_text().splitlines() if l.startswith('#define PORTPAD_GIFT'))
+PADGIFT = ('static int w_shut;\nstatic int w_fcntl(int fd, int cmd, int v) '
+           '{ (void)cmd; if (fd < W_FD) { errno = EBADF; return -1; } w_shut += v == FD_CLOEXEC; return 0; }\n'
+           '#define fcntl(fd, cmd, v) w_fcntl(fd, cmd, v)\n' + GIFT_NAMES +
+           (ROOT / 'src/device/padgift.h').read_text().replace('#include "portpad.h"\n', '') + '#undef fcntl\n')
+PADCLOCK = 'static bool g_pad_mono;\n' + function('diatom/port/padwait.h', 'static inline bool diatom_pad_clock(int fd)\n{')
+
 CASES = {
-    'the launcher, pixel2.c': (BITS + NOCOPY + '''
+    'the launcher, pixel2.c': (BITS + NOCOPY + PADQ + PADGIFT + '''
 #define RK_JACK 1
 #define RK_FN_SW -1
 static int fd_pad, pad_node, motor_node, fd_keys, fd_power, jack_fd, mute_fd;
@@ -93,8 +142,9 @@ static void plat_motor_found(bool on) { own_motor = on; }
 	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
 	CHECK(jack_fd == FD(W_JACK), "the jack");
 	CHECK(own_motor && motor_node == w_node(W_PAD), "the motor");
-''' + OWN),
-    'the launcher, brick.c': (BITS + NOCOPY + '''
+''' + OWN + given('fd_pad = pad_node = motor_node = fd_keys = fd_power = jack_fd = mute_fd = -1;',
+                    'CHECK(motor_node == w_node(W_PAD), "the motor");')),
+    'the launcher, brick.c': (BITS + NOCOPY + PADQ + PADGIFT + '''
 static int fd_pad, fd_keys, fd_power, jack_fd;
 static bool plat_in_wants_axis(int code) { return code < 2; }
 static void plat_in_axis(int c, int v, int a, int b, int f) { (void)c; (void)v; (void)a; (void)b; (void)f; }
@@ -105,8 +155,8 @@ static void plat_in_axis(int c, int v, int a, int b, int f) { (void)c; (void)v; 
 	CHECK(fd_pad == FD(W_PAD), "the joypad");
 	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
 	CHECK(jack_fd == FD(W_JACK), "the jack");
-''' + OWN),
-    'the launcher, rg35xxsp.c': (BITS + NOCOPY + '''
+''' + OWN + given('fd_pad = fd_keys = fd_power = jack_fd = -1;')),
+    'the launcher, rg35xxsp.c': (BITS + NOCOPY + PADQ + PADGIFT + '''
 static int fd_pad, pad_node, fd_keys, fd_power, jack_fd;
 static void stick_probe(void) { }
 ''' + function('src/device/rg35xxsp.c', 'static void input_scan(void)\n{')
@@ -118,8 +168,8 @@ static void stick_probe(void) { }
 	CHECK(fd_pad == FD(W_PAD) && pad_node == w_node(W_PAD), "the joypad");
 	CHECK(fd_keys == FD(W_KEYS), "the volume keys");
 	CHECK(jack_fd == FD(W_JACK), "the jack");
-''' + OWN + reading('jack_fd')),
-    "Diatom, port/pixel2.c": (BITS + '''
+''' + OWN + given('fd_pad = pad_node = fd_keys = fd_power = jack_fd = -1;') + JACKS + reading('jack_fd')),
+    "Diatom, port/pixel2.c": (BITS + PADCLOCK + '''
 #define RK_JACK 1
 static int g_pad_fd, g_keys_fd, g_jack_fd;
 static char g_pad_path[32], g_motor_path[32];
@@ -137,7 +187,7 @@ static char g_pad_path[32], g_motor_path[32];
 	CHECK(g_jack_fd == FD(W_JACK), "the jack");
 	CHECK(!g_motor_path[0], "the motor is a plugged-in pad's");
 ''' + OWN + reading('g_jack_fd')),
-    "Diatom, port/brick.c": (BITS + '''
+    "Diatom, port/brick.c": (BITS + PADCLOCK + '''
 static int g_pad_fd, g_keys_fd, g_jack_fd, g_axis_max;
 ''' + function('diatom/port/brick.c', 'static void input_scan(void)\n{'), '''
 	g_pad_fd = g_keys_fd = g_jack_fd = -1;
@@ -240,7 +290,15 @@ static ssize_t w_plugs(void *to, size_t len)
 	w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
 	usbpad_poll(false, 0);
 	diatom_port_usb(&u);
-	CHECK(u.pressed == DIATOM_BIT(DIATOM_BTN_MENU), "the guide is MENU");
+	CHECK(u.pressed == DIATOM_BIT(DIATOM_BTN_MENU) && !usbpad_menu_up(), "the guide is MENU");
+	w_us = 7000000;
+	w_put(W_XBOX, EV_KEY, BTN_MODE, 0);
+	w_us = 7030000;
+	w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+	usbpad_poll(false, 0);
+	CHECK(usbpad_menu_up() == 7000000, "when it was let go, by the kernel's clock");
+	usbpad_poll(false, 0);
+	CHECK(!usbpad_menu_up(), "in that poll alone");
 
 	/* The menu's time over a pause, and an unplug */
 	usbpad_reset();
@@ -756,6 +814,42 @@ const usb_port *plat_usb_port(void) { return &w_port; }
 	outdev_poll(&st);
 	CHECK(st.edges == i && !st.held[IN_ACCEPT], "a press a flush threw away");
 
+	/* The menu over a game (plat_input_flush_to): what the pad had up to
+	 * the let-go of its MENU goes, and MENU again after it is the menu's,
+	 * one a poll, so the next is for the screen that the first opens */
+	w_there[W_XBOX] = true;
+	w_made[w_nmade++] = w_node(W_XBOX);
+	outdev_poll(&st);
+	for (i = 0; i < 4; i++) {
+		w_us = 5000000 + (uint64_t)i * 30000;
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 1);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+		w_us += 20000;
+		w_put(W_XBOX, EV_KEY, BTN_MODE, 0);
+		w_put(W_XBOX, EV_SYN, SYN_REPORT, 0);
+	}
+	outdev_flush_to(5050000);          /* the second one's let-go */
+	CHECK(padq_waits(), "what is kept needs no wait");
+	memset(&st, 0, sizeof st);
+	outdev_poll(&st);
+	CHECK(st.pressed[IN_MENU] && st.edges == 2, "MENU made since is read, that one alone");
+	memset(&st, 0, sizeof st);
+	outdev_poll(&st);
+	CHECK(st.pressed[IN_MENU] && st.edges == 2, "and the one after it by the next poll");
+	memset(&st, 0, sizeof st);
+	outdev_poll(&st);
+	CHECK(!st.edges && !padq_waits(), "and no more");
+	/* One kept and its pad pulled out: not the next one's */
+	w_us = 6000000;
+	w_put(W_XBOX, EV_KEY, BTN_SOUTH, 1);
+	outdev_flush_to(5000000);
+	CHECK(padq_waits(), "one is kept");
+	w_there[W_XBOX] = false;
+	outdev_poll(&st);
+	CHECK(!padq_waits(), "a pad that is gone keeps nothing");
+	for (i = 0; i < IN_COUNT; i++) CHECK(!st.held[i], "button %d held by a pad that is gone", i);
+	w_qn[W_XBOX] = 0;
+
 	/* Over a stopped port: held alone, one plugged in meanwhile too */
 	CHECK(plat_usb_pad() == 1, "a keyboard is something plugged in");
 	outdev_alone(1u << OUTPAD_PAD | 1u << OUTPAD_KEYS, false);
@@ -769,8 +863,9 @@ const usb_port *plat_usb_port(void) { return &w_port; }
 STUB = '''
 /* What outdev.c takes from the launcher: in_state's `held`, and sysfs's bus */
 #include <sys/inotify.h>
-typedef struct { bool held[IN_COUNT]; int edges; } in_state;
-static void plat_in_out(in_state *st, in_button b, bool down) { st->held[b] = down; st->edges++; }
+typedef struct { bool held[IN_COUNT], pressed[IN_COUNT]; int edges; } in_state;
+/* A press at the let-go, as MENU's is (src/inengine.h) */
+static void plat_in_out(in_state *st, in_button b, bool down) { st->pressed[b] |= st->held[b] && !down; st->held[b] = down; st->edges++; }
 static int inotify_init1(int f) { (void)f; return W_WATCH; }
 static int inotify_add_watch(int fd, const char *p, uint32_t m) { (void)fd; (void)p; (void)m; return 1; }
 static FILE *w_fopen(const char *path, const char *mode)

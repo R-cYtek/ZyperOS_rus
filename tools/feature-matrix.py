@@ -1251,13 +1251,10 @@ def ports32(h):
     return no(h.img.why_off("BR2_PACKAGE_LIB32", "the 32-bit libraries"))
 
 
-def first_app(h):
-    """The Board item of the first app that was started on this handheld, by
-    hand: APPS_TRIED of its card's start script, where a script two handhelds
-    share has a line for each (`smartpro) APPS_TRIED=...`). Empty: none yet"""
+def apps_open(h):
+    """Whether its card's start script opens every app in a release (APPS_OPEN=1)"""
     text = (ROOT / "sd" / h.image_id / "device.sh").read_text()
-    tried = dict(re.findall(r"^(?:(\S+)\) *)?APPS_TRIED=(\d*)", text, re.M))
-    return tried.get(h.id, tried.get("*", tried.get("", "")))
+    return re.findall(r"^APPS_OPEN=(\S*)", text, re.M) == ["1"]
 
 
 def apps(h, helper="DEV_HELPER_APPS"):
@@ -1267,9 +1264,8 @@ def apps(h, helper="DEV_HELPER_APPS"):
         return no(f"`HAS_APPS=0` in `sd/{h.image_id}/device.sh`" + (f": {words}" if words else ""))
     if not h.helper(helper):
         return unhelped(h, helper, "app store" if helper == "DEV_HELPER_STORE" else "tools for apps")
-    if not first_app(h):
-        return no(f"a release has it once a first app was started on one, by hand (`APPS_TRIED` in "
-                  f"`sd/{h.image_id}/device.sh`)")
+    if not apps_open(h):
+        return no(f"it is not open in a release yet (`APPS_OPEN` in `sd/{h.image_id}/device.sh`)")
     return yes()
 
 
@@ -1303,6 +1299,8 @@ def port_vulkan(h):
         return unhelped(h, "DEV_HELPER_PORTS", "PortMaster")
     if not h.img.on("BR2_PACKAGE_FNA3D"):
         return no(h.img.why_off("BR2_PACKAGE_FNA3D", "ZyperOS's FNA3D"))
+    if not h.img.on("BR2_PACKAGE_MESA3D_VULKAN"):
+        return no(h.img.why_off("BR2_PACKAGE_MESA3D_VULKAN", "the second Mesa, for ports that are not made with FNA"))
     return yes()
 
 
@@ -1897,7 +1895,12 @@ ROWS = [
     row("Display", "Album",
         "Yes on every handheld: shared code, with nothing of the hardware in it",
         everywhere, [],
-        add="nothing", check="`make check-album`, `make check-album-walk`", since="1.1.3"),
+        add="nothing", check="`make check-album`, `make check-album-walk`, `make check-clip-walk`", since="1.1.3"),
+    row("Display", "Album: Select Several, Sort By and slideshow music",
+        "Yes on every handheld: shared code, with nothing of the hardware in it. Select Several in Album's MENU, "
+        "Sort By on Y, and music in the slideshow beside MP4's queue",
+        everywhere, [],
+        add="nothing", check="`make check-album-walk`, `make check-mp4aside`", since="1.1.3"),
     row("Display", "Recording the whole screen",
         "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports; and "
         "`rec_measured` says that a game was measured on that handheld to keep its speed under it",
@@ -1930,15 +1933,34 @@ ROWS = [
         everywhere, ["video_big"],
         add="nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured",
         check="`make check-video-pages`, `make check-vidwatch`", since="1.1.3"),
+    row("Sound", "One video player in MP4 and Album",
+        "Yes on every handheld: the launcher's own. Both apps open it: rewind and fast forward on L2 and R2, and for "
+        "recordings and clips one picture at a time and slow motion, a loop and the VHS Effect",
+        everywhere, add="nothing: it comes with the launcher", check="`make check-video-opens`, `make check-video-pages`",
+        since="1.1.3"),
+    row("Sound", "Immich videos in the video player",
+        "Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`): Album opens a video of your Immich "
+        "server in the same player",
+        by_wifi, ["wifi"],
+        add="nothing of its own, where it has Wi-Fi", check="`make check-immich-walk`", since="1.1.3"),
     row("Sound", "Fast Forward Sound",
         "Diatom plays the samples a core supplies at the speed the game reaches",
         everywhere, add="nothing. Diatom and the launcher's hotkeys provide it",
         check="`make -C diatom check-fastforward`, `make check-hotkeys`", guide="in-a-game"),
     row("Sound", "Rewind and Slow Motion",
         "Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say "
-        "which systems rewind from the start. Not for a system whose cores draw with the GPU",
-        everywhere, add="nothing. Diatom and the launcher's Rewind and Speed page provide it",
-        check="`make -C diatom check-rewind`, `make check-hotkeys`", guide="in-a-game"),
+        "which systems rewind from the start. Not for a system whose cores draw with the GPU. X in a rewind keeps the last "
+        "half minute as a clip, which Album plays in the same core, for each core that was measured to play it as it was "
+        "(`diatom/src/clipcores.h`)",
+        everywhere, add="nothing. Diatom and the launcher's Rewind and Speed page provide it. A core of its own build gets its row with "
+                        "`mk/clipcores-check.sh`",
+        check="`make -C diatom check-rewind`, `make check-hotkeys`, `make check-clipcores`", guide="in-a-game"),
+    row("Sound", "Clips from a rewind",
+        "Yes on every handheld: X while you hold Rewind saves the last 30 seconds, Album plays it and the game can be "
+        "played on from any moment. Only with an emulator that was measured to play one back "
+        "(`diatom/src/clipcores.h`)",
+        everywhere, add="nothing. A new or changed core is measured first (`mk/clipcores-check.sh`)",
+        check="`make check-clipcores`, `make check-clip-walk`", since="1.1.3"),
     row("Sound", "Game Volume",
         "A song and a game at once: Quick Settings has the game's level under the song when the launcher, Diatom "
         "and mp4d share one output",
@@ -2134,16 +2156,18 @@ ROWS = [
         check="`make check-portlibs`", guide="portmaster"),
     row("Games and ports", "Vulkan for ports",
         "Yes where it runs ports and its image carries ZyperOS's FNA3D, which draws a port made with FNA with Vulkan "
-        "when the player picks it on the port's details",
-        port_vulkan, ["DEV_HELPER_PORTS", "pkg:FNA3D"],
-        add="`BR2_PACKAGE_FNA3D=y` in its defconfig, on a Mesa Vulkan driver, and a port seen with it on a real one",
-        check="`make check-portgfx`, `make check-pico8-display`", guide="portmaster", since="1.1.3"),
+        "when the player picks it on the port's details, and the second Mesa (`package/mesa3d-vulkan`), which does it "
+        "for the others",
+        port_vulkan, ["DEV_HELPER_PORTS", "pkg:FNA3D", "pkg:MESA3D_VULKAN"],
+        add="`BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its defconfig, on a GPU that Mesa has a "
+            "Vulkan driver for, and a port of each kind seen with it on a real one",
+        check="`make check-portgfx`, `make check-portvk`, `make check-pico8-display`", guide="portmaster", since="1.1.3"),
     row("Games and ports", "App store",
         "Yes where its image's build carries `DEV_HELPER_STORE` and it starts apps: `HAS_APPS=1` in its device.sh, "
-        "and a first app started on one, by hand (`APPS_TRIED`)",
+        "and `APPS_OPEN=1`, which opens every app in a release too. Not tried yet until Limit Test passed on one",
         lambda h: apps(h, "DEV_HELPER_STORE"), ["DEV_HELPER_STORE", "DEV_HELPER_APPS", "sh:HAS_APPS"],
         add="`DEV_HELPER_APPS` and `DEV_HELPER_STORE` in its build with `HAS_APPS=1` in its device.sh, its kernel's "
-            "level (`docs/apps.md`), and `APPS_TRIED` once Limit Test ran on one",
+            "level (`docs/apps.md`), `APPS_OPEN=1` to open it in a release, and Limit Test passed on one",
         check="`make check-zyapp`, `make check-appslevel`, `make check-app-run`", guide="apps", since="1.1.3",
         needs=[(None, lambda h: h.helper("DEV_HELPER_APPS") == h.img.sh("HAS_APPS")[0],
                 "one of `DEV_HELPER_APPS` (its image's build) and `HAS_APPS=1` (its device.sh) without the other")]),
@@ -2157,8 +2181,10 @@ ROWS = [
         add="nothing of its own, where it starts apps", check="`make check-zyapp`", guide="books", since="1.1.3"),
     row("Games and ports", "Video in apps",
         "Yes where it starts apps and the profile's `video` lists what it plays for one, measured on that handheld",
-        app_video, ["video", "DEV_HELPER_APPS", "sh:HAS_APPS"],
-        add="the profile's `video`, from `tools/zyvideo-bench.c` run on one", check="`make check-zyvideo`", since="1.1.3"),
+        app_video, ["video", "video_memory.devfreq", "video_memory.hz", "DEV_HELPER_APPS", "sh:HAS_APPS"],
+        add="the profile's `video`, from `tools/zyvideo-bench.c` run on one, and its `video_memory` where boards of it "
+            "differ in their memory",
+        check="`make check-zyvideo`, `make check-devices`", since="1.1.3"),
     row("Games and ports", "Save states for Java games",
         "Yes where its image carries CRIU, which writes a running Java game to files and starts it again from them",
         java_states, ["pkg:ZYPEROS_CRIU"],
@@ -2710,7 +2736,10 @@ def matrix(hs):
             ") has a column of its own: its profile is its own, its image's build and config the other's.", ""]
     clones = clone_boards()
     if clones:
-        out += [f"The R36S's column holds for its clone boards too, which wear its profile: {clones}.", ""]
+        # The profile's video is for the memory it was measured with (dev_plays_video), and theirs is slower
+        but = " In one row it does not: Video in apps is for the R36S's own board, as no clone board was measured." if \
+            next(h for h in every if h.id == "r36s").v("video") else ""
+        out += [f"The R36S's column holds for its clone boards too, which wear its profile: {clones}.{but}", ""]
     groups = []
     for r in ROWS:
         if r["group"] not in groups:
@@ -2913,8 +2942,11 @@ SITE = {
     "MENU on a handheld with no MENU key": None,
     "Music player": None,
     "Shows and films in MP4": None,
+    "One video player in MP4 and Album": None,
+    "Immich videos in the video player": None,
     "Fast Forward Sound": None,
     "Rewind and Slow Motion": None,
+    "Clips from a rewind": None,
     "Game Volume": None,
     "Search page and All Games": None,
     "Free games on a new card": None,
@@ -2971,6 +3003,7 @@ SITE = {
     "Album backup to Immich": None,
     "Album on Wi-Fi File Transfer's page": None,
     "Album": None,
+    "Album: Select Several, Sort By and slideshow music": None,
     "Recording the whole screen": None,
     "Clock screensaver": None,
     "A screenshot as a game's cover": None,

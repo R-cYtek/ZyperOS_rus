@@ -53,15 +53,17 @@ static void interrupt_play(const char *film, const char *song, bool stall, bool 
 {
 	atomic_store(&blocked, stall);
 	begin(film, 13.5, false);
+	/* On its way from the keyframe to its place: pictures decoded, and
+	 * none of them out */
+	const int from = atomic_load(&received);
 	const double deadline = mono() + 3;
-	while (mono() < deadline && !(stall ? far_waits() :
-	       __atomic_load_n(&g_shm->serial, __ATOMIC_ACQUIRE) != g_was)) {
+	while (mono() < deadline && !(stall ? far_waits() : atomic_load(&received) > from + 2)) {
 		struct pollfd fd = { .fd = g_wake[0], .events = POLLIN };
 		unsigned char buf[128];
 		if (poll(&fd, 1, 10) > 0) (void)read(fd.fd, buf, sizeof buf);
 	}
-	CHECK(!atomic_load(&g_given) && (stall ? far_waits() :
-	      __atomic_load_n(&g_shm->serial, __ATOMIC_ACQUIRE) != g_was),
+	CHECK(!atomic_load(&g_given) && __atomic_load_n(&g_shm->serial, __ATOMIC_ACQUIRE) == g_was &&
+	      (stall ? far_waits() : atomic_load(&received) > from + 2),
 	      "still waiting for picture during %s", stall ? "blocked read" : "preroll");
 	if (replace) {
 		qcmd q = { .c = C_PLAY, .speed = 1, .sound = -1, .subs = -1, .play = 42 };
@@ -76,8 +78,40 @@ static void interrupt_play(const char *film, const char *song, bool stall, bool 
 	atomic_store(&blocked, 0);
 }
 
+/* A jump before the first picture, forward and back: the sound is at the new
+ * place at once, and the first picture shown is that place's. */
+static void jump_while_opening(const char *film, double to)
+{
+	const double deadline = mono() + 10;
+
+	atomic_store(&resume_probe, 1);
+	begin(film, 13.5, false);
+	const int from = atomic_load(&received);
+	while (mono() < deadline && atomic_load(&received) < from + 3) usleep(2000);
+	CHECK(!atomic_load(&shown_n) && !atomic_load(&g_given), "no picture yet as the jump to %.1f comes", to);
+	send_cmd(&(qcmd){ .c = C_SEEK, .at = to });
+	const bool ok = sound(10) && wait_for_output(&shown_n, 10);
+	atomic_store(&resume_probe, 0);
+	CHECK(ok && abs(atomic_load(&shown_ms[0]) - (int)lround(to * 1000)) <= 17,
+	      "a jump to %.1f as it opens: the first picture shown is at %d ms", to, ok ? atomic_load(&shown_ms[0]) : -1);
+}
+
+/* Its pictures end at 8 s, and its sound goes on to 20. From a place between
+ * the two the last picture stands, shown once as the sound goes on. */
+static void pictures_over(const char *film)
+{
+	begin(film, 13.5, false);
+	const bool ok = sound(10) && wait_for_output(&shown_n, 10);
+	usleep(300000);
+	const int n = atomic_load(&shown_n), at = ok ? atomic_load(&shown_ms[0]) : -1;
+	CHECK(ok && n == 1 && at > 7900 && at < 8000, "past its pictures' end: %d shown, at %d ms", n, at);
+}
+
 static void check_player_cases(char **paths)
 {
+	jump_while_opening(paths[1], 14.5);
+	jump_while_opening(paths[1], 5);
+	pictures_over(paths[10]);
 	player_seek(paths[4], -1, -1, 14500);
 	player_seek(paths[6], -1, -1, 13500);
 	player_seek(paths[5], -1, 1, 13500);
@@ -92,6 +126,7 @@ static void check_player_cases(char **paths)
 	bool ok = sound(10);
 	CHECK(ok && atomic_load(&first_pts_ms) >= 0 && atomic_load(&first_pts_ms) <= 100,
 	      "past EOF restarts with a picture from zero, got %d ms", atomic_load(&first_pts_ms));
+	CHECK(atomic_load(&shown_ms[0]) <= 17, "and it is the first one shown, got %d ms", atomic_load(&shown_ms[0]));
 
 	/* A second, fast restart can evaluate later pictures before the
 	 * first write updates the sound clock. */

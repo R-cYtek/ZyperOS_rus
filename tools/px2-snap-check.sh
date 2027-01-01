@@ -71,7 +71,7 @@ put "Saves/Contra (USA).srm" "battery 1"
 put "$S/NES/$G.auto.state" "auto 1"
 put "$S/NES/$G.auto.bmp" "auto pic 1"
 put "$S/NES/$G.2.state" "slot 2"
-put "$S/NES/$G.2.bmp" "slot 2 pic"
+put "$S/NES/$G.2.png" "slot 2 pic"
 put "Saves/Contra (USA) (Beta).srm" "beta battery"
 put "$S/NES/Contra (USA) (Beta).nes.auto.state" "beta auto"
 put "Saves/fbneo/mslug.nv" "nvram"
@@ -102,7 +102,7 @@ dump0=$(sqlite3 "$LIB" "SELECT key||'='||value FROM settings ORDER BY key")
 out=$(snap save "Roms/NES/$G" contra 2>&1)
 check "save says what it kept: 5 files, 4 rows ($out)" 'printf "%s" "$out" | grep -q "contra: 5 file(s), 4 row(s)"'
 got=$(cd "$D/.userdata/px2-snap/contra/files" && find . -type f | sort)
-want=$(printf '%s\n' "./$S/NES/$G.2.bmp" "./$S/NES/$G.2.state" "./$S/NES/$G.auto.bmp" \
+want=$(printf '%s\n' "./$S/NES/$G.2.png" "./$S/NES/$G.2.state" "./$S/NES/$G.auto.bmp" \
 	"./$S/NES/$G.auto.state" "./Saves/Contra (USA).srm" | sort)
 check "the game's files, and not the Beta's that starts with its name" '[ "$got" = "$want" ]'
 check "kept at their places, as they are" \
@@ -126,7 +126,7 @@ check "a ScummVM game's states, by its folder's name" '[ -f "$D/.userdata/px2-sn
 # .sav made, the Auto state written; a session added, its favorite and Pak
 # changed. And the Beta played too, which a restore of Contra leaves alone.
 put "Saves/Contra (USA).srm" "battery 2, longer"
-rm -f "$D/$S/NES/$G.2.state" "$D/$S/NES/$G.2.bmp"
+rm -f "$D/$S/NES/$G.2.state" "$D/$S/NES/$G.2.png"
 put "$S/NES/$G.3.state" "slot 3"
 put "Saves/Contra (USA).sav" "a sav"
 put "$S/NES/$G.auto.state" "auto 2"
@@ -156,7 +156,7 @@ check "and leaves the game's rows as they were" '[ "$(elf --game-rows NES "$G")"
 out=$(snap restore contra --no-restart 2>&1)
 check "restore says what it did ($out)" \
 	'printf "%s" "$out" | grep -q "4 file(s) put back, 2 removed, the rows put back"'
-for f in "Saves/Contra (USA).srm" "$S/NES/$G.auto.state" "$S/NES/$G.auto.bmp" "$S/NES/$G.2.state" "$S/NES/$G.2.bmp"; do
+for f in "Saves/Contra (USA).srm" "$S/NES/$G.auto.state" "$S/NES/$G.auto.bmp" "$S/NES/$G.2.state" "$S/NES/$G.2.png"; do
 	check "$f byte for byte" 'cmp -s "$D/.userdata/px2-snap/contra/files/$f" "$D/$f"'
 done
 check "the slot the test made is gone, and the .sav" '[ ! -e "$D/$S/NES/$G.3.state" ] && [ ! -e "$D/Saves/Contra (USA).sav" ]'

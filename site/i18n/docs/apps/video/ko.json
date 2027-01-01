@@ -1,6 +1,7 @@
 {
  "Handheld": "게임기",
  "GKD Pixel 2": "GKD Pixel 2",
+ "R36S": "R36S",
  "For": "용도",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out.": "앱에서 쓰는 H.264와 HEVC 영상: 유닛 스트림이 들어가면 앱 렌더러의 텍스처가 나와요.",
  "H.264 and HEVC pictures for an app: a stream of units in, a texture of your renderer out. It is a header and a library of their own beside <code class=\"nb\">zyper.h</code>, <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a> and <code class=\"nb\">libzyvideo.so.1</code>, so an app that shows no video loads no decoder. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a> is a whole app with it.": "앱에서 쓰는 H.264와 HEVC 영상: 유닛 스트림이 들어가면 앱 렌더러의 텍스처가 나와요. <code class=\"nb\">zyper.h</code>와는 별도로 전용 헤더와 라이브러리인 <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/include/zyper/video.h\"><code class=\"nb\">zyper/video.h</code></a>와 <code class=\"nb\">libzyvideo.so.1</code>이 있으므로, 동영상을 보여 주지 않는 앱은 디코더를 불러오지 않아요. <a href=\"https://github.com/tarikbc/ZyperOS/blob/main/sdk/examples/video\"><code class=\"nb\">examples/video</code></a>가 이를 사용하는 완전한 앱이에요.",
@@ -51,5 +52,7 @@
  "Two videos can be open at once.": "동영상 두 개를 동시에 열 수 있어요.",
  "<code class=\"nb\">zy_video_error</code> says why a call said no, in one sentence for a log.": "<code class=\"nb\">zy_video_error</code>는 호출이 거절한 이유를 로그용 문장 하나로 알려 줘요.",
  "A larger picture than the size given to <code class=\"nb\">zy_video_open</code> is refused.": "<code class=\"nb\">zy_video_open</code>에 지정한 크기보다 큰 화면은 거부돼요.",
- "There is no sound here. An app decodes its own, and plays it through SDL.": "여기에는 소리가 없어요. 앱이 직접 디코딩해 SDL로 재생해요."
+ "There is no sound here. An app decodes its own, and plays it through SDL.": "여기에는 소리가 없어요. 앱이 직접 디코딩해 SDL로 재생해요.",
+ "The R36S's yes is for the R36S's own board. A clone board says no: its memory runs slower, or nobody has measured it.": "R36S의 가능하다는 답은 R36S 자체 보드에만 해당해요. 클론 보드에서는 안 된다고 답해요. 메모리가 더 느리게 동작하거나, 아직 아무도 측정하지 않았기 때문이에요.",
+ "An app that is nothing without video says <code class=\"nb\">needs video</code> in its manifest. The store then hides it on a handheld with no <code class=\"nb\">video</code> line. The word says that there is a line, not which: the app still asks <code class=\"nb\">zy_video_can</code> for its own size and rate.": "동영상 없이는 아무것도 아닌 앱은 매니페스트에 <code class=\"nb\">needs video</code>를 적어요. 그러면 스토어는 <code class=\"nb\">video</code> 줄이 없는 게임기에서 앱을 숨겨요. 이 단어는 줄이 있다는 것만 말하고 어느 줄인지는 말하지 않아요. 앱은 여전히 자신의 크기와 속도를 <code class=\"nb\">zy_video_can</code>에 물어봐요."
 }

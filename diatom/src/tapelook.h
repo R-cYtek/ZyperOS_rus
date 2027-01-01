@@ -22,6 +22,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "tapewords.h"
+
 typedef struct {
 	double k;             /* 0 to 1: how much of a tape it is */
 	double worn;          /* 0 to 1: how far the tracking is off */
@@ -41,6 +43,9 @@ typedef struct {
 	 * small clean line at the top right, and nothing else on the picture */
 	bool     plain;
 	bool     recap;         /* Last Time On, including its final prompt */
+	/* A small time bar at the foot, never bent by the tape's look: how much of
+	 * it is on (0 none), and the place on it, 0 to 1 */
+	double   bar, at;
 } tape_look;
 
 /* A rewind begins: the hold it had on its picture is forgotten */
@@ -60,6 +65,61 @@ void tape_free(void);
 #define TAPE_FORWARD 1.5
 double tape_speed(uint64_t ms);
 double tape_worn(double speed);
+
+/* ---- the video player's controls ----
+ *
+ * One drawing for both of its programs: a film and a recording in the
+ * launcher (ZyperOS's src/vidtape.c, which is built from this file) and a clip
+ * in Diatom. The picture is put in the page, which is the whole screen, and
+ * comes back with the words, the keys and the time bar on it, as a tape shows
+ * them. A caller says what they are; no caller has a size or a place. */
+#define DECK_W 640
+#define DECK_H 480
+
+typedef enum { DECK_PLAY, DECK_STILL, DECK_JOG, DECK_REW, DECK_FF, DECK_SLOW, DECK_SET_START, DECK_SET_END } deck_kind;
+
+/* The eight places of the keys, two rows of four, and the key at each */
+enum { DECK_B, DECK_A, DECK_Y, DECK_X, DECK_SIDES, DECK_L1, DECK_L2, DECK_KEYS = 8 };
+extern const char *const DECK_KEY[DECK_KEYS];
+
+typedef struct {
+	deck_kind   kind;
+	double      ctl;            /* 0 to 1: how much of the controls is on (deck_ctl) */
+	double      at, len, rate;  /* the second, the length, the speed */
+	double      from, to;       /* the part that loops or is set, `to` 0 for none */
+	const char *time, *title;   /* the time played as it is written, and its name */
+	const char *say[DECK_KEYS]; /* the word beside each key, NULL or "" for none */
+	/* The two lines at the top right where they are not the kind's own, and how
+	 * far they have gone again, 0 to 1; a line at the foot */
+	const char *top, *under, *foot;
+	double      top_gone;
+	bool        en;             /* in English, which is the recorder's letters */
+	/* `s` drawn in the interface's face, for what those have not; NULL: none */
+	const tape_word *(*word)(const char *s);
+	/* What is laid over them on the page (the launcher's Details), and how far
+	 * it is up, 0 to 1 */
+	void      (*over)(uint64_t ms);
+	double      rise;
+} deck_view;
+
+/* The page the picture goes in, DECK_W x DECK_H XRGB8888; NULL without memory */
+uint32_t *deck_page(void);
+/* The page done, good until the next; NULL without memory. `now` a clock in ms. */
+const uint32_t *deck_draw(const deck_view *v, uint64_t now);
+/* The player opens: nothing of the last one is on it. With `still`, a shot's:
+ * all of it in its place */
+void deck_reset(bool still, uint64_t now);
+/* How much of the controls is on the page yet, 0 to 1 */
+double deck_shown(void);
+/* A word that did not fit, for the launcher's check; NULL for none */
+const char *deck_cut(void);
+
+/* How long the controls stay after a press, and how they come and go, with the
+ * effect and without it: `ctl` of them is on, `dt` ms on */
+#define DECK_STAYS_MS 3000
+#define DECK_IN_MS    120
+#define DECK_OUT_MS   200
+double deck_ctl(double ctl, bool up, double dt);
 
 /* A game's name as the tape's label has it: from its file, no (region) tags,
  * capitals, one line of `most` letters */

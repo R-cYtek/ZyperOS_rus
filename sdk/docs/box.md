@@ -44,7 +44,7 @@ An app that you push with `zyper push` is not asked about. You are its maker, so
 
 ## What no app can do
 
-These hold for every app, with every permission.
+These hold for every app, with every permission and at every API level.
 
 | An app cannot | Because |
 |---|---|
@@ -57,6 +57,9 @@ These hold for every app, with every permission.
 | Get more rights than it starts with | It starts with none, and the box lets it take none. |
 | Make a link (`symlink`, `link`) | The box refuses both, with or without the whole card. |
 | Stop itself (`raise(SIGSTOP)`), use a message queue, or ask for a timer with a `sigevent` | The box refuses these calls. For a timer, use `alarm`, `setitimer` or a `timerfd`. |
+| Lock with priority inheritance (`PTHREAD_PRIO_INHERIT`) | The box allows only the calls an app needs. `pthread_mutex_init` says `ENOTSUP`. Use a plain mutex. Every other lock and wait of the C library works, and so do SDL's. |
+| Look at what a socket has received and leave it there (`MSG_PEEK`) | The box allows only the calls an app needs. `recv`, `recvfrom`, `recvmsg` and `recvmmsg` fail with `EPERM`. Read the bytes and keep them. |
+| Move bytes between two files with no copy in the app (`sendfile`, `splice`, `tee`, `vmsplice`, `copy_file_range`) | The box allows only the calls an app needs. All five fail with `ENOSYS`. Use `read` and `write`. |
 | Run the motor with SDL's own rumble | SDL finds no controller in the box. Use `zy_rumble`. |
 | Set a control of the sound card's mixer | The volume is the system's. |
 | Have more than 512 processes and threads, where the handheld's kernel can count them | The next one fails, and the app goes on with those it has. |

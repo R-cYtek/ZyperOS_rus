@@ -224,6 +224,67 @@ int main(void)
 		NEED(n == 6 && rows[4] == 4 && rows[5] == 8, "ahead of three: six rows, the one under the window last");
 	}
 
+	/* The rows by how soon a press brings them in: each once, whatever the
+	 * way, the window's own first */
+	{
+		static const struct { int top, win, nrows, dir, first[9]; } walk[] = {
+			{ 5, 2, 13,  0, { 5, 6, 7, 4, 8, 3, 9, 2, 10 } },
+			{ 5, 2, 13,  1, { 6, 5, 7, 8, 4, 9, 10, 3, 11 } },
+			{ 5, 2, 13, -1, { 5, 6, 4, 3, 7, 2, 1, 8, 0 } },
+			{ 0, 2, 13,  0, { 0, 1, 2, 12, 3, 11, 4, 10, 5 } },
+			{ 11, 2, 13, 1, { 12, 11, 0, 1, 10, 2, 3, 9, 4 } },
+		};
+
+		for (size_t k = 0; k < SDL_arraysize(walk); k++) {
+			gg_walk w = gg_walk_from(walk[k].top, walk[k].win, walk[k].nrows, walk[k].dir);
+			unsigned seen = 0;
+			int row, n = 0;
+			bool as_said = true;
+
+			while ((row = gg_walk_next(&w)) >= 0 && n < 100) {
+				if (n < 9 && row != walk[k].first[n]) as_said = false;
+				if (row < walk[k].nrows) seen |= 1u << row;
+				n++;
+			}
+			NEED(as_said, "the rows ahead come in the order a press brings them");
+			NEED(n == walk[k].nrows && seen == (1u << walk[k].nrows) - 1, "every row once, and no more");
+		}
+		for (int nrows = 0; nrows < 9; nrows++)
+			for (int win = 1; win <= 4; win++)
+				for (int dir = -1; dir <= 1; dir++) {
+					gg_walk w = gg_walk_from(nrows, win, nrows, dir);
+					unsigned seen = 0;
+					int row, n = 0;
+
+					while ((row = gg_walk_next(&w)) >= 0 && n < 100) { seen |= 1u << (row & 31); n++; }
+					NEED(n == nrows && seen == (1u << nrows) - 1, "a short shelf's rows, each once");
+				}
+	}
+	/* A picture made for its cell: as many pixels as it is drawn at, no more */
+	NEED(gg_cell_side(357, 512, 160, 228) == 230, "a cover near the cell's shape is made to fill it");
+	NEED(gg_cell_side(512, 357, 160, 228) == 160, "a wide one is made as wide as the cell");
+	NEED(gg_cell_side(100, 140, 160, 228) == 140, "one smaller than the cell is left as it is");
+	s = surface(200, 100);
+	clear(s, 0, 0, 200, 100);
+	SDL_FillRect(s, &(SDL_Rect){ 0, 0, 100, 100 }, 0xffff0000u);
+	s = gg_cell_shrink(s, 30);
+	NEED(s && s->w == 30 && s->h == 15, "made on its longer side, its shape kept");
+	if (s) {
+		const Uint32 *p = s->pixels;
+
+		NEED(p[0] == 0xffff0000u && p[14] == 0xffff0000u, "an even color stays that color");
+		NEED(p[15] == 0 && p[29] == 0, "what is clear stays clear");
+		SDL_FreeSurface(s);
+	}
+	s = surface(3, 1);
+	((Uint32 *)s->pixels)[0] = 0xffffffffu;
+	((Uint32 *)s->pixels)[1] = 0xff000000u;
+	((Uint32 *)s->pixels)[2] = 0x00ff00ffu;
+	s = gg_cell_shrink(s, 1);
+	NEED(s && s->w == 1 && *(Uint32 *)s->pixels == 0xaa808080u,
+	     "a pixel is the mean of what it covers, its color of what shows alone");
+	SDL_FreeSurface(s);
+
 	/* 4. The home's Grid sizes itself (DESIGN.md 11.1's table) */
 	{
 		static const struct { int n, still, cols, rows, win, name; } want[] = {
@@ -311,6 +372,39 @@ int main(void)
 		NEED(gh_row_step(&g, 17, 1, x + g.cw / 2) == 19, "20: Down from the last column onto the short row's nearer, its last");
 		gh_cell(&g, 12, &x, &y);
 		NEED(gh_row_step(&g, 12, 1, x + g.cw / 2) == 18, "20: Down from the first column onto the short row's first");
+		/* L2 and R2: every size for every count and canvas in its room, its
+		 * still the one said, a full row across before a second; and the
+		 * grid's own choice again by the steps that led from it */
+		for (int c = 0; c < 3; c++)
+			for (int n = 1; n <= 48; n++) {
+				static const int still[] = { 256, 176, 128, 104 };
+				const int sw = c == 1 ? 1365 : 1024, foot = FOOT + (c == 2 ? 256 : 0), w = sw - 2 * LEFT;
+				const gh_geom own = gh_layout(n, LEFT, TOP, w, foot - TOP, 24);
+				int zoom = 0, steps = 0, next;
+
+				for (int z = 1; z <= GH_ZOOMS; z++) {
+					g = gh_layout_at(n, LEFT, TOP, w, foot - TOP, 24, z);
+					NEED(g.still == still[z - 1], "home of %d at %d: a still of %d", n, z, g.still);
+					NEED(g.x >= LEFT && g.x + g.cols * g.cw + (g.cols - 1) * 24 <= sw - LEFT,
+					     "home of %d at %d: the grid leaves its room across", n, z);
+					NEED(g.y >= TOP && g.y + g.win * g.ch + (g.win - 1) * 24 <= foot,
+					     "home of %d at %d: the grid leaves its room down", n, z);
+					NEED(g.cols * g.rows >= n && g.cols * (g.rows - 1) < n && g.win >= 1,
+					     "home of %d at %d: %d x %d", n, z, g.cols, g.rows);
+					if (g.still == own.still)
+						NEED(!memcmp(&g, &own, sizeof g), "home of %d at %d: not the grid's own", n, z);
+				}
+				while ((next = gh_zoom_step(n, w, 24, zoom, 1)) >= 0) {
+					NEED(gh_layout_at(n, LEFT, TOP, w, foot - TOP, 24, next).still <
+					     gh_layout_at(n, LEFT, TOP, w, foot - TOP, 24, zoom).still, "home of %d: L2 is smaller", n);
+					zoom = next;
+				}
+				while ((next = gh_zoom_step(n, w, 24, zoom, -1)) >= 0) { zoom = next; steps++; }
+				NEED(steps == GH_ZOOMS - 1 && gh_layout_at(n, LEFT, TOP, w, foot - TOP, 24, zoom).still == 256,
+				     "home of %d: R2 to the largest in %d", n, steps);
+				while (zoom != 0 && (next = gh_zoom_step(n, w, 24, zoom, 1)) >= 0) zoom = next;
+				NEED(zoom == 0, "home of %d: back at the grid's own size", n);
+			}
 		g = gh_layout(3, LEFT, TOP, 1024 - 2 * LEFT, FOOT - TOP, 24);
 		NEED(gh_row_step(&g, 1, 1, 0) == -1 && gh_row_step(&g, 1, -1, 0) == -1, "one row: Up and Down stop");
 	}

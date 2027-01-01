@@ -5,7 +5,7 @@
 (() => {
 	const W = $("working"), still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const mk = (k, ...kids) => {
-		const x = { k, n: h("span", { class: "wf-n" }), t: h("span", { class: "wf-t" }), a: h("span", { class: "wf-a" }), ch: h("span", { class: "wf-ch", text: "Details" }), in: h("div", { class: "wf-in" }, ...kids), bad: h("div", { class: "rn-bad", role: "alert" }) };
+		const x = { k, n: h("span", { class: "wf-n" }), t: h("span", { class: "wf-t" }), a: h("span", { class: "wf-a" }), ch: h("span", { class: "wf-ch", text: tr("Details") }), in: h("div", { class: "wf-in" }, ...kids), bad: h("div", { class: "rn-bad", role: "alert" }) };
 		x.head = h("button", { type: "button", class: "wf-head", "data-rn": k, disabled: true }, x.n, x.t, x.a, x.ch);
 		x.body = h("div", { class: "wf-body" }, x.in); x.bad.hidden = true;
 		x.li = h("li", { class: "wf-step", "data-run": k }, h("div", { class: "wf-w" }, x.head, x.body, x.bad)); return x;
@@ -32,8 +32,9 @@
 		const making = state.games.compress && !!(state.queue && state.queue.some((r) => r.make)) || R.made; R.made = making;
 		// (compressing starts beside a New Install's write; copying alone waits for it, closed)
 		const run = { os: !!R.os && !fin && !osDone, files: R.files && !fin && (osDone || !R.os || making && !!state.queue && !$("lanes").hidden), end: false };
-		const say = { os: (R.os === "update" ? "Update to ZyperOS" : R.os === "drive" ? "Copy the update" : "Install ZyperOS") + (plain(R.rel) ? " " + plain(R.rel) : ""), files: making ? "Compress and copy your files" : "Copy your files", end: fin ? state.end.title : R.os === "drive" ? "Update your " + hh() : "Put the card in your " + hh() };
-		const ans = { os: osDone ? R.os === "drive" ? "Copied" : (R.os === "update" ? "Updated" : "Installed") + (R.verify ? " · Verified" : "") : osBad ? (fin && fin.cancelled ? "Stopped" : "Failed") : "", files: filesDone ? fin.said : filesBad ? (fin.cancelled ? "Stopped" : "Not finished") : osBad && R.files ? "Not copied" : "", end: "" };
+		const say = { os: plain(R.rel) ? (R.os === "update" ? tr("Update to ZyperOS {version}", { version: plain(R.rel) }) : R.os === "drive" ? tr("Copy the update {version}", { version: plain(R.rel) }) : tr("Install ZyperOS {version}", { version: plain(R.rel) }))
+			: R.os === "update" ? tr("Update to ZyperOS") : R.os === "drive" ? tr("Copy the update") : tr("Install ZyperOS"), files: making ? tr("Compress and copy your files") : tr("Copy your files"), end: fin ? state.end.title : R.os === "drive" ? tr("Update your {hh}", { hh: hh() }) : tr("Put the card in your {hh}", { hh: hh() }) };
+		const ans = { os: osDone ? R.os === "drive" ? tr("Copied") : (R.os === "update" ? tr("Updated") : tr("Installed")) + (R.verify ? " · " + tr("Verified") : "") : osBad ? (fin && fin.cancelled ? tr("Stopped") : tr("Failed")) : "", files: filesDone ? fin.said : filesBad ? (fin.cancelled ? tr("Stopped") : tr("Not finished")) : osBad && R.files ? tr("Not copied") : "", end: "" };
 		// the shared scene and bar go to the step that's using them
 		const at = run.files && !run.os ? files.in : os.in; if (line.parentElement !== at) at.prepend(line);
 		line.hidden = !run.os && !run.files;
@@ -43,13 +44,13 @@
 			x.li.classList.toggle("wf-off", !has); x.li.inert = !has; if (has) { const t = bad ? "!" : done && x.k === "end" ? "\u2713" : String(n + 1); n++; if (x.n.textContent !== t) x.n.textContent = t; }
 			x.li.classList.toggle("on", on); x.li.classList.toggle("done", done && !on || done && x.k === "end"); x.li.classList.toggle("rn-warn", bad); x.li.classList.toggle("can", see); x.head.disabled = !see; x.head.setAttribute("aria-expanded", String(on)); x.body.inert = !on;
 			if (x.t.textContent !== say[x.k]) x.t.textContent = say[x.k]; if (x.a.textContent !== ans[x.k]) x.a.textContent = ans[x.k];
-			{ const t = open ? "Hide" : "Details"; if (x.ch.textContent !== t) x.ch.textContent = t; }
+			{ const t = open ? tr("Hide") : tr("Details"); if (x.ch.textContent !== t) x.ch.textContent = t; }
 		}
 		$("lanes").classList.toggle("rn-over", !!fin);
 		// (two panels: one over the other, large; a third, ZyperOS's, is the large one over the two side by side; the user, 2026-12-22)
 		tall(run.files && !run.os);
 		const bad = fin ? fin.bad : []; files.bad.hidden = !bad.length;
-		if (files.bad.dataset.n !== String(bad.length) + (fin ? fin.t : "")) { files.bad.dataset.n = String(bad.length) + (fin ? fin.t : ""); files.bad.replaceChildren(...(bad.length ? [h("b", { text: plural(bad.length, "file was not copied", "files were not copied") }), h("ul", {}, ...bad.slice(0, 5).map(([a, w]) => h("li", {}, h("span", { text: String(a).split("/").pop() }), h("small", { text: w }))), bad.length > 5 ? h("li", {}, h("small", { text: "and " + (bad.length - 5).toLocaleString() + " more" })) : "")] : [])); }
+		if (files.bad.dataset.n !== String(bad.length) + (fin ? fin.t : "")) { files.bad.dataset.n = String(bad.length) + (fin ? fin.t : ""); files.bad.replaceChildren(...(bad.length ? [h("b", { text: (trn(bad.length, "{bad} file was not copied", "{bad} files were not copied", { bad: bad.length.toLocaleString() })) }), h("ul", {}, ...bad.slice(0, 5).map(([a, w]) => h("li", {}, h("span", { text: String(a).split("/").pop() }), h("small", { text: w }))), bad.length > 5 ? h("li", {}, h("small", { text: tr("and {bad} more", { bad: (bad.length - 5).toLocaleString() }) })) : "")] : [])); }
 	}
 	// from side by side to stacked as ZyperOS is done: each panel glides from where it was
 	function tall(on) {
@@ -67,7 +68,7 @@
 		const j = state.job || {}, s = state.games.copied, m = state.migrated, i = state.install, md = s && s.media;
 		const osOn = !!(j.installed || j.updated || i && (i.over || i.how === "done") || j.action === "games" && R && R.os || f.ok && j.action !== "games");
 		const over = { t: Date.now(), ok: !!f.ok, cancelled: !!f.cancelled, os: osOn, bad: [...(s && s.failed || []), ...(s && s.biosFailed || []), ...(s && s.audioFailed || []), ...(md && md.failed || [])],
-			said: [s && s.copied ? gamesN(s.copied) : "", s && s.audio ? plural(s.audio, "audio or video file", "audio and video files") : "", m && m.copied ? plural(m.copied, "migrated file", "migrated files") : "", s && s.bytes ? size(s.bytes + (j.audio || []).slice(0, (s.audio || 0) + (s.audioThere || 0)).reduce((n, a) => n + (a.after || 0), 0)) : ""].filter(Boolean).join(" · ") || (s && s.alreadyThere ? "Already on the card" : "Copied") };
+			said: [s && s.copied ? (trn(s.copied, "{copied} game", "{copied} games", { copied: s.copied.toLocaleString() })) : "", s && s.audio ? (trn(s.audio, "{audio} audio or video file", "{audio} audio and video files", { audio: s.audio.toLocaleString() })) : "", m && m.copied ? (trn(m.copied, "{copied} migrated file", "{copied} migrated files", { copied: m.copied.toLocaleString() })) : "", s && s.bytes ? size(s.bytes + (j.audio || []).slice(0, (s.audio || 0) + (s.audioThere || 0)).reduce((n, a) => n + (a.after || 0), 0)) : ""].filter(Boolean).join(" · ") || (s && s.alreadyThere ? tr("Already on the card") : tr("Copied")) };
 		const was = R; if (was) was.next = over;
 		return fn(f);
 	};

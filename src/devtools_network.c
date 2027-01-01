@@ -416,10 +416,11 @@ static bool back(app *a) { (void)a; return false; }
 
 static void snap(FILE *f)
 {
+	char said[WIFI_SSID_SAID];
 	int i;
 
 	fprintf(f, "Wi-Fi: %s %s %s %s\n", plat_has_wifi() ? (g_nw.ws == WIFI_CONNECTED ? "connected" : "not connected")
-	                                                   : "no radio", g_nw.ssid, g_nw.ip, g_nw.signal);
+	                                                   : "no radio", wifi_ssid_said(g_nw.ssid, said), g_nw.ip, g_nw.signal);
 	for (i = 0; i < g_nw.nrows; i++) fprintf(f, "%s: %s\n", g_nw.rows[i].l, g_nw.rows[i].v);
 }
 

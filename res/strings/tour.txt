@@ -536,18 +536,18 @@ ko = SELECT를 누르면 빠른 설정이 열려요.
 ru = SELECT открывает быстрые настройки.
 
 [tour.select.note]
-note = L2/R2 change the song: MP4's while it plays, else the menu music's. A note beside Zyper's corner: keep it about as long as English's.
-en = L2/R2 play the previous or next song.
-zh-Hans = L2/R2 播放上一首或下一首。
-es = L2/R2 cambian de canción.
-pt-BR = L2/R2 trocam de música.
-fr = L2/R2 changent de morceau.
-de = L2/R2 wechseln den Titel.
-ja = L2/R2 で前/次の曲を再生します。
-it = L2/R2 cambiano brano.
-vi = L2/R2 phát bài trước hoặc bài sau.
-ko = L2/R2로 이전·다음 곡을 재생해요.
-ru = L2/R2 — предыдущая или следующая песня.
+note = L2/R2 change the song: MP4's while it plays, else the menu music's; where the home or a games shelf is a Grid, its size. A note beside Zyper's corner: keep it about as long as English's.
+en = L2/R2 change the song, or a Grid's size.
+zh-Hans = L2/R2 切歌，或调整网格大小。
+es = L2/R2: canción o tamaño de la cuadrícula.
+pt-BR = L2/R2: música ou tamanho da grade.
+fr = L2/R2 : morceau ou taille de la grille.
+de = L2/R2 wechseln Titel oder Rastergröße.
+ja = L2/R2 で曲やグリッドの大きさを変えます。
+it = L2/R2: brano o misura della griglia.
+vi = L2/R2 đổi bài hoặc cỡ lưới.
+ko = L2/R2로 곡이나 격자 크기를 바꿔요.
+ru = L2/R2 — смена песни или размера сетки.
 
 [tour.select.game]
 note = In-game practice, the first of two separate presses. %s is the player's MENU key.

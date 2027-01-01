@@ -13,6 +13,25 @@ void ashow_begin(ashow *s, int n, int at, unsigned now)
 	s->at = at < 0 || at >= n ? 0 : at;
 	s->next = n > 1 ? (s->at + 1) % n : s->at;
 	s->since = now;
+	s->hold = DS_MS_HOLD_SHOW;
+}
+
+void ashow_go(ashow *s, int to, unsigned now)
+{
+	if (s->fading) {
+		s->fading = false;
+		s->at = s->next;
+	}
+	s->next = to;
+	s->passed = 0;
+	s->since = now;
+	s->asked = to != s->at;
+}
+
+void ashow_wait(ashow *s, unsigned ms)
+{
+	if (s->fading) s->fade_at += ms;
+	else s->since += ms;
 }
 
 bool ashow_step(ashow *s, unsigned now, bool ready, bool failed)
@@ -32,8 +51,9 @@ bool ashow_step(ashow *s, unsigned now, bool ready, bool failed)
 		if (s->next == s->at && s->passed < s->n - 1) s->next = (s->next + 1) % s->n;
 		return true;
 	}
-	if (!ready || now - s->since < DS_MS_HOLD_SHOW) return false;
+	if (!ready || (!s->asked && now - s->since < s->hold)) return false;
 	s->fading = true;
+	s->asked = false;
 	s->fade_at = now;
 	s->passed = 0;
 	return false;

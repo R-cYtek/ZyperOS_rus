@@ -6,34 +6,6 @@
 # at the top right, about 16 letters each. REW, FF, SLOW, INDEX and STILL are a
 # recorder's own marks and stay. L2 is a button, never translated.
 
-[tape.video_saved]
-note = A rewind saved as a video.
-en = VIDEO\nSAVED
-zh-Hans = 视频\n已保存
-es = VIDEO\nGUARDADO
-pt-BR = VÍDEO\nSALVO
-fr = VIDÉO\nENREGISTRÉE
-de = VIDEO\nGESICHERT
-ja = ビデオ\n保存完了
-it = VIDEO\nSALVATO
-vi = ĐÃ LƯU\nVIDEO
-ko = 비디오\n저장됨
-ru = ВИДЕО\nСОХРАНЕНО
-
-[tape.video_failed]
-note = The video could not be saved.
-en = VIDEO\nFAILED
-zh-Hans = 视频\n保存失败
-es = ERROR\nDE VIDEO
-pt-BR = FALHA\nNO VÍDEO
-fr = ÉCHEC\nDE LA VIDÉO
-de = VIDEO\nFEHLER
-ja = ビデオ\n保存失敗
-it = VIDEO\nNON RIUSCITO
-vi = LỖI\nVIDEO
-ko = 비디오\n저장 실패
-ru = ОШИБКА\nВИДЕО
-
 [tape.loaded]
 note = A save state was loaded over the game.
 en = LOADED
@@ -145,62 +117,6 @@ it = IL TUO SEGNO
 vi = DẤU CỦA BẠN
 ko = 표시한 곳
 ru = ВАША МЕТКА
-
-[tape.no_video_here]
-note = No video can be made of this game's tape.
-en = NO VIDEO\nHERE
-zh-Hans = 此处无法\n保存视频
-es = AQUÍ NO\nHAY VIDEO
-pt-BR = SEM VÍDEO\nAQUI
-fr = PAS DE VIDÉO\nICI
-de = HIER KEIN\nVIDEO
-ja = ここでは\nビデオ不可
-it = NIENTE VIDEO\nQUI
-vi = KHÔNG CÓ VIDEO\nỞ ĐÂY
-ko = 여기서는\n비디오 불가
-ru = ЗДЕСЬ\nБЕЗ ВИДЕО
-
-[tape.no_video]
-note = The video could not begin.
-en = NO VIDEO
-zh-Hans = 无法保存视频
-es = SIN VIDEO
-pt-BR = SEM VÍDEO
-fr = PAS DE VIDÉO
-de = KEIN VIDEO
-ja = ビデオなし
-it = NIENTE VIDEO
-vi = KHÔNG CÓ VIDEO
-ko = 비디오 없음
-ru = НЕТ ВИДЕО
-
-[tape.one_at_a_time]
-note = A video is being saved already.
-en = ONE AT\nA TIME
-zh-Hans = 一次只能\n保存一个
-es = UNO A\nLA VEZ
-pt-BR = UM DE\nCADA VEZ
-fr = UNE À\nLA FOIS
-de = EINS NACH\nDEM ANDEREN
-ja = 一度に\n一つだけ
-it = UNO ALLA\nVOLTA
-vi = TỪNG CÁI\nMỘT
-ko = 한 번에\n하나씩
-ru = ПО ОДНОМУ\nЗА РАЗ
-
-[tape.saving]
-note = A video is being saved; its length is under it.
-en = SAVING
-zh-Hans = 正在保存
-es = GUARDANDO
-pt-BR = SALVANDO
-fr = ENREGISTREMENT
-de = SICHERT
-ja = 保存中
-it = SALVATAGGIO
-vi = ĐANG LƯU
-ko = 저장 중
-ru = СОХРАНЕНИЕ
 
 [tape.press_any]
 note = The end of Last Time On...: a press goes on with the game.
@@ -439,3 +355,255 @@ it = TENTATIVO PRECEDENTE
 vi = LẦN THỬ TRƯỚC
 ko = 지난 시도
 ru = ПРОШЛАЯ ПОПЫТКА
+
+[tape.saving]
+note = A clip is the last seconds of the game, saved from its rewind. It is being written; how long it is stands under it.
+en = SAVING
+zh-Hans = 正在保存
+es = GUARDANDO
+pt-BR = SALVANDO
+fr = ENREGISTREMENT
+de = WIRD GESICHERT
+ja = 保存中
+it = SALVATAGGIO
+vi = ĐANG LƯU
+ko = 저장 중
+ru = СОХРАНЕНИЕ
+
+[tape.clip_saved]
+note = A clip is the last seconds of the game, saved from its rewind.
+en = CLIP\nSAVED
+zh-Hans = 片段\n已保存
+es = CLIP\nGUARDADO
+pt-BR = CLIPE\nSALVO
+fr = CLIP\nENREGISTRÉ
+de = CLIP\nGESICHERT
+ja = クリップを\n保存した
+it = CLIP\nSALVATA
+vi = ĐÃ LƯU\nĐOẠN
+ko = 클립\n저장됨
+ru = КЛИП\nСОХРАНЕН
+
+[tape.clip_failed]
+note = A clip is the last seconds of the game, saved from its rewind. It could not be written.
+en = CLIP\nFAILED
+zh-Hans = 片段\n保存失败
+es = CLIP\nNO GUARDADO
+pt-BR = CLIPE\nNÃO SALVO
+fr = CLIP\nNON ENREGISTRÉ
+de = CLIP\nGESCHEITERT
+ja = クリップ\n失敗
+it = CLIP\nNON SALVATA
+vi = LƯU ĐOẠN\nTHẤT BẠI
+ko = 클립\n실패
+ru = КЛИП\nНЕ СОХРАНЕН
+
+[tape.no_clip]
+note = A clip is the last seconds of the game, saved from its rewind. No clip can be made of this game.
+en = NO CLIP\nHERE
+zh-Hans = 此处\n没有片段
+es = AQUÍ NO\nHAY CLIP
+pt-BR = SEM CLIPE\nAQUI
+fr = PAS DE CLIP\nICI
+de = HIER\nKEIN CLIP
+ja = ここでは\n作れない
+it = NIENTE CLIP\nQUI
+vi = KHÔNG CÓ\nĐOẠN Ở ĐÂY
+ko = 여기서는\n클립 없음
+ru = ЗДЕСЬ\nНЕТ КЛИПА
+
+[tape.no_clip_game]
+note = A clip is the last seconds of the game, saved from its rewind. This game's emulator does not play one back as it was played, so none can be made.
+en = NO CLIP\nIN THIS GAME
+zh-Hans = 本游戏\n没有片段
+es = SIN CLIP\nEN ESTE JUEGO
+pt-BR = SEM CLIPE\nNESTE JOGO
+fr = PAS DE CLIP\nDANS CE JEU
+de = KEIN CLIP\nIN DIESEM SPIEL
+ja = このゲームは\n作れない
+it = QUESTO GIOCO\nNON HA CLIP
+vi = TRÒ CHƠI NÀY\nKHÔNG CÓ ĐOẠN
+ko = 이 게임은\n클립 없음
+ru = В ЭТОЙ ИГРЕ\nНЕТ КЛИПА
+
+[tape.no_clip_cheats]
+note = A clip is the last seconds of the game, saved from its rewind. None can be made while cheats are on.
+en = NO CLIP\nWITH CHEATS
+zh-Hans = 使用金手指时\n没有片段
+es = SIN CLIP\nCON TRUCOS
+pt-BR = SEM CLIPE\nCOM TRAPAÇAS
+fr = PAS DE CLIP\nAVEC TRICHES
+de = KEIN CLIP\nMIT CHEATS
+ja = チート中は\n作れない
+it = NIENTE CLIP\nCON TRUCCHI
+vi = KHÔNG CÓ ĐOẠN\nKHI GIAN LẬN
+ko = 치트 중에는\n클립 없음
+ru = НЕТ КЛИПА\nС ЧИТАМИ
+
+[tape.one_at]
+note = X was pressed again while the last clip is still being written.
+en = ONE AT\nA TIME
+zh-Hans = 一次\n一个
+es = DE UNO\nEN UNO
+pt-BR = UM DE\nCADA VEZ
+fr = UN SEUL\nÀ LA FOIS
+de = EINER\nNACH DEM ANDEREN
+ja = 一度に\n一つだけ
+it = UNO\nALLA VOLTA
+vi = TỪNG\nCÁI MỘT
+ko = 한 번에\n하나씩
+ru = ПО ОДНОМУ\nЗА РАЗ
+
+[tape.no_more_clips]
+note = There is no clip before this one, or after it.
+en = NO MORE\nCLIPS
+zh-Hans = 没有更多\n片段
+es = NO HAY MÁS\nCLIPS
+pt-BR = NÃO HÁ MAIS\nCLIPES
+fr = PLUS DE\nCLIPS
+de = KEINE WEITEREN\nCLIPS
+ja = クリップは\nもうない
+it = NESSUN'ALTRA\nCLIP
+vi = HẾT\nĐOẠN
+ko = 클립이\n더 없음
+ru = БОЛЬШЕ\nНЕТ КЛИПОВ
+
+[tape.set_start]
+note = The player goes to where a part of the clip begins and presses A.
+en = SET START
+zh-Hans = 设定开头
+es = MARCA EL INICIO
+pt-BR = MARQUE O INÍCIO
+fr = CHOISIR LE DÉBUT
+de = ANFANG SETZEN
+ja = 始まりを決める
+it = IMPOSTA INIZIO
+vi = ĐẶT ĐIỂM ĐẦU
+ko = 시작 지정
+ru = ЗАДАЙТЕ НАЧАЛО
+
+[tape.set_end]
+note = The same for where the part ends.
+en = SET END
+zh-Hans = 设定结尾
+es = MARCA EL FINAL
+pt-BR = MARQUE O FIM
+fr = CHOISIR LA FIN
+de = ENDE SETZEN
+ja = 終わりを決める
+it = IMPOSTA FINE
+vi = ĐẶT ĐIỂM CUỐI
+ko = 끝 지정
+ru = ЗАДАЙТЕ КОНЕЦ
+
+[tape.too_short]
+note = The part of the clip the player set is less than a second.
+en = TOO SHORT
+zh-Hans = 太短
+es = MUY CORTO
+pt-BR = CURTO DEMAIS
+fr = TROP COURT
+de = ZU KURZ
+ja = 短すぎる
+it = TROPPO CORTO
+vi = QUÁ NGẮN
+ko = 너무 짧음
+ru = СЛИШКОМ КОРОТКО
+
+[tape.saving_video]
+note = A video file is being made of a clip.
+en = SAVING\nVIDEO
+zh-Hans = 正在保存\n视频
+es = GUARDANDO\nVIDEO
+pt-BR = SALVANDO\nVÍDEO
+fr = VIDÉO EN\nCOURS
+de = VIDEO WIRD\nGESICHERT
+ja = 動画を\n保存中
+it = SALVATAGGIO\nVIDEO
+vi = ĐANG LƯU\nVIDEO
+ko = 동영상\n저장 중
+ru = СОХРАНЕНИЕ\nВИДЕО
+
+[tape.b_cancels]
+note = Under tape.saving_video. B is a button.
+en = B CANCELS
+zh-Hans = 按 B 取消
+es = B CANCELA
+pt-BR = B CANCELA
+fr = B : ANNULER
+de = B BRICHT AB
+ja = B で中止
+it = B ANNULLA
+vi = B ĐỂ HỦY
+ko = B 취소
+ru = B - ОТМЕНА
+
+[tape.video_saved]
+note = The video file of a clip is made.
+en = VIDEO\nSAVED
+zh-Hans = 视频\n已保存
+es = VIDEO\nGUARDADO
+pt-BR = VÍDEO\nSALVO
+fr = VIDÉO\nENREGISTRÉE
+de = VIDEO\nGESICHERT
+ja = 動画を\n保存した
+it = VIDEO\nSALVATO
+vi = ĐÃ LƯU\nVIDEO
+ko = 동영상\n저장됨
+ru = ВИДЕО\nСОХРАНЕНО
+
+[tape.video_failed]
+note = The video file of a clip could not be made.
+en = VIDEO\nFAILED
+zh-Hans = 视频\n失败
+es = VIDEO\nNO GUARDADO
+pt-BR = VÍDEO\nNÃO SALVO
+fr = VIDÉO\nÉCHOUÉE
+de = VIDEO\nGESCHEITERT
+ja = 動画\n失敗
+it = VIDEO\nNON SALVATO
+vi = VIDEO\nTHẤT BẠI
+ko = 동영상\n실패
+ru = ВИДЕО\nНЕ СОХРАНЕНО
+
+[tape.no_video]
+note = The player stopped the making of a clip's video, and there is none.
+en = NO VIDEO
+zh-Hans = 没有视频
+es = SIN VIDEO
+pt-BR = SEM VÍDEO
+fr = PAS DE VIDÉO
+de = KEIN VIDEO
+ja = 動画なし
+it = NESSUN VIDEO
+vi = KHÔNG CÓ VIDEO
+ko = 동영상 없음
+ru = ВИДЕО НЕТ
+
+[tape.practice]
+note = The player plays the game on from a moment of a clip. Nothing of it is saved.
+en = PRACTICE
+zh-Hans = 练习
+es = PRÁCTICA
+pt-BR = TREINO
+fr = ENTRAÎNEMENT
+de = ÜBUNG
+ja = 練習
+it = PRATICA
+vi = LUYỆN TẬP
+ko = 연습
+ru = ТРЕНИРОВКА
+
+[tape.menu_back]
+note = Under tape.practice. MENU is a button: it goes back to the clip.
+en = MENU GOES BACK
+zh-Hans = 按 MENU 返回
+es = MENU PARA VOLVER
+pt-BR = MENU PARA VOLTAR
+fr = MENU : RETOUR
+de = MENU: ZURÜCK
+ja = MENU で戻る
+it = MENU PER TORNARE
+vi = MENU ĐỂ QUAY LẠI
+ko = MENU로 되돌리기
+ru = MENU - НАЗАД

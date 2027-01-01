@@ -1134,16 +1134,6 @@ void diatom_audio_tape_cue(double back, bool mute)
 	pthread_mutex_unlock(&g_audio_mx);
 }
 
-bool diatom_audio_tape_copy(long frames, int16_t (**out)[2], uint32_t **len, double *rate)
-{
-	bool ok;
-
-	pthread_mutex_lock(&g_audio_mx);
-	ok = ts_copy(frames, out, len, rate);
-	pthread_mutex_unlock(&g_audio_mx);
-	return ok;
-}
-
 double diatom_audio_tape_behind(void)
 {
 	double b;

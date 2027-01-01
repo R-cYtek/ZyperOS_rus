@@ -2,6 +2,7 @@
 /* See texload.h for why this exists. */
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <SDL.h>
 #include <SDL_image.h>
@@ -15,6 +16,7 @@
 
 #include "screencard.h"
 #include "card2grey.h"
+#include "gridrule.h"
 #include "cardgen.h"   /* cardgen_kept: a card is shown in its own theme only */
 #include "putpace.h"
 
@@ -50,6 +52,8 @@ typedef struct {
 	texload_tile  tile;
 	/* Made no larger than this on its longer side (texload_want_fit); 0: as it is */
 	int           fit;
+	/* Made for a Grid's cell of this size (texload_want_cell); 0: as it is */
+	int           cell_w, cell_h;
 	/* An app's icon (texload_want_icon): `first` its picture, made the
 	 * shelf's cover (src/appicon.h) */
 	bool          iconed;
@@ -177,8 +181,21 @@ static void unqueue(int at)
  * pointed at: the list they came from can be rebuilt while this runs. */
 static SDL_Surface *decode(const char *path)
 {
+#ifdef ZYPEROS_DESK
+	/* A computer reads a cover in a tenth of a handheld's time: at least
+	 * ZYPEROS_DESK_DECODE_MS a picture, for a check of what a shelf shows
+	 * while it waits for one (tools/gridcovers-check.py) */
+	const char *ms = getenv("ZYPEROS_DESK_DECODE_MS");
+	const Uint32 least = ms ? (Uint32)atoi(ms) : 0, t0 = SDL_GetTicks();
+	SDL_Surface *s = cart_label_load(path);
+	const Uint32 took = SDL_GetTicks() - t0;
+
+	if (s && took < least) SDL_Delay(least - took);
+	return s;
+#else
 	/* A PICO-8 cart as its label (src/cartlabel.h) */
 	return cart_label_load(path);
+#endif
 }
 
 static bool (*g_late)(const char *key, char *path, size_t n);
@@ -270,6 +287,15 @@ static int worker(void *arg)
 			gone = job.gen != g_gen;
 			SDL_UnlockMutex(g_lock);
 			if (!gone && (s = ui_card_paint(&job.card, true))) drawn = true;
+		}
+
+		if (s && job.cell_w && drawn) {
+			SDL_Surface *ground = ui_card_ground_take(s);
+
+			ui_card_free(s);
+			s = ground;
+		} else if (s && job.cell_w) {
+			s = gg_cell_shrink(s, gg_cell_side(s->w, s->h, job.cell_w, job.cell_h));
 		}
 
 		SDL_LockMutex(g_lock);
@@ -410,9 +436,9 @@ void texload_unwant(int sys)
 
 /* texload_want, texload_want_art and texload_want_or_draw: one queue, with
  * or without a theme, with or without a card. */
-static bool ask(int sys, int idx, const char *first, const char *second,
-                int theme_ix, bool themed, const ui_card_order *card, bool screen,
-                const texload_tile *tile, int fit, const appicon_order *icon)
+static bool ask_cell(int sys, int idx, const char *first, const char *second,
+                     int theme_ix, bool themed, const ui_card_order *card, bool screen,
+                     const texload_tile *tile, int fit, const appicon_order *icon, int cell_w, int cell_h)
 {
 	req *q;
 	int at;
@@ -455,11 +481,26 @@ static bool ask(int sys, int idx, const char *first, const char *second,
 	q->tiled = tile != NULL;
 	if (tile) q->tile = *tile;
 	q->fit = fit;
+	q->cell_w = cell_w;
+	q->cell_h = cell_h;
 	q->iconed = icon != NULL;
 	if (icon) q->icon = *icon;
 	SDL_CondSignal(g_wake);
 	SDL_UnlockMutex(g_lock);
 	return true;
+}
+
+static bool ask(int sys, int idx, const char *first, const char *second,
+                int theme_ix, bool themed, const ui_card_order *card, bool screen,
+                const texload_tile *tile, int fit, const appicon_order *icon)
+{
+	return ask_cell(sys, idx, first, second, theme_ix, themed, card, screen, tile, fit, icon, 0, 0);
+}
+
+bool texload_want_cell(int sys, int idx, const char *first, const char *second,
+                       const ui_card_order *card, int w, int h)
+{
+	return ask_cell(sys, idx, first, second, card ? card->theme_ix : -1, false, card, false, NULL, 0, NULL, w, h);
 }
 
 bool texload_want(int sys, int idx, const char *first, const char *second)

@@ -6,8 +6,10 @@
  * numbers here, apart from the inset sums round_rect_rects makes. Exactly
  * once is what keeps a translucent fill's blend the same. A square's shape
  * is also its own quarter turn: a circle as tall as it is wide (until
- * 2026-12-17 a 34 by 34 one was 32 tall). The rects are about as many as the
- * rows were, but no wider than a corner except the two bands (roundrect.h). */
+ * 2026-12-17 a 34 by 34 one was 32 tall). No rect is empty: SDL's software
+ * renderer fills one a row high, so a half clear pill had its middle row
+ * twice. The rects are about as many as the rows were, but no wider than a
+ * corner except the two bands (roundrect.h). */
 #include "../src/roundrect.h"
 
 #include <stdio.h>
@@ -54,7 +56,7 @@ static void one(int w, int h, int asked, unsigned char *want, unsigned char *got
 	for (int i = 0; i < n; i++) {
 		const rr_rect *q = &out[i];
 
-		if (q->w < 0 || q->h < 0 || (i && (q->w == 0 || q->h == 0))) {
+		if (q->w <= 0 || q->h <= 0) {
 			printf("FAIL %dx%d r%d: rect %d is %dx%d\n", w, h, radius, i, q->w, q->h);
 			failures++;
 			return;

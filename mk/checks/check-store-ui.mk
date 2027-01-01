@@ -60,7 +60,10 @@ CHECKS += check-store-ui
 #| does is waited for by what it changes, what it must not do is looked at after the frames that
 #| answer it and in the launcher's own log, and the stand-in leaves state.txt itself before its last
 #| word, as zystore does, and holds a state the walk is to see until the walk has seen it; a slow
-#| computer makes it slower and changes no row.
+#| computer makes it slower and changes no row. And the launcher that is up before launch.sh has said
+#| whether Apps are open (`tools/store-early-check.py`): no Apps, no app's file read until the answer,
+#| then the shelf it names; and File Transfer opened before it has the apps' card folders as it comes,
+#| its page still open.
 #| `python3 tools/store-ui-check.py --shots DIR` writes the pictures of the front, each tab, an
 #| app's page in each of its states and the questions, in both themes, at 4:3, 16:9 and 1:1
 
@@ -82,7 +85,7 @@ build-native/apphandoff-check: tools/apphandoff-check.c src/apphandoff.h FORCE
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc -o $@ $<
 
 build-native/store-model-check: tools/store-model-check.c src/store_model.c src/store_model.h src/appcat.c \
-                                src/appcat.h src/appfirst.h src/zypack.c src/zypack.h src/appshelf.h src/appstate.h FORCE
+                                src/appcat.h src/appfirst.h src/appneeds.h src/zypack.c src/zypack.h src/appshelf.h src/appstate.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(CHECK_SAN) -Isrc \
 	      -o $@ tools/store-model-check.c src/store_model.c src/appcat.c src/zypack.c

@@ -3,7 +3,7 @@ CHECKS += check-vidstart
 #@ slots: 1
 #| a video's sound begins with its picture, with the daemon's own player thread (src/mp4d/mp4d.c), its decoders and its
 #| picture thread (src/mp4d/vid.c), a CPU that just keeps up, and an output that plays at the film's pace: from the
-#| start, from a place between keyframes, held and let go, silent and audible edits, subtitles, cancelled reads; and what has no picture to wait for (a song, a picture nothing decodes, a
+#| start, from a place between keyframes, held and let go, a jump as it opens, pictures that end before the sound, silent and audible edits, subtitles, cancelled reads; and what has no picture to wait for (a song, a picture nothing decodes, a
 #| screen that is dark or goes dark) is heard all the same (skipped with a message without FFmpeg and its headers)
 
 VS := build-native/vidstart
@@ -26,5 +26,6 @@ check-vidstart:
 	ffmpeg -v fatal -y -itsoffset 1 -i $(VS)/film.mp4 -i $(VS)/film.mp4 -i $(VS)/cues.srt \
 	       -map 0:v -map 1:a -map 1:a -map 2:s -c copy -c:s mov_text $(VS)/edit.mp4 && \
 	python3 -c "from pathlib import Path; b = Path('$(VS)/offset.mp4').read_bytes(); i = b.rindex(b'mp4a'); j = b.index(b'esds', i); Path('$(VS)/unknown.mp4').write_bytes(b[:i] + b'zzza' + b[i+4:j] + b'zzds' + b[j+4:])" && \
+	ffmpeg -v fatal -y -t 8 -i $(VS)/film.mp4 -i $(VS)/film.mp4 -map 0:v -map 1:a -c copy $(VS)/short.mp4 && \
 	./$(VS)/check $(VS)/film.mp4 $(VS)/song.m4a $(VS)/broken.mp4 $(VS)/silent.mp4 $(VS)/offset.mp4 \
-	              $(VS)/zero.mp4 $(VS)/captions.mp4 $(VS)/edit.mp4 $(VS)/unknown.mp4
+	              $(VS)/zero.mp4 $(VS)/captions.mp4 $(VS)/edit.mp4 $(VS)/unknown.mp4 $(VS)/short.mp4

@@ -489,6 +489,24 @@ int main(void)
 		xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
 		CHECK(xfer_root_count() == 8, "the apps' folders stayed with none set: %d roots", xfer_root_count());
 		deny("app.Books/Alice.epub", "an app's folder reached with no app");
+		/* Opened before the start knew the apps: their places after the
+		 * others, which stay where they are, and once an open */
+		{
+			static const char *const late[] = { "Books", "Music", "../Developer" }, *const other[] = { "Comics" };
+
+			xfer_set_folders(late, 3);
+			deny("app.Books/Alice.epub", "an app's folder that was only named");
+			xfer_add_folders();
+			CHECK(xfer_root_count() == 9 && !strcmp(xfer_root_at(8)->name, "app.Books") &&
+			      !strcmp(xfer_root_at(4)->name, "bgm"), "the late places are not the last ones: %d roots", xfer_root_count());
+			allow("app.Books/Alice.epub", "/mnt/SDCARD/Books/Alice.epub");
+			deny("app.Music/1.mp3", "the system's own folder as a late app's");
+			xfer_set_folders(other, 1);
+			xfer_add_folders();
+			CHECK(xfer_root_count() == 9 && !strcmp(xfer_root_at(8)->label, "Books"), "places came twice in one open");
+			xfer_set_folders(NULL, 0);
+			xfer_init("/mnt/SDCARD/Roms", "/mnt/SDCARD", "/mnt/SDCARD/.userdata/shared");
+		}
 	}
 
 	/* An ext4 card has links, the system card none: a path into the card

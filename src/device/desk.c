@@ -13,10 +13,10 @@
 #include "deskface.h"
 #include "keymap.h"
 #include "profile.h"
+#include "sdlq.h"
 #include "private.h"
 
 #include <SDL_image.h>
-#include <SDL_ttf.h>
 #ifdef __APPLE__
 #include <CoreGraphics/CoreGraphics.h>
 #endif
@@ -490,7 +490,6 @@ bool desk_video_init(SDL_Window **win, SDL_Renderer **ren)
 	SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
 	if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) != 0)
 		fprintf(stderr, "desk: no game controllers (%s)\n", SDL_GetError());
-	if (!TTF_WasInit()) TTF_Init();
 
 	g_win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, g_pw / 2, g_ph / 2,
 	                         SDL_WINDOW_HIDDEN | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
@@ -557,7 +556,7 @@ bool desk_video_init(SDL_Window **win, SDL_Renderer **ren)
 
 void desk_video_quit(void)
 {
-	face_forget();
+	face_quit();
 	if (g_panel) { SDL_DestroyTexture(g_panel); g_panel = NULL; }
 	if (g_screen) { SDL_DestroyTexture(g_screen); g_screen = NULL; }
 	/* It goes with the renderer: kept, the next game drew into freed memory */
@@ -965,6 +964,31 @@ static void reply(int fd, const char *fmt, ...)
 	hang_up(fd);
 }
 
+/* "key down|up BUTTON": a key of the computer's own keyboard, in SDL's queue
+ * as it comes, however busy the launcher is, and thrown away by what throws a
+ * real one away (desk_flush). A command's `press` is none of these: it waits
+ * for the launcher to look and no flush takes it, so it cannot show a press
+ * that a slow screen loses (tools/menu-twice-check.py). */
+static bool key_line(const char *line)
+{
+	char way[8], name[16];
+	int sc;
+
+	if (sscanf(line, "key %7s %15s", way, name) != 2 || (strcmp(way, "down") && strcmp(way, "up"))) return false;
+	for (sc = 0; sc < SDL_NUM_SCANCODES; sc++) {
+		const in_button b = keymap_button((SDL_Scancode)sc);
+		SDL_Event e;
+
+		if (b == IN_NONE || !in_info_of(b) || strcmp(in_info_of(b)->word, name)) continue;
+		SDL_zero(e);
+		e.type = way[0] == 'd' ? SDL_KEYDOWN : SDL_KEYUP;
+		e.key.state = way[0] == 'd' ? SDL_PRESSED : SDL_RELEASED;
+		e.key.keysym.scancode = (SDL_Scancode)sc;
+		return SDL_PushEvent(&e) == 1;
+	}
+	return false;
+}
+
 static void *ctl_thread(void *arg)
 {
 	(void)arg;
@@ -991,6 +1015,10 @@ static void *ctl_thread(void *arg)
 		}
 		line[used] = '\0';
 		line[strcspn(line, "\r\n")] = '\0';
+		if (!strncmp(line, "key ", 4)) {
+			reply(fd, key_line(line) ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"key down|up BUTTON\"}");
+			continue;
+		}
 		SDL_Event e;
 		SDL_zero(e);
 		e.type = g_ctl_event;
@@ -1107,7 +1135,14 @@ void desk_note_dim(bool dim) { g_dim = dim; }
  * down, before the launcher read it */
 static bool g_ram_slow, g_ram_slow_pressed;
 
-void desk_note_ram(bool slow) { g_ram_slow = slow; }
+static unsigned g_ram_changes;
+
+void desk_note_ram(bool slow)
+{
+	g_ram_slow = slow;
+	g_ram_changes++;
+}
+bool desk_ram_slow(void) { return g_ram_slow; }
 
 /* MP4's looks on the card for a cover, so far */
 static unsigned g_cover_looks;
@@ -1231,6 +1266,18 @@ static unsigned g_media_reads;
 
 void desk_media_read(void) { g_media_reads++; }
 
+static struct { unsigned frames, cells, empty, empty_frames; size_t bytes, most; } g_grid;
+
+void desk_note_grid(int cells, int empty, size_t bytes, size_t most)
+{
+	g_grid.frames++;
+	g_grid.cells += (unsigned)cells;
+	g_grid.empty += (unsigned)empty;
+	g_grid.empty_frames += empty > 0;
+	g_grid.bytes = bytes;
+	g_grid.most = most;
+}
+
 void desk_note_focus(const char *screen, int cursor, const char *name)
 {
 	char was[sizeof g_focus_screen];
@@ -1304,7 +1351,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
 		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s,"
-		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
+		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,\"ram_changes\":%u,"
 		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
 		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s,\"osd\":[%d,%d],\"osd_done\":%s,"
 		          "\"every\":[%u,%u],\"tiles\":[%u,%u],\"cover_looks\":%u,\"text_work\":%u,\"message\":%s,\"messages\":%u}",
@@ -1312,7 +1359,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
 		      lost ? "true" : "false", texload_idle() ? "true" : "false", g_songpop_up ? "true" : "false",
-		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false",
+		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false", g_ram_changes,
 		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
 		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false",
 		      (unsigned)st->repeat_every[IN_UP], (unsigned)st->repeat_every[IN_DOWN],
@@ -1374,8 +1421,11 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 			text_addf(lat, sizeof lat, &used, "%s%.1f", i ? "," : "",
 			          g_lat[(g_nlat - n + i) % 16]);
 		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld,"
-		          "\"media_reads\":%u}",
-		      fps_last_second(), g_presents, lat, db_reads(db_lib()), g_media_reads);
+		          "\"media_reads\":%u,\"grid\":{\"frames\":%u,\"cells\":%u,\"empty\":%u,\"empty_frames\":%u,"
+		          "\"bytes\":%zu,\"most\":%zu}}",
+		      fps_last_second(), g_presents, lat, db_reads(db_lib()), g_media_reads,
+		      g_grid.frames, g_grid.cells, g_grid.empty, g_grid.empty_frames,
+		      g_grid.bytes, g_grid.most);
 	} else if (!strcmp(verb, "zoom") && atof(a1) > 0) {
 		zoom_to((float)atof(a1));
 		reply(fd, "{\"ok\":true,\"zoom\":%.2f}", g_zoom * g_ratio);
@@ -1601,13 +1651,21 @@ unsigned desk_game_wait(unsigned ms)
 	return ms < 4 ? ms : 4;
 }
 
-void desk_flush(void)
+void desk_flush(uint64_t us)
 {
 	SDL_Event e, keep[32];
+	struct timespec t;
+	uint64_t since;       /* SDL's 0, by the clock of `us` */
 	int n = 0;
 
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	since = (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u - SDL_GetTicks64() * 1000u;
 	SDL_PumpEvents();
-	while (SDL_PollEvent(&e)) {
+	while (sdlq_next(&e)) {
+		if (us && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) && since + e.key.timestamp * 1000ull > us) {
+			if (n < 32) keep[n++] = e;
+			continue;
+		}
 		switch (e.type) {
 		case SDL_KEYUP:
 			if (!(e.key.keysym.mod & (KMOD_GUI | KMOD_CTRL))) {

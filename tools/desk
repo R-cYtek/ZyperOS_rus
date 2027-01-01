@@ -52,10 +52,14 @@ without a window on the desktop of whoever is using the computer.
                                          workers are idle (art), the menu music's
                                          pop-up is up (songpop) and the memory's clock
                                          the launcher asked for is the slow one (ram_slow;
-                                         ram_slow_pressed: as the last press went down)
+                                         ram_slow_pressed: as the last press went down;
+                                         ram_changes: how often it was asked for)
     tools/desk press|release BUTTON[+BUTTON]
     tools/desk tap BUTTON[+BUTTON] [MS]  (80 ms)
     tools/desk latency BUTTON            a tap, and ms from it to its frame
+    tools/desk key down|up BUTTON        the computer's own key for it, there as it
+                                         comes and gone with a flush, as a real one:
+                                         press waits for the launcher to look
     tools/desk shot FILE.png             the panel, at its own pixels
     tools/desk shot FILE.png window      the whole window, the drawn handheld too
     tools/desk wait-frames N
@@ -115,7 +119,7 @@ PANEL = {d: panel(d) for d in DEVICES}
 for _d, _p in PANEL.items():
     if not _p:
         sys.exit(f'desk: src/device/{_d}_profile.c says no .panel_w, .panel_h and .turn to read its panel from')
-CLIENT = ('state', 'press', 'release', 'tap', 'latency', 'shot', 'wait-frames', 'stats',
+CLIENT = ('state', 'press', 'release', 'tap', 'latency', 'key', 'shot', 'wait-frames', 'stats',
           'zoom', 'frame', 'bar', 'hints', 'help', 'stick', 'afresh', 'power-clock', 'type', 'lock', 'quick', 'pin',
           'quit')
 CORES = DESK / 'cores'

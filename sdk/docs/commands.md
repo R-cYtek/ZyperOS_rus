@@ -90,7 +90,10 @@ it once, and give `ZYPER_CC` its `bin/aarch64-buildroot-linux-gnu-gcc`,
 [On a handheld](handheld.md#the-compiler-one-time) shows the setup.
 The archive of a release requires a 64-bit ARM Linux build computer.
 
-Where that file does not run, a Mac or another CPU, there are two ways.
+On a Mac with Apple silicon it runs in Docker:
+[the steps](handheld.md#on-a-mac-with-apple-silicon).
+
+Where that file does not run, there are two ways.
 One is any aarch64 Linux
 toolchain whose C library is no newer than the handhelds', with SDL2 and
 SDL2_ttf for it. The other is for a computer where ZyperOS itself is built
@@ -287,4 +290,4 @@ than one Simulator running it asks which: `--simulator=NAME`. The
 Simulator's system must be one that runs apps; an older image is told
 apart before anything is copied.
 
-`zyper push` checks for the pack reader before it copies the file. A release candidate can still limit the packs it starts. See [app support by image](what-an-app-is.md#an-app-never-asks-which-handheld-it-is-on).
+`zyper push` checks for the pack reader before it copies the file. The handheld's image must also support apps. See [app support by image](what-an-app-is.md#an-app-never-asks-which-handheld-it-is-on).

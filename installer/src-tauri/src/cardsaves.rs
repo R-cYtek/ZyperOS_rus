@@ -3,13 +3,14 @@
 //! a change takes the place of is kept beside it as a backup (<name>.bak,
 //! then .bak2..., as the Migration Assistant keeps the older of two saves,
 //! migcopy.rs), which the handheld never reads (src/storage.c reads only
-//! <base>.<slot>.state and .bmp), and a restore swaps a file with its
+//! <base>.<slot>.state and its picture), and a restore swaps a file with its
 //! backup, so restoring again undoes it. A state's picture
-//! (<base>.<slot>.bmp, src/gamedel.c) goes with it, with the same ending.
+//! (<base>.<slot>.png, .bmp from older versions, src/picname.h) goes with it,
+//! with the same ending.
 
 use std::path::Path;
 
-use crate::cardinfo::{self, picture_of, STATES};
+use crate::cardinfo::{self, pictures_of, STATES};
 
 /// A path below the card the page names, checked: a save's or a state's,
 /// nothing outside Saves/ and the states folder, no "..", no absolute path
@@ -87,7 +88,8 @@ pub fn add_save(volume: &Path, folder: &str, file: &str, from: &Path) -> Result<
 }
 
 /// A state added to a game's slot (auto, 1-6), with its picture when one is given (a .bmp as it is, a .png or
-/// .jpg made a .bmp, as the handheld reads it): the state there, and its picture, kept as backups
+/// .jpg made a .bmp: the card's ZyperOS may be one from before the .png, and every version reads a .bmp): the
+/// state there, and its picture, kept as backups
 #[allow(clippy::too_many_arguments)]
 pub fn add_state(volume: &Path, folder: &str, file: &str, name: &str, hooked: bool, slot: &str, from: &Path,
                  picture: Option<&Path>) -> Result<String, String> {
@@ -96,20 +98,19 @@ pub fn add_state(volume: &Path, folder: &str, file: &str, name: &str, hooked: bo
     }
     let base = cardinfo::state_base(file, name, hooked);
     let rel = format!("{STATES}/{folder}/{base}.{slot}.state");
-    let pic = picture_of(&rel).unwrap();
+    let [png, bmp] = pictures_of(&rel).unwrap();
     let to = volume.join(&rel);
     std::fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
-    keep_as_backups(volume, &[rel.clone(), pic.clone()])?;
+    keep_as_backups(volume, &[rel.clone(), png, bmp.clone()])?;
     put(from, &to)?;
     if let Some(p) = picture {
-        let bmp = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("bmp"));
-        if bmp {
-            put(p, &volume.join(&pic))?;
+        if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("bmp")) {
+            put(p, &volume.join(&bmp))?;
         } else {
             let img = image::open(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            let part = volume.join(format!("{pic}.part"));
+            let part = volume.join(format!("{bmp}.part"));
             img.to_rgb8().save_with_format(&part, image::ImageFormat::Bmp).map_err(|e| format!("{}: {e}", p.display()))?;
-            std::fs::rename(&part, volume.join(&pic)).map_err(|e| e.to_string())?;
+            std::fs::rename(&part, volume.join(&bmp)).map_err(|e| e.to_string())?;
         }
     }
     Ok(rel)
@@ -151,7 +152,7 @@ pub fn restore(volume: &Path, path: &str, backup: &str) -> Result<(), String> {
         return Err(format!("{backup} is not on the card"));
     }
     swap(path, backup)?;
-    if let Some(pic) = picture_of(path) {
+    for pic in pictures_of(path).into_iter().flatten() {
         swap(&pic, &format!("{pic}{end}"))?;
     }
     Ok(())
@@ -160,7 +161,7 @@ pub fn restore(volume: &Path, path: &str, backup: &str) -> Result<(), String> {
 /// A state's picture on the card, made a PNG for the page
 pub fn picture_png(volume: &Path, rel: &str) -> Result<Vec<u8>, String> {
     let rel = below(rel)?;
-    if !rel.contains(".bmp") {
+    if !rel.contains(".png") && !rel.contains(".bmp") {
         return Err(format!("Not a state's picture: {rel}"));
     }
     png_of(&volume.join(rel))
@@ -276,6 +277,51 @@ mod tests {
         restore(v, &rel, &format!("{rel}.bak")).unwrap();
         assert_eq!(read(v, &rel), b"old state");
         assert_eq!(read(v, &format!("{dir}/Chrono Trigger.sfc.1.bmp")), b"old picture");
+    }
+
+    /// A state the handheld saved with a .png, and one with a .bmp of before beside it as well: both go with it
+    /// into the backup, and come back with it
+    #[test]
+    fn a_states_png_goes_with_it() {
+        let t = card("statepng");
+        let v = t.path();
+        let dir = format!("{STATES}/SNES");
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(4, 3).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        for slot in ["1", "2"] {
+            write(v, &format!("{dir}/Z.sfc.{slot}.state"), b"old state");
+            write(v, &format!("{dir}/Z.sfc.{slot}.png"), png.get_ref());
+        }
+        write(v, &format!("{dir}/Z.sfc.2.bmp"), b"older picture");
+        assert_eq!(&picture_png(v, &format!("{dir}/Z.sfc.1.png")).unwrap()[1..4], b"PNG");
+        let from = v.join("x.state");
+        std::fs::write(&from, b"new state").unwrap();
+        let shot = v.join("x.jpg");
+        image::RgbImage::new(4, 3).save(&shot).unwrap();
+        for slot in ["1", "2"] {
+            let at = |e: &str| format!("{dir}/Z.sfc.{slot}.{e}");
+            let shown = |v: &Path| {
+                let s = cardinfo::saves_of(v, "SNES", "Z.sfc", "Z", false).into_iter().find(|s| s.kind == slot).unwrap();
+                (s.picture, s.backups[0].picture.clone())
+            };
+            let rel = add_state(v, "SNES", "Z.sfc", "Z", false, slot, &from, Some(&shot)).unwrap();
+            // the new one's a .bmp, which every version of the handheld reads, and the .png is not in its way
+            assert_eq!(read(v, &rel), b"new state");
+            assert!(!v.join(at("png")).exists(), "slot {slot}");
+            assert_eq!(read(v, &at("png.bak")), *png.get_ref());
+            assert_eq!(shown(v), (Some(at("bmp")), Some(at("png.bak"))));
+            assert_eq!(&picture_png(v, &at("png.bak")).unwrap()[1..4], b"PNG");
+            // restored, and restored again
+            restore(v, &rel, &format!("{rel}.bak")).unwrap();
+            assert_eq!(read(v, &rel), b"old state");
+            assert_eq!(read(v, &at("png")), *png.get_ref());
+            assert!(!v.join(at("png.bak")).exists());
+            assert_eq!(&read(v, &at("bmp.bak"))[..2], b"BM");
+            assert_eq!(v.join(at("bmp")).exists(), slot == "2");
+            restore(v, &rel, &format!("{rel}.bak")).unwrap();
+            assert_eq!(shown(v), (Some(at("bmp")), Some(at("png.bak"))));
+        }
+        assert_eq!(read(v, &format!("{dir}/Z.sfc.2.bmp.bak")), b"older picture");
     }
 
     #[test]

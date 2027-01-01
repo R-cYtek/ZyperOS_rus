@@ -6,9 +6,9 @@ shots:
 1. Every game with no art gets the card: Zeta Run on Genesis and DuckTales
    on NES (the two that started this, 2026-11-15), and a long name on
    PlayStation, never played, in its system's ground.
-2. A played game shows its frame of play: <rom>.card.bmp, Diatom's (test/
+2. A played game shows its frame of play: <rom>.card.png, Diatom's (test/
    cardframe.py there), and until there is one the Auto slot's
-   <rom>.auto.bmp. The card frame wins when both are there.
+   <rom>.auto.png (or .bmp, from before). The card frame wins when both are there.
 3. The card is the same in both themes, as a box is.
 4. The names of a Grid sit on one reading line: every card's first line at
    the same height in its cell.
@@ -79,7 +79,8 @@ def fixture():
         dark = tuple(c // 2 for c in color)
         for x in range(0, 320, 16):
             im.paste(dark, (x, 0, x + 8, 224))
-        im.save(d / f'{rom}.{kind}.bmp')
+        # Mega Man 2's is one an older version left (src/picname.h)
+        im.save(d / f'{rom}.{kind}.{"bmp" if folder == "NES" else "png"}')
     env = os.environ | {'ZYPEROS_HEADLESS': '1', 'SDL_VIDEODRIVER': 'dummy',
                         'SDL_RENDER_DRIVER': 'software', 'SDL_AUDIODRIVER': 'dummy',
                         'ZYPEROS_ROOT': str(base / 'root'), 'ZYPEROS_CARD': str(base),

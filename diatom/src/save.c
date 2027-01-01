@@ -40,6 +40,8 @@
 #include "gbclock.h"
 #include "leftover.h"
 #include "onesector.h"
+#include "picname.h"
+#include "picpng.h"
 #include "safemove.h"
 #include "procfile.h"
 #include "procstate.h"
@@ -477,6 +479,19 @@ static bool write_atomic(const char *path, const void *data, size_t n)
 bool diatom_write_atomic(const char *path, const void *data, size_t n)
 {
 	return write_atomic(path, data, n);
+}
+
+size_t diatom_pic_write(const char *path, diatom_pic *pic)
+{
+	size_t   n = pic->n;
+	uint8_t *file = n ? pic->px : pic_png(pic->px, pic->w, pic->h, (size_t)pic->w * (size_t)pic->bpp, pic->bpp, &n);
+
+	if (!file || !write_atomic(path, file, n)) n = 0;
+	else if (!pic_drop_old(path)) logf_(DIATOM_LOG_ERROR, "save: the picture from before %s stays: %s", path, strerror(errno));
+	if (file != pic->px) free(file);
+	free(pic->px);
+	pic->px = NULL;
+	return n;
 }
 
 /* A .tmp beside the save as the game starts. One as long as the core's battery
@@ -1833,6 +1848,21 @@ static bool state_by_console(const char *core)
 	return strcmp(core, "Genesis Plus GX") == 0;
 }
 
+/* Whether a state of core `name` `version` is one for the core there is now:
+ * the same rule for a file's and for a clip's (clipfile.h) */
+bool diatom_state_fits(diatom_core *c, const char *name, const char *version, bool shelf)
+{
+	struct retro_system_info si;
+	const char *n, *v;
+
+	memset(&si, 0, sizeof si);
+	c->get_system_info(&si);
+	n = si.library_name ? si.library_name : "?";
+	v = si.library_version ? si.library_version : "?";
+	return !strcmp(name, n) && (version_twins(version, v) || state_reads(n, version, v)) &&
+	       !(state_by_console(n) && shelf != diatom_core_kind_from_shelf());
+}
+
 /* A state read back (sf_unpack), handed to the core: on the frame thread, as a
  * load always was. False, said, when the file was no state for it. */
 static bool state_apply(diatom_core *c, const char *path, sf_error e, const sf_state *st,
@@ -1992,13 +2022,15 @@ static struct {
 	diatom_bg_kind kind;
 	char          path[1024];
 	char          pic_path[1024];  /* a save's picture beside it, or "" */
-	uint8_t      *data, *pic;      /* a save's bytes; a load's, once read */
-	size_t        n, core_n, pic_n; /* core_n: a save's bytes from the core */
+	uint8_t      *data;            /* a save's bytes; a load's, once read */
+	diatom_pic    pic;             /* a save's picture, still to be made */
+	size_t        n, core_n;       /* core_n: a save's bytes from the core */
 	sf_state      st;              /* a load's, unpacked */
 	sf_error      err;
 	state_cost    cost;
 	bool          ok;
-	bool          threaded;        /* run on a thread, which is joined */
+	bool          threaded;        /* run on a thread, which is joined. The frame thread's to know: it is
+	                                * set as the thread already runs, which is told by its argument */
 	diatom_core  *proc;            /* the core, when its game is a process, or NULL */
 	char          work[1100];      /* and that one's work folder */
 } g_bg;
@@ -2006,13 +2038,14 @@ static struct {
  * waiting. Atomic, because it is the one thing both threads read. */
 static int g_bg_done;
 
+/* `arg`: on a thread of its own, NULL on the frame thread */
 static void *bg_run(void *arg)
 {
 #ifdef __linux__
 	/* Below the game's threads, as the launcher's own background work is:
 	 * packing is CPU the emulator may want, and nothing waits on it but the
 	 * slot's answer. A core's real-time threads are above it anyway. */
-	if (g_bg.threaded) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
+	if (arg) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
 #endif
 	if (g_bg.kind == DIATOM_BG_SAVE) {
 		uint64_t t0;
@@ -2027,8 +2060,8 @@ static void *bg_run(void *arg)
 		}
 		/* The picture after the state, so a slot that has one has a game
 		 * behind it */
-		if (g_bg.ok && g_bg.pic && g_bg.pic_path[0])
-			write_atomic(g_bg.pic_path, g_bg.pic, g_bg.pic_n);
+		if (g_bg.ok && g_bg.pic.px && g_bg.pic_path[0])
+			diatom_pic_write(g_bg.pic_path, &g_bg.pic);
 	} else if (g_bg.proc) {
 		g_bg.ok = proc_read(g_bg.path, g_bg.work, &g_bg.st, &g_bg.err, &g_bg.cost);
 	} else {
@@ -2044,12 +2077,11 @@ static void bg_start(void)
 {
 	__atomic_store_n(&g_bg_done, 0, __ATOMIC_RELEASE);
 	g_bg.busy = true;
-	g_bg.threaded = pthread_create(&g_bg.th, NULL, bg_run, NULL) == 0;
+	g_bg.threaded = pthread_create(&g_bg.th, NULL, bg_run, &g_bg) == 0;
 	if (!g_bg.threaded) bg_run(NULL);
 }
 
-bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path,
-                          uint8_t *pic, size_t pic_n)
+bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path, diatom_pic *pic)
 {
 	uint8_t *buf = NULL;
 	size_t   len = 0;
@@ -2060,7 +2092,7 @@ bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path
 	g_bg.proc = ps_active(c) ? c : NULL;
 	if (!path || !(g_bg.proc ? ps_work(g_bg.work, sizeof g_bg.work) && ps_take(c, g_bg.work)
 	                         : (buf = state_build(c, &len, &g_bg.core_n)) != NULL)) {
-		free(pic);
+		if (pic) free(pic->px);
 		return false;
 	}
 	memset(&g_bg.cost, 0, sizeof g_bg.cost);
@@ -2070,8 +2102,7 @@ bool diatom_state_save_bg(diatom_core *c, const char *path, const char *pic_path
 	snprintf(g_bg.pic_path, sizeof g_bg.pic_path, "%s", pic_path ? pic_path : "");
 	g_bg.data = buf;
 	g_bg.n = len;
-	g_bg.pic = pic;
-	g_bg.pic_n = pic_n;
+	g_bg.pic = pic ? *pic : (diatom_pic){ 0 };
 	bg_start();
 	return true;
 }
@@ -2085,7 +2116,8 @@ bool diatom_state_load_bg(diatom_core *c, const char *path)
 	g_bg.kind = DIATOM_BG_LOAD;
 	snprintf(g_bg.path, sizeof g_bg.path, "%s", path);
 	g_bg.pic_path[0] = '\0';
-	g_bg.data = g_bg.pic = NULL;
+	g_bg.data = NULL;
+	g_bg.pic = (diatom_pic){ 0 };
 	memset(&g_bg.cost, 0, sizeof g_bg.cost);
 	bg_start();
 	return true;
@@ -2118,8 +2150,9 @@ diatom_bg_kind diatom_state_bg_poll(diatom_core *c, bool wait, bool apply,
 	if (k == DIATOM_BG_LOAD && g_bg.proc) pf_folder_drop(g_bg.work);
 	sf_state_free(&g_bg.st);
 	free(g_bg.data);
-	free(g_bg.pic);
-	g_bg.data = g_bg.pic = NULL;
+	free(g_bg.pic.px);
+	g_bg.data = NULL;
+	g_bg.pic = (diatom_pic){ 0 };
 	if (path && n) snprintf(path, n, "%s", g_bg.path);
 	if (ok) *ok = good;
 	return k;

@@ -64,7 +64,7 @@ The first pictures of a start are drawn by plastron's splash, which has no font.
 
 The splash knows the language from `zylang`: the boot loader reads it from `theme.txt` and gives it to the kernel's command line. A new card has none, and starts in English.
 
-A change to one of these strings needs its tool run again and the pictures committed. `make check-genbootslow` holds the slow start's. For the two others, run `make check-genfirststart` and `make check-genclosed` yourself: they need Pillow.
+A change to one of these strings needs its tool run again and the pictures committed. `make check-genbootslow` holds the slow start's. For the two others, run `make check-genfirststart` and `make check-genclosed` yourself: they need Pillow. The step on a card without the maker's files names a button of ZyperOS Installer. It has the word that the Installer has in that language (`installer/ui/lang`), and `check-lang.mjs` compares the two.
 
 ## Diatom has no words
 

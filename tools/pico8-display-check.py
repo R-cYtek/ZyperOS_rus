@@ -122,6 +122,8 @@ def launch_sh(tmp):
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg'))
                 .replace('/usr/lib/zyperos/portroot', str(d / 'sys/portroot'))
                 .replace('/usr/lib/fna3d/libFNA3D.so.0', str(d / 'sys/libFNA3D.so.0'))
+                .replace('/usr/lib/zyperos/vulkan', str(d / 'sys/vulkan'))
+                .replace('/usr/lib/zyperos/splash', str(d / 'sys/still'))
                 .replace('/usr/lib/zyperos/portstate', str(d / 'sys/portstate')).replace('/run/zyperos', str(d / 'run')))
 
     def put(path, text, run=True):
@@ -133,8 +135,9 @@ def launch_sh(tmp):
     def run(request, keys, stale=None, system=()):
         """launch.sh with `request`; `keys` is portkeys's stand-in's doing
         once the program has started (a shell snippet); `system` is what
-        the image has of a port's own root ('portroot') and ZyperOS's
-        FNA3D ('fna3d'), neither unless named"""
+        the image has of a port's own root ('portroot'), ZyperOS's
+        FNA3D ('fna3d') and the second Mesa ('vulkan', and with Zink in it
+        'zink'), none unless named"""
         shutil.rmtree(d, ignore_errors=True)
         if 'portroot' in system:
             put(d / 'sys/portroot', f'#!/bin/sh\necho portroot >> "{calls}"\nexec "$@"\n')
@@ -142,6 +145,31 @@ def launch_sh(tmp):
             put(d / 'sys/libFNA3D.so.0', 'so', False)
         if 'theirs' in system:
             put(card / 'Roms/Ports/celeste/libs/libFNA3D.so.0', 'theirs', False)
+        for word, name in (('vulkan', 'vulkan.json'), ('zink', 'egl.json')):
+            if word in system:
+                put(d / 'sys/vulkan' / name, '{}', False)
+        # a panel mounted turned, as the Pixel 2's
+        if 'turned' in system:
+            put(d / 'sys/class/drm/card0-DSI-1/modes', '480x640\n', False)
+        # the loading screen's picture, and splash, which holds it: each start
+        # of it says where its note of a port that something else drew goes.
+        # It has a name of its own: a launcher of another check on the same
+        # computer ends whatever is called splash (signal_named, src/device)
+        if 'screen' in system:
+            put(d / 'tmp/zyperos_loading.raw', 'x', False)
+            put(d / 'sys/still', f'''#!/bin/sh
+echo "splash note=$SPLASH_DREW" >> "{calls}"
+trap 'exit 0' TERM
+[ -z "$SPLASH_READY_FD" ] || echo ready >&3
+exec 3>&-
+while :; do sleep 0.05; done
+''')
+        # splash's note of a port that something else drew for a minute: from
+        # an earlier start ('olddrew'), and made while this one runs ('drew')
+        if 'olddrew' in system:
+            put(d / 'tmp/zyperos_port_drew', '', False)
+        if 'drew' in system:
+            put(d / 'drew', '', False)
         # a port with save states: its helper, which starts what follows "--"
         if 'helper' in system:
             put(d / 'sys/portstate', f'#!/bin/sh\necho "portstate $1" >> "{calls}"\n'
@@ -162,6 +190,11 @@ def launch_sh(tmp):
         # the launcher's list of the port's own libraries that cannot load here
         if 'libs' in system:
             put(d / 'tmp/zyperos_port_libs', libs, False)
+        # the list of programs whose indices the driver may read early, with
+        # one that the stand-in below names ('early'), or names as a part of
+        # a longer word alone ('notearly')
+        if 'early' in system or 'notearly' in system:
+            put(zy / 'portvulkan.txt', f"# display\n\ngta_sa\n{'pruns' if 'early' in system else 'prun'}\n", False)
         for p in (zy, bin_, d / 'tmp', card / '.userdata/pixel2', card / 'Roms/PICO-8'):
             p.mkdir(parents=True, exist_ok=True)
         put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'), False)
@@ -212,10 +245,19 @@ while [ $i -lt 600 ] && ! grep -q '^program 1 ' "{calls}"; do sleep 0.05; i=$((i
 while :; do sleep 0.05; done
 ''')
         # The program: its start's number and its Display; the first one
-        # runs until it is ended (TERM), the second ends by itself
+        # runs until it is ended (TERM), the second ends by itself. With a
+        # loading screen each start goes on once splash's stand-in has said
+        # its line: launch.sh ends that as the program ends, and one that
+        # crashes at once had ended it before the line, on a busy computer.
+        # A line that never comes is ended by launch.sh's own limit below
         put(zy / 'pico8/PICO-8.sh', f'''#!/bin/bash
 n=$(cat "{d}/pruns" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/pruns"
 echo "graphics $n ${{FNA3D_SYSTEM_DRIVER:-none}} ${{PAN_I_WANT_A_BROKEN_VULKAN_DRIVER:-0}}" >> "{calls}"
+while [ {int('screen' in system)} = 1 ] && [ "$(grep -c '^splash note=' "{calls}")" -lt $n ]; do sleep 0.05; done
+env | grep -v '^_=' | LC_ALL=C sort > "{d}/env$n"
+# as the second Mesa does at the first picture, and splash after a minute of another's
+if [ -n "${{ZYPEROS_VULKAN_SHOWN:-}}" ] && [ -f "{d}/draws" ]; then : > "$ZYPEROS_VULKAN_SHOWN"; fi
+if [ -f "{d}/drew" ]; then : > "{d}/tmp/zyperos_port_drew"; fi
 # as ZyperOS's FNA3D does at its first frame with Vulkan, where the check says the port draws
 if [ -n "${{FNA3D_SYSTEM_DRIVER_SHOWN:-}}" ] && [ -f "{d}/draws" ]; then : > "$FNA3D_SYSTEM_DRIVER_SHOWN"; fi
 # ...and as it does where Vulkan cannot start and the port's own driver draws
@@ -223,7 +265,7 @@ if [ -n "${{FNA3D_SYSTEM_DRIVER_SHOWN:-}}" ] && [ -f "{d}/own" ]; then echo own 
 trap 'echo "program $n TERM" >> "{calls}"; sleep 0.4; exit 0' TERM
 echo "program $n display=$ZYPEROS_DISPLAY" >> "{calls}"
 # a port that crashes as it starts with Vulkan, where the check says so: it ends by itself, at once
-if [ -n "${{FNA3D_SYSTEM_DRIVER:-}}" ] && [ -f "{d}/crashes" ]; then exit 139; fi
+if [ -n "${{FNA3D_SYSTEM_DRIVER:-}}${{ZYPEROS_VULKAN_SHOWN:-}}" ] && [ -f "{d}/crashes" ]; then exit 139; fi
 # the game's own Exit: no key of the system's was pressed
 if [ -f "{d}/exits" ]; then sleep 0.2; exit 0; fi
 if [ $n = 1 ]; then i=0; while [ $i -lt 600 ]; do sleep 0.05; i=$((i + 1)); done; fi
@@ -233,7 +275,12 @@ exit 0
         if stale:
             (d / 'tmp/zyperos_port_restart').write_text(stale + '\n')
         env = dict(os.environ, PATH=f'{bin_}:{os.environ["PATH"]}')
-        sh = subprocess.Popen(['sh', str(zy / 'launch.sh')], env=env, stdin=subprocess.DEVNULL,
+        # The Mac's own sh is bash 3.2, which forgets a function's arguments
+        # after a `command exec` in a function it calls: run_port after
+        # port_still, and the port was never started. A later bash, as in
+        # check-kernelfb; the images' BusyBox and Linux's sh keep them
+        sh = subprocess.Popen(['bash' if sys.platform == 'darwin' else 'sh', str(zy / 'launch.sh')],
+                              env=env, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             sh.wait(timeout=40)
@@ -346,8 +393,83 @@ exit 0
         check(not mounts and 'its own' not in log and 'program 1 display=stretch' in lines,
               f'no list: nothing is covered ({mounts})')
 
+    def second_mesa():
+        # The word "vulkan" as the eighth field: the system's second Mesa
+        # (plastron's package/mesa3d-vulkan), by variables and nothing else.
+        # A start with OpenGL is the same start with that Mesa in the image
+        # and without it, to the last variable: a port's script that looks
+        # for Vulkan by itself then meets what it always met
+        plain = tab.join((f'{zy}/pico8/PICO-8.sh', '', 'PRT', 'stretch'))
+        asked = plain + tab * 4 + 'vulkan'
+        mesa = d / 'sys/vulkan'
+        driver = {f'VK_DRIVER_FILES={mesa}/vulkan.json', f'VK_ICD_FILENAMES={mesa}/vulkan.json',
+                  'PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1', f'ZYPEROS_VULKAN_SHOWN={shown}'}
+        zink = {f'__EGL_VENDOR_LIBRARY_FILENAMES={mesa}/egl.json', f'GBM_BACKENDS_PATH={mesa}/gbm'}
+
+        def start(system, request=plain):
+            out = vulkan(('portroot', 'exits', 'note') + system, request=request, keys=':')
+            return (*out, [set((d / f'env{i}').read_text().splitlines()) if (d / f'env{i}').exists() else None for i in (1, 2)])
+
+        lines, log, gfx, mounts, (before, again) = start(())
+        check(before and not again and not mounts, 'a start with OpenGL on an image without that Mesa')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'zink', 'fna3d'))
+        check(env == before and not again and not mounts,
+              f'with that Mesa in the image the same start, variable for variable ({sorted(env ^ before)})')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'zink', 'draws'), asked)
+        check(env - before == driver | zink and not before - env and not mounts,
+              f'"vulkan": the driver, OpenGL through it and the mark, and nothing else ({sorted(env ^ before)})')
+        check(not again and not failed.exists() and not note.exists() and not shown.exists(),
+              'it drew: one start, nothing kept against it, the note and the mark gone')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'draws'), asked)
+        check(env - before == driver and not before - env, f'a Mesa without Zink: the driver alone ({sorted(env ^ before)})')
+        early = 'PANVK_INDEX_RANGE_CPU=1'
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'draws', 'early'), asked)
+        check(env - before == driver | {early} and 'port: pruns writes its indices' in log,
+              f'a program on portvulkan.txt: its draws read early, and nothing else ({sorted(env ^ before)})')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'draws', 'notearly'), asked)
+        check(env - before == driver, f'a name that is a part of another word, and a note, are none ({sorted(env ^ before)})')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'early'))
+        check(env == before, f'on the list and started with OpenGL: the same start as before ({sorted(env ^ before)})')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'crashes', 'early'), asked)
+        check(early in env and again == before, 'on the list and crashed with no picture: the second start has none of it')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'draws', 'turned'), asked)
+        check(env - before == driver | {'SDL_KMSDRM_ROTATION=270', 'ZYPEROS_VK_ROTATION=270'},
+              f'on a panel mounted turned: its turn, for the driver too ({sorted(env - before - driver)})')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'zink', 'turned'))
+        check(env - before == {'SDL_KMSDRM_ROTATION=270'}, 'and with OpenGL there SDL\'s turn alone, as before')
+        mark = f'splash note={d}/tmp/zyperos_port_drew'
+
+        def holds(out):
+            return [l for l in out[0] if l.startswith('splash note=')]
+        held = holds(start(('vulkan', 'zink', 'turned', 'screen')))
+        check(held == ['splash note='], f'the loading screen of a start with OpenGL looks at nobody\'s picture ({held})')
+        held = holds(start(('vulkan', 'zink', 'turned', 'screen', 'draws'), asked))
+        check(held == [mark], f'the one of a start with that Mesa notes what else draws ({held})')
+        held = holds(start(('vulkan', 'zink', 'turned', 'screen', 'crashes'), asked))
+        check(held == [mark, 'splash note='], f'and after a start with no picture, the second one, with OpenGL, notes nothing ({held})')
+        for old in ((), ('olddrew',)):
+            lines, log, gfx, mounts, (env, again) = start(('vulkan', 'zink', 'crashes') + old, asked)
+            check(env - before >= driver and again == before and 'again, with OpenGL' in log,
+                  'one that crashed with no picture' + (', splash\'s note of another port still there' if old else '')
+                  + f': a second start, the same as one with OpenGL ({sorted((again or set()) ^ before)})')
+            check(failed.exists() and failed.read_text() == 'graphics.PRT.Celeste.sh\n' and not note.exists(),
+                  'and its key left for the launcher')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'drew'), asked)
+        check(not again and "drawn with the port's own driver" in log and failed.exists() and not shown.exists()
+              and not (d / 'tmp/zyperos_port_drew').exists(),
+              'one that something else drew for a minute, and left by its own Exit: no second start, OpenGL kept for the next')
+        lines, log, gfx, mounts, (env, again) = start((), asked)
+        check(env == before and not again and 'Vulkan asked for, and no' in log and not failed.exists(),
+              'no such Mesa in the image: a start with OpenGL, and the log says so')
+        lines, log, gfx, mounts, (env, again) = start(('vulkan', 'zink', 'helper'), asked)
+        check(not any(v.startswith(('VK_', '__EGL', 'GBM_', 'PAN_', 'ZYPEROS_VULKAN', 'ZYPEROS_VK')) for v in env)
+              and 'so OpenGL and not Vulkan' in log and not failed.exists(),
+              'a port with save states: OpenGL, and nothing kept against Vulkan')
+
     print('launch.sh, a port whose own library cannot load here (the launcher\'s list):')
     own_libs()
+    print('launch.sh, a port that starts with the second Mesa ("vulkan", the eighth field):')
+    second_mesa()
 
     if not Path('/proc/self').exists():
         # port_ours looks at a program in /proc before it sends it a signal

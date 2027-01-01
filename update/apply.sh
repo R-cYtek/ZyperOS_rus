@@ -275,10 +275,14 @@ fi
 # ZyperOS shows only its charging screen then and says no word, and a charger
 # plugged in and out would otherwise turn into a step back.
 # A folder that came with a system (.system, zyperos.init's seed_staged) goes
-# back at once when another system starts: U-Boot gave up on its own.
-if [ -f "$LIVE/.trial" ] && ! on_line zycharge=1; then
+# back at once when another system starts: U-Boot gave up on its own. In a
+# charger's start too: POWER held on the charging screen goes on to the home,
+# which would keep the folder.
+if [ -f "$LIVE/.trial" ]; then
 	read -r n < "$LIVE/.trial"
 	case $n in *[!0-9]*|'') n=0 ;; esac
+	# Below every count: neither one more nor one too many
+	if on_line zycharge=1; then n=-1; fi
 	came=
 	[ -f "$LIVE/.system" ] && read -r came < "$LIVE/.system"
 	if [ -n "$came" ] && [ -n "$SYS_VER" ] && [ "$came" != "$SYS_VER" ] && [ -d "$PREV" ] && prev_ok; then n=2; fi
@@ -293,7 +297,7 @@ if [ -f "$LIVE/.trial" ] && ! on_line zycharge=1; then
 	elif [ "$n" -ge 2 ]; then
 		# Nothing to go back to: keep trying it, and stop counting
 		rm -f "$LIVE/.trial"
-	else
+	elif [ "$n" -ge 0 ]; then
 		echo $((n + 1)) > "$LIVE/.trial"
 	fi
 fi

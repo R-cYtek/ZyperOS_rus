@@ -72,11 +72,15 @@ static bool frame_asked, frame_there, frame_secret, tex_no;
 static int shelves, copies, marks, frees, drops;
 void mk_frame_ask(void) { frame_asked = true; frame_there = false; }
 bool mk_frame_there(void) { return frame_there; }
-SDL_Surface *mk_frame_take(bool *secret) { *secret = frame_secret; frame_there = false; return shown; }
+SDL_Texture *mk_frame_take(SDL_Renderer *r, bool *secret)
+{
+	*secret = frame_secret;
+	frame_there = false;
+	return tex_no ? NULL : (SDL_Texture *)shown;
+}
 void mk_frame_drop(void) { drops++; frame_there = false; }
 void draw_shelf(app *a) { shelves++; }
 void private_mark(void) { marks++; }
-SDL_Texture *SDL_CreateTextureFromSurface(SDL_Renderer *r, SDL_Surface *s) { return tex_no ? NULL : (SDL_Texture *)s; }
 int SDL_SetTextureBlendMode(SDL_Texture *t, SDL_BlendMode m) { return 0; }
 int SDL_RenderCopy(SDL_Renderer *r, SDL_Texture *t, const SDL_Rect *s, const SDL_Rect *d) { copies++; return 0; }
 static SDL_Surface *freed;
@@ -93,6 +97,8 @@ unsigned plat_presses(void) { return presses; }
 void uisound_play(ds_sound s) { denies += s == DS_SOUND_DENY; }
 bool plat_run_power_pressed(void) { return pressed; }
 void plat_input_flush(void) { flushes++; }
+static int opened_menu;              /* the sheet's openings that kept what came after MENU */
+void plat_input_open(bool menu) { menu ? (void)opened_menu++ : plat_input_flush(); }
 bool sysrec_can(void) { return screen_can; }
 void sysrec_held(void) { held++; }
 bool record_runs(void) { return own_runs || screen_runs; }
@@ -359,7 +365,7 @@ int main(void)
 		copies = marks = frees = shelves = 0;
 		ck(select_open(&a, NULL, NULL) == SELECT_BACK && copies == 1 && !shelves, "the page is under it, not the shelf");
 		ck(marks == 1, "a page with a secret marks the sheet's frames");
-		ck(frees == 2, "its picture goes with the sheet");
+		ck(frees == 1, "its picture goes with the sheet");
 		copies = marks = shelves = 0;
 		ck(select_open(&a, NULL, NULL) == SELECT_BACK && shelves == 1 && !copies && !marks, "the next sheet has none of it");
 		press(IN_SELECT);
@@ -388,6 +394,37 @@ int main(void)
 		frame_there = true;
 		press(IN_COUNT);
 		ck(!select_now(&a, true, NULL) && !select_waits() && !frame_there, "nor over the shelf");
+		/* MENU again on a menu that has it: one pressed since is the
+		 * sheet's own (plat_input_open), where SELECT's sheet empties
+		 * the queue */
+		{
+			const menu_style twice = { .quick_menu = true };
+
+			opened_menu = flushes = 0;
+			press(IN_MENU);
+			select_now(&a, false, &twice);
+			frame_there = true;
+			press(IN_COUNT);
+			ck(select_now(&a, false, &twice) && select_open(&a, &twice, NULL) == SELECT_BACK &&
+			   opened_menu == 1 && flushes == 1, "MENU's sheet keeps what was pressed since MENU was let go");
+			press(IN_SELECT);
+			select_now(&a, false, &twice);
+			frame_there = true;
+			press(IN_COUNT);
+			ck(select_now(&a, false, &twice) && select_open(&a, &twice, NULL) == SELECT_BACK &&
+			   opened_menu == 1 && flushes == 3, "SELECT's after it keeps nothing");
+			/* A third MENU before the page's frame came: what it does
+			 * on the sheet, both closed, and not the sheet once more */
+			press(IN_MENU);
+			ck(sheet_menu_press(&a, &twice) && !select_now(&a, false, &twice) && select_waits(), "MENU on the menu asks for the sheet");
+			press(IN_MENU);
+			ck(!sheet_menu_press(&a, &twice), "MENU again before it is up is the menu's way out");
+			press(IN_BACK);      /* the menu gone, opened again, and MENU at once */
+			press(IN_MENU);
+			ck(sheet_menu_press(&a, &twice), "in the next menu it asks for the sheet");
+			press(IN_COUNT);
+			ck(!select_now(&a, false, NULL) && !select_waits(), "nothing of it left");
+		}
 		/* A picture nobody took: MENU+SELECT in a game is over the game */
 		game();
 		frame_there = true;

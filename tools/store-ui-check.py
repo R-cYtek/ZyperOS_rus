@@ -333,7 +333,7 @@ words = [a for i, a in enumerate(args)
          if not a.startswith('--') and (i == 0 or args[i - 1] not in ('--card', '--allow', '--build', '--folder'))]
 cmd, aid = words[0], (words[1] if len(words) > 1 else '')
 with open(os.path.join(here, 'worker-profile'), 'a') as p:
-    print(cmd, os.environ.get('ZYPEROS_STORE_STICK', '?'), os.environ.get('ZYPEROS_STORE_PIN', ''), file=p)
+    print(cmd, os.environ.get('ZYPEROS_STORE_HAS', '?').replace(' ', '+') or '-', os.environ.get('ZYPEROS_STORE_PIN', ''), file=p)
 with open(os.path.join(here, 'zystore.calls'), 'a') as f:
     f.write(' '.join(args[:args.index('--card')] if '--card' in args else args) + '\n')
 plan = json.load(open(os.path.join(here, 'plan.json')))
@@ -777,7 +777,7 @@ def part_sticks(tmp):
             open_store(d)
             check('Night Drive' in rows(d), 'a handheld with sticks is offered the app that needs one')
             profile = base / 'worker-profile'
-            check(until(lambda: profile.exists() and 'refresh 1 ' in profile.read_text(), bool, WAIT),
+            check(until(lambda: profile.exists() and 'refresh stick ' in profile.read_text(), bool, WAIT),
                   'the R36S refresh worker gets the stick capability')
         d.end()
 
@@ -810,9 +810,9 @@ def part_get(tmp):
         d.tap('right')
         d.tap('a')
         got = until(lambda: calls(base), lambda c: any(x.startswith('install') for x in c), WAIT)
-        expected = 'install 0 ' + hashlib.sha256(b'block-drop').hexdigest()
+        expected = 'install video ' + hashlib.sha256(b'block-drop').hexdigest()
         check(expected in (base / 'worker-profile').read_text().splitlines(),
-              'the Pixel 2 install worker gets no stick and the digest the player saw')
+              'the Pixel 2 install worker gets what it has, video and no stick, and the digest the player saw')
         check('install block-drop --allow rumble lights --build 32' in got,
               f'Install passes exactly the rows it showed, and the build they were for '
               f'({[c for c in got if c.startswith("install")]})')
@@ -1506,9 +1506,9 @@ def part_wiring(tmp):
     back = back[:back.index('\n}\n')]
     launch = (ROOT / 'src/launch_screen.c').read_text()
     check('STM_CMD_AUTO' in back and 'STM_CMD_ART' in back and 'SIGTERM' in back and
-          launch.count('stq_stand_back();') == 3 and
+          launch.count('stq_stand_back();') == 4 and
           launch.index('stq_stand_back();\n\tlate_work_game_open();') > 0,
-          'and what the store does by itself is told to stop where a game, a port or an app starts')
+          'and what the store does by itself is told to stop where a game, a clip, a port or an app starts')
     apps = (ROOT / 'src/apps_screen.c').read_text()
     built = apps[apps.index('int apps_shelf_entries('):]
     built = built[:built.index('\n}\n')]

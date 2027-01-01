@@ -169,14 +169,23 @@ const char *zyrun_bad_text(enum zyrun_bad bad)
 	return "a command line it does not take";
 }
 
-bool zyrun_probe_asked(int argc, char **argv, const char **level)
+bool zyrun_probe_asked(int argc, char **argv, const char **level, const char **box)
 {
-	*level = NULL;
-	if ((argc != 2 && argc != 4) || !argv[1] || strcmp(argv[1], "--probe") != 0) return false;
+	*level = *box = NULL;
+	if ((argc != 2 && argc != 4 && argc != 6) || !argv[1] || strcmp(argv[1], "--probe") != 0) return false;
 	if (argc == 2) return true;
 	if (!argv[2] || strcmp(argv[2], "--kernel") != 0) return false;
+	if (argc == 6 && (!argv[4] || strcmp(argv[4], "--box") != 0)) return false;
 	*level = argv[3];
+	if (argc == 6) *box = argv[5];
 	return true;
+}
+
+bool zyrun_box_holds(const char *asked)
+{
+	const int need = zyrun_level_read(asked);
+
+	return !asked || (need > 0 && need <= ZYRUN_BOX);
 }
 
 int zyrun_level_read(const char *text)
@@ -249,6 +258,7 @@ const char *zyrun_lack_text(enum zyrun_lack lack)
 	case ZYRUN_LACK_LIMIT: return "nothing limits how many processes an app makes";
 	case ZYRUN_LACK_LEVEL: return "its kernel does not state the level apps on this handheld need";
 	case ZYRUN_LACK_GROUPS: return "its start mounted no cgroup2 at " ZYRUN_TASKS_MOUNT ", so an app's processes have no limit";
+	case ZYRUN_LACK_BOX: return "its box is older than the ZyperOS folder on the card asks for";
 	}
 	return "something this zyrun has no word for";
 }
@@ -355,15 +365,25 @@ static const uint16_t aarch64_never[] = {
 #undef X
 };
 
+static const uint16_t aarch64_absent[] = {
+#define X(name, nr) nr,
+	ZYRUN_ABSENT(X)
+#undef X
+};
+
 const struct zyrun_calls zyrun_aarch64 = {
 	.arch = ZYRUN_ARCH_AARCH64,
 	.never = aarch64_never,
 	.nnever = (int)(sizeof aarch64_never / sizeof aarch64_never[0]),
+	.absent = aarch64_absent,
+	.nabsent = (int)(sizeof aarch64_absent / sizeof aarch64_absent[0]),
 	.self = { ZYRUN_NR_KILL, ZYRUN_NR_TGKILL, ZYRUN_NR_RT_SIGQUEUEINFO, ZYRUN_NR_RT_TGSIGQUEUEINFO },
 	.prctl = ZYRUN_NR_PRCTL,
 	.timer_create = ZYRUN_NR_TIMER_CREATE,
 	.socketpair = ZYRUN_NR_SOCKETPAIR,
 	.bind = ZYRUN_NR_BIND,
+	.futex = ZYRUN_NR_FUTEX,
+	.recv = { { ZYRUN_NR_RECVFROM, 3 }, { ZYRUN_NR_RECVMSG, 2 }, { ZYRUN_NR_RECVMMSG, 3 } },
 	.newest = ZYRUN_NR_NEWEST,
 	.own = { ZYRUN_NR_PRLIMIT64, ZYRUN_NR_SCHED_SETAFFINITY, ZYRUN_NR_SCHED_SETSCHEDULER,
 	         ZYRUN_NR_SCHED_SETPARAM, ZYRUN_NR_SCHED_SETATTR },
@@ -421,6 +441,12 @@ int zyrun_filter(const struct zyrun_calls *calls, uint32_t pid, bool net, uint32
 	const uint32_t pad[] = { ZYRUN_EVIOCREVOKE, ZYRUN_EVIOCSMASK, ZYRUN_EVIOCSCLOCKID };
 	/* The frame buffer's one that only reads it */
 	const uint32_t fb[] = { ZYRUN_FBIOGET_VSCREENINFO };
+	/* The futex commands an app's libraries ask */
+	const uint32_t futexes[] = {
+		ZYRUN_FUTEX_WAIT, ZYRUN_FUTEX_WAKE, ZYRUN_FUTEX_REQUEUE, ZYRUN_FUTEX_CMP_REQUEUE,
+		ZYRUN_FUTEX_WAKE_OP, ZYRUN_FUTEX_WAIT_BITSET, ZYRUN_FUTEX_WAKE_BITSET,
+	};
+	const int nfutexes = (int)(sizeof futexes / sizeof futexes[0]);
 	const uint32_t fcntls[] = { ZYRUN_F_SETOWN, ZYRUN_F_SETOWN_EX, ZYRUN_F_SETSIG };
 	const uint32_t families[] = { ZYRUN_AF_INET, ZYRUN_AF_INET6 };
 	const uint32_t me[] = { 0, pid };
@@ -444,6 +470,16 @@ int zyrun_filter(const struct zyrun_calls *calls, uint32_t pid, bool net, uint32
 	put(&p, ZYRUN_BPF_JGT, 0, 1, calls->newest);
 	put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_ENOSYS);
 
+	/* A futex, the call a program with threads makes most, by its command
+	 * without the two flags: the listed ones go on. After the call's own
+	 * compare: the load, the mask, the nfutexes, then the two answers. */
+	put(&p, ZYRUN_BPF_JEQ, 0, (uint8_t)(nfutexes + 4), calls->futex);
+	put(&p, ZYRUN_BPF_LOAD, 0, 0, ZYRUN_DATA_ARG(1));
+	put(&p, ZYRUN_BPF_AND, 0, 0, ZYRUN_FUTEX_COMMAND);
+	for (i = 0; i < nfutexes; i++) put(&p, ZYRUN_BPF_JEQ, (uint8_t)(nfutexes - i), 0, futexes[i]);
+	put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_ENOSYS);
+	put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_ALLOW);
+
 	/* An ioctl, by its command: the ones never an app's, each to the EPERM
 	 * at the end; the pad's own three and the frame buffer's one, each to
 	 * the answer before it; then the write bit and the type alone, and
@@ -466,6 +502,14 @@ int zyrun_filter(const struct zyrun_calls *calls, uint32_t pid, bool net, uint32
 	put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_EPERM);
 	/* An fcntl, the same way */
 	by_arg(&p, calls->fcntl, 1, fcntls, 3, ZYRUN_RET_EPERM, ZYRUN_RET_ALLOW);
+	/* A receive, by its flags: with none that leaves the bytes there */
+	for (i = 0; i < 3; i++) {
+		put(&p, ZYRUN_BPF_JEQ, 0, 4, calls->recv[i].nr);
+		put(&p, ZYRUN_BPF_LOAD, 0, 0, ZYRUN_DATA_ARG(calls->recv[i].flags));
+		put(&p, ZYRUN_BPF_JSET, 1, 0, ZYRUN_MSG_PEEK);
+		put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_ALLOW);
+		put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_EPERM);
+	}
 	/* clone, by its flags: none that asks for a namespace, and the signal
 	 * for its parent none or SIGCHLD */
 	put(&p, ZYRUN_BPF_JEQ, 0, 7, calls->clone);
@@ -480,6 +524,10 @@ int zyrun_filter(const struct zyrun_calls *calls, uint32_t pid, bool net, uint32
 	put(&p, ZYRUN_BPF_JEQ, 0, 1, ZYRUN_NR_CLONE3);
 	put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_ENOSYS);
 
+	for (i = 0; i < calls->nabsent; i++) {
+		put(&p, ZYRUN_BPF_JEQ, 0, 1, calls->absent[i]);
+		put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_ENOSYS);
+	}
 	for (i = 0; i < calls->nnever; i++) {
 		put(&p, ZYRUN_BPF_JEQ, 0, 1, calls->never[i]);
 		put(&p, ZYRUN_BPF_RET, 0, 0, ZYRUN_RET_EPERM);

@@ -1,0 +1,84 @@
+panfrost: take a texture buffer's address from the resource
+
+On Bifrost a texture buffer is an attribute buffer, and its address was taken
+from the sampler view. The view is brought up to date when the shader state is
+emitted. For a vertex shader the attribute buffers are emitted before that. So
+the first draw after the buffer got new memory read the old memory, which the
+batch did not name and which could already hold other data.
+
+The address now comes from the resource, and the batch names the memory that it
+points to at that same moment.
+
+diff --git a/src/gallium/drivers/panfrost/pan_cmdstream.c b/src/gallium/drivers/panfrost/pan_cmdstream.c
+--- a/src/gallium/drivers/panfrost/pan_cmdstream.c
++++ b/src/gallium/drivers/panfrost/pan_cmdstream.c
+@@ -74,10 +74,7 @@ struct panfrost_sampler_view {
+       struct mali_texture_packed bifrost_tex_descriptor;
+    };
+ #else
+-   union {
+-      uint64_t texel_buffer_base_ptr;
+-      struct mali_texture_packed bifrost_tex_descriptor;
+-   };
++   struct mali_texture_packed bifrost_tex_descriptor;
+ #endif
+    uint64_t texture_bo;
+    uint64_t texture_size;
+@@ -1770,8 +1767,7 @@ panfrost_create_sampler_view_bo(struct panfrost_sampler_view *so,
+       GENX(pan_buffer_texture_emit)(&bview, tex);
+ #elif PAN_ARCH >= 6
+       /* For Bifrost, we'll generate the Attribute Buffer Descriptor when
+-       * setting up attributes, so only store the base pointer at this point. */
+-      so->texel_buffer_base_ptr = prsrc->plane.base;
++       * setting up attributes, from the resource itself. */
+ #else
+       struct pan_buffer_view bview = {
+          .format = format,
+@@ -2218,19 +2214,27 @@ emit_image_bufs(struct panfrost_batch *batch, mesa_shader_stage shader,
+ 
+ #if PAN_ARCH >= 6
+ static void
+-emit_texbuf_bufs(struct panfrost_context *ctx, mesa_shader_stage shader,
++emit_texbuf_bufs(struct panfrost_batch *batch, mesa_shader_stage shader,
+                  struct mali_attribute_buffer_packed *bufs)
+ {
++   struct panfrost_context *ctx = batch->ctx;
+    unsigned i;
+    BITSET_FOREACH_SET(i, ctx->texture_buffer[shader].mask,
+                       PIPE_MAX_SHADER_SAMPLER_VIEWS) {
+       struct panfrost_sampler_view *view = ctx->sampler_views[shader][i];
+       assert(view);
+       struct pipe_sampler_view *pview = &view->base;
++      struct panfrost_resource *rsrc = pan_resource(pview->texture);
++
++      /* The address comes from the resource: it can have got new memory after
++       * the view was made, and the view is only brought up to date after these
++       * buffers are emitted. The batch names the memory of that same moment.
++       */
++      panfrost_batch_read_rsrc(batch, rsrc, shader);
+ 
+       pan_pack(bufs + i, ATTRIBUTE_BUFFER, cfg) {
+          cfg.type = MALI_ATTRIBUTE_TYPE_1D;
+-         cfg.pointer = view->texel_buffer_base_ptr + pview->u.buf.offset;
++         cfg.pointer = rsrc->plane.base + pview->u.buf.offset;
+          cfg.stride = util_format_get_blocksize(pview->format);
+          cfg.size = pview->u.buf.size;
+       }
+@@ -2284,7 +2288,7 @@ panfrost_emit_image_texbuf_attribs(struct panfrost_batch *batch,
+    /* Texel buffers come after the images, which require two buffers per image. */
+    unsigned image_buf_offset = image_count * 2;
+    emit_texbuf_attribs(ctx, type, attr_array + image_count, image_buf_offset);
+-   emit_texbuf_bufs(ctx, type, attrib_bufs + image_buf_offset);
++   emit_texbuf_bufs(batch, type, attrib_bufs + image_buf_offset);
+ 
+    /* We need an empty attrib buf to stop the prefetching on Bifrost */
+    pan_pack(&attrib_bufs[buf_count - 1], ATTRIBUTE_BUFFER, cfg)
+@@ -2492,7 +2496,7 @@ panfrost_emit_vertex_data(struct panfrost_batch *batch, uint64_t *buffers)
+    if (nr_texbuf) {
+       emit_texbuf_attribs(ctx, MESA_SHADER_VERTEX,
+                           out + so->num_elements + nr_images, k);
+-      emit_texbuf_bufs(ctx, MESA_SHADER_VERTEX, bufs + k);
++      emit_texbuf_bufs(batch, MESA_SHADER_VERTEX, bufs + k);
+       k += nr_texbuf;
+    }
+ 

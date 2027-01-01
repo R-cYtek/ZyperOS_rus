@@ -125,6 +125,18 @@ def run(desk, tmp, card):
             return any(seen[-1]) and len(seen) > 1 and seen[-2] == seen[-1]
         return ok
 
+    def more_in_panel(tag):
+        """The small triangle under a long menu's rows, between its last row and the panel's edge. A rule among
+        the rows is not as high as a row: counted as one, it put the triangle under the panel"""
+        bpp, img = quit_check.png.load(str(shot(tag)), 480)
+
+        def at(x, y):
+            return bytes(img[y][x * bpp:x * bpp + 3])
+        # The panel's own color, in the pad left of its rows, and its edge below; a row's own focus fill ends 14 over it
+        ground = at(42, 240)
+        foot = next((y for y in range(241, 480) if at(42, y) != ground), 480)
+        return foot < 480 and any(at(320, y) != ground for y in range(foot - 12, foot - 2))
+
     def waited(ok, what):
         if walk.until(ok):
             return True
@@ -338,16 +350,18 @@ def run(desk, tmp, card):
             keep('from')
             if ok:
                 key('x')
-                ok = waited(lambda: drawn('Sleep Timer') and drawn('Lock Screen'), 'X: Details')
-                for k in ('down', 'down', 'down', 'down', 'a', 'a', 'a', 'a'):
+                ok = waited(lambda: drawn('Loop') and drawn('VHS Effect'), 'X: Details')
+                for k in ('down', 'down', 'down', 'down', 'down', 'down', 'a', 'a', 'a', 'a'):
                     key(k)
                 ok = ok and waited(lambda: drawn('End of Episode'), 'A turns the Sleep Timer')
             check(ok, 'X on a video is Details, its Sleep Timer to the end of the episode')
             if ok:
-                # Up from the Sleep Timer: Picture, Speed, and Audio, the file's second sound
+                # Up from the Sleep Timer, past VHS Effect: Picture, past Loop: Speed, and Audio, the file's second sound
+                key('up')
                 key('up')
                 key('a')
                 ok = waited(lambda: drawn('Fill') and seen('videofill') == '1', 'Picture: Fill')
+                key('up')
                 key('up')
                 key('right')
                 ok = ok and waited(lambda: 'SPEED\tx=1.25' in list(daemon.got) and drawn('1.25x'), 'Speed: 1.25x')
@@ -427,11 +441,21 @@ def run(desk, tmp, card):
             check(ok, 'A plays the one under the cursor, at the show\'s speed and with its subtitles')
             if ok:
                 key('menu')
-                ok = waited(lambda: drawn('Repeat') and drawn('Equalizer') and drawn('Quit'), 'MENU: the video\'s')
+                ok = waited(lambda: view.at('MP4', 'Repeat') and drawn('Equalizer'), 'MENU: the video\'s')
+                check(ok and walk.until(lambda: more_in_panel('menu')),
+                      'the mark that says there are more rows is under them, inside the panel')
                 keep('menu')
                 key('right')
                 ok = ok and waited(lambda: seen('video.mode') == 'repeat one', 'Right on Repeat: One')
-            check(ok and not drawn('Sort By'), 'MENU on a video is Repeat, Equalizer, Lock Screen, Rescan Folder and Quit')
+                # Down through its rows, the last of which is under the panel's edge until then
+                rows = ['Repeat', 'Equalizer', 'Lock Screen', 'Rescan Folder', 'Controls', 'Quit']
+                for row in rows[1:]:
+                    if ok:
+                        key('down')
+                    ok = ok and waited(lambda: view.at('MP4', row), f'Down: {row}')
+                keep('menu-end')
+                ok = ok and waited(lambda: drawn('Quit'), 'Quit drawn')
+            check(ok and not drawn('Sort By'), 'MENU on a video is Repeat, Equalizer, Lock Screen, Rescan Folder, Controls and Quit')
             if ok:
                 # A file that came beside it since is there when it starts again, which Repeat One does at its end
                 (card / 'Videos/Night Ferry/Season 2/Night Ferry - S02E01 - Back Ashore.fr.srt').write_text(

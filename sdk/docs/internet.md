@@ -25,7 +25,7 @@ if (!zy_allowed(app, "internet")) {
 | | |
 |---|---|
 | HTTP and HTTPS | libcurl, which every handheld has. An app that includes `<curl/curl.h>` is linked with it. Give it the system's certificates: `curl_easy_setopt(c, CURLOPT_CAINFO, zy_ca_file(app))`. [A library of your own](libraries.md) says what your computer needs for it. |
-| Sockets | TCP and UDP, IPv4 and IPv6, as the C library gives them. |
+| Sockets | TCP and UDP, IPv4 and IPv6, as the C library gives them, but for `MSG_PEEK`: a receive with it fails with `EPERM`. Read the bytes and keep them. |
 | A name's addresses | `zy_lookup_start` asks for them on a thread of the library's, and `ZY_EV_LOOKUP` says that the answer is there. The C library's `getaddrinfo` holds the frame until the name server answers. |
 | The network's state | `zy_net` says not allowed, off, on with no network, or up. `ZY_EV_NET` comes when it changes. |
 | Wi-Fi that is off | An app cannot turn Wi-Fi on, but the player can without leaving the app. While the app says `zy_net_wanted(app, true)` and there is no network, **MENU** has **Turn On Wi-Fi** right under **Continue**. |

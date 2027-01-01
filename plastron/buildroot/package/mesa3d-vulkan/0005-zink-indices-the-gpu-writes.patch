@@ -1,0 +1,165 @@
+zink: indirect draws for indices the GPU writes, and PanVK's CPU index range
+
+PanVK on Bifrost finds the lowest and the highest index of each draw with a
+compute job over the whole index buffer. Patch 0001 finds them on the CPU,
+when the draw is recorded, which is right only for indices that are written
+by then. Zink copies some of them with the GPU (an upload into a buffer that
+is in use, a buffer copy), and that copy runs after the draw was recorded.
+
+So Zink notes each buffer the GPU writes, and draws from one with an
+indirect draw, whose range PanVK always finds on the GPU. With that rule kept
+PanVK reads every other draw's range on the CPU for Zink, without the
+variable. PANVK_INDEX_RANGE_CPU=0 still turns it off.
+
+Upstream: downstream only, for ZyperOS
+
+---
+diff --git a/src/gallium/drivers/zink/zink_draw.cpp b/src/gallium/drivers/zink/zink_draw.cpp
+index 6ddccee..66f15a2 100644
+--- a/src/gallium/drivers/zink/zink_draw.cpp
++++ b/src/gallium/drivers/zink/zink_draw.cpp
+@@ -17,6 +17,7 @@
+ #include "util/u_inlines.h"
+ #include "util/u_prim.h"
+ #include "util/u_prim_restart.h"
++#include "util/u_upload_mgr.h"
+ 
+ static void
+ zink_emit_xfb_counter_barrier(struct zink_context *ctx)
+@@ -199,6 +200,52 @@ draw_indexed(struct zink_context *ctx,
+    }
+ }
+ 
++/* Draws whose indices the GPU writes. A driver that reads the indices of a
++ * direct draw when the draw is recorded (cpu_index_range) would read them
++ * before the copy that brings them has run. It can't do that for an indirect
++ * draw, whose first index and count it doesn't know, so these go out as
++ * indirect ones. One command each: more than one a call is a feature that
++ * such a driver may not have.
++ */
++static void
++draw_indexed_gpu_written(struct zink_context *ctx,
++                         const struct pipe_draw_info *dinfo,
++                         const struct pipe_draw_start_count_bias *draws,
++                         unsigned num_draws,
++                         unsigned draw_id,
++                         bool needs_drawid)
++{
++   struct pipe_resource *buf = NULL;
++   VkDrawIndexedIndirectCommand *cmds = NULL;
++   unsigned offset = 0;
++
++   u_upload_alloc_ref(ctx->base.stream_uploader, 0, num_draws * sizeof(*cmds), 4,
++                      &offset, &buf, (void **)&cmds);
++   if (!buf) {
++      mesa_loge("ZINK: no memory for the commands of %u draws", num_draws);
++      return;
++   }
++   zink_batch_reference_resource_rw(ctx, zink_resource(buf), false);
++   if (needs_drawid)
++      update_drawid(ctx, draw_id);
++   for (unsigned i = 0; i < num_draws; i++) {
++      /* No indices have no range for a driver that looks for one on the GPU */
++      if (!draws[i].count)
++         continue;
++      cmds[i].indexCount = draws[i].count;
++      cmds[i].instanceCount = dinfo->instance_count;
++      cmds[i].firstIndex = draws[i].start;
++      cmds[i].vertexOffset = draws[i].index_bias;
++      cmds[i].firstInstance = dinfo->start_instance;
++      if (needs_drawid && dinfo->increment_draw_id && i)
++         update_drawid(ctx, draw_id + i);
++      VKCTX(CmdDrawIndexedIndirect)(ctx->bs->cmdbuf, zink_resource(buf)->obj->buffer,
++                                    offset + i * sizeof(*cmds), 1, sizeof(*cmds));
++   }
++   u_upload_unmap(ctx->base.stream_uploader);
++   pipe_resource_reference(&buf, NULL);
++}
++
+ template <zink_multidraw HAS_MULTIDRAW>
+ ALWAYS_INLINE static void
+ draw(struct zink_context *ctx,
+@@ -936,6 +983,9 @@ zink_draw(struct pipe_context *pctx,
+       } else {
+          if (need_index_buffer_unref)
+             draw_indexed_need_index_buffer_unref(ctx, dinfo, draws, num_draws, drawid_offset, needs_drawid);
++         else if (screen->driver_workarounds.cpu_index_range && !dinfo->has_user_indices &&
++                  zink_resource(dinfo->index.resource)->obj->gpu_written)
++            draw_indexed_gpu_written(ctx, dinfo, draws, num_draws, drawid_offset, needs_drawid);
+          else
+             draw_indexed<HAS_MULTIDRAW>(ctx, dinfo, draws, num_draws, drawid_offset, needs_drawid);
+       }
+diff --git a/src/gallium/drivers/zink/zink_screen.c b/src/gallium/drivers/zink/zink_screen.c
+index d05df40..98ea4e9 100644
+--- a/src/gallium/drivers/zink/zink_screen.c
++++ b/src/gallium/drivers/zink/zink_screen.c
+@@ -3292,6 +3292,7 @@ init_driver_workarounds(struct zink_screen *screen)
+    switch (zink_driverid(screen)) {
+    case VK_DRIVER_ID_MESA_PANVK:
+       screen->info.have_EXT_multisampled_render_to_single_sampled = false;
++      screen->driver_workarounds.cpu_index_range = true;
+       break;
+    default:
+       break;
+diff --git a/src/gallium/drivers/zink/zink_synchronization.cpp b/src/gallium/drivers/zink/zink_synchronization.cpp
+index 7db11d6..2220967 100644
+--- a/src/gallium/drivers/zink/zink_synchronization.cpp
++++ b/src/gallium/drivers/zink/zink_synchronization.cpp
+@@ -536,6 +536,7 @@ zink_resource_image_transfer_dst_barrier(struct zink_context *ctx, struct zink_r
+ bool
+ zink_resource_buffer_transfer_dst_barrier(struct zink_context *ctx, struct zink_resource *res, unsigned offset, unsigned size)
+ {
++   res->obj->gpu_written = true;
+    if (res->obj->copies_need_reset)
+       zink_resource_copies_reset(res);
+    bool unordered = true;
+@@ -600,6 +601,8 @@ void
+ zink_resource_memory_barrier(struct zink_context *ctx, struct zink_resource *res, VkAccessFlags flags, VkPipelineStageFlags pipeline)
+ {
+    bool is_write = zink_resource_access_is_write(flags);
++   if (is_write)
++      res->obj->gpu_written = true;
+    bool has_usage = zink_resource_has_usage(res);
+    bool completed = !has_usage || zink_resource_usage_check_completion_fast(zink_screen(ctx->base.screen), res, ZINK_RESOURCE_ACCESS_RW);
+    bool usage_matches = zink_resource_usage_matches(res, ctx->bs);
+diff --git a/src/gallium/drivers/zink/zink_types.h b/src/gallium/drivers/zink/zink_types.h
+index a6cddae..3cf73fb 100644
+--- a/src/gallium/drivers/zink/zink_types.h
++++ b/src/gallium/drivers/zink/zink_types.h
+@@ -1267,6 +1267,9 @@ struct zink_resource_object {
+    bool unordered_read;
+    bool unordered_write;
+    bool unsync_access;
++   /* buffer: the GPU wrote into it, or will: the CPU can't tell when its
++    * content is there */
++   bool gpu_written;
+    bool copies_valid;
+    bool copies_need_reset; //for use with batch state resets
+ 
+@@ -1633,6 +1636,9 @@ struct zink_screen {
+       bool general_layout;
+       /* intel driver is somehow broken for srgb-compatible dmabufs...but only in mesa CI */
+       bool srgb_dmabufs;
++      /* the driver reads the indices of a direct draw on the CPU, when the
++       * draw is recorded (PanVK, Bifrost) */
++      bool cpu_index_range;
+    } driver_workarounds;
+ };
+ 
+diff --git a/src/panfrost/vulkan/panvk_vX_device.c b/src/panfrost/vulkan/panvk_vX_device.c
+index e484a2b..f3889ab 100644
+--- a/src/panfrost/vulkan/panvk_vX_device.c
++++ b/src/panfrost/vulkan/panvk_vX_device.c
+@@ -516,6 +516,12 @@ panvk_per_arch(create_device)(struct panvk_physical_device *physical_device,
+                              index_range_cpu[0] != '\0' &&
+                              strcmp(index_range_cpu, "0") != 0;
+ 
++   /* Zink keeps the rule that goes with it: a draw whose indices the GPU
++    * writes is an indirect one there. "0" still turns it off. */
++   const char *engine = device->vk.physical->instance->app_info.engine_name;
++   if (index_range_cpu == NULL && engine != NULL && !strcmp(engine, "mesa zink"))
++      device->index_range_cpu = true;
++
+    device->kmod.allocator = (struct pan_kmod_allocator){
+       .zalloc = panvk_kmod_zalloc,
+       .free = panvk_kmod_free,

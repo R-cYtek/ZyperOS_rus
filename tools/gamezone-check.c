@@ -74,6 +74,7 @@ bool fns_ffwd_held(void) { return false; }
 bool plat_muted(void) { return false; }
 bool plat_speaker_quiet_on(void) { return false; }
 void plat_set_power_pressed(bool on) { (void)on; }
+void plat_input_from(uint64_t us) { (void)us; }
 void plat_side_lights_say(const char *line) { (void)line; }
 bool plat_terminating(void) { return false; }
 const char *plat_turbo_map(const char *tag) { (void)tag; return NULL; }

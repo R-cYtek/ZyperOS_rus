@@ -282,7 +282,8 @@ def shifted_same(p2, brick, box):
 
 def handheld_box(*device):
     """--handheld-box tour: the handheld measured in every lesson and every
-    frame of the turn into it against its kept texture's box"""
+    frame of the turn into it against its kept texture's box, and on a back
+    ledge its shoulders' backs start at the ledge or under it"""
     path = os.path.join(D, "box.png")
     p = subprocess.run([BIN, "--shot", path, "--theme", "light", *device, "--handheld-box", "tour"],
                        env=env(), cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

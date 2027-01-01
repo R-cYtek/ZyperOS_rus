@@ -18,8 +18,20 @@ Each case starts from an empty Ports folder of its own:
 - a reinstall over a whole PortMaster/: a fresh copy, its runtimes, themes
   and waiting zips kept, its settings started over, the ports beside it
   untouched; one that fails leaves the old PortMaster/ as it was
-- a run cut off mid-swap: the old PortMaster/ put back from the staging folder
+- a run cut off mid-swap: the old PortMaster/ put back from where it was moved
+  aside, .PortMaster-old, or the staging folder's old/ (1.1.3-rc.2 and older)
 - a run while another holds the lock: turned away
+- the handheld stopped at every step of an install and of a reinstall, with
+  what the card has at the least (what the last settle wrote) and with the
+  names of everything and the bytes of only what was settled, as exFAT, which
+  keeps no journal, can be left: after launch.sh's pm_put_back there is the
+  PortMaster that was there or the new one, whole, its runtime on the card,
+  and one that was said to be done is the new one
+- a run cut off after the swap: the runtimes still aside go into the new one,
+  from either place
+- a reinstall in which the card gives an error, at each settle and each rename,
+  once and from there on: the runtime, the theme and the waiting zip stay on
+  the card, and they are in the PortMaster in place after the next run
 
 And with no network, from PortMaster's own release file in
 Roms/Ports/PortMaster-offline, made up here as PortMaster makes them (a
@@ -42,9 +54,12 @@ and, in the full one, runtimes.zip):
 - the folder and the files' names are src/pminstall.h's
 """
 import ast
+import errno
 import fcntl
 import gzip
 import hashlib
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -60,7 +75,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scratch  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-HELPER = os.path.join(HERE, "..", "res", "portmaster", "pm-install.py")
+HELPER = os.environ.get("PM_INSTALL") or os.path.join(HERE, "..", "res", "portmaster", "pm-install.py")
 VERSION = "2026.06.23-0015"
 
 fails = 0
@@ -132,10 +147,215 @@ def run(root, rel, ports=None, source=None, reinstall=False):
     return p.returncode, st, p.stderr
 
 
+class Cut:
+    """pm-install.py run in this process, the handheld stopped before each
+    thing it does to the Ports folder. What the card then has is made up from
+    two trees: the one the last settle wrote, and the one the program sees."""
+
+    def __init__(self, ports):
+        self.ports = ports
+        loader = importlib.machinery.SourceFileLoader("pm_install", HELPER)
+        self.m = importlib.util.module_from_spec(importlib.util.spec_from_loader("pm_install", loader))
+        loader.exec_module(self.m)
+        self.cards = []            # what was about to happen, and the trees
+        self.settle()
+
+    def tree(self, only=None):
+        """The Ports folder's files; with `only`, the bytes of those alone"""
+        t = {}
+        for d, _, files in os.walk(self.ports):
+            for n in files:
+                path = os.path.join(d, n)
+                st = os.stat(path)
+                whole = only is None or (st.st_ino, st.st_mtime_ns) in only
+                t[os.path.relpath(path, self.ports)] = open(path, "rb").read() if whole else b""
+        return t
+
+    def settle(self, folder=None):
+        self.least = self.tree()
+        self.kept = set()
+        for d, _, files in os.walk(self.ports):
+            for n in files:
+                st = os.stat(os.path.join(d, n))
+                self.kept.add((st.st_ino, st.st_mtime_ns))
+
+    def step(self, what):
+        self.cards.append((what, self.least, self.tree(self.kept)))
+
+    def run(self, args):
+        """The program, each step noted. Its own ways to the card are wrapped,
+        nothing else: a file written is no step of its own, the next one shows
+        it."""
+        real = {n: getattr(os, n) for n in ("replace", "unlink")}
+        rmtree, state = shutil.rmtree, self.m.state
+
+        def noted(name, f):
+            def g(*a, **kw):
+                if isinstance(a[0], str) and a[0].startswith(self.ports):
+                    self.step("%s %s" % (name, os.path.relpath(a[0], self.ports)))
+                return f(*a, **kw)
+            return g
+
+        def said(name, **kv):
+            if name == "done":
+                self.step("done")
+            state(name, **kv)
+        for n, f in real.items():
+            setattr(os, n, noted(n, f))
+        shutil.rmtree, self.m.state, self.m.settle = noted("rmtree", rmtree), said, self.settle
+        argv, sys.argv = sys.argv, ["pm-install.py"] + args
+        err, sys.stderr = sys.stderr, io.StringIO()
+        try:
+            return self.m.main()
+        finally:
+            sys.argv, sys.stderr = argv, err
+            shutil.rmtree = rmtree
+            for n, f in real.items():
+                setattr(os, n, f)
+
+
+# Where the PortMaster/ that was there is while the new one goes in: now, and
+# in 1.1.3-rc.2 and older
+ASIDE = (".PortMaster-old/", ".zyperos-portmaster/old/")
+
+
+def put_back(t):
+    """launch.sh's pm_put_back, on a tree of files"""
+    for aside in ASIDE:
+        if not any(n.startswith("PortMaster/") for n in t):
+            t = {("PortMaster/" + n[len(aside):] if n.startswith(aside) else n): d for n, d in t.items()}
+    return t
+
+
+def fill(ports, files):
+    for n, d in files.items():
+        os.makedirs(os.path.dirname(os.path.join(ports, n)), exist_ok=True)
+        with open(os.path.join(ports, n), "wb") as f:
+            f.write(d)
+
+
+def cut_cases():
+    old = {"PortMaster/pugwash": b"the old program", "PortMaster/PortMaster.sh": b"#!/bin/bash\necho old\n",
+           "PortMaster/version": b"2026.05.01-0001\n", "PortMaster/libs/mono-6.12.squashfs": b"a runtime",
+           "PortMaster.sh": b"#!/bin/bash\necho old\n"}
+    new = {n: d.encode() for n, d in GOOD.items() if not n.endswith("/")}
+    runtime = "libs/mono-6.12.squashfs"
+    for what, was in (("an install", {}), ("a reinstall", old)):
+        root = case("cut")
+        rel = Release(root)
+        ports = os.path.join(root, "Ports")
+        os.makedirs(ports)
+        fill(ports, was)
+        cut = Cut(ports)
+        rc = cut.run(["--ports", ports, "--status", os.path.join(root, "pm", "status"), "--source", rel.source,
+                      "--api", rel.api] + (["--reinstall"] if was else []))
+        check(rc == 0 and any(c[0] == "done" for c in cut.cards), "%s in this process ends done: %s" % (what, rc))
+        bad = []
+        for step, *trees in cut.cards:
+            for how, t in zip(("the least", "names alone"), trees):
+                t = put_back(t)
+                whole = all(t.get(n) == d for n, d in new.items())
+                seen = bool(t.get("PortMaster/pugwash")) and "PortMaster.sh" in t
+                if was:
+                    ok = seen and (whole or all(t.get(n) == d for n, d in was.items() if n != "PortMaster.sh")) and \
+                        b"a runtime" in [t.get(d + runtime) for d in ("PortMaster/",) + ASIDE]
+                else:
+                    ok = seen == whole and (whole or step != "done")
+                if not ok:
+                    bad.append("%s, %s" % (step, how))
+        check(not bad, "%s, the handheld stopped before: %s" % (what, "; ".join(bad)))
+        shutil.rmtree(root)
+
+    # Cut off after the swap: the runtime is still aside
+    for aside in ASIDE:
+        root = case("afterswap")
+        rel = Release(root)
+        ports = os.path.join(root, "Ports")
+        fill(ports, {**new, aside + "pugwash": b"old", aside + runtime: b"a runtime"})
+        shutil.rmtree(rel.dir)
+        rc, st, err = run(root, rel)
+        path = os.path.join(ports, "PortMaster", runtime)
+        check(rc == 0 and os.path.isfile(path) and open(path).read() == "a runtime" and
+              os.path.isfile(os.path.join(ports, "PortMaster.sh")) and
+              sorted(os.listdir(ports)) == ["PortMaster", "PortMaster.sh"],
+              "a run cut off after the swap: the runtime in %s in the new PortMaster: %s %s %s" %
+              (aside, rc, st, err[-300:]))
+        shutil.rmtree(root)
+
+
+def fault_cases():
+    """A reinstall in which the card gives an error. `at` says which settles
+    and which renames do, by their numbers from 1"""
+    mine = {"libs/mono-6.12.squashfs": b"a runtime", "themes/mine/theme.json": b"a theme",
+            "autoinstall/My Port.zip": b"a zip"}
+    old = {"PortMaster/pugwash": b"the old program", "PortMaster/PortMaster.sh": b"#!/bin/bash\necho old\n",
+           "PortMaster.sh": b"#!/bin/bash\necho old\n", **{"PortMaster/" + n: d for n, d in mine.items()}}
+
+    def reinstall(what, at, was=old):
+        """One, then the next start and the next run with nothing wrong. How
+        many settles and renames it came to, and what is not as it should be"""
+        root = case("fault")
+        rel = Release(root)
+        ports = os.path.join(root, "Ports")
+        fill(ports, was)
+        cut, real, n, wrong = Cut(ports), os.replace, {"settle": 0, "rename": 0}, []
+
+        def one(kind):
+            n[kind] += 1
+            if at(kind, n):
+                raise OSError(errno.EIO, "I/O error")
+
+        def replace(a, b):
+            if str(a).startswith(ports):
+                one("rename")
+            return real(a, b)
+        cut.settle = lambda folder=None: one("settle")
+        args = ["--ports", ports, "--status", os.path.join(root, "pm", "status"), "--source", rel.source,
+                "--api", rel.api, "--reinstall"]
+        os.replace = replace
+        try:
+            rc = cut.run(args)
+        finally:
+            os.replace = real
+        t = put_back(cut.tree())
+        for name, d in mine.items():
+            if d not in [t.get(a + name) for a in ("PortMaster/",) + ASIDE]:
+                wrong.append("%s is lost" % name)
+        if t.get("PortMaster/pugwash") not in (b"the old program", GOOD["PortMaster/pugwash"].encode()):
+            wrong.append("no PortMaster")
+        if rc and "PortMaster.sh" not in t:
+            wrong.append("no PortMaster.sh")
+        rc, st, err = run(root, rel, reinstall=True)
+        t = cut.tree()
+        if rc or t.get("PortMaster/pugwash") != GOOD["PortMaster/pugwash"].encode():
+            wrong.append("the next run: %s %s" % (rc, st))
+        wrong += ["%s is not back after the next run" % name for name, d in mine.items() if t.get("PortMaster/" + name) != d]
+        if sorted(os.listdir(ports)) != ["PortMaster", "PortMaster.sh"]:
+            wrong.append("left over: %s" % sorted(os.listdir(ports)))
+        shutil.rmtree(root)
+        check(not wrong, "a reinstall, %s: %s" % (what, "; ".join(wrong)))
+        return n
+
+    n = reinstall("no fault", lambda kind, n: False)
+    check(n["settle"] >= 5 and n["rename"] >= 6, "a reinstall has its settles and renames: %s" % n)
+    for kind in n:
+        for k in range(1, n[kind] + 1):
+            reinstall("%s %d fails" % (kind, k), lambda x, n: x == kind and n[x] == k)
+            reinstall("%s %d and all after fail" % (kind, k), lambda x, n: x == kind and n[x] >= k)
+    for k in range(1, n["settle"] + 1):
+        reinstall("settle %d fails, and each rename after it" % k,
+                  lambda x, n: n["settle"] >= k if x == "rename" else n[x] == k)
+    # What an older installer left in the staging folder, on a card that takes no rename
+    reinstall("one cut off in 1.1.3-rc.2 before it, no rename",
+              lambda x, n: x == "rename",
+              {("PortMaster.sh" if n == "PortMaster.sh" else ASIDE[1] + n[len("PortMaster/"):]): d
+               for n, d in old.items()})
+
+
 def nothing_installed(ports):
     return (not os.path.exists(os.path.join(ports, "PortMaster")) and
             not os.path.exists(os.path.join(ports, "PortMaster.sh")) and
-            not os.path.exists(os.path.join(ports, ".zyperos-portmaster")))
+            not any(os.path.exists(os.path.join(ports, n)) for n in (".zyperos-portmaster", ".PortMaster-old")))
 
 
 def case(name):
@@ -539,27 +759,22 @@ def main():
           "and the PortMaster on the card is as it was")
     shutil.rmtree(root)
 
-    # A run cut off mid-swap: the old PortMaster/ is in the staging folder and
-    # none in place. The next run puts it back before anything else
-    root = case("midswap")
-    rel = Release(root)
-    ports = os.path.join(root, "Ports")
-    old = os.path.join(ports, ".zyperos-portmaster", "old")
-    os.makedirs(os.path.join(old, "libs"))
-    with open(os.path.join(old, "pugwash"), "w") as f:
-        f.write("the old program")
-    with open(os.path.join(old, "PortMaster.sh"), "w") as f:
-        f.write("#!/bin/bash\n")
-    with open(os.path.join(old, "libs", "love_11.5.squashfs"), "w") as f:
-        f.write("a runtime")
-    shutil.rmtree(rel.dir)
-    rc, st, err = run(root, rel)
-    check(rc == 0 and st.get("state") == "done" and
-          open(os.path.join(ports, "PortMaster", "pugwash")).read() == "the old program" and
-          os.path.isfile(os.path.join(ports, "PortMaster", "libs", "love_11.5.squashfs")) and
-          not os.path.exists(os.path.join(ports, ".zyperos-portmaster")),
-          "a run cut off mid-swap: the old PortMaster put back: %s %s" % (rc, st))
-    shutil.rmtree(root)
+    # A run cut off mid-swap: the old PortMaster/ is aside and none in place.
+    # The next run puts it back before anything else
+    for aside in ASIDE:
+        root = case("midswap")
+        rel = Release(root)
+        ports = os.path.join(root, "Ports")
+        fill(ports, {aside + "pugwash": b"the old program", aside + "PortMaster.sh": b"#!/bin/bash\n",
+                     aside + "libs/love_11.5.squashfs": b"a runtime"})
+        shutil.rmtree(rel.dir)
+        rc, st, err = run(root, rel)
+        check(rc == 0 and st.get("state") == "done" and
+              open(os.path.join(ports, "PortMaster", "pugwash")).read() == "the old program" and
+              os.path.isfile(os.path.join(ports, "PortMaster", "libs", "love_11.5.squashfs")) and
+              sorted(os.listdir(ports)) == ["PortMaster", "PortMaster.sh"],
+              "a run cut off mid-swap: the old PortMaster put back from %s: %s %s" % (aside, rc, st))
+        shutil.rmtree(root)
 
     # Another run holds the lock
     root = case("lock")
@@ -571,6 +786,8 @@ def main():
     check(rc == 3 and nothing_installed(os.path.join(root, "Ports")), "a second run at once is turned away")
     shutil.rmtree(root)
 
+    cut_cases()
+    fault_cases()
     offline_cases()
 
     if fails:

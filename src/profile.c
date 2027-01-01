@@ -158,6 +158,67 @@ bool plat_gpu_shaders(void)          { return active->gpu_shaders; }
 bool plat_gpu_frames(void)           { return active->gpu_frames; }
 bool plat_speaker_mono(void)         { return active->speaker_mono; }
 const char *plat_video_big(void)     { return active->video_big; }
+/* The numbers of a devfreq file: how many, the highest of them in *most */
+static int devfreq_hz(const char *dir, const char *file, long *most)
+{
+	char path[256], line[256] = "", *at = line, *end;
+	int n = 0;
+	long hz;
+	FILE *f;
+
+	*most = 0;
+	snprintf(path, sizeof path, "%s/%s", dir, file);
+	if (!(f = fopen(path, "re"))) return 0;
+	if (!fgets(line, sizeof line, f)) line[0] = '\0';
+	fclose(f);
+	for (; (hz = strtol(at, &end, 10)) > 0 && end != at; at = end, n++)
+		if (hz > *most) *most = hz;
+	return n;
+}
+bool dev_plays_video(const device_profile *p, char *why, size_t n)
+{
+	const char *dir = p->video_memory.devfreq;
+	const long want = p->video_memory.hz;
+	long now = 0;
+	int steps;
+
+	snprintf(why, n, "%s", "");
+	if (!p->video || !p->video->codec) return false;
+	if (!dir && !want) return true;
+	if (!dir || want <= 0) {
+		snprintf(why, n, "video: off, its profile names half of the memory it was measured with");
+		return false;
+	}
+	/* With one step the memory is where the boot left it, and at that step
+	 * only when init's one write moved it there: what it runs at counts, not
+	 * what is on the list. Among several the rate goes up and down with the
+	 * work, so there it is the highest */
+	steps = devfreq_hz(dir, "available_frequencies", &now);
+	if (steps == 1) devfreq_hz(dir, "cur_freq", &now);
+	if (now >= want) return true;
+	if (now > 0)
+		snprintf(why, n, "video: off, memory %ld MHz, measured at %ld", now / 1000000, want / 1000000);
+	else
+		snprintf(why, n, "video: off, the kernel tells no memory clock, measured at %ld MHz", want / 1000000);
+	return false;
+}
+bool plat_plays_video(void)
+{
+	static char said[96];
+	char why[sizeof said];
+	const bool plays = dev_plays_video(active, why, sizeof why);
+
+	if (why[0] && strcmp(why, said)) fprintf(stderr, "%s\n", why);
+	snprintf(said, sizeof said, "%s", why);
+	return plays;
+}
+appneeds plat_app_needs(void)
+{
+	return appneeds_of((const bool[APPNEEDS]){
+		[APPNEEDS_STICK] = active->input.stick[DEV_STICK_L].present || active->input.stick[DEV_STICK_R].present,
+		[APPNEEDS_VIDEO] = plat_plays_video(),
+	});
+}
 int plat_boost_vol_cells(void)       { return active->boost_vol_cells; }
 bool plat_has_fn_switch(void)        { return active->fn_switch; }
 int plat_fn_switch_job(void)         { return active->fn_switch_job; }

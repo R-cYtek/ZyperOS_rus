@@ -99,6 +99,12 @@ static void whole(const device_profile *p)
 	 * narrowest or widest */
 	snprintf(what, sizeof what, "%s: a screen of a shape the canvas is made for (1:1 to 2:1)", p->id);
 	ck(canvas_takes(p->screen.aspect_w, p->screen.aspect_h), what);
+	/* The memory that its video was measured with (dev_plays_video): whole or
+	 * not there, and only beside a video */
+	snprintf(what, sizeof what, "%s: its video's memory has a devfreq folder and a rate in Hz, or neither", p->id);
+	ck(p->video_memory.devfreq
+	       ? p->video && !strncmp(p->video_memory.devfreq, "/sys/class/devfreq/", 19) && p->video_memory.hz >= 100000000
+	       : !p->video_memory.hz, what);
 	snprintf(what, sizeof what, "%s: the panel's own pixels are its aspect", p->id);
 	ck((p->screen.turn % 180 ? p->screen.panel_h * p->screen.aspect_h == p->screen.panel_w * p->screen.aspect_w
 	                         : p->screen.panel_w * p->screen.aspect_h == p->screen.panel_h * p->screen.aspect_w),
@@ -410,7 +416,11 @@ static void r36s(void)
 			a.usb_bluetooth = b.usb_bluetooth = false;
 			a.wifi = b.wifi = DEV_WIFI_NONE;
 			a.throttle.def_c = b.throttle.def_c = 0;
-			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi and Slow Down At's default");
+			ck(p->video && !t->video, "r36s: video for apps as measured on an R36S; none on its panel_twin, which nobody measured");
+			a.video = b.video = NULL;
+			memset(&a.video_memory, 0, sizeof a.video_memory);
+			memset(&b.video_memory, 0, sizeof b.video_memory);
+			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi, video and Slow Down At's default");
 			ck(p->throttle.def_c == 90 && t->throttle.def_c == 85,
 			   "r36s: Slow Down At's default 90 C, measured on an R36S; its panel_twin's the tree's 85 C");
 			ck(t->wifi == DEV_WIFI_BUILTIN,
@@ -450,6 +460,102 @@ static void r36s(void)
 			   "r36s: a panel none of its boards has changes nothing, a 720x720 one still wears the R36 Ultra's");
 		}
 	}
+}
+
+/* What an app may need, by the profile worn: the store's tabs, an install
+ * that waited and zystore all have it from plat_app_needs */
+static void app_needs(void)
+{
+	static const struct { const char *id, *has; } WANT[] = {
+		{ "pixel2", "video" },   /* measured (its profile's `video`), and no stick */
+		{ "brick", "" },         /* neither */
+		{ "smartpro", "stick" }, /* two sticks, and nobody measured its video */
+		{ "r36s", "stick" },     /* its video too, on a board with the memory clock of the measured one alone */
+	};
+	const char *was = plat_profile()->id;
+	char text[APPNEEDS_TEXT], what[128];
+
+	for (size_t i = 0; i < sizeof WANT / sizeof WANT[0]; i++) {
+		appneeds h, back;
+		bool same;
+
+		if (!plat_profile_select(WANT[i].id)) { ck(false, WANT[i].id); continue; }
+		h = plat_app_needs();
+		appneeds_text(&h, text);
+		back = appneeds_read(text);
+		same = back.n == h.n;
+		for (int k = 0; same && k < h.n; k++) same = back.word[k] == h.word[k];
+		snprintf(what, sizeof what, "%s: what an app may need and it has is \"%s\" (it says \"%s\")", WANT[i].id, WANT[i].has, text);
+		ck(!strcmp(text, WANT[i].has) && same, what);
+	}
+	plat_profile_select(was);
+}
+
+/* One file of a scratch devfreq folder; none where `text` is NULL */
+static void devfreq_says(const char *dir, const char *file, const char *text)
+{
+	char path[128];
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/%s", dir, file);
+	unlink(path);
+	if (text && (f = fopen(path, "w"))) { fputs(text, f); fclose(f); }
+}
+
+/* The boards of one handheld that differ in their memory: only one as fast as
+ * the measured one's plays a video for an app, and a no has its line in the
+ * log */
+static void plays_video(void)
+{
+	static const dev_video ONE[] = { { "h264", 640, 480, 60, true }, { NULL, 0, 0, 0, false } };
+	static const struct { const char *steps, *now, *why, *what; } BOARD[] = {
+		{ "528000000 \n", "528000000\n", "", "the measured board's one step, and the memory at it: it plays" },
+		{ "528000000\n", "333000000\n", "video: off, memory 333 MHz, measured at 528",
+		  "the same step on the list and the memory never moved to it: it does not" },
+		{ "528000000\n", NULL, "video: off, the kernel tells no memory clock, measured at 528 MHz",
+		  "...nor where the kernel does not tell what it runs at" },
+		{ "194000000 328000000 666000000\n", "194000000\n", "", "the highest of several is above it, whatever it runs at now: it plays" },
+		{ "666000000 194000000\n", "194000000\n", "", "...in any order" },
+		{ "333000000\n", "333000000\n", "video: off, memory 333 MHz, measured at 528", "a slower memory: it does not" },
+		{ "194000000 333000000\n", "333000000\n", "video: off, memory 333 MHz, measured at 528", "...nor one with two slower steps" },
+		{ "", "528000000\n", "video: off, the kernel tells no memory clock, measured at 528 MHz", "an empty list: it does not" },
+		{ "auto 666000000\n", "666000000\n", "video: off, the kernel tells no memory clock, measured at 528 MHz",
+		  "a list that starts with no number: it does not" },
+		{ NULL, NULL, "video: off, the kernel tells no memory clock, measured at 528 MHz",
+		  "a board whose kernel moves no memory clock: it does not" },
+	};
+	char dir[] = "/tmp/zy-memory-XXXXXX", why[96];
+	device_profile p = { .video = ONE };
+
+	if (!mkdtemp(dir)) { ck(false, "a scratch folder for the memory's clock"); return; }
+	ck(dev_plays_video(&p, why, sizeof why) && !why[0], "video: a handheld whose boards are all as the measured one plays what it says");
+	p.video_memory.devfreq = dir;
+	p.video_memory.hz = 528000000;
+	for (size_t i = 0; i < sizeof BOARD / sizeof BOARD[0]; i++) {
+		char what[320];
+		bool plays;
+
+		devfreq_says(dir, "available_frequencies", BOARD[i].steps);
+		devfreq_says(dir, "cur_freq", BOARD[i].now);
+		plays = dev_plays_video(&p, why, sizeof why);
+		snprintf(what, sizeof what, "video: %s (it says \"%s\")", BOARD[i].what, why);
+		ck(plays == !BOARD[i].why[0] && !strcmp(why, BOARD[i].why), what);
+	}
+	/* Half of it: no board plays, with the folder there or not */
+	p.video_memory.hz = 0;
+	ck(!dev_plays_video(&p, why, sizeof why) && why[0], "video: a folder named and no rate: no board plays, not one with no folder either");
+	devfreq_says(dir, "available_frequencies", "528000000\n");
+	devfreq_says(dir, "cur_freq", "528000000\n");
+	ck(!dev_plays_video(&p, why, sizeof why) && why[0], "...nor one whose memory runs");
+	p.video_memory.devfreq = NULL;
+	p.video_memory.hz = 528000000;
+	ck(!dev_plays_video(&p, why, sizeof why) && why[0], "...nor with a rate and no folder");
+	devfreq_says(dir, "available_frequencies", NULL);
+	devfreq_says(dir, "cur_freq", NULL);
+	rmdir(dir);
+	p.video_memory.hz = 0;
+	p.video = NULL;
+	ck(!dev_plays_video(&p, why, sizeof why) && !why[0], "video: a handheld nobody measured plays none, and the log has no line of it");
 }
 
 static void rg35xxsp(void)
@@ -2165,6 +2271,8 @@ int main(void)
 	answers();
 	tutorial();
 	places();
+	app_needs();
+	plays_video();
 	system_has();
 	thermal();
 	throttle_trips();

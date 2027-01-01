@@ -38,8 +38,8 @@
 
 #define GD_PATH 1200
 /* Paths in one plan. A disc set's sheet can name 99 tracks; the rest is
- * about forty (saves, states, media, the set) */
-#define GD_MAX  192
+ * about sixty (saves, states and their pictures of both kinds, media, the set) */
+#define GD_MAX  208
 
 /* What Sync shares, in gd_card.keep_saves */
 #define GD_SYNC_SAVES  1u

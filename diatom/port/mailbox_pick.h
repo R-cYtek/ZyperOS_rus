@@ -31,4 +31,13 @@ static inline bool mailbox_turn_wait(bool vk_fast, unsigned drawn, unsigned give
 	return !vk_fast && drawn != given;
 }
 
+/* The slot the panel shows, or will next, without the pending one, as the
+ * display is handed over: -1 with none, before the game's first frame is on
+ * it. With one, the pending frame need not be waited for (drop_waiting,
+ * port/gles_present.h). */
+static inline int mailbox_under(int front, int inflight, bool on_glass)
+{
+	return inflight >= 0 ? inflight : on_glass ? front : -1;
+}
+
 #endif

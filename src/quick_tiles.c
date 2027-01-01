@@ -73,7 +73,8 @@ static void song_state(app *a, quick_where where, quick_state *out)
 		out->phase = QUICK_UNSET;
 		return;
 	}
-	out->phase = n->state == MU_PLAYING ? QUICK_ON : QUICK_OFF;
+	/* What its press turns: a video that still opens is to play already */
+	out->phase = mp4c_to_play() ? QUICK_ON : QUICK_OFF;
 	snprintf(out->buf, sizeof out->buf, "%s", n->title);
 	out->line = n->artist[0] ? n->artist : n->album[0] ? n->album : NULL;
 	out->max = n->len > 0 ? (int)n->len : 0;

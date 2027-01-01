@@ -13,7 +13,7 @@ use crate::cardgames::{sheet_is, sheet_read, sheet_sides};
 
 /// gamedel.h's GD_MAX and GD_PATH: a plan longer, or a path longer, is
 /// refused as the handheld refuses it
-const MAX: usize = 192;
+const MAX: usize = 208;
 const PATH: usize = 1200;
 
 /// The boards' own sets, never deleted from a shelf (gamedel.c, BIOS_SETS)
@@ -286,10 +286,11 @@ fn plan_of(card: &Card, g: &Game, others: &[Other], only_game: bool) -> Result<P
     } else if shares_stem(stem) {
         b.kept += 1;
     } else {
-        for e in ["srm", "sav", "dsv"] {
+        // and the disc it was left on, beside its save (diatom/src/lastdisc.h)
+        for e in ["srm", "sav", "dsv", "disc"] {
             b.add(Kind::File, card.saves.join(format!("{stem}.{e}")));
         }
-        for e in ["srm", "rtc"] {
+        for e in ["srm", "rtc", "disc"] {
             b.add(Kind::File, card.saves.join(g.folder).join(format!("{stem}.{e}")));
         }
         if g.core == "fbneo" {
@@ -321,8 +322,9 @@ fn plan_of(card: &Card, g: &Game, others: &[Other], only_game: bool) -> Result<P
         b.kept += 1;
     } else {
         for s in SLOTS {
-            b.add(Kind::File, states.join(format!("{sbase}.{s}.state")));
-            b.add(Kind::File, states.join(format!("{sbase}.{s}.bmp")));
+            for e in ["state", "png", "bmp"] {
+                b.add(Kind::File, states.join(format!("{sbase}.{s}.{e}")));
+            }
         }
         b.add(Kind::File, states.join(format!("{sbase}.auto.lang")));
     }
@@ -750,7 +752,7 @@ mod tests {
         for f in ["A (Track 1).bin", "shared.bin", ".media/A.png", ".media/A.mp4", ".cheevos/A.set", "A.sbi"] {
             touch(&ps.join(f));
         }
-        for f in ["Saves/A.srm", "Saves/PS/A.rtc", ".userdata/shared/.zyperos/PS/A.cue.1.state",
+        for f in ["Saves/A.srm", "Saves/PS/A.rtc", "Saves/A.disc", "Saves/PS/A.disc", ".userdata/shared/.zyperos/PS/A.cue.1.state",
                   ".userdata/shared/.zyperos/PS/A.cue.auto.state"] {
             touch(&v.join(f));
         }
@@ -762,6 +764,7 @@ mod tests {
         assert_eq!(rel[0], "Roms/PS/A.cue");
         assert!(rel.contains(&"Roms/PS/A (Track 1).bin".into()) && !rel.contains(&"Roms/PS/shared.bin".into()), "{rel:?}");
         assert!(rel.contains(&"Roms/PS/A.sbi".into()) && rel.contains(&"Saves/A.srm".into()) && rel.contains(&"Saves/PS/A.rtc".into()));
+        assert!(rel.contains(&"Saves/A.disc".into()) && rel.contains(&"Saves/PS/A.disc".into()));
         assert!(rel.contains(&".userdata/shared/.zyperos/PS/A.cue.1.state".into()) && rel.contains(&"Roms/PS/.cheevos/A.set".into()));
         // a path whose folder isn't there is no part of the plan (no
         // Cheats/ here); one whose folder is stays, gone or not
@@ -808,6 +811,7 @@ mod tests {
                 (saves.join("GB/A.rtc.bak7"), "clock"),
                 (states.join("A.gb.1.state.bak"), "state"),
                 (states.join("A.gb.1.bmp.bak"), "picture"),
+                (states.join("A.gb.1.png.bak"), "picture"),
                 (states.join("A.gb.auto.state.bak3"), "auto"),
             ];
             for (path, contents) in &backups[2..] {
@@ -815,10 +819,12 @@ mod tests {
             }
             touch(&states.join("A.gb.1.state"));
             touch(&states.join("A.gb.1.bmp"));
+            touch(&states.join("A.gb.1.png"));
+            touch(&states.join("A.gb.auto.png"));
             let p = plan(&Card::of(&v, sync), &game, &[]).unwrap();
             let done = run(&p);
             assert!(done.game_gone && done.failed == 0 && !v.join("Roms/GB/A.gb").exists(), "{done:?}");
-            for active in [saves.join("A.srm"), states.join("A.gb.1.state"), states.join("A.gb.1.bmp")] {
+            for active in [saves.join("A.srm"), states.join("A.gb.1.state"), states.join("A.gb.1.bmp"), states.join("A.gb.1.png"), states.join("A.gb.auto.png")] {
                 assert_eq!(active.exists(), sync, "{active:?}");
             }
             for (path, contents) in backups {

@@ -28,6 +28,7 @@
 #include "portmenu.h"   /* plat_load_screen: the still's form */
 #include "platform.h"
 #include "screenfx_draw.h"
+#include "sdlq.h"
 #include "inengine.h"   /* ie_code: the power key by the profile's table */
 #include "thermal.h"
 #include "wdog.h"
@@ -67,9 +68,11 @@
 #include <sys/stat.h>
 #include "evcode_linux.h"   /* the profiles' codes, held to Linux's */
 #include "evown.h"
+#include "padq.h"        /* the queues, read and thrown away */
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #endif
+#include "padgift.h"     /* and their files over a port; a host has its time alone */
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -236,9 +239,13 @@ const char *P_FONT = "/mnt/SDCARD/ZyperOS/menu.ttf";
 SDL_Renderer *plat_renderer(void) { return ren; }
 
 /* `sig` to every process whose name is `name` ("splash", "gauge"): by name,
- * as nothing here knows their pids; none running is nothing to tell */
+ * as nothing here knows their pids; none running is nothing to tell. Never in
+ * the host build: a Linux computer's programs of that name are not the
+ * Brick's. Its first frame ended the splash stand-ins of the checks that ran
+ * beside it (2027-01-01) */
 static void signal_named(const char *name, int sig)
 {
+#ifdef BRICK_HW
 	DIR *proc = opendir("/proc");
 	struct dirent *e;
 	char want[32];
@@ -256,6 +263,9 @@ static void signal_named(const char *name, int sig)
 		close(fd);
 	}
 	if (proc) closedir(proc);
+#else
+	(void)name; (void)sig;
+#endif
 }
 
 /* The boot animation is plastron's splash, drawing into the framebuffer's
@@ -730,7 +740,7 @@ static void input_scan(void)
 		bool kept = true;
 
 		snprintf(path, sizeof path, "/dev/input/event%d", i);
-		if ((fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0) continue;
+		if ((fd = padgift_open(path, i)) < 0) continue;
 		/* The handheld's own alone (evown.h): a keyboard plugged in may send
 		 * POWER and the volume keys, and a pad is not the handheld's. Nor
 		 * the port's pad, portkeys's copy of the joypad (src/portpad.h),
@@ -761,9 +771,12 @@ static void input_scan(void)
 		else if (fd_power < 0 && BIT_IS_SET(keys, KEY_POWER))           fd_power = fd;
 		else if (jack_fd < 0  && BIT_IS_SET(sw, SW_HEADPHONE_INSERT))   jack_fd = fd;
 		else kept = false;
-		if (!kept) close(fd);
+		if (kept) padq_open(fd);
+		else close(fd);
 	}
 }
+
+static void flushed_up(int code) { plat_flushed_up(ie_code(plat_profile(), code)); }
 #endif
 
 bool plat_input_init(void)
@@ -773,6 +786,7 @@ bool plat_input_init(void)
 	dbg_input = getenv("ZYPEROS_INPUT_DEBUG") != NULL || access(marker, F_OK) == 0;
 #ifdef BRICK_HW
 	if (fd_pad < 0 || fd_keys < 0 || fd_power < 0) input_scan();
+	if (padgift_again(fd_pad < 0 || fd_keys < 0 || fd_power < 0)) input_scan();
 	if (fd_pad < 0)   fprintf(stderr, "input: no gamepad found\n");
 	if (fd_keys < 0)  fprintf(stderr, "input: no volume keys found\n");
 	if (fd_power < 0) fprintf(stderr, "input: no power key found\n");
@@ -782,30 +796,28 @@ bool plat_input_init(void)
 }
 
 /* Throw away everything that queued up while a game owned the screen. */
-void plat_input_flush(void)
+void plat_input_flush(void) { plat_input_flush_to(0); }
+
+void plat_input_flush_to(uint64_t us)
 {
 	SDL_Event e;
 #ifdef ZYPEROS_DESK
 	/* Desk mode keeps what is not a stale press: its socket's commands, the
 	 * window closed, a controller plugged in */
-	if (desk_on()) desk_flush();
+	if (desk_on()) desk_flush(us);
 	else
 #endif
 	{
 		SDL_PumpEvents();
-		while (SDL_PollEvent(&e)) { }
+		while (sdlq_next(&e)) { }
 	}
 #ifdef BRICK_HW
-	{
-		struct input_event ev;
-		int fds[3], i;
-		fds[0] = fd_power; fds[1] = fd_keys; fds[2] = fd_pad;
-		for (i = 0; i < 3; i++)
-			while (fds[i] >= 0 &&
-			       read(fds[i], &ev, sizeof ev) == (ssize_t)sizeof ev)
-				if (ev.type == EV_KEY && ev.value == 0) plat_flushed_up(ie_code(plat_profile(), ev.code));
-	}
-	outdev_flush();
+	padq_drop(fd_power, us, flushed_up);
+	padq_drop(fd_keys, us, flushed_up);
+	padq_drop(fd_pad, us, flushed_up);
+	outdev_flush_to(us);
+#else
+	(void)us;
 #endif
 	plat_menu_forget();
 }
@@ -884,7 +896,9 @@ static void poll_fd(int fd, in_state *st)
 	 * Pro the volume keys under it brightness, the Brick's F1 and F2 keys
 	 * of their own. The Brick's MENU skipped the chord rule until 1.1.1-rc.1
 	 * (#496) when each device file did its own. */
-	while (fd >= 0 && read(fd, &ev, sizeof ev) == (ssize_t)sizeof ev) {
+	/* MENU let go ends the poll: what came after it is for the screen it
+	 * opens (plat_input_open) */
+	while (!st->pressed[IN_MENU] && padq_read(fd, &ev)) {
 		if (ev.type == EV_ABS && fd == fd_pad) {
 			plat_in_abs(ev.code, ev.value);
 		} else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
@@ -961,6 +975,9 @@ void plat_input_wait(unsigned ms)
 	 * (the downloads' lanes, plat_on_input_wait) has its step */
 	wdog_feed();
 	ms = plat_input_wait_hook(plat_power_wait(ms));
+#ifdef BRICK_HW
+	if (padq_waits()) return;
+#endif
 	if (!n) {
 #ifdef ZYPEROS_DESK
 		/* No input file on a computer: woken by an event (a key, the
@@ -1010,7 +1027,9 @@ void plat_input_poll(in_state *st)
 #ifdef ZYPEROS_DESK
 	if (desk_on()) desk_poll_begin(st);
 #endif
-	while (SDL_PollEvent(&e)) {
+	/* MENU let go ends it, as in poll_fd */
+	SDL_PumpEvents();
+	while (!st->pressed[IN_MENU] && sdlq_next(&e)) {
 #ifdef ZYPEROS_DESK
 		if (e.type != SDL_QUIT && desk_on() && desk_event(&e, st)) continue;
 #endif
@@ -2540,6 +2559,10 @@ void plat_ram_idle(bool idle)
 	(void)idle;
 #endif
 }
+#ifdef ZYPEROS_DESK
+/* The host stands in for a memory with two clocks */
+plat_ram plat_ram_held(void) { return desk_ram_slow() ? PLAT_RAM_SLOW : PLAT_RAM_FULL; }
+#endif
 /* No clock of its own changes under the Brick's sound */
 void plat_sound_clocks(bool playing) { (void)playing; }
 

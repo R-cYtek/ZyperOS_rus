@@ -96,6 +96,7 @@ STARTS = {
     "boardtest_screen.c": "a Board Test's helper, which asks through the launcher's own page and draws nothing",
     "bt.c": "bluetoothctl's connect to the last USB audio device, with no screen",
     "btjob.c": "bluetoothctl, asked and told, with no screen",
+    "cliptrim.c": "the encoder that copies a part of a recording into a new file, with no screen",
     "crashcode.c": "a crash's code held beside the card's, once the crashed program is gone, with no screen",
     "device/brick.c": "the Wi-Fi radio's script",
     "device/pixel2.c": "the Wi-Fi radio's script",

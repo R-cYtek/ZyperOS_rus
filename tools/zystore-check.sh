@@ -31,6 +31,10 @@
 #            manifest, another app's, no zyapp) is stopped too where a stop
 #            line names the app, and no pack is opened where none does; with
 #            no list a handheld starts its apps
+#   image    the list the system's image brought holds where the card keeps
+#            none, keeps a spoiled one or keeps an older one, with its
+#            signature checked as the card's is; the card's newer one holds
+#            over it, and no list older than it is taken from the catalog
 #   remove   the folder goes with its data, the card folder stays, a link is
 #            never followed
 #   art      the icon and pictures, each checked, none fetched twice; of
@@ -100,6 +104,12 @@ grep -q '^ZYSTORE=/usr/lib/zyperos/zystore$' sd/zyperos/launch.sh &&
 	grep -q '^#define STORE_RUNNING  *"/tmp/zyperos_app_running"$' store/store.h &&
 	ok "launch.sh asks the image's zystore, and names the running app where zystore reads it" ||
 	bad "launch.sh and store/store.h do not agree on zystore's place or the running app's file"
+# The list an image brings (res/apps/lists): where zystore looks
+grep -q '^#define STORE_IMAGE_LISTS  *"/usr/share/zyperos/catalog"$' store/store.h &&
+	grep -q '^	for l in $(@D)/res/apps/lists/apps-\*.txt; do ' $MK &&
+	grep -q '$(INSTALL) -m 0644 "$$l" $(TARGET_DIR)/usr/share/zyperos/catalog/' $MK &&
+	ok "an image with the store gets res/apps/lists in the folder zystore looks in (STORE_IMAGE_LISTS)" ||
+	bad "plastron's package/zyperos does not put res/apps/lists where store/store.h's STORE_IMAGE_LISTS says"
 
 rm -rf "$T"
 mkdir -p "$T"
@@ -192,6 +202,27 @@ case $(openssl version 2>/dev/null) in
 *) echo "skipped: no OpenSSL 3 here for Ed25519"; echo "zystore: $fails failed"; [ $fails = 0 ]; exit ;;
 esac
 [ -x "$BIN" ] && [ -x "$SHIP" ] || { echo "FAIL no $BIN or $SHIP: make check-zystore builds them" >&2; exit 1; }
+
+# The lists in res/apps/lists: only ones the store's own keys signed, each for
+# the level its name says. Here, since a signature is read with OpenSSL 3
+api=$(sed -n 's/^#define ZY_API  *\([0-9][0-9]*\).*/\1/p' sdk/include/zyper/zyper.h)
+lists=
+for l in res/apps/lists/apps-*.txt; do
+	[ -f "$l" ] || continue
+	n=${l##*/apps-}; n=${n%.txt}
+	if ! sh tools/catalog-key.sh verify "$l" > /dev/null 2>&1; then
+		bad "$l is signed by no key in res/apps/keys"
+	elif [ "$(sed -n '3s/^api //p' "$l")" != "$n" ]; then
+		bad "$l is a list for another level than its name's"
+	else
+		lists="$lists $n"
+	fi
+done
+case "$lists " in
+" ") echo "  no list in res/apps/lists: an image built from here brings none" ;;
+*" $api "*) ok "the lists an image brings are signed by the store's key, and level $api, this system's, is among them:$lists" ;;
+*) bad "res/apps/lists has a list, and none for level $api, which this system asks for:$lists" ;;
+esac
 
 CARD=$T/card
 WWW=$T/www
@@ -296,6 +327,7 @@ NOWHERE="http://127.0.0.1:1/"
 # a case changes.
 SRC=$HERE
 KEYS=$T/keys
+IMAGE=$T/no-image-list
 FREE=
 RUNNING=$T/running
 ZYAPP=$T/zyapp
@@ -303,6 +335,7 @@ ZYAPP=$T/zyapp
 # server. Empty for the one row that asks a real https address.
 MIRROR=$HERE
 run() {
+	ZYSTORE_CHECK_IMAGE=$IMAGE \
 	ZYSTORE_CHECK_KEYS=$KEYS ZYSTORE_CHECK_SOURCE=$SRC ZYSTORE_CHECK_MIRROR=$MIRROR ZYSTORE_CHECK_ZYAPP=$ZYAPP \
 		ZYSTORE_CHECK_RUNNING=$RUNNING ZYSTORE_CHECK_FREE=$FREE "$BIN" "$@" --card "$CARD" > "$T/out" 2> "$T/err"
 	rc=$?
@@ -312,6 +345,7 @@ run() {
 }
 # The same in the background, for a signal: its pid in $bg
 start() {
+	ZYSTORE_CHECK_IMAGE=$IMAGE \
 	ZYSTORE_CHECK_KEYS=$KEYS ZYSTORE_CHECK_SOURCE=$SRC ZYSTORE_CHECK_MIRROR=$HERE ZYSTORE_CHECK_ZYAPP=$T/zyapp \
 		ZYSTORE_CHECK_RUNNING=$RUNNING ZYSTORE_CHECK_FREE=$FREE "$BIN" "$@" --card "$CARD" > "$T/out" 2> "$T/err" &
 	bg=$!
@@ -895,7 +929,7 @@ first_scratch
 pack dice-stick dice-tray 2 2.0 'needs stick'
 rec dice-stick dice-tray 2 2.0 'needs stick' |
     sign 22 "$T/key.pem" "$T/keys" "$T/list-stick.txt" "$first_level"
-export ZYPEROS_STORE_STICK=0
+export ZYPEROS_STORE_HAS=
 run install dice-tray --allow "" --build 1
 expect "no stick needed by build 1" "$rc:$(state)" "0:done"
 first_app=$CARD/Apps/dice-tray
@@ -906,19 +940,25 @@ cp "$T/list-stick.txt" "$ST/apps-$first_level.txt"
 first_stick_gets=$(asked packs/dice-stick.zyper)
 first_waits "the new build needs a stick" stick dice-stick.zyper
 expect "no transfer of a stick-only update" "$(asked packs/dice-stick.zyper)" "$first_stick_gets"
-ZYPEROS_STORE_STICK=1
+ZYPEROS_STORE_HAS="video sticks stic"
+run state
+expect "video, and a word that is nearly stick, are no stick" "$rc:$(lines)" "0:"
+ZYPEROS_STORE_HAS="stick video"
+run state
+expect "a device with a stick and video sees the update" "$rc:$(lines)" "0:dice-tray update 2.0;"
+ZYPEROS_STORE_HAS=stick
 run state
 expect "a device with a stick sees the update" "$rc:$(lines)" "0:dice-tray update 2.0;"
 run update dice-tray --allow "" --build 2
 expect "a device with a stick installs build 2" "$rc:$(state)" "0:done"
 cmp -s "$first_app/data/progress" "$first_saved/data/progress" || bad "progress changed"
-unset ZYPEROS_STORE_STICK
+unset ZYPEROS_STORE_HAS
 first_scratch
 cp "$T/list-stick.txt" "$ST/apps-$first_level.txt"
 first_stick_gets=$(asked packs/dice-stick.zyper)
 run install dice-tray --allow "" --build 2
 expect "a missing hardware declaration grants no stick" "$rc:$(state)" "2:needs-system"
-export ZYPEROS_STORE_STICK=1 ZYPEROS_STORE_PIN="$first_v1"
+export ZYPEROS_STORE_HAS=stick ZYPEROS_STORE_PIN="$first_v1"
 run install dice-tray --allow "" --build 1
 expect "a newer build still gets a new question before transfer" "$rc:$(state)" "6:asks"
 run install dice-tray --allow "" --build 2
@@ -928,7 +968,7 @@ none_of dice-tray || bad "an unsupported pack reached the card"
 ZYPEROS_STORE_PIN=$(sha "$WWW/packs/dice-stick.zyper")
 run install dice-tray --allow "" --build 2
 expect "the exact choice on a capable device installs" "$rc:$(state)" "0:done"
-unset ZYPEROS_STORE_PIN ZYPEROS_STORE_STICK
+unset ZYPEROS_STORE_PIN ZYPEROS_STORE_HAS
 CARD=$first_card
 ST=$first_st
 
@@ -1036,6 +1076,46 @@ expect "  ...and nothing installs from it" "$rc:$(state)" "2:nolist"
 rm -f "$ST/apps-$client_api.txt"
 run gate dice-tray
 expect "no kept list at all: the app starts" "$rc" "0"
+# A system's first start with its own API level, with no network: the card
+# keeps no list of that level yet, and the image brought one
+mkdir -p "$T/image" "$T/image-other"
+cp "$T/list-30.txt" "$T/image/apps-$client_api.txt"
+IMAGE=$T/image
+run gate dice-tray
+expect "no kept list, and one the image brought: its stop holds" "$rc:$(cat "$T/out")" "5:$WHY"
+run state
+expect "  ...and state.txt goes by it" "$rc:$(lines)" "0:dice-tray stopped $WHY;lap-timer left;spare left;"
+SRC=$NOWHERE
+run refresh
+expect "  ...no network: it is the list, and the card still keeps none" "$rc:$(state):$(field seq):$([ -e "$ST/apps-$client_api.txt" ] && echo kept)" "8:offline:30:"
+SRC=$HERE
+cp "$T/kept30" "$ST/apps-$client_api.txt"
+flip "$ST/apps-$client_api.txt" 40
+run gate dice-tray
+expect "a kept list changed on the card: the image's holds" "$rc:$(cat "$T/out")" "5:$WHY"
+cp "$T/list-10.txt" "$ST/apps-$client_api.txt"
+run gate dice-tray
+expect "a kept list older than the image's: the image's holds" "$rc:$(cat "$T/out")" "5:$WHY"
+rec dice-tray-2 dice-tray 2 2.0 | sign 31 "$T/key.pem" "$T/keys" "$T/list-31.txt"
+cp "$T/list-31.txt" "$ST/apps-$client_api.txt"
+run gate dice-tray
+expect "a kept list newer than the image's, where the stop was taken back: the card's holds" "$rc" "0"
+rm -f "$ST/apps-$client_api.txt"
+cp "$WWW/apps-$client_api.txt" "$T/www-list"
+cp "$T/list-10.txt" "$WWW/apps-$client_api.txt"
+run refresh
+expect "the catalog answers with a list older than the image's: not taken" "$rc:$(state):$(field seq):$([ -e "$ST/apps-$client_api.txt" ] && echo kept)" "2:refused:30:"
+cp "$T/www-list" "$WWW/apps-$client_api.txt"
+sign 30 "$T/other.pem" "$T/keys2" "$T/image-other/apps-$client_api.txt" < "$T/records30"
+IMAGE=$T/image-other
+run gate dice-tray
+expect "a list in the image that no key of the image signed is none" "$rc" "0"
+mkdir -p "$T/image-cut"
+head -c "$(($(wc -c < "$T/list-30.txt") - 20))" "$T/list-30.txt" > "$T/image-cut/apps-$client_api.txt"
+IMAGE=$T/image-cut
+run gate dice-tray
+expect "a list in the image that was cut off is none" "$rc" "0"
+IMAGE=$T/no-image-list
 cp "$T/kept30" "$ST/apps-$client_api.txt"
 run gate dice-tray
 expect "the list back: stopped again" "$rc" "5"
@@ -1374,8 +1454,9 @@ else
 	ok "the check's variables are not in it at all"
 fi
 strings "$SHIP" | grep -q '^/etc/zyperos/catalog-keys$' && strings "$SHIP" | grep -q '^https://github.com/tarikbc/ZyperOS-Apps/releases/latest/download/$' &&
-	ok "its keys are the image's, and its catalog the store's own address" ||
-	bad "the image's build does not name /etc/zyperos/catalog-keys and the catalog's address"
+	strings "$SHIP" | grep -q '^/usr/share/zyperos/catalog$' &&
+	ok "its keys and its first list are the image's, and its catalog the store's own address" ||
+	bad "the image's build does not name /etc/zyperos/catalog-keys, /usr/share/zyperos/catalog and the catalog's address"
 
 echo "zystore: $fails failed"
 [ $fails = 0 ]

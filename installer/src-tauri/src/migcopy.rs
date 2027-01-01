@@ -7,7 +7,7 @@
 // - a save there too: the newer kept, the older beside it as a backup
 //   (<save>.bak, then .bak2...), which a game's Saves section can restore
 //   (the user, 2026-12-20); a save state the same, its picture going with
-//   it (<game>.1.state.bak and <game>.1.bmp.bak: cardinfo.rs's backups);
+//   it (<game>.1.state.bak and <game>.1.png.bak: cardinfo.rs's backups);
 // - a collection there too: the old card's games added to its end, each
 //   once;
 // - a ZyperOS card's library, or a handheld's settings, there too: the old
@@ -86,7 +86,7 @@ impl Sent {
             Kind::Save if it.to.ends_with(".cfg") => {}
             Kind::Save | Kind::Vmu | Kind::PsCard => self.saves += 1,
             // (a state's picture goes with it, and is no save of its own)
-            Kind::State if !it.to.ends_with(".bmp") => self.saves += 1,
+            Kind::State if it.to.ends_with(".state") => self.saves += 1,
             Kind::Bios => self.bios.push(it.to.clone()),
             _ => {}
         }
@@ -485,7 +485,7 @@ pub fn write(
         }
         if it.kind == Kind::State && !it.to.ends_with(".state") {
             // a state's picture, after its state
-            let state = it.to.strip_suffix(".bmp").map(|b| format!("{b}.state")).unwrap_or_default();
+            let state = crate::cardinfo::state_of(&it.to).unwrap_or_default();
             let end = states.get(&state).cloned().unwrap_or_default();
             put(&r, it, bytes, &dir, &format!("{name}{end}"), ext4, cache, check)?;
             continue;
@@ -528,11 +528,11 @@ pub fn write(
                         .map_or(0, |d| d.as_secs() as i64);
                     let bak = backup_name(&dir, &name);
                     let end = bak[name.len()..].to_string();
-                    let picture = crate::cardinfo::picture_of(&name).map(|p| dir.join(p)).filter(|_| it.kind == Kind::State);
+                    let pictures = crate::cardinfo::pictures_of(&name).filter(|_| it.kind == Kind::State);
                     if it.modified > theirs {
                         // ours newer: the card's kept as the backup, a state's picture with it
                         std::fs::rename(&to, dir.join(&bak)).map_err(|e| format!("{}: {e}", to.display()))?;
-                        if let Some(p) = picture.filter(|p| p.exists()) {
+                        for p in pictures.into_iter().flatten().map(|p| dir.join(p)).filter(|p| p.exists()) {
                             let pb = PathBuf::from(format!("{}{end}", p.display()));
                             std::fs::rename(&p, &pb).map_err(|e| format!("{}: {e}", p.display()))?;
                         }
@@ -984,6 +984,61 @@ mod tests {
         assert_eq!(read(&format!("{st}/Golden Sun.2.state.bak")), "old 2");
         assert_eq!(read(&format!("{st}/Golden Sun.2.bmp.bak")), "old 2 pic");
         assert!(!card.join(format!("{st}/Golden Sun.undo.state")).exists());
+        std::fs::remove_dir_all(old).unwrap();
+        std::fs::remove_dir_all(card).unwrap();
+    }
+
+    /// A state's picture as this version writes it (.png) and as those before did (.bmp), from either card: the one
+    /// the old card's handheld shows goes with its state, and the card's own goes with the state it is of
+    #[test]
+    fn a_states_png_moves_with_it() {
+        let old = temp("zypng");
+        let card = temp("zypng-card");
+        let st = ".userdata/shared/.zyperos/Game Boy Advance";
+        put_at(&old, "Roms/Game Boy Advance/G.gba", b"g");
+        let at = |root: &Path, f: &str, ago: u64| {
+            put_at(root, &format!("{st}/G.{f}"), format!("{} {f}", if root == old.as_path() { "old" } else { "card" }).as_bytes());
+            age(&root.join(format!("{st}/G.{f}")), ago);
+        };
+        // slot 1, a .png on both, the old card's newer; 2 the same, the card's newer
+        for (slot, ours, theirs) in [("1", 100, 9000), ("2", 9000, 100)] {
+            for e in ["state", "png"] {
+                at(&old, &format!("{slot}.{e}"), ours);
+                at(&card, &format!("{slot}.{e}"), theirs);
+            }
+        }
+        // 3, a .bmp of before over a .png; 4, a .png over a .bmp
+        for (slot, ours, theirs) in [("3", "bmp", "png"), ("4", "png", "bmp")] {
+            for e in ["state", ours] {
+                at(&old, &format!("{slot}.{e}"), 100);
+            }
+            for e in ["state", theirs] {
+                at(&card, &format!("{slot}.{e}"), 9000);
+            }
+        }
+        // 5 and 6, both on the old card, the .bmp and then the .png the state's own; none on the new one
+        for (slot, png, bmp) in [("5", 9000, 100), ("6", 100, 9000)] {
+            at(&old, &format!("{slot}.state"), 100);
+            at(&old, &format!("{slot}.png"), png);
+            at(&old, &format!("{slot}.bmp"), bmp);
+        }
+        let src = Source::Folder { path: old.clone() };
+        let p = plan(&Reader::open(&src).unwrap(), Some(Os::ZyperOS), "Roms");
+        let m = Migration { source: src, cover_level: None, lists: Vec::new(), items: p.items.into_iter().filter(|i| i.kind == Kind::State).collect() };
+        let sent = write(&card, &m, &card, false, &mut |_, _| {}, &|| false).unwrap();
+        // (a picture is no save of its own)
+        assert_eq!((sent.saves, sent.backups), (5, 4));
+        let read = |f: &str| std::fs::read(card.join(format!("{st}/G.{f}"))).ok().map(|b| String::from_utf8(b).unwrap());
+        for (f, want) in [
+            ("1.state", Some("old 1.state")), ("1.png", Some("old 1.png")), ("1.state.bak", Some("card 1.state")), ("1.png.bak", Some("card 1.png")),
+            ("2.state", Some("card 2.state")), ("2.png", Some("card 2.png")), ("2.state.bak", Some("old 2.state")), ("2.png.bak", Some("old 2.png")),
+            ("3.state", Some("old 3.state")), ("3.bmp", Some("old 3.bmp")), ("3.png", None), ("3.png.bak", Some("card 3.png")),
+            ("4.state", Some("old 4.state")), ("4.png", Some("old 4.png")), ("4.bmp", None), ("4.bmp.bak", Some("card 4.bmp")),
+            ("5.state", Some("old 5.state")), ("5.bmp", Some("old 5.bmp")), ("5.png", None),
+            ("6.state", Some("old 6.state")), ("6.png", Some("old 6.png")), ("6.bmp", None),
+        ] {
+            assert_eq!(read(f).as_deref(), want, "{f}");
+        }
         std::fs::remove_dir_all(old).unwrap();
         std::fs::remove_dir_all(card).unwrap();
     }

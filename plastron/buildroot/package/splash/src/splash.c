@@ -76,6 +76,12 @@
  * panel shows this buffer and not at all while it shows anything else, and
  * drawn once the screen has been up 5 s in a row, so a quick start shows
  * nothing new (portout.h, out_tick below; ZyperOS's DESIGN.md 11.11).
+ *
+ * With SPLASH_DREW=FILE3 it makes FILE3, empty, once something else has been
+ * on the panel for a minute in all, the in-game menu not counted: a port that
+ * was there to be played, whatever it draws with. A picture that a port shows
+ * for a few seconds before the game is not one (drew.h; launch.sh's
+ * PORT_VK_DREW).
  */
 #define _GNU_SOURCE             /* nftw */
 #include <dirent.h>
@@ -100,6 +106,7 @@
 #include "drmcard.h"
 #include "bright.h"
 #include "closedpic.h"
+#include "drew.h"
 #include "paneldir.h"
 #include "portout.h"
 #include "slowio.h"
@@ -1096,12 +1103,14 @@ static int still(const char *path)
 	double due = since_boot() + wait;
 	int ours = 1;
 
-	while (pic || out.on) {
+	drew_open(since_boot());
+	while (pic || out.on || drew.file) {
 		/* Until the picture after a minute is due, a look at the output a
-		 * few times a second; with no output, the whole wait at once */
-		if (out.on) {
+		 * few times a second, and at whose picture is up; with neither,
+		 * the whole wait at once */
+		if (out.on || drew.file) {
 			double left = pic ? due - since_boot() : 1e9;
-			double tick = (ours ? OUT_TICK_MS : OUT_AWAY_MS) / 1e3;
+			double tick = (out.on && ours ? OUT_TICK_MS : OUT_AWAY_MS) / 1e3;
 
 			if (left > tick) left = tick;
 			if (left > 0) {
@@ -1111,7 +1120,7 @@ static int still(const char *path)
 		} else {
 			while (wait) wait = sleep(wait);
 		}
-		if (pic && (!out.on || since_boot() >= due)) {
+		if (pic && ((!out.on && !drew.file) || since_boot() >= due)) {
 			drmModeCrtc *c;
 
 			/* The line as it is now goes in with it, so the swap shows no
@@ -1147,6 +1156,7 @@ static int still(const char *path)
 			pic = NULL;
 		}
 		if (out.on) ours = out_tick(fd, crtc, &b, pitch);
+		if (drew.file) drew_tick(since_boot(), fd, crtc, b.fb);
 	}
 	/* The picture lasts as long as the buffer: stay until launch.sh says */
 	for (;;)

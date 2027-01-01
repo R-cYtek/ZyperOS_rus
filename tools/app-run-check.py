@@ -55,11 +55,14 @@ needs none, and a handheld whose image has no bash starts apps too.
   launcher is back; nothing is looked for where no app ran.
 - A kernel with no limit for an app's processes holds no box: the reason goes
   into the log, and no app starts there.
-- The level a kernel states about apps and the first app started on a
-  handheld (device.sh's APPS_KERNEL and APPS_TRIED), on each handheld whose
+- The level a kernel states about apps and whether a handheld is open
+  (device.sh's APPS_KERNEL and APPS_OPEN), on each handheld whose
   image has the tools: a kernel with no word, one that states less than the
   line asks and a device.sh with no line each start nothing and have no apps,
-  by zyrun's own answer (tools/zyrun-level.c); with no first app yet a
+  by zyrun's own answer (tools/zyrun-level.c); with each handheld's own
+  APPS_OPEN as its device.sh has it, a release, a release candidate and a
+  test card's build each start any app of the store on the images of the
+  list here (OPEN), and not on a kernel with no word; not open yet, a
   release has no Apps and a test card's build has, on a kernel that states the
   level alone; a release candidate has them only with Limit Test's pack on the
   card, known by its SHA-256 and not by its folder, with no store, and starts
@@ -93,6 +96,11 @@ needs none, and a handheld whose image has no bash starts apps too.
   alsa.conf in the app's ALSA_CONFIG_PATH, and both gone after it; with no
   plugin, no --eq and no ALSA_CONFIG_PATH. On a handheld with a second card
   slot, cardslot's state file goes to zyapp too (--card2).
+- The sound settings of the system's programs name the headsets' file too
+  (a USB adapter's in /run/usb-bt, the Brick's in .userdata), which no box
+  has: with and without a headset in it the app's name only files its box
+  has, so alsa-lib says of none that it cannot be read; zyapp is not given
+  it, and the launcher has it as before.
 - The motor's pipe (src/zyrun.h, "The motor"): a folder for this run with
   the pipe in it, made before portkeys and the app are started, given to
   portkeys (--rumble, the pipe) and to zyapp (--rumble, the folder), there
@@ -222,6 +230,12 @@ say('program leads' if os.getpgrp() == os.getpid() else 'program follows')
 say('program env %s|%s|%s' % (os.environ.get('SDL_RENDER_DRIVER'), os.environ.get('ZYPEROS_DISPLAY'),
                                os.environ.get('SDL_KMSDRM_ROTATION')))
 say('program alsa %s' % os.environ.get('ALSA_CONFIG_PATH', '-'))
+# What alsa-lib writes each time it reads its settings (conf.c), for each file
+# of them that is not in the box: the system's /usr is, and the hook that
+# zyrun puts there (src/zyrun.h, ZYRUN_EQ_HOOK)
+for f in os.environ.get('ALSA_CONFIG_PATH', '').split(':'):
+    if f and f not in ('/usr/share/alsa/alsa.conf', os.path.join(os.path.dirname(calls), 'tmp/zyperos_port_eq.hook')):
+        print('ALSA lib conf.c: Cannot access file ' + f, flush=True)
 again = os.path.join(os.path.dirname(calls), 'again')
 asks = {'pick': 1, 'pick2': 2, 'pickall': 99, 'request': 1, 'fake86': 1}.get(mode, 0)
 if asks:
@@ -287,11 +301,19 @@ NO_WORD = 'Linux version 6.1.99 (build@host) (gcc 13.2.0) #1 SMP PREEMPT Thu Dec
 KERNEL = NO_WORD.replace('#1 ', '#1 zyapps=1 ')
 # The packs of a handheld's first test, as launch.sh knows them: by their sums
 LIMIT_PACK, BOOKS_PACK, FILES_PACK = 'the pack of Limit Test\n', 'the pack of Books\n', 'the pack of Files\n'
-KEY = KERNEL + '|version 9.9.9|1'
+KEY = KERNEL + '|version 9.9.9|1|2'
 # What zyrun's stand-in writes down for the question
-ASKED = 'zyrun --probe --kernel 1'
+ASKED = 'zyrun --probe --kernel 1 --box 2'
+# And for the question after it, where the box is older: the kernel's alone
+ALONE = 'zyrun --probe --kernel 1'
 # zyrun's own answer about a level (tools/zyrun-level.c, src/zyrun.c)
 LEVEL = ROOT / 'build-native/zyrun-level'
+# The images that start any app of the store, in a release as in a release
+# candidate (docs/apps.md, "Which handhelds start apps"). Written here by
+# hand, so that a line of a device.sh that is lost or changed closes no
+# handheld, and opens none, without a word: an image opens with its APPS_OPEN
+# and with this list, together
+OPEN = ('brick', 'g350', 'pixel2', 'r36s', 'rg35xxsp', 'smartpro', 'smartpros')
 NO_FILTER = 'zyrun: no box on this system: its kernel takes no system call filter (seccomp, CONFIG_SECCOMP_FILTER): Invalid argument'
 
 
@@ -302,8 +324,8 @@ def sha(text):
 def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request='block-drop\taspect',
         on_card=True, store=None, said=None, eq=False, card2=False, picker='a', keys=True, probe=None,
         image=IMAGE, fb=False, pipe=True, comm=None, left=(), group=False, kernel=KERNEL, kept=None,
-        device='pixel2', asks=1, tried='124', ca=False, first=None, sums=True, books=None, files=None, gap=False,
-        worker=None, more_packs=None):
+        device='pixel2', asks=1, opened='1', ca=False, first=None, sums=True, books=None, files=None, gap=False,
+        worker=None, more_packs=None, ports=True, box=2, usb_bt=None):
     """launch.sh with one app request; portkeys's stand-in sends
     `signal_name` (None: nothing) once the app runs. `store` is zystore's
     stand-in in the system image: None for an image with none, else gate's
@@ -318,8 +340,8 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     a box held (status 0, no word), else its status and what it prints.
     Where it holds one, the level is zyrun's own to answer: `kernel` is read
     by its reader. `device` is whose device.sh this is, `asks` its
-    APPS_KERNEL line (None: the line is not there) and `tried` its
-    APPS_TRIED. `image` is the image's own system file. `first`: what Limit
+    APPS_KERNEL line (None: the line is not there) and `opened` its
+    APPS_OPEN (None: what the file says itself). `image` is the image's own system file. `first`: what Limit
     Test is on the card: 'pack' as it should be, 'empty' its folder alone,
     'huge' its pack with 16 MiB after it, 'link' a link to its folder, 'packlink' a link to its pack, 'foreign'
     another app's pack in its folder (None: not there). `sums`: launch.sh
@@ -327,7 +349,8 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     folder is there with that pack, with the next build ('new'), or with
     'foreign'. The 'other' fixture puts the Files fixture in the Books
     folder. `more_packs` puts the next builds before or after the first.
-    `fb`: device.sh says APP_FB=1.
+    `box`: the version of the image's box, None for a zyrun that knows no
+    --box and ends with its usage. `fb`: device.sh says APP_FB=1.
     `pipe`: the pipe for the app's output can be made (False: mkfifo fails
     for it, as on a /tmp that takes none). `comm`: the name the app gives
     its own process (None: its program's). `left`: programs of the
@@ -342,7 +365,10 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     holds as it ends: what the panel shows until the next program draws.
     `worker`: the launcher's worker of the shared output is still up as it
     ends, held by MP4's connection ('ends': it goes 0.4 s after MP4 has;
-    'stays': it does not).
+    'stays': it does not). `ports`: what the RG35XX SP's device.sh is told of
+    its ports' files, whole or not, where a real one reads its own.
+    `usb_bt`: the image has a USB Bluetooth adapter's service, and this is
+    in its file of the headset's sound (None: an image with none).
     The stand-ins' lines, the launcher's log, and the scratch folder"""
     # A handheld's image names it: one device.sh can be two handhelds'
     image = image.replace('device pixel2\n', f'device {device}\n')
@@ -363,7 +389,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
                     'APP_LIGHTS=/run/zyperos/app_lights',
                     'ZYSTORE=/usr/lib/zyperos/zystore', 'APP_RUNNING=/tmp/zyperos_app_running',
                     'SYSTEM_FILE=/etc/zyperos/system', 'SYSTEM_NOW=/tmp/zyperos_system',
-                    'said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" 2>&1)', 'APPS_KERNEL_LINE=/proc/version'):
+                    'said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" --box "$APPS_BOX" 2>&1)', 'APPS_KERNEL_LINE=/proc/version'):
             if src.name == 'launch.sh' and pat not in text:
                 check(False, f'launch.sh has {pat!r}')
         # A computer with no /proc (a Mac): launch.sh asks /proc whether the
@@ -379,6 +405,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg'))
                 .replace('/usr/lib/zyperos/', f'{lib}/').replace('/usr/lib/ladspa/', f'{d}/ladspa/')
                 .replace('/etc/zyperos/', f'{d}/etc/')
+                .replace('/run/usb-bt', f'{d}/usb-bt')
                 .replace('/run/zyperos/', f'{d}/run/').replace('/run/cardslot/', f'{d}/cardslot/')
                 .replace('/sys/fs/cgroup/', f'{d}/cgroup/'))
 
@@ -410,6 +437,10 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         # eq_share: "ZEQ1" and what follows)
         put(d / 'ladspa/zyperos_eq.so', 'the plugin\n', False)
         (d / 'run/eq').write_bytes(b'ZEQ1' + bytes(12))
+    if usb_bt is not None:
+        put(lib / 'usb-bt', '#!/bin/sh\nexit 0\n')
+        put(d / 'usb-bt/alsa.conf', usb_bt, False)
+    put(zy / 'bt-alsa.sh', edit(ROOT / 'sd/zyperos/bt-alsa.sh'), False)
     if card2:
         put(d / 'cardslot/state', 'seq 1\nstate absent\n', False)
     if ca:
@@ -417,9 +448,12 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         put(zy / 'cacert.pem', '-----BEGIN CERTIFICATE-----\n', False)
     # Its own two lines for apps go, and the check's come in their place
     script = '\n'.join(l for l in edit(ROOT / 'sd' / device / 'device.sh').split('\n')
-                       if not l.startswith(('APPS_KERNEL=', 'APPS_TRIED=')))
+                       if not l.startswith(('APPS_KERNEL=',) + (() if opened is None else ('APPS_OPEN=',))))
+    if device == 'rg35xxsp':
+        script, asked = re.subn(r'(?m)^if ! rg35xxsp_ports_ready .*; then$', f'if ! {"true" if ports else "false"}; then', script)
+        check(asked == 1, 'the RG35XX SP asks once whether its ports\' files are whole')
     put(zy / 'device.sh', script + '\ndevice_radios() { :; }\n' +
-        ('' if asks is None else f'APPS_KERNEL={asks}\n') + f'APPS_TRIED={tried}\n' +
+        ('' if asks is None else f'APPS_KERNEL={asks}\n') + ('' if opened is None else f'APPS_OPEN={opened}\n') +
         ('' if has_apps else 'HAS_APPS=0\n') + ('' if keys else 'HAS_PORTKEYS=0\n') +
         ('APP_FB=1\n' if fb else '') + ('HAS_PORT_TURN=0\n' if gap else ''), False)
     put(d / 'etc/system', image, False)
@@ -473,7 +507,10 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     put(d / 'program', PROGRAM)
     # zyrun: the question alone, answered as `probe` says
     answer = f'exec "{LEVEL}" "$(cat "{d}/kernel-line")" "$3" > /dev/null' if probe is None else "cat >&2 << 'SAID'\n%s\nSAID\nexit %d" % (probe[1], probe[0])
-    put(lib / 'zyrun', f'#!/bin/sh\n[ "$1" = --probe ] || exit 0\necho "zyrun $*" >> "{calls}"\n{answer}\n')
+    says = ('[ $# -lt 4 ] || { echo "zyrun: an option it does not know: --probe" >&2; echo "usage: zyrun [--net]" >&2; exit 125; }'
+            if box is None else
+            f'[ "$4" != --box ] || [ "$5" -le {box} ] || {{ echo "zyrun: no box on this system: its box is older" >&2; exit 21; }}')
+    put(lib / 'zyrun', f'#!/bin/sh\n[ "$1" = --probe ] || exit 0\necho "zyrun $*" >> "{calls}"\n{says}\n{answer}\n')
     # zyapp: start becomes the app, as the real one becomes zyrun and then
     # the app; extract leaves a manifest; log is tee
     if zyapp:
@@ -502,9 +539,8 @@ exit {store[0]}
         put(d / 'fb0', 'HOME', False)
         put(d / 'tmp/zyperos_loading.raw', 'LOADING', False)
         put(d / 'tmp/zyperos_back.raw', 'SHELF', False)
-        # A launcher tells every process of this name about its first frame
-        # (SIGUSR1, src/device/brick.c). On Linux those of the checks beside
-        # this one do too, and that is no end of the stand-in
+        # A handheld's launcher tells every process of this name about its
+        # first frame (SIGUSR1), and that ends neither splash --still nor this
         put(lib / 'splash', f'''#!/bin/sh
 trap '' USR1
 trap 'echo "gap $(tr "\\0" 0 < "{d}/fb0")" >> "{calls}"; exit 0' TERM
@@ -540,6 +576,7 @@ n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
 echo "launcher $n" >> "{calls}"
 [ ! -f "{d}/fb0" ] || echo "over $(tr '\\0' 0 < "{d}/fb0")" >> "{calls}"
 echo "system file ${{ZYPEROS_SYSTEM_FILE:-image}}" >> "{calls}"
+echo "launcher alsa ${{ALSA_CONFIG_PATH:--}}" >> "{calls}"
 [ -z "$ZYPEROS_APPS_FIRST" ] || echo "first packs $ZYPEROS_APPS_FIRST" >> "{calls}"
 if [ $n = 1 ]; then
 	{said_line}
@@ -614,18 +651,18 @@ def gates(tmp, shell, name):
     why = 'this system holds no box (zyrun --probe: 17): zyrun: /proc was not mounted'
     old = IMAGE.replace('9.9.9', '9.9.9-rc.1')
     new = IMAGE.replace('9.9.9', '9.9.9-rc.2')
-    opts = dict(device='brick', tried='', files='pack', request='files\taspect', mode='ends')
+    opts = dict(device='brick', opened='', files='pack', request='files\taspect', mode='ends')
     lines, log, d = run(tmp, shell, None, image=old, probe=(17, 'zyrun: /proc was not mounted'), **opts)
     kept = d / 'card/.userdata/brick/apps-box'
-    refusal = f'{KERNEL}|version 9.9.9-rc.1|1\nno {why}\n'
+    refusal = f'{KERNEL}|version 9.9.9-rc.1|1|2\nno {why}\n'
     check(closed(lines, d) and kept.read_text() == refusal, 'the failed procfs probe closes Apps for this image')
     lines, log, d = run(tmp, shell, None, image=old, kept=refusal, **opts)
     check(ASKED not in lines and closed(lines, d), 'the same image still honors the refusal')
     lines, log, d = run(tmp, shell, None, image=new, kept=refusal, **opts)
     check(lines.count(ASKED) == 1 and ran(lines) and back(lines) and
-          kept.read_text() == f'{KERNEL}|version 9.9.9-rc.2|1\nyes\n',
+          kept.read_text() == f'{KERNEL}|version 9.9.9-rc.2|1|2\nyes\n',
           'the next image asks once and starts Files only after the new probe succeeds')
-    print(f'launch.sh run by {name}, the kernel\'s level and the first app, on each handheld with the tools:')
+    print(f'launch.sh run by {name}, the kernel\'s level and the open line, on each handheld with the tools:')
     for dev in tools_for_apps():
         lines, log, d = run(tmp, shell, None, mode='ends', device=dev)
         check(ASKED in lines and ran(lines) and 'app: ended, 0' in log,
@@ -634,32 +671,32 @@ def gates(tmp, shell, name):
         check(ASKED in lines and 'its kernel states no level for apps' in log and closed(lines, d) and back(lines),
               f'{dev}, a kernel with no word: zyrun refuses, nothing starts, and there are no Apps')
         lines, log, d = run(tmp, shell, None, device=dev, asks=2)
-        check('zyrun --probe --kernel 2' in lines and 'states level 1 for apps, and apps on this handheld need level 2' in log
+        check('zyrun --probe --kernel 2 --box 2' in lines and 'states level 1 for apps, and apps on this handheld need level 2' in log
               and closed(lines, d) and back(lines),
               f'{dev}, a kernel that states less than its line asks: refused, nothing starts, no Apps')
         lines, log, d = run(tmp, shell, None, device=dev, asks=None, kept=None)
         check(not any(l.startswith('zyrun ') for l in lines) and 'names no level its apps need of a kernel' in log and
               closed(lines, d) and 'system file image' not in lines and back(lines),
               f'{dev}, a device.sh with no line: nobody is asked, and no Apps from the first frame')
-        lines, log, d = run(tmp, shell, None, device=dev, tried='')
-        check('no app was started on this handheld yet' in log and closed(lines, d) and
+        lines, log, d = run(tmp, shell, None, device=dev, opened='')
+        check('apps are not open on this handheld yet' in log and closed(lines, d) and
               'system file image' not in lines and not any(l.startswith('zyrun ') for l in lines) and back(lines),
-              f'{dev}, no app started on it yet, in a release: no Apps from the first frame')
+              f'{dev}, not open yet, in a release: no Apps from the first frame')
         card_build, rc = IMAGE.replace('9.9.9', '9.9.9-test.2'), IMAGE.replace('9.9.9', '9.9.9-rc.2')
-        lines, log, d = run(tmp, shell, None, mode='ends', device=dev, tried='', image=card_build)
+        lines, log, d = run(tmp, shell, None, mode='ends', device=dev, opened='', image=card_build)
         check('apps: open here because this is a test build' in log and ran(lines) and 'app: ended, 0' in log and
               not any(l.startswith('first packs ') for l in lines) and
               'system file image' in lines,
               f'{dev}, the same in a test card\'s build: the app starts, the store is there, and the log says why')
-        lines, log, d = run(tmp, shell, None, device=dev, tried='', kernel=NO_WORD, image=card_build)
+        lines, log, d = run(tmp, shell, None, device=dev, opened='', kernel=NO_WORD, image=card_build)
         check('its kernel states no level for apps' in log and closed(lines, d) and back(lines) and
               said_no(d).startswith('closed	'),
               f'{dev}, a test card\'s build on a kernel with no word: no Apps there either')
-        lines, log, d = run(tmp, shell, None, device=dev, tried='', image=rc)
+        lines, log, d = run(tmp, shell, None, device=dev, opened='', image=rc)
         check('apps: open here for the first packs alone' in log and not ran(lines) and back(lines) and
               'starts only the first packs' in log,
               f'{dev}, a release candidate: Apps is open, and an app that is none of the first packs does not start')
-        lines, log, d = run(tmp, shell, None, mode='ends', device=dev, tried='', image=rc, files='pack',
+        lines, log, d = run(tmp, shell, None, mode='ends', device=dev, opened='', image=rc, files='pack',
                               request='files	aspect')
         now = d / 'tmp/zyperos_system'
         wrote = now.read_text() if now.exists() else ''
@@ -669,45 +706,102 @@ def gates(tmp, shell, name):
               wrote == rc.replace('device pixel2\n', f'device {dev}\n').replace('has ', 'has apps-first ') and ' store' in wrote,
               f'{dev}, a release candidate with Files on the card: it starts, and the launcher is given the '
               f'system file with the store, with apps-first and with nothing else changed ({wrote!r})')
-        lines, log, d = run(tmp, shell, None, device=dev, tried='', kernel=NO_WORD, image=rc, files='pack', request='files	aspect')
+        lines, log, d = run(tmp, shell, None, device=dev, opened='', kernel=NO_WORD, image=rc, files='pack', request='files	aspect')
         check('its kernel states no level for apps' in log and closed(lines, d) and back(lines) and
               said_no(d).startswith('closed	'),
               f'{dev}, the same on a kernel with no word: no Apps there either')
         lines, log, d = run(tmp, shell, None, mode='ends', device=dev, image=rc)
         check(ran(lines) and 'apps: open here' not in log and 'system file image' in lines,
-              f'{dev}, a release candidate that names its first app: Apps and the store, as in the release after it')
+              f'{dev}, a release candidate where it is open: Apps and the store, as in the release after it')
+    print(f'launch.sh run by {name}, each handheld\'s own APPS_OPEN, as its card has the line:')
+    images = tools_for_apps()
+    check(set(OPEN) <= set(images), 'each image of the list here (OPEN) has the tools for apps')
+    for dev in images:
+        for what, version in (('a release', '9.9.9'), ('a release candidate', '9.9.9-rc.3'), ('a test card\'s build', '9.9.9-test.1')):
+            image = IMAGE.replace('9.9.9', version)
+            lines, log, d = run(tmp, shell, None, mode='ends', device=dev, opened=None, image=image)
+            any_app = (ASKED in lines and ran(lines) and 'app: ended, 0' in log and 'system file image' in lines and
+                       'apps: open here' not in log and not any(l.startswith('first packs ') for l in lines))
+            if dev in OPEN:
+                check(any_app, f'{dev}, {what}: the kernel is asked, and any app of the store starts')
+                lines, log, d = run(tmp, shell, None, device=dev, opened=None, image=image, kernel=NO_WORD)
+                check('its kernel states no level for apps' in log and closed(lines, d) and back(lines),
+                      f'{dev}, {what} on a kernel with no word: open or not, nothing starts, and there are no Apps')
+            else:
+                check(not any_app, f'{dev}, not in the list here, {what}: not open')
+    # Its portkeys go with its ports' files (sd/rg35xxsp/device.sh), and an app has no MENU and no POWER without them
+    lines, log, d = run(tmp, shell, None, device='rg35xxsp', opened=None, ports=False)
+    check(closed(lines, d) and not any(l.startswith('zyrun ') for l in lines),
+          'rg35xxsp whose ports\' files are not whole: no portkeys, so nobody is asked, and there are no Apps')
+    print(f'launch.sh run by {name}, on a system whose box is older than the card\'s ZyperOS folder:')
+    said = re.findall(r'^#define ZYRUN_BOX (\d+)$', (ROOT / 'src/zyrun.h').read_text(), re.M)
+    check(said == re.findall(r'^APPS_BOX=(\d+)$', (ROOT / 'sd/zyperos/launch.sh').read_text(), re.M) == ['2'],
+          'launch.sh asks for the version that zyrun of this tree is (APPS_BOX, ZYRUN_BOX)')
+    old = IMAGE.replace('9.9.9', '9.9.9-rc.2')
+    for dev in OPEN:
+        mine = old.replace('device pixel2\n', f'device {dev}\n')
+        key = f'{KERNEL}|version 9.9.9-rc.2|1|2\n'
+        # A yes that the folder before this one kept is no answer to this question
+        for box, kept in ((None, None), (None, f'{KERNEL}|version 9.9.9-rc.2|1\nyes\n'), (1, None)):
+            lines, log, d = run(tmp, shell, None, device=dev, opened=None, image=old, box=box, kept=kept)
+            now, at = d / 'tmp/zyperos_system', d / f'card/.userdata/{dev}/apps-box'
+            check(lines.count(ASKED) == 1 and lines.count(ALONE) == 1 and not ran(lines) and back(lines) and
+                  not any(l.startswith(('zyapp', 'zystore', 'portkeys')) for l in lines) and
+                  said_no(d) == 'newer\tblock-drop' and 'box is older than this ZyperOS folder asks for' in log and
+                  at.read_text() == key + 'first\n' and now.exists() and
+                  now.read_text() == mine.replace('has ', 'has apps-first ') and
+                  [l for l in lines if l.startswith('system file ')] == ['system file image', f'system file {now}'],
+                  f'{dev}, a box {"with no version" if box is None else "of version 1"}, {"a yes kept by an older folder" if kept else "nothing kept"}: '
+                  'an app of another maker does not start, and the launcher is told that it needs a newer ZyperOS')
+        lines, log, d = run(tmp, shell, None, device=dev, opened=None, image=old, box=None, kept=key + 'first\n')
+        check(not any(l.startswith('zyrun ') for l in lines) and not ran(lines) and back(lines) and
+              said_no(d) == 'newer\tblock-drop' and lines.count(f'system file {now}') == 2 and 'system file image' not in lines,
+              f'{dev}, the next start: nobody is asked, and the first packs alone are open from the first frame')
+        for app_id, more in (('files', dict(files='pack')), ('books', dict(books='pack')), ('limit-test', dict(first='pack'))):
+            lines, log, d = run(tmp, shell, None, mode='ends', device=dev, opened=None, image=old, box=None,
+                                request=app_id + '\taspect', **more)
+            check(ran(lines) and 'app: ended, 0' in log, f'{dev}, a box with no version: {app_id} starts')
+        lines, log, d = run(tmp, shell, None, device=dev, opened=None, image=old, box=None, kernel=NO_WORD, files='pack',
+                            request='files\taspect')
+        check('its kernel states no level for apps' in log and closed(lines, d) and back(lines),
+              f'{dev}, the same on a kernel with no word: no Apps')
+        lines, log, d = run(tmp, shell, None, mode='ends', device=dev, opened=None, image=old.replace('rc.2', 'rc.3'),
+                            kept=key + 'first\n')
+        check(lines.count(ASKED) == 1 and ALONE not in lines and ran(lines) and 'app: ended, 0' in log and
+              at.read_text() == key.replace('rc.2', 'rc.3') + 'yes\n',
+              f'{dev}, after System Update: asked again, and any app of the store starts')
     print(f'launch.sh run by {name}, the two lines\' other forms:')
     for asks in ('', '0', '01', '1x', '-1', '10000', '"1 2"'):
-        lines, log, d = run(tmp, shell, None, asks=asks, kept=f'{KERNEL}|version 9.9.9|{asks.strip(chr(34))}\nyes\n')
+        lines, log, d = run(tmp, shell, None, asks=asks, kept=f'{KERNEL}|version 9.9.9|{asks.strip(chr(34))}|2\nyes\n')
         check(closed(lines, d) and not any(l.startswith('zyrun ') for l in lines),
               f'APPS_KERNEL={asks}: no level, so no Apps, over a kept yes too')
-    for tried in ('0', '00', '0124', 'no', '12a', '-1', '"1 2"'):
-        lines, log, d = run(tmp, shell, None, tried=tried)
-        check(closed(lines, d) and 'no app was started on this handheld yet' in log and
+    for opened in ('0', '01', '11', '124', 'no', 'yes', '-1', '"1 2"'):
+        lines, log, d = run(tmp, shell, None, opened=opened)
+        check(closed(lines, d) and 'apps are not open on this handheld yet' in log and
               not any(l.startswith('zyrun ') for l in lines),
-              f'APPS_TRIED={tried}: no Board item, so a release has no Apps')
+              f'APPS_OPEN={opened}: not 1, so a release has no Apps')
     # In a release candidate (each of these was refused before it opened Apps, and is refused at its start now)
     for first, what in (('empty', 'its folder with no pack'), ('link', 'a link to its folder'), ('packlink', 'a link to its pack'),
                         ('foreign', 'another app\'s pack'), ('huge', 'its pack with 16 MiB after it')):
-        lines, log, d = run(tmp, shell, None, tried='', image=IMAGE.replace('9.9.9', '9.9.9-rc.2'), first=first,
+        lines, log, d = run(tmp, shell, None, opened='', image=IMAGE.replace('9.9.9', '9.9.9-rc.2'), first=first,
                               request='limit-test	aspect')
         check(not ran(lines) and 'app: limit-test not started' in log and back(lines) and
               not any(l.startswith(('zyapp', 'zystore', 'portkeys')) for l in lines),
               f'a release candidate with {what} in Limit Test\'s place: nothing of it is opened or started')
     rc = IMAGE.replace('9.9.9', '9.9.9-rc.2')
-    lines, log, d = run(tmp, shell, None, tried='', image=rc, first='pack', sums=False)
+    lines, log, d = run(tmp, shell, None, opened='', image=rc, first='pack', sums=False)
     check(closed(lines, d) and not any(l.startswith('zyrun ') for l in lines),
           'a release candidate that names no pack of the test: no Apps, with Limit Test on the card too')
-    lines, log, d = run(tmp, shell, None, mode='ends', tried='', image=rc, first='pack', books='pack', request='books	aspect')
+    lines, log, d = run(tmp, shell, None, mode='ends', opened='', image=rc, first='pack', books='pack', request='books	aspect')
     check(ran(lines) and 'app: ended, 0' in log, 'a release candidate with Limit Test and Books: Books starts')
-    lines, log, d = run(tmp, shell, None, mode='ends', tried='', image=rc, first='pack', files='pack', request='files	aspect')
+    lines, log, d = run(tmp, shell, None, mode='ends', opened='', image=rc, first='pack', files='pack', request='files	aspect')
     check(ran(lines) and 'app: ended, 0' in log, 'a release candidate with Limit Test and Files: Files starts')
-    lines, log, d = run(tmp, shell, None, mode='ends', tried='', image=rc, books='pack', request='books	aspect')
+    lines, log, d = run(tmp, shell, None, mode='ends', opened='', image=rc, books='pack', request='books	aspect')
     check(ran(lines) and 'app: ended, 0' in log, 'a release candidate with Books and no Limit Test: Books starts')
     # A valid pack must reach gate and start regardless of the order
     # in which the system lists the builds. Keep the kernel probe as well.
     for size_case in ('limit', 'over'):
-        lines, log, d = run(tmp, shell, None, mode='ends', image=rc, tried='', books=size_case,
+        lines, log, d = run(tmp, shell, None, mode='ends', image=rc, opened='', books=size_case,
                             store=(0, ''), request='books\taspect')
         check(bool(ran(lines)) == (size_case == 'limit') and
               ('gate named books' in lines) == (size_case == 'limit'),
@@ -715,38 +809,38 @@ def gates(tmp, shell, name):
     for order in ('before', 'after'):
         for app_id in ('books', 'files'):
             for build in ('pack', 'new'):
-                lines, log, d = run(tmp, shell, None, mode='ends', image=rc, tried='', more_packs=order,
+                lines, log, d = run(tmp, shell, None, mode='ends', image=rc, opened='', more_packs=order,
                                     store=(0, ''), request=app_id + '\taspect', **{app_id: build})
                 check(ASKED in lines and f'gate named {app_id}' in lines and ran(lines) and 'app: ended, 0' in log,
                       f'{app_id}, {build} pack with new records {order} the old ones reaches gate and starts')
-    lines, log, d = run(tmp, shell, None, mode='ends', image=rc, tried='', books='other', more_packs='after',
+    lines, log, d = run(tmp, shell, None, mode='ends', image=rc, opened='', books='other', more_packs='after',
                         store=(0, ''), request='books\taspect')
     check(not ran(lines) and back(lines) and said_no(d) == 'newer\tbooks' and
           not any(l.startswith(('zyapp', 'zystore', 'portkeys')) for l in lines),
           'a valid Files pack in Books does not pass the Books check')
-    lines, log, d = run(tmp, shell, None, mode='ends', image=rc, tried='', books='new', more_packs='before',
+    lines, log, d = run(tmp, shell, None, mode='ends', image=rc, opened='', books='new', more_packs='before',
                         store=(5, 'Stopped for this test'), request='books\taspect')
     check(not ran(lines) and 'gate named books' in lines and back(lines),
           'a store stop still blocks a matching build')
     for req, more, what in (('block-drop	aspect', {}, 'another app'), ('books	aspect', {'books': 'foreign'}, 'another pack in Books\' folder'),
                             ('files	aspect', {'files': 'foreign'}, 'another pack in Files\' folder')):
-        lines, log, d = run(tmp, shell, None, tried='', image=rc, first='pack', request=req, **more)
+        lines, log, d = run(tmp, shell, None, opened='', image=rc, first='pack', request=req, **more)
         check(not ran(lines) and 'starts only the first packs' in log and back(lines) and
               said_no(d) == 'newer	' + req.split('	')[0] and
               not any(l.startswith(('zyapp', 'zystore', 'portkeys')) for l in lines),
               f'a release candidate with Limit Test on the card and {what} asked for: nothing of it is opened or started')
-    lines, log, d = run(tmp, shell, None, tried='', first='pack')
-    check(closed(lines, d) and 'no app was started on this handheld yet' in log and
+    lines, log, d = run(tmp, shell, None, opened='', first='pack')
+    check(closed(lines, d) and 'apps are not open on this handheld yet' in log and
           not any(l.startswith('zyrun ') for l in lines), 'a release with Limit Test on the card: no Apps')
     # The launcher's own word for a test build (tools/reportlink-check.c)
     for version, opens in (('1.1.3-rc.12', True), ('1.1.1-r36s-test.7', True), ('1.1.2-test.1', True), ('1.1.2', False),
                            ('1.1.2-int.2', False), ('1.1.2-kit.1', False), ('1.1.1-memtest.2', False),
                            ('1.1.1-smartpro.features.1', False), ('1.1.2-rc', False), ('1.1.2-rc.3-fix', False),
                            ('1.1.2-', False), ('dev', False)):
-        lines, log, d = run(tmp, shell, None, mode='ends', tried='', image=IMAGE.replace('9.9.9', version), first='pack',
+        lines, log, d = run(tmp, shell, None, mode='ends', opened='', image=IMAGE.replace('9.9.9', version), first='pack',
                               request='limit-test	aspect')
         check(ran(lines) == opens and ('apps: open here' in log) == opens,
-              f'{version}, no app started here yet: ' + ('a test build, open' if opens else 'closed'))
+              f'{version}, not open yet: ' + ('a test build, open' if opens else 'closed'))
 
 
 def one_shell(tmp, shell, name):
@@ -823,6 +917,24 @@ def one_shell(tmp, shell, name):
           'files [ "/tmp/zyperos_port_eq.conf" ]' in hook.read_text(),
           'the two files are a port\'s own: its PCMs into the mix, and a hook that names them where the '
           'box has them')
+
+    print(f'launch.sh run by {name}, an app where the system has a file of the headsets\' sound:')
+    headset = 'pcm.bt_AA_BB_CC_DD_EE_FF {\n type bluealsa\n device "AA:BB:CC:DD:EE:FF"\n profile "a2dp"\n}\n'
+    for more, its, what in (
+            (dict(usb_bt='', eq=True), f'{d}/usb-bt/alsa.conf', 'a USB adapter\'s, no headset in it'),
+            (dict(usb_bt=headset, eq=True), f'{d}/usb-bt/alsa.conf', 'a USB adapter\'s, with a headset'),
+            (dict(usb_bt=headset), f'{d}/usb-bt/alsa.conf', 'the same, and no equalizer'),
+            (dict(device='brick'), f'{card}/.userdata/brick/.asoundrc', 'the Brick\'s')):
+        lines, log, d = run(tmp, shell, None, mode='ends', **more)
+        own = (card / 'Apps/block-drop/log.txt').read_text()
+        check('block-drop says hello' in own and 'Cannot access file' not in own,
+              what + ': no line in the app\'s log of a file that its box lacks')
+        alsa = f'/usr/share/alsa/alsa.conf:{d}/tmp/zyperos_port_eq.hook' if 'eq' in more else '-'
+        check(any(l.startswith(f'program alsa {alsa} ') for l in lines) and
+              not any(w in l for l in lines if l.startswith('zyapp') for w in ('usb-bt', 'asoundrc', 'AA:BB')),
+              what + ': the app has ' + ('the equalizer\'s hook and no other file' if 'eq' in more else 'no ALSA_CONFIG_PATH') +
+              ', and zyapp is given none')
+        check(f'launcher alsa /usr/share/alsa/alsa.conf:{its}' in lines, what + ': the launcher has it as before')
 
     print(f'launch.sh run by {name}, an app that asks for the folder picker:')
     lines, log, d = run(tmp, shell, None, mode='pick', said='ZY_THEME dark')
@@ -1086,9 +1198,11 @@ def one_shell(tmp, shell, name):
         check(f'(zyrun --probe: {rc})' in log and closed(lines, d) and back(lines) and not kept_at.exists(),
               f'no, for {what}: nothing started and no Apps for the rest of this start, and the answer is not '
               'kept, so the next start asks again')
-    for other, what in ((('Linux version 5.10.1 (other) #7', 'version 9.9.9', '1'), 'another kernel'),
-                        ((KERNEL, 'version 9.9.8', '1'), 'another version of the system'),
-                        ((KERNEL, 'version 9.9.9', '2'), 'another level'),
+    for other, what in ((('Linux version 5.10.1 (other) #7', 'version 9.9.9', '1', '2'), 'another kernel'),
+                        ((KERNEL, 'version 9.9.8', '1', '2'), 'another version of the system'),
+                        ((KERNEL, 'version 9.9.9', '2', '2'), 'another level'),
+                        ((KERNEL, 'version 9.9.9', '1', '1'), 'another version of the box'),
+                        ((KERNEL, 'version 9.9.9', '1'), 'a launch.sh that asked for no version of the box'),
                         ((KERNEL, 'version 9.9.9'), 'a launch.sh that asked for none')):
         lines, log, d = run(tmp, shell, None, mode='ends', kept='|'.join(other) + '\nno it held no box\n')
         check(lines.count(ASKED) == 1 and start in lines and kept_at.read_text() == KEY + '\nyes\n' and

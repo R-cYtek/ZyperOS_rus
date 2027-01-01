@@ -21,11 +21,13 @@
 #include <unistd.h>
 
 #include "cheevos.h"
+#include "clipcores.h"
 #include "corefail.h"
 #include "diatom.h"
 #include "procclock.h"
 #include "procstate.h"
 #include "gbclock.h"
+#include "lastdisc.h"
 #include "loading.h"
 #include "mic.h"
 #include "sgb.h"
@@ -106,8 +108,9 @@ static const char *dbg_base(const char *p)
  * "cores/x.so" in <ZyperOS>/.files. Where there is no index to read (a card
  * from before System Update, a desktop build), or one with no entry in it, there
  * is nothing to say a core was not shipped, and it is taken to be: the cores
- * stay open between games as they always did. */
-static bool core_is_shipped(const char *path)
+ * stay open between games as they always did. `sum` is the sha256 the index has
+ * for it, "" where it has none. */
+static bool core_is_shipped(const char *path, char sum[CORE_SUM])
 {
 	const char *file = strrchr(path, '/'), *dir, *rel;
 	char idx[1100], line[1300];
@@ -116,6 +119,7 @@ static bool core_is_shipped(const char *path)
 	struct stat st;
 	FILE *f;
 
+	sum[0] = '\0';
 	if (!file || file == path) return true;
 	for (dir = file - 1; dir > path && *dir != '/'; dir--)
 		;
@@ -135,6 +139,7 @@ static bool core_is_shipped(const char *path)
 		any = true;
 		if (!strcmp(sp2 + 1, rel)) {
 			size = strtoull(sp1 + 1, NULL, 10);
+			snprintf(sum, CORE_SUM, "%.64s", line);
 			listed = true;
 			break;
 		}
@@ -211,7 +216,7 @@ bool diatom_core_open(diatom_core *c, const char *path)
 
 	memset(c, 0, sizeof *c);
 	c->path = path;
-	c->shipped = core_is_shipped(path);
+	c->shipped = core_is_shipped(path, c->sum);
 
 	t0 = dbg_now_ms();
 	c->handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
@@ -799,6 +804,8 @@ static bool core_start_once(diatom_core *c, const char *rom_path)
 		diatom_loading_stage(diatom_zip_is(rom_path) && takes_archives(&si)
 		                     ? LOADPIC_UNPACK : LOADPIC_LOAD);
 
+		/* The disc it was left on, which a core takes before the load alone */
+		diatom_lastdisc_name(c);
 		ok = c->load_game(&gi);
 		fprintf(stderr, "diatom: retro_load_game %-21s %6.1f ms\n",
 		        dbg_base(c->path), dbg_now_ms() - t0);
@@ -944,6 +951,21 @@ bool diatom_core_hides_save(const diatom_core *c)
 	return gba && *gba && strcmp(gba, "none");
 }
 
+/* Whether a clip of this core's game plays as it was played: from its states,
+ * with the buttons that were held, run again. That is measured on the core's
+ * own file (mk/clipcores-check.sh), so another build of it is another core
+ * here, and one nobody measured has no clips. A computer's build has no index
+ * to tell by, and each core there has them. */
+bool diatom_core_replays(const diatom_core *c)
+{
+	size_t i;
+
+	if (!c->sum[0]) return c->shipped;
+	for (i = 0; i < sizeof CLIP_CORES / sizeof *CLIP_CORES; i++)
+		if (CLIP_CORES[i].plays && !strcmp(c->sum, CLIP_CORES[i].sum)) return c->shipped;
+	return false;
+}
+
 /* retro_deinit, where the core was initialized */
 static void put_down(diatom_core *c)
 {
@@ -963,6 +985,16 @@ static void close_library(diatom_core *c)
 	c->handle = NULL;
 }
 
+void diatom_core_close_heard(const char *path)
+{
+	int i;
+
+	pthread_mutex_lock(&g_resident_lock);
+	i = path ? resident_slot_locked(path) : -1;
+	if (i >= 0 && g_resident[i].save_heard && g_resident[i].handle && !g_resident[i].game_loaded) close_library(&g_resident[i]);
+	pthread_mutex_unlock(&g_resident_lock);
+}
+
 /* A game whose core could not get its frames shown on Vulkan is loaded once
  * more. The core asks whether Vulkan works here as it loads, hears no
  * (diatom_vk_ready), and draws with OpenGL ES. Put down and initialized again
@@ -973,6 +1005,12 @@ static void close_library(diatom_core *c)
 bool diatom_core_start(diatom_core *c, const char *rom_path)
 {
 	if (core_start_once(c, rom_path)) return true;
+	/* Refused on the disc the game was left on: its first one, in another
+	 * load, as the next game's is after any that a core refused */
+	if (!diatom_hw_vulkan_failed() && diatom_lastdisc_refused(one_game_per_load(c)) && !one_game_per_load(c)) {
+		fprintf(stderr, "diatom: the game loads again, on its first disc\n");
+		if (core_start_once(c, rom_path)) return true;
+	}
 	if (one_game_per_load(c)) {
 		close_library(c);
 		return false;

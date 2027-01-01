@@ -227,6 +227,13 @@ bool pkkeys_relevant(const pkkeys *k, uint16_t code, int32_t value)
 	        b == IN_START || b == k->mk[0] || b == k->mk[1] || k->menu_as == IN_SELECT);
 }
 
+bool pkkeys_menu(const pkkeys *k, uint16_t code)
+{
+	const in_button b = button_of(k, code);
+
+	return b == IN_MENU || (b == IN_SELECT && k->menu_as == IN_SELECT);
+}
+
 int pkkeys_pass(pkkeys *k, const pk_key *ev, int n, int64_t cutoff_us, int64_t now_ms,
                 pk_step *out, int max)
 {

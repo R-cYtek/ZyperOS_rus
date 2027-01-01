@@ -13,8 +13,9 @@ frame), port/sunxisign.c, sunxisign.h and sunxi_layer.h (the same where the
 display is the A133's engine), src/recproto.h (what Diatom and zyrec say), port/sharesign.h
 (whether somebody watches the screen live), src/safemove.h (a rename written
 out to the card), src/leftover.h (a leftover that may be its file's own
-data) src/textadd.h (text added to what a buffer holds) and
-src/coreoptmax.h (the most options of one core), are
+data) src/textadd.h (text added to what a buffer holds),
+src/coreoptmax.h (the most options of one core), src/picname.h (which file is
+a state's picture) and src/picpng.h (a frame as a PNG), are
 ZyperOS's src/ files of the same names, which is
 where they are changed: the launcher, the Pixel 2's and the Brick's ports and
 portkeys draw the volume bar and read the theme from the same code, and the
@@ -64,6 +65,7 @@ COPIES = (
     ("src", "recproto.h"), ("port", "sharesign.h"),
     ("src", "procstates.h"), ("src", "recsum.h"),
     ("src", "safemove.h"), ("src", "leftover.h"), ("src", "textadd.h"), ("src", "coreoptmax.h"),
+    ("src", "picname.h"), ("src", "picpng.h"),
 )
 
 if not SRC.is_dir():

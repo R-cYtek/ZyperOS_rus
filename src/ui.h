@@ -80,6 +80,10 @@ void ui_pixels_begin(void);
  * opens or closes, on any thread, goes through these two. */
 TTF_Font *ui_face_open(const char *path, int pt);
 void ui_face_close(TTF_Font *f);
+/* The library held up for faces that outlive ui_quit (desk mode's window's),
+ * and let go: as ui_face_open, one thread in it at a time */
+bool ui_faces_hold(void);
+void ui_faces_let_go(void);
 
 /* After a present in a loop that draws every frame: the rest before the next
  * one. Nothing when the renderer waits for the panel (vsync granted): SDL's
