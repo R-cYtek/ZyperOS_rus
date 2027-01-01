@@ -141,6 +141,11 @@ def over_a_game(c):
         w.press(button)
         return dw.until(lambda: d.words().count('RESUME') > n, 5)
 
+    def closes(w):
+        """B closes the menu and the game goes on: one still up takes the next
+        pause as its own, and every row after it is about another menu"""
+        check(goes_on(w, 'b'), 'B closes it')
+
     def let_go():
         t = time.clock_gettime(time.CLOCK_MONOTONIC)
         time.sleep(0.01)            # a computer's keys have milliseconds
@@ -173,19 +178,19 @@ def over_a_game(c):
                 return
             key(w, 'a')
             kept(w, 'left with B: A in the game is not the menu\'s')
-            goes_on(w, 'b')
+            closes(w)
 
             d.pause('\tfor=quick')
             ok = dw.until(lambda: w.at(dw.SHEET), 5) and sw.find(w, 'Player 2') and w.step('a', 'Player 2')
             if check(ok and goes_on(w, 'menu'), 'MENU on a page of Quick Settings: the game goes on'):
                 key(w, 'a')
                 kept(w, 'and A in the game after it is not the menu\'s')
-                goes_on(w, 'b')
+                closes(w)
 
             if question(w):
                 key(w, 'a')
                 kept(w, 'and A in the game after it is not the menu\'s')
-                goes_on(w, 'b')
+                closes(w)
 
             if question(w):
                 key(w, 'select')
@@ -197,7 +202,7 @@ def over_a_game(c):
                 check(ok, 'nor is SELECT' + ('' if ok else f' (at "{w.state().get("screen")}")'))
                 if w.at(dw.SHEET):
                     w.step('b', None, RESET)
-                goes_on(w, 'b')
+                closes(w)
 
             if question(w):
                 key(w, 'a')
@@ -205,12 +210,12 @@ def over_a_game(c):
                 ok = settled(w, dw.SHEET)
                 check(ok, 'and A in the game after it is not Quick Settings\'' +
                       ('' if ok else f' (at "{w.state().get("screen")}")'))
-                goes_on(w, 'b')
+                closes(w)
 
             t = let_go()
             key(w, 'a')
             kept(w, 'A between MENU\'s let-go and the menu\'s first picture was for the game', t)
-            check(goes_on(w, 'b'), 'B closes it')
+            closes(w)
 
             t = let_go()
             key(w)

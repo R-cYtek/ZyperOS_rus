@@ -3292,6 +3292,13 @@ static void gm_resume(app *a, SDL_Texture *bg)
 		gm_p2_say();
 		/* And a recording's end, said as the menu or the sheet closed */
 		mk_note_resume();
+#ifdef ZYPEROS_DESK
+		/* tools/desk's `state` names no menu once the game goes on. The next
+		 * answer is the next menu's first poll, which may take many requests:
+		 * with the closed one's row still said, a check pressed there, and
+		 * the press was dropped with the game's (unseen_presses) */
+		desk_note_focus("", -1, "");
+#endif
 		plat_resident_line("RESUME");
 		/* Each with its boost past the top (src/levels.h), which this menu's
 		 * keys may have filled or folded: the brightness's opens here too,
