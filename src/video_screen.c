@@ -195,8 +195,8 @@ mp4_exit video_item_open(app *a, int al, int i)
 	if (!mpage_loaded() || strcmp(mp4c_path(), g_mp4.tracks[g_mp4.albums[al].first + i].path)) {
 		if (g_mp4.albums[al].clip) return video_clips(a, g_mp4.albums[al].first);
 		queue_from(al, i);
-	} else if (!mp4c_playing()) {
-		mp4c_toggle();
+	} else {
+		mp4c_go_on();
 	}
 	return mp4_now_screen(a);
 }
@@ -436,7 +436,7 @@ static mp4_exit play_from_start(app *a, int al, int ep, const int *films, int nf
 	vidstate_place(track, "");
 	if (mpage_loaded() && !strcmp(mp4c_path(), track)) {
 		mp4c_seek_by(-mp4c_now()->at);
-		if (!mp4c_playing()) mp4c_toggle();
+		mp4c_go_on();
 		return mp4_now_screen(a);
 	} else if (films) {
 		video_films(films, nfilms, al);
@@ -1341,4 +1341,10 @@ void video_shot(app *a, const char *page, int arg, int row)
 		hometoast_shot(a->r);
 	}
 	g_mpage_shot = -1;
+}
+
+void video_repeat_set(muq_mode mode)
+{
+	mp4c_set_video_mode(mode);
+	db_set_str(db_dev(), "video.mode", MP4_MODES[mode].key);
 }

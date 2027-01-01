@@ -44,6 +44,11 @@ if [ "$pm_gl" = gl4es ]; then
   fi
 else
   unset LIBGL_ES LIBGL_GL LIBGL_FB
+  # What ZyperOS brings for one of these ports, in a file with the name of
+  # the port's folder (Stardew Valley: res/portmaster/stardew-light)
+  pm_own=${PM_OWN_DIR:-/mnt/SDCARD/ZyperOS/portmaster/ports}/${PWD##*/}.txt
+  if [ -f "$pm_own" ]; then source "$pm_own"; fi
+  unset pm_own
 fi
 unset pm_gl
 if [ -d "$PWD/libs.$DEVICE_ARCH" ]; then

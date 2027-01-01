@@ -35,18 +35,18 @@
 		const list = a.tags ? hives.filter((x) => !a.tags.includes(x.tag)) : hives;
 		return list.length ? { t, list, tags: a.tags || [], error: a.tags ? null : a.error } : null;
 	}
-	const who = (t) => t.image ? "The ZyperOS in this image file" : !t.card ? "ZyperOS " + (state.release || "") : mig() ? "Your ZyperOS card" : "This card's ZyperOS";
-	const NOTE = "These play only in the Beehive cores, which are only in some versions of ZyperOS. Keep your originals.";
+	const who = (t) => t.image ? tr("The ZyperOS in this image file") : !t.card ? tr("ZyperOS {release}", { release: state.release || "" }) : mig() ? tr("Your ZyperOS card") : tr("This card's ZyperOS");
+	const NOTE = tr("These play only in the Beehive cores, which are only in some versions of ZyperOS. Keep your originals.");
 	// a line about the .hive games among those selected, for the places with no room for the box
-	window.zHiveLine = () => { const f = found(); return f && !f.error ? who(f.t) + " cannot play .hive games yet." : "Includes .hive games. " + NOTE; };
+	window.zHiveLine = () => { const f = found(); return f && !f.error ? tr("{who} cannot play .hive games yet.", { who: who(f.t) }) : tr("Includes .hive games. {NOTE}", { NOTE }); };
 	window.zHiveBad = () => { const f = found(); return !!f && !f.error; };
 
 	// ---- the box
 	const b = h("b"), sm = h("small"), tri = h("span", { class: "hv-i", "aria-hidden": "true" });
 	tri.innerHTML = window.zProblemTri;
 	const box = h("div", { class: "hv", role: "status" }, tri, h("span", { class: "hv-t" }, b, sm), h("span", { class: "hv-b" },
-		h("button", { type: "button", class: "src-btn", id: "hv-keep", text: "Keep .hive", onclick: () => { const f = found(); sfx("tap"); if (f) kept.add(f.t.key); render(); } }),
-		h("button", { type: "button", class: "go", id: "hv-no", text: "Do Not Use .hive", onclick: () => { sfx("tap"); plain(found()); render(); } })));
+		h("button", { type: "button", class: "src-btn", id: "hv-keep", text: tr("Keep .hive"), onclick: () => { const f = found(); sfx("tap"); if (f) kept.add(f.t.key); render(); } }),
+		h("button", { type: "button", class: "go", id: "hv-no", text: tr("Do Not Use .hive"), onclick: () => { sfx("tap"); plain(found()); render(); } })));
 	const wrap = h("div", { class: "pb-w hv-w" }, h("div", {}, box));
 	// each made into a .chd where it can be, else copied as it is: the game's own choice, as one made in its row
 	function plain(f) {
@@ -80,8 +80,8 @@
 		const f = found(), on = !!f && !kept.has(f.t.key), put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 		if (on) {
 			const n = f.list.length;
-			put(b, f.error ? "Could not check for the Beehive cores" : who(f.t) + " cannot play .hive games yet");
-			put(sm, (n === 1 ? "1 game will be .hive. It needs" : n.toLocaleString() + " games will be .hive. They need") + " a ZyperOS with the Beehive cores.");
+			put(b, f.error ? tr("Could not check for the Beehive cores") : tr("{who} cannot play .hive games yet", { who: who(f.t) }));
+			put(sm, trn(n, "1 game will be .hive. It needs a ZyperOS with the Beehive cores.", "{n} games will be .hive. They need a ZyperOS with the Beehive cores.", { n: n.toLocaleString() }));
 		}
 		wrap.classList.toggle("mk-cz-away", state.step === "compress" && !!window.czTabNow && window.czTabNow !== "games");
 		wrap.classList.toggle("on", on);

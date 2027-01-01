@@ -586,6 +586,7 @@ SDL_Texture *loading_cover(app *a, int i, int *tw, int *th, float *cb, bool *own
 			             game_folder(&a->sys.systems[o], sv_game(v, i)), sv_game(v, i)->name, art,
 			             sizeof art);
 		preview_path(a, o, sv_game(v, i), prev, sizeof prev);
+		pic_there(prev, sizeof prev);
 		cover = load_image(a->r, art, tw, th, cb);
 		if (!cover) cover = load_image(a->r, prev, tw, th, cb);
 		if (!cover) {

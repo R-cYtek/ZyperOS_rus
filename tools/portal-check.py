@@ -1224,6 +1224,8 @@ def album(page, card, web):
     (card / 'Pictures/._Lighthouse.png').write_bytes(b'a Mac left this')
     rec = f'Screenshots/SNES/Alpha (USA) {today - datetime.timedelta(2)} 21.40.05.mp4'
     (card / rec).write_bytes(b'\0\0\0\x18ftypisom' + bytes(4000))
+    clip = f'Screenshots/SNES/Alpha (USA) {today - datetime.timedelta(2)} 21.30.00.clip'
+    (card / clip).write_bytes(solid(256, 224, (120, 90, 160)))
     (card / 'Pictures/notes.txt').write_text('no picture')
     (card / 'Pictures/out.png').symlink_to('/etc/hosts')
     print('Album on the page:')
@@ -1251,10 +1253,10 @@ def album(page, card, web):
             const timer = setInterval(paint, 70);
             setTimeout(() => { clearInterval(timer); rec.stop(); }, 1700);
         })""")
-        clip = card / 'Roms/NES/Preview.WebM'
-        clip.write_bytes(base64.b64decode(movie))
+        preview = card / 'Roms/NES/Preview.WebM'
+        preview.write_bytes(base64.b64decode(movie))
         far = card / 'Roms/NES/ZZ last.webm'
-        far.write_bytes(clip.read_bytes())
+        far.write_bytes(preview.read_bytes())
         page.js("""(() => {
             const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
             window.testVideos = new Set();
@@ -1328,7 +1330,7 @@ def album(page, card, web):
         }; true""")
         page.js("""deferListing('/api/list?', {path:'roms',entries:[]});
             window.oldFolder = go('roms'); openAlbum()""")
-        page.until("document.querySelectorAll('#albumdays .pic').length === 5", 8)
+        page.until("document.querySelectorAll('#albumdays .pic').length === 6", 8)
         page.js("document.querySelector('#albumdays .movie-play').click()")
         page.until("document.getElementById('dlgtext').textContent.includes('Download')", 6)
         page.js("releaseListing(); oldFolder")
@@ -1337,9 +1339,9 @@ def album(page, card, web):
         page.js("""deferListing('/api/album', {items:[]});
             window.oldAlbum = openAlbum(); go('roms')""")
         page.js("openAlbum()")
-        page.until("document.querySelectorAll('#albumdays .pic').length === 5", 8)
+        page.until("document.querySelectorAll('#albumdays .pic').length === 6", 8)
         page.js("releaseListing(); oldAlbum")
-        check(page.js("document.querySelectorAll('#albumdays .pic').length === 5"), 'an earlier Album visit cannot clear a later one')
+        check(page.js("document.querySelectorAll('#albumdays .pic').length === 6"), 'an earlier Album visit cannot clear a later one')
         page.js("""deferListing('/api/album', {wait:true});
             window.lateWait = openAlbum(); go('roms')""")
         page.js("openAlbum()")
@@ -1437,16 +1439,18 @@ def album(page, card, web):
         print('  history:', 'cached' if page.js('!!window.beforeBack') else 'loaded again')
         page.js(f"sendPin({json.dumps(server.pin)})")
         check(page.until(row + "?.querySelector('.movie-play canvas')?.width === 160", 12), 'the row returns after Back and sign-in')
-        clip.unlink()
+        preview.unlink()
         page.js("go('roms')")
         page.js("document.querySelector('#places button[data-album]').click()")
-        check(page.until("document.querySelectorAll('#albumpage .pic').length === 5", 10), 'its four pictures and a recording, no Mac file, no text file, no link')
+        check(page.until("document.querySelectorAll('#albumpage .pic').length === 6", 10), 'its four pictures, a recording and a clip, no Mac file, no text file, no link')
         got = page.js("({ heads: [...document.querySelectorAll('#albumpage h2')].map((h) => h.textContent), "
                       "first: document.querySelector('#albumpage .pic').dataset.p, hash: location.hash, list: document.getElementById('list').hidden, "
                       "bar: document.getElementById('albumbar').hidden })")
         check(got['heads'][:2] == ['Today', 'Yesterday'] and len(got['heads']) == 5 and '2025' in got['heads'][3], f"a heading a day ({got['heads']})")
         check(got['first'].startswith('Screenshots/SNES/Alpha') and got['hash'] == '#album' and got['list'] and got['bar'], 'the newest first, a place of its own')
         check(page.until("[...document.querySelectorAll('#albumpage .pic img')].every((i) => i.complete && i.naturalWidth > 1)", 10), 'every picture drawn')
+        check(page.js("[...document.querySelectorAll('#albumpage .pic')].filter((b) => b.dataset.p.endsWith('.clip')).map((b) => [!!b.querySelector('img'), !!b.querySelector('.len')])") == [[True, True]],
+              'a clip its picture, with the play mark')
         shot(page, 'album')
         page.js("document.querySelectorAll('#albumpage .pic').forEach((b, i) => { if (i < 3) b.click(); })")
         check(page.js("document.getElementById('albumcount').textContent") == '3 selected' and
@@ -1495,6 +1499,8 @@ def album(page, card, web):
         })()""")
         check(ranges == [[206, 'bytes 4-7/4012', 4], [416, 'bytes */4012', 0], [200, None, 4012], [200, None, 4012]],
               f'only the video preview takes a range ({ranges})')
+        got = page.js("Promise.all(['', '&thumb=1'].map((t) => fetch('/api/album/file?p=' + encodeURIComponent(" + json.dumps(clip) + ") + t).then((r) => r.headers.get('content-type'))))")
+        check(got == ['application/octet-stream', 'image/png'], f'a clip downloads as a file of its own, its tile a picture ({got})')
         try:
             code = urllib.request.urlopen(f'{server.origin}/api/album').status
         except urllib.error.HTTPError as e:

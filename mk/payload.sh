@@ -405,6 +405,10 @@ if has_helper ports; then
 	   "$ROOT/res/portmaster/harbourmaster-info.py" \
 	   "$ROOT/res/portmaster/port-runtimes.sh" "$ROOT/res/portmaster/port-runtimes.py" \
 	   "$ROOT/res/portmaster/port-env.sh" "$ROOT/res/portmaster/port-patch.sh" "$P/portmaster/"
+	# What libgl_ZyperOS.txt reads for one port, by the name of its folder
+	mkdir -p "$P/portmaster/ports"
+	cp "$ROOT/res/portmaster/stardew-light/stardewvalley.txt" \
+	   "$ROOT/res/portmaster/stardew-light/StardewLight.dll" "$P/portmaster/ports/"
 	# sudo, for ports that call it: at the end of a port's PATH alone
 	# (launch.sh's run_port)
 	mkdir -p "$P/portmaster/bin"

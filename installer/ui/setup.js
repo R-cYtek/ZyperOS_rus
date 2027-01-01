@@ -8,19 +8,19 @@
 	const SU = ["action", "device", "card", "setup", "board", "source"], Z = window.zMig, main = $("main");
 	const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const sec = (s) => document.querySelector(`.step[data-step="${s}"]`);
-	const ASK = { device: "Choose your handheld", card: "Choose your card", action: "What do you want to do?", setup: "Add games now or later", board: "Choose the board", source: "Choose your ZyperOS" };
+	const ASK = { device: tr("Choose your handheld"), card: tr("Choose your card"), action: tr("What do you want to do?"), setup: tr("Add games now or later"), board: tr("Choose the board"), source: tr("Choose your ZyperOS") };
 	const cardStep = sec("card");
 	// a choice made in a window, said in the steps on a line of its own: On with Turn Off, or Off with Change, which asks again
 	const line = (id, what, off, ask) => {
 		const a = h("b"), b = h("button", { type: "button", id }), el = h("div", { class: "su-line" }, h("span", { text: what }), a, b); let is = null;
 		b.addEventListener("click", () => { sfx("tap"); (is ? off : ask)(); });
-		return { el, set: (on) => { if (on === is) return; is = on; a.textContent = on ? "On" : "Off"; b.textContent = on ? "Turn Off" : "Change"; b.setAttribute("aria-label", b.textContent + ": " + what); el.classList.toggle("on", on); }, lock: (v) => { b.hidden = v; } };
+		return { el, set: (on) => { if (on === is) return; is = on; a.textContent = on ? tr("On") : tr("Off"); b.textContent = on ? tr("Turn Off") : tr("Change"); b.setAttribute("aria-label", b.textContent + ": " + what); el.classList.toggle("on", on); }, lock: (v) => { b.hidden = v; } };
 	};
 	// ---- a rumble motor: its line right under the board it was answered for (app.js, askMotor)
-	const motor = line("su-motor-b", "Rumble motor", () => { state.motor = false; render(); }, () => askMotor(() => {}));
+	const motor = line("su-motor-b", tr("Rumble motor"), () => { state.motor = false; render(); }, () => askMotor(() => {}));
 	const li = (k, cls, ...kids) => h("li", { class: "wf-step wf-off " + (cls || ""), "data-su": k }, h("div", { class: "wf-w" }, ...kids));
 	const X = SU.map((k) => {
-		const x = { k, n: h("span", { class: "wf-n" }), t: h("span", { class: "wf-t", text: ASK[k] }), a: h("span", { class: "wf-a" }), in: h("div", { class: "wf-in" }), ch: h("span", { class: "wf-ch", text: "Change" }) };
+		const x = { k, n: h("span", { class: "wf-n" }), t: h("span", { class: "wf-t", text: ASK[k] }), a: h("span", { class: "wf-a" }), in: h("div", { class: "wf-in" }), ch: h("span", { class: "wf-ch", text: tr("Change") }) };
 		x.head = h("button", { type: "button", class: "wf-head", "data-su-go": k }, x.n, x.t, x.a, x.ch);
 		x.in.append(sec(k)); x.li = li(k, "", x.head, h("div", { class: "wf-body" }, x.in)); x.body = x.li.querySelector(".wf-body");
 		return x;
@@ -28,7 +28,7 @@
 	const motorW = h("div", { class: "su-motor" }, h("div", {}, motor.el)); G("board").head.after(motorW);
 	const ol = h("ol", { class: "wf", id: "su" }, ...X.map((x) => x.li)), after = h("div", { id: "su-after" });
 	ol.style.setProperty("--spring", "var(--slide)");
-	const er = { k: "erase", n: h("span", { class: "wf-n" }), t: h("span", { class: "wf-t", text: "Erase and install" }), a: h("span", { class: "wf-a" }), in: h("div", { class: "wf-in" }), ch: h("span", { class: "wf-ch" }) };
+	const er = { k: "erase", n: h("span", { class: "wf-n" }), t: h("span", { class: "wf-t", text: tr("Erase and install") }), a: h("span", { class: "wf-a" }), in: h("div", { class: "wf-in" }), ch: h("span", { class: "wf-ch" }) };
 	er.head = h("button", { type: "button", class: "wf-head", disabled: true }, er.n, er.t, er.a, er.ch); er.li = li("erase", "", er.head, h("div", { class: "wf-body" }, er.in)); er.body = er.li.querySelector(".wf-body"); ol.append(er.li);
 	const page = h("div", { id: "su-page" }, ol, after); main.querySelector(".head").after(page);
 
@@ -47,11 +47,11 @@
 			const t = b.querySelector(".text"), name = b.querySelector(".text > b"), what = b.querySelector(".card-what"), os = c.device ? "ZyperOS" : Z.osOf(c), hh = c.device ? DEVICE[c.device] || "" : "";
 			b.classList.add("su-card"); b.classList.toggle("wide", !!(c.device && c.volume && c.free_bytes != null && c.size_bytes));
 			b.querySelector(".sd").replaceWith(h("span", { class: "su-card-pic", "aria-hidden": "true" }, Z.sdPic(os || "SD", "", hh && Z.shortOf(hh))));
-			name.replaceChildren(h("span", { class: "card-name", text: c.flash_drive ? cardName(c) : os ? os + " card" : c.name || "SD card" }));
+			name.replaceChildren(h("span", { class: "card-name", text: c.flash_drive ? cardName(c) : os ? tr("{os} card", { os }) : c.name || "SD card" }));
 			// (which reader it's in only where there's another card to tell it from)
 			const said = [hh && hh + (c.version ? " · " + c.version : ""), [(os || c.flash_drive) && c.name !== hh && c.name, Z.printedSize(c.size_bytes)].filter(Boolean).join(" · "), many && c.reader !== c.name && c.reader].filter(Boolean);
 			name.after(...said.map((x) => h("span", { class: "card-id", text: x })));
-			if (os && !c.device && what.textContent.startsWith("No ZyperOS")) what.textContent = contents(c).join(" · ");
+			if (os && !c.device && what.textContent.startsWith(tr("No ZyperOS"))) what.textContent = contents(c).join(" · ");
 			if (!what.textContent) what.remove();
 			b.querySelector(".value").remove();
 		}
@@ -130,20 +130,20 @@
 		}
 		const left = $("review-left"), warn = left && !left.hidden ? left.textContent.trim() : "", on = state.eraseFor === eraseKey(c), key = JSON.stringify([c, fresh, warn, on, state.verifyData, state.dark, darkOffered(c), saveName(), upToDate(c)]);
 		er.t.textContent = trackName("review"); if (er.key === key) return; er.key = key;
-		const has = contents(c), and = (l) => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0], f = document.activeElement && document.activeElement.id;
-		const os = c.device ? "ZyperOS" : Z.osOf(c), name = (os ? "the " + os + " card" : c.name || "the SD card") + " (" + Z.printedSize(c.size_bytes) + ")";
+		const has = contents(c), and = trAnd, f = document.activeElement && document.activeElement.id;
+		const os = c.device ? "ZyperOS" : Z.osOf(c), name = (os ? tr("the {os} card ({printedSize})", { os, printedSize: Z.printedSize(c.size_bytes) }) : (c.name || tr("the SD card")) + " (" + Z.printedSize(c.size_bytes) + ")");
 		// (an empty card has the few files a computer puts on any)
 		const used = c.free_bytes != null && c.size_bytes - c.free_bytes > 1e8 ? c.size_bytes - c.free_bytes : 0;
 		const box = (id, v, text, fn) => { const i = h("input", { type: "checkbox", id }); i.checked = v; i.addEventListener("change", () => { fn(i.checked); render(); }); return h("label", { class: "check" }, i, h("span", { text })); };
-		erPut(...[fresh ? h("div", { class: "imp-rev-erase su-erase" }, h("img", { src: "zyper/head-worried.svg", alt: "", width: 48, height: 48 }), h("div", {}, h("p", { text: "Erases everything on " + name + (used ? ": " + size(used) + " of files" : "") + (has.length ? ", including " + and(has) : "") + "." }),
-				used || has.length ? h("p", { class: "su-keep", text: "To keep any of them, copy them to this computer first." }) : null,
-				box("su-erase", on, "Erase this card", (v) => { state.eraseFor = v ? eraseKey(selected()) : null; }))) : null,
+		erPut(...[fresh ? h("div", { class: "imp-rev-erase su-erase" }, h("img", { src: "zyper/head-worried.svg", alt: "", width: 48, height: 48 }), h("div", {}, h("p", { text: (used ? (has.length ? tr("Erases everything on {name}: {size} of files, including {and}.", { name, size: size(used), and: and(has) }) : tr("Erases everything on {name}: {size} of files.", { name, size: size(used) })) : (has.length ? tr("Erases everything on {name}, including {and}.", { name, and: and(has) }) : tr("Erases everything on {name}.", { name }))) }),
+				used || has.length ? h("p", { class: "su-keep", text: tr("To keep any of them, copy them to this computer first.") }) : null,
+				box("su-erase", on, tr("Erase this card"), (v) => { state.eraseFor = v ? eraseKey(selected()) : null; }))) : null,
 			// (an update: what its button does. The question it opens says the versions)
-			fresh ? null : h("p", {}, "Click ", h("span", { class: "btn-ref", text: saveName() }), " to update the ZyperOS card." + (upToDate(c) ? "" : " Games, music and saves are kept.")),
-			warn ? h("p", { class: "imp-rev-note", text: warn }) : null, fresh ? h("div", { class: "su-under" }, box("su-verify", !!state.verifyData, "Verify data after writing", (v) => { state.verifyData = v; }), h("p", { text: "Reads the card back to check that everything was written correctly. Takes longer." })) : null,
+			fresh ? null : h("p", {}, ...trKids("Click {button} to update the ZyperOS card.", { button: h("span", { class: "btn-ref", text: saveName() }) }), (upToDate(c) ? "" : " " + tr("Games, music and saves are kept."))),
+			warn ? h("p", { class: "imp-rev-note", text: warn }) : null, fresh ? h("div", { class: "su-under" }, box("su-verify", !!state.verifyData, tr("Verify data after writing"), (v) => { state.verifyData = v; }), h("p", { text: tr("Reads the card back to check that everything was written correctly. Takes longer.") })) : null,
 			// Fix a dark screen (Tarik's; its place and words the user's, 2026-12-27): this update, with both start lines written (install.rs, Dark)
-			!fresh && darkOffered(c) ? h("div", { class: "su-under" }, box("su-dark", state.dark, "Fix a dark screen", (v) => { state.dark = v; }), h("p", { text: "For an R36S that shows nothing since an update. Turns its fast start off. Games and saves are kept." })) : null,
-			h("p", { class: "sa-note", text: (fresh ? "Once started, these steps cannot be changed. " : "") + "Your computer may ask for your password or fingerprint." })].filter(Boolean));
+			!fresh && darkOffered(c) ? h("div", { class: "su-under" }, box("su-dark", state.dark, tr("Fix a dark screen"), (v) => { state.dark = v; }), h("p", { text: tr("For an R36S that shows nothing since an update. Turns its fast start off. Games and saves are kept.") })) : null,
+			h("p", { class: "sa-note", text: (fresh ? tr("Once started, these steps cannot be changed. Your computer may ask for your password or fingerprint.") : tr("Your computer may ask for your password or fingerprint.")) })].filter(Boolean));
 		if (f && $(f)) $(f).focus({ preventScroll: true });
 	}
 
@@ -153,9 +153,9 @@
 		if (k === "device") return DEVICE[state.device] || "";
 		if (k === "card") return c ? [c.device ? "ZyperOS" : "", cardName(c), cardGB(c.size_bytes)].filter((x, i, l) => x && l.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).join(" · ") : "";
 		if (k === "action") return WANTS[state.want] || "";
-		if (k === "setup") return state.setup === "now" ? "Games now" : "Games later";
-		if (k === "board") { const b = sec("board").querySelector('[data-value][aria-checked="true"], [data-value].on'); return b ? (b.dataset.tip || (b.querySelector("b") || b).textContent.trim()) : motorOn() ? "Rumble motor" : ""; }
-		return state.source === "file" ? state.image ? state.image.name : "" : state.release ? "Latest release " + state.release : "Latest release";
+		if (k === "setup") return state.setup === "now" ? tr("Games now") : tr("Games later");
+		if (k === "board") { const b = sec("board").querySelector('[data-value][aria-checked="true"], [data-value].on'); return b ? (b.dataset.tip || (b.querySelector("b") || b).textContent.trim()) : motorOn() ? tr("Rumble motor") : ""; }
+		return state.source === "file" ? state.image ? state.image.name : "" : state.release ? tr("Latest release {release}", { release: state.release }) : tr("Latest release");
 	}
 	const mini = (k) => {
 		if (k === "device") { const p = document.querySelector(`.pick[data-value="${state.device}"] .pick-poster`); return p && p.src ? h("img", { class: "su-mini", src: p.src, alt: "" }) : null; }
@@ -181,7 +181,7 @@
 			if (has) { const t = String(++n); if (x.n.textContent !== t) x.n.textContent = t; }
 			x.li.classList.toggle("wf-off", !has); x.li.inert = !has; x.li.classList.toggle("on", isOn); x.li.classList.toggle("done", done); x.li.classList.toggle("can", can);
 			x.head.disabled = !can; x.head.setAttribute("aria-expanded", String(isOn)); x.body.inert = !isOn; if (isOn) x.head.setAttribute("aria-current", "step"); else x.head.removeAttribute("aria-current");
-			const t = isOn && x.k === "device" ? $("step-sub").hidden || state.device && $("step-sub").textContent.startsWith("Last time") ? "" : $("step-sub").textContent : done ? said(x.k) : "", key = t + isOn + (done ? state.device + state.cardId : "");
+			const t = isOn && x.k === "device" ? $("step-sub").hidden || state.device && trHas($("step-sub").textContent, "Last time: {DEVICE}") ? "" : $("step-sub").textContent : done ? said(x.k) : "", key = t + isOn + (done ? state.device + state.cardId : "");
 			if (x.key !== key) { x.key = key; const m = done && !isOn ? mini(x.k) : null; x.a.classList.toggle("su-hint", isOn); x.a.replaceChildren(...(t ? [m, h("span", { text: t })].filter(Boolean) : [])); }
 		}
 		const erHas = !start && !M.picked && !own && state.action === "fresh" || last; er.li.classList.toggle("wf-off", !erHas); er.li.inert = !erHas; er.li.classList.toggle("on", last); er.body.inert = !last;
@@ -212,7 +212,7 @@
 		deep = true;
 		try {
 			const nx = $("next");
-			if (shown() && state.step === "source" && mine() && !state.install && srcUp) { footLabel(nx, "Next", 1); nx.classList.remove("erase", "dl"); nx.style.removeProperty("--fill"); nx.disabled = !!wrong("source"); if (!nx.disabled) { $("note").textContent = ""; $("note").classList.remove("warn"); } }
+			if (shown() && state.step === "source" && mine() && !state.install && srcUp) { footLabel(nx, tr("Next"), 1); nx.classList.remove("erase", "dl"); nx.style.removeProperty("--fill"); nx.disabled = !!wrong("source"); if (!nx.disabled) { $("note").textContent = ""; $("note").classList.remove("warn"); } }
 			if (eraseHere()) { footLabel($("back"), TRACK.source, -1); delete $("back").dataset.tip; }
 			draw();
 		} finally { deep = false; }

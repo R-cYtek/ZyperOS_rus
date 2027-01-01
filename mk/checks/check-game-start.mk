@@ -3,7 +3,7 @@ CHECKS += check-game-start
 #| with a PSP, a DS, an N64 and a Game Boy game, buttons of the player's own and a stand-in Diatom
 #| (`tools/fakediatom.py`), each game started by ZYPEROS_AUTOLAUNCH to a resident Diatom that is up,
 #| with none up, and to one that dies as it loads the game; RUN's keys and every line sent with it
-#| are the same each way; a game that dies at every start is tried twice and no more, and with no
+#| are the same each way, but that a second try after one that died asks for the first disc; a game that dies at every start is tried twice and no more, and with no
 #| Diatom to start the shelf comes back, both said there; one that dies as it is played ends at the
 #| shelf, which says it stopped by itself, its state untouched and given to the next start, and one
 #| asked to stop that dies on its way out is not spoken of; a damaged Diatom, and a damaged core under
@@ -12,5 +12,6 @@ CHECKS += check-game-start
 #| at for a game whose own zip is damaged; a Neo Geo game its core refuses
 #| tried once more, then neogeo.zip named when Bios has none; a Beehive pack its core refuses says
 #| which firmware is not in Bios, once, or that the pack is damaged; a late frame left undrawn for the PSP and the DS
-#| (`frameskip=late`), the DS's two screens, neither for the Game Boy, and its shelf's kinds of file;
+#| (`frameskip=late`), the DS's two screens, neither for the Game Boy, its shelf's kinds of file, and each
+#| game's display mode, shader and strength, the same as in the line behind RUN;
 #| RUN's keys alone are `check-config`'s

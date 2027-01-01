@@ -48,6 +48,8 @@ void face_text(SDL_Renderer *r, const char *s, float pt, SDL_Color c, float cx, 
 /* Its width in points */
 float face_text_w(const char *s, float pt, float ratio, bool bold);
 void face_forget(void);
+/* The same and the hold on SDL_ttf let go, as the window goes */
+void face_quit(void);
 
 /* The vector kit, for desk.c's card: a rounded rectangle (points) filled
  * top to bottom from `a` to `b`, edges smoothed; and a soft shadow under one */

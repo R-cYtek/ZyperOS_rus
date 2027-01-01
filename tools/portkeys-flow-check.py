@@ -6,7 +6,9 @@ for an app from the pipe it writes its wishes into (rumble_tick, with the real r
 tools/pkrumble.c), and the degrees "Getting hot" is said at (heat_trip_c), with deterministic syscall doubles.
 And the screenshot's button with the recording it starts and ends (rec_pressed to rec_tick), in a
 program of its own (portkeys-rec-check.c), and the holds judged while the joypad is held, START+
-SELECT and MENU+START, over a port and over your PICO-8 (portkeys-hold-check.c)."""
+SELECT and MENU+START, over a port and over your PICO-8 (portkeys-hold-check.c), how the wait
+for a port told to stop ends (portkeys-stop-check.c), and MP4's follower asked to stand for the
+menu (portkeys-follow-check.c, on Linux)."""
 from pathlib import Path
 import os
 import shlex
@@ -24,9 +26,9 @@ start = source.index('/* Devices:')
 main = source.index('int main(int argc, char **argv)')
 loop = source.index('\n\tfor (;;) {\n\t\tstatic pk_key keys[PK_PASS_MAX];', main)
 # And the in-game menu's and MENU's lock's stop and go on a framebuffer panel,
-# whole: from menu_show_fb to the comment over menu_show_as
+# whole: from menu_show_fb to menu_over
 fb = source.index('static int menu_show_fb(const char *extra)\n{')
-fb_end = source.index('/* `extra` after the tag and the game', fb)
+fb_end = source.index('static int menu_over(const char *extra)\n{', fb)
 # And the menu over a port still starting, whole: menu_waiting, to the comment
 # over proc_state
 wait = source.index('static int menu_waiting(bool lock)\n{')
@@ -58,7 +60,8 @@ tick_end = source.index("/* ---- MENU's chords over a port", tick)
 # And the holds judged while portkeys holds the joypad: their acts and the joypad's events to
 # them, the turns that take the joypad and judge, and the same over the port's copy
 holds = []
-for a, b in (("/* MENU+START held while the joypad is held", '/* The joypad gone (drop_device): its grab went'),
+for a, b in (("/* The joypad `fd` held by this program's file of it.", 'static void vpad_let_go(void)\n{'),
+             ("/* MENU+START held while the joypad is held", '/* The joypad gone (drop_device): its grab went'),
              ("static int vpad_poll(long now", "/* ---- the port's pad, a copy of the joypad"),
              ('static bool pc_held;', '/* The joypad gone (drop_device): its grab went'),
              ("/* Once a pass: the joypad held again after the launcher was up", "/* The copy's file, for the port's rumble")):
@@ -68,6 +71,9 @@ for a, b in (("/* MENU+START held while the joypad is held", '/* The joypad gone
 # menu's end, whole, for the way back into it after a power-off
 states = source.index("/* What there is to say of a port's states once in a start")
 states_end = source.index('/* A load the port could not go on from, said over', states)
+# And the wait for a port told to stop, whole: stopped and stop_waited
+stop = source.index("/* The process stopped, as /proc says: state T.")
+stop_end = source.index('static bool write_all(', stop)
 with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     generated = Path(tmp) / 'portkeys-flow.inc'
     generated.write_text(
@@ -126,3 +132,19 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     subprocess.run(cc + ['-std=gnu11', '-D_GNU_SOURCE', '-I' + tmp, '-I' + str(root / 'src'), '-I' + str(root / 'tools'),
                          str(root / 'tools/portkeys-back-check.c'), '-o', back], check=True)
     subprocess.run([back], check=True, timeout=15)
+    (Path(tmp) / 'portkeys-stop.inc').write_text(
+        f'#line {source[:stop].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[stop:stop_end])
+    waits = str(Path(tmp) / 'stop-check')
+    subprocess.run(cc + ['-std=gnu11', '-D_GNU_SOURCE', '-I' + tmp, str(root / 'tools/portkeys-stop-check.c'), '-o', waits], check=True)
+    subprocess.run([waits], check=True, timeout=15)
+    follow = source.index('#define FOLLOW_STANDS_MS')
+    follow_end = source.index('/* Over your PICO-8 (port_hotkeys): the keyboard for CTRL-R', follow)
+    parts = [(follow, follow_end)]
+    for name in ('char proc_state(int pid)', 'int pgrp_of(int pid)', 'pid_t port_group(void)', 'pid_t gpu_holder(void)'):
+        at = source.index(f'static {name}\n{{')
+        parts.append((at, source.index('\n}\n', at) + 3))
+    (Path(tmp) / 'portkeys-follow.inc').write_text(''.join(
+        f'#line {source[:a].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[a:b] for a, b in parts))
+    asked = str(Path(tmp) / 'follow-check')
+    subprocess.run(cc + ['-std=gnu11', '-D_GNU_SOURCE', '-I' + tmp, str(root / 'tools/portkeys-follow-check.c'), '-o', asked], check=True)
+    subprocess.run([asked], check=True, timeout=30)

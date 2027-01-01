@@ -70,8 +70,13 @@ size_t appenv_text(const appenv *e, char *out, size_t n)
 	if (!out || !n) return 0;
 	out[0] = '\0';
 	/* The facts of the handheld it wears; the image's own where it
-	 * carries none by that name; none where it has neither */
-	if (e->there && word(e->device) &&
+	 * carries none by that name; none where it has neither. A board that
+	 * plays none of their videos has them without: an image whose facts
+	 * name no video has no such file, and says the same with the other */
+	if (e->no_video && e->there && word(e->device) &&
+	    snprintf(path, sizeof path, APPENV_FACTS "/%s" APPENV_NO_VIDEO ".txt", e->device) < (int)sizeof path && e->there(path))
+		line(out, n, &at, "ZY_FACTS %s\n", path);
+	else if (e->there && word(e->device) &&
 	    snprintf(path, sizeof path, APPENV_FACTS "/%s.txt", e->device) < (int)sizeof path && e->there(path))
 		line(out, n, &at, "ZY_FACTS %s\n", path);
 	else if (e->there && e->there(APPENV_FACTS "/default.txt"))

@@ -1,0 +1,98 @@
+panfrost: each of the two submits names its own BOs
+
+A batch goes to the kernel as two submits, vertex/tiler and fragment, and both
+named all BOs of the batch. The kernel looks up, reserves and fences each one,
+twice. The driver knows already which half uses a BO (PAN_BO_ACCESS_*), so now
+each half names its own: no texture and no render target in the vertex half, no
+vertex and index buffer in the fragment half. Pools, tiler heap and sample
+positions stay in both, so the order of the halves and of the batches stays as
+it was.
+
+The varying descriptors of a linked program were not named at all. They live
+in the pool of the context, next to states that were named, and so were safe
+by luck. Now they are named for both halves. On v9 the fragment shader was
+named as if the vertex half used it. It is now named for its own half.
+
+diff --git a/src/gallium/drivers/panfrost/pan_cmdstream.c b/src/gallium/drivers/panfrost/pan_cmdstream.c
+index bcb3abe..ffc15af 100644
+--- a/src/gallium/drivers/panfrost/pan_cmdstream.c
++++ b/src/gallium/drivers/panfrost/pan_cmdstream.c
+@@ -433,8 +433,8 @@ panfrost_emit_compute_shader_meta(struct panfrost_batch *batch,
+ {
+    struct panfrost_compiled_shader *ss = batch->ctx->prog[stage];
+ 
+-   panfrost_batch_add_bo(batch, ss->bin.bo, MESA_SHADER_VERTEX);
+-   panfrost_batch_add_bo(batch, ss->state.bo, MESA_SHADER_VERTEX);
++   panfrost_batch_add_bo(batch, ss->bin.bo, stage);
++   panfrost_batch_add_bo(batch, ss->state.bo, stage);
+ 
+    return ss->state.gpu;
+ }
+@@ -2876,6 +2876,13 @@ panfrost_bi_emit_varying_descriptor(struct panfrost_batch *batch,
+       panfrost_bi_emit_varying_descs(pool, vs, fs, point_coord_mask, linkage);
+    }
+ 
++   /* The descriptors of a linked program live in the pool of the context, read
++    * by both halves of the batch */
++   if (prelink && linkage->bo) {
++      panfrost_batch_add_bo(batch, linkage->bo, MESA_SHADER_VERTEX);
++      panfrost_batch_add_bo(batch, linkage->bo, MESA_SHADER_FRAGMENT);
++   }
++
+    unsigned present = linkage->present, stride = linkage->stride;
+    unsigned count = util_bitcount(present);
+    struct pan_ptr T =
+diff --git a/src/gallium/drivers/panfrost/pan_jm.c b/src/gallium/drivers/panfrost/pan_jm.c
+index 57ba7b3..3a66c14 100644
+--- a/src/gallium/drivers/panfrost/pan_jm.c
++++ b/src/gallium/drivers/panfrost/pan_jm.c
+@@ -65,7 +65,7 @@ GENX(jm_init_batch)(struct panfrost_batch *batch)
+ 
+ static int
+ jm_submit_jc(struct panfrost_batch *batch, uint64_t first_job_desc,
+-             uint32_t reqs, uint32_t out_sync)
++             uint32_t reqs, uint32_t out_sync, pan_bo_access jobs)
+ {
+    struct panfrost_context *ctx = batch->ctx;
+    struct pipe_context *gallium = (struct pipe_context *)ctx;
+@@ -112,7 +112,7 @@ jm_submit_jc(struct panfrost_batch *batch, uint64_t first_job_desc,
+    unsigned end_bo = util_dynarray_num_elements(&batch->bos, pan_bo_access);
+ 
+    for (int i = 0; i < end_bo; ++i) {
+-      if (!flags[i])
++      if (!(flags[i] & jobs))
+          continue;
+ 
+       assert(submit.bo_handle_count < batch->num_bos);
+@@ -209,9 +209,20 @@ GENX(jm_submit_batch)(struct panfrost_batch *batch)
+    if (has_tiler)
+       pthread_mutex_lock(&dev->submit_lock);
+ 
++   /* The kernel looks up, locks and fences each BO that a submit names. So when
++    * a batch has both halves, each half names the BOs that it uses itself: no
++    * texture or render target for the vertex/tiler half, no vertex or index
++    * buffer for the fragment half. The pools, the tiler heap and the sample
++    * positions are named by both, which also keeps the halves in order. All
++    * that the fragment half names stays alive and busy until the vertex/tiler
++    * half before it is done, too. A half that is alone names everything.
++    */
++   const pan_bo_access all = PAN_BO_ACCESS_VERTEX_TILER | PAN_BO_ACCESS_FRAGMENT;
++
+    if (has_draws) {
+       ret = jm_submit_jc(batch, batch->jm.jobs.vtc_jc.first_job, reqs,
+-                         has_frag ? 0 : out_sync);
++                         has_frag ? 0 : out_sync,
++                         has_frag ? PAN_BO_ACCESS_VERTEX_TILER : all);
+ 
+       if (ret)
+          goto done;
+@@ -219,7 +230,8 @@ GENX(jm_submit_batch)(struct panfrost_batch *batch)
+ 
+    if (has_frag) {
+       ret = jm_submit_jc(batch, batch->jm.jobs.frag, reqs | PANFROST_JD_REQ_FS,
+-                         out_sync);
++                         out_sync,
++                         has_draws ? PAN_BO_ACCESS_FRAGMENT : all);
+       if (ret)
+          goto done;
+    }

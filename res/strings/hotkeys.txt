@@ -636,18 +636,18 @@ ko = %s와 함께 버튼을 누르세요.
 ru = Удерживайте %s, затем кнопку.
 
 [hotkeys.rec_stop]
-note = The pill at the top right of the screen as a recording of a game begins, after a red dot and the time, for three seconds: %s is the chord (MENU + L1), drawn as two button glyphs with a + between; pressed, not held, it ends the recording. Keep it short.
-en = Press %s to stop
-zh-Hans = 按 %s 停止
-es = Pulsa %s para detener
-pt-BR = Aperte %s para parar
-fr = Appuyez sur %s pour arrêter
-de = Drücke %s zum Beenden
-ja = %s を押して停止
-it = Premi %s per fermare
-vi = Nhấn %s để dừng
-ko = %s 눌러 중지
-ru = Стоп: %s
+note = The pill at the top right of the screen as a recording begins, after a red dot and the time, for three seconds: how to end the recording. The first %s is the MENU button, held, the second the button pressed with it (L1), both drawn as button glyphs. In this order in every language: the held one comes first. Keep it short, as tour.shot.line.
+en = Hold %s, then press %s to stop
+zh-Hans = 按住 %s，再按 %s 停止
+es = Mantén %s y presiona %s para detener
+pt-BR = Segure %s e aperte %s para parar
+fr = Maintenez %s, puis %s pour arrêter
+de = Halte %s, dann %s zum Beenden
+ja = %s を押しながら %s で停止
+it = Tieni %s, poi premi %s per fermare
+vi = Giữ %s, rồi nhấn %s để dừng
+ko = %s를 누른 채 %s를 누르면 중지돼요
+ru = Удерживайте %s, затем %s: стоп
 
 [hotkeys.rec_saved]
 note = The pop-up over the game as a recording of it is saved, first line, beside a frame of it, small; under it where it went (Screenshots/SNES, a folder's name, never translated). As hotkeys.shot_saved.

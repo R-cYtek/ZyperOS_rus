@@ -41,6 +41,7 @@
 #include "taskhold.h"
 #include "syncfile.h"
 #include "syncfolders.h"
+#include "picname.h"
 #include "synchold.h"
 #include "syncpsp.h"
 #include "synclists.h"
@@ -2533,7 +2534,7 @@ static void kept_add(const char *root, const char *rel)
 
 /* ---- what was still open as the handheld went off (src/synchold.h) ------- */
 
-#define HOLD_RELS 24
+#define HOLD_RELS 32
 
 static void note_path(char *out, size_t n) { path_of(out, n, P_USERDATA, "sync/open-game"); }
 static void case_note_path(char *out, size_t n) { path_of(out, n, P_USERDATA, "sync/open-rename"); }
@@ -2556,7 +2557,7 @@ typedef struct {
 
 static void files_of(const synchold_names *g_, game_files *f)
 {
-	static const char *const SAVE[] = { ".srm", ".rtc" }, *const PART[] = { "state", "bmp", "rew" };
+	static const char *const SAVE[] = { ".srm", ".rtc" }, *const PART[] = { "state", "png", "bmp", "rew" };
 	int i, k;
 
 	f->n[0] = f->n[1] = 0;
@@ -2566,7 +2567,7 @@ static void files_of(const synchold_names *g_, game_files *f)
 		snprintf(f->rel[0][f->n[0]++], SYNCHOLD_NAME, "%.900s%s", g_->b, SAVE[i]);
 	/* the auto state, then slots 1 to 6 (src/game_menu.h's GM_SLOTS) */
 	for (i = 0; g_->c[0] && i <= 6; i++)
-		for (k = 0; k < 3; k++) {
+		for (k = 0; k < 4; k++) {
 			char slot[4] = "";
 
 			if (i) snprintf(slot, sizeof slot, "%d", i);
@@ -2626,7 +2627,7 @@ static bool hold_game(const synchold_names *n)
  * game was open and not which */
 static bool hold_every(void)
 {
-	static const char *const SAVE[] = { ".srm", ".rtc" }, *const STATE[] = { ".state", ".bmp", ".rew" };
+	static const char *const SAVE[] = { ".srm", ".rtc" }, *const STATE[] = { ".state", ".png", ".bmp", ".rew" };
 	char root[800];
 	bool ok = hold_cores(0);
 	int i;
@@ -2637,7 +2638,7 @@ static bool hold_every(void)
 	}
 	ok &= hold_psp(0);
 	snprintf(root, sizeof root, "%s/.zyperos", P_SHARED);
-	return hold_said(root, synchold_all(root, STATE, 3, 1)) && ok;
+	return hold_said(root, synchold_all(root, STATE, 4, 1)) && ok;
 }
 
 /* A folder's ignore lines (`json`, as /rest/db/ignores takes them) written
@@ -3688,11 +3689,12 @@ static void pass(void)
 /* The saves of the games in one Roms folder, and in its folders (a set
  * kept in folders, a game's discs), into its system's folder of Saves/:
  * each <game>.srm the card has flat in Saves/ that is not there yet, and
- * its .rtc with it (over a clock alone there, which goes with no save); a
- * .rtc with no save copied, only where there is none. How many it copied. */
+ * its .rtc with it (over a clock alone there, which goes with no save) and
+ * the disc it was left on (.disc, diatom/src/lastdisc.h); one of those with no
+ * save copied, only where there is none. How many it copied. */
 static int copy_dir_saves(const char *roms, const char *dir, int depth)
 {
-	static const char *const EXT[] = { ".srm", ".rtc" };
+	static const char *const EXT[] = { ".srm", ".rtc", ".disc" };
 	char from[1400], to[1400], sub[1400];
 	DIR *d;
 	struct dirent *e;
@@ -3713,7 +3715,7 @@ static int copy_dir_saves(const char *roms, const char *dir, int depth)
 		}
 		snprintf(stem, sizeof stem, "%.*s", (int)(dot && dot != e->d_name ? dot - e->d_name
 		                                                                 : (long)strlen(e->d_name)), e->d_name);
-		for (k = 0, srm_in = false; k < 2; k++) {
+		for (k = 0, srm_in = false; k < (int)(sizeof EXT / sizeof *EXT); k++) {
 			if (snprintf(from, sizeof from, "%s/Saves/%s%s", P_CARD, stem, EXT[k]) >= (int)sizeof from ||
 			    snprintf(to, sizeof to, "%s/%s%s", dir, stem, EXT[k]) >= (int)sizeof to)
 				continue;
@@ -4441,7 +4443,7 @@ static bool there(const char *path)
 
 void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
 {
-	char sys[700], sys_srm[1400], sys_rtc[1400], flat_srm[1400], flat_rtc[1400];
+	char sys[700], sys_srm[1400], sys_rtc[1400], flat_srm[1400], flat_rtc[1400], sys_disc[1400], flat_disc[1400];
 	bool in_sys, in_flat;
 
 	snprintf(sys, sizeof sys, "%s/Saves/%s", P_CARD, folder ? folder : "");
@@ -4490,6 +4492,11 @@ void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
 	}
 	if (there(flat_rtc) && (in_flat || !there(sys_rtc)) && !syncfile_copy(flat_rtc, sys_rtc))
 		fprintf(stderr, "sync: could not copy %s into %s\n", flat_rtc, sys);
+	/* and the disc it was left on (diatom/src/lastdisc.h), as its clock */
+	snprintf(sys_disc, sizeof sys_disc, "%s/%s.disc", sys, stem);
+	snprintf(flat_disc, sizeof flat_disc, "%s/Saves/%s.disc", P_CARD, stem);
+	if (there(flat_disc) && (in_flat || !there(sys_disc)) && !syncfile_copy(flat_disc, sys_disc))
+		fprintf(stderr, "sync: could not copy %s into %s\n", flat_disc, sys);
 	LOCK();
 	g.folders_dirty = true;
 	UNLOCK();
@@ -4744,17 +4751,25 @@ static int game_sessions(const char *tag, const char *file, syncconfl_session *s
 	return c.n;
 }
 
+/* The names an auto state's picture can have: the .png, and the .bmp of before
+ * (src/picname.h) */
+static void pictures_of(const char *state_base, char out[2][SYNCCONFL_NAME])
+{
+	snprintf(out[0], SYNCCONFL_NAME, "%.500s.auto.png", state_base);
+	snprintf(out[1], SYNCCONFL_NAME, "%.500s.auto.bmp", state_base);
+}
+
 long long syncd_conflict_bytes(const char *folder, const char *stem, const char *state_base)
 {
-	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[2][SYNCCONFL_NAME];
 	long long all;
 
 	if (!folder) return 0;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
 	all = syncconfl_bytes(sdir, sfile);
 	if (!state_base || !*state_base) return all;
-	snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", state_base);
-	return all + syncconfl_bytes(tdir, tfile) + syncconfl_bytes(tdir, bfile);
+	pictures_of(state_base, bfile);
+	return all + syncconfl_bytes(tdir, tfile) + syncconfl_bytes(tdir, bfile[0]) + syncconfl_bytes(tdir, bfile[1]);
 }
 
 /* What is made beside a pick's files, and the rounding of each to a cluster
@@ -4763,7 +4778,7 @@ long long syncd_conflict_bytes(const char *folder, const char *stem, const char 
 
 long syncd_conflict_short(const char *folder, const char *stem, const char *state_base)
 {
-	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[2][SYNCCONFL_NAME];
 	struct statvfs sv = { 0 }, tv = { 0 };
 	struct stat ss = { 0 }, ts = { 0 };
 	long long save, state = 0, lacks, more;
@@ -4773,8 +4788,8 @@ long syncd_conflict_short(const char *folder, const char *stem, const char *stat
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
 	save = syncconfl_bytes(sdir, sfile) + PICK_SLACK;
 	if (state_base && *state_base) {
-		snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", state_base);
-		state = syncconfl_bytes(tdir, tfile) + syncconfl_bytes(tdir, bfile) + PICK_SLACK;
+		pictures_of(state_base, bfile);
+		state = syncconfl_bytes(tdir, tfile) + syncconfl_bytes(tdir, bfile[0]) + syncconfl_bytes(tdir, bfile[1]) + PICK_SLACK;
 	}
 	s_known = !stat(sdir, &ss) && !statvfs(sdir, &sv);
 	t_known = state && !stat(tdir, &ts) && !statvfs(tdir, &tv);
@@ -4865,7 +4880,7 @@ static void core_join(const char *stem, const coresave_version v[2], syncd_confl
 static bool core_alone(const char *folder, const char *stem, const char *state_base, const syncconfl_session *ss, int ns,
                        const coresave_version v[2], const char *me, syncd_conflict out[2])
 {
-	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], p[1500], srm[1500], by[8];
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], p[1500], at[1500], srm[1500], by[8];
 	syncconfl_mark save = { -1, 0 };
 	struct stat st;
 	int has = -1, first, i;
@@ -4897,9 +4912,8 @@ static bool core_alone(const char *folder, const char *stem, const char *state_b
 			out[i].state_is = (syncconfl_mark){ (long long)st.st_size, st.st_mtime };
 			out[i].resumes = !rsv_save_changed(p, srm);
 			memcpy(out[i].state, tfile, sizeof out[i].state);
-			snprintf(out[i].bmp, sizeof out[i].bmp, "%.500s.auto.bmp", state_base);
-			snprintf(p, sizeof p, "%s/%s", tdir, out[i].bmp);
-			if (access(p, F_OK)) out[i].bmp[0] = '\0';
+			snprintf(p, sizeof p, "%s/%.500s.auto.png", tdir, state_base);
+			if (pic_find(p, at, sizeof at)) snprintf(out[i].bmp, sizeof out[i].bmp, "%s", strrchr(at, '/') + 1);
 		}
 		memcpy(out[i].f.name, out[i].state, sizeof out[i].f.name);
 		out[i].mine = c->by[0] && !strcmp(c->by, me);
@@ -4916,6 +4930,16 @@ static bool pick_into(const char *dir, const char *vdir, const char *file, const
 
 	if ((!keep || !strcmp(keep, file)) && stat(dir, &st) && errno == ENOENT) return true;
 	return syncconfl_resolve_into(dir, vdir, file, keep);
+}
+
+/* The picture of the version picked, "" for none, under the name of its kind;
+ * the game's other pictures, of both kinds, into the older copies */
+static bool pick_picture(const char *dir, const char *vdir, char file[2][SYNCCONFL_NAME], const char *keep)
+{
+	const size_t l = strlen(keep);
+	const int is = l > 4 && !strcasecmp(keep + l - 4, ".bmp");
+
+	return pick_into(dir, vdir, file[is], *keep ? keep : NULL) && pick_into(dir, vdir, file[!is], NULL);
 }
 
 /* Whether `dir` has no file named `file`; false too when it can't say */
@@ -4965,7 +4989,7 @@ static int only_one(const char *sdir, const char *sfile, const char *tdir, const
 int syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
                         const char *file, syncd_conflict out[2])
 {
-	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[2][SYNCCONFL_NAME];
 	char tv[900], reads[800], me[SYNCPAIR_SHORT_MAX], key[1400];
 	syncconfl_session *ss;
 	syncconfl_version v[2];
@@ -4975,7 +4999,7 @@ int syncd_conflict_find(const char *folder, const char *stem, const char *state_
 
 	if (!folder || !(g.mask & ((1u << SG_SAVES) | (1u << SG_STATES)))) return 0;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
-	snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", has_state ? state_base : "");
+	pictures_of(has_state ? state_base : "", bfile);
 	/* The save the game will read, where it will read it: the first time with
 	 * Sync that copies it in from Saves/, and the question is of that one */
 	syncd_save_dir(folder, stem, reads, sizeof reads);
@@ -4984,7 +5008,8 @@ int syncd_conflict_find(const char *folder, const char *stem, const char *state_
 	if (has_state) {
 		snprintf(tv, sizeof tv, "%s/.zyperos/.stversions/%s", P_SHARED, folder);
 		ended &= syncconfl_end_in(tdir, tv, tfile);
-		ended &= syncconfl_end_in(tdir, tv, bfile);
+		ended &= syncconfl_end_in(tdir, tv, bfile[0]);
+		ended &= syncconfl_end_in(tdir, tv, bfile[1]);
 	}
 	if (!ended) fprintf(stderr, "sync: %s: a pick made before could not be ended\n", stem);
 	/* The card's files alone: who played each version is Play Time's
@@ -4993,7 +5018,7 @@ int syncd_conflict_find(const char *folder, const char *stem, const char *state_
 	ns = ss && tag && file ? game_sessions(tag, file, ss, SYNCD_SESSIONS) : 0;
 	known_key(key, sizeof key, folder, stem);
 	n = syncconfl_game_versions(&(syncconfl_game){ sdir, sfile, has_state ? tdir : NULL, has_state ? tfile : NULL,
-	                                               bfile, known, key },
+	                                               bfile[0], bfile[1], known, key },
 	                            ss, ns, v, 2);
 	if (g.mask & (1u << SG_SAVES)) {
 		core_root(tv, sizeof tv);
@@ -5159,14 +5184,14 @@ static bool keep_ok(const char *dir, const char *keep, const syncconfl_mark *as)
 
 bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick)
 {
-	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[2][SYNCCONFL_NAME];
 	char sv[900], tv[900], key[1400], cores[800];
 	const char *save;
 	bool ok = true, has_state = state_base && *state_base;
 
 	if (!folder || !pick) return false;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
-	snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", has_state ? state_base : "");
+	pictures_of(has_state ? state_base : "", bfile);
 	snprintf(sv, sizeof sv, "%s/.stversions", sdir);
 	snprintf(tv, sizeof tv, "%s/.zyperos/.stversions/%s", P_SHARED, folder);
 	/* Each file of the version looked at first: one gone, or another one since
@@ -5194,7 +5219,7 @@ bool syncd_conflict_pick(const char *folder, const char *stem, const char *state
 	if (ok && has_state) {
 		ok = pick_into(tdir, tv, tfile, pick->state[0] ? pick->state : NULL);
 		/* The picture starts nothing: without it the card shows none, or the other's */
-		if (ok && !pick_into(tdir, tv, bfile, pick->state[0] && pick->bmp[0] ? pick->bmp : NULL))
+		if (ok && !pick_picture(tdir, tv, bfile, pick->state[0] ? pick->bmp : ""))
 			fprintf(stderr, "sync: %s: its picture was not put in place\n", stem);
 	}
 	/* The core's own files last: with the power cut before them their copies

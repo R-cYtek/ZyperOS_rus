@@ -69,6 +69,8 @@ static struct {
 	bool         clock;              /* the clock in place of them */
 	unsigned     started, last_draw;
 	saver_beat   beat;               /* its passes' ends: another had the screen */
+	saver_frames frames;             /* what they took, for the log */
+	plat_ram     memory;             /* ...and the memory's clock at the last */
 	bool         spent;              /* it cannot be shown now: not again until a press */
 	saver_show   show;
 	saver_recent recent;
@@ -331,12 +333,16 @@ static bool saver_next(app *a, unsigned now)
 
 bool saver_up(void) { return g_sv.on; }
 
+bool saver_memory_slow(void) { return g_sv.on && g_sv.clock; }
+
 bool saver_spent(void) { return g_sv.spent; }
 
 void saver_fresh(void) { g_sv.spent = false; }
 
 void saver_stop(app *a, const char *why)
 {
+	char took[160];
+
 	(void)a;
 	if (!g_sv.on) return;
 	g_sv.on = false;
@@ -350,6 +356,11 @@ void saver_stop(app *a, const char *why)
 	saver_art_free();
 	saver_pool_free();
 	fprintf(stderr, "saver: ended, %s (%u s)\n", why, (plat_now_ms() - g_sv.started) / 1000);
+	saver_frames_say(&g_sv.frames, g_sv.memory == PLAT_RAM_SLOW ? "slow" : g_sv.memory == PLAT_RAM_FULL ? "at full" : NULL, took,
+	                 sizeof took);
+	fprintf(stderr, "saver: %s\n", took);
+	memset(&g_sv.frames, 0, sizeof g_sv.frames);
+	g_sv.memory = PLAT_RAM_ONE;
 	redraw_now();
 }
 
@@ -853,12 +864,20 @@ static bool saver_pass_once(app *a, bool due)
 	if (tick_theme(a)) draw = true;
 	g_ctl_shelf_pass = false;
 	if (draw) {
-		if (g_sv.clock) {
-			clock_saver_draw(a, now);
-			plat_draw_osd(a->r);
-			plat_present();
-		} else if (g_sv.album) album_saver_draw(a, now);
-		else saver_draw(a, alpha);
+		/* From here: a clip opened above, and tick_theme's work, are no
+		 * part of what a frame takes to make. They show in how far apart
+		 * the frames came. */
+		const unsigned began = plat_now_ms();
+		unsigned drawn;
+
+		if (g_sv.clock) clock_saver_draw(a, now);
+		else if (g_sv.album) album_saver_frame(now);
+		else saver_frame(a, alpha, true);
+		plat_draw_osd(a->r);
+		drawn = plat_now_ms();
+		plat_present();
+		saver_frame_was(&g_sv.frames, began, drawn, plat_now_ms());
+		g_sv.memory = plat_ram_held();
 		g_sv.last_draw = now;
 	} else {
 		plat_input_wait(saver_rest(g_sv.clock, g_sv.clock ? clock_saver_next(now) : 0,

@@ -1,8 +1,13 @@
 #!/bin/sh
-# A PlayStation playlist of more than eight discs, in a PCSX ReARMed core:
-# tools/pcsx-discs-check.c writes a disc and its playlists itself, and asks
-# the core for its discs as Diatom does. mk/patches/pcsx_rearmed-discs.patch
-# is what makes it hold; the core without it has the first eight and fails.
+# A PlayStation game's discs, in a PCSX ReARMed core: a playlist of more than
+# eight, the disc a game was left on, a .pbp after another one, and a reset
+# with the second disc in.
+# tools/pcsx-discs-check.c writes a disc, its playlists, two .pbp files and a
+# BIOS itself, and asks the core for its discs as Diatom does.
+# mk/patches/pcsx_rearmed-discs.patch, pcsx_rearmed-pbp-first-disc.patch and
+# pcsx_rearmed-reset.patch are what makes it hold; the core without them has the
+# first eight, starts the second .pbp on its second disc, stops at a reset after
+# a change of disc, and fails.
 #
 #   sh mk/pcsx-discs-check.sh [core.so [other.so]]
 #

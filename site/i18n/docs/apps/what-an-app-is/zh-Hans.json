@@ -1,4 +1,10 @@
 {
+ "Handheld": "掌机",
+ "TrimUI Brick Pro": "TrimUI Brick Pro",
+ "Files": "Files",
+ "TrimUI Smart Pro S": "TrimUI Smart Pro S",
+ "BatleXP G350": "BatleXP G350",
+ "GKD Pixel 2": "GKD Pixel 2",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
  "A ZyperOS app runs from the Apps shelf on a compatible handheld. You can develop and test apps on your computer.": "ZyperOS 应用从兼容掌机的应用列表中运行。你可以在电脑上开发和测试应用。",
  "In short": "概要",
@@ -44,5 +50,17 @@
  "<a href=\"/docs/apps/first-app/\">Your first app</a>: make one and run it on your computer.": "<a href=\"/docs/apps/first-app/\">你的第一个应用</a>：制作一个应用并在电脑上运行。",
  "<a href=\"/docs/apps/on-a-handheld/\">On a handheld</a>: put it on your own handheld over a cable.": "<a href=\"/docs/apps/on-a-handheld/\">在掌机上</a>：通过数据线把它装到你自己的掌机上。",
  "<a href=\"/docs/apps/pack/\">The pack and the manifest</a>: what the file holds.": "<a href=\"/docs/apps/pack/\">安装包与清单文件</a>：这个文件里有什么。",
- "<a href=\"/docs/apps/store/\">Prepare for the store</a>: what the catalog needs, and how an app is reviewed.": "<a href=\"/docs/apps/store/\">准备上架商店</a>：目录需要什么，以及应用如何审核。"
+ "<a href=\"/docs/apps/store/\">Prepare for the store</a>: what the catalog needs, and how an app is reviewed.": "<a href=\"/docs/apps/store/\">准备上架商店</a>：目录需要什么，以及应用如何审核。",
+ "From <strong>ZyperOS 1.1.3-rc.3</strong>, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does. The whole system must be that version: with only a newer ZyperOS folder on the card, Files, Books and Limit Test open, and any other app asks for System Update. On the RG35XX SP no app opens before System Update.": "从 <strong>ZyperOS 1.1.3-rc.3</strong> 起，只要系统和应用的检查通过，每款掌机都能打开任何应用，包括你的应用。在 1.1.3-rc.2 中，只有 R36S 镜像能这样做。整个系统必须是该版本：如果存储卡上只有较新的 ZyperOS 文件夹，Files、Books 和 Limit Test 可以打开，其他应用则要求系统更新。在 RG35XX SP 上，系统更新之前任何应用都打不开。",
+ "Limit Test on a real one": "真机上的 Limit Test",
+ "Our other apps seen on a real one": "在真机上见过的我们的其他应用",
+ "Yes": "是",
+ "Passed on an R36S, 1.1.3-rc.1": "在 R36S 上通过，1.1.3-rc.1",
+ "Books and Files": "Books 和 Files",
+ "Passed, 1.1.3-rc.2": "通过，1.1.3-rc.2",
+ "Not run yet": "尚未运行",
+ "Only an early test version": "只有早期测试版",
+ "TrimUI Brick and Smart Pro": "TrimUI Brick 和 Smart Pro",
+ "None yet": "暂无",
+ "Limit Test, Books and Files are our own apps. We have no report yet of an app from another maker on a real handheld. Limit Test starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.": "Limit Test、Books 和 Files 是我们自己的应用。我们还没有收到其他开发者的应用在真实掌机上运行的报告。Limit Test 会尽可能多地启动程序，系统必须在 512 个时阻止它。在还没有人运行过它的机型上，应用照样能打开。"
 }

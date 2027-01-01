@@ -115,6 +115,9 @@ void xfer_set_card2(const char *mount, bool (*known)(const char *folder));
  * place until File Transfer closes. Its folder is the player's and stays on
  * the card all the same (docs/apps.md), so a file on its way there lands. */
 void xfer_set_folders(const char *const *names, int count);
+/* The one exception: the names set since made places after xfer_init's, where
+ * xfer_init made none of an app's. The others stay where they are. */
+void xfer_add_folders(void);
 
 /* Where the second card stands:
  *

@@ -33,10 +33,14 @@
 
 /* The system image's own, as an app's box has them */
 #define APPENV_FACTS  "/usr/share/zyperos/sdk/facts"
+/* A handheld's facts without their `video` lines, which the image has beside
+ * each file that has such a line (plastron's zyperos.mk) */
+#define APPENV_NO_VIDEO "-novideo"
 #define APPENV_SOUNDS "/usr/share/zyperos/card/ZyperOS/res/sounds"
 
 typedef struct {
 	const char *device;        /* the handheld the launcher wears, by its profile's id */
+	bool        no_video;      /* a board that does not play what that handheld's facts say (dev_plays_video) */
 	bool        dark;          /* the theme that is on now */
 	const char *tone;          /* that theme's background, as the settings keep it */
 	const char *accent;

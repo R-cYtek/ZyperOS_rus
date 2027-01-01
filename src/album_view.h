@@ -35,7 +35,7 @@ enum {
 int album_view(album_state *st, int at, SDL_Rect from, bool more);
 
 /* --album viewer, viewer-bars-off, viewer-photo, viewer-broken,
- * viewer-video, viewer-video-playing, sheet, sheet-page, sheet-video,
+ * viewer-video, viewer-video-X (vplay_side_shot), viewer-clip, viewer-clip-menu, viewer-clip-menu-end, viewer-clip-played, sheet-clip, sheet, sheet-page, sheet-video,
  * sheet-deleted: one frame of it, for a shot */
 void album_view_shot(album_state *st, const char *name);
 

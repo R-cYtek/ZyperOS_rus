@@ -102,7 +102,7 @@ And these when the app needs them:
 | `folder` | One folder at the top of the card that is the player's and that the app uses (`folder Books`): Title Case words, 32 characters at most, and none of the card's own (Roms, Saves, Music and the like). |
 | `memory` | The most memory the app means to use, in MB, 1 to 4096. With no line, the store's start check holds the app to 256 MB. Give your own caches a most: what the app keeps counts. |
 | `control` | A button and what it does, 24 characters at most, for the in-game menu's list: `a b x y l1 r1 l2 r2 l3 r3 start select up down left right dpad lstick rstick`. A line a button. |
-| `needs` | Hardware the app cannot work without (`needs stick`). |
+| `needs` | What the app cannot work without, a line each: `stick`, a stick of either side, or `video`, a handheld that was measured to play video for an app. The store hides the app on a handheld that lacks it. |
 
 A key the reader does not know is refused by `zyper check`, with its line:
 on a handheld it would be read past in silence, and a misspelled `asks`

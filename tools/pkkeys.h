@@ -138,6 +138,9 @@ void pkkeys_menu_as(pkkeys *k, in_button as);
  * chord with MENU), their presses and let-gos */
 bool pkkeys_relevant(const pkkeys *k, uint16_t code, int32_t value);
 
+/* `code` is MENU, or the button the player made it too */
+bool pkkeys_menu(const pkkeys *k, uint16_t code);
+
 /* One complete, bounded pass over ALL open nonblocking devices. `cutoff_us`
  * is sampled before the reads on their shared event clock; `now_ms` is on
  * CLOCK_MONOTONIC. Sort pending and current events together, stably. A new

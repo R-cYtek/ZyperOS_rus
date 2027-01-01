@@ -38,12 +38,16 @@
 /* The shell starts ordinary launchers after apps_ask. An earlier launcher
  * has only the image flags until the shell has handed it the decision. */
 static app_handoff decision;
+/* The same decision as it was read (apps_answered), before the shelf took it */
+static app_handoff answer;
 
-bool apps_has(void)
+static bool apps_may(const app_handoff *h)
 {
-	if (start_early_was() && decision.mode != APP_OPEN && decision.mode != APP_FIRST) return false;
+	if (start_early_was() && h->mode != APP_OPEN && h->mode != APP_FIRST) return false;
 	return plat_system_has("apps") && !plat_system_has("apps-closed");
 }
+
+bool apps_has(void) { return apps_may(&decision); }
 
 bool apps_store_has(void) { return apps_has() && plat_system_has("store"); }
 
@@ -69,24 +73,38 @@ const char *apps_first_list(void)
 	return strlen(s) < sizeof decision.pairs && app_pairs(s) ? s : "";
 }
 
-/* Only the shelf pass after Home may install the result. Never wait for it. */
-void apps_receive(app *a)
+/* The shell's record read, once it is there. Never waited for: five looks a
+ * second, whoever asks. */
+static bool apps_answered(void)
 {
 	static unsigned last;
 	unsigned now;
 	const char *pid = "/dev/early.pid", *done = "/dev/early.done", *record = "/run/zyperos-apps";
 
-	if (!start_early_was() || decision.mode != APP_PENDING) return;
+	if (answer.mode != APP_PENDING) return true;
 	now = plat_now_ms();
-	if (last && now - last < 200) return;
+	if (last && now - last < 200) return false;
 	last = now;
 #ifdef ZYPEROS_DESK
-	if (!getenv("ZYPEROS_FLAG_DIR") || !*getenv("ZYPEROS_FLAG_DIR")) return;
+	if (!getenv("ZYPEROS_FLAG_DIR") || !*getenv("ZYPEROS_FLAG_DIR")) return false;
 	pid = plat_flag(pid);
 	done = plat_flag(done);
 	record = plat_flag(record);
 #endif
-	if (!app_take(&decision, getpid(), pid, done, record)) return;
+	return app_take(&answer, getpid(), pid, done, record);
+}
+
+int apps_folders(void)
+{
+	if (!start_early_was() || decision.mode != APP_PENDING) return apps_has();
+	return apps_answered() ? apps_may(&answer) : -1;
+}
+
+/* Only the shelf pass after Home may install the result. Never wait for it. */
+void apps_receive(app *a)
+{
+	if (!start_early_was() || decision.mode != APP_PENDING || !apps_answered()) return;
+	decision = answer;
 	if (!apps_has() && !apps_closed()) return;
 	refresh_apps_shelf(a);
 	if (place_restore_apps(a) && a->sys.count > 0) {

@@ -93,7 +93,7 @@
 #include "hud.h"
 #include "osdbar.h"
 #include "themefile.h"
-#include "toastplace.h"
+#include "ovplace.h"
 
 /* These profiles use the same R36S port and the same panel geometry,
  * including lit height. Reuse the fixture, keeping the profile's own

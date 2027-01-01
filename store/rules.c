@@ -128,10 +128,9 @@ unsigned store_more(const zypack_manifest *on_card, unsigned allowed, const appc
 
 bool store_starts(const appcat_app *rec, int level)
 {
-	static const char *const has[] = { "stick" };
-	const char *stick = getenv("ZYPEROS_STORE_STICK");
+	const appneeds has = appneeds_read(getenv(APPNEEDS_ENV));
 
-	return appfirst_offers(getenv("ZYPEROS_APPS_FIRST"), rec, level, has, stick && !strcmp(stick, "1"));
+	return appfirst_offers(getenv("ZYPEROS_APPS_FIRST"), rec, level, has.word, has.n);
 }
 
 void store_state_line(const appcat *cat, int level, const char *id, long build, bool from_card,

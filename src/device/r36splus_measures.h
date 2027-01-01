@@ -102,13 +102,14 @@
 
 /* ---- GUESSED: the R36S's (r36s_model.c, SLAB_R36S) -------------------- */
 /* Not measured on a Plus: the body's corners, how far the shoulders stand
- * past the back and how far under the ledge they start, and the lit
+ * past the back and how far under the ledge their backs start (KEY_LOW, a
+ * height: 4.1 under, as 5.4 is under the R36S's 9.5), and the lit
  * screen's size (the profile's 71.8 mm a side, from the 4.0 in diagonal on
  * the maker's sheet), centred in the glass, and the sticks' sizes */
 #define R36SP_CORNER_TOP  3.0f
 #define R36SP_CORNER_BOT  6.0f
 #define R36SP_KEY_OUT     3.0f
-#define R36SP_KEY_LOW     5.4f
+#define R36SP_KEY_LOW    (R36SP_LEDGE_Z - 4.1f)
 #define R36SP_SCREEN     71.8f
 /* The sticks' wells, caps and light rings (their places are A's) */
 #define R36SP_STICK_WELL 11.0f

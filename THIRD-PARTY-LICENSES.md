@@ -88,7 +88,7 @@ that rebuilds it to the same bytes.
 | `fceumm_libretro.so` | NES | GPL-2.0-or-later | https://github.com/libretro/libretro-fceumm at 236ccdf |
 | `mednafen_pce_fast_libretro.so` | TurboGrafx-16 and CD | GPL-2.0 (Mednafen-derived) | https://github.com/libretro/beetle-pce-fast-libretro at bebe2b1 (no commit in the binary; this one rebuilds the buildbot's bytes, and the file shipped is that build without its .comment section, `mk/fetch-vendor.sh`) |
 | `mednafen_ngp_libretro.so` | Neo Geo Pocket and Color | GPL-2.0 (Mednafen-derived) | https://github.com/libretro/beetle-ngp-libretro at a50d5ac |
-| `pcsx_rearmed_libretro.so` | PlayStation | GPL-2.0 | https://github.com/libretro/pcsx_rearmed at e18c574, with ZyperOS's `mk/patches/pcsx_rearmed-memcard-resume.patch` (a memory card that is the same when a state is loaded is not shown to the game as a new card), `mk/patches/pcsx_rearmed-memcard-fresh.patch` (each game starts with its own memory cards, not the last game's), `mk/patches/pcsx_rearmed-frameskip-auto.patch` (the frameskip on "auto" shows every picture while no frame is skipped) and `mk/patches/pcsx_rearmed-discs.patch` (128 discs in a playlist, not 8); built by `mk/build-pcsx-rearmed.sh` with the buildbot's toolchain, not by the buildbot |
+| `pcsx_rearmed_libretro.so` | PlayStation | GPL-2.0 | https://github.com/libretro/pcsx_rearmed at e18c574, with ZyperOS's `mk/patches/pcsx_rearmed-memcard-resume.patch` (a memory card that is the same when a state is loaded is not shown to the game as a new card), `mk/patches/pcsx_rearmed-memcard-fresh.patch` (each game starts with its own memory cards, not the last game's), `mk/patches/pcsx_rearmed-frameskip-auto.patch` (the frameskip on "auto" shows every picture while no frame is skipped), `mk/patches/pcsx_rearmed-discs.patch` (128 discs in a playlist, not 8), `mk/patches/pcsx_rearmed-pbp-first-disc.patch` (a `.pbp` with several discs starts on its own first one) and `mk/patches/pcsx_rearmed-reset.patch` (a reset after a change of disc starts the new one, where it could end in a black screen); built by `mk/build-pcsx-rearmed.sh` with the buildbot's toolchain, not by the buildbot |
 | `mgba_libretro.so` | Game Boy, Color and Advance | MPL-2.0 | https://github.com/libretro/mgba at e31759b plus mGBA's fixes 543a197, 685023e and 8485192 (https://github.com/mgba-emu/mgba) and `mk/patches/mgba-same-save.patch`; `mk/build-mgba-bridge.sh` builds it |
 | `snes9x2010_libretro.so` | SNES | **Non-commercial** | https://github.com/libretro/snes9x2010 at fe690dd |
 | `snes9x_libretro.so` | SNES (the second core) | **Non-commercial** | https://github.com/libretro/snes9x at 204ea1c (Snes9x 1.63), its libretro core; built by `mk/build-small-cores.sh`, not the buildbot |
@@ -285,8 +285,10 @@ itself from then on. ZyperOS carries one file of PortMaster's,
 `LICENSES/MIT-PortMaster.txt`, on the card's `Licenses/` too), which
 `pm-fix.py` puts into PortMaster 2026.06.23-0015 so an incomplete port.json
 does not keep it from starting. The other files in `res/portmaster/` are
-ZyperOS's own settings for it, which launch.sh puts in PortMaster's folder
-before each port. The Ports shelf's art for its entry
+ZyperOS's own: settings for it, which launch.sh puts in PortMaster's folder
+before each port, and `stardew-light/`, a patch for Stardew Valley's port that
+the port's own MonoGame loads from ZyperOS's folder (MIT, with nothing of the
+game, the port, MonoGame or Harmony in it). The Ports shelf's art for its entry
 (`cover-light.png`, `cover-dark.png` and `icon.png` in the card's
 `portmaster` folder) is ZyperOS's own system art
 (`design/systems/original/utility`), with no part of PortMaster's logo or

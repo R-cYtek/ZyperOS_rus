@@ -1,0 +1,41 @@
+panfrost: note the end of what a shader writes
+
+Where a shader may write a buffer, the driver notes the range that holds data
+from then on. util_range_add takes the start and the end of a range, but got the
+start and the length. A shader buffer bound at 64 KB with 1 KB of length was
+noted as a range that ends at 1 KB, so in effect it was not noted.
+
+A later write by the CPU into such a range was taken as a write to memory
+without content, and did not wait for the GPU. The next change also reads this
+range, to know what a buffer holds.
+
+diff --git a/src/gallium/drivers/panfrost/pan_cmdstream.c b/src/gallium/drivers/panfrost/pan_cmdstream.c
+--- a/src/gallium/drivers/panfrost/pan_cmdstream.c
++++ b/src/gallium/drivers/panfrost/pan_cmdstream.c
+@@ -1193,7 +1193,7 @@
+    panfrost_batch_write_rsrc(batch, rsrc, st);
+ 
+    util_range_add(&rsrc->base, &rsrc->valid_buffer_range, sb.buffer_offset,
+-                  sb.buffer_size);
++                  sb.buffer_offset + sb.buffer_size);
+ 
+    /* Upload address and size as sysval */
+    uniform->du[0] = bo->ptr.gpu + sb.buffer_offset;
+@@ -1360,7 +1360,7 @@
+          unsigned offset = panfrost_xfb_offset(stride, target);
+ 
+          util_range_add(&rsrc->base, &rsrc->valid_buffer_range, offset,
+-                        target->buffer_size - offset);
++                        target->buffer_offset + target->buffer_size);
+ 
+          panfrost_batch_write_rsrc(batch, rsrc, MESA_SHADER_VERTEX);
+ 
+@@ -1482,7 +1482,7 @@
+       panfrost_batch_write_rsrc(batch, rsrc, st);
+ 
+       util_range_add(&rsrc->base, &rsrc->valid_buffer_range, sb.buffer_offset,
+-                     sb.buffer_size);
++                     sb.buffer_offset + sb.buffer_size);
+       pan_pack(&bufs[ssbo_id], BUFFER, cfg) {
+          cfg.size = sb.buffer_size;
+          cfg.address = bo->ptr.gpu + sb.buffer_offset;

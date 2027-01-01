@@ -71,6 +71,12 @@ void gg_note(gg_arts *t, SDL_Renderer *r, int count, int i, SDL_Texture *of,
              unsigned key, SDL_Surface *s, bool generated);
 /* Cover `i`'s, when it was made for `of` and `key`; NULL otherwise */
 gg_art *gg_art_of(const gg_arts *t, int i, const SDL_Texture *of, unsigned key);
+/* The same for a cover kept elsewhere (src/gridcovers.h): `*e` made anew for
+ * `of`, its blur only when `blur` asks for it */
+void gg_art_make(gg_art *e, SDL_Renderer *r, SDL_Texture *of, unsigned key, SDL_Surface *s, bool generated,
+                 bool blur);
+/* ...and its textures let go */
+void gg_art_free(gg_art *e);
 /* Cover `i`'s let go, with its textures (main.c's evict_far, evict_grid) */
 void gg_drop(gg_arts *t, int i);
 void gg_arts_free(gg_arts *t);
@@ -100,12 +106,17 @@ typedef struct {
 	float    shape, measured;
 	uint32_t opened;
 	bool     settled;
-	/* What the last gg_draw drew: the first row in sight then, and how many
-	 * cells in sight had no cover yet, for the caller's asks ahead and its
-	 * eviction (gg_row_kept) */
+	/* What the last gg_draw drew: the first row in sight then, how many
+	 * cells were in sight, and how many of them had no cover yet, for the
+	 * caller's asks ahead and its eviction (gg_row_kept) */
 	float    top_drawn;
-	int      holes;
+	int      cells, holes;
 } gg_motion;
+
+/* The grid of `count` entries as it opens on `cursor`, `kept` its shape (0 for
+ * none yet, gg_info's) and `zoom` its size: gg_draw's own first frame, and the
+ * covers asked for before it (src/gridcovers.h) */
+void gg_open(gg_motion *m, float kept, int zoom, int cursor, int count);
 
 /* How long a shelf opened with no shape kept may take it from its covers */
 #define GG_SETTLE_MS 1500
@@ -178,6 +189,8 @@ void gg_reset(gg_motion *m, int cursor, int count);
 bool gg_moving(const gg_motion *m, uint32_t now);
 /* The columns of the shelf's grid now, for the keys */
 int gg_cols(const gg_motion *m);
+/* One cell's size now, the focus's growth left out */
+void gg_cell(const gg_motion *m, int *w, int *h);
 /* The rows its window shows on this canvas (src/gridrule.h, GG_ROWS on 4:3) */
 int gg_rows(const gg_motion *m);
 

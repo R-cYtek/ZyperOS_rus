@@ -266,9 +266,13 @@ static void frame(mix_client *game, bool told)
 	usleep(16700);
 }
 
+/* A worker that is not up yet has no pid here, and kill(0) would end this
+ * program and its make without a word */
 static void kill_worker(void)
 {
+	assert(until(&F->pid, 1, 5000));
 	kill(F->pid, SIGKILL);
+	F->pid = 0;
 	usleep(20000);
 }
 
@@ -279,11 +283,12 @@ static void case_game(void)
 
 	tick();
 	assert(mix_join(&game, MIX_GAME));
-	for (k = 0; k < 10; k++) frame(&game, tick());
+	/* a busy computer starts a worker late: as many frames as that takes */
+	for (k = 0; k < 10 || (k < 300 && !F->blocks); k++) frame(&game, tick());
 	CK(F->blocks > 0, "a game is not heard at all");
 	kill_worker();
 	was = F->blocks;
-	for (k = 0; k < 30; k++) frame(&game, tick());
+	for (k = 0; k < 30 || (k < 300 && F->blocks <= was + 5); k++) frame(&game, tick());
 	CK(F->starts == 2, "a worker that ended in a game: %d started, 2 wanted", F->starts);
 	CK(F->blocks > was + 5, "the game stays silent after its worker ended");
 }

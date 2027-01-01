@@ -80,7 +80,7 @@ ALLOW = {
 # per-board files is a known gap (docs/porting.md, "Known gaps")
 KNOWN = {
     'plastron/buildroot/package/usbdrive/src/device.h': 1,
-    'plastron/buildroot/package/usbdrive/src/usbdrive.c': 4,
+    'plastron/buildroot/package/usbdrive/src/usbdrive.c': 3,
 }
 
 

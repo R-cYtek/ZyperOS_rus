@@ -15,6 +15,8 @@
  *   - A row's value ends on the panel's padding, on its word's line, dim
  *     where the word is not; the word beside it stops bottom-value-gap short
  *     of it, however long it is.
+ *   - Of a list of choices, the one that is on has its check at the right
+ *     end, on its word's line and clear of it, and no other row has one.
  *   - No more than six rows are drawn, those from the first the page says,
  *     moved so the cursor's is always one of them, and the panel is no
  *     higher for the rest; the more marks are there exactly when there is a
@@ -23,6 +25,7 @@
  *   - The page under it is not drawn, and the scrim over it is, first and
  *     once. */
 #include "../src/ds/bottom_menu.h"
+#include "../src/ds/glyph.h"
 #include "../src/ds/layout.h"
 #include "../src/ds/mark.h"
 #include "../src/ds/panel.h"
@@ -31,11 +34,12 @@
 #include "../src/ui.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int canvas_w, canvas_h;
 
-enum { SCRIM, PANEL, RULE, FILL, WORDS, MORE_UP, MORE_DOWN };
+enum { SCRIM, PANEL, RULE, FILL, WORDS, MORE_UP, MORE_DOWN, CHECK };
 #define CHAR_W 20   /* every letter, here */
 static struct { int what; SDL_Rect at; SDL_Color c; char s[64]; } drawn[64];
 static int n, fails;
@@ -73,6 +77,18 @@ int ui_cap_y(TTF_Font *f, int mid)
 {
 	(void)f;
 	return mid;
+}
+
+int ui_cap_height(TTF_Font *f)
+{
+	(void)f;
+	return CHAR_W;
+}
+
+void ui_glyph_draw(SDL_Renderer *r, ui_glyph g, int cx, int cy, int size, SDL_Color c)
+{
+	(void)r;
+	if (g == UI_GLYPH_CHECK) note(CHECK, (SDL_Rect){ cx - size / 2, cy, size, 0 }, c);
 }
 
 int ui_text_width(TTF_Font *f, const char *t)
@@ -285,6 +301,32 @@ static void valued(int len, int sel, bool dead)
 	check(at < 0, "the value on its word's line", 0, 2);
 }
 
+/* The choice that is on, of `rows` with words of `len` letters; 0 for none */
+static void checked(int len, int rows, int sel, int on)
+{
+	static const char LONG[] = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghi";
+	char word[64];
+	ds_bottom_row row[DS_BOTTOM_ROWS];
+	ds_bottom_menu m = { .title = "title", .row = row, .nrows = rows, .sel = sel, .check = on };
+	const SDL_Rect *p = &drawn[1].at;
+	int marks = 0, at = -1, word_at = -1, words = 0;
+
+	snprintf(word, sizeof word, "%.*s", len, LONG);
+	for (int k = 0; k < rows; k++) row[k] = (ds_bottom_row){ .word = word };
+	n = 0;
+	ds_bottom_menu_draw(NULL, &m, 5000);
+	for (int k = 2; k < n; k++) {
+		if (drawn[k].what == CHECK) { marks++; at = k; }
+		if (drawn[k].what == WORDS && strcmp(drawn[k].s, "title") && ++words == on) word_at = k;
+	}
+	check(marks == (on > 0), "a check on the choice that is on, and no other", 0, rows);
+	if (at < 0 || word_at < 0) return;
+	check(drawn[at].at.y == drawn[word_at].at.y, "the check on its word's line", 0, rows);
+	check(abs(drawn[at].at.x + drawn[at].at.w - (p->x + p->w - DS_BOTTOM_PAD)) <= 1, "the check ends on the padding", 0, rows);
+	check(drawn[word_at].at.x + drawn[word_at].at.w + DS_BOTTOM_VALUE_GAP <= drawn[at].at.x + 1, "the word clear of the check", 0, rows);
+	check(same(drawn[at].c, ui_col(TH.on_accent, 255)) == (sel == on - 1), "the check in the fill's ink under the cursor alone", 0, rows);
+}
+
 int main(void)
 {
 	static const int SIZE[][2] = { { 1024, 768 }, { 1368, 768 }, { 1024, 1024 }, { 1184, 888 }, { 1624, 912 } };
@@ -300,6 +342,9 @@ int main(void)
 			}
 		for (int len = 1; len < 60; len++)
 			for (int k = 0; k < 4; k++) valued(len, k & 1, k > 1);
+		for (int len = 1; len < 60; len += 7)
+			for (int sel = 0; sel < DS_BOTTOM_ROWS; sel++)
+				for (int on = 0; on <= DS_BOTTOM_ROWS; on++) checked(len, DS_BOTTOM_ROWS, sel, on);
 	}
 	if (fails) return 1;
 	printf("bottom-menu: 5 canvases, 0 to %d lines, 1 to 9 rows, six in sight: in the panel, in order, its foot the screen's, risen in %d ms\n",

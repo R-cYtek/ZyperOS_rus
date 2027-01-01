@@ -335,17 +335,6 @@ void stq_drop_art(void)
 	g_art_back = false;
 }
 
-/* Use the same profile as the store's tabs, on the launcher thread. */
-static bool has_stick(void)
-{
-	const char *const *has;
-	int n = store_has_words(&has);
-
-	for (int i = 0; i < n; i++)
-		if (!strcmp(has[i], "stick")) return true;
-	return false;
-}
-
 static void start(const stq_job *j)
 {
 	char prog[APPS_PATH], words[ZYPACK_MORE_MAX] = "", build[24], said[STQ_ART_APPS * (ZYPACK_ID_MAX + 1) + 160] = "";
@@ -353,11 +342,16 @@ static void start(const stq_job *j)
 	char pin[sizeof "ZYPEROS_STORE_PIN=" + 64];
 	char restriction[sizeof "ZYPEROS_APPS_FIRST=" + APP_PAIRS_CAP];
 	const char *first = apps_first_list();
-	const char *env[] = { has_stick() ? "ZYPEROS_STORE_STICK=1" : "ZYPEROS_STORE_STICK=0", pin,
+	/* What the store's tabs were made with, on this same thread */
+	const appneeds h = plat_app_needs();
+	char text[APPNEEDS_TEXT], has[sizeof APPNEEDS_ENV "=" + sizeof text];
+	const char *env[] = { has, pin,
 	                      first ? restriction : "ZYPEROS_APPS_FIRST", NULL };
 	int n = 0;
 
 	if (!apps_store_has()) return;
+	appneeds_text(&h, text);
+	snprintf(has, sizeof has, APPNEEDS_ENV "=%s", text);
 	if (first && !whole(snprintf(restriction, sizeof restriction, "ZYPEROS_APPS_FIRST=%s", first), sizeof restriction))
 		return;
 	snprintf(prog, sizeof prog, "%s", program());
@@ -645,7 +639,7 @@ void stq_tick(void)
 			if (stm_resume_due(&g_wait.r, net, metered, plat_now_ms())) {
 				memset(&q, 0, sizeof q);
 				q.kind = STW_CONSENT;
-				q.stick = has_stick();
+				q.has = plat_app_needs();
 				q.first = apps_first_list();
 				snprintf(q.id, sizeof q.id, "%s", g_wait.job.id);
 				q.consent = g_wait.job.c;
@@ -914,13 +908,12 @@ static void work_do(stw_req *q)
 		/* The kept list as the card has it now, and its record of the app */
 		stm_list l;
 
-		static const char *const has[] = { "stick" };
 		const appcat_app *rec;
 
 		stm_list_load(P_CARD, ZYAPP_API, &l);
 		rec = l.have ? appcat_find(&l.cat, q->id) : NULL;
 		q->holds = stm_consent_holds(&q->consent, rec) &&
-		           appfirst_offers(q->first, rec, ZYAPP_API, has, q->stick);
+		           appfirst_offers(q->first, rec, ZYAPP_API, q->has.word, q->has.n);
 		stm_list_free(&l);
 		break;
 	}

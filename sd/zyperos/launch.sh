@@ -36,9 +36,11 @@ SDCARD=/mnt/SDCARD
 #   APPS_KERNEL      not 1 or 0: the level this handheld's apps need its
 #                    kernel to state (src/zyrun.h, "What a kernel states about
 #                    apps"), 1 to 9999. Unset, or anything else, no apps
-#   APPS_TRIED       the Board item of the first app that was started on this
-#                    handheld. Empty: none was yet, and a release has no apps
-#                    there (apps_open)
+#   APPS_OPEN        1: every app of the store opens on this handheld, in a
+#                    release as in a release candidate. Anything else, or no
+#                    line: a new handheld, where a release has no apps
+#                    (apps_open). It says nothing of what was tried on a real
+#                    one: config/feature-gaps does
 #   HAS_ZYHOME       MENU+START held, back to the home (ZyperOS/zyhome in the
 #                    payload)
 #   HAS_USBDRIVE     Computer Connected > USB Drive (the image's usbdrive)
@@ -74,7 +76,7 @@ device_radios() { :; }     # in the background, once Diatom has started
 BACKLIGHT=
 WIFI_DOWN="it did not come up"
 APPS_KERNEL=
-APPS_TRIED=
+APPS_OPEN=
 
 # The handheld's part. Tested first: `.` on a missing file ends a
 # non-interactive shell, and this one ending would leave no ZyperOS, the boot
@@ -561,11 +563,15 @@ PORTMASTER=$ROMS_PATH/Ports/PortMaster
 # they are, in a mount namespace of the port's alone (src/portroot.h). An
 # image from before it has none, and its ports start on the image's root.
 PORT_ROOT=/usr/lib/zyperos/portroot
-# ZyperOS's FNA3D, for an FNA port that starts with Vulkan (run_port); the
-# launcher's note of that port's key, the file that FNA3D makes at its first
-# frame with Vulkan, and the note moved for the launcher when a start drew
+# ZyperOS's FNA3D, for an FNA port that starts with Vulkan, and the system's
+# second Mesa for any other (run_port); the
+# launcher's note of that port's key, the file that either makes at its first
+# frame with Vulkan, splash's note that something was on the display, and the
+# launcher's note moved for it when a start drew
 # none (src/portgfx.h)
 PORT_FNA3D=/usr/lib/fna3d/libFNA3D.so.0
+PORT_VK_SET=/usr/lib/zyperos/vulkan
+PORT_VK_DREW=/tmp/zyperos_port_drew
 PORT_VK_NOTE=/tmp/zyperos_port_vulkan
 PORT_VK_SHOWN=/tmp/zyperos_port_vulkan_shown
 PORT_VK_FAILED=/tmp/zyperos_port_vulkan_failed
@@ -865,7 +871,7 @@ still_end() {
 # 640x480) always, its picture the panel's as it scans. splash shows it only
 # when it is the panel's size
 port_still() {
-	local ready=/dev/null notify= answer=
+	local ready=/dev/null notify= answer= pause=
 	# In the frame buffer first, for the moment between the two
 	fb_put /tmp/zyperos_loading.raw
 	still_end
@@ -875,6 +881,7 @@ port_still() {
 		slater= sout=
 		[ -f /tmp/zyperos_loading_later.raw ] && slater=/tmp/zyperos_loading_later.raw
 		[ -f /tmp/zyperos_loading_out ] && sout=/tmp/zyperos_loading_out
+		[ -z "$sout${drew:-}" ] || pause=/tmp/zyperos_menu_up
 		# Start the run record only after splash has finished opening
 		# DRM and dropped master. Both ends of the pipe are opened here,
 		# before splash: an end opened alone waits for the other, and
@@ -899,7 +906,7 @@ port_still() {
 			return 1
 		fi
 		SPLASH_READY_FD=$notify SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
-		SPLASH_OUT_PAUSE=${sout:+/tmp/zyperos_menu_up} \
+		SPLASH_OUT_PAUSE=$pause SPLASH_DREW=${drew:-} \
 			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw 3>&5 5>&- 6<&- &
 		still=$!
 		exec 5>&-
@@ -960,6 +967,23 @@ pm_fix() {
 		cmp -s "$ZYPEROS_DIR/portmaster/harbourmaster-info.py" \
 		       "$PORTMASTER/pylibs/harbourmaster/info.py" && return 0
 	python3 -I "$ZYPEROS_DIR/portmaster/pm-fix.py" "$PORTMASTER" >> "$LOG" 2>&1
+}
+# A reinstall of PortMaster moves the one that was there aside, then the new
+# one into its place (pm-install.py). A handheld that stopped between the two
+# has none, and every port then asks for PortMaster, which cannot be installed
+# with no way out to the internet: the one set aside goes back at the start,
+# before anything looks for it. 1.1.3-rc.2 and older put it in the staging
+# folder. The installer runs only while the launcher or a game does, so none
+# is at work here.
+pm_put_back() {
+	local old
+	for old in .PortMaster-old .zyperos-portmaster/old; do
+		old=$ROMS_PATH/Ports/$old
+		[ ! -e "$PORTMASTER" ] && [ -d "$old" ] || continue
+		mv "$old" "$PORTMASTER" 2>> "$LOG" &&
+			echo "portmaster: the one a cut-off reinstall had moved aside is back" >> "$LOG"
+	done
+	return 0
 }
 # A port's zip the player put beside the ports goes to PortMaster's own
 # autoinstall/, which it installs from as it starts (pm-zips.py says which
@@ -1135,11 +1159,14 @@ run_port() {
 	# PortMaster's install and its updates write a control.txt for whichever
 	# system they take this for; ours goes back before every port, with the
 	# gl4es settings PortMaster reads for CFW_NAME=ZyperOS (libgl_ZyperOS.txt)
-	# and the per-system lines port scripts source (mod_ZyperOS.txt)
+	# and the per-system lines port scripts source (mod_ZyperOS.txt). Only
+	# one that differs is written: a port that stops the handheld as it
+	# starts then finds nothing of PortMaster's folder half written
 	if [ "$HAS_PORTMASTER" = 1 ] && [ -d "$PORTMASTER" ]; then
-		cp -f "$ZYPEROS_DIR/portmaster/control.txt" "$PORTMASTER/control.txt"
-		cp -f "$ZYPEROS_DIR/portmaster/libgl_ZyperOS.txt" "$PORTMASTER/libgl_ZyperOS.txt"
-		cp -f "$ZYPEROS_DIR/portmaster/mod_ZyperOS.txt" "$PORTMASTER/mod_ZyperOS.txt"
+		for i in control.txt libgl_ZyperOS.txt mod_ZyperOS.txt; do
+			cmp -s "$ZYPEROS_DIR/portmaster/$i" "$PORTMASTER/$i" 2> /dev/null ||
+				cp -f "$ZYPEROS_DIR/portmaster/$i" "$PORTMASTER/$i"
+		done
 	fi
 	# PortMaster itself: the script the shelf runs is a copy of the one in
 	# its folder (pm-install.py puts it there), and PortMaster's own update
@@ -1187,8 +1214,12 @@ run_port() {
 	# It steps ZyperOS's own levels, saved in its database, and shows the bar
 	# over the port, in the theme the Appearance setting there makes; the
 	# library database holds the time zone Auto's hour is read in
-	local keys= still= turn= sout= slater= disp=$4 root= pad= padfifo=
+	local keys= still= turn= sout= slater= disp=$4 root= pad= padfifo= drew=
 	[ -x "$PORT_ROOT" ] && root=$PORT_ROOT
+	# A start with the second Mesa, below: splash notes a port that something
+	# else drew (SPLASH_DREW)
+	rm -f "$PORT_VK_DREW"
+	[ "$8" != vulkan ] || drew=$PORT_VK_DREW
 	# No start again asked for yet (port_quit): a file left from before is
 	# none
 	rm -f "$PORT_RESTART_FILE"
@@ -1367,6 +1398,10 @@ run_port() {
 	# image without PORT_ROOT port_unmount takes it away when the port has
 	# ended, as it does every mount a port leaves on the card. Without the
 	# library or the file: OpenGL, as the port sets it
+	# Any other port has the word "vulkan" there and gets the system's second
+	# Mesa (plastron's package/mesa3d-vulkan) by variables, for this start
+	# alone: none of them is set for a start with OpenGL, which meets the
+	# system as it was
 	local vk=
 	rm -f "$PORT_VK_SHOWN" "$PORT_VK_FAILED"
 	if [ -n "$8" ]; then
@@ -1376,12 +1411,29 @@ run_port() {
 			# here too, or a start that never tried Vulkan, the helper's,
 			# would be marked as one that failed with it
 			echo "port: save states, so OpenGL and not Vulkan" >> "$LOG"
+		elif [ "$8" = vulkan ]; then
+			if [ -s "$PORT_VK_SET/vulkan.json" ]; then
+				vk=vulkan
+				echo "port: Vulkan, by $PORT_VK_SET" >> "$LOG"
+			else
+				echo "port: Vulkan asked for, and no $PORT_VK_SET; OpenGL" >> "$LOG"
+			fi
 		elif [ -s "$PORT_FNA3D" ] && [ -f "$8" ]; then
 			vk=$8
 			echo "port: Vulkan, ZyperOS's FNA3D over $8" >> "$LOG"
 		else
 			echo "port: Vulkan asked for, and no $PORT_FNA3D or no $8; OpenGL" >> "$LOG"
 		fi
+	fi
+	# A program on portvulkan.txt, which says why: where that Mesa looks for
+	# the vertices of a draw
+	local early= name
+	if [ "$vk" = vulkan ] && [ -s "$ZYPEROS_DIR/portvulkan.txt" ]; then
+		while read -r name; do
+			case $name in '' | '#'*) continue ;; esac
+			if grep -qwF -e "$name" -- "$1"; then early=$name; fi
+		done < "$ZYPEROS_DIR/portvulkan.txt"
+		[ -z "$early" ] || echo "port: $early writes its indices before it draws" >> "$LOG"
 	fi
 	# The port's own libraries that cannot load here: the system's over them,
 	# as with FNA3D above. Only in mounts of the port's own (PORT_ROOT):
@@ -1428,7 +1480,21 @@ run_port() {
 				${resume:+${back:+--back "$back"}} --states "${stem%/*}" --sock /run/zyperos/portstate.sock \
 				--work "$USERDATA_PATH/port.work" -- /bin/bash "$1"
 		  fi &&
-		  if [ -n "$vk" ]; then
+		  if [ "$vk" = vulkan ]; then
+			# The Vulkan driver, by both names loaders know (a port may
+			# bring an old one), and its word that it may start here;
+			# and with Zink in that Mesa its EGL and its GBM, for the port
+			# that draws with OpenGL. The panel's turn is its own for what
+			# draws to the display with Vulkan: SDL_KMSDRM_ROTATION turns
+			# SDL's OpenGL windows alone
+			export VK_DRIVER_FILES=$PORT_VK_SET/vulkan.json VK_ICD_FILENAMES=$PORT_VK_SET/vulkan.json
+			export PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 ZYPEROS_VULKAN_SHOWN=$PORT_VK_SHOWN
+			if [ -s "$PORT_VK_SET/egl.json" ]; then
+				export __EGL_VENDOR_LIBRARY_FILENAMES=$PORT_VK_SET/egl.json GBM_BACKENDS_PATH=$PORT_VK_SET/gbm
+			fi
+			if [ -n "$turn" ]; then export ZYPEROS_VK_ROTATION=$turn; fi
+			if [ -n "$early" ]; then export PANVK_INDEX_RANGE_CPU=1; fi
+		  elif [ -n "$vk" ]; then
 			# PanVK on this GPU is not a conformant driver and starts only
 			# when told so; PANVK_INDEX_RANGE_CPU is ZyperOS's Mesa patch for
 			# many small indexed draws
@@ -1469,9 +1535,16 @@ run_port() {
 		# ("own"): Vulkan could not start and the port was drawn with the
 		# driver of its own, so it was there to be played, and its end is
 		# the game's own Exit as likely as a crash
+		# The second Mesa has no word for a port that drew without it, by a
+		# library of its own or into the frame buffer. Splash saw another
+		# picture than its own on the display for a minute, so the port was
+		# there to be played too
+		if [ "$vk" = vulkan ] && [ ! -e "$PORT_VK_SHOWN" ] && [ -e "$PORT_VK_DREW" ]; then
+			echo own > "$PORT_VK_SHOWN"
+		fi
 		if [ -n "$vk" ] && { [ ! -e "$PORT_VK_SHOWN" ] || [ -s "$PORT_VK_SHOWN" ]; }; then
 			[ -f "$PORT_VK_NOTE" ] && mv -f "$PORT_VK_NOTE" "$PORT_VK_FAILED"
-			vk=
+			vk= drew=
 			if [ -s "$PORT_VK_SHOWN" ]; then
 				echo "port: Vulkan could not start, drawn with the port's own driver" >> "$LOG"
 			elif [ -z "$PORT_BY_PLAYER" ] && [ -z "$PORT_AGAIN" ] && [ ! -e /tmp/zyperos_poweroff ]; then
@@ -1493,6 +1566,11 @@ run_port() {
 	# PortMaster's run, for the launcher that starts next: when it began and
 	# ended, and how it ended
 	[ -n "$pm_start" ] && echo "$pm_start $(date +%s) $rc" > /tmp/zyperos_pm_ran
+	# And what PortMaster wrote, an update of itself or a port: it leaves its
+	# files to the kernel, which writes them up to half a minute later, and a
+	# handheld that stops before that (a port just installed that hangs it)
+	# has files with nothing in them. Written now, beside the way back
+	if [ -n "$pm_start" ]; then sync & fi
 	PORT_PID=
 	PORT_STATES=
 	# Waited for: while the bar is up it holds a copy of the port's display,
@@ -1524,7 +1602,7 @@ run_port() {
 	port_unmount
 	# the launcher's note of a start with Vulkan, and FNA3D's mark of its
 	# first frame (the loop above moved the note when no frame came)
-	rm -f "$PORT_VK_NOTE" "$PORT_VK_SHOWN"
+	rm -f "$PORT_VK_NOTE" "$PORT_VK_SHOWN" "$PORT_VK_DREW"
 }
 
 # An app from the Apps shelf (docs/apps.md). The launcher names its id in
@@ -1605,7 +1683,7 @@ APP_CARD2=/run/cardslot/state
 # read with the shell's own words. A start reads that file and asks nobody.
 # Two lines of device.sh come before that answer, read at each start: the
 # level this handheld's apps need of its kernel, handed to zyrun as it is
-# written, and the first app that was started on it (apps_open).
+# written, and whether apps are open on it (apps_open).
 # With no answer for this system yet (a first start, or a system that
 # changed), the launcher shows what the image says, and the first request to
 # start an app asks; a no then hides Apps from the launcher that comes back.
@@ -1627,6 +1705,16 @@ APP_CARD2=/run/cardslot/state
 # answer is System Update, not a wait. Written with the shell's own words:
 # no program is started for it. A zyrun from before the probe does not know the option
 # and says so with its usage (125): no apps, as before it.
+#
+# The box is the image's, so it can be older than this folder. The question
+# names the version that an app of the store needs, APPS_BOX (src/zyrun.h,
+# ZYRUN_BOX, raised with it in one change). Where the image's is older (21,
+# or 125 from one that knows no version), the kernel is asked alone, and with
+# its yes the first packs are the only apps that start, as in a release
+# candidate on a handheld that is not open: any other is refused, and the
+# launcher says that it needs a newer ZyperOS and where System Update is.
+# The answer is kept as "first".
+APPS_BOX=2
 SYSTEM_FILE=/etc/zyperos/system
 SYSTEM_NOW=/tmp/zyperos_system
 APPS_KERNEL_LINE=/proc/version
@@ -1651,10 +1739,15 @@ apps_gone() {
 # system's version: APPS_WHY where not. No program.
 #
 # A level its apps need of a kernel must be named: with none, or with
-# something that is no level, nobody could say what its kernel lacks. And an
-# app must have been started on it once, by hand (APPS_TRIED). Until then a
-# release has no Apps there, and a test build can, which is how the first one
-# gets started. A test build is what the launcher calls one, by the version
+# something that is no level, nobody could say what its kernel lacks. And the
+# handheld must be open (APPS_OPEN=1). There the version is not looked at, so
+# what a release candidate opens, the release after it opens too. The kernel
+# is asked on an open handheld as on any other (apps_probe), and its no
+# closes Apps there.
+#
+# The rest is for a new handheld, whose device.sh is not open yet. A release
+# has no Apps there, and a test build can, which is how the first app gets
+# started. A test build is what the launcher calls one, by the version
 # alone (src/reportlink.c's report_test_build): a release candidate, rc.N, or
 # a test card's build, test.N at its end. The kernel's level holds in a test
 # build as in any other.
@@ -1687,6 +1780,12 @@ apps_first() {
 	done
 	return 1
 }
+# From here on the first packs are the only apps that start: for run_app,
+# and for zystore too, which mounts no other pack to read its name
+apps_first_only() {
+	APPS_FIRST_ONLY=1
+	export ZYPEROS_APPS_FIRST="$APPS_FIRST_PACKS"
+}
 apps_open() {
 	local pre=
 	APPS_FIRST_ONLY=
@@ -1696,28 +1795,24 @@ apps_open() {
 		APPS_WHY="its device.sh names no level its apps need of a kernel (APPS_KERNEL)"
 		return 1 ;;
 	esac
-	case $APPS_TRIED in
-	'' | 0* | *[!0-9]*) ;;
-	*) return 0 ;;
-	esac
-	APPS_WHY="no app was started on this handheld yet (device.sh's APPS_TRIED)"
+	[ "$APPS_OPEN" != 1 ] || return 0
+	APPS_WHY="apps are not open on this handheld yet (device.sh's APPS_OPEN)"
 	case $APPS_VERSION in *-*) pre=${APPS_VERSION#*-} ;; esac
 	case $pre in rc.*) ;; *) case ${pre##*-} in test.*) ;; *) return 1 ;; esac ;; esac
 	case $pre in *[0-9]) ;; *) return 1 ;; esac
 	case $pre in
 	rc.*)
 		case $APPS_FIRST_PACKS in *=[0-9a-f]*) ;; *) return 1 ;; esac
-		APPS_FIRST_ONLY=1
-		# For zystore too, which mounts no other pack to read its name
-		export ZYPEROS_APPS_FIRST="$APPS_FIRST_PACKS"
-		echo "apps: open here for the first packs alone, in a release candidate; no app was started on this handheld yet" >> "$LOG"
+		apps_first_only
+		echo "apps: open here for the first packs alone, in a release candidate; a release has no apps on this handheld yet" >> "$LOG"
 		return 0 ;;
 	esac
-	echo "apps: open here because this is a test build; no app was started on this handheld yet" >> "$LOG"
+	echo "apps: open here because this is a test build; a release has no apps on this handheld yet" >> "$LOG"
 	return 0
 }
 # The system an answer is for, into APPS_KEY: the running kernel's own line,
-# the image's version line and the level asked of the kernel. The version
+# the image's version line, the level asked of the kernel and the version
+# asked of the box. The image's version
 # alone into APPS_VERSION. No program.
 apps_key() {
 	local k= v= line
@@ -1729,31 +1824,44 @@ apps_key() {
 	fi
 	APPS_VERSION=${v#version }
 	APPS_KEY=
-	[ -n "$k" ] && [ -n "$v" ] && APPS_KEY="$k|$v|$APPS_KERNEL"
+	[ -n "$k" ] && [ -n "$v" ] && APPS_KEY="$k|$v|$APPS_KERNEL|$APPS_BOX"
 }
-# The kept answer, where it is this system's: APPS_KEPT_SAYS is "yes" or
-# "no <why>". False with none, another system's, or a file that is neither.
+# The kept answer, where it is this system's: APPS_KEPT_SAYS is "yes",
+# "first" (the first packs alone) or "no <why>". False with none, another system's, or a file that is neither.
 apps_kept() {
 	local key= says=
 	APPS_KEPT_SAYS=
 	[ -n "$APPS_KEY" ] && [ -f "$APPS_KEPT" ] || return 1
 	{ IFS= read -r key; IFS= read -r says; } < "$APPS_KEPT" 2> /dev/null
 	[ "$key" = "$APPS_KEY" ] || return 1
-	case $says in yes | "no "?*) APPS_KEPT_SAYS=$says; return 0 ;; esac
+	case $says in yes | first | "no "?*) APPS_KEPT_SAYS=$says; return 0 ;; esac
 	return 1
 }
 apps_keep() {
 	[ -n "$APPS_KEY" ] || return 0
 	printf '%s\n%s\n' "$APPS_KEY" "$1" > "$APPS_KEPT.new" 2>> "$LOG" && mv -f "$APPS_KEPT.new" "$APPS_KEPT" 2>> "$LOG"
 }
-# The kernel asked, and its answer kept. Run when the first app is started
+# The box and the kernel asked, and the answer kept. Run when the first app is started
 # on a system with no answer yet, never at a start of the handheld.
 apps_probe() {
-	local said rc
-	said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" 2>&1)
+	local said rc older=
+	said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" --box "$APPS_BOX" 2>&1)
 	rc=$?
+	case $rc in
+	21 | 125)
+		older=1
+		said=$("$ZYRUN" --probe --kernel "$APPS_KERNEL" 2>&1)
+		rc=$? ;;
+	esac
 	if [ "$rc" = 0 ]; then
 		APPS_CAN=1
+		if [ -n "$older" ]; then
+			echo "apps: this system's box is older than this ZyperOS folder asks for ($APPS_BOX): only the first packs start until System Update" >> "$LOG"
+			apps_keep first
+			apps_first_only
+			apps_hide first
+			return 0
+		fi
 		echo "apps: this system holds an app's box" >> "$LOG"
 		apps_keep yes
 		return 0
@@ -1786,18 +1894,16 @@ apps_ask() {
 		if [ -x "$ZYRUN" ] && [ -x "$ZYAPP" ]; then
 			apps_key
 			if apps_open; then
+				apps_kept
+				[ "$APPS_KEPT_SAYS" != first ] || apps_first_only
 				[ -z "$APPS_FIRST_ONLY" ] || apps_hide first
 				[ "${ZYPEROS_SYSTEM_FILE:-}" != /dev/null ] || return 0
 				APPS_SHOW=open
 				[ -z "$APPS_FIRST_ONLY" ] || APPS_SHOW="first $APPS_FIRST_PACKS"
-				if ! apps_kept; then
-					APPS_CAN=ask
-					return 0
-				fi
-				if [ "$APPS_KEPT_SAYS" = yes ]; then
-					APPS_CAN=1
-					return 0
-				fi
+				case $APPS_KEPT_SAYS in
+				'') APPS_CAN=ask; return 0 ;;
+				yes | first) APPS_CAN=1; return 0 ;;
+				esac
 				APPS_WHY=${APPS_KEPT_SAYS#no }
 			fi
 		else
@@ -2016,9 +2122,10 @@ run_app() {
 		echo "app: $id not started: no $dir/app.zyper" >> "$LOG"
 		return
 	fi
-	# A release candidate before the first app here (apps_open)
+	# A release candidate on a handheld that is not open (apps_open), or a
+	# system whose box is older than this folder asks for (apps_probe)
 	if [ -n "$APPS_FIRST_ONLY" ] && ! apps_first "$id"; then
-		echo "app: $id not started: on this handheld a release candidate starts only the first packs (APPS_FIRST_PACKS)" >> "$LOG"
+		echo "app: $id not started: this system starts only the first packs (APPS_FIRST_PACKS)" >> "$LOG"
 		app_no newer "$id"
 		return
 	fi
@@ -2167,9 +2274,16 @@ run_app() {
 		# equalizer's hook after alsa.conf where it has one. zyapp becomes
 		# zyrun and zyrun the app, the same process: PORT_PID is the app, and
 		# its group the app and what it started.
+		#
+		# The headsets' file, which ALSA_CONFIG_PATH names for the system's
+		# programs, is left out: it is not in the box, and alsa-lib says so in
+		# the app's log each time it reads its settings. Put in the box it
+		# would open no headset: that goes over the system bus, whose socket
+		# the box refuses.
 		( if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
+		  unset ALSA_CONFIG_PATH &&
 		  if [ -n "$eq" ]; then
-			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$APP_EQ_IN_BOX
+			export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$APP_EQ_IN_BOX
 		  fi &&
 		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 \
 			exec setsid "$ZYAPP" "$@" ) >> "$out" 2>&1 &
@@ -2322,6 +2436,7 @@ early_wait() {
 	exec 9<&-
 }
 
+[ "$HAS_PORTMASTER" = 1 ] && pm_put_back
 early_home
 # On USB Bluetooth images the controller and its playback PCM come and go.
 # ALSA must open this file once before any resident opens the speaker.
@@ -2597,8 +2712,8 @@ while : ; do
 		# The script, the game, the menu's tag, the system's Display row and
 		# whether MP4 plays on ("mp4", your PICO-8's), the second card's folder
 		# PortMaster installs ports in, the Bluetooth headset the sound goes
-		# to and, for a port that starts with Vulkan, its own FNA3D
-		# (src/portgfx.h), a tab between each (launch_port). Split by hand:
+		# to and, for a port that starts with Vulkan, its own FNA3D or
+		# "vulkan" (src/portgfx.h), a tab between each (launch_port). Split by hand:
 		# read would run the two tabs around a port's empty game together, as
 		# it does any whitespace in IFS
 		TAB=$(printf '\t')

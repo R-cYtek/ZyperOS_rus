@@ -175,7 +175,7 @@ static void slot_path(int slot, const char *end, char *out, size_t n)
 void port_saves_slot(int slot, char *state, size_t n, char *pic, size_t pn)
 {
 	if (state) slot_path(slot, "state", state, n);
-	if (pic) slot_path(slot, "bmp", pic, pn);
+	if (pic) slot_path(slot, "png", pic, pn);
 }
 
 bool port_saves_has_undo(void)
@@ -259,7 +259,7 @@ static void slot_picture(int slot)
 {
 	char pic[LIB_PATH * 2 + 32];
 
-	slot_path(slot, "bmp", pic, sizeof pic);
+	slot_path(slot, "png", pic, sizeof pic);
 	keep_drop_picture(pic);
 	if (!ps_picture(plat_flag(PORT_MENU_STILL), pic)) fprintf(stderr, "port states: no picture at %s\n", pic);
 }

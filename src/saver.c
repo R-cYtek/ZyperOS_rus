@@ -4,13 +4,18 @@
 
 #include "design.h"
 
-static const int LADDER[] = { 0, 30, 60, 120, 300, 600 };
+#include <stdio.h>
+
+static const int LADDER[] = { 0, 15, 30, 60, 120, 300, 600 };
 #define LADDER_N ((int)(sizeof LADDER / sizeof LADDER[0]))
 
 int saver_step(int seconds, int dir)
 {
-	int k, at = 2;               /* an unknown value starts from the default's rung */
+	int k, at = 0;
 
+	/* An unknown value starts from the default's rung */
+	for (k = 0; k < LADDER_N; k++)
+		if (LADDER[k] == SAVER_DEFAULT_S) at = k;
 	for (k = 0; k < LADDER_N; k++)
 		if (LADDER[k] == seconds) { at = k; break; }
 	at += dir;
@@ -112,6 +117,36 @@ bool saver_show_step(saver_show *s, unsigned now_ms, bool ready, float *alpha)
 bool saver_show_moving(const saver_show *s)
 {
 	return s->phase == SHOW_IN || s->phase == SHOW_OUT || s->tell.moved;
+}
+
+/* ---- its frames ------------------------------------------------------------- */
+
+static void most(unsigned *a, unsigned v)
+{
+	if (v > *a) *a = v;
+}
+
+void saver_frame_was(saver_frames *f, unsigned began, unsigned drawn, unsigned up)
+{
+	if (f->n) {
+		f->gap += up - f->last;
+		most(&f->gap_most, up - f->last);
+	}
+	f->n++;
+	f->last = up;
+	f->draw += drawn - began;
+	f->up += up - drawn;
+	most(&f->draw_most, drawn - began);
+	most(&f->up_most, up - drawn);
+}
+
+void saver_frames_say(const saver_frames *f, const char *memory, char *out, size_t n)
+{
+	const unsigned all = f->n ? f->n : 1, gaps = f->n > 1 ? f->n - 1 : 1;
+
+	snprintf(out, n, "%u frames, %u ms apart (%u at most), made in %u ms (%u), put up in %u ms (%u)%s%s", f->n,
+	         f->gap / gaps, f->gap_most, f->draw / all, f->draw_most, f->up / all, f->up_most,
+	         memory ? ", the memory " : "", memory ? memory : "");
 }
 
 /* ---- which one ------------------------------------------------------------- */

@@ -4,9 +4,11 @@
 #include "ds/mark.h"   /* ds_bar_in */
 
 #include "about.h"
+#include "albumkeys_screen.h"
 #include "aout_route.h"
 #include "codepage.h"
 #include "app.h"
+#include "device/desk.h"   /* desk_note_focus: tools/desk's `state` */
 #include "devmode.h"
 #include "devmode_screen.h"
 #include "hotpanel.h"   /* hotpanel_code_side */
@@ -15,6 +17,7 @@
 #include "ingame_screen.h"
 #include "levels.h"
 #include "menu_panel.h"
+#include "nowplaying_screen.h"
 #include "panel.h"
 #include "keyhints.h"
 #include "report_screen.h"
@@ -496,14 +499,28 @@ void controls_draw(app *a, const ds_tabs *tabs)
 	g_menu_tabs = NULL;
 }
 
-void controls_screen(app *a)
+void controls_screen(app *a) { controls_screen_at(a, CTL_SHELF); }
+
+/* Album's page has the buttons its Shortcuts gave it */
+static void controls_album_keys(void)
 {
-	ds_tabs tabs = controls_tabs(CTL_SHELF);
+	abk_keys k;
+
+	album_keys_load(&k);
+	ctl_set_album((const char *const[]){ abk_name(k.key[ABK_OUT]), abk_name(k.key[ABK_IN]) },
+	              (const char *const[]){ abk_name(k.key[ABK_PREV]), abk_name(k.key[ABK_NEXT]) },
+	              abk_of(&k, IN_START) < 0);
+}
+
+void controls_screen_at(app *a, ctl_page page)
+{
+	ds_tabs tabs = controls_tabs(page);
 	bool done = false;
 	int lv = panel_open();
 	float k;
 
 	ctl_set_chords(&plat_profile()->chords);
+	controls_album_keys();
 	{
 		/* Every Game's hotkeys, as MENU > System > Hotkeys sets them */
 		hk_table hk;
@@ -515,8 +532,14 @@ void controls_screen(app *a)
 	while (!done && !want_quit && a->running) {
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
+		mp4_screen_poll();
 		if (a->in.quit_requested) { a->running = false; return; }
-		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); return; }
+		if (a->in.pressed[IN_POWER] || idle_due(a)) {
+			/* From MP4's MENU, over a paused game: as MP4 does it */
+			if (mp4_up()) mp4_power(a);
+			else power_off(a);
+			return;
+		}
 		if (menu_leaving(a)) done = true;
 		/* SELECT opens MP4 here as it does on every other menu screen -
 		 * which is one of the things this page exists to tell you. */
@@ -531,6 +554,9 @@ void controls_screen(app *a)
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
 		controls_draw(a, &tabs);
+#ifdef ZYPEROS_DESK
+		desk_note_focus(T(S_SYSMENU_CONTROLS), tabs.at, tabs.name(tabs.at));
+#endif
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);

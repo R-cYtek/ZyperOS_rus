@@ -231,12 +231,12 @@ out=$(report libEGL.so 0)
 has "status 0" && ok "report: a mount that worked, no message" || bad "report: status 0 in '$out'"
 
 # ...opened with what the player reads first: what the card lacks, the three
-# steps of ZyperOS Installer's Update card and the help page, in the
+# steps of ZyperOS Installer's Update ZyperOS and the help page, in the
 # handheld's own words (its /etc/default/closed, the Brick's without one)
 [ "$(printf '%s\n' "$out" | head -n 1)" = "This card needs ZyperOS Installer." ] &&
 	ok "report: opens with what the card needs" || bad "report: first line '$(printf '%s\n' "$out" | head -n 1)'"
 has "It lacks the Brick's graphics and Wi-Fi files, which the TrimUI Brick needs to start." &&
-	has "  2. Pick your handheld, then this card, then Update card." && has "Help: https://zyperos.com/fix/" &&
+	has "  2. Choose Update ZyperOS, then this card." && has "Help: https://zyperos.com/fix/" &&
 	ok "report: the Brick's words, the steps and the help page" || bad "report: the plain words in '$out'"
 printf 'CLOSED_WHAT="ARM'"'"'s graphics library"\nCLOSED_HANDHELD="TrimUI Smart Pro S"\n' > "$T/closed-default"
 out=$(CLOSED_DEFAULT=$T/closed-default report libEGL.so 0)

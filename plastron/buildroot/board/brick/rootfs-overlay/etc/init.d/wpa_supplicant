@@ -152,7 +152,7 @@ why() {
 		fi
 	done < "$CLOSED_LIST"
 	[ $bad = 1 ] &&
-		echo "wifi: to put the chip's files back: Update card in the ZyperOS Installer on a computer," \
+		echo "wifi: to put the chip's files back: Update ZyperOS in the ZyperOS Installer on a computer," \
 			"or a System Update to a newer system (each checks every file's SHA-256)"
 	return 0
 }

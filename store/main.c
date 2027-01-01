@@ -53,7 +53,7 @@ static const char *knob(const char *name, const char *otherwise)
 static struct {
 	char card[300], apps[320], store[340], partial[340];
 	char cacert[PATH_MAX];
-	const char *keys, *source, *mirror, *zyapp, *running, *free_bytes;
+	const char *keys, *image, *source, *mirror, *zyapp, *running, *free_bytes;
 	bool any_scheme;        /* the check's build with its own source or mirror */
 	int level;
 } C;
@@ -623,8 +623,8 @@ static bool manifest_in(const char *dir, zypack_manifest *m, char *why, size_t w
 }
 
 /* Whether a pack of the card may be opened at all. Where launch.sh starts
- * the first packs alone (a release candidate on a handheld that no app was
- * tried on), it names them in ZYPEROS_APPS_FIRST, "id=SHA-256" with spaces
+ * the first packs alone (a release candidate on a handheld that is not
+ * open yet), it names them in ZYPEROS_APPS_FIRST, "id=SHA-256" with spaces
  * between, and no other pack is mounted, here as there. The name only takes
  * away: without it every pack may, as in a release. */
 static bool pack_may_open(const char *id, const char *pack)
@@ -796,11 +796,26 @@ static bool state_write(const appcat *cat)
 
 /* ---- the list ------------------------------------------------------------------ */
 
-/* The kept list, its signature checked again. False with why. */
+/* The seq of the list this system's image brought for its level, 0 with none
+ * or with one that does not verify. It is read into g_arena: a list read
+ * before this is gone after it. */
+static long long image_seq(void)
+{
+	appcat cat;
+
+	return appcat_load_kept(C.image, C.keys, C.level, g_arena, APPCAT_ARENA_MAX, &cat, NULL, 0) == APPCAT_OK ? cat.seq : 0;
+}
+
+/* The newest list this handheld has, its signature checked again: the card's
+ * kept one, or the image's (STORE_IMAGE_LISTS) where the card keeps none, one
+ * that is no list, or an older one. False with why. */
 static bool list_load(appcat *cat, char *why, size_t why_len)
 {
+	long long image = image_seq();
 	appcat_result res = appcat_load_kept(C.store, C.keys, C.level, g_arena, APPCAT_ARENA_MAX, cat, why, why_len);
 
+	if (image && (res != APPCAT_OK || cat->seq < image))
+		res = appcat_load_kept(C.image, C.keys, C.level, g_arena, APPCAT_ARENA_MAX, cat, why, why_len);
 	if (res == APPCAT_NONE) snprintf(why, why_len, "the card keeps no list yet");
 	return res == APPCAT_OK;
 }
@@ -837,6 +852,7 @@ static int do_refresh(appcat *cat, bool *have)
 	char url[1200], path[PATH_MAX], err[300], why[APPCAT_WHY_MAX];
 	char *kept = malloc(APPCAT_FILE_MAX);
 	size_t kept_len = 0;
+	long long seq, image;
 	struct membuf b;
 	appcat_result res;
 	bool same;
@@ -851,7 +867,7 @@ static int do_refresh(appcat *cat, bool *have)
 		*have = list_load(cat, why, sizeof why);
 		if (*have) { S.seq = cat->seq; S.apps = cat->napps; }
 		if (got == GOT_LATER) {
-			say("offline", *have ? "no network (%s): the list kept on the card is the last good one"
+			say("offline", *have ? "no network (%s): the last good list holds"
 			                     : "no network (%s), and the card keeps no list yet", err);
 			return ZYSTORE_LATER;
 		}
@@ -871,7 +887,17 @@ static int do_refresh(appcat *cat, bool *have)
 	if (!kept || !read_whole(path, kept, APPCAT_FILE_MAX, &kept_len)) kept_len = 0;
 	same = kept_len == b.n && !memcmp(kept, b.p, b.n);
 	free(kept);
-	res = appcat_keep(C.store, C.keys, C.level, b.p, b.n, g_arena, APPCAT_ARENA_MAX, cat, why, sizeof why);
+	/* The image's list is a floor as the kept one is: a stop it has is not
+	 * hidden by an old list. Bytes with no seq go on to appcat_keep, which
+	 * says what is wrong with them */
+	image = image_seq();
+	seq = appcat_seq(b.p, b.n, C.level);
+	if (seq > 0 && seq < image) {
+		res = APPCAT_OLDER;
+		snprintf(why, sizeof why, "its seq %lld is lower than %lld, that of the list this system came with", seq, image);
+	} else {
+		res = appcat_keep(C.store, C.keys, C.level, b.p, b.n, g_arena, APPCAT_ARENA_MAX, cat, why, sizeof why);
+	}
 	free(b.p);
 	if (res != APPCAT_OK) {
 		char kept_why[APPCAT_WHY_MAX];
@@ -1843,6 +1869,7 @@ int main(int argc, char **argv)
 	else snprintf(C.cacert, sizeof C.cacert, "%s/ZyperOS/cacert.pem", C.card);
 	C.level = ZYAPP_API;
 	C.keys = knob("ZYSTORE_CHECK_KEYS", APPCAT_KEYS);
+	C.image = knob("ZYSTORE_CHECK_IMAGE", STORE_IMAGE_LISTS);
 	C.source = knob("ZYSTORE_CHECK_SOURCE", STORE_SOURCE);
 	C.mirror = knob("ZYSTORE_CHECK_MIRROR", NULL);
 	C.zyapp = knob("ZYSTORE_CHECK_ZYAPP", STORE_ZYAPP);

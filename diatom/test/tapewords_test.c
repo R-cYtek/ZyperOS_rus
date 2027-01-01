@@ -10,15 +10,20 @@
 #include "tapewords.h"
 
 static const char *const LINES[][3] = {
-	{ "VIDEO", "SAVED", "" }, { "VIDEO", "FAILED", "" }, { "LOADED", "", "HOLD L2 TO GO BACK" },
+	{ "LOADED", "", "HOLD L2 TO GO BACK" },
 	{ "RESET", "", "SELECT+L2 TO GO BACK" }, { "INDEX", "-0:12", "BEFORE THE LOAD" }, { "INDEX", "-0:12", "BEFORE THE RESET" },
-	{ "INDEX", "-0:12", "YOUR SAVE" }, { "STILL", "-0:12", "YOUR MARK" }, { "NO VIDEO", "HERE", "" }, { "NO VIDEO", "", "" },
-	{ "ONE AT", "A TIME", "" }, { "SAVING", "0:28", "" }, { "PRESS ANY", "BUTTON >", "WARIO LAND 4" },
+	{ "INDEX", "-0:12", "YOUR SAVE" }, { "STILL", "-0:12", "YOUR MARK" },
+	{ "PRESS ANY", "BUTTON >", "WARIO LAND 4" },
 	{ "LAST TIME", "ON...", "ANY BUTTON SKIPS" }, { "NO MARK", "ON THE TAPE", "" }, { "NO MARK", "IN THIS GAME", "" },
 	{ "MARK", "SET", "" },
 	{ "NOT WITH A", "LINK CABLE", "" }, { "SAVED SINCE", "THE MARK", "" }, { "RETRY", "FAILED", "" }, { "NO MORE", "MARKS", "" },
 	{ "START", "-0:30", "WARIO LAND 4" }, { "LET GO", "TO UNDO", "" }, { "REWIND", "UNDONE", "" }, { "LOAD", "UNDONE", "" },
-	{ "RESET", "UNDONE", "" }, { "TRY 3", "", "LAST TRY 0:12.3" }, { "REW <<", "-0:12", "WARIO LAND 4" }, { "FF >>", "2X", "" }
+	{ "RESET", "UNDONE", "" }, { "TRY 3", "", "LAST TRY 0:12.3" },
+	{ "SAVING", "0:30", "" }, { "CLIP", "SAVED", "" }, { "CLIP", "FAILED", "" }, { "NO CLIP", "HERE", "" }, { "NO CLIP", "WITH CHEATS", "" }, { "NO CLIP", "IN THIS GAME", "" },
+	{ "ONE AT", "A TIME", "" }, { "NO MORE", "CLIPS", "" }, { "SET START", "0:12", "" }, { "SET END", "0:15", "" },
+	{ "TOO SHORT", "", "" }, { "SAVING", "VIDEO", "B CANCELS" }, { "VIDEO", "SAVED", "" }, { "VIDEO", "FAILED", "" }, { "NO VIDEO", "", "" },
+	{ "PRACTICE", "", "MENU GOES BACK" },
+	{ "REW <<", "-0:12", "WARIO LAND 4" }, { "FF >>", "2X", "" }
 };
 #define N ((int)(sizeof LINES / sizeof *LINES))
 static int g_fail, g_pass;

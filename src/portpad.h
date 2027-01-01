@@ -13,6 +13,19 @@
  * tools/portroot.c: "REAL=COPY" pairs (src/portroot.h, portroot_pad) */
 #define PORTPAD_ENV "ZYPEROS_PORT_PAD"
 
+/* The environment's name for the buttons' own files, from portkeys to the
+ * in-game menu it starts over the port (src/device/padgift.h):
+ *
+ *     up=MICROSECONDS motor=NODE NODE:FD NODE:FD...
+ *
+ * `up` is when the MENU that opened the menu was let go (CLOCK_MONOTONIC), 0
+ * where no MENU did; NODE the N of /dev/input/eventN; `motor` the one with the
+ * handheld's motor, -1 for none. A grab (EVIOCGRAB) is the file's, so it is both
+ * programs': the menu may take one and need not let go of it, portkeys lets go
+ * of every one when the menu has ended, however it ended (pads_free). */
+#define PORTPAD_GIFT "ZYPEROS_MENU_PADS"
+#define PORTPAD_GIFT_MAX 8
+
 #ifdef __linux__
 #include <linux/input.h>
 #include <stdbool.h>

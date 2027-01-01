@@ -734,6 +734,28 @@ grep -q '$(INSTALL) -D -m 0755 $(@D)/$(ZYPEROS_BUILD_DIR)/libzyper.so.1 $(TARGET
 	grep -q '$(TARGET_DIR)/usr/share/zyperos/sdk/facts' $Z && grep -q '^	$(ZYPEROS_INSTALL_SDK)$' $Z &&
 	ok "every image carries it in /usr/lib, and the facts in /usr/share/zyperos/sdk/facts (plastron's package/zyperos)" ||
 	bad "plastron's package/zyperos does not install libzyper.so.1 and the facts"
+# The facts without their videos, by the recipe itself on a copy: one for each
+# file that names a video, that file less those lines, and no other
+nov=$(mktemp -d "$B/novideo.XXXXXX") && mkdir -p "$nov/usr/share/zyperos/sdk/facts" && cp sdk/facts/*.txt "$nov/usr/share/zyperos/sdk/facts/"
+sed -n '/sdk\/facts && for f in /,/ done$/p' $Z | sed -e "s|\$(TARGET_DIR)|$nov|" -e 's/\$\$/$/g' -e 's/\\$//' > "$nov/recipe"
+if [ -s "$nov/recipe" ] && sh "$nov/recipe"; then
+	want=0 wrong=
+	for f in sdk/facts/*.txt; do
+		n=$nov/usr/share/zyperos/sdk/facts/$(basename "$f" .txt)-novideo.txt
+		if grep -q '^video ' "$f"; then
+			want=$((want + 1))
+			grep -v '^video ' "$f" | cmp -s - "$n" || wrong="$wrong $f"
+		else
+			[ ! -e "$n" ] || wrong="$wrong $f"
+		fi
+	done
+	[ $want -gt 0 ] && [ -z "$wrong" ] &&
+		ok "every image has the facts of $want that play video also without it, for a board that does not (src/appenv.h)" ||
+		bad "the image's facts without video are wrong for:${wrong:- none that plays one}"
+else
+	bad "plastron's package/zyperos does not make the facts without video"
+fi
+rm -rf "$nov"
 
 # The faces: libzyper looks, with no ZY_FONTS, in the image's copy of what it
 # puts on the card; the payload has Lexend and the other faces by those names

@@ -315,14 +315,14 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out);
  *
  * Album Art and Get Lyrics, wherever songs are and gone with no Wi-Fi at
  * all, and Rescan Folder for what was copied onto the card while the
- * handheld was on.
+ * handheld was on. Controls, everywhere: MENU > Controls on MP4's page.
  *
  * Quit, the last row, leaves MP4 for the screen it was opened from, as the
  * in-game menu's Quit leaves a game, and X does it from any row (its glyph
  * at the row's right, MENU_KEY_X). What plays keeps playing. */
 typedef enum { SMM_RULE, SMM_SORT, SMM_VIEW, SMM_LOOK, SMM_TAPE, SMM_SLEEP, SMM_REPEAT, SMM_EQ,
-               SMM_LOCK, SMM_ART, SMM_LYRICS, SMM_RESCAN, SMM_QUIT } sm_mp4_row;
-#define SM_MP4_ROWS 16
+               SMM_LOCK, SMM_ART, SMM_LYRICS, SMM_RESCAN, SMM_CONTROLS, SMM_QUIT } sm_mp4_row;
+#define SM_MP4_ROWS 17
 
 /* Where MP4's menu opens: over a shelf of covers (Albums, Audiobooks,
  * Videos), over a page of the Library, over one of its Videos pages, or

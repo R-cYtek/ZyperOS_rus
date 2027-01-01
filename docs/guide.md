@@ -113,7 +113,7 @@ The Pixel 2 has no radio of its own. A USB Wi-Fi adapter in its USB-C port gives
 
 ### The first start
 
-The first time ZyperOS starts on a handheld, Zyper says hello in each of its eleven languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Y in those details (a favorite), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, recording where your handheld can (MENU+L1 held to start, and pressed to stop), locking the screen (MENU+L2) and unlocking it (SELECT and START held), Quick Settings (SELECT, then practice in a game), the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels. The first time, the screen starts at full brightness, and so does the volume where the handheld can tell that no headphones are in (the R36S and the RG35XX SP cannot, and keep their usual volume). Both stay as you leave them.
+The first time ZyperOS starts on a handheld, Zyper says hello in each of its eleven languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Y in those details (a favorite), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, recording where your handheld can (MENU+L1 held to start, and pressed to stop), locking the screen (MENU+L2) and unlocking it (SELECT and START held), Quick Settings (SELECT, then practice in a game), the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song, or a Grid's size). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels. The first time, the screen starts at full brightness, and so does the volume where the handheld can tell that no headphones are in (the R36S and the RG35XX SP cannot, and keep their usual volume). Both stay as you leave them.
 
 Then he asks five things, each shown as you look at it: the theme, the home screen, the screensaver (Clock, Game Videos or Album; stay on one for two seconds and it plays, nearly as large as the screen), the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold; the foot of the screen names both, **A** Choose and **START** Skip. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Help > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
 
@@ -327,7 +327,7 @@ From 1.1.2, ZyperOS runs on the Anbernic RG35XX SP, a clamshell on Allwinner's H
 - **Its screen, keys and speaker.** Its 640x480 screen on either panel, its keys as printed (the d-pad, A, B, X, Y, L1, L2, R1, R2, SELECT, START and **MENU**), and its speaker. It has no sticks and no brightness keys: **MENU** with **VOL+** or **VOL-** sets the brightness, as on the Pixel 2. The tutorial and the Controls tab draw it open flat.
 - **Wi-Fi is built in,** for Wi-Fi File Transfer, box art, System Update, [Player 2](#player-2) on a phone and the [Link Cable](#link-cable), with no adapter.
 - **A second card for games** goes in **TF2/EXT**, with the handheld off, from 1.1.3: its games join the library ([Storage](#storage)). ZyperOS stays on the card in **TF1/INT**.
-- **New, and nobody has tried them on an RG35XX SP yet:** Player 2, the Link Cable, [Screen Colors and Night Mode](#screen-colors-and-night-mode), [rumble](#rumble) and [Flash Drive](#plugging-into-a-computer). Tell us [on the Board](https://zyperos.com/board) how they do on yours.
+- **New, and nobody has tried them on an RG35XX SP yet:** Player 2, the Link Cable, [Screen Colors and Night Mode](#screen-colors-and-night-mode) and [rumble](#rumble). Tell us [on the Board](https://zyperos.com/board) how they do on yours.
 - **PortMaster and its ports, and OpenBOR,** from 1.1.3 ([PortMaster](#portmaster)). By cocaodev, who tried ports on one unit.
 - **A TV on the mini HDMI port,** from 1.1.3, shows the picture, and the sound stays on the handheld's speaker. A TV plugged in during a download or a File Transfer waits until that is done. One that you unplug while a port runs leaves the handheld's screen dark until the port ends.
 - **Not on it yet:** your own PICO-8, the Charge Limit, the Link Cable over a USB cable and Bluetooth.
@@ -555,7 +555,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **Left/Right** | move left or right along the shelf |
 | **Up/Down** | jump to the previous or next initial on the games shelf, and the letter you land on shows big for a moment. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
 | **L1/R1** | jump three systems on the systems row, seven games on a games shelf, coming round at the ends. In the grid and the list, a screenful or to the last game, then round to the first |
-| **L2/R2** | In the games Grid, **L2** makes the covers smaller. **R2** makes them larger. The handheld keeps the size for all games grids. On Home and other shelf views, these buttons select the previous or next song. MP4 takes priority during playback. For a book, they change chapters. |
+| **L2/R2** | In the games Grid, **L2** makes the covers smaller. **R2** makes them larger. The handheld keeps the size for all games grids. In Home's Grid they do the same to the systems, with a size of its own. On Home's Spotlight and Gallery and in other shelf views, these buttons select the previous or next song. MP4 takes priority during playback. For a book, they change chapters. |
 | **A** | open a system, a folder of games, or start a game |
 | **B** | up one folder of games, or back to the systems row from a shelf's top |
 | **X** | the details of the game under the cursor, with **Favorite** and **Delete Game** among their rows. **Y** there makes the game a favorite, or no longer one, from any row. X is the same on every list: more about what is under the cursor |
@@ -680,11 +680,12 @@ keyboard. There **B** deletes, and with nothing left to delete it closes the
 search, as in every search. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
-**MENU > Controls** lists the buttons in six tabs, each drawn as your
+**MENU > Controls** lists the buttons in eight tabs, each drawn as your
 handheld prints it (the Pixel 2's round SE and ST keys, the Brick's square and
 play keys), with "+" for buttons held together and "," for one press after the
 other.
-**L1** and **R1**, or Left and Right, change the tab. The tabs cover movement, the shelf, games, hotkeys, MP4, and common controls.
+**L1** and **R1**, or Left and Right, change the tab. The tabs cover movement, the shelf, games, hotkeys, MP4, Album, a clip, and common controls.
+**Controls** in MP4's MENU and in Album's opens their own tab.
 The shelf always runs horizontally.
 
 **Changing a button.** The in-game menu's **Controls** tab (MENU in a game, then
@@ -1282,9 +1283,9 @@ handheld never turns off sooner than before.
 </div>
 
 The screensaver comes on when nothing has been pressed on the home screen or a
-shelf for the time you pick, a minute to start with. **Any button** goes back
-to the shelf as it was, and does nothing else. The volume and brightness
-buttons change their own setting and leave it be.
+shelf for the time you pick, 15 seconds to 10 minutes, a minute to start with.
+**Any button** goes back to the shelf as it was, and does nothing else. The
+volume and brightness buttons change their own setting and leave it be.
 
 **MENU > Screensaver > Shows** picks what plays. A opens the list, with a
 picture of each, and the tutorial asks for it too. Rest on one for two
@@ -1549,14 +1550,14 @@ goes a system at a time.
 When the card has a picture, Home shows **Album** after **MP4** and before **Ports**.
 Album keeps this position even when the media library is empty.
 It holds every screenshot you take (MENU+L1, under
-Hotkeys above), every recording of a game, and every picture you put in the card's **`Pictures`**
+Hotkeys above), every recording of a game, every clip you save from a rewind, and every picture you put in the card's **`Pictures`**
 folder, PNG or JPEG, in folders of your own if you like. **A** opens it.
 
 - **Library** is every picture, the newest first, under a heading for each
   day: Today, Yesterday, the weekday, then the date, then the month and the
   year for older ones.
 - **Albums** (L1 and R1 change the tab) sorts them: **Favorites**,
-  **Pictures** (your own), **Videos** (your recordings, once you have one),
+  **Pictures** (your own), **Videos** (your recordings and clips, once you have one),
   one album for each game, and **Recently Deleted**. A opens an album and B
   goes back.
 
@@ -1568,11 +1569,29 @@ Systems can hide Album.
 row and every day has its heading. Zoomed out, the pictures are grouped by
 month, then by year. Album remembers the zoom.
 
-**START** with a picture open plays a slideshow from there: each picture for
-six seconds, then a fade into the next, until you press a button.
+**Y** sorts the Library: `Newest First`, `Oldest First`, `Game Name`, `System` or
+`Largest First`.
 
-**MENU** in Album has **Play Slideshow**, **Sort By** (`Newest First` to start with, or `Oldest
-First`), **Zoom**, and **Shortcuts**: which button zooms, and which
+**Select Several**, in MENU, is for many pictures at once. **A** picks one,
+**START** picks all, and **X** has what you can do with them: add them to your favorites,
+delete them, bring them back from Recently Deleted, or save your Immich photos to
+the handheld. **B** leaves it.
+
+**START** with a picture open plays a slideshow from there, with music from your card.
+A song that already plays goes on. With none, your favorite songs play.
+
+| Button | What it does |
+|---|---|
+| **A** | pauses the pictures and the music, and plays on |
+| **Left** and **Right** | the picture before and the next one |
+| **L1** and **R1** | the song before and the next one |
+| **X** | **Music** (your favorites, all songs, a playlist, an album or `Off`), **Each Picture** (3, 6 or 10 seconds), **Order** and **Song Names** |
+| **B** | ends it |
+
+MP4 keeps its own place: after the slideshow, its song is where it was.
+
+**MENU** in Album also has **Play Slideshow**, **Sort By**, **Zoom**, **Controls**
+(every button of Album), and **Shortcuts**: which button zooms, and which
 changes the tab or the day. Press A on one, then the button you
 want for it: L1, R1, L2, R2 or START. If another shortcut has that
 button, Album asks to swap them. **Reset Shortcuts** puts them all back.
@@ -1583,10 +1602,38 @@ pictures so nothing covers the picture. They stay hidden while you step
 through the others, until you press A again.
 **R2** zooms in, up to four times, and the d-pad then moves the picture;
 **L2** zooms out, and B shows the whole picture again. B goes back.
-A recording has a play mark: there **A** plays it and pauses it, and the bar
-at the foot shows where it is. The name and the strip go away while it plays,
-and any button brings them back, or only **A** if you hid them. Music that was playing in MP4 waits, and goes
-on when you leave the recording. A recording does not zoom.
+A recording has a play mark: there **A** plays it over the whole screen, as
+MP4 plays a video. The buttons are a clip's (below), but **Left** and
+**Right** go ten seconds back or ahead a tap, further the longer you hold
+them, and one picture while it is paused. The controls go away while it
+plays, and any button brings them back. Music that was playing in MP4 waits,
+and goes on when you leave the recording. A recording does not zoom.
+
+A **clip** has a play mark too. It is the last 30 seconds of a game, saved
+with X while you hold Rewind (Rewind, below). It is not a video: the game
+itself plays it, so it is sharp and small. **A** plays it, and then:
+
+| Button | What it does |
+|---|---|
+| **A** | pauses, and plays on |
+| **L2** and **R2**, held | rewind and fast forward, with sound |
+| **Left** and **Right** | a tap goes 5 seconds back or ahead, or one picture while it is paused. Held, they run through the whole clip in about 2 seconds, with no sound |
+| **Y** | slow motion |
+| **L1** and **R1** | the clip before and the clip after |
+| **X** | the clip's menu |
+| **B** | back to Album |
+
+The menu has **Play from Here**, which lets you play the game from that
+moment. It is a practice run: nothing you do there is saved. MENU there has
+**Continue** and **Back to Clip**. The menu also has **Loop** (`Off`, `Whole
+Clip` or `Section`); **Save This Frame**, a screenshot of it; **Trim**, which
+saves a part as a new clip; **Name**; and **Export as Video**, which makes an
+MP4 to share and keeps the clip. Your save, your resume point and your play
+time are never touched. A clip needs its game on the card, and the emulator it
+was made with: after an update that changes that emulator, Album says so and
+the clip shows only its picture. Clips do not go to [Immich](#immich); export
+one as a video for that.
+
 **X** opens **Details**, here and on the page:
 
 | Row | What it does |
@@ -1877,13 +1924,23 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   Advance, the six-button switch on TurboGrafx-16, and keypad 3 and 1 on Atari
   5200 (L1 still shows the whole keypad).
 - **While you hold Rewind:** Left and Right step one picture at a time, Up and
-  Down jump to a save or a mark, A sets a mark, B goes back to it and times
-  each try, and X saves the tape so far as a video. A mark lasts as long as the
+  Down jump to a save or a mark, A sets a mark, and B goes back to it and
+  times each try. A mark lasts as long as the
   tape does (**Rewind Length**). B keeps the game as it was first, for **Undo
   Load** in the menu, and does not go back past a save the game made since.
   There are no marks where the emulator keeps the save to itself, as ZyperOS
   cannot see it there: Neo Geo Pocket, Atari Lynx, Pokémon Mini, arcade, MAME,
   Neo Geo, MSX2, 3DO and PICO-8.
+- **Save a clip:** press X while you hold Rewind. It saves the last 30
+  seconds of play, wherever on the tape you are, and
+  [Album](#album) plays it. Clips work for NES, SNES, Game Boy, Game Boy
+  Color, Game Boy Advance, Genesis, Sega CD, 32X, Master System, Game
+  Gear, SG-1000, TurboGrafx-16, Neo Geo Pocket, WonderSwan, Atari 2600,
+  5200, 7800 and Lynx, ColecoVision, Virtual Boy, Pokémon Mini,
+  PlayStation, 3DO, MSX2, Arcade, MAME, Neo Geo and PICO-8 games. They
+  are not ready yet for Doom, Vectrex, Nintendo DS, Neo Geo CD and J2ME
+  games, nor for emulators you added yourself: X says NO CLIP / IN THIS
+  GAME there.
 - **After a Load or a Reset:** rewind to before it, and it is undone.
 
 **Rewind and Speed > Button Guide** lists all of these with your own buttons.
@@ -2444,7 +2501,7 @@ music, says what the cable does now, and **A** opens the list:
 |---|---|
 | **Charge Only** | where each plug starts: nothing more |
 | **Web Portal** | opens USB File Transfer, the page in the computer's browser, with the link to the computer for as long as that screen is open |
-| **Flash Drive** | the card's ZYPEROS drive becomes a USB drive the computer opens like any other, with no driver (Windows 10 too). On the Smart Pro S from 1.1.3, in its bottom port. On the RG35XX SP from 1.1.3 too, and nobody has tried it on one yet. It is ZYPEROS alone (games, music, saves), not the whole card: the computer sees "ZyperOS Games partition", and ZyperOS Installer lists it and never writes a system there: to install or erase, put the card in a card reader. It can put an update on it for [System Update](#system-update) to install, though: **Update over Flash Drive**, as the screen says under the eject line. ZyperOS steps aside: the screen says "Connected as a flash drive", with two tiles under it, Download (to the card) and Upload (from the card): each says, once a second, how fast it moves that way (its mark lit while it moves) and how much moved since the start (the handheld sees blocks, not files, so there is no time left). "Eject it on the computer to finish." When you eject it on the computer, or pull the cable, the card comes back (checked first if the computer left it unfinished) and ZyperOS starts again where it was. POWER meanwhile stops it and turns the handheld off safely, and B ejects it from the handheld (both hints at the foot); if the computer wrote to the card in the last few seconds, B asks first, since it may still be copying. Ejecting on the computer is still the best way. MENU and a volume key change the brightness there too, with the level on the side lights as on the shelf. If something still uses the card, nothing is shared and ZyperOS comes back. "The card is still shared" means that the drive did not let the card go: take the cable out, press POWER, and turn the handheld on again. ZyperOS never uses the card while a computer can write to it. With a second card in ([Storage](#storage)), the computer gets both cards, as two drives, and the screen says so: "The computer sees two drives: ZYPEROS and the second card." (or the card's own name) |
+| **Flash Drive** | the card's ZYPEROS drive becomes a USB drive the computer opens like any other, with no driver (Windows 10 too). On the Smart Pro S from 1.1.3, in its bottom port. On the RG35XX SP from 1.1.3 too. It is ZYPEROS alone (games, music, saves), not the whole card: the computer sees "ZyperOS Games partition", and ZyperOS Installer lists it and never writes a system there: to install or erase, put the card in a card reader. It can put an update on it for [System Update](#system-update) to install, though: **Update over Flash Drive**, as the screen says under the eject line. ZyperOS steps aside: the screen says "Connected as a flash drive", with two tiles under it, Download (to the card) and Upload (from the card): each says, once a second, how fast it moves that way (its mark lit while it moves) and how much moved since the start (the handheld sees blocks, not files, so there is no time left). "Eject it on the computer to finish." When you eject it on the computer, or pull the cable, the card comes back (checked first if the computer left it unfinished) and ZyperOS starts again where it was. POWER meanwhile stops it and turns the handheld off safely, and B ejects it from the handheld (both hints at the foot); if the computer wrote to the card in the last few seconds, B asks first, since it may still be copying. Ejecting on the computer is still the best way. MENU and a volume key change the brightness there too, with the level on the side lights as on the shelf. If something still uses the card, nothing is shared and ZyperOS comes back. "The card is still shared" means that the drive did not let the card go: take the cable out, press POWER, and turn the handheld on again. ZyperOS never uses the card while a computer can write to it. With a second card in ([Storage](#storage)), the computer gets both cards, as two drives, and the screen says so: "The computer sees two drives: ZYPEROS and the second card." (or the card's own name) |
 | **Developer (SSH)** | development images only, beside Flash Drive: the link stays on until the cable comes out, for the image's own SSH |
 
 Unplugging always goes back to charging only. With Developer Mode on, SSH
@@ -2722,17 +2779,21 @@ When a port runs, ZyperOS steps aside to give it the memory, puts its own PortMa
 
 If PortMaster closes with an error, ZyperOS says so when it comes back, with the line of PortMaster's log that tells what went wrong, and offers **Reinstall**. **Reinstall PortMaster** is also on PortMaster's details (**X** on its entry). It puts a fresh copy of PortMaster's latest stable release on the card: your ports, their saves, the runtimes and the themes you downloaded stay, and PortMaster's own settings start over. Before each start, ZyperOS also removes a PortMaster list or settings file that a cut-off write left half-written, so PortMaster makes it again instead of closing as it starts. A port whose `port.json` leaves something out no longer keeps PortMaster from opening either: ZyperOS puts the PortMaster team's own fix for it into the stable release, which does not have it yet.
 
-**Graphics.** Press **X** on any port to open its details. **Default** means the port uses its own graphics settings. The cursor skips this row when you cannot change it. This applies to ports with save states, ports without a compatible FNA3D library and handhelds without ZyperOS's FNA3D. You see the same row for a port on the second card or in Favorites or Search.
+**Graphics.** Press **X** on any port to open its details. **Default** means the port uses its own graphics settings. The cursor skips this row when you cannot change it. This applies to ports with save states, ports that cannot use Vulkan on your handheld and handhelds without ZyperOS's Vulkan for ports. You see the same row for a port on the second card or in Favorites or Search.
 
-**Vulkan.** From 1.1.3, some FNA games can use **OpenGL** or **Vulkan** on the GKD Pixel 2, the R36S family and the BatleXP G350. Examples include Celeste and TMNT: Shredder's Revenge. Press **Left**, **Right** or **A** on **Graphics** to change the renderer for the next start. The handheld remembers your choice for that port.
+**Vulkan.** From 1.1.3, most ports can use **OpenGL** or **Vulkan** on the GKD Pixel 2, the R36S family and the BatleXP G350. Press **Left**, **Right** or **A** on **Graphics** to change the renderer for the next start. The handheld remembers your choice for that port. A port has no choice when it is a 32-bit program, needs OpenGL ES 3 or opens in a window system of its own (Weston).
 
-Celeste starts with Vulkan on the GKD Pixel 2. Its title screen ran at 38 frames per second with Vulkan and 28 with OpenGL. On the R36S, OpenGL was faster at 44 frames per second, compared with 30 for Vulkan. Other games with this choice start with OpenGL unless you change it. Vulkan gave no speed increase in TMNT: Shredder's Revenge. It used about 100 to 170 MB more memory in these two games.
+A port that has Vulkan of its own, such as Grand Theft Auto: San Andreas, draws with it. An FNA game, such as Celeste or TMNT: Shredder's Revenge, draws with Vulkan through ZyperOS's FNA3D. Every other port keeps its OpenGL, and ZyperOS turns that into Vulkan. This can be slower than OpenGL. Try it when a port has wrong pictures or runs slowly, and keep what works best.
+
+Celeste starts with Vulkan on the GKD Pixel 2. Its title screen ran at 38 frames per second with Vulkan and 28 with OpenGL. On the R36S, OpenGL was faster at 44 frames per second, compared with 30 for Vulkan. Every other port with this choice starts with OpenGL unless you change it. Vulkan gave no speed increase in TMNT: Shredder's Revenge. It used about 100 to 170 MB more memory in these two games. On the R36S, Grand Theft Auto: San Andreas ran faster with Vulkan than with OpenGL.
 
 If Vulkan shows no picture, ZyperOS switches the port back to OpenGL. If the port closes before its first picture, ZyperOS starts it again immediately with OpenGL. If you leave a black screen, the port uses OpenGL the next time. A message on the shelf says "Starts with OpenGL now". The **Graphics** row also shows **OpenGL**.
 
 **OpenGL.** A port draws with OpenGL ES or with desktop OpenGL, whichever it was made for. From 1.1.2, on the GKD Pixel 2, the R36S (and the handhelds on its card) and the BatleXP G350, a port that asks for desktop OpenGL gets it from the handheld's GPU, as on other systems for these handhelds; before, it got OpenGL ES in its place, and a port that draws with desktop OpenGL could not start. The TrimUI Brick, the TrimUI Smart Pro and the TrimUI Smart Pro S have their GPU maker's closed driver, which has OpenGL ES alone: there, a port that needs desktop OpenGL starts only when it brings its own (many PortMaster ports bring gl4es, which draws desktop OpenGL with OpenGL ES).
 
 From 1.1.3, on the GKD Pixel 2, the R36S (and the handhelds on its card) and the BatleXP G350, Stardew Valley draws with the handheld's own OpenGL in place of the gl4es it brings, which takes less of the GPU for the same picture. Every other port keeps the one it brings.
+
+On those with a 640 x 480 screen it also draws its light and its rain in one step: in the rain the town runs at 37 frames a second on an R36S, where it ran at 31, with the same picture. It is made for version 1.6.15.24356 of the game without mods. Any other draws as it did.
 
 **A port that needs PortMaster says so.** Press **A** on one while PortMaster is not on the system card, and the page that installs PortMaster opens, with the port's name ("Stardew Valley needs PortMaster to run."). Install it there, then start the port again. With no network the page names the two ways to get PortMaster: connect to Wi-Fi, or add it to the card with ZyperOS Installer ([PortMaster without Wi-Fi](#portmaster-without-wi-fi)). A PortMaster folder that another system left on a second card does not count.
 
@@ -2759,7 +2820,7 @@ Then **Install** on PortMaster's page works with no network, and says it install
 
 ## Apps
 
-Apps are programs and games made for ZyperOS itself, each one file, each in a box of its own that keeps it to its own folder. They are new in ZyperOS 1.1.3, and they open one handheld at a time: a handheld starts apps once an app was tried on it. [Every feature on every handheld](feature-matrix.md) says which ones do, in the row App store. On the others the Apps page says "Apps are not ready on this handheld yet."
+Apps are programs and games made for ZyperOS itself, each one file, each in a box of its own that keeps it to its own folder. They are new in ZyperOS 1.1.3, and they open on every handheld. The reports from real handhelds so far are about our own apps: Files, Books and Limit Test. Nobody has tried any app on a real TrimUI Brick, Smart Pro or Anbernic RG35XX SP yet, and on a GKD Pixel 2 only an early test version ran. [Every feature on every handheld](feature-matrix.md) says, in the row App store, where that was tried on a real one. Where the system cannot start apps, the Apps page says "Apps are not ready on this handheld yet."
 
 **The Apps shelf** is on the home just before MP4, on a handheld whose system starts apps, once the card has an app. A card with no app has no Apps shelf. On a handheld that does not start apps yet, Apps is on the home too, and **A** on it opens a page that says so: "Apps are not ready on this handheld yet."
 
@@ -2825,6 +2886,15 @@ is the last disc. The game sees the lid open, a new disc go in and the lid
 close, as it would on a console, so when it asks for disc 2, change the disc,
 choose **Continue** and the game goes on. A game on one disc has no Disc row,
 and neither has a system whose emulator has no disc tray.
+
+ZyperOS keeps the disc that was in when you left the game (from 1.1.3). The
+next start has that disc in, also when the game starts from its own save and
+not from where you left it. To go back to disc 1, change the disc in the menu.
+To start a game over from another disc, as you would with Gran Turismo 2's two
+modes, change the disc and then choose **Reset** in the same menu. **Y** on the
+shelf starts a game over when it has a place to go on from, and puts disc 1 in.
+An `.m3u` that has other discs now, or the same ones in another order, starts
+with disc 1 too.
 
 ## Player 2
 
@@ -3120,6 +3190,11 @@ is built in.
 **A computer or a phone.** Install Syncthing there (on a phone, Syncthing for
 Android). Then on the handheld: **Sync > Devices > Add a Phone or Computer**.
 
+To keep all of them in one folder, do this first in Syncthing on the computer:
+**Actions > Settings > General > Edit Folder Defaults**, and set **Folder
+Path** to a folder such as `~/ZyperOS`. From then on every new folder goes
+there, ZyperOS's and any other. Folders that sync already stay where they are.
+
 1. It lists the devices running Syncthing it finds: on the same Wi-Fi, and
    any that asks to connect already. Each shows its name (or its address)
    and the first seven letters of its ID; on the computer, **Actions > Show
@@ -3318,8 +3393,8 @@ ZyperOS is not made, checked or supported by Nord Security or Tailscale Inc.
 Share Screen shows your handheld, live, in the browser of a phone or a
 computer on the same Wi-Fi: the home, the menus and whatever you play, with
 its sound. Nothing to install on the other screen. It is on every handheld;
-on the TrimUI Smart Pro S and the Anbernic RG35XX SP it is new, and nobody has
-tried it yet. It is off until you turn
+on the TrimUI Smart Pro S and the Anbernic RG35XX SP it is new, and one tester of
+1.1.3-rc.1 on each said that it did not work. It is off until you turn
 it on, in **MENU > Connections > Share Screen**, in the middle of a game
 in **MENU > Display > Share Screen**, or from its tile in
 [Quick Settings](#quick-settings).
@@ -3381,6 +3456,8 @@ with Wi-Fi File Transfer.
 same code. Viewers see all that a port shows, also what you type in it. A few ports
 cannot be shown: the other screen says so, and the picture is back when you leave
 the port.
+A share to a TV ends when a port or an app starts, and so does a share over USB
+Cable or Hotspot.
 
 **To stop.** Open Share Screen again and press A. A share also stops by itself
 when the Wi-Fi goes away, when you open the card on a computer as a USB drive,
@@ -3562,7 +3639,7 @@ its songs into `Menu Music`. **MENU > Menu Music**:
 | **Song Pop-up** | `On` or `Off`: whether Zyper says each new song's name on the shelf, and MP4's track when L2 or R2 moves it. `On` to start |
 | **Playing** | the song playing; A goes to the next |
 
-On the systems row and games shelves outside Grid, **R2** is the next song and **L2** the one
+On the home and games shelves outside their Grids, **R2** is the next song and **L2** the one
 before, back through the last 32 heard; after going back, R2 goes forward through
 them again before anything new. With **Track** on one song, L2 and R2 move the
 setting to the song before or after it in the list, which then plays over and
@@ -3766,8 +3843,8 @@ folders' names, as before.
 MENU, anywhere in MP4, opens MP4's menu, with the rows that fit where you
 are. **Player Look** and **Tape Style** come first wherever there are songs,
 then **Sleep Timer**, **Equalizer** and **Lock Screen**, then **Album Art**
-and **Get Lyrics** (below) and **Rescan Folder** for music copied on while
-the handheld was running, and **Quit** last. Video pages also have **Repeat**.
+and **Get Lyrics** (below), **Rescan Folder** for music copied on while
+the handheld was running, **Controls** for MP4's buttons, and **Quit** last. Video pages also have **Repeat**.
 
 **Shuffle All**, the Library's last row, plays every song on the card in a
 random order.
@@ -3878,7 +3955,7 @@ Choose **Automatic** to remove your choice. The files stay in place.
 films and clips. A row says how long a video is, how much is left of one you started, or has a tick when you have watched it. A video is watched when it has played into its last minute. **Y** marks it watched, or not watched, by hand, and **X** has **Play from Start** and **Mark Season as Watched**. `Too big` means that your handheld could not keep up with a video like it.
 
 **A show's page** shows its poster and episodes. **L1** and **R1** switch
-seasons. On narrow screens the current season can appear on its own. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. So does one that comes by itself after another. A video that cannot be played stops there and says which, instead of going on to the next. **Down** on a playing episode lists its season's episodes, and **A** plays one. **Y** changes between **Fit** (the whole picture) and **Fill** (no black bars, the sides cut). **X** has **Subtitles**, **Audio** (the video's other sound tracks), **Speed** (0.75x to 2x, kept for the show or the film), **Picture** (the same Fit and Fill), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**. **MENU** has **Repeat** and the **Equalizer**. A faster speed is more work: on a large video some pictures may be skipped, and the sound goes on.
+seasons. On narrow screens the current season can appear on its own. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. So does one that comes by itself after another. A video that cannot be played stops there and says which, instead of going on to the next. **Down** on a playing episode lists its season's episodes, and **A** plays one. **Y** changes between **Fit** (the whole picture) and **Fill** (no black bars, the sides cut). **X** has **Subtitles**, **Audio** (the video's other sound tracks), **Speed** (0.75x to 2x, kept for the show or the film), **Loop** (`Off`, `Whole Video` or `Section`, a part you choose), **Picture** (the same Fit and Fill), **VHS Effect** (the look of a video tape, off until you turn it on), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**. **MENU** has **Repeat** and the **Equalizer**. A faster speed is more work: on a large video some pictures may be skipped, and the sound goes on.
 
 **Subtitles** come from a `.srt` file beside the video with the same name (`My Show - S01E01.srt`, or with a language before the end, `My Show - S01E01.en.srt`), and from the text tracks inside an MKV or MP4. **Up** on a playing video opens them: **Off**, the languages, **Size** (Small, Medium or Large) and **Delay**, which moves them a quarter of a second at a time when they do not match the sound. Your language is kept for the next videos. Subtitles that are pictures (PGS and VobSub, from Blu-rays and DVDs) are not shown, nor are the styles of `.ass` tracks, only their words. Arabic, Greek, Hebrew, Hindi, Persian, Thai and Traditional Chinese have no font on the handheld yet.
 
@@ -3919,12 +3996,12 @@ sound.
 |---|---|
 | **A** | pause, or play |
 | **L1/R1** | previous / next track, or chapter in a book that has them; the next episode of a show, or the next film of the list you opened it from. More than three seconds in, L1 starts the track or chapter over |
-| **L2/R2** | for a song on the Cassette look, the tape's style: R2 the next, L2 the one before, its name shown for a moment. On the other looks, a book and a video they do nothing, and say so with a sound |
+| **L2/R2** | held, for a video: rewind and fast forward, faster the longer you hold. For a song on the Cassette look, the tape's style: R2 the next, L2 the one before, its name shown for a moment. On the other looks and a book they do nothing, and say so with a sound |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
 | **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; Fit or Fill, for a video; the speed for a book, 1x to 2x and 0.75x, kept for each book |
 | **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down or B goes back. Subtitles, for a video |
 | **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its Details, where **Remove from Up Next** takes it out, and Up on the first row, or B, goes back |
-| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a video: Subtitles, Audio, Speed, Picture, the Sleep Timer and Lock Screen; A, Left and Right turn the ones with a value. For a book: Lock Screen |
+| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a video: Subtitles, Audio, Speed, Loop, Picture, VHS Effect, the Sleep Timer and Lock Screen; A, Left and Right turn the ones with a value. For a book: Lock Screen |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |
 | **SELECT + START** | lock the screen |
@@ -4034,7 +4111,11 @@ beside its animated console sprite, with nearby systems below. Gallery puts the
 focused sprite between its neighbors and shows the full system name below.
 Grid shows the systems in three rows of six, each sprite with its short name,
 the focused one underlined and its full name and count under the grid; Up and
-Down move a row there, and L1 and R1 a screenful or to the last system. Spotlight and Grid use short names, such as GBA and N64.
+Down move a row there, and L1 and R1 a screenful or to the last system. **L2**
+makes the sprites smaller there and **R2** larger, in four sizes, and the
+handheld keeps the size you choose. Until you choose one, it takes the largest
+that shows every system, or the smallest when there are too many for that.
+Spotlight and Grid use short names, such as GBA and N64.
 These labels do not rename any folder. Every layout remembers the same
 selected system.
 
@@ -4067,8 +4148,8 @@ from the start; X opens its details, where Y makes it a favorite. A game without
 
 In the games **Grid**, press **L2** for smaller covers or **R2** for larger covers.
 The same game stays selected. Changing the size closes an open preview and cancels a pending preview.
-A border fills around the selected cover for two seconds once its video preview is ready.
-The preview then fills the screen and keeps its original shape. A game without a preview keeps its cover.
+When you stop on a game, its video preview starts to load. A border fills around the cover, and one second after you stopped the preview opens.
+It fills the screen and keeps its original shape. A game without a preview keeps its cover.
 Press **B** to return to the same game. The preview stays closed until you move.
 Press **A** to start or resume the game.
 
@@ -4375,7 +4456,7 @@ Check the folder name against the [table of systems](#supported-systems), spelle
 
 ### Where are my saves
 
-Battery saves are `.srm` files in `Saves/`, named after the game. A Game Boy cartridge with a clock (Pokémon Gold, Silver and Crystal) keeps it beside the save, in a `.rtc` file; a `.sav` from VBA-M, BGB, mGBA or SameBoy, renamed `.srm`, brings the clock it has at its end. Save states, the autosave included, are in `.userdata/shared/.zyperos/`, one folder per console. Neo Geo Pocket Color games write no `.srm`, so their progress lives in the autosave.
+Battery saves are `.srm` files in `Saves/`, named after the game. A Game Boy cartridge with a clock (Pokémon Gold, Silver and Crystal) keeps it beside the save, in a `.rtc` file; a `.sav` from VBA-M, BGB, mGBA or SameBoy, renamed `.srm`, brings the clock it has at its end. A game on several discs keeps the disc you left it on there too, in a `.disc` file, which [Sync](#sync) leaves on the handheld you played on. Save states, the autosave included, are in `.userdata/shared/.zyperos/`, one folder per console. Neo Geo Pocket Color games write no `.srm`, so their progress lives in the autosave.
 
 A game whose battery save you put in or changed after you left it starts from that save, not from where you left it, and says so: going on from there would bring the old save back.
 

@@ -1,6 +1,9 @@
 /* A video recorder's letters, 5 x 7 dots, a row a number, the leftmost dot
- * its highest bit. < and > are the solid arrows of REW and FF. */
+ * its highest bit. < and > are the solid arrows of REW and FF, ^ and _ the
+ * same up and down, and 1 the middle dot between an episode's number and its
+ * name. */
 static const unsigned char FONT[128][7] = {
+	[1] = { 0, 0, 0, 12, 12, 0, 0 },
 	[33] = { 4, 4, 4, 4, 4, 0, 4 }, /* ! */
 	[38] = { 12, 18, 20, 8, 21, 18, 13 }, /* & */
 	[39] = { 4, 4, 8, 0, 0, 0, 0 }, /* ' */
@@ -49,4 +52,6 @@ static const unsigned char FONT[128][7] = {
 	[88] = { 17, 17, 10, 4, 10, 17, 17 }, /* X */
 	[89] = { 17, 17, 10, 4, 4, 4, 4 }, /* Y */
 	[90] = { 31, 1, 2, 4, 8, 16, 31 }, /* Z */
+	[94] = { 0, 4, 4, 14, 14, 31, 31 }, /* ^ */
+	[95] = { 0, 31, 31, 14, 14, 4, 4 }, /* _ */
 };

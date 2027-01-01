@@ -46,6 +46,12 @@ void ds_side_mark(SDL_Renderer *r, float x, float cy, bool left, SDL_Color c);
 int ds_wait_dots_w(bool small);
 void ds_wait_dots(SDL_Renderer *r, int x, int cy, bool small, unsigned now, Uint8 al);
 
+/* A video whose picture is on its way, in the middle of its place (cx, cy),
+ * where the play mark stands: a disc of black with a ring of white dots
+ * that turns by `now` (ms). White on black in either theme, as what is under
+ * it is a picture. Album's viewer and MP4's player. */
+void ds_wait_ring(SDL_Renderer *r, int cx, int cy, unsigned now);
+
 /* The progress bar, UI_BAR_H (DS_BAR) high, `w` long at (x, y): **track**,
  * and `fill` of it from the left in **accent-ink** where fill > 0, at `al`
  * (ds_bar_in's rule for a small one). */

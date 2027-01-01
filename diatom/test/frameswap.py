@@ -21,7 +21,12 @@ What is held here:
   - a core that hands over its new picture on the undrawn frame and nothing
     (NULL, "the last one again") on the drawn one after it has its frames
     copied from then on;
-  - a new game's first preview is its own, and so is one of two screens.
+  - a new game's first preview is its own, and so is one of two screens;
+  - a picture that stands still while others go to the panel over it (fast
+    forward's words, and the picture without them after, and the tape) is
+    still the frame: the desktop port writes over the buffer it took once it
+    is given other pixels, as a handheld's port does after a turn or two. That
+    was a crash there, where a larger picture needed the buffer grown.
 
 A screenshot and the blurred Border read the same frame by paths of their own:
 test/shotfeel.py and test/border.py run with the buffer filled the same way.
@@ -214,6 +219,43 @@ check("a core whose drawn frame repeats the undrawn one: copied from then on",
       ([l for l in text.splitlines() if "without a copy" in l], one.count("0")))
 got = picture(p3)
 check("...and its preview is whole", got == (0, True), got)
+
+# No new picture from frame 90 on, and SELECT+R2 or L2 from poll 110
+def still(tag, script, words, frames, menus=1):
+    path = f"{TMP}/{tag}.bmp"
+    g = Game(tag, STUBCORE_FRAME_US="2000", STUBCORE_STILL="90", DIATOM_INPUT_SCRIPT=script)
+    g.send(f"RUN\tcore={STUB}\tslow=0.5\t{words}\tpreview={path}")
+    got = []
+    for m in range(menus):
+        if m: g.send("RESUME")
+        g.ran(frames + m * 200)
+        if os.path.exists(path): os.remove(path)
+        g.send("PAUSE")
+        got += g.lines("PAUSED")
+    said, pic = [l for l in got if l.startswith("SPEED")], picture(path)
+    g.send("STOP")
+    g.lines("EXIT")
+    return said, pic, picture(path), g.quit()
+
+FAST = "110:select;113:select+r2;116:select;119:"
+said, paused, left, text = still("fast", FAST, "vhs=1", 400)
+check("fast forward over a still picture, the tape drawn over it: whole at the pause",
+      bool(said) and said[-1].endswith("drawn=1") and paused == (0, True), (said, paused, text[-400:]))
+check("...and at the exit", left == (0, True), left)
+# The look off, in a language whose words are drawn (src/tapewords.h): over the picture too
+with open(f"{TMP}/words", "wb") as f:
+    f.write(b"DTTW" + struct.pack("<HH", 1, 1) + b"\0\x05START\x01" + struct.pack("<4H", 32, 16, 2, 11) + bytes(range(256)) * 2)
+said, paused, left, text = still("plain", FAST, f"tapewords={TMP}/words", 400)
+check("...so without the tape's look, in a language whose words are drawn",
+      bool(said) and "the player's language's" in text and paused == (0, True) and left == (0, True), (said, paused, left))
+said, paused, left, text = still("menu", FAST, "vhs=1", 400, menus=3)
+check("...the menu opened and closed over it, twice", bool(said) and paused == (0, True) and left == (0, True),
+      (said, paused, left))
+said, paused, left, text = still("back", FAST + ";160:select;163:select+l2;166:select;169:", "vhs=1", 500)
+check("...and back at full speed", len(said) > 1 and paused == (0, True) and left == (0, True), (said, paused, left))
+said, paused, left, text = still("tape", "400:select;403:select+l2;443:", "rewind=30\thotkeys=rewind:l2", 600)
+check("a rewind inside the still picture: whole after it", "landed in" in text and paused == (0, True) and left == (0, True),
+      (paused, left, text[-400:]))
 
 if fails:
     print(f"{len(fails)} failed")

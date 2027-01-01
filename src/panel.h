@@ -129,6 +129,9 @@ typedef struct {
 	bool     zyper;
 	/* Only the first menu. Its child pages keep MENU as the way out. */
 	bool     quick_menu;
+	/* Over a game or a port: a press made before the menu's first picture was
+	 * for the game, and does nothing here but MENU and SELECT (menu_run) */
+	bool     over_play;
 	/* The row the cursor starts on: 0, the first, unless a screen says
 	 * otherwise (MENU > Language starts on the language that is on) */
 	int      start_sel;
@@ -741,6 +744,7 @@ typedef struct {
 	bool        services;       /* the cable's SSH and name, once usb0 has its address */
 	bool        drawn;          /* the page's first frame is up: the cable's services may start */
 	bool        rescan_due;     /* ended behind the shelf with the shelf changed */
+	bool        folders_due;    /* opened before it was known whether Apps are open (apps_folders) */
 	const char *name;
 	char        pin[32], login[96], addr[96];
 	unsigned long long in, out;
@@ -819,6 +823,8 @@ void prime_home(app *a);
 void draw_home_ahead(app *a);
 void pause_preview_path(char *out, size_t n);
 void quick_bind(app *a, int s, const game_entry *g);
+/* None: what runs is no game of the player's but a clip of one (launch_clip) */
+void quick_none(void);
 void persist_dir_ensure(app *a, int s, const game_entry *g);
 bool has_box_art(const char *roms, const char *folder, const char *name);
 void prime_window(app *a, int s);

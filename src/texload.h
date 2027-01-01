@@ -126,6 +126,14 @@ bool texload_want_screen(int sys, int idx, const char *frame, const char *cover,
 bool texload_want_or_draw(int sys, int idx, const char *first,
                           const char *second, const ui_card_order *card);
 
+/* texload_want_or_draw for a cell of a shelf's Grid, `w` x `h` (canvas units,
+ * src/gridcovers.h): a picture comes made to it on the worker
+ * (gg_cell_shrink), so the frame uploads a cell's pixels and not the file's,
+ * and a card as its ground alone (ui_card_ground_take), `card` set, for the
+ * cell to set the name on. */
+bool texload_want_cell(int sys, int idx, const char *first, const char *second,
+                       const ui_card_order *card, int w, int h);
+
 /* An app's icon for slot (sys, idx) of the Apps shelf (src/appicon.h): the
  * picture at `path` (NULL for none) made the shelf's cover on a worker, as
  * `icon` orders it, asked in theme `theme_ix`. A maker's picture comes back

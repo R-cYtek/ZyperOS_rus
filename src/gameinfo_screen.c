@@ -29,6 +29,7 @@
 #include "shelf_keys.h"
 #include "shelfbuild.h"
 #include "snaps.h"
+#include "snapshelf.h"
 #include "sysmenu_screen.h"
 #include "uisound.h"
 
@@ -583,6 +584,7 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 static void info_run(info_ctx *c)
 {
 	app *a = c->a;
+	const unsigned media = snapshelf_media_gen();
 
 	c->lib = shelves_gen();
 	snprintf(c->tag, sizeof c->tag, "%s", a->sys.systems[c->owner].tag);
@@ -600,8 +602,9 @@ static void info_run(info_ctx *c)
 
 	menu_run(a, &c->st, info_build, info_key, c);
 
-	/* The card may now hold art it did not before. */
-	free_all_textures(a);
+	/* The card may now hold art it did not before. Not when nothing here
+	 * changed it: the Grid would read all its covers again (11.47) */
+	if (snapshelf_media_gen() != media) free_all_textures(a);
 	if (c->fav_changed) refresh_favorites_shelf(a);
 	if (c->coll_changed && !c->deleted) refresh_collections_shelf(a);
 	if (c->deleted && c->said[0] && a->running)

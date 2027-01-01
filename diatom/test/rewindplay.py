@@ -25,7 +25,7 @@ def read(path):
 
 class Play:
     """One game in `folder`: what it ran and said, and its files after"""
-    def __init__(self, folder, frames, script="", words="", refuse="", apart=False, save=None, then=(), cut=None, link=False, own="", core=STUB):
+    def __init__(self, folder, frames, script="", words="", refuse="", apart=False, save=None, then=(), cut=None, link=False, own="", core=STUB, clip=None, most=60):
         self.dir = f"{TMP}/{folder}"
         os.makedirs(self.dir, exist_ok=True)
         rom = f"{self.dir}/game.gb"
@@ -39,17 +39,20 @@ class Play:
         if save: env["STUBCORE_SAVE_WRITE"] = save
         if link: env["STUBCORE_LINK"] = "1"
         # A core by this name that keeps the save to itself, in game.own
+        if clip: os.makedirs(f"{self.dir}/clipsaves", exist_ok=True)
         if own: env.update(STUBCORE_NAME=own, STUBCORE_SAVE_OWN=f"{self.dir}/game.own")
         with open(out, "w") as f:
             p = subprocess.Popen([BIN, "--socket", sock, "--save", self.dir, "--system", self.dir],
                                  env=env, stdout=f, stderr=subprocess.STDOUT)
-        end = time.time() + 60
+        end = time.time() + most
         while not os.path.exists(sock) and time.time() < end: time.sleep(0.01)
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.connect(sock)
         said = b""
         s.sendall(f"RUN\tcore={core}\trom={rom}\tsaves={self.dir}\texit_state={self.dir}/game.auto.state\t"
-                  f"rewind=30\tslow=0.5\thotkeys=rewind:l2\trewsave=1\t{words}\n".encode())
+                  f"rewind=30\tslow=0.5\thotkeys=rewind:l2\trewsave=1\t{words}\n".encode() if not clip else
+                  f"RUN\tcore={core}\trom={rom}\tsaves={self.dir}/clipsaves\tpreview={self.dir}/paused.bmp\tslow=0.5\t"
+                  f"hotkeys=rewind:l2\tclip={clip}\t{words}\n".encode())
         s.setblocking(False)
         def ran():
             try: return [int(l.split()[0]) for l in open(log) if l.endswith("\n")]

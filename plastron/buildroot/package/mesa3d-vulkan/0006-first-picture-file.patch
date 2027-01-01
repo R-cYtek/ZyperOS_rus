@@ -1,0 +1,105 @@
+egl, wsi: a file at the first picture
+
+The port start (sd/zyperos/launch.sh) has to know whether a start with
+Vulkan drew anything: one that did not is started again with OpenGL. It names
+a file in ZYPEROS_VULKAN_SHOWN, and the first picture on its way to the
+display makes it, from OpenGL through Zink (EGL on GBM, the picture handed
+out by gbm_surface_lock_front_buffer) and from a Vulkan display swapchain.
+The picture that many ports show with a small program of their own before the
+game does not count.
+
+Upstream: downstream only, for ZyperOS
+
+---
+diff --git a/src/egl/drivers/dri2/platform_drm.c b/src/egl/drivers/dri2/platform_drm.c
+index 701d446..b95f6c2 100644
+--- a/src/egl/drivers/dri2/platform_drm.c
++++ b/src/egl/drivers/dri2/platform_drm.c
+@@ -38,6 +38,7 @@
+ 
+ #include "util/format/u_format.h"
+ #include "util/os_file.h"
++#include "util/zy_first_picture.h"
+ 
+ #include "main/glconfig.h"
+ 
+@@ -62,6 +63,10 @@ lock_front_buffer(struct gbm_surface *_surf)
+ 
+    bo = dri2_surf->current->bo;
+ 
++   /* The program asks for the picture it swapped, to give it to the display */
++   static bool said;
++   zy_first_picture(&said);
++
+    if (!device->swrast) {
+       dri2_surf->current->locked = true;
+       dri2_surf->current = NULL;
+diff --git a/src/util/zy_first_picture.h b/src/util/zy_first_picture.h
+new file mode 100644
+index 0000000..d7a7f9f
+--- /dev/null
++++ b/src/util/zy_first_picture.h
+@@ -0,0 +1,37 @@
++/* SPDX-License-Identifier: MIT */
++#ifndef ZY_FIRST_PICTURE_H
++#define ZY_FIRST_PICTURE_H
++
++#include <fcntl.h>
++#include <stdbool.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++
++#include "util/u_process.h"
++
++/* The system that starts a program with this driver names a file in
++ * ZYPEROS_VULKAN_SHOWN. The program's first picture on its way to the display
++ * makes that file, empty: a start that drew is told from one that did not.
++ * Not by a program that only shows a picture while the real one starts, as
++ * PortMaster's "splash" does: the real one may still draw nothing.
++ * `said`: the caller's own, false before the first. */
++static inline void
++zy_first_picture(bool *said)
++{
++   if (*said)
++      return;
++   *said = true;
++
++   const char *name = getenv("ZYPEROS_VULKAN_SHOWN");
++   const char *program = util_get_process_name();
++   /* "splash", or "splash.aarch64"; a game can be called Splashdown */
++   bool splash = program && (!strcmp(program, "splash") || !strncmp(program, "splash.", 7));
++   if (!name || !name[0] || splash)
++      return;
++   int fd = open(name, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
++   if (fd >= 0)
++      close(fd);
++}
++
++#endif
+diff --git a/src/vulkan/wsi/wsi_common_display.c b/src/vulkan/wsi/wsi_common_display.c
+index 5c754d3..7ce98a1 100644
+--- a/src/vulkan/wsi/wsi_common_display.c
++++ b/src/vulkan/wsi/wsi_common_display.c
+@@ -65,6 +65,7 @@
+ #include <sys/mman.h>
+ #include <linux/dma-buf.h>
+ #include "rotate.h"
++#include "util/zy_first_picture.h"
+ #include <xf86drm.h>
+ #include <xf86drmMode.h>
+ #ifdef HAVE_LIBUDEV
+@@ -3476,8 +3477,12 @@ wsi_display_queue_present(struct wsi_swapchain *drv_chain,
+    image->state = WSI_IMAGE_QUEUED;
+ 
+    result = _wsi_display_queue_next(drv_chain);
+-   if (result != VK_SUCCESS)
++   if (result != VK_SUCCESS) {
+       chain->status = result;
++   } else {
++      static bool said;   /* under wait_mutex */
++      zy_first_picture(&said);
++   }
+ 
+    mtx_unlock(&wsi->wait_mutex);
+ 

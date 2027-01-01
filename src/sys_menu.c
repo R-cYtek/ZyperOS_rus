@@ -417,6 +417,7 @@ int sys_menu_mp4_rows(sm_mp4_place place, bool music, bool videos, bool no_wifi,
 	if (music && !no_wifi) out[n++] = SMM_ART;
 	if (music && !no_wifi) out[n++] = SMM_LYRICS;
 	out[n++] = SMM_RESCAN;
+	out[n++] = SMM_CONTROLS;
 	out[n++] = SMM_RULE;
 	out[n++] = SMM_QUIT;
 	return n;
@@ -668,6 +669,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 					break;
 				case SMM_RESCAN:
 					out[k] = (menu_row){ T(S_SYSMENU_RESCAN), NULL, true };
+					break;
+				case SMM_CONTROLS:
+					out[k] = (menu_row){ T(S_SYSMENU_CONTROLS), NULL, true };
 					break;
 				/* X does it from any row, and its glyph says so */
 				case SMM_QUIT:

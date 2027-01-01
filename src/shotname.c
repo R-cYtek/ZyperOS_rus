@@ -98,15 +98,23 @@ static int digits(const char *p, int n)
 	return v;
 }
 
+bool shot_is_clip(const char *path)
+{
+	const size_t n = path ? strlen(path) : 0, e = sizeof SHOT_CLIP - 1;
+
+	return n > e && !strcasecmp(path + n - e, SHOT_CLIP);
+}
+
 bool shot_parse(const char *file, char *game, size_t n, long *when)
 {
 	size_t len = file ? strlen(file) : 0;
+	const size_t tail = SHOT_TAIL_LEN + (file && shot_is_clip(file));
 	const char *t;
 	long w;
 
-	/* the game's name, a space, "YYYY-MM-DD HH.MM.SS", ".png" or ".mp4" */
-	if (len <= SHOT_TAIL_LEN || (strcasecmp(file + len - 4, ".png") && strcasecmp(file + len - 4, ".mp4"))) return false;
-	t = file + len - SHOT_TAIL_LEN;
+	/* the game's name, a space, "YYYY-MM-DD HH.MM.SS", ".png", ".mp4" or ".clip" */
+	if (len <= tail || (strcasecmp(file + len - 4, ".png") && strcasecmp(file + len - 4, ".mp4") && !shot_is_clip(file))) return false;
+	t = file + len - tail;
 	if (t[0] != ' ' || t[5] != '-' || t[8] != '-' || t[11] != ' ' || t[14] != '.' || t[17] != '.')
 		return false;
 	w = shot_secs(digits(t + 1, 4), digits(t + 6, 2), digits(t + 9, 2),

@@ -10,7 +10,9 @@ shot is the panel's pixels: 640x480, 1024x768, 1280x720...), the
 zoom and the handheld around the screen change the window and come back in `state`, a
 press is held until let go, a tap's frame is timed, a late answer to a client
 already gone is dropped with the launcher still answering the next one, and
-`quit` ends it.
+`quit` ends it. A handheld's launcher tells its boot animation of its first
+frame by the name `splash`; these tell no program of this computer, held to
+by one of that name that runs beside them (Linux, where names are read).
 build-native/zyperos must be built (make native)."""
 import importlib.machinery
 import importlib.util
@@ -180,9 +182,16 @@ def main():
     try:
         # Every handheld tools/desk runs, at the panel it reads from the
         # profile: the launcher's own `state` says the same, or it fails
+        (tmp / 'splash').write_text('#!/bin/sh\nwhile :; do sleep 0.2; done\n')
+        (tmp / 'splash').chmod(0o755)
+        beside = subprocess.Popen([str(tmp / 'splash')])
         for device in desk.DEVICES:
             if device != 'desktop':
                 run(desk, tmp, device, desk.PANEL[device])
+        check(beside.poll() is None, 'a program of this computer named splash still runs after their first frames '
+                                     f'({"it does" if beside.poll() is None else f"ended, {beside.returncode}"})')
+        beside.kill()
+        beside.wait()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f'desk: {"all passed" if not fails else f"{len(fails)} failed"}')

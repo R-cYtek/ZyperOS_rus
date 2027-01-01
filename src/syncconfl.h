@@ -140,7 +140,8 @@ typedef bool (*syncconfl_known)(void *ctx, unsigned long long what, bool learn);
 typedef struct {
 	const char *sdir, *sfile;     /* the saves' folder, the save's own name ("Moss Knight.srm") */
 	const char *tdir, *tfile;     /* the states' folder, the auto state's own name (NULL: none) */
-	const char *bfile;            /* the auto state's picture's own name */
+	const char *bfile;            /* the auto state's picture's own name, a .png */
+	const char *bold;             /* and the .bmp of before (src/picname.h) */
 	syncconfl_known known;        /* NULL: nothing is */
 	void *ctx;
 } syncconfl_game;

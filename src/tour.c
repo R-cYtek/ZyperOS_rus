@@ -104,9 +104,9 @@ static const step_def STEPS[TOUR_STEPS] = {
 	/* The shoulders as a note on the two lessons they belong with, each
 	 * pair lit on the handheld (my follow-up to #90): L1/R1 jump on the
 	 * home, L2/R2 change the song - MP4's while it plays, the menu music's
-	 * otherwise. Move Around's L1/R1 jump its little shelf as the note
-	 * says, with no wrong press and no move counted: its line asks for
-	 * LEFT or RIGHT. Quick Settings takes SELECT alone. */
+	 * otherwise - or a Grid's size. Move Around's L1/R1 jump its little
+	 * shelf as the note says, with no wrong press and no move counted: its
+	 * line asks for LEFT or RIGHT. Quick Settings takes SELECT alone. */
 	[TOUR_MOVE]    = { S_TOUR_MOVE_TITLE, S_TOUR_MOVE_LINE,
 	                   NO_TEXT, S_TOUR_MOVE_NOTE, NO_TEXT, TG_DPAD, NULL, S_TOUR_TRY_LEFT_RIGHT, NULL,
 	                   NULL, NULL },

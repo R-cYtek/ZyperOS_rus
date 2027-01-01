@@ -76,11 +76,11 @@
     <string name="zy_erase_what">카드의 모든 것을 지운 다음 ZyperOS를 넣어요.</string>
     <string name="zy_action_add_note">ZyperOS가 있는 카드에 PICO-8이나 PortMaster를 추가하는 것과 Flash Drive로 업데이트하는 것은 컴퓨터의 ZyperOS Installer에서 해요. 둘 다 카드의 게임 파티션에 쓰는데, 이 앱은 그렇게 할 수 없어요.</string>
     <string name="zy_need_action">할 일을 고르세요.</string>
-    <string name="zy_need_board">보드를 고르거나 ‘잘 모르겠음’을 고르세요.</string>
+    <string name="zy_need_board">보드를 고르거나 ‘잘 모름’을 고르세요.</string>
 
     <!-- Board: the R36S's -->
     <string name="zy_board_title">%1$s에 어떤 보드가 들어 있나요?</string>
-    <string name="zy_board_sub">보드 이름은 뒷면 커버 아래 보드에 인쇄되어 있어요. 카드가 어떤 화면 패널을 구동할지 정하는 데 쓰여요. 왼쪽 위 Rockchip 칩 옆에 RAM 칩이 하나만 있으면 R36S-V12라고 인쇄되어 있어도 클론 보드예요. 클론 보드 아래에 있어요.</string>
+    <string name="zy_board_sub">보드 이름은 뒷면 커버 아래 보드에 인쇄되어 있어요. 카드가 어떤 화면 패널을 구동할지 정하는 데 쓰여요. 왼쪽 위 Rockchip 칩 옆에 RAM 칩이 하나만 있으면 R36S-V12라고 인쇄되어 있어도 호환 보드예요. ‘호환 보드’ 아래에 있어요.</string>
     <string name="zy_stock_head">이름을 확인할 수 없나요?</string>
     <string name="zy_stock_read">기본 카드 읽기</string>
     <string name="zy_stock_pick">.dtb 파일 고르기</string>
@@ -95,14 +95,14 @@
     <string name="zy_stock_put_back">그런 다음 ZyperOS용 카드를 카드 리더에 다시 넣으세요.</string>
     <string name="zy_board_group_common">가장 흔한 보드</string>
     <string name="zy_board_group_other">다른 보드</string>
-    <string name="zy_board_group_clone">클론 보드</string>
+    <string name="zy_board_group_clone">호환 보드</string>
     <string name="zy_board_group_panel">패널별</string>
-    <string name="zy_board_clone_hint">Rockchip 칩 옆 왼쪽 위에 RAM 칩이 하나만 있는 보드는 R36S-V12라고 인쇄되어 있어도 클론이에요(정품 V12에는 두 개가 있어요). 이름은 dArkOS의 이름을 따랐어요.</string>
+    <string name="zy_board_clone_hint">Rockchip 칩 옆 왼쪽 위에 RAM 칩이 하나만 있는 보드는 R36S-V12라고 인쇄되어 있어도 호환 보드예요(정품 V12에는 두 개가 있어요). 이름은 dArkOS의 이름을 따랐어요.</string>
     <string name="zy_board_group_motor">진동 모터</string>
-    <string name="zy_motor_title">이 R36S에 추가한 진동 모터</string>
+    <string name="zy_motor_title">진동 모터 있음</string>
     <string name="zy_motor_off">직접 또는 매장에서 내부에 장착한 경우에만 선택하세요. 선택하지 않으면 계속 작동합니다.</string>
     <string name="zy_motor_on">게임에서 진동할 때만 작동하고, 나머지 시간에는 멈춰 있습니다.</string>
-    <string name="zy_board_not_sure">잘 모르겠음</string>
+    <string name="zy_board_not_sure">잘 모름</string>
     <string name="zy_board_not_sure_desc">아무것도 쓰지 않아요. 카드는 기본값인 패널 %1$s 설정을 써요.</string>
     <string name="zy_board_hint_black">화면이 계속 검은색이면 다른 보드를 고르고 다시 설치하세요.</string>
     <string name="zy_panel_title">%1$s에는 어떤 화면 패널이 들어 있나요?</string>

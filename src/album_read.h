@@ -16,8 +16,9 @@
 
 typedef struct album_reader album_reader;
 
-/* Starts it; NULL with no memory. Without a thread to be had it reads here. */
-album_reader *album_read_start(app *a);
+/* Starts it; NULL with no memory. Without a thread to be had it reads here.
+ * `sizes`: each picture's size too, for Largest First (alb_sizes). */
+album_reader *album_read_start(app *a, bool sizes);
 /* Whether it is done, waiting `ms` at most for that */
 bool album_read_done(album_reader *r, unsigned ms);
 /* What it read, the caller's to free, once it is done; the reader is gone

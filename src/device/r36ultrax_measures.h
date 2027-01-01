@@ -119,8 +119,10 @@
 #define R36ULTRAX_PANEL_Z      34.6f
 
 /* ---- GUESSED: the R36S's (r36s_model.c, SLAB_R36S) ------------------------ */
-/* What the drawing alone needs of its shoulders */
+/* What the drawing alone needs of its shoulders: how far they stand past the
+ * back, and the height their backs start at, 4.1 under the ledge as 5.4 is
+ * under the R36S's 9.5 */
 #define R36ULTRAX_KEY_OUT       3.0f
-#define R36ULTRAX_KEY_LOW       5.4f
+#define R36ULTRAX_KEY_LOW      (R36ULTRAX_LEDGE_Z - 4.1f)
 
 #endif

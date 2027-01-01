@@ -24,7 +24,6 @@ album.goes_in.one  # a plural's one form: the stand-in's deleted pictures have m
 album.moved  # a toast after the delete, which a shot does not press
 album.restored  # a toast after Restore, which a shot does not press
 album.not_moved  # the message after a move the card refused
-album.oldest  # the sort's second word: the shots stand on the first
 album.fav_remove  # the row on a favorite: the shots stand on a picture that is none
 album.in_deleted.one  # a plural's one form, as album.goes_in.one
 album.cover_now  # a toast after the cover is set, with the game's name in it
@@ -32,7 +31,24 @@ album.day_year  # a day of another year: the stand-in's pictures are of this one
 album.zoom_days  # a step of the zoom the shots do not take
 album.zoom_months  # a step of the zoom the shots do not take
 album.zoom_years  # a step of the zoom the shots do not take
+album.n_moved.one  # a toast after several are deleted, which a shot does not press
+album.n_moved.other  # a toast after several are deleted, which a shot does not press
+album.n_restored.one  # a toast after several come back, which a shot does not press
+album.n_restored.other  # a toast after several come back, which a shot does not press
+album.n_faved.one  # a toast after Add to Favorites on several, which a shot does not press
+album.n_faved.other  # a toast after Add to Favorites on several, which a shot does not press
+album.n_unfaved.one  # a toast after Remove from Favorites on several, which a shot does not press
+album.n_unfaved.other  # a toast after Remove from Favorites on several, which a shot does not press
+album.n_saved.one  # a toast after Save to Handheld on several, which a shot does not press
+album.n_saved.other  # a toast after Save to Handheld on several, which a shot does not press
+album.selected.one  # a plural's one form: the shots have two picked
+album.n_full_ask.one  # a plural's one form, as album.selected.one
+album.n_forever_ask.one  # a plural's one form, as album.selected.one
+album.show_shuffled  # the second word of the slideshow's Order: the shots stand on the first
 album.video_count.one  # a plural's one form: the stand-in album has more videos
+album.clip_saved  # the notice after Trim, which a shot does not press
+album.clip_not_saved  # as album.clip_saved
+album.frame_not_saved  # the notice after Save This Frame, on a card that takes no file
 
 # apps: no shot draws it yet
 apps.pick_heading  # the folder question an app asks for, over a running app
@@ -255,6 +271,7 @@ hotkeys.rec_stop  # drawn with the keys' glyphs in its middle, so no drawn line 
 # immich: no shot draws it yet
 immich.looking  # drawn with the dots of the wait after it, so no drawn line is the string; immich-looking draws it
 immich.mesh_dev_off  # an error of a server on the private network
+immich.saving  # a toast after Save to Handheld on several, which a shot does not press
 immich.email  # the keyboard's heading in the sign-in, one field after the shots' last
 immich.photos.one  # drawn after the server's name in one line, so no drawn line is the string
 immich.photos.other  # drawn after the server's name in one line, so no drawn line is the string
@@ -767,3 +784,18 @@ tape.load_undone  # drawn by Diatom over a game, from the file the launcher draw
 tape.reset_undone  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.try  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.last_try  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.clip_saved  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.clip_failed  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_clip  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_clip_game  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_clip_cheats  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.one_at  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_more_clips  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.set_start  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.set_end  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.too_short  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.saving_video  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.b_cancels  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.practice  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.menu_save  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.menu_back  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)

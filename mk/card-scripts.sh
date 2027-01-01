@@ -34,6 +34,9 @@ cp "$ROOT/sd/zyperos/eq-port.sh" "$P/eq-port.sh"
 # The ports that have save states, for the launcher and the image's helper
 # (src/portstates.h)
 cp "$ROOT/sd/zyperos/portstates.txt" "$P/portstates.txt"
+# The ports with Vulkan of their own whose draws the driver may read early
+# (launch.sh's run_port)
+cp "$ROOT/sd/zyperos/portvulkan.txt" "$P/portvulkan.txt"
 cp "$DEVICE_SH" "$P/device.sh"
 chmod +x "$P/launch.sh"
 # The headsets' ALSA config: the Brick's device.sh sources it at boot, and

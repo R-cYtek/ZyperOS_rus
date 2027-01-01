@@ -43,6 +43,7 @@
 #include "albumgrid.h"
 #include "texload.h"
 #include "look.h"
+#include "gridcovers.h"
 #include "mp4video.h"
 #include "mp4c.h"
 #include "notice.h"
@@ -191,7 +192,7 @@ static void tick_update_trial(void)
 {
 	static bool done, word;
 	static int died = -1;
-	char p[512], cmd[1024] = "";
+	char cmd[1024] = "";
 	FILE *f;
 
 	if ((done && word) || plat_now_ms() - t_boot0 < 10000) return;
@@ -209,15 +210,13 @@ static void tick_update_trial(void)
 		if (!fgets(cmd, sizeof cmd, f)) cmd[0] = 0;
 		fclose(f);
 	}
-	/* Not from a system that runs for one time only: the folder's trial is on
-	 * the system that starts next (update/apply.sh) */
-	snprintf(p, sizeof p, "%s/.trial", P_ROOT);
-	if (!su_start_once(cmd) && unlink(p) == 0) fprintf(stderr, "update: this version started: off trial\n");
+	/* The folder's word, but not for a folder that came with another system
+	 * than this one (src/sysupdate.h) */
+	g_off_trial = su_trial_word(P_ROOT, "/etc/zyperos/system", cmd);
 	/* And on a card with two system slots (docs/updates.md, layer 2), the
 	 * system's word too: zyperos-update confirm keeps a new system U-Boot
 	 * is counting starts of, and says when U-Boot went back */
 	if (strstr(cmd, "zyperos.slot=")) up_spawn("confirm");
-	g_off_trial = !su_start_once(cmd);
 }
 
 /* Report a Bug's logs, where a version or an update before this one left
@@ -1038,8 +1037,16 @@ static void game_page_facts(app *a, bool settled)
  * again, or a file looked for */
 #ifdef ZYPEROS_DESK
 #define MEDIA_READ() desk_media_read()
+static void grid_noted(const gg_motion *m)
+{
+	size_t most, bytes = gridcovers_bytes(&most);
+
+	desk_note_grid(m->cells, m->holes, bytes, most);
+}
+#define GRID_NOTED(m) grid_noted(m)
 #else
 #define MEDIA_READ() ((void)0)
+#define GRID_NOTED(m) ((void)0)
 #endif
 
 /* ---- the focused game's video snap (src/snapshelf.h) --------------------
@@ -1052,6 +1059,7 @@ static void game_page_facts(app *a, bool settled)
  * power button, the systems row - call snap_off. */
 static snapshelf g_snap_shelf;
 static restdemo g_grid_demo;
+static uint32_t g_grid_rest;       /* since when its game has had the focus, still */
 static bool g_grid_mode, g_grid_over;
 float     g_shot_snap_k = -1;      /* --snap K, for a shot */
 float     g_shot_snap_wait = -1;   /* --snap-wait F, for a shot */
@@ -1174,12 +1182,26 @@ bool grid_preview_back(void)
 	return true;
 }
 
+/* The ring round the game, as the cover row's bar: **hold-snap** from the
+ * moment the focus rests, the clip opening under it (about 500 ms on the
+ * Pixel 2). It is drawn once the first picture is in hand, so a clip that
+ * will not play never shows one, and takes what is left of the wait then;
+ * half of it at the least, so a slow card's clip is not on the screen
+ * before the ring was seen. */
+static int grid_ring_ms(uint32_t rest, uint32_t now)
+{
+	const int left = DS_MS_HOLD_SNAP - (int)(int32_t)(now - rest);
+
+	return left > DS_MS_HOLD_SNAP / 2 ? left : DS_MS_HOLD_SNAP / 2;
+}
+
 static void grid_preview(app *a, bool moved, bool front, unsigned now, games_info *info)
 {
 	restdemo *d = &g_grid_demo;
 	const char *path = g_snap_focus.path;
 
 	if (moved) *d = (restdemo){ 0 };
+	if (moved || !front) g_grid_rest = now;
 	if (!front || !path[0] || (d->seen && restdemo_at(d, now) <= 0)) {
 		*d = (restdemo){ .seen = d->seen };
 		snap_ask("", false);
@@ -1204,6 +1226,7 @@ static void grid_preview(app *a, bool moved, bool front, unsigned now, games_inf
 	}
 	if (!d->can) {
 		restdemo_init(d, now);
+		d->hold = grid_ring_ms(g_grid_rest, now);
 		d->can = 1;
 	}
 	restdemo_tick(d, 0, now);
@@ -1211,6 +1234,13 @@ static void grid_preview(app *a, bool moved, bool front, unsigned now, games_inf
 	info->snap_wait = restdemo_line(d, 0, now);
 	info->snap_k = restdemo_at(d, now);
 	if (info->snap_k < 1) redraw_now();
+}
+
+/* The clip asked for is being opened: the card is its, not the covers' of
+ * rows nobody has gone to (gridcovers_tend) */
+static bool grid_preview_opens(uint32_t now)
+{
+	return g_grid_mode && g_snap_asked[0] && !g_grid_demo.can && now - g_grid_rest < DS_MS_HOLD_SNAP;
 }
 
 static void shelf_snap(app *a, sysview *v, const game_entry *g, int owner, bool settled, bool expand,
@@ -1375,17 +1405,16 @@ static void shelf_focusfx(app *a, sysview *v, const game_entry *g, int owner, bo
 	/* Whether the card shows a frame of play, read once a focus */
 	if (s != g_fx_seen_sys || i != g_fx_seen_idx) {
 		char p[LIB_PATH * 2];
-		struct stat st;
 
 		g_fx_seen_sys = s;
 		g_fx_seen_idx = i;
 		g_fx_played = false;
 		if (g) {
 			card_frame_path(a, owner, g, p, sizeof p);
-			g_fx_played = stat(p, &st) == 0 && st.st_size > 0;
+			g_fx_played = pic_there(p, sizeof p);
 			if (!g_fx_played) {
 				preview_path(a, owner, g, p, sizeof p);
-				g_fx_played = stat(p, &st) == 0 && st.st_size > 0;
+				g_fx_played = pic_there(p, sizeof p);
 			}
 		}
 	}
@@ -1989,6 +2018,7 @@ static void draw_games(app *a)
 			 * this shelf read as it opens, what its covers measured kept
 			 * once it settles, for its next opening */
 			gg_info gi;
+			const bool made = gridcovers_on(a, a->sys_cursor);
 
 			if (!v->gm.set) { v->grid_kept = grid_shape_load(a, a->sys_cursor); v->grid_saved = false; }
 			gi = (gg_info){
@@ -1997,7 +2027,8 @@ static void draw_games(app *a)
 				.title_of = list_title, .folder_of = list_folder,
 				.fav_of = !strcmp(s->tag, HOMESYS_FAV) || is_mp4(s) ? NULL : list_fav,
 				.label_of = v->ref ? allgames_pick_label : NULL,
-				.peek = grid_peek, .art_of = grid_art, .kept = v->grid_kept,
+				.peek = made ? gridcovers_peek : grid_peek, .art_of = made ? gridcovers_art : grid_art,
+				.kept = v->grid_kept,
 				.zoomable = !is_apps(s) && !shots_shelf(a, a->sys_cursor),
 				.zoom = a->grid_zoom - ALB_ZOOM_SHIPS,
 				.played = g_game_page.valid ? g_game_page.played : "",
@@ -2020,7 +2051,8 @@ static void draw_games(app *a)
 				.badge_of = picking ? share_pick_badge : NULL,
 				.every = in_held_every(&a->in),
 			};
-			wait = gg_draw(&v->gm, a->r, &gi, game_get_tex, a, now, title_phase(a));
+			wait = gg_draw(&v->gm, a->r, &gi, made ? gridcovers_tex : game_get_tex, a, now, title_phase(a));
+			GRID_NOTED(&v->gm);
 			g_grid_over = gi.expand && gi.snap && gi.snap_k > 0;
 			if (!g_grid_over) jump_pop(a, ZYPEROS_SCREEN_W / 2, 340);
 			if (v->gm.settled && !v->grid_saved) {
@@ -2034,7 +2066,8 @@ static void draw_games(app *a)
 			/* The full preview covers a stationary grid. Do not walk the
 			 * entire library for each frame of the same clip. */
 			if (!g_grid_over || gi.snap_k < 1) {
-				grid_ask_ahead(a, v);
+				if (made) gridcovers_tend(a, v, !gg_moving(&v->gm, now) && !dir_held(a), grid_preview_opens(now));
+				else grid_ask_ahead(a, v);
 				evict_grid(v, gg_cols(&v->gm), false);
 			}
 			g_title_caps = (SDL_Rect){ 0, 0, 0, 0 };
@@ -3154,8 +3187,17 @@ void song_keys(app *a)
 	char track[512];
 
 	if (!dir) return;
-	/* Game Grid owns both triggers, including the limit press. Keep the
-	 * track shortcuts everywhere else, including Home's system grid. */
+	/* A Grid owns both triggers, the home's and a shelf's, the press at the
+	 * last size too. The track shortcuts stay everywhere else, and MENU >
+	 * Menu Music > Playing steps the menu music from any screen. */
+	if (a->screen == SCREEN_SYSTEMS && a->home_layout == HOME_GRID && !no_games(a)) {
+		if (!home_grid_zoom(&a->home, a->sys.count, -dir, anim_now())) { uisound_play(DS_SOUND_EDGE); return; }
+		a->home.grid_ax = -1;          /* a column of the size that was */
+		db_set_int(db_dev(), HOME_ZOOM_KEY, a->home.zoom);
+		step_sound(a, dir > 0 ? IN_R2 : IN_L2, 0, 1);
+		redraw_now();
+		return;
+	}
 	if (a->screen == SCREEN_GAMES && a->view[a->sys_cursor].grid && a->view[a->sys_cursor].list.count > 0 &&
 	    !is_mp4(&a->sys.systems[a->sys_cursor]) && !is_apps(&a->sys.systems[a->sys_cursor]) &&
 	    !shots_shelf(a, a->sys_cursor)) {

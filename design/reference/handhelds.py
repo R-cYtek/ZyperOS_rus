@@ -78,7 +78,7 @@ static void draw(const char *id, const td_model *m) {
         printf("%s display %.2f %.2f %.2f %.2f\n",id,screen.x,screen.y,screen.w,screen.h);
         SDL_Renderer *r = begin(&s,ceilf(w),ceilf(h));
         face_draw(r,scale,1,0);
-        face_forget();
+        face_quit();
         save(r,s,id,"desk");
     }
     td_key menu = td_part_of(m,TD_MENU) ? TD_MENU : TD_R3;

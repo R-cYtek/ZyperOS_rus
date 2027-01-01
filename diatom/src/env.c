@@ -63,6 +63,7 @@ static bool clear_thread_waits(unsigned clear, void *data)
 static void capture_descriptors(const struct retro_input_descriptor *d);
 
 static diatom_policy    *g_policy;
+static char              g_save_dir[4096];
 static diatom_core      *g_bound;   /* the core this callback answers for */
 static diatom_port_caps *g_caps;
 static bool              g_geometry_dirty;
@@ -615,15 +616,12 @@ static bool env_cb(unsigned cmd, void *data)
 		*(const char **)data = dir;
 		return true;
 	}
-	case MASK(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY): {
-		static char dir[4096];
-
+	case MASK(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY):
+		if (g_bound) g_bound->save_heard = true;
 		if (!g_policy->save_dir) return false;
-		memset(dir, 0, sizeof dir);
-		snprintf(dir, sizeof dir, "%s", g_policy->save_dir);
-		*(const char **)data = dir;
+		diatom_env_save_dir_now();
+		*(const char **)data = g_save_dir;
 		return true;
-	}
 
 	/* ---- core options ---------------------------------------------------- */
 	case MASK(RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION):
@@ -965,12 +963,23 @@ static uint32_t as_menu(uint32_t pad)
 	return (pad & ~g_menu_as) | DIATOM_BIT(DIATOM_BTN_MENU);
 }
 
+static uint64_t g_menu_up;
+
+uint64_t diatom_env_menu_up(void)
+{
+	const uint64_t up = g_menu_up;
+
+	g_menu_up = 0;
+	return up;
+}
+
 void diatom_env_input_poll(void)
 {
 	int16_t x, y;
 
 	g_pad_was = as_menu(diatom_port_input_state()) | g_lstick;
 	diatom_port_input_poll();
+	if (!g_menu_up) g_menu_up = diatom_port_input_menu_up();
 	g_lstick = g_lstick_on && diatom_port_input_lstick(&x, &y)
 	         ? stick_dpad_of(g_lstick, x, y, STICK_FULL) : 0;
 	g_lstick_down = g_lstick & ~g_pad_was;
@@ -1010,16 +1019,41 @@ bool diatom_env_sticks_pushed(void)
 	       g_usb.axes[0] || g_usb.axes[1] || g_usb.axes[2] || g_usb.axes[3];
 }
 
+/* What went down as MENU was looked at between two frames, for the core's
+ * poll after it: the chords are judged there */
+static uint32_t g_early;
+
+bool diatom_env_menu_let_go(void)
+{
+#ifdef DIATOM_REPLAY
+	/* A test start's rows are a poll a frame */
+	return false;
+#else
+	diatom_env_input_poll();
+	g_early |= env_input_pressed();
+	/* Up, and perhaps down again already */
+	if ((diatom_env_input_state() & DIATOM_BIT(DIATOM_BTN_MENU)) && !g_menu_up) return false;
+	/* Another button went down first: a chord, perhaps, and the poll's to say */
+	if (g_early & ~DIATOM_BIT(DIATOM_BTN_MENU)) return false;
+	g_early = 0;
+	return true;
+#endif
+}
+
 static void cb_input_poll(void)
 {
+	uint32_t pressed;
+
 	/* A frame run again has its own answers: the pad, and the hotkeys on
 	 * it, are the next one's */
 	if (g_polled || rw_replaying()) return;
 	g_polled = true;
 	diatom_env_input_poll();
-	g_pressed |= env_input_pressed();
+	pressed = env_input_pressed() | g_early;
+	g_early = 0;
+	g_pressed |= pressed;
 	if (g_poll_hook)
-		g_hook_hide = g_poll_hook(diatom_env_input_state(), env_input_pressed(),
+		g_hook_hide = g_poll_hook(diatom_env_input_state(), pressed,
 		                          &g_hook_give);
 	turbo_tick();
 	if (p2_on()) p2_pads((unsigned)(diatom_port_now_us() / 1000), g_p2_pad);
@@ -1031,6 +1065,12 @@ uint32_t diatom_env_pressed(void)
 
 	g_pressed = 0;
 	return p;
+}
+
+void diatom_env_pad_forget(void)
+{
+	g_pressed = g_early = 0;
+	g_menu_up = 0;
 }
 
 uint32_t diatom_env_p2_pad(void)
@@ -1708,6 +1748,14 @@ void diatom_env_set_game_info_ext(const struct retro_game_info_ext *ext)
 	if (ext) g_ext = *ext;
 	else memset(&g_ext, 0, sizeof g_ext);
 	g_ext_on = ext != NULL;
+}
+
+/* The folder as the policy has it now, in the bytes a core that keeps the
+ * pointer it was given reads */
+void diatom_env_save_dir_now(void)
+{
+	memset(g_save_dir, 0, sizeof g_save_dir);
+	if (g_policy && g_policy->save_dir) snprintf(g_save_dir, sizeof g_save_dir, "%s", g_policy->save_dir);
 }
 
 void diatom_env_bind(diatom_core *c, diatom_policy *p, diatom_port_caps *caps)

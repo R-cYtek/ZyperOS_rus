@@ -141,7 +141,7 @@ closed_report() {
 	echo "disk image writer can't. Your card is fine:"
 	echo
 	echo "  1. Open ZyperOS Installer on this computer (zyperos.com/download)."
-	echo "  2. Pick your handheld, then this card, then Update card."
+	echo "  2. Choose Update ZyperOS, then this card."
 	echo "     Your games, music and saves stay."
 	echo "  3. Put the card back in the handheld."
 	echo

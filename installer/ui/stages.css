@@ -96,7 +96,7 @@ body.mig-pick.mig-over #mk-viewnote { color: var(--warning) !important; }
 #compress-list .cmp-pct { width: auto !important; white-space: nowrap !important; }
 #compress-opts.cz-dim :is(#make-card > *, #quality-card > *, #compress-list > * > *, #compress-total) { opacity: .45; }
 #quality-card.no-hive #quality-descs > * { display: none; }
-#quality-card.no-hive #quality-descs::after { content: "For .hive games. None selected."; color: var(--text-dim); font-size: var(--meta); }
+#quality-card.no-hive #quality-descs::after { content: var(--say-no-hive, "For .hive games. None selected."); color: var(--text-dim); font-size: var(--meta); }
 @media (max-width: 760px) { #compress-list { grid-template-columns: auto minmax(0, 1fr) 100px 130px 54px 14px 66px 48px !important; } }
 #make-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 #make-card > h2, #make-card > .check { margin: 0; }
@@ -621,10 +621,11 @@ body.su #cards .su-card.wide { grid-column: span 2; flex-direction: row; align-i
 #mig-duo .k-games { background: var(--k-games); } #mig-duo .k-art { background: var(--k-art); } #mig-duo .k-av { background: var(--k-av); } #mig-duo .k-other { background: var(--k-other); }
 .duo-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
 .duo-seg { position: relative; display: inline-flex; flex: none; border: var(--frame) solid var(--edge); border-radius: 99px; padding: 2px; }
-.duo-seg button { position: relative; z-index: 1; width: 118px; border: 0; background: none; border-radius: 99px; padding: 4px 0; color: var(--text-soft); cursor: pointer; transition: color .2s; }
+.duo-seg { --duo: 118px; } html:not([lang=en]) .duo-seg { --duo: 136px; }
+.duo-seg button { position: relative; z-index: 1; width: var(--duo); border: 0; background: none; border-radius: 99px; padding: 4px 0; color: var(--text-soft); cursor: pointer; transition: color .2s; }
 .duo-seg button[aria-selected="true"] { color: var(--on-accent); font-weight: 600; }
-.duo-seg > i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: 118px; border-radius: 99px; background: var(--accent); transition: transform .6s var(--slide); }
-.duo-seg.two > i { transform: translateX(118px); }
+.duo-seg > i { position: absolute; top: 2px; bottom: 2px; left: 2px; width: var(--duo); border-radius: 99px; background: var(--accent); transition: transform .6s var(--slide); }
+.duo-seg.two > i { transform: translateX(var(--duo)); }
 .duo-sum { display: flex; gap: 14px; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .duo-sum b { font-weight: 400; color: var(--text); }
 .duo-sum > span { font-weight: 600; color: var(--accent-ink); }
@@ -647,7 +648,7 @@ body.su #cards .su-card.wide { grid-column: span 2; flex-direction: row; align-i
 .duo-kinds span > i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
 .duo-kinds small { display: block; font-size: var(--meta); color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .duo-seg button:focus-visible, .duo-kinds > button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
-@media (max-width: 700px) { .duo-seg button, .duo-seg > i { width: 104px; } .duo-seg.two > i { transform: translateX(104px); } }
+@media (max-width: 700px) { .duo-seg { --duo: 104px; } html:not([lang=en]) .duo-seg { --duo: 124px; } }
 @media (prefers-reduced-motion: reduce) { .duo-seg > i, .duo-fill > i, .duo-free { transition: none; } }
 /* (the pages' own tabs and totals are up there) */
 body.mig-duo :is(#mk-noterow, #src-row, #mk-cz-noterow, #mk-cz-tabs > .src-btn) { display: none !important; }

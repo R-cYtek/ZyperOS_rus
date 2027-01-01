@@ -53,13 +53,9 @@ HAS_APPS=1         # apps from the Apps shelf: zyrun and zyapp in its image, the
 # states about apps"). Raised with plastron's board/<id>/linux/apps-level, in
 # one change; the Brick Pro runs the Brick's kernel.
 APPS_KERNEL=1
-# The Board item of the first app that was started on one, by hand: this one
-# file is both folders', so each has its line. Empty: none yet, and a release
-# has no apps there (launch.sh's apps_open).
-case $DEVICE_ID in
-smartpro) APPS_TRIED= ;;
-*) APPS_TRIED= ;;
-esac
+# Every app of the store opens on both folders' handhelds, in a release too
+# (launch.sh's apps_open)
+APPS_OPEN=1
 APP_FB=1           # an app's box has /dev/fb0, read: SDL's pvrfb driver asks it for the screen's size
                    # (plastron's board/brick/patches/sdl2; src/zyrun.h, "The device nodes")
 HAS_ZYHOME=1       # MENU+START held: zyhome reads them from src/device/<id>_input.h

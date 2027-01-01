@@ -159,12 +159,25 @@ extern const dev_default dev_coreopts_r36s[];
 	/* The port's 5 V: a GPIO 5 V switch, the controller's vbus-supply (rk3326-gameconsole-r36s-zyperos.dts) */ \
 	.usb_5v = "vcc_host"
 
+/* tools/zyvideo-bench.c on 1.1.3-rc.2, 5 Mbit/s in four slices beside sound
+ * and 6 Mbit/s of packets, ten minutes: 95 units in 100 inside 10.4 ms, none
+ * refused, 70 degrees at most. One slice holds at 30 and not at 60, so an app
+ * asks its sender for four. 1280x720 and HEVC were not measured */
+static const dev_video r36s_video[] = {
+	{ "h264", 640, 480, 60, .low_delay = true },
+	{ 0 },
+};
+
 /* The 720x720 board's and the 1024x768 board's, below */
 static const device_profile device_profile_r36s_720;
 static const device_profile device_profile_r36s_1024;
 
 const device_profile device_profile_r36s = {
 	R36S_PROFILE,
+	.video = r36s_video,
+	/* The clones with this panel leave the memory's clock alone (their tree's
+	 * dmc is off: 333 MHz, docs/devices/r36s.md), and nobody measured one */
+	.video_memory = { "/sys/class/devfreq/dmc", 528000000 },
 	.screen = {
 		/* 640x480 as it scans. Its glass: 3.5 in at 4:3. ROCKNIX's mode
 		 * says 52 x 70 mm, the two the other way round. */

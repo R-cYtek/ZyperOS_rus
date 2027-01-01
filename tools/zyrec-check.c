@@ -1811,6 +1811,66 @@ static int system_check(void)
 	return fails ? 1 : 0;
 }
 
+/* `--trim`: 0 and the part of `from`, or why not */
+static int trim_it(const char *from, const char *a, const char *b, const char *to)
+{
+	const pid_t pid = fork();
+	int st;
+
+	if (!pid) {
+		dup2(open("/dev/null", O_RDWR), RECP_FD);
+		execl(g_zyrec, g_zyrec, "--trim", from, "--from", a, "--to", b, "--out", to, (char *)NULL);
+		_exit(127);
+	}
+	waitpid(pid, &st, 0);
+	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+
+/* A part of a recording, begun between two key pictures */
+static void trimmed(void)
+{
+	char whole[600], one[600], two[600], part[600], junk[600];
+	got w, g;
+	job j;
+	int r;
+
+	printf("a part of one\n");
+	start(&j, "whole.mp4", 32040.5, 60.0988, 4.0 / 3, NULL);
+	play(&j, 8, 256, 224, RECP_RGB565, NULL, 0, 0, 0);
+	stop(&j, (int64_t)(8 * j.rate));
+	snprintf(whole, sizeof whole, "%s/whole.mp4", g_dir);
+	snprintf(one, sizeof one, "%s/one-trim.mp4", g_dir);
+	snprintf(two, sizeof two, "%s/two-trim.mp4", g_dir);
+	read_back(whole, &w);
+	r = trim_it(whole, "2500", "6500", one);
+	read_back(one, &g);
+	ck(r == 0 && g.ok && near(g.vlen, 4, 0.03) && near(g.alen, 4, 0.03), "four seconds of eight, from between two key pictures", "exit %d, %.3f and %.3f s", r, g.vlen, g.alen);
+	ck(near(g.frames, 4 * 60.0988, 1), "its pictures and no more: a player drops what is before it", "%d", g.frames);
+	ck(g.w == w.w && g.h == w.h && g.sar_n == w.sar_n && g.sar_d == w.sar_d && g.rate == w.rate, "as large, and its shape and sound the same", "%dx%d", g.w, g.h);
+	/* The whole one's flashes are at each second: at 3, 4, 5 and 6 of it */
+	ck(g.nfv == 4 && near(g.flash_v[0], 0.5, 0.02) && near(g.flash_v[3], 3.5, 0.02), "begun at the very picture", "%d, the first at %.3f", g.nfv, g.flash_v[0]);
+	ck(g.nfa == 4 && near(g.flash_a[0], g.flash_v[0], 0.03) && near(g.flash_a[3], g.flash_v[3], 0.03), "the sound with its picture", "%d, at %.3f and %.3f",
+	   g.nfa, g.flash_a[0], g.flash_a[3]);
+	ck(near(g.hz, w.hz, 2), "at its pitch", "%.1f of %.1f Hz", g.hz, w.hz);
+	ck(g.cw == g.w && g.ch == g.h, "with a cover", "%dx%d", g.cw, g.ch);
+	snprintf(part, sizeof part, "%s/.one-trim.mp4.part", g_dir);
+	snprintf(junk, sizeof junk, "%s/.one-trim.mp4.list", g_dir);
+	ck(!exists(part) && !exists(junk), "and nothing left beside it", "%d %d", exists(part), exists(junk));
+	r = trim_it(one, "1200", "2700", two);
+	read_back(two, &g);
+	ck(r == 0 && near(g.vlen, 1.5, 0.03) && near(g.frames, 1.5 * 60.0988, 1) && g.nfv == 2 && near(g.flash_v[0], 0.3, 0.02) && near(g.flash_v[1], 1.3, 0.02), "a part of that one",
+	   "exit %d, %.3f s, %d pictures, a flash at %.3f", r, g.vlen, g.frames, g.flash_v[0]);
+	snprintf(junk, sizeof junk, "%s/junk.mp4", g_dir);
+	snprintf(two, sizeof two, "%s/junk-trim.mp4", g_dir);
+	snprintf(part, sizeof part, "%s/.junk-trim.mp4.part", g_dir);
+	copy_to(whole, junk);
+	if (truncate(junk, size_of(whole) - 2000) != 0) perror(junk);
+	r = trim_it(junk, "1000", "3000", two);
+	ck(r == 1 && !exists(two) && !exists(part), "one that ends inside its index: none, and nothing left", "exit %d", r);
+	r = trim_it(whole, "9000", "9500", two);
+	ck(r == 1 && !exists(two) && !exists(part), "after its end: none", "exit %d", r);
+}
+
 int main(int argc, char **argv)
 {
 	/* What is said before it is stopped is in the log */
@@ -1830,6 +1890,14 @@ int main(int argc, char **argv)
 		signal(SIGPIPE, SIG_IGN);
 		av_log_set_level(AV_LOG_ERROR);
 		return system_check();
+	}
+	if (argc == 4 && !strcmp(argv[1], "--trimmed")) {
+		g_zyrec = argv[2];
+		g_dir = argv[3];
+		signal(SIGPIPE, SIG_IGN);
+		av_log_set_level(AV_LOG_ERROR);
+		trimmed();
+		return fails != 0;
 	}
 	if (argc != 3) return 2;
 	if (!strcmp(argv[1], "--read")) {

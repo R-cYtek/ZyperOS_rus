@@ -11,8 +11,9 @@
  * Its helpers: Home (MENU+START, tools/zyhome.c, which knows its FN), System
  * Update, as the R36S's, PortMaster's ports with their keys, on its own
  * controller, codec and split DRM display, and NES Player 2's server (p2d),
- * on its own radio's hotspot and the USB cable. Not yet your PICO-8's Shader
- * and Border, nor apps: each when it is tried on one.
+ * on its own radio's hotspot and the USB cable, and the tools for apps and
+ * the store. Not yet your PICO-8's Shader and Border: when it is tried on
+ * one.
  * And Share Screen's senders with the capture they show, which also records
  * the whole screen: its display is a DRM card of its own beside the GPU's,
  * which src/zycap/ reads as it is, and their sign is on the cursor window that
@@ -32,7 +33,8 @@ const dev_build device_build_rg35xxsp = {
 	.part_root_b = 4,
 	.part_games = 3,
 	.helpers = DEV_HELPER_PORTKEYS | DEV_HELPER_ZYHOME | DEV_HELPER_UPDATE | DEV_HELPER_TESTS | DEV_HELPER_P2D |
-	           DEV_HELPER_PORTS | DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV,
+	           DEV_HELPER_PORTS | DEV_HELPER_ZYCAP | DEV_HELPER_ZYSTREAM | DEV_SHARE_TV | DEV_HELPER_APPS |
+	           DEV_HELPER_STORE,
 	/* Its 640x480 panel as it scans: the Shader list's pictures for it, not
 	 * the Pixel 2's */
 	.shaderdemo = "640x480",

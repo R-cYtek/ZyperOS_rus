@@ -538,3 +538,14 @@ bool farvid_short(double s, bool held)
 	}
 	return least < rate * (held ? GO_S : LOW_S);
 }
+
+bool farvid_waits(void)
+{
+	if (!g || atomic_load(&g->state) >= FARVID_NO) return false;
+	for (int i = 0; i < FAR_READERS; i++) {
+		const far_reader *r = &g->h->reader[i];
+
+		if (FAR_GET(r->live) != FAR_FREE && FAR_GET(r->waits) && far_slot(g->h, FAR_GET(r->at) / FAR_BLOCK) < 0) return true;
+	}
+	return false;
+}

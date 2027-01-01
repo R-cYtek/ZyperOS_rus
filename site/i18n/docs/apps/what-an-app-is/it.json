@@ -1,4 +1,10 @@
 {
+ "Handheld": "Console",
+ "TrimUI Brick Pro": "TrimUI Brick Pro",
+ "Files": "Files",
+ "TrimUI Smart Pro S": "TrimUI Smart Pro S",
+ "BatleXP G350": "BatleXP G350",
+ "GKD Pixel 2": "GKD Pixel 2",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
  "A ZyperOS app runs from the Apps shelf on a compatible handheld. You can develop and test apps on your computer.": "Un’app ZyperOS si avvia dall’elenco App su una console compatibile. Puoi sviluppare e provare le app sul tuo computer.",
  "In short": "In breve",
@@ -44,5 +50,17 @@
  "<a href=\"/docs/apps/first-app/\">Your first app</a>: make one and run it on your computer.": "<a href=\"/docs/apps/first-app/\">La tua prima app</a>: creane una ed eseguila sul tuo computer.",
  "<a href=\"/docs/apps/on-a-handheld/\">On a handheld</a>: put it on your own handheld over a cable.": "<a href=\"/docs/apps/on-a-handheld/\">Su una console</a>: mettila sulla tua console tramite un cavo.",
  "<a href=\"/docs/apps/pack/\">The pack and the manifest</a>: what the file holds.": "<a href=\"/docs/apps/pack/\">Pacchetto e manifest</a>: cosa contiene il file.",
- "<a href=\"/docs/apps/store/\">Prepare for the store</a>: what the catalog needs, and how an app is reviewed.": "<a href=\"/docs/apps/store/\">Preparati per lo store</a>: cosa serve al catalogo e come viene revisionata un’app."
+ "<a href=\"/docs/apps/store/\">Prepare for the store</a>: what the catalog needs, and how an app is reviewed.": "<a href=\"/docs/apps/store/\">Preparati per lo store</a>: cosa serve al catalogo e come viene revisionata un’app.",
+ "From <strong>ZyperOS 1.1.3-rc.3</strong>, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does. The whole system must be that version: with only a newer ZyperOS folder on the card, Files, Books and Limit Test open, and any other app asks for System Update. On the RG35XX SP no app opens before System Update.": "Da <strong>ZyperOS 1.1.3-rc.3</strong>, ogni console apre qualsiasi app, anche la tua, se i controlli del sistema e dell’app riescono. In 1.1.3-rc.2 lo fa solo l’immagine per R36S. L’intero sistema deve essere di quella versione: con solo una cartella ZyperOS più nuova sulla scheda, Files, Books e Limit Test si aprono, e ogni altra app chiede Aggiornamento di sistema. Sulla RG35XX SP nessuna app si apre prima di Aggiornamento di sistema.",
+ "Limit Test on a real one": "Limit Test su una vera",
+ "Our other apps seen on a real one": "Le altre nostre app viste su una vera",
+ "Yes": "Sì",
+ "Passed on an R36S, 1.1.3-rc.1": "Superato su una R36S, 1.1.3-rc.1",
+ "Books and Files": "Books e Files",
+ "Passed, 1.1.3-rc.2": "Superato, 1.1.3-rc.2",
+ "Not run yet": "Non ancora eseguito",
+ "Only an early test version": "Solo una versione di prova iniziale",
+ "TrimUI Brick and Smart Pro": "TrimUI Brick e Smart Pro",
+ "None yet": "Ancora nessuna",
+ "Limit Test, Books and Files are our own apps. We have no report yet of an app from another maker on a real handheld. Limit Test starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.": "Limit Test, Books e Files sono app nostre. Non abbiamo ancora segnalazioni di un’app di un altro autore su una console vera. Limit Test avvia quanti più programmi può, e il sistema deve fermarlo a 512. Dove nessuno l’ha ancora eseguito, le app si aprono lo stesso."
 }

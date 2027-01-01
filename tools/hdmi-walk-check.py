@@ -170,6 +170,10 @@ def main():
     def playing(w):
         return dw.until(lambda: 'Paused' in w.drawn(), 10)
 
+    def film(w):
+        # A film's foot has no word for it: A's is Play while it stands
+        return dw.until(lambda: {'Play', 'Rewind'} <= set(w.drawn()), 10)
+
     def library(w):
         # B from Now Playing goes back to MP4's Library, under it
         return playing(w) and w.press('b') and dw.until(lambda: w.at('MP4 / Library'), 10)
@@ -242,7 +246,7 @@ def main():
         run('now-playing', setup=mp4(resume.SONG), enter=playing)
         run('mp4-library', setup=mp4(resume.SONG), enter=library)
         run('lyrics', setup=words, enter=lyrics)
-        run('video', setup=mp4(resume.VIDEO), enter=playing)
+        run('video', setup=mp4(resume.VIDEO), enter=film)
         run('album', setup=pictures, enter=album_page)
         run('album-picture', setup=pictures, enter=album_picture)
         run('album-slideshow', setup=pictures, enter=album_slides)

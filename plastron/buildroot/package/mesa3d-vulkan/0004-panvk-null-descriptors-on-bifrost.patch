@@ -1,0 +1,467 @@
+panvk: null descriptors on Bifrost v7
+
+Zink starts only on a Vulkan driver with nullDescriptor, and PanVK has it
+from Valhall v10 on. On v7 its null descriptors were left unwritten, so the
+flag alone would leave old addresses in them.
+
+An all-zero texture descriptor raises a DATA_INVALID_FAULT when it is
+sampled, so a null texture is a 1x1 one of the constant format, which needs
+no memory. A null storage image or texel buffer is an empty 1D attribute
+buffer, a null storage buffer the memory sink with a size of 0, and a null
+vertex buffer reads zero, as no attribute does. Size queries of a null
+texture or image answer 0.
+
+A null uniform buffer reads 16 zeroes of the device's own. A dynamic one
+stays a buffer of size 0 in its set, also in a copy of it, and gets those
+zeroes when the draw's table is filled, without its dynamic offset.
+
+An indexed draw with a null index buffer is left out: the search for its
+index range would have no workgroups, and the tiler would read at address 0.
+What Vulkan asks for there, the index 0 for each vertex, differs from that
+in points alone.
+
+Upstream: downstream only, for ZyperOS
+
+---
+diff --git a/src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c b/src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c
+index 30667a8..5b40767 100644
+--- a/src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c
++++ b/src/panfrost/vulkan/jm/panvk_vX_cmd_draw.c
+@@ -671,7 +671,9 @@ panvk_draw_prepare_vs_attribs(struct panvk_cmd_buffer *cmdbuf,
+    }
+ 
+    for (unsigned i = 0; i < num_vs_attribs; i++) {
+-      if (vi->attributes_valid & BITFIELD_BIT(i)) {
++      /* A null vertex buffer (nullDescriptor) reads zero, like no attribute */
++      if ((vi->attributes_valid & BITFIELD_BIT(i)) &&
++          cmdbuf->state.gfx.vb.bufs[vi->attributes[i].binding].address) {
+          unsigned buf_idx = vi->attributes[i].binding;
+          struct libpan_draw_helper_attrib_info *helper_attrib_info =
+             attribs_infos ? &attribs_infos[i] : NULL;
+@@ -683,6 +685,10 @@ panvk_draw_prepare_vs_attribs(struct panvk_cmd_buffer *cmdbuf,
+          /* Unbound attributes read the zero default */
+          pan_pack(&attrib_descs[i], ATTRIBUTE, cfg)
+             cfg.format = MALI_PACK_FMT(CONSTANT, 0000, L);
++         /* The indirect draw helper patches this one too when its binding is
++          * there with a null buffer */
++         if (attribs_infos)
++            attribs_infos[i] = (struct libpan_draw_helper_attrib_info){0};
+       }
+    }
+ 
+@@ -1971,6 +1977,21 @@ panvk_cmd_draw_indexed_cpu_range(struct panvk_cmd_buffer *cmdbuf,
+    return true;
+ }
+ 
++/* Whether the bound index buffer has an index at all. A null one
++ * (nullDescriptor) has none: the search for the index range would be a
++ * compute job of no workgroups, and the tiler would read the indices at
++ * address 0. Such a draw is left out. Vulkan gives each of its vertices the
++ * index 0, so its triangles and lines cover nothing; only its points, all on
++ * vertex 0, are missing. The same for a buffer that is too small for one
++ * index, or with none ever bound.
++ */
++static bool
++has_indices(const struct panvk_cmd_buffer *cmdbuf)
++{
++   return cmdbuf->state.gfx.ib.size != 0 &&
++          cmdbuf->state.gfx.ib.size >= cmdbuf->state.gfx.ib.index_size;
++}
++
+ VKAPI_ATTR void VKAPI_CALL
+ panvk_per_arch(CmdDrawIndexed)(VkCommandBuffer commandBuffer,
+                                uint32_t indexCount, uint32_t instanceCount,
+@@ -1979,7 +2000,7 @@ panvk_per_arch(CmdDrawIndexed)(VkCommandBuffer commandBuffer,
+ {
+    VK_FROM_HANDLE(panvk_cmd_buffer, cmdbuf, commandBuffer);
+ 
+-   if (instanceCount == 0 || indexCount == 0)
++   if (instanceCount == 0 || indexCount == 0 || !has_indices(cmdbuf))
+       return;
+ 
+    /* gl_BaseInstance is a signed integer, and it should expose the value of
+@@ -2053,13 +2074,7 @@ panvk_per_arch(CmdDrawIndexedIndirect)(VkCommandBuffer commandBuffer,
+    VK_FROM_HANDLE(panvk_cmd_buffer, cmdbuf, commandBuffer);
+    VK_FROM_HANDLE(panvk_buffer, buffer, _buffer);
+ 
+-   /* Because we don't currently advertise nullDescriptor for JM, it is only
+-    * valid to draw with a null index buffer if the draw accesses 0 indices.
+-    * For direct draws, this is covered by checks on instancedCount and
+-    * indexCount. For indirect draws we need to add an additional check, under
+-    * the assumption that if the index buffer is null, the draw must be empty.
+-    */
+-   if (drawCount == 0 || cmdbuf->state.gfx.ib.size == 0)
++   if (drawCount == 0 || !has_indices(cmdbuf))
+       return;
+ 
+    /* We cannot support arbitrary draw count on JM */
+diff --git a/src/panfrost/vulkan/panvk_device.h b/src/panfrost/vulkan/panvk_device.h
+index 929cd51..3743e0e 100644
+--- a/src/panfrost/vulkan/panvk_device.h
++++ b/src/panfrost/vulkan/panvk_device.h
+@@ -70,6 +70,10 @@ struct panvk_device {
+    struct panvk_priv_bo *tiler_heap;
+    struct panvk_priv_bo *sample_positions;
+ 
++   /* What a null uniform buffer reads (Bifrost, nullDescriptor): 16 zeroes,
++    * the smallest UBO there is */
++   struct panvk_priv_bo *null_ubo;
++
+    struct {
+       struct panvk_priv_bo *handlers_bo;
+       uint32_t handler_stride;
+diff --git a/src/panfrost/vulkan/panvk_vX_cmd_desc_state.c b/src/panfrost/vulkan/panvk_vX_cmd_desc_state.c
+index 6beab5f..85b4904 100644
+--- a/src/panfrost/vulkan/panvk_vX_cmd_desc_state.c
++++ b/src/panfrost/vulkan/panvk_vX_cmd_desc_state.c
+@@ -141,7 +141,8 @@ panvk_per_arch(cmd_prepare_dyn_ssbos)(
+ }
+ 
+ static void
+-panvk_cmd_fill_dyn_ubos(const struct panvk_descriptor_state *desc_state,
++panvk_cmd_fill_dyn_ubos(const struct panvk_priv_bo *null_ubo,
++                        const struct panvk_descriptor_state *desc_state,
+                         const struct panvk_shader_desc_info *desc_info,
+                         struct mali_uniform_buffer_packed *ubos,
+                         uint32_t ubo_count)
+@@ -160,6 +161,17 @@ panvk_cmd_fill_dyn_ubos(const struct panvk_descriptor_state *desc_state,
+       assert(set);
+       assert(ubo_idx < ubo_count);
+ 
++      /* A null buffer (nullDescriptor) has no size, and keeps that through a
++       * copy of its descriptor. It reads the device's zeroes, at no offset:
++       * there are only 16 bytes of them. */
++      if (null_ubo && set->dyn_bufs[dyn_buf_idx].size == 0) {
++         pan_pack(&ubos[ubo_idx], UNIFORM_BUFFER, cfg) {
++            cfg.pointer = null_ubo->addr.dev;
++            cfg.entries = 1;
++         }
++         continue;
++      }
++
+       pan_pack(&ubos[ubo_idx], UNIFORM_BUFFER, cfg) {
+          cfg.pointer = set->dyn_bufs[dyn_buf_idx].dev_addr + dyn_buf_offset;
+          cfg.entries = DIV_ROUND_UP(set->dyn_bufs[dyn_buf_idx].size, 16);
+@@ -193,7 +205,9 @@ panvk_per_arch(cmd_prepare_shader_desc_tables)(
+       shader_desc_state->tables[i] = ptr.gpu;
+ 
+       if (i == PANVK_BIFROST_DESC_TABLE_UBO)
+-         panvk_cmd_fill_dyn_ubos(desc_state, desc_info, ptr.cpu, desc_count);
++         panvk_cmd_fill_dyn_ubos(
++            to_panvk_device(cmdbuf->vk.base.device)->null_ubo, desc_state,
++            desc_info, ptr.cpu, desc_count);
+ 
+       /* The image table being actually the attribute table, this is handled
+        * separately for vertex shaders. */
+diff --git a/src/panfrost/vulkan/panvk_vX_descriptor_set.c b/src/panfrost/vulkan/panvk_vX_descriptor_set.c
+index e19f969..820e8da 100644
+--- a/src/panfrost/vulkan/panvk_vX_descriptor_set.c
++++ b/src/panfrost/vulkan/panvk_vX_descriptor_set.c
+@@ -88,6 +88,94 @@ write_desc_data(struct panvk_descriptor_set *set, uint32_t binding,
+       write_desc(set, binding, elem, &null_desc, (subdesc));                   \
+    } while (0)
+ #else
++/* An all-zero texture descriptor raises a DATA_INVALID_FAULT when sampled, so
++ * a null one is a 1x1 texture of the constant format, which needs no surface
++ * and reads zero (as panfrost_emit_null_texture() does for GL). The size
++ * queries tell it by that format.
++ */
++static void
++write_null_tex_desc(struct panvk_descriptor_set *set, uint32_t binding,
++                    uint32_t elem, struct panvk_subdesc_info subdesc)
++{
++   struct mali_texture_packed desc;
++
++   pan_pack(&desc, TEXTURE, cfg) {
++      cfg.dimension = MALI_TEXTURE_DIMENSION_2D;
++      cfg.width = 1;
++      cfg.height = 1;
++      cfg.depth = 1;
++      cfg.array_size = 1;
++      cfg.format = MALI_PACK_FMT(CONSTANT, 0000, L);
++      cfg.texel_ordering = MALI_TEXTURE_LAYOUT_LINEAR;
++   }
++   write_desc(set, binding, elem, &desc, subdesc);
++}
++
++/* Storage images and texel buffers are attributes: a null one is an empty 1D
++ * buffer read through the constant format. Loads give zero, and the bounds
++ * check sends stores to the memory sink. Laid out as a buffer view's
++ * descriptor, the form set_to_table_img_copy() takes for a 1D buffer.
++ */
++static void
++write_null_img_desc(struct panvk_descriptor_set *set, uint32_t binding,
++                    uint32_t elem)
++{
++   struct {
++      struct mali_attribute_buffer_packed attr_buf_desc;
++      struct mali_attribute_packed attr_desc;
++      uint32_t pad[2];
++   } padded_desc = {0};
++
++   pan_pack(&padded_desc.attr_buf_desc, ATTRIBUTE_BUFFER, cfg) {
++      cfg.type = MALI_ATTRIBUTE_TYPE_1D;
++      /* The number of elements is size / stride */
++      cfg.stride = 1;
++   }
++   pan_pack(&padded_desc.attr_desc, ATTRIBUTE, cfg)
++      cfg.format = MALI_PACK_FMT(CONSTANT, 0000, L);
++
++   write_desc(set, binding, elem, &padded_desc, NO_SUBDESC);
++}
++
++/* 0 when nullDescriptor is off: a null buffer is then not valid use */
++static uint64_t
++null_ubo_addr(const struct panvk_descriptor_set *set)
++{
++   const struct panvk_device *dev = container_of(
++      set->layout->vk.base.device, const struct panvk_device, vk);
++
++   return dev->null_ubo ? dev->null_ubo->addr.dev : 0;
++}
++
++static void
++write_null_buffer_desc(struct panvk_descriptor_set *set, uint32_t binding,
++                       uint32_t elem, VkDescriptorType type)
++{
++   if (type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
++      /* Not every shader checks the size: the address is the memory sink */
++      struct panvk_ssbo_addr desc = {
++         .base_addr = 0x8ull << 60,
++         .size = 0,
++      };
++      write_desc(set, binding, elem, &desc, NO_SUBDESC);
++   } else {
++      struct {
++         struct mali_uniform_buffer_packed ubo;
++         uint32_t pad[6];
++      } padded_desc = {0};
++
++      /* A UBO has at least one entry, and one read at address 0 faults */
++      pan_pack(&padded_desc.ubo, UNIFORM_BUFFER, cfg) {
++         cfg.pointer = null_ubo_addr(set);
++         cfg.entries = 1;
++      }
++
++      write_desc(set, binding, elem, &padded_desc, NO_SUBDESC);
++   }
++}
++
++/* A null sampler comes only with a null image view, which reads zero through
++ * any sampler */
+ #define write_nulldesc(set, binding, elem, subdesc)                            \
+    do {                                                                        \
+    } while (0)
+@@ -139,6 +227,17 @@ write_image_view_desc(struct panvk_descriptor_set *set,
+       &set->layout->bindings[binding];
+ 
+    if (pImageInfo->imageView == VK_NULL_HANDLE) {
++#if PAN_ARCH < 9
++      if (type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
++         write_null_img_desc(set, binding, elem);
++         return;
++      }
++      for (uint8_t plane = 0; plane < binding_layout->textures_per_desc;
++           plane++)
++         write_null_tex_desc(set, binding, elem,
++                             get_tex_subdesc_info(type, plane));
++      return;
++#endif
+       for (uint8_t plane = 0; plane < binding_layout->textures_per_desc;
+            plane++)
+          write_nulldesc(set, binding, elem,
+@@ -172,7 +271,11 @@ write_buffer_desc(struct panvk_descriptor_set *set,
+                   uint32_t elem, VkDescriptorType type)
+ {
+    if (info->buffer == VK_NULL_HANDLE) {
++#if PAN_ARCH < 9
++      write_null_buffer_desc(set, binding, elem, type);
++#else
+       write_nulldesc(set, binding, elem, NO_SUBDESC);
++#endif
+       return;
+    }
+ 
+@@ -246,7 +349,11 @@ write_buffer_view_desc(struct panvk_descriptor_set *set,
+                        uint32_t elem, VkDescriptorType type)
+ {
+    if (bufferView == VK_NULL_HANDLE) {
++#if PAN_ARCH < 9
++      write_null_img_desc(set, binding, elem);
++#else
+       write_nulldesc(set, binding, elem, NO_SUBDESC);
++#endif
+       return;
+    }
+ 
+diff --git a/src/panfrost/vulkan/panvk_vX_nir_lower_descriptors.c b/src/panfrost/vulkan/panvk_vX_nir_lower_descriptors.c
+index dc43f1a..fc038ae 100644
+--- a/src/panfrost/vulkan/panvk_vX_nir_lower_descriptors.c
++++ b/src/panfrost/vulkan/panvk_vX_nir_lower_descriptors.c
+@@ -576,6 +576,42 @@ load_resource_deref_desc(nir_builder *b, nir_deref_instr *deref,
+ }
+ 
+ #if PAN_ARCH < 9
++/* The size, levels and samples of a null texture are zero. Its descriptor is
++ * the only one with the constant format (write_null_tex_desc()).
++ */
++static nir_def *
++zero_if_null_tex(nir_builder *b, nir_deref_instr *deref, nir_def *val,
++                 const struct lower_desc_ctx *ctx)
++{
++   if (!ctx->null_descriptor_support)
++      return val;
++
++   nir_def *word0 = load_resource_deref_desc(
++      b, deref, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 0, 1, 32, ctx);
++   nir_def *is_null = nir_ieq_imm(b, nir_ushr_imm(b, word0, 10),
++                                  MALI_PACK_FMT(CONSTANT, 0000, L));
++
++   return nir_bcsel(b, is_null, nir_imm_zero(b, val->num_components, 32), val);
++}
++
++/* The same for a storage image, whose null descriptor is an empty 1D buffer
++ * (write_null_img_desc()), a type no image has.
++ */
++static nir_def *
++zero_if_null_img(nir_builder *b, nir_deref_instr *deref, nir_def *val,
++                 const struct lower_desc_ctx *ctx)
++{
++   if (!ctx->null_descriptor_support)
++      return val;
++
++   nir_def *word0 = load_resource_deref_desc(
++      b, deref, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 0, 1, 32, ctx);
++   nir_def *is_null = nir_ieq_imm(
++      b, nir_iand_imm(b, word0, BITFIELD_MASK(6)), MALI_ATTRIBUTE_TYPE_1D);
++
++   return nir_bcsel(b, is_null, nir_imm_zero(b, val->num_components, 32), val);
++}
++
+ static nir_def *
+ load_tex_size(nir_builder *b, nir_deref_instr *deref, enum glsl_sampler_dim dim,
+               bool is_array, const struct lower_desc_ctx *ctx)
+@@ -606,11 +642,9 @@ load_tex_size(nir_builder *b, nir_deref_instr *deref, enum glsl_sampler_dim dim,
+        * convert to 32-bit and add 1.
+        */
+       loaded_size = nir_iadd_imm(b, nir_u2u32(b, tex_sz), 1);
++      loaded_size = zero_if_null_tex(b, deref, loaded_size, ctx);
+    }
+ 
+-   /* TODO/Bifrost: Null descriptors */
+-   assert(PAN_ARCH < 9 && !ctx->null_descriptor_support);
+-
+    return loaded_size;
+ }
+ 
+@@ -662,7 +696,7 @@ load_img_size(nir_builder *b, nir_deref_instr *deref, enum glsl_sampler_dim dim,
+          z_val = nir_ushr(b, z_val, sample_count);
+          tex_sz = nir_vector_insert_imm(b, tex_sz, z_val, 2);
+       }
+-      return tex_sz;
++      return zero_if_null_img(b, deref, tex_sz, ctx);
+    }
+ }
+ 
+@@ -678,10 +712,7 @@ load_tex_levels(nir_builder *b, nir_deref_instr *deref,
+    nir_def *lod_count = nir_iand_imm(b, nir_ushr_imm(b, tex_word2, 16), 0x1f);
+    nir_def *loaded_levels = nir_iadd_imm(b, lod_count, 1);
+ 
+-   /* TODO/Bifrost: Null descriptors */
+-   assert(PAN_ARCH < 9 && !ctx->null_descriptor_support);
+-
+-   return loaded_levels;
++   return zero_if_null_tex(b, deref, loaded_levels, ctx);
+ }
+ 
+ static nir_def *
+@@ -696,10 +727,7 @@ load_tex_samples(nir_builder *b, nir_deref_instr *deref,
+    nir_def *sample_count = nir_iand_imm(b, nir_ushr_imm(b, tex_word3, 13), 0x7);
+    nir_def *loaded_samples = nir_ishl(b, nir_imm_int(b, 1), sample_count);
+ 
+-   /* TODO/Bifrost: Null descriptors */
+-   assert(PAN_ARCH < 9 && !ctx->null_descriptor_support);
+-
+-   return loaded_samples;
++   return zero_if_null_tex(b, deref, loaded_samples, ctx);
+ }
+ 
+ static nir_def *
+@@ -720,7 +748,7 @@ load_img_samples(nir_builder *b, nir_deref_instr *deref,
+ 
+    sample_count = nir_iand_imm(b, nir_ushr_imm(b, sample_count, 7),
+                                BITFIELD_MASK(3));
+-   return nir_ishl(b, one, sample_count);
++   return zero_if_null_img(b, deref, nir_ishl(b, one, sample_count), ctx);
+ }
+ #endif /* PAN_ARCH < 9 */
+ 
+diff --git a/src/panfrost/vulkan/panvk_vX_physical_device.c b/src/panfrost/vulkan/panvk_vX_physical_device.c
+index 3203156..9377007 100644
+--- a/src/panfrost/vulkan/panvk_vX_physical_device.c
++++ b/src/panfrost/vulkan/panvk_vX_physical_device.c
+@@ -96,7 +96,7 @@ panvk_per_arch(get_physical_device_extensions)(
+       .KHR_pipeline_library = true,
+       .KHR_push_descriptor = true,
+       .KHR_relaxed_block_layout = true,
+-      .KHR_robustness2 = PAN_ARCH >= 10,
++      .KHR_robustness2 = PAN_ARCH >= 10 || PAN_ARCH == 7,
+       .KHR_sampler_mirror_clamp_to_edge = true,
+       .KHR_sampler_ycbcr_conversion = true,
+       .KHR_separate_depth_stencil_layouts = true,
+@@ -205,7 +205,7 @@ panvk_per_arch(get_physical_device_extensions)(
+       .EXT_queue_family_foreign = true,
+       .EXT_rasterization_order_attachment_access = PAN_ARCH >= 10,
+       .EXT_rgba10x6_formats = PAN_ARCH >= 11,
+-      .EXT_robustness2 = PAN_ARCH >= 10,
++      .EXT_robustness2 = PAN_ARCH >= 10 || PAN_ARCH == 7,
+       .EXT_sampler_filter_minmax = PAN_ARCH >= 10,
+       .EXT_scalar_block_layout = true,
+       .EXT_separate_stencil_usage = true,
+@@ -636,7 +636,7 @@ panvk_per_arch(get_physical_device_features)(
+       /* VK_KHR_robustness2 */
+       .robustBufferAccess2 = PAN_ARCH >= 11,
+       .robustImageAccess2 = false,
+-      .nullDescriptor = PAN_ARCH >= 10,
++      .nullDescriptor = PAN_ARCH >= 10 || PAN_ARCH == 7,
+ 
+       /* VK_EXT_shader_tile_image */
+       .shaderTileImageColorReadAccess = PAN_ARCH >= 9,
+diff --git a/src/panfrost/vulkan/panvk_vX_device.c b/src/panfrost/vulkan/panvk_vX_device.c
+index 108f98e..e484a2b 100644
+--- a/src/panfrost/vulkan/panvk_vX_device.c
++++ b/src/panfrost/vulkan/panvk_vX_device.c
+@@ -610,6 +610,17 @@ panvk_per_arch(create_device)(struct panvk_physical_device *physical_device,
+    panvk_priv_bo_flush(device->sample_positions, 0,
+                        pan_sample_positions_buffer_size());
+ 
++   if (PAN_ARCH < 9 && device->vk.enabled_features.nullDescriptor) {
++      result = panvk_priv_bo_create(
++         device, 16, panvk_device_adjust_bo_flags(device, PAN_KMOD_BO_FLAG_WB_MMAP),
++         VK_SYSTEM_ALLOCATION_SCOPE_DEVICE, &device->null_ubo);
++      if (result != VK_SUCCESS)
++         goto err_free_priv_bos;
++
++      memset(device->null_ubo->addr.host, 0, 16);
++      panvk_priv_bo_flush(device->null_ubo, 0, 16);
++   }
++
+ #if PAN_ARCH >= 10
+    simple_mtx_init(&device->poly_heap.init_lock, mtx_plain);
+ #else
+@@ -707,6 +718,7 @@ err_free_priv_bos:
+       u_printf_destroy(&device->printf.ctx);
+    panvk_priv_bo_unref(device->printf.bo);
+    panvk_priv_bo_unref(device->tiler_oom.handlers_bo);
++   panvk_priv_bo_unref(device->null_ubo);
+    panvk_priv_bo_unref(device->sample_positions);
+    panvk_pool_free_mem(&device->poly_heap.state);
+    panvk_priv_bo_unref(device->poly_heap.buffer);
+@@ -762,6 +774,7 @@ panvk_per_arch(destroy_device)(struct panvk_device *device,
+    simple_mtx_destroy(&device->poly_heap.init_lock);
+ #endif
+    panvk_priv_bo_unref(device->tiler_heap);
++   panvk_priv_bo_unref(device->null_ubo);
+    panvk_priv_bo_unref(device->sample_positions);
+    panvk_device_cleanup_mempools(device);
+    vk_free(&device->vk.alloc, device->dump_region_size);

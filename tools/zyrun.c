@@ -6,7 +6,7 @@
  *   zyrun [--net] [--folder SRC NAME]... [--cache DIR]
  *         [--cards STAGE [--send]] [--eq SHARE CONF HOOK] [--rumble DIR [--motor]]
  *         [--keys FILE] [--fb] --app DIR --data DIR -- /app/PROGRAM [ARGS...]
- *   zyrun --probe --kernel LEVEL
+ *   zyrun --probe --kernel LEVEL [--box VERSION]
  *
  * The second starts no app: it says whether this system can hold a box at
  * all (probe, below; src/zyrun.h, "Whether a box can be made here").
@@ -174,6 +174,7 @@
 #include <linux/capability.h>
 #include <linux/fb.h>
 #include <linux/filter.h>
+#include <linux/futex.h>
 #include <linux/input.h>
 #include <linux/seccomp.h>
 #include <linux/securebits.h>
@@ -252,6 +253,12 @@ _Static_assert(ZYRUN_SOCK_STREAM == SOCK_STREAM && ZYRUN_SOCK_SEQPACKET == SOCK_
                (SOCK_DGRAM & ZYRUN_SOCK_TYPE_MASK) == SOCK_DGRAM && (SOCK_RAW & ZYRUN_SOCK_TYPE_MASK) == SOCK_RAW &&
                ((SOCK_NONBLOCK | SOCK_CLOEXEC) & ZYRUN_SOCK_TYPE_MASK) == 0,
                "a socket's types, under the two flags a C library adds");
+_Static_assert(ZYRUN_FUTEX_COMMAND == (uint32_t)FUTEX_CMD_MASK && ZYRUN_FUTEX_WAIT == FUTEX_WAIT &&
+               ZYRUN_FUTEX_WAKE == FUTEX_WAKE && ZYRUN_FUTEX_REQUEUE == FUTEX_REQUEUE &&
+               ZYRUN_FUTEX_CMP_REQUEUE == FUTEX_CMP_REQUEUE && ZYRUN_FUTEX_WAKE_OP == FUTEX_WAKE_OP &&
+               ZYRUN_FUTEX_WAIT_BITSET == FUTEX_WAIT_BITSET && ZYRUN_FUTEX_WAKE_BITSET == FUTEX_WAKE_BITSET,
+               "futex's commands and the flags over them");
+_Static_assert(ZYRUN_MSG_PEEK == MSG_PEEK, "a receive's flag");
 _Static_assert(ZYRUN_F_SETOWN == F_SETOWN && ZYRUN_F_SETSIG == F_SETSIG &&
                ZYRUN_F_SETOWN_EX == F_SETOWN_EX, "fcntl's commands");
 _Static_assert(ZYRUN_FIOSETOWN == FIOSETOWN && ZYRUN_SIOCSPGRP == SIOCSPGRP &&
@@ -317,6 +324,9 @@ _Static_assert(SYS_prlimit64 == ZYRUN_NR_PRLIMIT64 && SYS_sched_setaffinity == Z
 _Static_assert(SYS_prctl == ZYRUN_NR_PRCTL && SYS_timer_create == ZYRUN_NR_TIMER_CREATE &&
                SYS_socketpair == ZYRUN_NR_SOCKETPAIR && SYS_bind == ZYRUN_NR_BIND,
                "aarch64's numbers: prctl, timer_create, socketpair, bind");
+_Static_assert(SYS_futex == ZYRUN_NR_FUTEX && SYS_recvfrom == ZYRUN_NR_RECVFROM &&
+               SYS_recvmsg == ZYRUN_NR_RECVMSG && SYS_recvmmsg == ZYRUN_NR_RECVMMSG,
+               "aarch64's numbers: futex, recvfrom, recvmsg, recvmmsg");
 #define CALLS zyrun_aarch64
 #elif defined(__x86_64__)
 /* A computer that runs make check-zyrun: the same calls, by its numbers */
@@ -339,6 +349,8 @@ static const struct zyrun_calls here = {
 	.timer_create = SYS_timer_create,
 	.socketpair = SYS_socketpair,
 	.bind = SYS_bind,
+	.futex = SYS_futex,
+	.recv = { { SYS_recvfrom, 3 }, { SYS_recvmsg, 2 }, { SYS_recvmmsg, 3 } },
 	.newest = ZYRUN_NR_NEWEST,
 	.own = { SYS_prlimit64, SYS_sched_setaffinity, SYS_sched_setscheduler, SYS_sched_setparam,
 	         SYS_sched_setattr },
@@ -980,8 +992,9 @@ static int in_child(int (*ask)(void))
 	return WEXITSTATUS(status);
 }
 
-/* `level`: what the handheld asks of its kernel (--kernel), NULL for none */
-static int probe(const char *level)
+/* `level`: what the handheld asks of its kernel (--kernel), and `box` what
+ * the card's launch.sh asks of this box (--box), NULL for none */
+static int probe(const char *level, const char *box)
 {
 	char list[4096], why[160];
 	const char *no_limit;
@@ -989,6 +1002,7 @@ static int probe(const char *level)
 	ssize_t n = 0, got;
 	int fd, lack;
 
+	if (!zyrun_box_holds(box)) return lacks(ZYRUN_LACK_BOX, 0);
 	if ((lack = in_child(ask_filter)) != ZYRUN_HOLDS) return lack;
 	if (geteuid() != 0) return lacks(ZYRUN_LACK_ROOT, 0);
 	if ((lack = in_child(ask_namespace)) != ZYRUN_HOLDS) return lack;
@@ -1030,20 +1044,20 @@ int main(int argc, char **argv)
 {
 	struct zyrun_plan plan;
 	char path[PATH_MAX];
-	const char *at, *level;
+	const char *at, *level, *box;
 	enum zyrun_bad bad;
 	bool pipes;
 
 	/* Before anything of a box: the probe changes nothing of its own
 	 * process either */
-	if (zyrun_probe_asked(argc, argv, &level)) return probe(level);
+	if (zyrun_probe_asked(argc, argv, &level, &box)) return probe(level, box);
 	oom_first();
 	if ((bad = zyrun_parse(argc, argv, &plan, &at)) != ZYRUN_OK) {
 		fprintf(stderr, "zyrun: %s%s%s\n", zyrun_bad_text(bad), at ? ": " : "", at ? at : "");
 		fprintf(stderr, "usage: zyrun [--net] [--folder SRC NAME]... [--cache DIR] [--cards STAGE [--send]]\n"
 		                "             [--eq SHARE CONF HOOK] [--rumble DIR [--motor]] [--keys FILE] [--fb]\n"
 		                "             --app DIR --data DIR -- /app/PROGRAM [ARGS...]\n"
-		                "       zyrun --probe --kernel LEVEL\n");
+		                "       zyrun --probe --kernel LEVEL [--box VERSION]\n");
 		return ZYRUN_FAILED;
 	}
 	close_others();

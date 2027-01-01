@@ -631,7 +631,7 @@ for how in radio start; do
 		said "wifi: the chip's sdd_xr829.bin is not on the card (closed/$sdd_name)" &&
 		said "wifi: the chip's boot_xr829.bin is whole (its SHA-256 is the system's)" &&
 		said "wifi: the chip's fw_xr829_bt.bin is whole (its SHA-256 is the system's)" &&
-		said "wifi: to put the chip's files back: Update card in the ZyperOS Installer on a computer, or a System Update to a newer system (each checks every file's SHA-256)" &&
+		said "wifi: to put the chip's files back: Update ZyperOS in the ZyperOS Installer on a computer, or a System Update to a newer system (each checks every file's SHA-256)" &&
 		ok "$how, the radio not up: each firmware file whole, damaged (both sums) or missing, and how to put them back" ||
 		bad "$how, the radio not up: the firmware's lines: '$(grep "chip's" "$T/said")'"
 	[ "$(grep -c '^dmesg$' "$T/looks")" -eq 1 ] && [ "$(grep -c '^sha256sum$' "$T/looks")" -eq 3 ] &&

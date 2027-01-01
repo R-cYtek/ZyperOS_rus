@@ -17,7 +17,10 @@ The SDK that runs is the reader's: step 2's clone line names a release, so
 the paths of the page's sparse checkout are taken out of that tag with git
 (never from the network) and every step runs on them, not on this tree's
 `sdk/`, which may be a level ahead of the release. A clone without the tag
-fails: nothing would be compared. A page that names no tag runs on this tree.
+fails: nothing would be compared. One case more: a page that names this
+tree's own version (the Makefile's VERSION), before that version has a tag,
+runs on this tree, which is that SDK. A page that names no tag runs on this
+tree.
 
     python3 tools/docs-tutorial-check.py              the check
     python3 tools/docs-tutorial-check.py --shots DIR  and the page's five pictures, written
@@ -81,6 +84,9 @@ def release(tag, get, tmp):
         return subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True)
 
     if git('rev-parse', '-q', '--verify', f'refs/tags/{tag}^{{commit}}').returncode != 0:
+        own = re.search(r'^VERSION \?= (\S+)', (ROOT / 'Makefile').read_text(encoding='utf-8'), re.M)
+        if own and tag == f'v{own.group(1)}':
+            return ROOT
         fail(f'the page takes the SDK of {tag}, and this clone has no such tag, so nothing was compared. '
              f'Fetch it: git fetch --depth 1 origin refs/tags/{tag}:refs/tags/{tag}')
     # a sparse checkout has the files at the top too

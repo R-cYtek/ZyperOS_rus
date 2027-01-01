@@ -27,6 +27,8 @@ typedef struct {
 	int nlines;               /* 0 to DS_BOTTOM_LINES */
 	const ds_bottom_row *row;
 	int nrows, sel;           /* all of them, and the one under the cursor */
+	int check;                /* of a list of choices, the one that is on, from 1: a check at its
+	                           * right end; 0 none */
 	int first;                /* the first in sight (ds_bottom_menu_first) */
 	unsigned at;              /* when it opened (anim_now), which it rises from; 0 at rest */
 } ds_bottom_menu;

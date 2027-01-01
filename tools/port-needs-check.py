@@ -17,6 +17,9 @@ a card with the PortMaster installer and no PortMaster, a second card in:
     on the second card, whose own PortMaster folder, another system's, is not
     the one a port runs on;
   - while the installer works, the same page says it too;
+  - a folder whose files have nothing in them, as a handheld that stopped soon
+    after an install can leave it, is no PortMaster: Favorites and Recents
+    are asked with one;
   - a script that names no control.txt, or only in a comment, starts as it
     always did;
   - with PortMaster on the system card, the ports start, the second card's
@@ -233,10 +236,16 @@ def main():
         (tmp / 'pm/status').unlink()
         s.stop()
 
+        # What a handheld that stopped soon after PortMaster was unpacked can
+        # leave on the card (Board #601): its files' names, none of their bytes
+        (ports / 'PortMaster').mkdir()
+        for f in ('pugwash', 'gptokeyb'):
+            (ports / 'PortMaster' / f).touch()
         with closing(sqlite3.connect(card / 'shared/.zyperos/library.db')) as db, db:
             db.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)', ('fav.PRT\tStar Farm.sh', '1'))
             db.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',
                        ('sess.1766400000.1.PRT\tStar Farm.sh', '600\tended'))
+        print('its folder there with nothing in its files:')
         s = start('favorites')
         w = s.walk
         check(w.up('systems') and on_shelf(w, 'FAV', 'Star Farm'), 'Star Farm on Favorites')
@@ -277,7 +286,6 @@ def main():
         starts_port('said', 'PRT', 'Said Only', ports / 'Said Only.sh', 'and one that names it in a comment alone')
 
         print('PortMaster on the card:')
-        (ports / 'PortMaster').mkdir()
         for f in ('pugwash', 'gptokeyb'):
             (ports / 'PortMaster' / f).write_text('#\n')
         starts_port('folder', 'PRT', 'Star Farm', ports / 'Star Farm.sh',

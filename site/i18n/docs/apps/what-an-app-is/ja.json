@@ -1,4 +1,10 @@
 {
+ "Handheld": "携帯ゲーム機",
+ "TrimUI Brick Pro": "TrimUI Brick Pro",
+ "Files": "Files",
+ "TrimUI Smart Pro S": "TrimUI Smart Pro S",
+ "BatleXP G350": "BatleXP G350",
+ "GKD Pixel 2": "GKD Pixel 2",
  "Anbernic RG35XX SP": "Anbernic RG35XX SP",
  "A ZyperOS app runs from the Apps shelf on a compatible handheld. You can develop and test apps on your computer.": "ZyperOS アプリは、対応する携帯ゲーム機のアプリ一覧から起動します。アプリはパソコン上で開発とテストができます。",
  "In short": "要点",
@@ -44,5 +50,17 @@
  "<a href=\"/docs/apps/first-app/\">Your first app</a>: make one and run it on your computer.": "<a href=\"/docs/apps/first-app/\">はじめてのアプリ</a>：アプリを作ってパソコンで動かします。",
  "<a href=\"/docs/apps/on-a-handheld/\">On a handheld</a>: put it on your own handheld over a cable.": "<a href=\"/docs/apps/on-a-handheld/\">携帯ゲーム機上</a>：ケーブルで自分の携帯ゲーム機に入れます。",
  "<a href=\"/docs/apps/pack/\">The pack and the manifest</a>: what the file holds.": "<a href=\"/docs/apps/pack/\">パッケージとマニフェスト</a>：ファイルに入っているもの。",
- "<a href=\"/docs/apps/store/\">Prepare for the store</a>: what the catalog needs, and how an app is reviewed.": "<a href=\"/docs/apps/store/\">ストア公開の準備</a>：カタログに必要なものと、アプリの審査方法を説明します。"
+ "<a href=\"/docs/apps/store/\">Prepare for the store</a>: what the catalog needs, and how an app is reviewed.": "<a href=\"/docs/apps/store/\">ストア公開の準備</a>：カタログに必要なものと、アプリの審査方法を説明します。",
+ "From <strong>ZyperOS 1.1.3-rc.3</strong>, every handheld opens any app, yours too, if the system and app checks pass. In 1.1.3-rc.2, only the R36S image does. The whole system must be that version: with only a newer ZyperOS folder on the card, Files, Books and Limit Test open, and any other app asks for System Update. On the RG35XX SP no app opens before System Update.": "<strong>ZyperOS 1.1.3-rc.3</strong> からは、システムとアプリの確認が通れば、どの携帯ゲーム機でも、あなたのアプリを含むすべてのアプリを開きます。1.1.3-rc.2 では、R36S 用イメージだけがそうします。システム全体がそのバージョンである必要があります。カードに新しい ZyperOS フォルダがあるだけの場合、Files、Books、Limit Test は開き、ほかのアプリはシステムアップデートを求めます。RG35XX SP では、システムアップデートの前はどのアプリも開きません。",
+ "Limit Test on a real one": "実機での Limit Test",
+ "Our other apps seen on a real one": "実機で確認したほかの自社アプリ",
+ "Yes": "はい",
+ "Passed on an R36S, 1.1.3-rc.1": "R36S で合格、1.1.3-rc.1",
+ "Books and Files": "Books と Files",
+ "Passed, 1.1.3-rc.2": "合格、1.1.3-rc.2",
+ "Not run yet": "未実行",
+ "Only an early test version": "初期のテスト版のみ",
+ "TrimUI Brick and Smart Pro": "TrimUI Brick と Smart Pro",
+ "None yet": "まだなし",
+ "Limit Test, Books and Files are our own apps. We have no report yet of an app from another maker on a real handheld. Limit Test starts as many programs as it can, and the system must stop it at 512. Where nobody has run it yet, apps open all the same.": "Limit Test、Books、Files は私たち自身のアプリです。ほかの作者のアプリが実機で動いたという報告はまだありません。Limit Test はできるだけ多くのプログラムを起動し、システムは 512 で止める必要があります。まだ誰も実行していない機種でも、アプリは開きます。"
 }

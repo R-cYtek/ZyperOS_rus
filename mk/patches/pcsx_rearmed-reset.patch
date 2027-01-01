@@ -1,0 +1,36 @@
+A reset starts the disc that is in, with a real BIOS too.
+
+The core reads a new disc's name when the lid's 2 s have run out in the game. A
+reset before that left the disc without one, and the BIOS stopped on a black
+screen, if a game had left a word other than 0 at 0xdffc: then it asks
+the drive for its disc. Within the 2 s it stayed in its own menu.
+
+--- a/frontend/libretro.c
++++ b/frontend/libretro.c
+@@ -1487,6 +1487,9 @@
+    size_t i;
+ 
+    disk_ejected       = false;
++   /* ZyperOS: and the lid is shut, also less than 2 s after the last game's
++    * disc was changed */
++   SetCdOpenCaseTime(0);
+    disk_current_index = 0;
+    disk_count         = 0;
+    /* ZyperOS: the disc of a .pbp that its first open takes. A core that stays
+@@ -3526,6 +3529,16 @@
+    if (reset_pending)
+    {
+       reset_pending = false;
++      /* ZyperOS: a disc changed just before. Its name is read as the lid's 2 s
++       * run out in the game, which a reset ends, and the BIOS stops at a disc
++       * without one: a black screen. While they ran the lid counted as open,
++       * and the BIOS went to its own menu and stayed there. */
++      if (!disk_ejected)
++      {
++         SetCdOpenCaseTime(0);
++         if (CdromId[0] == '\0')
++            CheckCdrom();
++      }
+       prepare_bios(get_bios_config());
+       SysReset();
+       if (CheckResetManualExe())

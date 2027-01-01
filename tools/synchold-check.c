@@ -288,7 +288,7 @@ static void play(void)
 }
 
 /* A saves' folder's ignore lines after the first of them */
-#define MORE "*.srm.unread*\n*.srm.tmp\n*.rtc.tmp\n*.zynew\n*.zytmp\n.*.zyperos-kept*\n.files-part-*\nFILE*.CHK\n"
+#define MORE "*.srm.unread*\n*.srm.tmp\n*.rtc.tmp\n*.disc\n*.disc.tmp\n*.zynew\n*.zytmp\n.*.zyperos-kept*\n.files-part-*\nFILE*.CHK\n"
 
 #define GOLD_DELETE "LOOK DELETE Gold [!].srm"
 

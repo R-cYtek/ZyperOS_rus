@@ -39,7 +39,7 @@ int round_rect_rects(int x, int y, int w, int h, int radius, rr_rect *out)
 	int dx[ROUND_MAX];
 	int n = 0, edge, c, k;
 
-	out[n++] = (rr_rect){ x, y + radius, w, h - radius * 2 };
+	if (h > radius * 2) out[n++] = (rr_rect){ x, y + radius, w, h - radius * 2 };
 	if (radius <= 0 || radius > ROUND_MAX) return n;
 	for (k = 0; k < radius; k++)
 		dx[k] = round_rect_inset(radius, k, k ? dx[k - 1] : radius);

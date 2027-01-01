@@ -523,13 +523,16 @@ int syncconfl_game_versions(const syncconfl_game *g, const syncconfl_session *s,
 	int nsv, ntv = 0, nbv = 0, cs, ct = 0, cb, nall = 0, n = 0, i, k;
 
 	if (!g || max <= 0) return 0;
-	if (!(sv = calloc(3 * (SYNCCONFL_MAX + 1), sizeof *sv))) return 0;
+	if (!(sv = calloc(4 * (SYNCCONFL_MAX + 1), sizeof *sv))) return 0;
 	tv = sv + SYNCCONFL_MAX + 1;
 	bv = tv + SYNCCONFL_MAX + 1;
 	nsv = with_copies(g->sdir, g->sfile, sv, SYNCCONFL_MAX + 1, &cs);
 	if (g->tfile) {
 		ntv = with_copies(g->tdir, g->tfile, tv, SYNCCONFL_MAX + 1, &ct);
 		nbv = with_copies(g->tdir, g->bfile, bv, SYNCCONFL_MAX + 1, &cb);
+		if (nbv < 0) nbv = 0;
+		/* The .bmp ones after them: of two as near a state, the .png is its picture */
+		if ((k = with_copies(g->tdir, g->bold, bv + nbv, SYNCCONFL_MAX + 1, &cb)) > 0) nbv += k;
 	}
 	/* Not a copy that could not be read when another one was picked */
 	less_unread(g, g->sdir, sv, &nsv, &cs);

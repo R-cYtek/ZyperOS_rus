@@ -12,7 +12,9 @@ it, then a start:
     the row says paused now; B goes back to MP4's Library and
     B again closes MP4 to the home; the next start opens nothing (it was not
     heard);
-  - playing, a book and a video: the same, each on its own Now Playing;
+  - playing, a book and a video: the same, each on its own Now Playing. A
+    video's is its own page from its first picture: its keys say Play and
+    never Pause, and the play disc stands on the picture's place;
   - paused: nothing opens; a file no longer on the card: nothing, and the
     row is gone.
 And a power-off in a game, the video or the song playing over it: the
@@ -153,7 +155,8 @@ class Player(p8.Daemon):
     """check-pico8-mp4's stand-in mp4d, playing nothing, which also answers a
     PLAY to be held as the daemon does (src/mp4d/mp4d.c's C_PLAY): the file
     open, paused at its second, and named. Its tags are empty, so the names
-    on the screen are the card's own"""
+    on the screen are the card's own; a video has a picture's size, without
+    which its page would be a song's"""
 
     def __init__(self, path):
         super().__init__(str(path), '')
@@ -168,7 +171,8 @@ class Player(p8.Daemon):
         with self.lock:
             self.got.append(line)
             self.file, self.at, self.state = said['path'], float(said.get('at', 0)), 'paused'
-            self.send(f'META\ttitle=\tartist=\talbum=\tlen={self.len:.1f}\tchapters=0\tvideo=0x0')
+            size = '1280x720' if self.file.endswith('.mp4') else '0x0'
+            self.send(f'META\ttitle=\tartist=\talbum=\tlen={self.len:.1f}\tchapters=0\tvideo={size}')
             self.send(f'STATE\tstate=paused\tpath={self.file}')
 
     def held(self, track, at):
@@ -194,6 +198,27 @@ def game_left_running(card):
     state.parent.mkdir(parents=True, exist_ok=True)
     state.write_bytes(b'state')
     (card / 'ZyperOS/.playing').write_text(f'{GAME_TAG}\n{GAME}\noff\n')
+
+
+# The keys of a video's page, held: only that page draws WIND. Its A says PLAY,
+# and PAUSE as soon as one frame of it plays
+WIND, PLAY, PAUSE = 'Rewind', 'Play', 'Pause'
+
+
+def play_disc(path):
+    """A paused video's mark (ds_play_disc) in a picture of the 640x480
+    screen, wherever the picture's box has its middle: down the screen's
+    middle, under the title and over the band, one bright color as far as the
+    disc is wide, with the triangle's dark line in it twice"""
+    bpp, img = png.load(str(path), 480)
+    col = [tuple(img[y][320 * bpp:320 * bpp + 3]) for y in range(64, 392)]
+    bright = [c for c in col if max(c) > 150]
+    if not bright:
+        return False
+    disc = max(set(bright), key=bright.count)
+    first, last = col.index(disc), len(col) - 1 - col[::-1].index(disc)
+    dark = ''.join('x' if max(c) < 90 else ' ' for c in col[first:last + 1])
+    return 60 < last - first < 90 and len(dark.split()) == 2
 
 
 def until(ok, ceiling=None):
@@ -226,7 +251,7 @@ def row_now(card):
     return r[0] if r else None
 
 
-def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
+def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None, looks=None):
     """One start of the launcher on `card`; its log. Every wait in it is for
     the event it names (until):
       - `ready`, a string the screen it starts on draws: the start is there;
@@ -237,6 +262,7 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
         keys, and none is still held at the next (desk's `tap` holds 80 ms,
         longer than a frame);
       - `settle()`, when given, saying so;
+      - `looks(PATH)`, when given, saying so of a picture of the screen;
     then its picture, and quit. A wait that runs out is a failure of its own,
     with the walk's lines, since the runner's files go with it. The start's
     stand-in player is kept in `start.player`. `game`: a Diatom of the
@@ -269,6 +295,10 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
         walk_lines(log())
         return False
 
+    def picture():
+        ask(sock, f'shot {tmp / (name + ".png")}')
+        return tmp / (name + '.png')
+
     with open(logp, 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
         try:
@@ -290,7 +320,9 @@ def start(desk, tmp, card, name, ready, steps=(), game=False, settle=None):
                         else:
                             if settle:
                                 waited(settle, 'settled')
-                    ask(sock, f'shot {tmp / (name + ".png")}')
+                            if looks:
+                                waited(lambda: looks(picture()), f'{looks.__name__} seen')
+                    picture()
                     ask(sock, 'quit')
                     p.wait(timeout=CEILING)
                 except (OSError, subprocess.TimeoutExpired) as e:
@@ -322,6 +354,7 @@ def walk_lines(log):
 # on a runner with no sound card can come first on a drawn string's line)
 deskwalk = module('deskwalk', ROOT / 'tools/deskwalk.py')
 drawn_lines = deskwalk.drawn_lines
+png = module('zyper_check', ROOT / 'tools/zyper-check.py')
 
 
 def drawn(log, text):
@@ -344,7 +377,8 @@ def main():
                        stdout=subprocess.DEVNULL)
 
         # What each start waits for (start): Now Playing drawn ('Paused',
-        # which only it says), the home ('Open games', its A), the game's
+        # which only a song's or a book's says), a video's (WIND, and
+        # play_disc for the mark), the home ('Open games', its A), the game's
         # menu ('Continue', its first row), MP4's Library ('MP4 / Library')
         NOW, HOME, MENU, SHELF = 'Paused', 'Open games', 'Continue', 'MP4 / Library'
 
@@ -372,10 +406,12 @@ def main():
               row(card) == f'paused\talbum\t600.0\t{BOOK}' and start.player.held(BOOK, 600.0),
               'a book back on its Now Playing at 10:00, paused')
         row(card, f'playing\talbum\t42.0\t{VIDEO}', True)
-        log = start(desk, tmp, card, 'video', NOW, settle=says(f'paused\talbum\t42.0\t{VIDEO}'))
+        log = start(desk, tmp, card, 'video', WIND, settle=says(f'paused\talbum\t42.0\t{VIDEO}'), looks=play_disc)
         check(f'mp4: resumed {VIDEO} at 42.0, paused' in log and drawn(log, 'Sintel') and
               row(card) == f'paused\talbum\t42.0\t{VIDEO}' and start.player.held(VIDEO, 42.0),
               'a video back on its player at 0:42, paused')
+        check(seen(log, PLAY) and not seen(log, PAUSE) and not seen(log, NOW),
+              'on its own page from the first picture: A says Play, never Pause, and no song\'s page')
         print('Shuffle All\'s song:')
         row(card, f'playing\tall\t20.0\t{SONG}', True)
         log = start(desk, tmp, card, 'all', NOW, settle=says(f'paused\tall\t20.0\t{SONG}'))
@@ -438,21 +474,23 @@ def main():
               'told with RUN that it starts paused (paused=1), its PAUSE after the lines sent with the game')
         check(f'mp4: resumed {VIDEO} at 42.0, paused' in log and start.player.held(VIDEO, 42.0),
               'MP4 holds the video under it, paused at its second')
-        # Before the game's menu, which is up: Now Playing's Paused never
+        # Before the game's menu, which is up: nothing of Now Playing ever
         # drawn. (Its name is drawn once the game is over, on the shelf it
         # comes back to, as a song paused is.)
-        check(not drawn(log, NOW), 'and opens nothing of its own over the game, which comes first')
+        check(not drawn(log, NOW) and not seen(log, WIND),
+              'and opens nothing of its own over the game, which comes first')
         check(row(card) == f'paused\talbum\t42.0\t{VIDEO}',
               f'the row says paused now, at the same second ({row(card)!r})')
         game_left_running(card)
         row(card, f'playing\talbum\t42.0\t{VIDEO}', True)
-        log = start(desk, tmp, card, 'game-video-select', MENU, steps=(('mp4', NOW),), game=True)
-        check(f'mp4: resumed {VIDEO} at 42.0, paused' in log and drawn(log, 'Sintel') and seen(log, NOW),
-              "SELECT in the game's menu, then A on the song's tile: Now Playing on the video, Paused")
+        log = start(desk, tmp, card, 'game-video-select', MENU, steps=(('mp4', WIND),), game=True, looks=play_disc)
+        check(f'mp4: resumed {VIDEO} at 42.0, paused' in log and drawn(log, 'Sintel') and seen(log, PLAY) and
+              not seen(log, PAUSE),
+              "SELECT in the game's menu, then A on the song's tile: Now Playing on the video, paused, A says Play")
         game_left_running(card)
         # MP4 with nothing held: its Library
         log = start(desk, tmp, card, 'game-video-again', MENU, steps=(('mp4', SHELF),), game=True)
-        check('mp4: resumed' not in log and not drawn(log, NOW),
+        check('mp4: resumed' not in log and not drawn(log, NOW) and not seen(log, WIND),
               'the next start opens nothing: it was not heard')
 
         print('a song playing over a game:')

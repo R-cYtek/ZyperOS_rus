@@ -1895,6 +1895,7 @@ ON_ONE = re.compile(r'^[ \t]*#[ \t]*if(?:def)?\b[^\n]*__(?:linux|APPLE)__[^\n]*\
 LEAVES_NOTHING = {
     'tools/check-as-root.sh': 'the same check, as root where it may be, else as the user',
     'tools/album-walk-check.py': 'the library put before the others, by its name on each system',
+    'tools/desk-fonts-check.py': "the way into the launcher's library calls, by its name on each system",
     'tools/refused-start-check.sh': "a pretend U-Boot's own ends",
     'tools/scratch-check.py': "every row on each system; a Mac's process number has its version beside it",
     'tools/sdl-states-check.py': 'the flags to link with, on each system',

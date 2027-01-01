@@ -163,6 +163,13 @@ const char *su_menu_value(const su_view *v, char *buf, size_t n);
  * the card did not read the slot that starts from now on (zyperos.once=1,
  * plastron's start-refused.cmd) */
 bool su_start_once(const char *cmdline);
+/* The launcher's word that this version started (docs/updates.md), given once
+ * its home has been up for ten seconds: .trial goes from its folder, root.
+ * False when the folder stays on trial: in a start for one time, and where
+ * the folder came with another system (.system, zyperos.init's seed_staged)
+ * than the one in sysfile, /etc/zyperos/system. U-Boot went back from that
+ * one, and the folder goes back at the next start (update/apply.sh). */
+bool su_trial_word(const char *root, const char *sysfile, const char *cmdline);
 /* 0.10.0 > 0.9.2; 0.2.0-beta.1 < 0.2.0, as the update program compares */
 int su_version_cmp(const char *a, const char *b);
 /* 14 MB, 6.1 MB, 950 KB: one decimal under 10. */
