@@ -75,10 +75,12 @@ static void now_is(clockscene_now *n, unsigned ms)
 
 bool clock_saver_time(struct tm *tm)
 {
-	const time_t t = time(NULL);
+	time_t t = time(NULL);
+	/* A shot's is its top line's: the host's would change it each minute */
+	const bool own = g_shot_saver < 0 && shot_time(&t);
 
 	localtime_r(&t, tm);
-	if (g_shot_saver < 0) return clock_is_set(t);
+	if (own) return clock_is_set(t);
 	tm->tm_hour = 10;
 	tm->tm_min = 8;
 	tm->tm_sec = 0;
