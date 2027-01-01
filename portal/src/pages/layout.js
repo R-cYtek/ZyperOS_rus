@@ -84,7 +84,7 @@ const DESC = tk("Bugs and ideas for ZyperOS. Post, vote, and follow each one to 
 
 // wide: a page that needs the whole window (the Control Room's line of stations)
 // waiting: the count for the bar of a page that has it itself
-export function page({ title, body, status = 200, headers = {}, person, description, crumb = "", image = "", imageAlt = "", board = true, wide = false, waiting }) {
+export function page({ title, body, status = 200, headers = {}, person, description, crumb = "", image = "", imageAlt = "", board = true, wide = false, road = false, waiting }) {
   if (person === undefined) person = context().person || null;
   const code = lang();
   const desc = String(description || tr(DESC)).replace(/\s+/g, " ").slice(0, 200);
@@ -114,8 +114,8 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 </head>
 <body>
 ${raw(board ? siteHeader(code) : siteHeader(code).replace(' aria-current="page"', ""))}
-${board ? html`<div class="${wide ? "wrap0 wide" : "wrap0"}">${bar(person, crumb, waiting)}</div>` : ""}
-<main class="${wide ? "wrap wide" : "wrap"}">${body}</main>
+${board ? html`<div class="${wide ? "wrap0 wide" : road ? "wrap0 road" : "wrap0"}">${bar(person, crumb, waiting)}</div>` : ""}
+<main class="${wide ? "wrap wide" : road ? "wrap road" : "wrap"}">${body}</main>
 <footer class="wrap foot"><span><a href="/board/developers">${tr("For developers")}</a> · <a href="/board/privacy">${tr("Privacy")}</a> · <a href="https://github.com/tarikbc/ZyperOS">${tr("Code")}</a></span></footer>
 ${words ? html`<script type="application/json" id="zb-t">${raw(words)}</script>` : ""}
 <script src="/board/site-header.js" defer></script>

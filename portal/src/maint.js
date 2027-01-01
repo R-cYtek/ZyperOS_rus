@@ -12,7 +12,7 @@ import { urgentField } from "./urgent.js";
 import { award, giveToy, revokeAll } from "./bones.js";
 import { problemAccepted } from "./runs.js";
 import { html, redirect, done } from "./http.js";
-import { now, requestById, setStatus, addEvent, createRequest, dbRefused } from "./db.js";
+import { now, requestById, setStatus, addEvent, createRequest, dbRefused, isBot, BOT_ID } from "./db.js";
 import { linkPr, unlinkPr, askPull, settle } from "./github.js";
 import { currentPerson } from "./auth/session.js";
 import { versions, handhelds, cutTitle, canSee, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
@@ -155,6 +155,26 @@ export async function itemUnlink(req, env, ctx, id) {
   if (out.moved) return refuse(id, 409, tr("This link moved the item to {status}, so it stays. If the fix is not in it, press Still broken on the item.", { status: tr(STATUS[out.moved]) }));
   return done(`/board/${id}`, "saved");
 }
+// "Still broken" made its Fixes pull requests a part of it only. Who looked and finds the
+// fix good gives the last ones back in one press, and the item moves on as they say.
+// The marks go when all of it is done: a press after a silent GitHub goes on from there,
+// and no press reaches the links of an earlier "Still broken"
+export async function giveBack(req, env, ctx, id) {
+  const p = await maint(req, env);
+  if (!p) return notFound();
+  const { at } = await env.DB.prepare("SELECT MAX(p.sent_back) AS at FROM prs p JOIN requests r ON r.id = p.request_id WHERE r.id = ? AND r.status = 'progress'").bind(id).first();
+  if (!at) return done(`/board/${id}`, "saved");
+  const got = await env.DB.prepare("UPDATE prs SET rel = 'fixes' WHERE request_id = ? AND rel = 'part' AND sent_back = ?").bind(id, at).run();
+  if (got.meta.changes) await addEvent(env.DB, id, en("{name} looked again: the fix is good", { name: p.name }), p.id);
+  try { await settle(env, ctx, id); } catch (e) {
+    if (dbRefused(e)) throw e;
+    console.error("links back to", id, e.message);
+    return refuse(id, 503, tr("Not done: GitHub did not answer, or did not take the change. Try again."));
+  }
+  await env.DB.prepare("UPDATE prs SET sent_back = NULL WHERE request_id = ? AND sent_back <= ?").bind(id, at).run();
+  return done(`/board/${id}`, "saved");
+}
+const backField = (r, back) => (r.status !== "progress" || !back ? "" : html`<form method="post" action="${`/board/${r.id}/pr/back`}"><button class="mi" title="${tr("Its pull requests fix it again, as before Still broken")}">${tr("The fix is good")}</button></form>`);
 const linkField = r => (!LINKABLE.includes(r.status) ? "" : html`<form method="post" action="${`/board/${r.id}/pr`}" class="row2 linkpr"><label for="linkpr">${tr("Pull request")}</label><input id="linkpr" name="number" inputmode="numeric" pattern="#?[0-9]+" required placeholder="1234" autocomplete="off">
 <select name="rel" aria-label="${tr("How")}"><option value="fixes">${tr("Fixes")}</option><option value="part">${tr("Part of")}</option></select><button class="btn">${tr("Link")}</button></form>
 <p class="small">${tr("For maintainers only. It moves the item in public, as a merge does: its history, its step, its followers' messages and the author's bones.")}</p>`);
@@ -277,10 +297,10 @@ export async function mergeItem(env, ctx, by, id, t, { signed = false, held = fa
   const db = env.DB;
   const moved = (await db.prepare("SELECT person_id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.person_id);
   await db.batch([
-    db.prepare(`INSERT INTO votes (request_id, person_id, imported) SELECT ?, person_id, imported FROM votes WHERE request_id = ?
-      ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported)`).bind(t.id, id),
+    db.prepare(`INSERT INTO votes (request_id, person_id, imported, handheld) SELECT ?, person_id, imported, handheld FROM votes WHERE request_id = ?
+      ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported), handheld = COALESCE(handheld, excluded.handheld)`).bind(t.id, id),
     db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM follows WHERE request_id = ?").bind(t.id, id),
-    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL").bind(t.id, id),
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL AND person_id IS NOT " + BOT_ID).bind(t.id, id),
     db.prepare("DELETE FROM votes WHERE request_id = ?").bind(id),
   ]);
   await mergeInterest(db, id, t.id);
@@ -396,7 +416,8 @@ export async function merge(req, env, ctx, id, target) {
 
 export async function block(req, env, ctx, id) {
   const [p, r] = await inboxItem(req, env, id);
-  if (!p || !r.person_id) return notFound();
+  // Never the Board's own account, which a post can be from (mcp/writes.js)
+  if (!p || !r.person_id || await isBot(env.DB, r.person_id)) return notFound();
   await env.DB.batch([
     env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(r.person_id),
     env.DB.prepare("UPDATE requests SET status = 'hidden', updated_at = ? WHERE person_id = ?").bind(now(), r.person_id),
@@ -468,7 +489,7 @@ ${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="row2"><i
 
 // Manage: the team's controls on an item, in one menu. A moderator gets
 // Close, Merge and Hide; a maintainer all of them
-export function manageItems(r, p, choices = []) {
+export function manageItems(r, p, choices = [], back = false) {
   if (!p || !p.roles.has("mod")) return "";
   const moderate = html`<a class="mi" href="${`/board/inbox/${r.id}/close?back=1`}">${tr("Close…")}</a><a class="mi" href="${`/board/inbox/${r.id}/merge?back=1`}">${tr("Merge into…")}</a>
 <form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="mi">${tr("Hide")}</button></form>`;
@@ -478,6 +499,7 @@ export function manageItems(r, p, choices = []) {
 ${r.kind === "bug" && !r.crash ? html`<form method="post" action="${`/board/${r.id}/crash`}"><button class="mi" title="${tr("Its reporter finds a secret toy")}">${tr("It was a crash")}</button></form>` : ""}
 <form method="post" action="${`/board/${r.id}/area`}" class="row2"><label for="area">${tr("Area")}</label><select id="area" name="area">${[["firmware", tk("Firmware")], ["site", tk("Site")], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${tr(t)}</option>`)}</select><button class="btn">${tr("Set")}</button></form>
 ${planField(r, choices)}
+${backField(r, back)}
 ${linkField(r)}
 ${urgentField(r)}
 <hr>${moderate}`;

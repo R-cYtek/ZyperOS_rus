@@ -38,9 +38,11 @@ describe("votes", () => {
     const b = await request({ status: "accepted", title: "Has two young votes" });
     await vote(a, await person("old"));
     for (const n of ["y1", "y2"]) { const y = await person(n, { young: true, discordCreatedAt: Date.now() - DAY }); await refreshSeasoned(env.DB, y); await vote(b, y); }
+    // Both are new; past their first week the votes order them
+    await env.DB.prepare("UPDATE requests SET created_at = 1").run();
     const html = await (await call("/board")).text();
     expect(html.indexOf("Has one real vote")).toBeLessThan(html.indexOf("Has two young votes"));
-    expect((await (await call(`/board/${b}`)).text())).toMatch(/aria-label="Vote"[^>]*>[^]*?<span>0<\/span>/);
+    expect((await (await call(`/board/${b}`)).text())).toMatch(/class="do vote"[^>]*>[^]*?<b>0<\/b>/);
   });
   it("its own vote still shows as given, with when it counts", async () => {
     const r = await request({ status: "accepted" });
@@ -105,6 +107,6 @@ describe("a deleted person", () => {
     const p = await person("gone");
     await vote(r, p);
     await env.DB.prepare("UPDATE people SET deleted_at = 1 WHERE id = ?").bind(p).run();
-    expect(await (await call(`/board/${r}`)).text()).toMatch(/aria-label="Vote"[^>]*>[^]*?<span>0<\/span>/);
+    expect(await (await call(`/board/${r}`)).text()).toMatch(/class="do vote"[^>]*>[^]*?<b>0<\/b>/);
   });
 });

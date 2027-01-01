@@ -13,6 +13,7 @@ import { tr, lang } from "../i18n.js";
 import { letter } from "../letter.js";
 import { mailOn, sendMail } from "../mail.js";
 import { over } from "../limits.js";
+import { keptWish, dropWish, namesWish } from "../requests.js";
 
 const MINUTES_15 = 15 * 60 * 1000;
 const LINKS_EACH = 8, LINKS_A_DAY = 40;
@@ -49,7 +50,7 @@ async function turnstileOk(env, token, ip) {
 // Every sign-in page is one card, Zyper on top
 export const gate = (top, inner = "") => html`<div class="gate"><div class="gatecard"><div class="gatetop">${top}</div>${inner}</div></div>`;
 
-function waiting(email, ret, headers = {}) {
+function waiting(email, ret, headers = {}, w = null) {
   return page({ title: tr("Check your email"), body: gate(html`${zyper("hop", "", "letter")}<h1>${tr("Check your email")}</h1>
 <p class="sub">${tr("We sent a sign-in link to {email}. It works once, for 15 minutes. Keep this page open: it signs you in here when you open the link.", { email: html`<b>${email}</b>` })}</p>`, html`
 <div data-wait="${ret}" hidden></div>
@@ -59,7 +60,7 @@ function waiting(email, ret, headers = {}) {
   <input id="code" class="codein" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000">
   <button class="btn full" type="submit">${tr("Sign in with the code")}</button>
 </form>
-<p class="small center">${tr("Wrong address? {link}", { link: html`<a href="${"/board/signin?return=" + encodeURIComponent(ret)}">${tr("Use another email")}</a>` })}</p>`), headers: { "x-board-wait": "1", ...headers } });
+<p class="small center">${tr("Wrong address? {link}", { link: html`<a href="${"/board/signin?return=" + encodeURIComponent(ret) + (w ? `&for=${w.kind}.${w.id}` : "")}">${tr("Use another email")}</a>` })}</p>`), headers: { "x-board-wait": "1", ...headers } });
 }
 
 export async function askLink(req, env) {
@@ -70,7 +71,7 @@ export async function askLink(req, env) {
   if (!(await turnstileOk(env, String(f.get("cf-turnstile-response") || ""), req.headers.get("CF-Connecting-IP"))))
     return signinForm(env, ret, { email, error: tr("The human check did not finish. Send again.") });
   const recent = await env.DB.prepare("SELECT 1 FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 60000).first();
-  if (recent) return waiting(email, ret);
+  if (recent) return waiting(email, ret, {}, keptWish(req));
   // One place asks for a few a day, and all of them for no more than their part
   // of Resend's day (100 emails, the updates' too). Never counted by address,
   // which anyone can type to keep its owner out, and the answer never tells
@@ -105,7 +106,7 @@ export async function askLink(req, env) {
     await env.DB.prepare("DELETE FROM login_links WHERE token_hash = ?").bind(await sha256(token)).run();
     return signinForm(env, ret, { email, error: tr("The email could not be sent. Try again later, or sign in another way.") });
   }
-  return waiting(email, ret, { "set-cookie": setCookie("zb_e", nonce, { maxAge: 900 }) });
+  return waiting(email, ret, { "set-cookie": setCookie("zb_e", nonce, { maxAge: 900 }) }, keptWish(req));
 }
 
 const linkError = msg => page({ title: tr("Sign in"), status: 400, body: gate(html`${zyper("tilt")}<h1>${msg}</h1>`, html`
@@ -228,14 +229,18 @@ export const emailOn = mailOn;
 const SSO = { discord: [DISCORD, "Discord"], github: [GITHUB, "GitHub"], google: [GOOGLE, "Google"], apple: [APPLE, "Apple"] };
 
 export async function signinPage(req, env, url) {
-  return signinForm(env, safeReturn(url.searchParams.get("return") || ""));
+  // Vote or Follow without an account: the page names the item that this browser pressed, so it is clear what the
+  // sign-in is for. Any other way to this page ends what was pressed before: the next person here may be another one
+  const w = namesWish(req, url), r = w && await env.DB.prepare("SELECT title, kind FROM requests WHERE id = ? AND status IN ('accepted', 'progress', 'ready', 'released')").bind(w.id).first();
+  const wish = r && { title: r.title, head: w.kind === "follow" ? tr("Sign in to follow it") : r.kind === "bug" ? tr("Sign in to say it") : tr("Sign in to vote"), says: w.kind === "follow" ? tr("You follow it as soon as you are in.") : tr("It is saved as soon as you are in.") };
+  return signinForm(env, safeReturn(url.searchParams.get("return") || ""), { wish, w, headers: keptWish(req) && !w ? { "set-cookie": dropWish } : {} });
 }
 
-function signinForm(env, ret, { email = "", error = "" } = {}) {
-  const q = "?return=" + encodeURIComponent(ret);
+function signinForm(env, ret, { email = "", error = "", wish = null, w = null, headers = {} } = {}) {
+  const q = "?return=" + encodeURIComponent(ret) + (w ? `&for=${w.kind}.${w.id}` : "");
   const why = reason(ret);
-  return page({ title: tr("Sign in"), status: error ? 400 : 200, body: html`${gate(html`${zyper(error ? "tilt" : "")}<h1>${tr("Sign in")}</h1>
-<p class="lead">${why || tr("Vote, post and follow what you care about.")}</p>`, html`
+  return page({ title: tr("Sign in"), status: error ? 400 : 200, headers, body: html`${gate(html`${zyper(error ? "tilt" : "")}<h1>${wish ? wish.head : tr("Sign in")}</h1>
+${wish ? html`<p class="wish">${wish.title}</p><p class="lead">${wish.says}</p>` : html`<p class="lead">${why || tr("Vote, post and follow what you care about.")}</p>`}`, html`
 ${ready(env).map(w => html`<a class="${`sso ${w}`}" href="${`/board/signin/${w}` + q}">${SSO[w][0]}<span>${tr("Continue with {name}", { name: SSO[w][1] })}</span>${w === "github" ? html`<em>${tr("Developers")}</em>` : ""}</a>`)}
 ${emailOn(env) ? html`<p class="or"><span>${tr("or with your email")}</span></p>
 <form method="post" action="/board/signin/email" class="stack" data-human="${env.TURNSTILE_SITE_KEY || ""}">

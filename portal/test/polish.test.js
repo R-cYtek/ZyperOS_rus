@@ -64,9 +64,8 @@ describe("pixel glyphs", () => {
   it("a bug and an idea wear their pixel glyph on the board and the post form", async () => {
     await request({ status: "accepted", kind: "bug", title: "A bug" });
     await request({ status: "accepted", kind: "idea", title: "An idea" });
-    const t = await text(call("/board"));
-    expect(t).toContain('class="px px-bug"');
-    expect(t).toContain('class="px px-idea"');
+    expect(await text(call("/board?f=bugs"))).toContain('class="px px-bug"');
+    expect(await text(call("/board"))).toContain('class="px px-idea"');
     expect(await text(call("/board/new"))).toMatch(/class="px px-bug[^"]*"[\s\S]*class="px px-idea/);
   });
 });

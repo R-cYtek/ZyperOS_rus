@@ -13,6 +13,7 @@ import { refreshSeasoned, keepJoined } from "../trust.js";
 import { syncRole, refreshMod } from "../discord.js";
 import { giveFounding, givePast } from "../founding.js";
 import { applyInterest } from "../imports.js";
+import { keptWish, namesWish, dropWish } from "../requests.js";
 
 // A Discord id holds the moment the account was made
 export const discordCreatedAt = id => Number((BigInt(id) >> 22n) + 1420070400000n);
@@ -105,7 +106,10 @@ export function start(req, env, provider, url) {
   const ret = safeReturn(url.searchParams.get("return") || "");
   const link = url.searchParams.get("link") === "1" ? "1" : "";
   const cb = `${env.ORIGIN}/board/signin/${provider}/callback`;
-  return redirect(PROVIDERS[provider].authorize(env, state, cb), { "set-cookie": setCookie("zb_o", [state, provider, link, ret].join("|"), { maxAge: 600 }) });
+  const r = redirect(PROVIDERS[provider].authorize(env, state, cb), { "set-cookie": setCookie("zb_o", [state, provider, link, ret].join("|"), { maxAge: 600 }) });
+  // A press from before is done only by the way in that names it (signinPage)
+  if (keptWish(req) && !namesWish(req, url)) r.headers.append("set-cookie", dropWish);
+  return r;
 }
 
 // A role that was asked after this still stands; an older one is asked again
@@ -134,12 +138,15 @@ export async function mergePeople(db, keep, drop) {
   // Bones and toys follow the person too
   await db.batch(["bones", "toys", "reports"].map(t => db.prepare(`UPDATE OR IGNORE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)));
   await db.batch([
-    ...both("votes (request_id, person_id)"), ...both("follows (request_id, person_id)"), ...both("claim_people (request_id, person_id)"), ...both("works (request_id, person_id)"),
+    db.prepare(`INSERT INTO votes (request_id, person_id, imported, handheld) SELECT request_id, ?, imported, handheld FROM votes WHERE person_id = ?
+      ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported), handheld = COALESCE(handheld, excluded.handheld)`).bind(keep, drop),
+    db.prepare("DELETE FROM votes WHERE person_id = ?").bind(drop),
+    ...both("follows (request_id, person_id)"), ...both("claim_people (request_id, person_id)"), ...both("works (request_id, person_id)"),
     db.prepare("INSERT OR IGNORE INTO interest (request_id, person_id, created_at) SELECT request_id, ?, created_at FROM interest WHERE person_id = ?").bind(keep, drop),
     db.prepare("DELETE FROM interest WHERE person_id = ?").bind(drop),
     db.prepare("INSERT OR IGNORE INTO comment_votes (comment_id, person_id) SELECT comment_id, ? FROM comment_votes WHERE person_id = ?").bind(keep, drop),
     db.prepare("DELETE FROM comment_votes WHERE person_id = ?").bind(drop),
-    ...["requests", "comments", "media", "updates", "identities", "edits", "tips"].map(t => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)),
+    ...["requests", "comments", "media", "updates", "identities", "edits", "tips", "mcp_drafts"].map(t => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)),
     db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(drop),
     db.prepare("UPDATE people SET email = NULL, deleted_at = ?, name = 'deleted user' WHERE id = ?").bind(now(), drop),
     db.prepare("UPDATE people SET email = COALESCE(email, ?), blocked = MAX(blocked, ?) WHERE id = ?").bind(dropRow ? dropRow.email : null, dropRow ? dropRow.blocked : 0, keep),

@@ -261,7 +261,7 @@ describe("when ZyperBot reads it, and what waits meanwhile", () => {
   });
   it("the timer runs it after the posts, and not once the day's reads are saved", async () => {
     const r = await sent(), said = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (u, o) => { const url = String(u.url || u); if (url.includes("api.anthropic.com")) { said.push(url); return Response.json(reply({})); } return Response.json([]); });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (u, o) => { const url = String(u.url || u); if (new URL(url).host === "api.anthropic.com") { said.push(url); return Response.json(reply({})); } return Response.json([]); });
     await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 31, 10, 30) }, { ...on, ZYPERBOT_WAIT_MAX: "360" }, ctx);
     expect(said).toHaveLength(1);
     expect((await one("SELECT checked FROM reports WHERE id = ?", r.id)).checked).toBe(1);

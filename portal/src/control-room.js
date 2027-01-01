@@ -16,15 +16,16 @@ import { READS, dayKey, readsNow } from "./reads.js";
 import { now, getSetting, putSetting, inMain } from "./db.js";
 import { reviewRows, statesOf, didSteps, conf, isOn, REPORTER_DAYS, DID_DAYS, EARLY, earlyOf, reportRows, reportsOf, reportsPart, didReports } from "./zyperbot-queue.js";
 import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
-import { githubState, githubMark, CHANGED, begunRows, unfinished, missingOf } from "./github.js";
+import { githubState, githubMark, newestOf, CHANGED, begunRows, unfinished, missingOf } from "./github.js";
 import { machinesNow, SILENT_MS } from "./machines.js";
 import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
 import { forYou, forYouSources, dutyOf, waitsForYou, ONLY_MINE } from "./for-you.js";
 import { roleSince } from "./auth/oauth.js";
 import { zone, dayStart, byDay } from "./zone.js";
 import { maintainersOf } from "./claims.js";
-import { newestOf, lapsed, allHolds } from "./pull-holds.js";
+import { lapsed, allHolds } from "./pull-holds.js";
 import { releaseNow, stoppedSince, releaseRows, isReleaseRow } from "./release.js";
+import { publicRoad, keepRoad } from "./road.js";
 
 const MIN = 60000, DAY = 86400000;
 export const STATION_IDS = ["reports", "triage", "backlog", "work", "prs", "slots", "train", "main", "tests", "testers", "release"];
@@ -226,8 +227,8 @@ export function line(snap, zone = "UTC") {
   const prs = gh ? gh.open : [], outside = prs.filter(p => p.outside && !p.draft), conflict = prs.filter(p => p.mergeable === "CONFLICTING");
   // What contributors wait for from us (waitsOf in src/github.js), the oldest wait first.
   // held: a maintainer said Not yet to it, and that counts (src/pull-holds.js)
-  const holdsNow = snap.holds || [], isHeld = p => holdsNow.some(h => h.pr === p.n && !lapsed(h, newestOf(p.waits), t));
-  const theirs = prs.flatMap(p => (p.waits || []).map(w => ({ pr: p.n, title: p.title, author: p.author, waits_for: w.what, since: w.since, last: newestOf([w]), held: isHeld(p) }))).sort((a, b) => a.since - b.since);
+  const holdsNow = snap.holds || [], isHeld = p => holdsNow.some(h => h.pr === p.n && !lapsed(h, newestOf(p.waits), t, snap.final));
+  const theirs = prs.flatMap(p => (p.waits || []).map(w => ({ pr: p.n, title: p.title, author: p.author, waits_for: w.what, since: w.since, last: newestOf([w]), did: w.did, held: isHeld(p) }))).sort((a, b) => a.since - b.since);
   const theirPrs = new Set(theirs.map(w => w.pr)), undecided = theirs.filter(w => !w.held), theirN = what => undecided.filter(w => w.waits_for === what).length, hours = at => (t - at) / 3600000;
   const theirsLate = undecided.some(w => hours(w.since) >= (w.waits_for === "run" ? ALARM.approveHours : ALARM.contributorHours));
   const red = prs.filter(p => p.ci === "red").length, drafts = prs.filter(p => p.draft).length;
@@ -322,7 +323,8 @@ export function line(snap, zone = "UTC") {
     { key: "contributors", on: undecided.length >= ALARM.contributors, level: theirsLate ? "bad" : "warn", st: "prs", f: { runs: theirN("run"), reviews: theirN("review"), answers: theirN("answer"), since: undecided.length ? undecided[0].since : null } },
     { key: "review", on: ready + snap.drafts >= ALARM.review, level: "warn", st: "triage", f: { ready, drafts: snap.drafts } },
     { key: "flaky", on: !!flaky[0] && flaky[0].n >= ALARM.flaky, level: "warn", st: "train", f: flaky[0] || {}, machine: from(m => (m.state.flaky || []).some(f => f.check === flaky[0].check)) },
-    { key: "bot", on: bot.stopped || bot.day >= bot.cap, level: "bad", st: "triage", f: bot.why ? { why: bot.why } : {} },
+    // Its key or model refused: a person repairs that. The day's reads used: it goes on by itself
+    { key: "bot", on: bot.stopped || bot.day >= bot.cap, level: bot.stopped ? "bad" : "warn", st: "triage", f: bot.stopped ? (bot.why ? { why: bot.why } : {}) : bot.day >= bot.cap ? { day: bot.day, cap: bot.cap } : {} },
     { key: "reporter", on: !!oldAsk && (t - oldAsk) / DAY >= ALARM.askDays, level: "warn", st: "testers", f: { since: oldAsk } },
     { key: "disk", on: disk != null && disk < ALARM.diskGb, level: "bad", st: "slots", f: { gb: disk }, machine: from(m => (m.state.gauges || {}).disk_free_gb === disk) },
     { key: "machine", on: silent.length > 0, level: "bad", st: "slots", f: silent.length ? { name: silent[0].name, seen: silent[0].seen_at } : {}, machine: silent.length ? silent[0].id : null },
@@ -354,7 +356,7 @@ export function line(snap, zone = "UTC") {
   // machine's report) there is no lane. A post waits since it was ready
   const posted = fresh.filter(it => state(it) === "review").map(it => { const s = snap.states.get(it.id) || {}; return { id: it.id, at: Math.min(t, s.at || it.created), kind: it.kind, title: it.title, hh: it.hh, silent: !!s.silent }; });
   const duty = me.id ? dutyOf(me, snap.machines, t) : null;
-  const lane = me.id && snap.forYou ? forYou({ now: t, me, duty, sources: snap.forYou, holds: holdsNow, items: open, posts: posted, theirs, alarms, notes: snap.notes || [], sessions, trains, prs, machines: snap.machines }) : [];
+  const lane = me.id && snap.forYou ? forYou({ now: t, me, duty, sources: snap.forYou, holds: holdsNow, items: open, posts: posted, theirs, alarms, notes: snap.notes || [], sessions, trains, prs, machines: snap.machines, final: snap.final, read: gh ? gh.at : 0, env: snap.repo }) : [];
 
   // ---- what is in each station now, five rows at most, and every
   // contributor who waits (20 at most)
@@ -504,7 +506,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
     person ? alarmNotes(db, t) : [],
     person ? forYouSources(env, person, t) : null,
     // Not in the kept part: a few rows, and with no viewer too, for the alarm
-    allHolds(db),
+    allHolds(db, env, t),
   ]);
   // An event that GitHub cannot send again ends when the Board has what it would have
   // given: over, whose rows the timer takes away (recordAlarms). Nearly always there is none
@@ -526,7 +528,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
   return { now: t, viewer: person ? { id: person.id, name: person.name, login: person.github || null } : {}, items: board.items, volunteers: board.volunteers, states, did: after([...board.did, ...board.counted].map(x => ({ ...x, at: x.acted_at })), DID_DAYS * DAY).sort((a, b) => b.at - a.at), linked: new Set(board.linked),
     bot: { day: used, cap: daily, stopped, week: week.length, acted: sum("acted"), undone: sum("undone"), why },
     drafts: waiting ? waiting.drafts.length : drafts.n, forYou: waiting && { ...waiting, reports, imports: board.imports }, reports: reports.length, posts: board.posts, lastDay: { bugs: lastDay.filter(x => x.kind === "bug").length, ideas: lastDay.filter(x => x.kind === "idea").length, tickets: lastDay.filter(x => x.ticket).length },
-    planned: board.planned, final, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked), release: releaseNow(sets.results.filter(isReleaseRow)), stopped: stoppedSince(sets.results), unfinished: undone, over: over.map(e => e.key), cutShouts: Number(set.shouts_cut) || 0, reads: readsNow(env, set[dayKey(t)], t) };
+    planned: board.planned, final, repo: { REPO: env.REPO }, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked), release: releaseNow(sets.results.filter(isReleaseRow)), stopped: stoppedSince(sets.results), unfinished: undone, over: over.map(e => e.key), cutShouts: Number(set.shouts_cut) || 0, reads: readsNow(env, set[dayKey(t)], t) };
 }
 
 // A short string that changes when what the page shows can have changed. An
@@ -583,6 +585,8 @@ const KEPT = "control_room_alarms", KEPT_MS = 5 * MIN, KEPT_LEAST_MS = MIN;
 export async function recordAlarms(env, t = now(), old = 0) {
   const snap = await snapshot(env, null, t, old), room = line(snap);
   await writeAlarms(env.DB, room.alarms, snap.alarms, t);
+  // What everyone may see of the next version's road, from this same read
+  try { await keepRoad(env, publicRoad(snap, room)); } catch (e) { console.error("road:", e && e.message || e); }
   if (snap.over.length) await env.DB.batch(snap.over.map(key => env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(key)));
   const open = await openAlarms(env.DB);
   const alarms = room.alarms.map(a => { const k = open.get(a.key); return { key: a.key, level: a.level, on: !!k, since: k ? k.on_since : null, taken_client: (k && k.taken_client) || null }; });

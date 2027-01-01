@@ -730,7 +730,7 @@ export async function sweep(env, ctx) {
     const ours = (await db.prepare("SELECT number FROM app_pulls WHERE state = 'open' AND updated_at < ? ORDER BY updated_at LIMIT 200").bind(began).all()).results.filter(r => !open.list.some(p => p.number === r.number)).slice(0, 5);
     for (const r of ours) {
       const end = await asked(() => catalog.pullEnd(env, r.number));
-      if (end && end.open === false) await pullClosed(env, ctx, { number: r.number, merged: end.merged, mergeSha: end.mergeSha, mergedAt: end.mergedAt });
+      if (end && end.open === false) await pullClosed(env, ctx, { number: r.number, head: end.head, merged: end.merged, mergeSha: end.mergeSha, mergedAt: end.mergedAt });
     }
   }
   // A publish run's end the Board did not hear of, while a merged version waits for one
@@ -808,12 +808,18 @@ async function mergeReviewed(env, ctx, app, { number, sha, title, guard, leave =
       // what was merged: no other step finds an app that is merged on GitHub
       // and still open here
       try {
-        try { merged = await catalog.mergePull(env, number, sha, title, () => guard(lease)); }
-        catch (e) { why = `GitHub did not merge pull request #${number}: ${clip(e && e.message, 120)}`; reason = "merge_failed"; }
+        let sent = false;
+        try { merged = await catalog.mergePull(env, number, sha, title, async () => (sent = await guard(lease))); }
+        catch (e) {
+          // GitHub can merge and its answer still get lost. A yes that was
+          // sent is asked after before it counts as not taken: merged, and
+          // at the commit that was reviewed, is this merge
+          const end = sent ? await catalog.pullEnd(env, number).catch(() => null) : null;
+          if (end && end.merged && end.head === sha) merged = end.mergeSha;
+          else { why = `GitHub did not merge pull request #${number}: ${clip(e && e.message, 120)}`; reason = "merge_failed"; }
+        }
         if (!why) {
-          // What was merged, as the record held it at the yes
-          const r = app.pr === number && app.head_sha === sha && app.report_sha === sha ? reportOf(app) : null;
-          if (r) await db.prepare("UPDATE app_pulls SET merged_build = ?, merged_version = ?, merged_commit = ?, merged_source = ? WHERE number = ? AND head_sha = ? AND merged_build IS NULL").bind(r.build, r.version, r.source.commit, r.source.repository, number, sha).run();
+          await keepMerged(db, app, number, sha);
           await markClosed(db, number, { merged: true, mergeSha: SHA40.test(merged || "") ? merged : null, mergedAt: now() });
         }
       } finally { await release(db, app.id, lease); }
@@ -868,14 +874,23 @@ async function leavePull(env, ctx, app, pull, ok) {
 // closing a pull request
 const markClosed = (db, number, { merged, mergeSha = null, mergedAt = null }) => db.prepare("UPDATE app_pulls SET state = ?, hold = NULL, merge_sha = COALESCE(?, merge_sha), merged_at = COALESCE(merged_at, ?), updated_at = ? WHERE number = ?")
   .bind(merged ? "merged" : "closed", merged ? mergeSha : null, merged ? mergedAt || now() : null, now(), number).run();
-export async function pullClosed(env, ctx, { number, merged, mergeSha = null, mergedAt = null, moved = false }) {
+export async function pullClosed(env, ctx, { number, head = null, merged, mergeSha = null, mergedAt = null, moved = false }) {
   const db = env.DB;
   const pull = await pullOf(db, number);
   if (!pull) return;
   // The Board's own merge wrote the row already: GitHub's delivery of it changes nothing more
   const known = merged && pull.state === "merged";
   if (!moved) await markClosed(db, number, { merged, mergeSha, mergedAt });
-  if (!known) await afterClosed(env, ctx, pull, { merged, moved });
+  if (!known) await afterClosed(env, ctx, pull, { merged, moved, head: head ?? pull.head_sha });
+}
+// What was merged, from the report the record holds of that very commit. It
+// is kept for every merge, whoever said yes to it: the catalog publishes what
+// is on its main, so a stop has to know of it (storeBuild). It grants nothing:
+// the state, the maker and the notices go by the owner's decision alone
+async function keepMerged(db, app, number, head) {
+  const r = app.pr === number && app.head_sha === head && app.report_sha === head ? reportOf(app) : null;
+  if (r) await db.prepare("UPDATE app_pulls SET merged_build = ?, merged_version = ?, merged_commit = ?, merged_source = ? WHERE number = ? AND head_sha = ? AND merged_build IS NULL").bind(r.build, r.version, r.source.commit, r.source.repository, number, head).run();
+  return r;
 }
 // A close event reports a merge. It cannot grant an approval. Only
 // recognize the version whose owner decision the Board recorded.
@@ -893,8 +908,9 @@ async function ownerDecision(env, pull, { source, repository, build, version }, 
   } catch { return false; }
 }
 
-// What a close means for the app, once the pull request's row says it: pull is the row as it was before
-async function afterClosed(env, ctx, pull, { merged, moved = false }) {
+// What a close means for the app, once the pull request's row says it: pull is the row as it was before, head the
+// commit it ended at, which can be one the Board never saw
+async function afterClosed(env, ctx, pull, { merged, moved = false, head = pull.head_sha }) {
   const db = env.DB, number = pull.number;
   const app = pull.app_id ? await appById(db, pull.app_id) : null;
   if (!app) return;
@@ -907,12 +923,11 @@ async function afterClosed(env, ctx, pull, { merged, moved = false }) {
   if (app.pr !== number) return;
   // The record is written only while it is still this pull request's
   if (merged) {
-    const r = app.head_sha === pull.head_sha && app.report_sha === pull.head_sha ? reportOf(app) : null;
+    const r = head === pull.head_sha ? await keepMerged(db, app, number, head) : null;
     if (!r || !(await ownerDecision(env, pull, { source: r.source.commit, repository: r.source.repository, build: r.build, version: r.version }))) {
       await held(env, app, "checks_changed", "The Board has no matching owner approval for this merge.", AS_WAS, asWas(app));
       return;
     }
-    if (r) await db.prepare("UPDATE app_pulls SET merged_build = ?, merged_version = ?, merged_commit = ?, merged_source = ? WHERE number = ? AND merged_build IS NULL").bind(r.build, r.version, r.source.commit, r.source.repository, number).run();
     if (!(await setApp(db, app.id, { clock_until: null, clock_sha: null, ...(["stopped", "left", "flagged"].includes(app.state) ? {} : { state: "approved" }) }, "pr = ?", [number]))) return;
     await decided(db, app, "robot", "publish", { why: `Pull request #${number} merged: the catalog builds it again, signs and publishes.` });
     await boardLine(env, app);
@@ -957,6 +972,13 @@ export async function publishEnded(env, ctx, { ok, at }) {
   for (const pull of pulls) {
     const app = await appById(db, pull.app_id);
     if (!app) continue;
+    // Merged, and the record held no report of it: the list that is out says which build it became, once that is
+    // a newer one than the Board knows of. Only a stop goes by it (storeBuild)
+    if (builds && pull.merged_build == null) {
+      const known = await storeBuild(db, app);
+      const [, build, commit] = [...builds].map(l => l.split(" ")).filter(l => l[0] === app.id && whole(Number(l[1]), BUILD_MAX) && Number(l[1]) > known).sort((x, y) => y[1] - x[1])[0] || [];
+      if (build) await db.prepare("UPDATE app_pulls SET merged_build = ?, merged_commit = ? WHERE number = ? AND merged_build IS NULL").bind(Number(build), commit, pull.number).run();
+    }
     if (!(await ownerDecision(env, pull, { source: pull.merged_commit, repository: pull.merged_source, build: pull.merged_build, version: pull.merged_version }, builds))) continue;
     if (!ok) {
       if (app.state === "approved" && await setApp(db, app.id, { state: "flagged", flags: flagsOf(list(app.flags), ["publish_failed"]), back_state: "approved" }, "state = 'approved'"))
@@ -1186,8 +1208,8 @@ export function withLine(file, id, line) {
 }
 
 // The build a stop is measured against: the one the store has, or a higher
-// one that is merged and not published yet. A stop at the store's build
-// would leave that one running the day it goes out
+// one that is merged and not published yet, approved here or not. A stop at
+// the store's build would leave that one running the day it goes out
 export async function storeBuild(db, app) {
   const row = await db.prepare("SELECT MAX(merged_build) AS n FROM app_pulls WHERE app_id = ? AND kind = 'app' AND state = 'merged' AND published_at IS NULL").bind(app.id).first();
   return Math.max(Number(app.published_build) || 0, Number(row && row.n) || 0);

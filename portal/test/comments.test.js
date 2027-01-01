@@ -30,6 +30,13 @@ describe("comments", () => {
     }
     expect(await count()).toBe(0);
   });
+  it("a bare +1 on a bug asks for the handheld, and on what is on its way offers a follow", async () => {
+    const bug = await request({ kind: "bug", status: "progress" }), idea = await request({ status: "progress" }), [c] = await signedIn();
+    expect(await (await say(bug, c, "same here")).text()).toContain(`href="/board/${bug}#same"`);
+    const t = await (await say(idea, c, "+1")).text();
+    expect(t).toContain(`action="/board/${idea}/follow"`); expect(t).not.toContain(`action="/board/${idea}/vote"`);
+    expect(await count()).toBe(0);
+  });
   it("30 a day", async () => {
     const id = await request({ status: "accepted" });
     const [c] = await signedIn();

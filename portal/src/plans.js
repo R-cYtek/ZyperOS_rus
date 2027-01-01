@@ -9,6 +9,8 @@ import { page, notFound } from "./pages/layout.js";
 import { row } from "./pages/parts.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
+import { roadNow } from "./road.js";
+import { versionRoad } from "./pages/road.js";
 
 // A version as people type it ("1.1.3", "v1.2.0"); test builds are not plans
 const VERSION = /^v?(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
@@ -53,6 +55,16 @@ export async function setPlan(req, env, id) {
   return done(`/board/${id}`, "saved");
 }
 
+// The same for a step of a decision (src/decisions.js), as statements of its own
+// batch: they do their part only while the condition when holds, and only when
+// the item is planned for another version, or for none
+export async function planned(db, id, v, t, { when, with: values }) {
+  const r = await db.prepare("SELECT planned_for FROM requests WHERE id = ?").bind(id).first(), was = r ? r.planned_for : null;
+  if (!r || was === v) return [];
+  return [db.prepare(`UPDATE requests SET planned_for = ?, updated_at = ? WHERE id = ? AND planned_for IS ? AND ${when}`).bind(v, t, id, was, ...values),
+    db.prepare("INSERT INTO events (request_id, text, created_at, step) SELECT id, ?, ?, status FROM requests WHERE id = ? AND changes() = 1").bind(was ? en("Moved from {v} to {to}", { v: was, to: v }) : en("Planned for {v}", { v }), t, id)];
+}
+
 // Shown while the request is still on its way; a release says its own version
 export function planChip(r) {
   if (!r.planned_for || !["new", "accepted", "progress", "ready"].includes(r.status)) return "";
@@ -87,8 +99,8 @@ const COUNTS = "r.votes_n AS votes";
 export async function versionItems(env, v, p) {
   const shown = p ? "('new', 'accepted', 'progress', 'ready', 'released')" : "('accepted', 'progress', 'ready', 'released')";
   return (await env.DB.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
-      ${AUTHOR}, ${p ? "EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?)" : "0"} AS voted, r.comments_n AS comments
-    FROM requests r ${BY} WHERE (r.planned_for = ? OR r.released_in = ?) AND +r.status IN ${shown}`).bind(...(p ? [p.id] : []), v, v).all()).results.sort(mostVoted);
+      ${AUTHOR}, ${p ? "EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?)" : "0"} AS voted, ${p ? "EXISTS (SELECT 1 FROM follows WHERE request_id = r.id AND person_id = ?)" : "0"} AS followed, r.comments_n AS comments
+    FROM requests r ${BY} WHERE (r.planned_for = ? OR r.released_in = ?) AND +r.status IN ${shown}`).bind(...(p ? [p.id, p.id] : []), v, v).all()).results.sort(mostVoted);
 }
 // Where an item is on its way to a version: its step, or "main" when its work
 // is in main and no build has it yet. A New post is not on the board: it stays New
@@ -138,6 +150,10 @@ export async function versionPage(req, env, ver) {
   const rows = await versionItems(env, v, p);
   const fin = await newestFinal(env);
   const out = !!fin && cmpVersion(fin, v) >= 0;
+  // The version whose test versions are made now: its road, and its items by their state
+  const road = out ? null : await roadNow(env);
+  if (road && road.version === v) return page({ title: tr("Planned for {v}", { v }), person: p || null, crumb: v, road: true, description: tr("What is planned for ZyperOS {v}, and how much of it is done.", { v }),
+    body: html`<a class="back" href="/board">${tr("‹ Bugs and ideas")}</a>${versionRoad(road, rows)}` });
   // A notes line that has its own item shows once, as the item
   const have = new Set(rows.map(r => r.title.toLowerCase()));
   const notes = out ? (await fromNotes(env, v)).filter(l => !have.has(l.title.toLowerCase())) : [];

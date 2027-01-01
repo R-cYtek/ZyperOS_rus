@@ -5,7 +5,7 @@ import { html, done, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
 import { page, notFound } from "../pages/layout.js";
 import { runCall, DEFS, clean, maxOf } from "./writes.js";
-import { isBotName } from "../zyperbot-queue.js";
+import { isBotName, NAME } from "../zyperbot-queue.js";
 import { px } from "../pages/pixel.js";
 import { STATUS } from "../pages/parts.js";
 import { now } from "../db.js";
@@ -31,6 +31,8 @@ const AREA = { firmware: "Firmware", site: "Site", discord: "Discord" };
 function changeFields(tool, raw) {
   const a = clean(tool, raw);
   const f = [];
+  // In whose name it goes out, when that is not this maintainer's (as, in writes.js)
+  if (a.as) f.push([tk("Goes out as"), NAME]);
   if (Number.isInteger(a.id)) f.push([tk("Item"), `#${a.id}`]);
   if (Number.isInteger(a.into)) f.push([tk("Into"), `#${a.into}`]);
   if (Number.isInteger(a.number)) f.push([tk("Pull request"), `#${a.number}`]);
@@ -102,7 +104,7 @@ export async function runDraft(env, ctx, person, draftId, edited = {}, shown = n
   let out;
   try { out = await runCall(env, ctx, person, d.client, d.tool, args); } catch { return back("That did not work."); }
   if (out.error) return back(out.error);
-  await env.DB.prepare("UPDATE mcp_drafts SET status = 'done', result = ?, args = ?, approved_via = ?, approved_at = ? WHERE id = ?").bind(out.url || "", JSON.stringify(args), via, now(), d.id).run();
+  await env.DB.prepare("UPDATE mcp_drafts SET status = 'done', result = ?, args = ?, approved_via = ?, approved_at = ?, request_id = COALESCE(request_id, ?) WHERE id = ?").bind(out.url || "", JSON.stringify(args), via, now(), out.item || null, d.id).run();
   return { ok: true, url: out.url };
 }
 

@@ -110,7 +110,8 @@ describe("the drafts list", () => {
     await tool(tok, sid, "comment", { id, body: "Which game?" });
     expect(await list(m)).toMatch(/<form method="post" action="\/board\/inbox\/sessions"[^>]*>[\s\S]*<button [^>]*name="action" value="approve:/);
     const js = await (await call("/board/board.js")).text();
-    expect(js).toContain('fetch(f.getAttribute("action"), { method: "POST", body, headers: { "x-zb-async": "1" } })');
+    expect(js).toContain('post(f.getAttribute("action"), body)');
+    expect(js).not.toMatch(/post\(f\.action/);
   });
   it("names each change in the reader's language", async () => {
     const { m, tok, sid } = await maintTool();

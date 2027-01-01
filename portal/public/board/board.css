@@ -224,9 +224,6 @@ textarea { min-height: 140px; resize: vertical; }
 .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding: 10px; background: var(--surface); border: 1px solid var(--edge); border-radius: 14px; }
 .voteform { margin: 0; }
-.vote { display: grid; place-items: center; align-content: center; width: 52px; min-height: 56px; border: 1px solid var(--edge); border-radius: 12px; background: var(--ground); color: var(--text); font: 600 15px/1.1 Lexend, system-ui, sans-serif; cursor: pointer; transition: background var(--t-quick) var(--ease-out); }
-.vote svg { width: 14px; height: 14px; }
-.vote.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
 /* Interested on the list: a ribbon hanging from the card's top edge, with
    the number interested; lime once it is in your picks */
 .row.rib { position: relative; padding-right: 52px; }
@@ -271,7 +268,6 @@ textarea { min-height: 140px; resize: vertical; }
 .tl small { display: block; color: var(--text-dim); font-size: 13px; }
 .act { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .act form { margin: 0; }
-.act .vote { width: auto; min-height: 46px; grid-auto-flow: column; gap: 6px; padding: 0 16px; }
 .body { color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
 .list { padding-left: 20px; }
 @media (min-width: 760px) {
@@ -483,9 +479,6 @@ main.wrap > * { animation: arrive var(--t-move) var(--ease-out) both; }
 .row { transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out); }
 .row:hover { background: var(--raised); }
 .row:focus-within { border-color: var(--accent-ink); }
-.vote { transition: background var(--t-quick) var(--ease-out), color var(--t-quick) var(--ease-out), transform var(--t-press) var(--ease-out); }
-.vote:active { transform: scale(.98); }
-.vote.bump span { animation: bump var(--t-move) var(--ease-out); }
 @keyframes bump { 40% { transform: translateY(-3px); } }
 .btn[aria-busy="true"] { opacity: .7; pointer-events: none; }
 .cm:target, .cm.fresh { animation: fresh var(--t-hold-short) linear; border-radius: var(--radius-row); }
@@ -550,14 +543,13 @@ main.wrap > * { animation: arrive var(--t-move) var(--ease-out) both; }
 .px { display: inline-block; width: 11px; height: 11px; flex: none; vertical-align: -1px; }
 .meta .px { margin-right: 6px; color: var(--text-soft); }
 .px.big { width: 44px; height: 44px; color: var(--accent-ink); margin-bottom: 6px; }
-.vote .px { width: 14px; height: 14px; }
 
 /* ---- Buttons: hover lifts, press presses, focus is the accent ---- */
 .btn { transition: transform var(--t-press) var(--ease-out), background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
 .btn:hover { background: var(--raised); border-color: var(--text-dim); }
 .btn.pri:hover { background: var(--accent); box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--accent-ink); }
 .btn.quiet:hover { background: var(--surface); }
-.btn:focus-visible, .vote:focus-visible, .tile:focus-visible, .chips a:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.btn:focus-visible, .tile:focus-visible, .chips a:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 .btn[aria-busy="true"] { position: relative; overflow: hidden; }
 .btn[aria-busy="true"]::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 30%; background: var(--accent-ink); animation: busy var(--t-sweep) var(--ease-turn) infinite alternate; }
 @keyframes busy { to { left: 70%; } }
@@ -574,10 +566,6 @@ main.wrap > * { animation: arrive var(--t-move) var(--ease-out) both; }
 .rt:focus-visible { outline: none; }
 .row:has(.rt:focus-visible) { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 .voteform { position: relative; z-index: 1; }
-.vote:hover { border-color: var(--accent-ink); color: var(--accent-ink); }
-.vote.on:hover { color: var(--on-accent); }
-.vote.on .px { animation: none; }
-.vote.bump .px { animation: rise var(--t-zyper-hop) var(--ease-out); }
 @keyframes rise { 40% { translate: 0 -4px; } }
 
 /* ---- Tiles (Bug or Idea) ---- */
@@ -613,13 +601,19 @@ main a:not([class]):hover { color: var(--accent-ink); text-decoration-color: cur
 .simlist li { transition: border-color var(--t-quick) var(--ease-out); }
 .simlist li:hover { border-color: var(--accent-ink); }
 
-/* ---- The one-line message (DESIGN.md 11.8) ---- */
-.toast { position: fixed; z-index: 30; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); translate: -50% 12px; opacity: 0; display: flex; align-items: center; gap: 10px; max-width: min(92vw, 460px); padding: 12px 16px; border-radius: 14px; background: var(--text); color: var(--ground); font-size: 15px; font-weight: 600; box-shadow: 0 12px 30px rgba(var(--ink-rgb), .3); pointer-events: none; }
-.toast .px { width: 14px; height: 14px; color: var(--accent); }
-.toast.in { animation: toastin var(--t-move) var(--ease-out) forwards; }
-.toast.in.out { animation: toastout var(--t-fade-out) linear forwards; }
-@keyframes toastin { to { opacity: 1; translate: -50% 0; } }
-@keyframes toastout { from { opacity: 1; translate: -50% 0; } to { opacity: 0; translate: -50% 0; } }
+/* ---- The one-line messages (DESIGN.md 11.8), the newest at the bottom ---- */
+.toasts { position: fixed; z-index: 30; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); translate: -50% 0; display: grid; gap: 8px; justify-items: center; width: min(100vw - 24px, 460px); pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 12px 14px; border-radius: 14px; background: var(--text); color: var(--ground); font-size: 15px; font-weight: 600; line-height: 1.35; box-shadow: 0 12px 30px rgba(var(--ink-rgb), .3); animation: toastin var(--t-move) var(--ease-out); }
+.toast .px { flex: none; width: 14px; height: 14px; color: var(--accent); }
+.toast > span { min-width: 0; overflow-wrap: anywhere; }
+/* One with a button (Undo) or a link: it takes the pointer */
+.toast:has(button, a), .toast.warn { pointer-events: auto; }
+.toast :is(button, a) { flex: none; display: flex; align-items: center; min-height: 40px; margin: -8px -8px -8px 4px; padding: 0 12px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--ground) 16%, transparent); font: inherit; color: inherit; text-decoration: none; cursor: pointer; transition: background var(--t-quick) var(--ease-out); }
+.toast :is(button, a):hover { background: color-mix(in srgb, var(--ground) 28%, transparent); }
+.toast :is(button, a):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.toast.out { opacity: 0; pointer-events: none; animation: toastout var(--t-fade-out) linear; }
+@keyframes toastin { from { opacity: 0; translate: 0 12px; } }
+@keyframes toastout { from { opacity: 1; } }
 
 /* ---- Inputs ---- */
 input, textarea, select { transition: border-color var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
@@ -836,6 +830,8 @@ input[type=checkbox]:focus-visible { outline: 3px solid var(--accent-ink); outli
   .gatecard { padding: 22px 16px 18px; }
   .sso { gap: 10px; padding: 0 12px; font-size: 15px; }
   .sso em { font-size: 11px; padding: 4px 6px; }
+  /* A long language: the small word goes under the name, never over it */
+  .sso:has(em) { flex-wrap: wrap; align-content: center; row-gap: 5px; padding-block: 8px; }
 }
 /* Three fields on one row (the edit page's Kind, Handheld, Board) */
 .trio { display: grid; gap: 20px; align-items: start; }
@@ -1230,15 +1226,16 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .place { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--accent-ink); border-radius: 12px; background: var(--surface); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .place .pxm { color: var(--accent-ink); }
 
-/* ---- The board's pack card: the leader, your place, the way in ---- */
-.packcard { display: flex; align-items: center; gap: 14px; margin: 16px 0 4px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); color: var(--text); text-decoration: none; }
+/* ---- The board's pack card: the leader, your place, the way in. It stands beside the
+   lists or under them, so each line has all the width next to the bone, and a long
+   name goes on in the next line ---- */
+.packcard { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .packcard:hover { border-color: var(--accent-ink); }
 .packcard .pcart .pxm { color: #d4a017; display: block; }
-.packcard .pctx { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.packcard .pctx { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .packcard .pctx span { font-size: 14px; color: var(--text-soft); }
-.packcard .pcyou { font-size: 14px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
-.packcard .pcgo { font-size: 14px; font-weight: 600; white-space: nowrap; }
-@media (max-width: 559px) { .packcard { flex-wrap: wrap; } .packcard .pcyou, .packcard .pcgo { flex-basis: 100%; padding-left: 66px; } }
+.packcard .pcyou { grid-column: 2; font-size: 14px; font-weight: 600; color: var(--accent-ink); }
+.packcard .pcgo { grid-column: 2; margin-top: 10px; font-size: 14px; font-weight: 600; }
 
 /* ---- Each rank's pixel mark beside its name ---- */
 .rkm { height: 20px; width: 24px; object-fit: contain; vertical-align: -5px; margin-right: 6px; }
@@ -1259,8 +1256,6 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
   .ti .kd { display: inline; }
   .ti .kd .px { width: 14px; height: 14px; margin-right: 7px; vertical-align: -1px; color: var(--text-dim); }
   .row .voteform { grid-area: vote; align-self: center; position: relative; z-index: 1; }
-  .row .vote { width: auto; min-height: 32px; height: 32px; grid-auto-flow: column; gap: 6px; padding: 0 12px; border-radius: 999px; font-size: 14px; }
-  .row .vote .px, .row .vote svg { width: 12px; height: 12px; }
   .pmeta { grid-area: pm; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-dim); }
   .pmeta .tags { display: inline-flex; gap: 6px; margin: 0; }
   .pmeta .tags .chip { font-size: 11px; padding: 1px 8px; }
@@ -1287,7 +1282,6 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .rq1 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rq1 .acts form { margin: 0; }
 .rq1 .acts .btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
-.rq1 .acts .vote { width: auto; min-height: 40px; grid-auto-flow: column; gap: 6px; padding: 0 14px; }
 .statpill { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 5px 12px 5px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--edge); font-size: 15px; }
 .statpill .small { font-size: 13.5px; white-space: nowrap; }
 /* The step's name never shrinks under its words: a long one (a version, a
@@ -1515,7 +1509,9 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .opt > span { min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .opt b { font-weight: 600; }
 .opt small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.45; color: var(--text-soft); }
-.opt.sug .tg { display: inline-block; margin-left: 6px; background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
+/* The gap is the title's: a label that wraps starts where the title does */
+.opt.sug b { margin-right: 6px; }
+.opt.sug .tg { display: inline-block; background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
 .fold { max-width: 92ch; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--edge); }
 .fold > summary { padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--text-soft); cursor: pointer; border-radius: 12px; }
 .fold > summary:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
@@ -1962,3 +1958,237 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .rich.shown[hidden] { display: none; }
 .composer .rich.shown { min-height: 84px; border: 0; }
 .rich.shown .none { color: var(--text-dim); }
+
+/* The next test version's road, for everyone (src/pages/road.js): the version
+   with Zyper on the step it is at, what is still open, what got done lately and its items */
+.wrap.road, .wrap0.road { width: min(100% - 32px, 1228px); }
+.rd { display: grid; grid-template: "road news" auto "items items" auto / minmax(0, 2fr) minmax(0, 1fr); gap: 10px; margin: 8px 0 30px; }
+.rd > .rdcard { grid-area: road; } .rd > .rdnews { grid-area: news; } .rd > .rditems { grid-area: items; }
+.rd > section { min-width: 0; padding: 20px 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--edge); }
+.rd h2 { margin: 0; font-size: 19px; }
+:is(.rdcard, .rdhome) .k { margin: 0; font-size: 15px; color: var(--text-dim); }
+.rdcard .k { margin-bottom: 6px; }
+.rdcard h1 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: clamp(34px, 4.4vw, 56px); line-height: 1; letter-spacing: -.045em; }
+.rdcard h1 .chip { font-size: 13px; padding: 3px 11px; letter-spacing: 0; line-height: 1.4; }
+.rdsay { margin: 12px 0 0; font-size: 18px; line-height: 1.4; }
+.rdway { list-style: none; position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 100px; margin: 100px 0 0; padding: 0; }
+.rdway li { position: relative; display: grid; justify-items: start; align-content: start; gap: 2px; padding-right: 8px; }
+.rdway li:not(:last-child)::before { content: ""; position: absolute; left: 38px; right: 8px; top: 12px; height: 6px; background: repeating-linear-gradient(90deg, var(--track) 0 6px, transparent 6px 10px); }
+.rdway li.on:not(:last-child)::before { background: repeating-linear-gradient(90deg, var(--accent-ink) 0 6px, transparent 6px 10px); }
+.rdway i:not(.zyside) { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 8px; border-radius: 7px; background: var(--ground); border: 1px solid var(--edge); font-style: normal; font-size: 14px; font-weight: 600; color: var(--text-dim); }
+.rdway li.on i:not(.zyside) { background: var(--accent-ink); border-color: var(--accent-ink); color: var(--surface); }
+.rdway li.at i:not(.zyside) { background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
+.rdway .px { width: 14px; height: 14px; vertical-align: 0; }
+.rdway b { font-size: 16px; line-height: 1.25; }
+.rdway small { font-size: 13.5px; line-height: 1.35; color: var(--text-dim); }
+.rdway li:not(.on):not(.at) b { font-weight: 500; color: var(--text-soft); }
+.rdway .sh, .rdhome .rdway .lg { display: none; }
+.rdhome .rdway .sh { display: inline; }
+.rdway .zyside { position: absolute; left: -10px; bottom: 100%; width: 117px; margin: 0; }
+.rdway .zyside.stand { height: 84px; background-size: 936px 84px; animation-name: rdstand; }
+@keyframes rdstand { to { background-position-x: -936px; } }
+@keyframes rdstand2 { to { background-position-x: -624px; } }
+.rdold { margin: 14px 0 0; font-size: 15px; line-height: 1.45; color: var(--light); }
+.rdhold ul, .rdnews ul, .rdkeys { list-style: none; margin: 14px 0 0; padding: 0; }
+.rdhold { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--edge); }
+.rdhold h2 { font-size: 16px; }
+.rdhold ul { margin-top: 6px; }
+.rdhold li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; padding: 6px 0; }
+.rdt { color: inherit; font-size: 16px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; text-underline-offset: 4px; text-decoration-color: var(--edge); }
+.rdt:hover { text-decoration-color: currentColor; }
+.rdhold li small { font-size: 14px; line-height: 1.4; color: var(--text-dim); }
+.rdask { font-size: 15px; font-weight: 600; color: var(--accent-ink); text-underline-offset: 4px; }
+.rdnone { margin: 8px 0 0; font-size: 15px; color: var(--text-soft); }
+.rdbig { margin: 10px 0 0; font-size: 17px; color: var(--text-soft); }
+.rdbig b { font-size: 34px; line-height: 1; letter-spacing: -.04em; color: var(--text); font-variant-numeric: tabular-nums; }
+.rditems h2 span { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--text-dim); }
+.rdbar { display: flex; gap: 3px; height: 16px; margin: 14px 0 0; }
+.rdbar i { min-width: 8px; border-radius: 3px; }
+.s-ready { background: var(--accent-ink); }
+.s-done { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.s-work { background: var(--light); }
+.s-reporter { background: var(--surface); box-shadow: inset 0 0 0 2px var(--light); }
+.s-none { background: var(--track); }
+.rdkeys { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.rdkeys a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 15px; color: inherit; text-decoration: none; }
+.rdkeys a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.rdkeys i { flex: none; width: 13px; height: 13px; border-radius: 3px; }
+.rdkeys b { font-variant-numeric: tabular-nums; }
+.rdkeys span { color: var(--text-soft); }
+.rdnews li { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--edge); font-size: 14.5px; line-height: 1.4; }
+.rdnews li > span { color: var(--accent-ink); font-weight: 600; }
+.rdnews li > div { min-width: 0; }
+.rdnews li b { font-size: 16px; }
+.rdnews li small { display: block; margin-top: 2px; font-size: 14px; color: var(--text-dim); }
+.rdnews li small a { color: inherit; font-weight: 600; text-underline-offset: 3px; text-decoration-color: var(--edge); }
+/* The items by their state, two beside each other where there is room */
+.vgroup h2 .key { width: 13px; height: 13px; border-radius: 3px; }
+.vgroup h2 .key.s-reporter { background: var(--ground); }
+.vmore { margin-top: 8px; }
+.vmore > summary { padding: 10px 4px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--text-soft); cursor: pointer; }
+@media (min-width: 1001px) {
+  .vtwo .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  .rd > .rditems { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 24px; align-items: center; }
+  .rd > .rditems > :is(h2, .rdkeys) { grid-column: 1 / -1; margin: 0; }
+  .rd > .rditems > :is(.rdbig, .rdbar) { margin: 0; }
+}
+@media (max-width: 1000px) { .rd { grid-template: "road" auto "news" auto "items" auto / minmax(0, 1fr); } }
+/* The card on the Board's first page */
+.rdhome { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 34px; align-items: end; margin: 18px 0 10px; padding: 14px 18px 16px; border: 1px solid var(--edge); border-radius: 22px; background: var(--surface); color: var(--text); text-decoration: none; }
+.rdhome:hover { border-color: var(--accent-ink); }
+.rdhome .k { display: block; }
+.rdhome .rdv, .rdhome .rdn { align-self: center; }
+.rdhome .rdv b { display: block; font-size: 32px; line-height: 1.1; letter-spacing: -.04em; white-space: nowrap; }
+.rdhome .rdbig { margin: 4px 0 0; font-size: 15px; white-space: nowrap; }
+.rdhome .rdbig b { font-size: 26px; }
+.rdhome .rdgo { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; }
+.rdhome .rdway { margin-top: 58px; grid-template-columns: repeat(4, minmax(0, 1fr)) 60px; }
+.rdhome .rdway b { font-size: 13px; white-space: nowrap; }
+.rdhome .rdway small { display: none; }
+.rdhome .rdway i:not(.zyside) { width: 26px; height: 26px; margin-bottom: 4px; }
+.rdhome .rdway li:not(:last-child)::before { left: 32px; right: 6px; top: 10px; }
+.rdhome .rdway .zyside { left: -8px; width: 78px; }
+.rdhome .rdway .zyside.stand { height: 56px; background-size: 624px 56px; animation-name: rdstand2; }
+@media (max-width: 760px) {
+  .rd > section { padding: 16px; }
+  .rdsay { font-size: 16.5px; }
+  /* The road on a phone: the same five steps, closer, with a word under the present one alone */
+  .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; margin-top: 74px; }
+  .rdway li { padding-right: 7px; }
+  .rdway li:last-child { padding-right: 0; }
+  .rdway li:not(:last-child)::before { left: 36px; right: 6px; }
+  :is(.rdway, .rdhome .rdway) b { font-size: 12.5px; letter-spacing: -.01em; white-space: nowrap; }
+  .rdway small { font-size: 12.5px; white-space: nowrap; }
+  .rdway li:not(.at) small { display: none; }
+  .rdway .lg { display: none; } .rdway .sh { display: inline; }
+  .rdway .zyside { left: -6px; width: 78px; }
+  .rdway .zyside.stand { height: 56px; background-size: 624px 56px; animation-name: rdstand2; }
+  .rdway li:last-child .zyside { left: auto; right: -8px; }
+  .rdhold li { display: block; padding: 9px 0; }
+  .rdhold li > :last-child { display: block; margin-top: 3px; }
+  .rditems h2 span { display: block; margin: 2px 0 0; }
+  .rdkeys { display: grid; gap: 0; }
+  .rdkeys a { min-height: 40px; }
+  .rdhome { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .rdhome .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; }
+  .rdhome .rdn { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 18px; margin-top: 8px; }
+  .rdhome .rdn .k { flex-basis: 100%; }
+}
+@media (max-width: 379px) { :is(.rdway, .rdhome .rdway) b { font-size: 11px; } .rdway li { padding-right: 5px; } }
+@media (max-width: 345px) { .rdway li:not([aria-current]) b { display: none; } }
+
+/* An item's one useful action (src/pages/parts.js): one shape for each state, so the
+   left of every list is where you press. Lime once it is yours. A released item has
+   its version there, with no edge, as there is nothing to press */
+.do { display: grid; place-items: center; align-content: center; gap: 3px; min-width: 92px; width: max-content; max-width: 136px; min-height: 62px; padding: 6px 9px; border: 1px solid var(--edge); border-radius: 12px; background: var(--ground); color: var(--text); font: 600 14.5px/1.15 Lexend, "Lexend Fallback", system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; transition: background var(--t-quick) var(--ease-out), color var(--t-quick) var(--ease-out), transform var(--t-press) var(--ease-out); }
+.do.vote, .do.go { border-color: var(--accent-ink); color: var(--accent-ink); }
+.do.vote { background: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
+.do:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
+.do:active { transform: scale(.98); }
+.do:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.do.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
+.do[disabled] { opacity: .5; cursor: default; }
+.do .px { width: 14px; height: 14px; }
+.do .n { display: inline-flex; flex: none; align-items: center; gap: 6px; white-space: nowrap; font-size: 19px; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+.do.on .n, .do:hover .n { color: inherit; }
+/* Both words of a button have its place, so it keeps its width when it is pressed */
+.do .w { display: grid; place-items: center; } .do .w > * { grid-area: 1 / 1; }
+.do .w > :last-child, .do.on .w > :first-child { visibility: hidden; }
+.do.follow .px-check, .do.follow.on .px-bell { display: none; }
+.do.on .w > :last-child { visibility: visible; } .do.follow.on .px-check { display: block; }
+.do.out, .do.out:hover { border-color: transparent; background: none; color: var(--text-dim); cursor: default; }
+.do.bump .n b { animation: bump var(--t-move) var(--ease-out); }
+.do.bump .px { animation: rise var(--t-zyper-hop) var(--ease-out); }
+/* Above the title's link, which covers the whole row */
+.followform, .row .do { position: relative; z-index: 1; }
+.followform { margin: 0; }
+.nb { white-space: nowrap; }
+/* A link to the test or to Same here keeps the item's title in view */
+#test, #same { scroll-margin-top: 40vh; }
+.row { grid-template-columns: minmax(92px, max-content) minmax(0, 1fr); gap: 14px; }
+.row .do { width: 100%; }
+.row .do, .row .rt { align-self: center; }
+/* The item's own page: the same buttons, on one line */
+.rq1 .acts .do { display: inline-flex; justify-content: center; gap: 8px; width: auto; max-width: none; min-height: 44px; padding: 0 16px; font-size: 15.5px; }
+.rq1 .acts .vote .n { font-size: 17px; }
+.samebox { margin: 14px 0; padding: 16px; border: 1px solid var(--accent-ink); border-radius: 16px; background: var(--surface); }
+.samebox h2 { margin: 0 0 4px; font-size: 19px; }
+.samebox p { margin: 0; color: var(--text-soft); font-size: 15px; }
+.samebox form { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.samebox label { flex: 1 1 200px; }
+.samebox select { height: 46px; }
+:is(#same, #test):target { outline: 3px solid var(--accent-ink); outline-offset: 3px; }
+.wish { margin: 0 0 6px; font-size: 19px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+
+/* The first page: the lists, and beside them the road and the pack. Where there is
+   no room beside, the road is one line above the lists and the pack goes under them */
+.boardhead { align-items: center; }
+.boardhead h1 { margin: 0; }
+.boardhead .btn .sh { display: none; }
+.bhome { display: grid; grid-template: "list road" auto "list side" 1fr / minmax(0, 1fr) 344px; gap: 12px 26px; margin-top: 18px; }
+.bhroad { grid-area: road; } .bhlist { grid-area: list; } .bhside { grid-area: side; }
+.bhome .boardlinks { display: grid; gap: 8px; margin: 14px 4px 0; }
+.bhome .finder { margin: 0; flex-wrap: nowrap; }
+.finder .searchin { flex: 1 1 0; }
+.finder > label:not(.searchin) { flex: 0 1 220px; }
+.finder .btn { flex: 0 0 auto; }
+@media (scripting: enabled) { .finder .btn { display: none; } }
+.bhome .chips { margin-top: 14px; }
+.lhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; margin: 14px 0 12px; }
+.lhead h2 { margin: 0; font-size: 24px; }
+.lhead p { grid-column: 1 / -1; margin: 0; font-size: 15.5px; color: var(--text-soft); }
+.lhead .showsw { flex-wrap: wrap; }
+.grp { margin: 18px 0 8px; font-size: 15px; font-weight: 600; color: var(--text-dim); }
+.lhead + .grp { margin-top: 0; }
+@media (min-width: 1041px) {
+  .bhroad .rdhome { grid-template-columns: minmax(0, 1fr); margin: 0; }
+  .bhroad .rdhome .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; }
+  .bhroad .rdhome .rdway b { font-size: 12.5px; letter-spacing: -.01em; } .bhroad .rdhome .rdway li { padding-right: 5px; } .bhroad .rdhome .rdway li:last-child { padding-right: 0; }
+  .bhroad .rdhome .rdn { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 18px; margin-top: 8px; }
+  .bhroad .rdhome .rdn .k { flex-basis: 100%; }
+}
+@media (max-width: 1040px) {
+  .bhome { grid-template: "road" auto "list" auto "side" auto / minmax(0, 1fr); margin-top: 14px; }
+  .bhroad .rdhome { grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin: 0; padding: 9px 14px; border-radius: 14px; }
+  .bhroad .rdhome :is(.k, .zyside, .rdbig) { display: none; }
+  .bhroad .rdhome .rdv b { font-size: 17px; letter-spacing: -.02em; }
+  .bhroad .rdhome .rdway { margin: 0; }
+  .bhroad .rdhome .rdway i { margin: 0 0 2px; }
+  .bhroad .rdhome .rdn { margin: 0; }
+  .bhroad .rdhome .rdgo { margin: 0; }
+}
+/* The five names are longest in Spanish and Portuguese */
+@media (min-width: 761px) { .rdcard .rdway b:is(:lang(es), :lang(pt)) { font-size: 14.5px; } }
+@media (min-width: 1041px) { .bhroad .rdhome .rdway b:is(:lang(es), :lang(pt)) { font-size: 11.5px; } }
+@media (max-width: 760px) { .rdcard .rdway b:is(:lang(es), :lang(pt)) { font-size: 11.5px; } }
+@media (max-width: 379px) { .rdcard .rdway li:not([aria-current]) b:is(:lang(es), :lang(pt)) { display: none; } }
+/* In the one line all five names stand where they fit, and below that the present step's alone */
+@media (min-width: 760px) and (max-width: 1040px) { .bhroad .rdhome .rdway { grid-template-columns: repeat(4, minmax(46px, auto)) auto; } }
+@media (max-width: 759px) {
+  .bhroad .rdhome .rdway { align-items: start; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; } .bhroad .rdhome .rdway li:not([aria-current]) b { display: none; }
+}
+@media (max-width: 559px) {
+  .boardhead { flex-wrap: nowrap; } .boardhead .btn { flex: none; width: auto; min-height: 44px; white-space: nowrap; }
+  .boardhead .btn .sh { display: inline; } .boardhead .btn .lg { display: none; }
+  .bhroad .rdhome .rdgo { font-size: 0; } .bhroad .rdhome .rdgo::after { content: "›"; font-size: 17px; }
+  .finder > label:not(.searchin) { flex: 0 0 168px; }
+  /* Three fields: the words on a line of their own */
+  .bhome .finder:has(label:nth-of-type(3)) { flex-wrap: wrap; } .finder:has(label:nth-of-type(3)) .searchin { flex-basis: 100%; } .finder:has(label:nth-of-type(3)) > label:not(.searchin) { flex: 1 1 0; }
+  .lhead { grid-template-columns: minmax(0, 1fr); } .lhead h2 { font-size: 22px; } .lhead .showsw { order: 1; margin: 8px 0 0 -2px; }
+}
+@media (max-width: 519px) {
+  .row { grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+  .row :is(.voteform, .followform, .do.go, .do.out) { grid-area: vote; align-self: center; position: relative; z-index: 1; }
+  .row .do { display: inline-flex; justify-content: center; gap: 8px; width: auto; min-width: 104px; min-height: 44px; padding: 0 14px; }
+  .row .do .n { font-size: 16px; }
+  .row .do.vote { max-width: none; }
+  .row .do.out { min-width: 0; padding: 0; }
+  .pmeta .tail { flex-wrap: wrap; row-gap: 2px; } .pmeta .tail > :not(.hh) { white-space: nowrap; }
+  .pmeta .tags { flex-wrap: wrap; gap: 4px 6px; } .pmeta .tags .chip { border-radius: 11px; white-space: normal; }
+  /* Zyper beside the words, and the buttons under both: get it, then the two answers */
+  .readybox .zy { grid-row: 1 / span 2; }
+  .readybox > .btns { grid-column: 1 / -1; margin-top: 8px; }
+  .readybox .btns > * { flex: 1 1 0; } .readybox .btns .dl { flex-basis: 100%; } .readybox .btns .btn { width: 100%; padding: 0 8px; }
+  .samebox .btn { width: 100%; }
+  .statpill { border-radius: 20px; }
+}
