@@ -185,6 +185,7 @@ check-esmedia	10.6
 check-exfat-end	0.5
 check-exit-trap	2.2
 check-fan-steps	0.4
+check-farplay	0.5
 check-farvid	0.6
 check-favfirst	3.4
 check-favorites-shots	4.5

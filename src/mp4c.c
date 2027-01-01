@@ -917,7 +917,8 @@ static void headset_keys(void)
 static void snap_send(void);
 static void bands_lapse(void);
 
-void mp4c_poll(void)
+/* What the daemon has said since the last look, and what it is to be told */
+static void look(void)
 {
 	ssize_t got;
 	unsigned now;
@@ -960,6 +961,16 @@ void mp4c_poll(void)
 	/* Where nobody polled for a while, the word of the run asked for was
 	 * waiting: it is read by now, and the run not asked for again */
 	index_send(now);
+}
+
+static void (*g_polled_fn)(void);    /* see mp4c_polled_by */
+
+void mp4c_polled_by(void (*fn)(void)) { g_polled_fn = fn; }
+
+void mp4c_poll(void)
+{
+	look();
+	if (g_polled_fn) g_polled_fn();
 }
 
 void mp4c_play(const char *const *paths, int n, int start, double at, bool book,
@@ -1120,8 +1131,8 @@ static bool    g_aside, g_aside_had, g_aside_song;
 static mp4hand g_aside_queue;
 
 bool mp4c_aside_on(void) { return g_aside; }
-unsigned mp4c_aside_play(void) { return g_aside && !g_pending ? g_play_id : 0; }
 bool mp4c_waiting(void) { return g_pending || g_asked; }
+bool mp4c_opening(void) { return g_videos && g_unnamed && g_asked; }
 
 static void aside_begin(bool song)
 {
@@ -1144,7 +1155,7 @@ static void aside(const char *path, double at, bool held)
 	g_video_mode = was;
 }
 
-void mp4c_aside(const char *path) { aside(path, 0, false); }
+void mp4c_aside(const char *path, double at) { aside(path, at, false); }
 void mp4c_aside_held(const char *path, double at) { aside(path, at, true); }
 
 /* Until another is opened: aside() begins each in order. A video's alone:
@@ -1310,7 +1321,7 @@ void mp4c_toggle(void)
 	/* A video that is still opening is what it will be (mp4c_to_play), not
 	 * what the one before it was: held as it opens, and let go again, where
 	 * a second PLAY would open it from the start */
-	const bool opens = g_videos && g_unnamed && g_asked;
+	const bool opens = mp4c_opening();
 
 	if (opens ? !g_held_sent : g_now.state == MU_PLAYING) {
 		g_held_sent = opens;

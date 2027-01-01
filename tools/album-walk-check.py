@@ -508,6 +508,32 @@ class Daemon:
                     self.got.append(verb if verb != 'PLAY' else 'PLAY ' + arg['path'] + (' held' if arg.get('paused') == '1' else ''))
 
 
+def to_deleted(w, dw):
+    """From the first of the albums to the last, Recently Deleted"""
+    for _ in range(12):
+        if w.at('Album Albums', 'Recently Deleted'):
+            break
+        was = w.state().get('cursor')
+        w.press('right')
+        if not dw.until(lambda: w.proc.poll() is not None or w.state().get('cursor') != was):
+            return False
+    return w.at('Album Albums', 'Recently Deleted')
+
+
+def details_rows(w, dw):
+    """X on the player, and each row's words; B is the player again"""
+    w.press('x')
+    rows = []
+    dw.until(lambda: w.state().get('focus') == 'Speed')
+    while w.state().get('focus') not in rows and len(rows) < 12:
+        rows.append(w.state().get('focus'))
+        was = w.state().get('cursor')
+        w.press('down')
+        dw.until(lambda: w.state().get('cursor') != was)
+    w.step('b', 'Now Playing')
+    return rows
+
+
 def recording(binary, desk, rs, dw, tmp):
     """A recording in the viewer, played by MP4's daemon"""
     card = tmp / 'card-video'
@@ -621,7 +647,17 @@ def recording(binary, desk, rs, dw, tmp):
               f'asked for once, and said once ({d.got[n:][:6]}, {w.text().count("mp4: Cannot play ")})')
         d.broken = False
         check(w.step('b', 'Album Library', names[0]), 'B: the page, on it')
-        check(w.step('b', 'systems'), 'B: the home')
+        # Deleted, it is only looked at
+        check(w.step('a', 'Album Viewer', names[0]) and w.step('x', 'Album Sheet') and w.to('down', 'Delete', 'Album Sheet') and w.step('a', 'Album Viewer'),
+              'Delete in its Details')
+        check(w.step('b', 'Album Library') and w.step('r1', 'Album Albums', 'Favorites') and to_deleted(w, dw) and
+              w.step('a', 'Album Recently Deleted', names[0]) and w.step('a', 'Album Viewer', names[0]), 'it is in Recently Deleted')
+        d.got.clear()
+        w.press('a')
+        check(asked(['PLAY ' + str(card / '.album/deleted' / names[0])]) and dw.until(lambda: w.at('Now Playing')), 'where A plays it too')
+        rows = details_rows(w, dw)
+        check({'Speed', 'Loop'} <= set(rows) and not {'Save This Frame', 'Trim', 'Name', 'Picture'} & set(rows), f'with nothing in Details that would make a file or change one: {rows}')
+        check(w.step('b', 'Album Viewer', names[0]) and w.step('b', 'Album Recently Deleted', names[0]) and w.step('b', 'Album Albums') and w.step('b', 'systems'), 'B: the home')
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -1153,16 +1189,7 @@ def main():
         check(lst.is_file() and lst.read_text().rstrip('\n').endswith('\t' + shot[2]), 'and the list has its line')
         check(w.step('b', 'Album Library', shot[3]), 'B: the Library, on that picture')
         check(w.step('r1', 'Album Albums', 'Favorites'), 'R1: Albums, on Favorites')
-        ok = True
-        for _ in range(12):
-            if w.at('Album Albums', 'Recently Deleted'):
-                break
-            was = w.state().get('cursor')
-            w.press('right')
-            ok = dw.until(lambda: proc.poll() is not None or w.state().get('cursor') != was)
-            if not ok:
-                break
-        check(ok and w.at('Album Albums', 'Recently Deleted'), 'Recently Deleted is the last album')
+        check(to_deleted(w, dw), 'Recently Deleted is the last album')
         check(w.step('a', 'Album Recently Deleted', shot[2]), 'A opens it, on the deleted picture')
         check(w.step('x', 'Album Sheet', 'Restore') and w.step('a', 'Album Recently Deleted', ''), 'X, Restore: back, and the album is empty')
         check((card / shot[2]).is_file() and not gone.exists(), 'its file is back where it was')

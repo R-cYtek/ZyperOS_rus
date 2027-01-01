@@ -11,9 +11,14 @@
 
 #include <stdbool.h>
 
-/* The clip at place `at` of the pictures in sight, and those L1 and R1 go on
- * to from it, until B. The place to stand on after. What was saved from them
- * (a part, a frame, a video) is in the list. */
+/* Whether A plays what is at place `i` of those in sight: a clip, a recording,
+ * a deleted one too, or a video of the Immich server's */
+bool clip_plays(const album_state *st, int i);
+
+/* The one at place `at`, and those L1 and R1 go on to from it, until B: a clip
+ * in its game's core, the others on MP4's player (src/video_player.h). The
+ * place to stand on after. What was saved from them (a part, a frame, a video)
+ * is in the list. */
 int clip_open(album_state *st, int at);
 
 /* A file saved while a clip is shown, by its path on the card: from
@@ -28,6 +33,8 @@ void clip_trimmed_in(album_state *st);
 /* --album viewer-clip-menu, viewer-clip-played: its menu over picture `at`, or
  * the one while its game is played on from it, for a shot */
 void clip_menu_shot(album_state *st, int at, bool played, int loop);
+/* The video at `at` on MP4's player, as vplay_side_shot has it */
+void clip_video_shot(album_state *st, int at, const char *what);
 /* Why the clip at `at` is not played, the `k`-th of the messages, for a shot */
 void clip_said_shot(album_state *st, int at, int k);
 

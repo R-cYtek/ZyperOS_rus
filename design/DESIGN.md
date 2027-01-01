@@ -13236,34 +13236,37 @@ read from the file's first bytes, so such a file is never decoded.
   Recently Deleted the rows are **Restore** and **Delete Forever**.
 
 **A recording in the viewer** *(2026-12-22)* is its still, at the shape the
-game was shown at, with a play mark in the middle. **A** plays it with its
-sound and holds it, and from the start again once it played through. A bar
-along the band's top says where it is, its times at the strip's ends. While it
-plays the card and the band go **hold-controls** after the last press, and any
-press brings them back and does what it does. The zoom's keys play **edge**.
-Left, Right, L1, R1, Delete, B and the slideshow stop it; MENU holds it under
-its sheet, which has no Use as Cover. It plays through MP4's player
-(`mp4c_aside`, src/mp4c.h): what MP4 was playing makes way, and is back at its
-second as the recording stops, playing if it played, paused if it was paused.
-A file that will not play says "This video cannot be played". The screensaver
-and Auto Off wait while it plays. The still and the length are read from the
-file's own boxes on the art worker and as the card is read
-(src/vidstill.h), some twenty reads of a few bytes and one of the picture, so
-there is no cache of them; and a still is decoded only when it is a PNG or a
+game was shown at, with a play mark in the middle, and its length at the
+strip's end. **A** plays it on the player MP4's videos have (11.93,
+`vplay_side` in src/video_player.h) *(2027-01-01; it played in the viewer
+before)*: a game's recording with a clip's keys below, and B is the viewer
+again, on the one last shown. L1 and R1 go to the video before and after, of
+those in sight. What MP4 was playing makes way, and is back at its second as
+the recording stops, playing if it played, paused if it was paused. A file that
+will not play closes the player and says "Cannot play" and its name. Details
+has only what can be done with this one: Save This Frame, Trim and Name are for
+a recording on the card, and not for one in Recently Deleted. The still and the
+length are read from the file's own boxes on the art worker and as the card is
+read (src/vidstill.h), some twenty reads of a few bytes and one of the picture,
+so there is no cache of them; and a still is decoded only when it is a PNG or a
 JPEG no larger than a video's frame. The slideshow passes recordings by.
 
-**A video of Immich's in the viewer** *(2026-12-27)* has the same mark, keys,
-bar and end as a recording. Its bytes come from the server in parts as it
+**A video of Immich's** *(2026-12-27)* has the same mark, and the same player
+with a film's keys, but for L2 and R2: it does not wind, since only a part of it
+is here, and they jump 10 seconds *(2027-01-01)*. Its still stays until its
+first picture comes. Its bytes come from the server in parts as it
 plays, 32 MB of them in memory at most and none on the card: the launcher asks
 (src/farvid.h, src/immichvid.h: the address, the key and the network's rules
 are its own), MP4's player reads what is there (src/farwin.h,
 src/mp4d/far.h), and one request goes on from where it plays, waiting while the
 window is full. The player is held as what is here runs out, and goes on by
-itself with three seconds of it. While it waits, after **400 ms**, eight dots
+itself with three seconds of it (src/farplay.h), under Details and under the
+lock too. While it waits, after **hold-load**, eight dots
 turn once in **1200 ms** on the mark's disc; with no answer from the server
-"Waiting for Immich" stands under it. A while it waits holds it, or before it
-opened puts it off; B, Left and Right leave at once. A video the handheld is
-too slow for, or has no picture of, says what MP4 says of one (11.14). The key
+"Waiting for Immich" stands under it. A while it waits holds it, and one that
+has not opened yet opens held. Where nothing comes at all the player asks: Back,
+or Try Again, which plays the same video on from its place. A no of the server's
+is "Cannot play", as a file's is. The key
 goes to the server alone, never with a redirect, and a request ends as the
 network changes.
 
@@ -13675,7 +13678,7 @@ Host shots: `home-album` (and `home-album-one`), `album-library`,
 `album-viewer-zoom`, `album-viewer-photo`, `album-viewer-broken`, `album-sheet`,
 `album-sheet-deleted`, `album-slideshow`, `album-slideshow-fade`,
 `album-videos-library`, `album-videos-years`, `album-videos-albums`,
-`album-videos`, `album-video`, `album-video-playing`, `album-video-broken`, `album-video-sheet` and
+`album-videos`, `album-video`, `album-video-playing`, `album-video-details`, `album-video-sheet` and
 `homesys-page-shots` (tools/i18n-shots.py, the
 pictures made up as PNGs and the recordings as MP4s with no frame in them), by `--album <place>`. `check-album` holds the
 model on real folders: what is listed, the headings, the albums, favorites,

@@ -249,7 +249,7 @@ def steps(r):
     v.afresh()
     r.key('a')
     ok = r.waited(lambda: len(d.plays()) == 1, 'A: PLAY sent') and \
-        r.waited(lambda: 'Low Tide' in ' '.join(v.drawn_afresh()) and {'Pause', 'Episode'} <= set(v.drawn_afresh()),
+        r.waited(lambda: 'Low Tide' in ' '.join(v.drawn_afresh()) and {'Pause', 'Episodes'} <= set(v.drawn_afresh()),
                  "the video's page, its title and its keys")
     check(ok, 'from the press on its title and its keys, before the file is open')
     ok = r.waited(r.ring, 'the ring, past hold-load')
@@ -263,7 +263,7 @@ def steps(r):
     r.key('b')
     ok = ok and r.waited(r.ring, 'B: the ring again')
     r.key('x')
-    ok = ok and r.waited(lambda: 'Sleep Timer' in v.drawn_afresh(), 'X: its details')
+    ok = ok and r.waited(lambda: 'VHS Effect' in v.drawn_afresh(), 'X: its details')
     r.key('b')
     ok = ok and r.waited(r.ring, 'B: the ring again')
     check(ok, 'Up, Down and X have their panels before it is open')
