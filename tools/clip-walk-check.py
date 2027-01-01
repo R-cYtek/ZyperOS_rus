@@ -154,6 +154,10 @@ def main():
                 continue
             if '.db' in p.name or p.suffix == '.log':
                 continue
+            # and the launcher's language for the boot's own pictures (src/db.c),
+            # which it writes a moment after any start
+            if rel == 'userdata/language':
+                continue
             out[rel] = hashlib.md5(p.read_bytes()).hexdigest()
         for p in card.rglob('*.db'):
             with closing(sqlite3.connect(f'file:{p}?mode=ro', uri=True)) as db:
@@ -161,6 +165,11 @@ def main():
                     if t == 'games':
                         out['games'] = db.execute('select * from games').fetchall()
         return out
+
+    def other():
+        """What of it is not as it was"""
+        now = theirs()
+        return sorted(k for k in now.keys() | was.keys() if now.get(k) != was.get(k))
 
     def quick(v):
         """SELECT and R1, Quick Save's own keys"""
@@ -216,7 +225,8 @@ def main():
                     break
                 v.press('right')
                 on = until(lambda: v.state().get('focus') != name)
-            return on and v.at('systems', 'SHOT') and v.step('a', 'Album Library', rel)
+            # The newest first: what was saved from the clip is before it
+            return on and v.at('systems', 'SHOT') and v.step('a', 'Album Library', then=lambda: v.state().get('focus')) and v.to('right', rel, 'Album Library')
         v = launcher('album')
         rel = str(clip.relative_to(card))
         here = lambda: v.state().get('screen') == 'Album Viewer' and v.state().get('focus')
@@ -280,7 +290,7 @@ def main():
         check(until(lambda: frames() > at + 60), 'the game runs')
         quick(v)
         at = frames()
-        check(until(lambda: frames() > at + 60) and theirs() == was, 'SELECT and R1 write nothing there')
+        check(until(lambda: frames() > at + 60) and not other(), f'SELECT and R1 write nothing there ({other()})')
         v.press('menu')
         check(until(lambda: v.state().get('screen') == 'Played' and v.state().get('focus') == 'Continue'), 'MENU there is a menu of its own')
         dw.ask(v.sock, f'shot {tmp / "played.png"}')
@@ -304,8 +314,7 @@ def main():
             time.sleep(0.15)
         seen.add(v.state().get('focus'))
         check(names <= seen, f'with the picture and the part in its list ({names - seen or "both"})')
-        now = theirs()
-        check(now == was, f'the game\'s save, states, slots, tape, time and Recents are as they were ({sorted(k for k in now.keys() | was.keys() if now.get(k) != was.get(k))})')
+        check(not other(), f'the game\'s save, states, slots, tape, time and Recents are as they were ({other()})')
         check('Best jump' in v.drawn(), 'and its name is on the screen')
         dw.ask(v.sock, 'quit')
         v.proc.wait(30)
@@ -353,8 +362,7 @@ def main():
             until(lambda: v.state().get('screen') != was_on)
         check(v.state().get('screen') == 'systems' and dw.cable_told(v) and v.text().count('usb: told of a computer') == 1,
               'and at the home the computer is told of, once')
-        now = theirs()
-        check(now == was, f'the game\'s own files are as they were ({sorted(k for k in now.keys() | was.keys() if now.get(k) != was.get(k))})')
+        check(not other(), f'the game\'s own files are as they were ({other()})')
         dw.ask(v.sock, 'quit')
         v.proc.wait(30)
         v = launcher('broken')
