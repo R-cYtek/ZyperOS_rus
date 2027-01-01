@@ -467,6 +467,23 @@ void ui_face_close(TTF_Font *f)
 	if (face_lock) SDL_UnlockMutex(face_lock);
 }
 
+bool ui_faces_hold(void)
+{
+	bool up;
+
+	if (face_lock) SDL_LockMutex(face_lock);
+	up = TTF_Init() == 0;
+	if (face_lock) SDL_UnlockMutex(face_lock);
+	return up;
+}
+
+void ui_faces_let_go(void)
+{
+	if (face_lock) SDL_LockMutex(face_lock);
+	TTF_Quit();
+	if (face_lock) SDL_UnlockMutex(face_lock);
+}
+
 /* f's size and cut, as it was opened; false for a face ui_face_open did not
  * open */
 static bool face_rec_of(TTF_Font *f, int *pt, bool *title)

@@ -17,7 +17,6 @@
 #include "private.h"
 
 #include <SDL_image.h>
-#include <SDL_ttf.h>
 #ifdef __APPLE__
 #include <CoreGraphics/CoreGraphics.h>
 #endif
@@ -491,7 +490,6 @@ bool desk_video_init(SDL_Window **win, SDL_Renderer **ren)
 	SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
 	if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) != 0)
 		fprintf(stderr, "desk: no game controllers (%s)\n", SDL_GetError());
-	if (!TTF_WasInit()) TTF_Init();
 
 	g_win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, g_pw / 2, g_ph / 2,
 	                         SDL_WINDOW_HIDDEN | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
@@ -558,7 +556,7 @@ bool desk_video_init(SDL_Window **win, SDL_Renderer **ren)
 
 void desk_video_quit(void)
 {
-	face_forget();
+	face_quit();
 	if (g_panel) { SDL_DestroyTexture(g_panel); g_panel = NULL; }
 	if (g_screen) { SDL_DestroyTexture(g_screen); g_screen = NULL; }
 	/* It goes with the renderer: kept, the next game drew into freed memory */

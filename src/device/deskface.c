@@ -3,6 +3,7 @@
 #include "deskface.h"
 
 #include "../platform.h"
+#include "../ui.h"
 
 #include <SDL_ttf.h>
 
@@ -332,14 +333,22 @@ static int       g_ntext;
 static TTF_Font *g_font[6];
 static int       g_font_px[6];
 
+/* SDL_ttf kept up for the faces here: the launcher lets go of its own hold in
+ * ui_quit, before the window goes, and the library's end frees every face still
+ * open in it. Taken with the first text and not at the window's start, when
+ * the launcher's faces can be opening on another thread (src/startearly.h). */
+static bool g_ttf;
+
+/* Through src/ui.h as every face is: the first text comes as the cards'
+ * workers open theirs */
 static TTF_Font *font_px(int px, bool bold)
 {
 	int slot = (bold ? 3 : 0) + (px <= 16 ? 0 : px <= 28 ? 1 : 2);
 
-	if (!TTF_WasInit()) TTF_Init();
+	if (!g_ttf && !(g_ttf = ui_faces_hold())) return NULL;
 	if (!g_font[slot] || g_font_px[slot] != px) {
-		if (g_font[slot]) TTF_CloseFont(g_font[slot]);
-		g_font[slot] = TTF_OpenFont(P_FONT, px);
+		ui_face_close(g_font[slot]);
+		g_font[slot] = ui_face_open(P_FONT, px);
 		if (g_font[slot] && bold) TTF_SetFontStyle(g_font[slot], TTF_STYLE_BOLD);
 		g_font_px[slot] = px;
 	}
@@ -377,7 +386,14 @@ void face_forget(void)
 	for (int i = 0; i < g_ntext; i++) SDL_DestroyTexture(g_text[i].t);
 	g_ntext = 0;
 	for (int i = 0; i < 6; i++)
-		if (g_font[i]) { TTF_CloseFont(g_font[i]); g_font[i] = NULL; }
+		if (g_font[i]) { ui_face_close(g_font[i]); g_font[i] = NULL; }
+}
+
+void face_quit(void)
+{
+	face_forget();
+	if (g_ttf) ui_faces_let_go();
+	g_ttf = false;
 }
 
 static void text_px(SDL_Renderer *r, const char *s, float px, SDL_Color c, float cx, float cy, bool bold, double angle)
