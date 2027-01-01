@@ -32,7 +32,7 @@ ja = 送信中 %d%%
 it = Invio %d%%
 vi = Đang gửi %d%%
 ko = 보내는 중 %d%%
-ru = Шлём %d%%
+ru = Отправка %d%%
 
 [share.value_receiving]
 note = Share Games' row value while this handheld receives games: how far, in percent. Starts with a capital. Short.
@@ -60,7 +60,7 @@ ja = 待機中
 it = In attesa
 vi = Đang chờ
 ko = 대기 중
-ru = Ждём
+ru = Ожидание
 
 [share.needs_net_why]
 note = What A says on the Share Games row of a handheld with no Wi-Fi radio: what it needs. One sentence.
@@ -74,7 +74,7 @@ ja = ゲーム共有には Wi-Fi が必要です：Wi-Fi アダプターを接�
 it = Condividi giochi richiede Wi-Fi: collega un adattatore Wi-Fi.
 vi = Chia sẻ trò chơi cần Wi-Fi: hãy cắm bộ thu Wi-Fi.
 ko = 게임 공유에는 Wi-Fi가 필요해요. Wi-Fi 어댑터를 연결하세요.
-ru = Для обмена играми нужен Wi-Fi: вставьте адаптер.
+ru = Для обмена играми нужен Wi-Fi: подключите Wi-Fi-адаптер.
 
 [share.send]
 note = The first tile of the Share Games page, and the heading of the pages after it: this handheld sends games. A verb, Title Case, one word.
@@ -88,7 +88,7 @@ ja = 送る
 it = Invia
 vi = Gửi
 ko = 보내기
-ru = Послать
+ru = Отправить
 
 [share.receive]
 note = The second tile of the Share Games page, and the heading of its page: this handheld receives games. A verb, Title Case, one word.
@@ -130,7 +130,7 @@ ja = 送るゲームを選んでください
 it = Scegli i giochi da inviare
 vi = Chọn trò chơi để gửi
 ko = 보낼 게임을 고르세요
-ru = Выберите игры
+ru = Выберите игры для отправки
 
 [share.pick_count]
 note = The pill over the shelf in pick mode: how many games are picked (%d) and their size together (%s, "412 MB"). No period.
@@ -150,8 +150,8 @@ it.one = %d scelto · %s
 it.other = %d scelti · %s
 vi = Đã chọn %d · %s
 ko = %d개 선택 · %s
-ru.one = Выбрана %d · %s
-ru.other = Выбор: %d · %s
+ru.one = Выбрано: %d · %s
+ru.other = Выбрано: %d · %s
 
 [share.hint_pick]
 note = The word of button A beside the game's name on the shelf in pick mode: it marks that game to send. A verb, one word.
@@ -165,7 +165,7 @@ ja = 選ぶ
 it = Scegli
 vi = Chọn
 ko = 선택
-ru = Взять
+ru = Выбрать
 
 [share.hint_unpick]
 note = The word of button A beside a marked game's name on the shelf in pick mode: it takes the mark off. A verb, one word.
@@ -179,7 +179,7 @@ ja = 外す
 it = Togli
 vi = Bỏ chọn
 ko = 해제
-ru = Убрать
+ru = Снять
 
 [share.hint_send]
 note = A button hint on the shelf in pick mode: START sends the picked games. A verb, one word.
@@ -193,7 +193,7 @@ ja = 送る
 it = Invia
 vi = Gửi
 ko = 보내기
-ru = Послать
+ru = Отправить
 
 [share.hint_back]
 note = A button hint: B goes back. One word.
@@ -221,7 +221,7 @@ ja = 一度に送れるのは %d 本までです。
 it = Ogni invio prende al massimo %d giochi.
 vi = Mỗi lần gửi tối đa %d trò chơi.
 ko = 한 번에 최대 %d개까지 보낼 수 있어요.
-ru = За один раз — не больше %d игр.
+ru = За одну отправку можно передать не более %d игр.
 
 [share.pick_stop]
 note = The heading of the question B brings on the home while games are picked to send and nothing has gone yet: leaving the picking. The action, in Title Case, never a question.
@@ -235,7 +235,7 @@ ja = 選ぶのをやめる
 it = Smetti di scegliere
 vi = Dừng chọn
 ko = 그만 고르기
-ru = Прервать выбор
+ru = Отменить выбор
 
 [share.pick_stop_ask]
 note = Under share.pick_stop, for one game ticked and for many: nothing was sent, the games stay on the handheld and only lose their tick. Where the language has no plain word for the tick on a game's cover, its word for a selection. Two short sentences.
@@ -249,7 +249,7 @@ ja = 何も送られません。チェックが外れるだけで、ゲームは
 it = Non si invia nulla. Via solo le spunte, i giochi restano.
 vi = Không gửi gì cả. Chỉ bỏ dấu chọn, trò chơi vẫn còn.
 ko = 보내는 건 없어요. 선택만 풀리고 게임은 남아요.
-ru = Ничего не уйдёт. Пропадут лишь метки, игры останутся.
+ru = Ничего не отправлено. Снимутся только отметки, игры останутся.
 
 [share.pick_keep]
 note = The safe answer of share.pick_stop, which B gives: back to picking, the picks as they were. Title Case.
@@ -263,7 +263,7 @@ ja = 選び続ける
 it = Continua
 vi = Chọn tiếp
 ko = 계속 고르기
-ru = Выбирать ещё
+ru = Продолжить
 
 [share.pick_leave]
 note = The other answer of share.pick_stop: picking ends, nothing is sent. The verb of the heading again ("Stop Picking"), alone. Title Case, one word if the language allows.
@@ -277,7 +277,7 @@ ja = やめる
 it = Smetti
 vi = Dừng
 ko = 그만
-ru = Стоп
+ru = Прервать
 
 [share.pick_not_this]
 note = Said when the player picks something that cannot be sent and is neither a port nor a game: a folder, what MP4 plays, Splore's entry. One sentence.
@@ -291,7 +291,7 @@ ja = これは送れません。
 it = Questo non si può inviare.
 vi = Mục này không gửi được.
 ko = 이건 보낼 수 없어요.
-ru = Это отправить нельзя.
+ru = Этот элемент нельзя отправить.
 
 [share.pick_portmaster]
 note = Said when the player picks PortMaster's own entry on the Ports shelf to send: it is what every port runs on, and never goes to another handheld. One short sentence. PortMaster is a name.
@@ -305,7 +305,7 @@ ja = PortMaster はその本体に残ります。
 it = PortMaster resta sulla sua console.
 vi = PortMaster ở lại trên máy của nó.
 ko = PortMaster는 원래 기기에 남아요.
-ru = PortMaster остаётся на консоли.
+ru = PortMaster остаётся на своей консоли.
 
 [share.pick_port_unknown]
 note = Said when the player picks a port to send and nothing on the card names its folders, so it could not go whole. Two short sentences; the first says what gamemenu.delete_port_unknown says, without the port's name.
@@ -319,7 +319,7 @@ ja = どのフォルダーがこの移植ゲームのものか分かりません
 it = Niente dice quali cartelle sono di questo port. Non si può inviare.
 vi = Không rõ thư mục nào thuộc về bản port này. Không gửi được.
 ko = 이 포트의 폴더를 확인할 수 없어요. 보낼 수 없어요.
-ru = Нигде не сказано, какие папки у этого порта. Отправить его нельзя.
+ru = Нет данных о папках этого порта. Его нельзя отправить.
 
 [share.pick_no_files]
 note = Said when the player picks a game to send and its files could not be read from the card. Two short sentences; the second is the one ZyperOS uses everywhere for a card that did not read.
@@ -333,7 +333,7 @@ ja = ゲームのファイルを読み取れません。カードを確認して
 it = Impossibile leggere i file di questo gioco. Controlla la scheda e riprova.
 vi = Không đọc được tệp của trò chơi này. Hãy kiểm tra thẻ nhớ và thử lại.
 ko = 이 게임의 파일을 읽지 못했어요. 카드를 확인하고 다시 시도하세요.
-ru = Файлы этой игры не прочитаны. Проверьте карту и попробуйте снова.
+ru = Не удалось прочитать файлы. Проверьте карту и попробуйте снова.
 
 [share.send_to]
 note = The heading of the page that lists the handhelds near, to send the picked games to. Title Case.
@@ -347,7 +347,7 @@ ja = 送り先
 it = Invia a
 vi = Gửi đến
 ko = 받는 기기
-ru = Кому
+ru = Получатель
 
 [share.looking]
 note = The large line of Send To while no handheld has answered yet. No period.
@@ -361,7 +361,7 @@ ja = 本体を探しています
 it = Cerco una console
 vi = Đang tìm máy cầm tay
 ko = 기기를 찾는 중
-ru = Ищем консоль
+ru = Поиск консолей
 
 [share.looking_line1]
 note = First of two lines under "Looking for a handheld": what the other handheld must show. It reads on into the next string.
@@ -375,7 +375,7 @@ ja = もう一台で ZyperOS のホームを開き、
 it = Sull'altra: ZyperOS sulla Home,
 vi = Trên máy kia: ZyperOS ở màn hình chính,
 ko = 다른 기기에서 ZyperOS 홈 화면을 열고,
-ru = На другой: ZyperOS на главном,
+ru = На другой консоли: главный экран ZyperOS,
 
 [share.looking_line2]
 note = Second of the two lines: the other handheld must be on the same Wi-Fi network as this one. Ends with a period.
@@ -389,7 +389,7 @@ ja = 同じ Wi-Fi に接続してください。
 it = su questo Wi-Fi.
 vi = dùng Wi-Fi này.
 ko = 이 Wi-Fi에 연결하세요.
-ru = в этом Wi-Fi.
+ru = в этой же сети Wi-Fi.
 
 [share.looking_line2_net]
 note = The same second line on a handheld whose network is not a Wi-Fi network (a phone's USB tethering, a wired link): the other handheld must be on the same network as this one. Ends with a period.
@@ -403,7 +403,7 @@ ja = 同じネットワークに接続してください。
 it = su questa rete.
 vi = dùng mạng này.
 ko = 이 네트워크에 연결하세요.
-ru = в этой сети.
+ru = в этой же сети.
 
 [share.looking_cable]
 note = A third line under "Looking for a handheld", on a handheld that can also send over a USB-C cable between the two: what the other handheld must show then. "Share Games" and "Receive" as their own strings (share.row, share.receive). USB-C is a name. Ends with a period.
@@ -417,7 +417,7 @@ ja = USB-C ケーブルでも：ゲーム共有、次に受け取る。
 it = O con un cavo USB-C: Condividi giochi, poi Ricevi.
 vi = Hoặc qua cáp USB-C: Chia sẻ trò chơi, rồi Nhận.
 ko = 또는 USB-C 케이블로: 게임 공유 > 받기.
-ru = Или по кабелю USB-C: Обмен играми, затем Получить.
+ru = Или через кабель USB-C: «Обмен играми», затем «Получить».
 
 [share.looking_version]
 note = A line under "Looking for a handheld", once ten seconds have gone by with nobody found: the other handheld may have an older ZyperOS, which has no Share Games and never answers. 1.1.3 is the first version with Share Games; the number stays as it is. One sentence, with a period.
@@ -431,7 +431,7 @@ ja = もう一台には ZyperOS 1.1.3 以降が必要です。
 it = L'altra richiede ZyperOS 1.1.3 o successivo.
 vi = Máy kia cần ZyperOS 1.1.3 trở lên.
 ko = 다른 기기에는 ZyperOS 1.1.3 이상이 필요합니다.
-ru = Другой консоли нужен ZyperOS 1.1.3 или новее.
+ru = На другой консоли должен быть установлен ZyperOS 1.1.3 или новее.
 
 [share.cable_plug]
 note = On Send To and on the Receive page of a handheld that is on no Wi-Fi network and cannot make one: what to do first. A handheld, never a model. USB-C is a name. Ends with a period.
@@ -445,7 +445,7 @@ ja = 2 台の本体を USB-C ケーブルでつないでください。
 it = Collega le due console con un cavo USB-C.
 vi = Hãy nối hai máy bằng cáp USB-C.
 ko = 두 기기를 USB-C 케이블로 연결하세요.
-ru = Соедините две консоли кабелем USB-C.
+ru = Соедините обе консоли кабелем USB-C.
 
 [share.other_receive]
 note = Under share.cable_plug on Send To: what to open on the other handheld. "Share Games" and "Receive" as their own strings (share.row, share.receive). Ends with a period.
@@ -459,7 +459,7 @@ ja = もう一台で：ゲーム共有、次に受け取る。
 it = Sull'altra: Condividi giochi, poi Ricevi.
 vi = Trên máy kia: Chia sẻ trò chơi, rồi Nhận.
 ko = 다른 기기에서: 게임 공유 > 받기.
-ru = На другой: Обмен играми, затем Получить.
+ru = На другой консоли: «Обмен играми», затем «Получить».
 
 [share.looking_more]
 note = A line under Send To's list of handhelds: it goes on looking. No period; dots follow it.
@@ -543,7 +543,7 @@ ja = USB-C ケーブル
 it = Cavo USB-C
 vi = Cáp USB-C
 ko = USB-C 케이블
-ru = По USB-C
+ru = Кабель USB-C
 
 [share.way_size]
 note = Under the heading of the offer: the way the games come (first %s, "Wi-Fi", "USB-C cable") and how much would come (second %s, "1.1 GB"). No period.
@@ -592,7 +592,7 @@ ja = %s に参加しています
 it = Connessione a %s
 vi = Đang vào %s
 ko = %s에 참여 중
-ru = Связь с %s
+ru = Подключение к %s
 
 [share.join_failed]
 note = Said when this handheld could not join the other one's own network: most often the code was typed wrong. Two short sentences.
@@ -606,7 +606,7 @@ ja = 参加できませんでした。コードを確認して、もう一度お
 it = Impossibile unirsi. Controlla il codice e riprova.
 vi = Không vào được. Hãy kiểm tra mã và thử lại.
 ko = 참여하지 못했어요. 코드를 확인하고 다시 시도하세요.
-ru = Не подключились. Проверьте код и попробуйте снова.
+ru = Не удалось подключиться. Проверьте код и попробуйте снова.
 
 [share.asking]
 note = The large line while the other handheld's player answers the question: %s is its name. No period.
@@ -662,7 +662,7 @@ ja = %s が応答しません。電源が入っていてゲーム中でないか
 it = %s non ha risposto. Controlla che sia accesa e senza giochi aperti, poi riprova.
 vi = %s không phản hồi. Hãy chắc máy đang bật và không trong trò chơi, rồi thử lại.
 ko = %s 응답이 없습니다. 전원이 켜져 있고 게임 중이 아닌지 확인한 뒤 다시 시도하세요.
-ru = %s не отвечает. Проверьте, что она включена и не в игре, и повторите.
+ru = %s не отвечает. Убедитесь, что она включена и не в игре, затем попробуйте снова.
 
 [share.refused_version]
 note = Said on the sender when the other handheld (%s, its name) answered but does not know what this one sends, or the other way round: the two have different versions of ZyperOS. Two short sentences.
@@ -676,7 +676,7 @@ ja = %s は ZyperOS のバージョンが違います。両方をアップデー
 it = %s ha un'altra versione di ZyperOS. Aggiorna entrambe, poi riprova.
 vi = %s dùng phiên bản ZyperOS khác. Hãy cập nhật cả hai máy, rồi thử lại.
 ko = %s 기기의 ZyperOS 버전이 다릅니다. 두 기기를 모두 업데이트한 뒤 다시 시도하세요.
-ru = У %s другая версия ZyperOS. Обновите обе и повторите.
+ru = У %s другая версия ZyperOS. Обновите обе консоли и попробуйте снова.
 
 [share.busy_there]
 note = Said on the sender when the other handheld (%s, its name) answers that it is busy: it said Not Now a moment ago and takes no new offer from this one for half a minute. Two short sentences.
@@ -690,7 +690,7 @@ ja = %s は取り込み中です。少し待ってからお試しください。
 it = %s è occupata. Riprova tra poco.
 vi = %s đang bận. Hãy thử lại sau giây lát.
 ko = %s 기기가 사용 중이에요. 잠시 후 다시 시도하세요.
-ru = %s занята. Повторите чуть позже.
+ru = %s занята. Попробуйте снова чуть позже.
 
 [share.waiting_for_games]
 note = The large line of the Receive page while it waits for another handheld to send. No period.
@@ -704,7 +704,7 @@ ja = ゲームを待っています
 it = In attesa di giochi
 vi = Đang chờ trò chơi
 ko = 게임을 기다리는 중
-ru = Ждём игры
+ru = Ожидание игр
 
 [share.this_one_on]
 note = On the Receive page: this handheld's name (first %s) and the Wi-Fi network it is on (second %s), so the sender can tell it. Ends with a period.
@@ -774,7 +774,7 @@ ja = もう一台で：ゲーム共有、次に送る。
 it = Sull'altra: Condividi giochi, poi Invia.
 vi = Trên máy kia: Chia sẻ trò chơi, rồi Gửi.
 ko = 다른 기기에서: 게임 공유 > 보내기.
-ru = На другой: Обмен играми, затем Послать.
+ru = На другой консоли: «Обмен играми», затем «Отправить».
 
 [share.own_made]
 note = On the Receive page with no Wi-Fi network near: this handheld made a Wi-Fi network of its own. One sentence.
@@ -788,7 +788,7 @@ ja = Wi-Fi がないため、この本体がネットワークを作りました
 it = Nessun Wi-Fi qui: questa ha creato la sua rete.
 vi = Không có Wi-Fi ở đây: máy này đã tự tạo mạng.
 ko = 주변에 Wi-Fi가 없어서 직접 만들었어요.
-ru = Тут нет Wi-Fi: консоль создала свою сеть.
+ru = Нет сети Wi-Fi: консоль создала свою.
 
 [share.other_code]
 note = On the Receive page with its own network, under the four-digit code: what to do on the other handheld. "Send" as share.send. Ends with a period.
@@ -802,7 +802,7 @@ ja = もう一台で：ゲーム共有、送る、そしてこのコード。
 it = Sull'altra: Condividi giochi, Invia, poi questo codice.
 vi = Trên máy kia: Chia sẻ trò chơi, Gửi, rồi nhập mã này.
 ko = 다른 기기에서 게임 공유 > 보내기를 선택하고 이 코드를 입력하세요.
-ru = На другой: Обмен играми, Послать, потом этот код.
+ru = На другой консоли: «Обмен играми», «Отправить», затем этот код.
 
 [share.own_starting]
 note = The large line of the Receive page while its own Wi-Fi network starts. No period.
@@ -816,7 +816,7 @@ ja = 独自のネットワークを作成しています
 it = Creo la sua rete
 vi = Đang tạo mạng riêng
 ko = 자체 네트워크 만드는 중
-ru = Создаём свою сеть
+ru = Создание своей сети
 
 [share.own_failed]
 note = Said when the Receive page could not start its own Wi-Fi network. Two short sentences.
@@ -830,7 +830,7 @@ ja = Wi-Fi ネットワークを起動できませんでした。もう一度お
 it = La rete Wi-Fi non si è avviata. Riprova.
 vi = Không tạo được mạng Wi-Fi. Hãy thử lại.
 ko = Wi-Fi 네트워크를 시작하지 못했어요. 다시 시도하세요.
-ru = Сеть Wi-Fi не запустилась. Попробуйте снова.
+ru = Не удалось запустить сеть Wi-Fi. Попробуйте снова.
 
 [share.offer_heading]
 note = The heading of the offer's page on the receiving handheld, over its home: %s is the name of the handheld that sends.
@@ -844,7 +844,7 @@ ja = %s からのゲーム
 it = Giochi da %s
 vi = Trò chơi từ %s
 ko = %s에서 보낸 게임
-ru = Игры от %s
+ru = Игры с %s
 
 [share.program]
 note = The first of two lines under the offer's one row, which is a port (a game for computers that PortMaster starts): a port is a program, not a game file, so the player decides whom to take one from. One sentence.
@@ -907,7 +907,7 @@ ja = 知っている人からだけ受け取ってください。
 it = Accettalo solo da chi conosci.
 vi = Chỉ nhận từ người bạn quen.
 ko = 아는 사람이 보낸 것만 받으세요.
-ru = Берите только у тех, кого знаете.
+ru = Принимайте её только от тех, кого знаете.
 
 [share.programs_from]
 note = As share.program_from, under share.programs: more than one program. One sentence.
@@ -921,7 +921,7 @@ ja = 知っている人からだけ受け取ってください。
 it = Accettali solo da chi conosci.
 vi = Chỉ nhận từ người bạn quen.
 ko = 아는 사람이 보낸 것만 받으세요.
-ru = Берите их только у тех, кого знаете.
+ru = Принимайте их только от тех, кого знаете.
 
 [share.already_here_n]
 note = One quiet line under the rows of the offer and of the receiver's page while games move: how many of the games offered (%d) are not sent, since this handheld has them already, the same or another copy. "Others" are games, or files and folders. No period.
@@ -941,8 +941,8 @@ it.one = %d altro è già qui
 it.other = %d altri sono già qui
 vi = %d mục khác đã có
 ko = 다른 %d개는 이미 있음
-ru.one = %d уже есть тут
-ru.other = Уже есть тут: %d
+ru.one = %d уже есть здесь
+ru.other = %d уже есть здесь
 
 [share.checking]
 note = A game's value in the offer while both handhelds compare their copies of it. Starts with a capital. Short.
@@ -1033,7 +1033,7 @@ ja = こちらの空き %s
 it = %s liberi qui
 vi = Máy này còn trống %s
 ko = 남은 공간 %s
-ru = Место: %s
+ru = Свободно %s
 
 [share.card_free]
 note = The value of the offer's Card row on a handheld with two cards: the card the games go to (first %s, "System Card" or "Second Card") and the room on it (second %s, "9.8 GB"). No period.
@@ -1047,7 +1047,7 @@ ja = %s · 空き %s
 it = %s · %s liberi
 vi = %s · %s trống
 ko = %s · %s 남음
-ru = %s · место %s
+ru = %s · свободно %s
 
 [share.not_now]
 note = The offer's first answer, where the cursor starts: the games do not come. Title Case.
@@ -1089,7 +1089,7 @@ ja = %s に送信中
 it = Invio a %s
 vi = Đang gửi đến %s
 ko = %s에 보내는 중
-ru = Шлём на %s
+ru = Отправка на %s
 
 [share.from]
 note = The heading of the receiver's page while games move: %s is the name of the handheld that sends.
@@ -1152,7 +1152,7 @@ ja = %s を待っています
 it = In attesa di %s
 vi = Đang chờ %s
 ko = %s 기다리는 중
-ru = Ждём %s
+ru = Ожидание %s
 
 [share.already_there_n]
 note = The same line on the sender's page: how many of the games (%d) are not sent, since the other handheld has them already. No period.
@@ -1173,7 +1173,7 @@ it.other = %d altri sono già lì
 vi = Máy kia đã có %d mục khác
 ko = 다른 %d개는 상대에 있음
 ru.one = %d уже есть там
-ru.other = Уже есть там: %d
+ru.other = %d уже есть там
 
 [share.stayed]
 note = A game's value after a send that was stopped: this game was not sent. One word, starts with a capital.
@@ -1187,7 +1187,7 @@ ja = 未送信
 it = Rimasto
 vi = Chưa gửi
 ko = 미전송
-ru = Остался
+ru = Осталась
 
 [share.rate]
 note = The speed while games move: megabytes a second, one decimal (%s is the number, "2.9").
@@ -1229,7 +1229,7 @@ ja = 相手に届いた分は残ります。そこから再開します。
 it = La parte che ha resta. Riprenderà da lì.
 vi = Phần máy kia đã có vẫn còn. Sẽ gửi tiếp từ đó.
 ko = 상대가 받은 부분은 남아요. 거기서 이어서 해요.
-ru = Полученное там останется. Продолжим с него.
+ru = Переданное сохранится. Продолжим с него.
 
 [share.held_receiver]
 note = The line over the button hints on the receiver while the sender is out of reach. Two short sentences.
@@ -1243,7 +1243,7 @@ ja = 届いた分は残ります。そこから再開します。
 it = La parte qui resta. Riprenderà da lì.
 vi = Phần ở đây vẫn còn. Sẽ nhận tiếp từ đó.
 ko = 받은 부분은 남아요. 거기서 이어서 해요.
-ru = Полученное тут останется. Продолжим с него.
+ru = Полученное останется. Продолжим с этого места.
 
 [share.going_on]
 note = The line over the button hints for a moment after the other handheld is back: the size it goes on from (%s, "753 MB").
@@ -1257,7 +1257,7 @@ ja = %s から再開
 it = Riprende da %s
 vi = Tiếp tục từ %s
 ko = %s부터 이어서
-ru = Дальше с %s
+ru = Продолжение с %s
 
 [share.sent_to]
 note = The heading of the sender's page when every game is in, and the pop-up on its shelf: %s is the other handheld's name.
@@ -1271,7 +1271,7 @@ ja = %s に送りました
 it = Inviato a %s
 vi = Đã gửi đến %s
 ko = %s에 보냄
-ru = Послано на %s
+ru = Отправлено на %s
 
 [share.stopped]
 note = The heading of the sender's page after Stop After This Game or Cancel Now: how many games went (first %d) of how many (second %d).
@@ -1285,7 +1285,7 @@ ja = 中止：%d / %d 本を送信
 it = Interrotto: %d di %d inviati
 vi = Đã dừng: đã gửi %d / %d
 ko = 중단: %d / %d개 보냄
-ru = Стоп: послано %d из %d
+ru = Стоп: отправлено %d из %d
 
 [share.stopped_on]
 note = The heading of the sender's page when the other handheld stopped the send (its Stop After This Game or its Cancel Now): %s is that handheld's name.
@@ -1299,7 +1299,7 @@ ja = %s で中止されました
 it = Interrotto su %s
 vi = Đã dừng trên %s
 ko = %s에서 중단됨
-ru = Стоп на %s
+ru = Остановлено на %s
 
 [share.games_in]
 note = The heading of the receiver's page at the end: how many games came (%d).
@@ -1319,8 +1319,8 @@ it.one = %d gioco arrivato
 it.other = %d giochi arrivati
 vi = Đã nhận %d trò chơi
 ko = 게임 %d개 도착
-ru.one = Пришла %d игра
-ru.other = Пришло игр: %d
+ru.one = Получена %d игра
+ru.other = Получено игр: %d
 
 [share.nothing_came]
 note = The heading of the receiver's page at the end when no game came (the sender stopped, or it had them all).
@@ -1348,7 +1348,7 @@ ja = %s · 残りは未送信
 it = %s · il resto è rimasto
 vi = %s · phần còn lại chưa gửi
 ko = %s · 나머지는 안 보냄
-ru = %s · остальное осталось
+ru = %s · остальное не отправлено
 
 [share.stay_here_one]
 note = The line over the button hints on the sender at the end, one game sent: it was copied, not moved.
@@ -1362,7 +1362,7 @@ ja = こちらにも残っています。
 it = Resta anche su questa.
 vi = Máy này vẫn còn giữ.
 ko = 이 기기에도 그대로 있어요.
-ru = Тут она тоже остаётся.
+ru = Она остаётся и на этой консоли.
 
 [share.stay_here]
 note = The same with more than one game sent.
@@ -1376,7 +1376,7 @@ ja = ゲームはこちらにも残っています。
 it = I giochi restano anche su questa.
 vi = Các trò chơi vẫn còn trên máy này.
 ko = 게임은 이 기기에도 그대로 있어요.
-ru = Игры остаются и на этой.
+ru = Игры остаются и на этой консоли.
 
 [share.on_shelf_one]
 note = The line over the button hints on the receiver at the end, one game in.
@@ -1418,7 +1418,7 @@ ja = ゲームを転送中です
 it = Trasferimento ancora in corso
 vi = Trò chơi vẫn đang được chuyển
 ko = 게임 전송 중이에요
-ru = Игры ещё передаются
+ru = Игры всё ещё передаются
 
 [share.sending_game]
 note = Under that heading on the sender: the game on its way (%s).
@@ -1432,7 +1432,7 @@ ja = %s を送信中
 it = Invio di %s
 vi = Đang gửi %s
 ko = 보내는 중: %s
-ru = Шлём %s
+ru = Отправка %s
 
 [share.receiving_game]
 note = Under that heading on the receiver: the game on its way (%s).
@@ -1446,7 +1446,7 @@ ja = %s を受信中
 it = Ricezione di %s
 vi = Đang nhận %s
 ko = 받는 중: %s
-ru = Приём: %s
+ru = Получение %s
 
 [share.tile_keep_going]
 note = The first tile while games move: they go on behind the shelf. Title Case, two lines ("\n" between them).
@@ -1474,7 +1474,7 @@ ja = バックグラウンドで転送されます。
 it = Continuano in sottofondo.
 vi = Vẫn được chuyển phía sau danh sách.
 ko = 게임 목록 뒤에서 계속 전송해요.
-ru = Они идут в фоне.
+ru = Передача продолжится в фоновом режиме.
 
 [share.tile_stop_after]
 note = The second tile while games move: the game on its way finishes and no other starts. Title Case, two lines ("\n" between them).
@@ -1488,7 +1488,7 @@ ja = このゲームの\n後に停止
 it = Ferma dopo\nquesto gioco
 vi = Dừng sau\ntrò này
 ko = 이 게임 후\n중단
-ru = Стоп после\nэтой игры
+ru = Остановить\nпосле этой
 
 [share.stop_after_says]
 note = What the Stop After This Game tile does, under the tiles. One sentence.
@@ -1502,7 +1502,7 @@ ja = 次の転送は始まりません。
 it = Non ne parte nessun altro.
 vi = Không bắt đầu thêm trò nào.
 ko = 새로 시작하지 않아요.
-ru = Новые не начнутся.
+ru = Новые передачи не начнутся.
 
 [share.tile_cancel_now]
 note = The third tile while games move: it stops at once. Title Case, two lines ("\n" between them).
@@ -1530,7 +1530,7 @@ ja = こちらの書きかけは削除されます。
 it = La parte qui viene eliminata.
 vi = Phần ở máy này sẽ bị xóa.
 ko = 여기 받던 부분은 삭제돼요.
-ru = Часть тут удалится.
+ru = Загруженная часть будет удалена.
 
 [share.cancel_now_says_sender]
 note = The same on the sender: the part is deleted on the other handheld.
@@ -1544,7 +1544,7 @@ ja = 相手の書きかけは削除されます。
 it = La parte lì viene eliminata.
 vi = Phần ở máy kia sẽ bị xóa.
 ko = 상대가 받던 부분은 삭제돼요.
-ru = Часть там удалится.
+ru = Переданная часть будет удалена.
 
 [share.tile_not_now]
 note = The first tile when a game is started while games move: the game does not start. Title Case, two lines ("\n" between them).
@@ -1572,7 +1572,7 @@ ja = ゲーム一覧に戻ります。転送は続きます。
 it = Torni all'elenco. I giochi continuano.
 vi = Về danh sách. Trò chơi vẫn được chuyển.
 ko = 게임 목록으로 돌아가요. 전송은 계속돼요.
-ru = Назад к полкам. Игры передаются дальше.
+ru = Возврат к полкам. Игры продолжат передаваться.
 
 [share.tile_play_after]
 note = The second tile when a game is started while games move: it starts once the game on its way is in. Title Case, two lines ("\n" between them).
@@ -1586,7 +1586,7 @@ ja = このゲームの\n後にプレイ
 it = Gioca dopo\nquesto gioco
 vi = Chơi sau\ntrò này
 ko = 이 게임 후\n실행
-ru = Играть после\nэтой игры
+ru = Запустить\nпосле этой
 
 [share.play_after_says]
 note = What that tile does, under the tiles. One sentence.
@@ -1600,7 +1600,7 @@ ja = 転送中のゲームが終わったら始めます。
 it = Finisce quello in corso, poi parte il gioco.
 vi = Trò đang chuyển xong thì trò chơi bắt đầu.
 ko = 전송 중인 게임이 끝나면 시작해요.
-ru = Текущая передача кончится, потом игра.
+ru = Текущая передача завершится, затем запустится игра.
 
 [share.tile_cancel_play]
 note = The third tile when a game is started while games move: the send stops at once and the game starts. Title Case, two lines ("\n" between them).
@@ -1614,7 +1614,7 @@ ja = 中止して\nプレイ
 it = Annulla\ne gioca
 vi = Hủy\nvà chơi
 ko = 취소 후\n실행
-ru = Отменить\nи играть
+ru = Отменить\nи запустить
 
 [share.finishing]
 note = Shown while a game waits to start for the one on its way (%s) to finish.
@@ -1628,7 +1628,7 @@ ja = %s を完了中
 it = Completamento di %s
 vi = Đang hoàn tất %s
 ko = %s 마무리 중
-ru = Завершаем %s
+ru = Завершение %s
 
 [share.stopping]
 note = Shown for a moment after Cancel and Play on the receiving handheld, while the other handheld is told that the games stopped. One word if the language allows. No period.
@@ -1642,7 +1642,7 @@ ja = 中止中
 it = Interruzione
 vi = Đang dừng
 ko = 중단 중
-ru = Стоп
+ru = Остановка
 
 [share.send_to_handheld]
 note = A row of a game's details, before Delete Game: send this game to another ZyperOS handheld. Title Case.
@@ -1656,7 +1656,7 @@ ja = 本体に送る
 it = Invia a una console
 vi = Gửi sang máy khác
 ko = 다른 기기로 보내기
-ru = Послать на консоль
+ru = Отправить на консоль
 
 [share.games_from]
 note = The pop-up on the receiver's shelf when games came in behind it: how many (%d) and the name of the handheld that sent them (%s).
@@ -1705,7 +1705,7 @@ ja = 先にファイル転送を終了してください。
 it = Chiudi prima il trasferimento file.
 vi = Hãy đóng Truyền tệp trước.
 ko = 먼저 파일 전송을 닫으세요.
-ru = Сначала закройте передачу файлов.
+ru = Сначала закройте «Передачу файлов».
 
 [share.busy_share]
 note = Said when a send is started while games already move. One sentence.
@@ -1753,8 +1753,8 @@ it.one = %d elemento · %s
 it.other = %d elementi · %s
 vi = %d mục · %s
 ko = 항목 %d개 · %s
-ru.one = %d объект · %s
-ru.other = Всего: %d · %s
+ru.one = %d элемент · %s
+ru.other = Элементов: %d · %s
 
 [share.items_n]
 note = The same line as share.items_size while the size is still counted: how many plain files and folders (%d), alone. No period.
@@ -1774,8 +1774,8 @@ it.one = %d elemento
 it.other = %d elementi
 vi = %d mục
 ko = 항목 %d개
-ru.one = %d объект
-ru.other = Всего: %d
+ru.one = %d элемент
+ru.other = Элементов: %d
 
 [share.items_in]
 note = The heading of the receiver's page at the end when plain files and folders came, not games: how many (%d).
@@ -1795,8 +1795,8 @@ it.one = %d elemento arrivato
 it.other = %d elementi arrivati
 vi = Đã nhận %d mục
 ko = 항목 %d개 도착
-ru.one = Пришёл %d объект
-ru.other = Объектов пришло: %d
+ru.one = Получен %d элемент
+ru.other = Получено элементов: %d
 
 [share.items_from]
 note = The pop-up on the receiver's shelf when plain files and folders came in behind it: how many (%d) and the name of the handheld that sent them (%s).
@@ -1816,8 +1816,8 @@ it.one = %d elemento da %s
 it.other = %d elementi da %s
 vi = %d mục từ %s
 ko = 항목 %d개 도착: %s
-ru.one = %d объект от %s
-ru.other = Объектов: %d от %s
+ru.one = %d элемент от %s
+ru.other = Элементов: %d от %s
 
 [share.stay_here_items]
 note = The line over the button hints on the sender at the end, more than one plain file or folder sent: they were copied, not moved.
@@ -1831,7 +1831,7 @@ ja = こちらにも残っています。
 it = Restano anche su questa.
 vi = Máy này vẫn còn giữ.
 ko = 이 기기에도 그대로 있어요.
-ru = Они остаются и на этой.
+ru = Они остаются и на этой консоли.
 
 [share.item_here_one]
 note = The line over the button hints on the receiver at the end, one plain file or folder in.
@@ -1845,7 +1845,7 @@ ja = こちらに追加されました。
 it = Ora è su questa.
 vi = Giờ đã có trên máy này.
 ko = 이제 이 기기에 있어요.
-ru = Он теперь на этой.
+ru = Он уже на этой консоли.
 
 [share.items_here]
 note = The same with more than one in.
@@ -1859,7 +1859,7 @@ ja = こちらにすべて追加されました。
 it = Ora sono su questa.
 vi = Giờ tất cả đã có trên máy này.
 ko = 이제 이 기기에 모두 있어요.
-ru = Они теперь на этой.
+ru = Они уже на этой консоли.
 
 [share.tile_stop_after_item]
 note = The Stop After This Game tile while plain files and folders move: the one on its way finishes and no other starts. Title Case, two lines ("\n" between them).
@@ -1873,7 +1873,7 @@ ja = これの\n後に停止
 it = Ferma dopo\nquesto
 vi = Dừng sau\nmục này
 ko = 이 항목 후\n중단
-ru = Стоп после\nэтого
+ru = Остановить\nпосле этого
 
 [share.tile_play_after_item]
 note = The Play After This Game tile while plain files and folders move: the game starts once the one on its way is in. Title Case, two lines ("\n" between them).
@@ -1887,7 +1887,7 @@ ja = これの\n後にプレイ
 it = Gioca dopo\nquesto
 vi = Chơi sau\nmục này
 ko = 이 항목 후\n실행
-ru = Играть после\nэтого
+ru = Запустить\nпосле этого
 
 [share.offer_files]
 note = The heading of the question on the receiving handheld's home when the offer is plain files and folders, not games: %s is the name of the handheld that sends.
@@ -1943,7 +1943,7 @@ ja = 送れないものがあります：ZyperOS 自身のフォルダと隠し�
 it = Qualcosa qui non si può inviare: le cartelle proprie di ZyperOS e i file nascosti restano.
 vi = Có thứ không gửi được: thư mục riêng của ZyperOS và tệp ẩn được giữ lại.
 ko = 보낼 수 없는 항목이 있어요. ZyperOS 자체 폴더와 숨김 파일은 남아요.
-ru = Тут есть то, что не послать: свои папки ZyperOS и скрытые файлы остаются.
+ru = Некоторые элементы нельзя отправить: собственные папки ZyperOS и скрытые файлы остаются.
 
 [share.no_name]
 note = Said when a file or folder to send has a name the other handheld's card cannot keep, or a path too long. Two short sentences.
@@ -1957,7 +1957,7 @@ ja = 相手のカードで使えない名前があります。そのファイル
 it = Un nome qui non va bene sull'altra scheda. Rinomina quel file, poi invia di nuovo.
 vi = Có một tên không dùng được trên thẻ kia. Hãy đổi tên tệp đó, rồi gửi lại.
 ko = 상대 카드에서 쓸 수 없는 이름이 있어요. 그 파일의 이름을 바꾼 뒤 다시 보내세요.
-ru = Одно имя не подходит для другой карты. Переименуйте файл и повторите.
+ru = Одно из имён не поддерживается картой назначения. Переименуйте файл и попробуйте снова.
 
 [share.no_twice]
 note = Said when two of the files or folders to send would land on one name on the other handheld. Two short sentences.
@@ -1971,7 +1971,7 @@ ja = 同じ名前のものが 2 つあります。1 つずつ送ってくださ�
 it = Due hanno lo stesso nome. Inviali uno alla volta.
 vi = Có hai mục trùng tên. Hãy gửi từng mục một.
 ko = 이름이 같은 항목이 두 개 있어요. 하나씩 보내세요.
-ru = У двух из них одно имя. Посылайте по одному.
+ru = Два элемента имеют одинаковое имя. Отправляйте их по одному.
 
 [share.no_many]
 note = Said when more is picked than one send takes: at most %d items (first) and %d files in them (second). One sentence.
@@ -1985,7 +1985,7 @@ ja = 一度に送れるのは %d 項目、ファイル %d 個までです。
 it = Ogni invio prende al massimo %d elementi e %d file.
 vi = Mỗi lần gửi tối đa %d mục và %d tệp.
 ko = 한 번에 최대 항목 %d개, 파일 %d개까지 보낼 수 있어요.
-ru = За раз — не больше %d объектов и %d файлов.
+ru = За один раз можно отправить не более %d элементов и %d файлов.
 
 [share.no_empty]
 note = Said when the folders picked to send have no file in them. Two short sentences.
@@ -1999,7 +1999,7 @@ ja = これらのフォルダは空です。送るものがありません。
 it = Queste cartelle sono vuote. Non c'è niente da inviare.
 vi = Các thư mục này trống. Không có gì để gửi.
 ko = 이 폴더들은 비어 있어요. 보낼 것이 없어요.
-ru = Эти папки пусты. Отправлять нечего.
+ru = Эти папки пусты. Нечего отправлять.
 
 [share.no_read]
 note = Said when a folder picked to send could not be read. Two short sentences.
@@ -2013,7 +2013,7 @@ ja = 読み取れないフォルダがあります。カードを確認して、
 it = Impossibile leggere una cartella. Controlla la scheda e riprova.
 vi = Không đọc được một thư mục. Hãy kiểm tra thẻ nhớ và thử lại.
 ko = 폴더를 읽지 못했어요. 카드를 확인하고 다시 시도하세요.
-ru = Папка не прочитана. Проверьте карту и попробуйте снова.
+ru = Не удалось прочитать папку. Проверьте карту и попробуйте снова.
 
 
 [share.app_sends]
@@ -2063,4 +2063,4 @@ ja = 転送中はこの画面のままです。
 it = Questa pagina resta durante il trasferimento.
 vi = Trang này vẫn mở trong khi chuyển.
 ko = 전송하는 동안 이 화면이 유지돼요.
-ru = Страница открыта, пока идёт передача.
+ru = Эта страница остаётся открытой во время передачи.

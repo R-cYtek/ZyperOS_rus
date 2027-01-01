@@ -28,7 +28,7 @@ ja = カードに曲や動画がまだありません。曲は Music/ に、動�
 it = Sulla scheda non ci sono ancora brani né video. Metti i brani in Music/ e i video in Videos/.
 vi = Thẻ nhớ chưa có bài hát hay video nào. Chép bài hát vào Music/, video vào Videos/.
 ko = 카드에 아직 노래나 영상이 없어요. 노래는 Music/, 영상은 Videos/에 넣으세요.
-ru = На карте пока нет песен и видео. Положите песни в Music/, а видео в Videos/.
+ru = На карте пока нет музыки и видео. Поместите музыку в Music/, а видео — в Videos/.
 
 [whatsnew.heading]
 note = That page's heading: %s is the name and the version, ZyperOS 1.1.3. Title size: keep it short.
@@ -70,7 +70,7 @@ ja = ゲーム中も、どの画面でも %s を長押し。もう一度で停�
 it = Tieni premuto %s ovunque, anche in gioco. Ripeti per fermare.
 vi = Giữ %s ở mọi màn hình, cả trong trò chơi. Giữ lần nữa để dừng.
 ko = 게임 중에도, 어느 화면에서든 %s을 길게 누르세요. 다시 길게 누르면 멈춰요.
-ru = Удерживайте %s где угодно, и в игре. Ещё раз: остановить.
+ru = Удерживайте %s на любом экране, даже в игре. Удерживайте ещё раз, чтобы остановить.
 
 [whatsnew.quick_line]
 note = Under Quick Settings (quick.name): a sheet that comes down from the top with the things one press switches. SELECT is the button. At most three lines of 600 units, beside its picture.
@@ -84,7 +84,7 @@ ja = Wi-Fi、明るさ、音量、音楽など。ホームで SELECT を押し�
 it = Wi-Fi, luminosità, volume, la tua musica e altro. Premi SELECT nella Home.
 vi = Wi-Fi, độ sáng, âm lượng, nhạc của bạn và nhiều hơn nữa. Nhấn SELECT ở màn hình chính.
 ko = Wi-Fi, 밝기, 음량, 내 음악 등. 홈 화면에서 SELECT를 누르세요.
-ru = Wi-Fi, яркость, громкость, ваша музыка и не только. Нажмите SELECT на главном.
+ru = Wi-Fi, яркость, громкость, музыка и другое. Нажмите SELECT на главном экране.
 
 [whatsnew.mp4_line]
 note = Under MP4, the music and video player: what is new in it and how to open it. At most three lines of 600 units, beside its picture.
@@ -112,7 +112,7 @@ ja = シリーズをシーズン別に。「%s」もあります。ホームで 
 it = Serie per stagione, con “%s”. Apri MP4 nella Home, poi “%s”.
 vi = Phim bộ theo mùa, có “%s”. Mở MP4 ở màn hình chính, rồi “%s”.
 ko = 시리즈를 시즌별로 보고, ‘%s’도 있어요. 홈 화면에서 MP4를 열고 ‘%s’로 가세요.
-ru = Сериалы по сезонам, есть «%s». Откройте MP4 на главном, затем «%s».
+ru = Сериалы по сезонам, есть «%s». Откройте MP4 на главном экране, затем «%s».
 
 [whatsnew.album_line]
 note = Under Album (album.name), the page of the player's screenshots. At most three lines of 600 units, beside its picture.
@@ -126,7 +126,7 @@ ja = スクショを日付別、ゲーム別に。ホームから見られます
 it = I tuoi screenshot per giorno e per gioco, nella Home.
 vi = Ảnh chụp của bạn theo ngày và theo trò chơi, ở màn hình chính.
 ko = 스크린샷을 날짜별, 게임별로 홈 화면에서 볼 수 있어요.
-ru = Ваши скриншоты по дням и играм, на главном.
+ru = Ваши скриншоты по дням и играм на главном экране.
 
 [whatsnew.immich_line]
 note = Under Immich, a photo server a player runs at home (a name, never translated): screenshots and recordings are copied to it by themselves. %s is MENU's tab, Connections. At most three lines, beside its picture.
@@ -140,7 +140,7 @@ ja = スクショと録画が自分の Immich サーバーに送られます。M
 it = Screenshot e registrazioni vanno sul tuo server Immich. In MENU > %s.
 vi = Ảnh chụp và bản ghi được gửi đến máy chủ Immich của riêng bạn. Trong MENU > %s.
 ko = 스크린샷과 녹화 영상이 내 Immich 서버로 보내져요. MENU > %s에 있어요.
-ru = Скриншоты и записи уходят на ваш сервер Immich. В MENU > %s.
+ru = Скриншоты и записи отправляются на ваш сервер Immich. В MENU > %s.
 
 [whatsnew.share_line]
 note = Under Share Games (share.row): copies games to another handheld with ZyperOS that is near. %s is MENU's tab, Connections. At most three lines, beside its picture.
@@ -154,7 +154,7 @@ ja = 近くにいる友だちの ZyperOS 本体にゲームを送れます。MEN
 it = Invia giochi alla console ZyperOS di un amico vicino. In MENU > %s.
 vi = Gửi trò chơi sang máy ZyperOS của bạn bè ở gần. Trong MENU > %s.
 ko = 가까이 있는 친구의 ZyperOS 기기로 게임을 보내요. MENU > %s에 있어요.
-ru = Отправьте игры другу на консоль с ZyperOS рядом. В MENU > %s.
+ru = Отправляйте игры на соседнюю консоль с ZyperOS. В MENU > %s.
 
 [whatsnew.mp4_none_line]
 note = As whatsnew.mp4_line, on a card with nothing to play yet, where Quick Settings has no song's tile: its first sentence alone.
@@ -182,7 +182,7 @@ ja = すべてのゲームを一つの一覧に。MENU > %s > %s でオンにで
 it = Tutti i giochi in un solo elenco. Attivalo in MENU > %s > %s.
 vi = Mọi trò chơi trong một danh sách. Bật trong MENU > %s > %s.
 ko = 모든 게임을 한 목록에서 볼 수 있어요. MENU > %s > %s에서 켜세요.
-ru = Все игры на одной полке. Включить: MENU > %s > %s.
+ru = Все игры на одной полке. Включите в MENU > %s > %s.
 
 [whatsnew.search_line]
 note = Under Search Games (sysmenu.search): %s is MENU's tab, Games (sysmenu.tab_games). At most three lines of 600 units, beside its picture.
@@ -196,7 +196,7 @@ ja = 検索結果にパッケージ画像と詳細が付きました。MENU > %s
 it = Ora i risultati hanno copertine e dettagli. In MENU > %s.
 vi = Kết quả giờ có ảnh bìa và chi tiết. Trong MENU > %s.
 ko = 이제 검색 결과에 표지와 상세 정보가 나와요. MENU > %s에 있어요.
-ru = В результатах теперь обложки и сведения. В MENU > %s.
+ru = В результатах теперь отображаются обложки и сведения. В MENU > %s.
 
 [whatsnew.cover_line]
 note = Under Change Cover (media.shots_row): X on a game in its shelf opens its details, where the row is. At most three lines, beside its picture.
@@ -252,7 +252,7 @@ ja = Tailscale や Meshnet で、どの Wi-Fi からでも本体につながり�
 it = Raggiungi la console da qualsiasi Wi-Fi con Tailscale o Meshnet. In MENU > %s.
 vi = Truy cập máy từ mọi Wi-Fi bằng Tailscale hoặc Meshnet. Trong MENU > %s.
 ko = Tailscale이나 Meshnet으로 어느 Wi-Fi에서든 기기에 접속해요. MENU > %s에 있어요.
-ru = Доступ к консоли из любой сети Wi-Fi: Tailscale или Meshnet. В MENU > %s.
+ru = Доступ к консоли из любой сети Wi-Fi через Tailscale или Meshnet. В MENU > %s.
 
 [whatsnew.psp]
 note = A name on that page: PSP games run faster in this version. PSP is a name. Title Case, as a row's name.
@@ -266,7 +266,7 @@ ja = PSP ゲームが高速に
 it = Giochi PSP più veloci
 vi = Trò chơi PSP nhanh hơn
 ko = 더 빨라진 PSP 게임
-ru = Игры PSP быстрее
+ru = Ускорение игр PSP
 
 [whatsnew.psp_line]
 note = Under Faster PSP Games: ZyperOS picks 30 or 60 pictures a second for each game by itself, so that it runs evenly. At most three lines, beside its picture.
@@ -280,7 +280,7 @@ ja = PSP ゲームがより速く、なめらかに動きます。
 it = I giochi PSP sono più veloci e più fluidi.
 vi = Trò chơi PSP chạy nhanh hơn và mượt hơn.
 ko = PSP 게임이 더 빠르고 부드럽게 실행돼요.
-ru = Игры PSP идут быстрее и ровнее.
+ru = Игры PSP работают быстрее и плавнее.
 
 [whatsnew.saver_line]
 note = Under Screensaver Shows (sysmenu.saver_shows), what the screensaver can show: the first %s is the page of pictures, Album (album.name), the second MENU's tab, Display (sysmenu.tab_display). At most three lines of 600 units, beside its picture.
@@ -336,7 +336,7 @@ ja = SNES でも友だちがスマホで参加できます。ゲーム中に MEN
 it = Anche su SNES un amico può unirsi col telefono. Premi MENU nel gioco.
 vi = Giờ bạn bè cũng vào chơi game SNES được bằng điện thoại. Nhấn MENU trong trò chơi.
 ko = SNES 게임에서도 친구가 휴대폰으로 함께할 수 있어요. 게임 중에 MENU를 누르세요.
-ru = Друг может играть с телефона и в играх SNES. Нажмите MENU в игре.
+ru = Второй игрок может подключиться с телефона и в играх SNES. Нажмите MENU во время игры.
 
 [whatsnew.help_line]
 note = Under Help (sysmenu.tab_help), a new tab of MENU: what is in it. %s is one of its rows, Report a Bug (report.row). At most three lines, beside its picture.
@@ -350,7 +350,7 @@ ja = 操作方法、チュートリアル、「%s」は MENU の一つのタブ�
 it = Comandi, tutorial e %s sono in un'unica scheda di MENU.
 vi = Điều khiển, hướng dẫn và “%s” nằm chung một thẻ trong MENU.
 ko = 조작법, 사용 안내, ‘%s’가 MENU의 한 탭에 있어요.
-ru = Управление, обучение и «%s» — в одной вкладке MENU.
+ru = Управление, обучение и раздел «%s» собраны в одной вкладке MENU.
 
 [whatsnew.power_line]
 note = Under Power Button (sysmenu.power_button), its page: %s is MENU's tab, System (sysmenu.tab_system). At most three lines of 600 units, beside its picture.
@@ -364,4 +364,4 @@ ja = 電源を入れるときの POWER 長押しの時間を選べます。MENU 
 it = Scegli quanto tenere premuto POWER per accendere. In MENU > %s.
 vi = Chọn thời gian giữ POWER để bật máy. Trong MENU > %s.
 ko = 전원을 켤 때 POWER를 누르는 시간을 골라요. MENU > %s에 있어요.
-ru = Выберите, сколько держать POWER для включения. В MENU > %s.
+ru = Выберите длительность удержания POWER для включения. В MENU > %s.

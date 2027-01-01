@@ -15,7 +15,7 @@ ja = オフライン可
 it = Pronti offline
 vi = Dùng offline
 ko = 오프라인 가능
-ru = Офлайн
+ru = Скачано
 
 [radl.to_download]
 note = The second tile's name, over how many games were never asked about: a download would ask RetroAchievements for them
@@ -29,7 +29,7 @@ ja = 取得予定
 it = Da scaricare
 vi = Cần tải
 ko = 다운로드 필요
-ru = Скачать
+ru = Не скачано
 
 [radl.never_checked]
 note = The second tile's small line under its number: those games were never asked about. Lowercase; it stands for the games (plural).
@@ -43,7 +43,7 @@ ja = 未確認
 it = mai verificati
 vi = chưa từng kiểm tra
 ko = 아직 확인 안 함
-ru = не проверялось
+ru = не проверялись
 
 [radl.all_checked]
 note = The same line when there is nothing to download: every game was asked about. Lowercase.
@@ -57,7 +57,7 @@ ja = すべて確認済み
 it = tutto verificato
 vi = đã kiểm tra hết
 ko = 모두 확인됨
-ru = всё проверено
+ru = все проверены
 
 [radl.have_none]
 note = A fact on the line over the keys: how many games RetroAchievements has no achievements for (it does not know the copy, or the game has none)
@@ -176,7 +176,7 @@ ja = RetroAchievements の要請で一時停止 · %s
 it = RetroAchievements ha chiesto una pausa · %s
 vi = RetroAchievements yêu cầu tạm dừng · %s
 ko = RetroAchievements 요청으로 대기 · %s
-ru = RetroAchievements попросил паузу · %s
+ru = Пауза по запросу RetroAchievements · %s
 
 [radl.retrying]
 note = The same line when a request got no answer: it is asked again; %s is the time left, like 0:12
@@ -273,7 +273,7 @@ it.one = %d gioco pronto offline
 it.other = %d giochi pronti offline
 vi = %d trò chơi dùng offline
 ko = 게임 %d개 오프라인 준비됨
-ru.one = Готово офлайн · игр: %d
+ru.one = Готово офлайн · %d игра
 ru.other = Готово офлайн · игр: %d
 
 [radl.unlocks_n]

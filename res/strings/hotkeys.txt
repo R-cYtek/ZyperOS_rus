@@ -101,7 +101,7 @@ ja = スクショ
 it = Screenshot
 vi = Chụp màn hình
 ko = 스크린샷
-ru = Снимок экрана
+ru = Скриншот
 
 [hotkeys.shader]
 note = A row of the Hotkeys list: SELECT and a button turn on the system's next shader (the in-game menu's Shader row), and a pop-up names it. None until set.
@@ -199,7 +199,7 @@ ja = 長押し：巻き戻し　短く：スロー
 it = Tieni: indietro. Tocca: lento.
 vi = Giữ: tua lại. Nhấn: quay chậm.
 ko = 길게: 되감기, 짧게: 슬로 모션
-ru = Нажать коротко: медленно.
+ru = Нажатие: замедление.
 
 [hotkeys.ffwd_note]
 note = The footer of the Hotkeys list while the cursor is on Fast Forward, and of Rewind and Speed's list on Fast Forward Speed: what a hold and what a tap of its keys do. One line, as hotkeys.game_note.
@@ -213,7 +213,7 @@ ja = 長押し：早送り　短く：次の速さ
 it = Tieni: veloce. Tocca: prossima.
 vi = Giữ: tua nhanh. Nhấn: mức kế.
 ko = 길게: 빨리 감기, 짧게: 다음 속도
-ru = Коротко: следующая скорость.
+ru = Нажатие: следующая скорость.
 
 [hotkeys.mic_note]
 note = The Hotkeys list's footer, as hotkeys.game_note, while the cursor is on hotkeys.mic: while its buttons are held, a DS game hears a blow into its microphone; in other games it does nothing. "Held" is the hotkey's keys held down. One line at the menu's size in the widest panel, about 750 units: about as long as English's.
@@ -353,7 +353,7 @@ ja = SELECT を押したまま、ボタンを押す。
 it = Tieni SELECT e premi un tasto.
 vi = Giữ SELECT, rồi nhấn một nút.
 ko = SELECT를 누른 채 버튼을 누르세요.
-ru = Держите SELECT, затем кнопку.
+ru = Держите SELECT, нажмите кнопку.
 
 [hotkeys.capture_keep]
 note = The capture screen's second line once SELECT and a button are down: letting go keeps them as the hotkey's keys.
@@ -479,7 +479,7 @@ ja = スクショを保存しました
 it = Screenshot salvato
 vi = Đã lưu ảnh chụp
 ko = 스크린샷 저장됨
-ru = Снимок экрана сохранён
+ru = Скриншот сохранён
 
 [hotkeys.popup_shader]
 note = The pop-up over the game as Next Shader's hotkey turns on the next shader, first line; under it the shader's name (CRT Curved). As popup.speed.
@@ -633,7 +633,7 @@ ja = %s を押したまま、ボタンを押す。
 it = Tieni %s e premi un tasto.
 vi = Giữ %s, rồi nhấn một nút.
 ko = %s와 함께 버튼을 누르세요.
-ru = Удерживайте %s, затем кнопку.
+ru = Держите %s, нажмите кнопку.
 
 [hotkeys.rec_stop]
 note = The pill at the top right of the screen as a recording begins, after a red dot and the time, for three seconds: how to end the recording. The first %s is the MENU button, held, the second the button pressed with it (L1), both drawn as button glyphs. In this order in every language: the held one comes first. Keep it short, as tour.shot.line.

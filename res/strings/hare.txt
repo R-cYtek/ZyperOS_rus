@@ -76,7 +76,7 @@ ja = %s を受信中
 it = Ricezione di %s
 vi = Đang nhận %s
 ko = 받는 중: %s
-ru = Получение: %s
+ru = Получение %s
 
 [hare.received]
 en = Received %s
@@ -103,7 +103,7 @@ ja = %s を送信中
 it = Invio di %s
 vi = Đang gửi %s
 ko = 보내는 중: %s
-ru = Отправка: %s
+ru = Отправка %s
 
 [hare.sent]
 en = Sent %s
@@ -200,7 +200,7 @@ ja = 別の名前の変更がまだ待機中です
 it = un'altra ridenominazione è ancora in attesa
 vi = một lần đổi tên khác vẫn đang chờ
 ko = 다른 이름 바꾸기가 아직 대기 중입니다
-ru = другое переименование ещё ждёт
+ru = другое переименование ещё ожидает
 
 [hare.rename_open]
 note = The page's message when the game to rename is the one the handheld is in, or goes back into
@@ -332,7 +332,7 @@ ja = %s のパッケージ画像を取得中
 it = Copertine per %s
 vi = Ảnh bìa cho %s
 ko = %s 표지
-ru = Обложка для %s
+ru = Обложки для %s
 
 [hare.sgdb_checking]
 en = Checking a SteamGridDB key
@@ -554,7 +554,7 @@ ja = 送信したとおりに届かなかったため、保存していません
 it = non è arrivato come inviato, non è stato salvato nulla
 vi = không đến đúng như khi gửi, chưa lưu gì
 ko = 전송 내용이 달라 저장하지 않음
-ru = пришло не таким, как отправлено, ничего не сохранено
+ru = пришло не таким, как отправлено; ничего не сохранено
 
 [hare.could_not]
 note = When the handheld gives no reason of its own

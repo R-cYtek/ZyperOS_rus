@@ -43,7 +43,7 @@ ja = ダウンロード中
 it = Download in corso
 vi = Đang tải
 ko = 다운로드 중
-ru = Загрузка
+ru = Скачивание
 
 [update.value_available]
 note = MENU's System Update row, its value: %s is the new version ("0.2.0 available"). tight: beside sysmenu.update in the panel's 864 units
@@ -127,7 +127,7 @@ ja = アップデートを確認
 it = Cerca aggiornamenti
 vi = Tìm bản cập nhật
 ko = 업데이트 확인
-ru = Искать обновления
+ru = Проверить обновления
 
 [update.need_wifi_look]
 note = The line under the version, with no network
@@ -141,7 +141,7 @@ ja = 確認するには Wi-Fi に接続してください。
 it = Connettiti al Wi-Fi per cercare aggiornamenti.
 vi = Hãy kết nối Wi-Fi để tìm bản cập nhật.
 ko = 업데이트 확인을 위해 Wi-Fi에 연결하세요.
-ru = Подключитесь к Wi-Fi, чтобы искать обновления.
+ru = Подключитесь к Wi-Fi для поиска обновлений.
 
 [update.looking]
 note = The line under the version while it asks the update server
@@ -183,7 +183,7 @@ ja = %s から戻しました
 it = Tornato indietro da %s
 vi = Đã quay về từ %s
 ko = %s에서 이전 버전으로 복원됨
-ru = Выполнен возврат с %s
+ru = Выполнен откат с %s
 
 [update.up_to_date_checked]
 note = The line under the version: %s is the time it last looked ("9:41 AM")
@@ -252,7 +252,7 @@ ja = ダウンロード %s · 合計 %s
 it = %s da scaricare · %s in totale
 vi = %s cần tải · tổng %s
 ko = 다운로드 %s · 전체 %s
-ru = %s к загрузке · %s всего
+ru = %s для скачивания · %s всего
 
 [update.size_download]
 note = The line under the versions: what downloads ("14 MB to download")
@@ -266,7 +266,7 @@ ja = ダウンロード %s
 it = %s da scaricare
 vi = %s cần tải
 ko = 다운로드 %s
-ru = %s к загрузке
+ru = %s для скачивания
 
 [update.size_drive]
 note = The line under the versions for an update ZyperOS Installer put on the card over Flash Drive: %s is its size ("From the computer · 300 MB")
@@ -336,7 +336,7 @@ ja = ダウンロードには Wi-Fi が必要です。
 it = Connettiti al Wi-Fi per scaricare.
 vi = Hãy kết nối Wi-Fi để tải về.
 ko = 다운로드하려면 Wi-Fi에 연결하세요.
-ru = Подключитесь к Wi-Fi для загрузки.
+ru = Подключитесь к Wi-Fi для скачивания.
 
 [update.battery_low]
 note = The problem, said in full: %d%% is the battery's percent ("18%")
@@ -350,7 +350,7 @@ ja = バッテリー残量は %d%% です。アップデートをダウンロー
 it = La batteria è al %d%%. Collega il caricabatterie per scaricare l'aggiornamento.
 vi = Pin còn %d%%. Hãy cắm sạc để tải bản cập nhật.
 ko = 배터리 %d%%입니다. 충전기를 연결한 뒤 업데이트를 받으세요.
-ru = Заряд батареи %d%%. Подключите зарядное устройство для загрузки обновления.
+ru = Заряд батареи — %d%%. Подключите зарядное устройство для загрузки обновления.
 
 [update.preparing]
 note = Left of the bar: the files are being copied before the download
@@ -392,7 +392,7 @@ ja = ダウンロード中
 it = Download
 vi = Đang tải
 ko = 다운로드 중
-ru = Загрузка
+ru = Скачивание
 
 [update.of_size]
 note = Right of the bar: what has downloaded of the whole ("6.1 of 14 MB"); the first %s is a number, the second a size
@@ -518,7 +518,7 @@ ja = ダウンロードと確認が完了
 it = Scaricato e verificato
 vi = Đã tải và kiểm tra
 ko = 다운로드·검사 완료
-ru = Загружено и проверено
+ru = Скачано и проверено
 
 [update.goes_in_next_start]
 note = Where the bar goes: the update goes in at the next start if not restarted now
@@ -532,7 +532,7 @@ ja = または次回起動時に適用されます。
 it = Oppure si installa al prossimo avvio.
 vi = Hoặc sẽ cài ở lần khởi động sau.
 ko = 다음에 켤 때 적용해도 됩니다.
-ru = Или оно встанет при следующем запуске.
+ru = Или оно установится при следующем запуске.
 
 [update.restart_now]
 note = The A button's label
@@ -546,7 +546,7 @@ ja = 今すぐ再起動
 it = Riavvia ora
 vi = Khởi động lại ngay
 ko = 지금 재시작
-ru = Перезапустить
+ru = Перезапустить сейчас
 
 [update.later]
 note = The B button's label, beside Restart Now
@@ -574,7 +574,7 @@ ja = ダウンロードが完了しませんでした。Wi-Fi を確認して、
 it = Il download non è stato completato. Controlla il Wi-Fi e riprova.
 vi = Tải về chưa xong. Hãy kiểm tra Wi-Fi và thử lại.
 ko = 다운로드가 완료되지 않았습니다. Wi-Fi를 확인하고 다시 시도하세요.
-ru = Загрузка не завершилась. Проверьте Wi-Fi и попробуйте снова.
+ru = Скачивание не завершилось. Проверьте Wi-Fi и попробуйте снова.
 
 [update.install_failed]
 note = The problem, said in full, in download_failed's place: the update was downloaded and then not installed, and Try Again alone may not help. Report a Bug is MENU's row, report.row: the language's own name for it. About as long as download_failed
@@ -616,7 +616,7 @@ ja = これはテスト版です。インストールするには、チャンネ
 it = Questa è una versione di prova. Scegli il canale Test per installarla.
 vi = Đây là bản thử nghiệm. Hãy chọn kênh Thử nghiệm để cài.
 ko = 이 버전은 테스트판입니다. 설치하려면 테스트판 채널을 선택하세요.
-ru = Это тестовая сборка. Чтобы установить её, выберите канал «Тестовый».
+ru = Это тестовая версия. Чтобы установить её, выберите канал «Тестовый».
 
 [update.try_again]
 note = The A button's label after a problem
@@ -700,7 +700,7 @@ ja = ファイルがチェックを通らなかったため、削除しました
 it = I suoi file non hanno superato i controlli, quindi sono stati eliminati. Copiali di nuovo con l'installer di ZyperOS.
 vi = Các tệp không qua được kiểm tra, nên đã bị xóa. Hãy chép lại bằng ZyperOS Installer.
 ko = 파일 검사에 실패해 해당 파일을 지웠어요. ZyperOS Installer로 다시 복사하세요.
-ru = Его файлы не прошли проверку и удалены. Скопируйте их заново через ZyperOS Installer.
+ru = Файлы не прошли проверку и были удалены. Скопируйте их заново через ZyperOS Installer.
 
 [update.card_full]
 note = The problem, said in full
@@ -728,7 +728,7 @@ ja = アップデートには、カードに %s の空きが必要です（い�
 it = La scheda deve avere %s liberi per l'aggiornamento e ne ha %s. Libera spazio, poi ricontrolla.
 vi = Thẻ nhớ cần trống %s để cập nhật, hiện có %s. Hãy dọn chỗ, rồi kiểm tra lại.
 ko = 업데이트에 %s가 필요하며 현재 %s가 남았습니다. 공간을 확보하고 다시 확인하세요.
-ru = Для обновления нужно %s свободного места, а на карте %s. Освободите место и проверьте снова.
+ru = Для обновления нужно %s свободного места, а на карте доступно %s. Освободите место и проверьте снова.
 
 [update.needs_system]
 note = The line under the versions: %s is the new version, which needs a new system too
@@ -770,7 +770,7 @@ ja = このカードのシステム領域に収まりません。新規インス
 it = Troppo grande per gli slot di sistema di questa scheda. Un'installazione da zero cancella la scheda.
 vi = Quá lớn cho phân vùng hệ thống của thẻ này. Cài mới sẽ xóa sạch thẻ.
 ko = 카드의 시스템 영역에 들어가지 않습니다. 새로 설치하면 카드가 지워집니다.
-ru = Слишком большой для системных слотов этой карты. Чистая установка сотрёт карту.
+ru = Слишком велико для системных слотов этой карты. Чистая установка сотрёт карту.
 
 [update.going_back_to]
 note = The line under the versions: %s is the version it goes back to at the restart
@@ -840,7 +840,7 @@ ja = %s に戻りました
 it = Di nuovo su %s
 vi = Đã về lại %s
 ko = %s로 복원됨
-ru = Возврат к %s
+ru = Снова на %s
 
 [update.went_back_itself]
 note = The problem, said in full: the first %s is the version that did not start, the second the one it went back to
@@ -882,7 +882,7 @@ ja = %s に戻す
 it = Torna a %s
 vi = Quay về %s
 ko = %s로 복원
-ru = Перейти на %s
+ru = Откат на %s
 
 [update.resumes]
 note = Under the versions on System Update, a download that was cut short (Wi-Fi gone, the handheld turned off) with no Wi-Fi now: it goes on by itself, from where it stopped, once Wi-Fi is back. Up to two balanced lines.
@@ -896,7 +896,7 @@ ja = Wi-Fi が戻ると、止まったところから続きます。
 it = Riprende da dove si è fermato quando torna il Wi-Fi.
 vi = Sẽ tải tiếp từ chỗ dừng khi có lại Wi-Fi.
 ko = Wi-Fi가 연결되면 중단한 곳부터 계속합니다.
-ru = Работа продолжится с прерванного места, когда вернётся Wi-Fi.
+ru = Скачивание продолжится с того же места, когда появится Wi-Fi.
 
 [update.news_available]
 note = Zyper's bubble on the shelf, or a notice over a game, the first time a look finds a new release: %s is its version. Sentence case, no full stop.
@@ -910,7 +910,7 @@ ja = ZyperOS %s をダウンロードできます
 it = ZyperOS %s è pronto da scaricare
 vi = ZyperOS %s sẵn sàng để tải
 ko = ZyperOS %s 다운로드 가능
-ru = ZyperOS %s готов к загрузке
+ru = ZyperOS %s готов к скачиванию
 
 [update.news_ready]
 note = Zyper's bubble on the shelf, or a notice over a game, when a download in the background is done and checked: %s is its version. Sentence case, no full stop.
@@ -952,7 +952,7 @@ ja = ZyperOS %s を入れる空きがありません
 it = Manca spazio per ZyperOS %s
 vi = Thẻ nhớ không đủ chỗ cho ZyperOS %s
 ko = ZyperOS %s 설치 공간 부족
-ru = Для ZyperOS %s на карте нет места
+ru = На карте нет места для ZyperOS %s
 
 [update.news_where]
 note = The second line of Zyper's bubble (and of the notice over a game) under update.news_available, update.news_ready or update.news_room: where to go, the MENU row by its name there (sysmenu.update, the short form).
@@ -966,7 +966,7 @@ ja = MENU > アップデートを開いてください。
 it = Apri MENU > Aggiornamento.
 vi = Hãy mở MENU > Cập nhật.
 ko = MENU > 시스템 업데이트를 여세요.
-ru = Откройте MENU > Обновление.
+ru = Откройте MENU > Обновление системы.
 
 [update.channel]
 note = A MENU row under System Update (DESIGN.md 11.17): which releases System Update offers, Stable or Test. Also About ZyperOS's row while it is Test.
@@ -1036,7 +1036,7 @@ ja = システムアップデートでテスト版（テスター向けのリリ
 it = Aggiornamento di sistema offrirà anche le versioni di prova, le candidate per chi fa i test. Possono avere errori, e i tuoi log aiutano a correggerli. Puoi tornare a Stabile in qualsiasi momento.
 vi = Cập nhật hệ thống sẽ đưa cả bản thử nghiệm, tức bản phát hành sơ bộ cho người thử. Chúng có thể có lỗi, và nhật ký của bạn giúp sửa lỗi. Bạn có thể quay về Ổn định bất cứ lúc nào.
 ko = 테스트용 출시 후보 빌드도 표시합니다. 오류가 있을 수 있으며 로그가 개선에 도움이 됩니다. 언제든 안정판 채널로 돌아갈 수 있습니다.
-ru = «Обновление системы» начнёт предлагать и тестовые сборки, кандидаты в релизы для тестировщиков. В них могут быть ошибки, а ваши логи помогут их исправить. Вернуться на стабильный канал можно в любой момент.
+ru = «Обновление системы» начнёт предлагать и тестовые сборки — релиз-кандидаты для тестировщиков. В них могут быть ошибки, а ваши логи помогут их исправить. Вернуться на стабильный канал можно в любой момент.
 
 [update.stable_waits]
 note = Where the bar goes, on Stable with a test build installed (%s, "1.1.1-rc.7"): Stable never goes back to an older version, so updates come again once a stable release is newer than it. A message, with a full stop.

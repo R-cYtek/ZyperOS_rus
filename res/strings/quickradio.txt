@@ -82,7 +82,7 @@ ja = 通信ケーブルのゲームの接続が切れます。
 it = La partita con cavo Link perderà la connessione.
 vi = Trò chơi qua cáp Link sẽ mất kết nối.
 ko = 통신 케이블 게임의 연결이 끊어집니다.
-ru = Игра по кабелю Link потеряет соединение.
+ru = Игра по кабелю связи прервётся.
 
 [quickradio.wifi_off_ask]
 note = Asked when Wi-Fi is switched off on its tile while something uses it, under fnswitch.wifi_off as the heading and before quickradio.wifi_off_xfer, wifi_off_ssh or wifi_off_share. Its answers are keyhint.turn_off and Cancel
@@ -166,7 +166,7 @@ ja = 未接続
 it = Non connesso
 vi = Chưa kết nối
 ko = 연결 안 됨
-ru = Нет сети
+ru = Не подключено
 
 [quickradio.turning_on]
 note = Under the name of the Wi-Fi and the Bluetooth tile while it turns on; the mark beside it moves, so no dots. As bt.turning_on. tight: 280 units

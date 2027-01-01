@@ -84,7 +84,7 @@ ja = メモリ不足でセーブできません
 it = Memoria insufficiente per salvare
 vi = Không đủ bộ nhớ để lưu
 ko = 메모리가 부족해 저장할 수 없습니다
-ru = Мало памяти для сохранения
+ru = Недостаточно памяти для сохранения
 
 [portsave.memory_load]
 note = Why Load did nothing: too little free memory on the handheld
@@ -98,7 +98,7 @@ ja = メモリ不足でロードできません
 it = Memoria insufficiente per caricare
 vi = Không đủ bộ nhớ để tải
 ko = 메모리가 부족해 불러올 수 없습니다
-ru = Мало памяти для загрузки
+ru = Недостаточно памяти для загрузки
 
 [portsave.full]
 note = Why Save or Load did nothing: no room on the SD card (a load first keeps the game as it is, for Undo Load, which needs room too), and where to make some. Shown in a message box over the paused game; the text wraps. The menu names are the menu's own.
@@ -140,7 +140,7 @@ ja = 別のカードで作成されています
 it = Creato su un'altra scheda
 vi = Được tạo trên thẻ khác
 ko = 다른 카드에서 만든 것입니다
-ru = Сделано на другой карте
+ru = Создано на другой карте
 
 [portsave.damaged]
 note = Why Load did nothing: the state's file is broken
@@ -196,7 +196,7 @@ ja = このまま遊ぶ
 it = Continua
 vi = Chơi tiếp
 ko = 계속하기
-ru = Играть дальше
+ru = Продолжить
 
 [portsave.turn_off]
 note = The right answer when POWER is pressed over a port that cannot be saved now: turns the handheld off (a button, so a verb)

@@ -58,7 +58,7 @@ ja = インストール済み
 it = Installata
 vi = Đã cài
 ko = 설치됨
-ru = Установлено
+ru = На полке
 
 [store.none_installed]
 note = The Installed tab with no app on the card, in the middle of the page. No full stop: a state, not a message.
@@ -100,7 +100,7 @@ ja = 一覧を取得中…
 it = Recupero dell'elenco…
 vi = Đang tải danh sách…
 ko = 목록을 가져오는 중…
-ru = Загрузка списка…
+ru = Получение списка…
 
 [store.offline]
 note = The store's page with no network and no list kept on the card yet. A line under it says how this handheld connects.
@@ -128,7 +128,7 @@ ja = この ZyperOS にはストアがありません。zyperos.com のリリー
 it = Questo ZyperOS è arrivato senza lo store. Una versione da zyperos.com ce l'ha.
 vi = ZyperOS này không có cửa hàng. Bản phát hành từ zyperos.com thì có.
 ko = 이 ZyperOS에는 스토어가 없습니다. zyperos.com의 릴리스에는 들어 있습니다.
-ru = Этот ZyperOS без магазина. Он есть в релизе с zyperos.com.
+ru = Этот ZyperOS собран без магазина. Он есть в релизе с zyperos.com.
 
 [store.needs_system]
 note = The store's page when its list is for a newer ZyperOS than the one installed. Says so, and where to update.
@@ -142,7 +142,7 @@ ja = ストアには新しい ZyperOS が必要です。MENU > システムア�
 it = Lo store richiede uno ZyperOS più recente. Aggiornalo in MENU > Aggiornamento di sistema.
 vi = Cửa hàng cần ZyperOS mới hơn. Hãy cập nhật trong MENU > Cập nhật hệ thống.
 ko = 스토어를 쓰려면 더 새로운 ZyperOS가 필요합니다. MENU > 시스템 업데이트에서 업데이트하세요.
-ru = Магазину нужен более новый ZyperOS. Обновите его в MENU > Обновление.
+ru = Магазину нужен более новый ZyperOS. Обновите его в MENU > Обновление системы.
 
 [store.refused]
 note = The store's page when the list it fetched was not signed by ZyperOS, so nothing of it was used, and the card keeps no older list.
@@ -170,7 +170,7 @@ ja = ストアに接続できませんでした。Wi-Fi を確認して、もう
 it = Impossibile raggiungere lo store. Controlla il Wi-Fi e riprova.
 vi = Không kết nối được với cửa hàng. Hãy kiểm tra Wi-Fi và thử lại.
 ko = 스토어에 연결하지 못했습니다. Wi-Fi를 확인하고 다시 시도하세요.
-ru = Магазин недоступен. Проверьте Wi-Fi и попробуйте снова.
+ru = Не удалось связаться с магазином. Проверьте Wi-Fi и попробуйте снова.
 
 [store.get]
 note = The one button on an app's page, beside A's glyph, for an app that is not on the card: it installs it. One short word, a verb. tight: 150, the button's word.
@@ -240,7 +240,7 @@ ja = Wi-Fi を待っています
 it = Attende il Wi-Fi
 vi = Chờ Wi-Fi
 ko = Wi-Fi 대기 중
-ru = Ждёт Wi-Fi
+ru = Ожидание Wi-Fi
 
 [store.checking_file]
 note = The line under the button on an app's page while the downloaded file is checked. No full stop.
@@ -282,7 +282,7 @@ ja = 「アプリ」にあります
 it = Nell'elenco App
 vi = Trong Ứng dụng
 ko = 앱 목록에 있음
-ru = На полке Приложения
+ru = На полке «Приложения»
 
 [store.to_version]
 note = The line under the Update button on an app's page: the version on the card, then the one that waits ("1.0.4 to 1.1.0").
@@ -296,7 +296,7 @@ ja = %s から %s へ
 it = %s a %s
 vi = %s lên %s
 ko = %s에서 %s
-ru = %s на %s
+ru = С %s на %s
 
 [store.size]
 note = A caption on an app's page, over a size ("1.8 MB"). One word.
@@ -344,8 +344,8 @@ it.one = %d altra
 it.other = %d altre
 vi = %d máy khác
 ko = 다른 기기 %d종
-ru.one = %d другой
-ru.other = Других: %d
+ru.one = %d другая
+ru.other = Ещё: %d
 
 [store.not_yet]
 note = Under Tested on, on an app's page, for an app no handheld was tested with (one put on the card in Developer Mode). Begins with a capital, as a value.
@@ -373,7 +373,7 @@ ja = 求めるもの
 it = Chiede
 vi = Yêu cầu
 ko = 요청 항목
-ru = Просит
+ru = Запрашивает
 
 [store.things]
 note = Under Asks for, on an app's page: how many things the app asks to use (rumble, the LEDs, the internet, a card folder).
@@ -436,7 +436,7 @@ ja = このアプリが求めるもの
 it = Chiede di usare
 vi = Ứng dụng yêu cầu
 ko = 요청하는 항목
-ru = Оно просит
+ru = Оно запрашивает
 
 [store.added]
 note = After the name of a thing an app asks for, on its page, in the accent color: the waiting update adds it. One word.
@@ -450,7 +450,7 @@ ja = 追加
 it = Nuovo
 vi = Mới
 ko = 추가됨
-ru = Новое
+ru = Добавлено
 
 [store.information]
 note = A caption on an app's page, over its rows of facts: who made it, its license, its source, where it runs. One word.
@@ -478,7 +478,7 @@ ja = ソースコード
 it = Codice sorgente
 vi = Mã nguồn
 ko = 소스 코드
-ru = Исходники
+ru = Исходный код
 
 [store.runs_on]
 note = A row of an app's page: which handhelds it runs on. Title Case in English, as a row's label.
@@ -548,7 +548,7 @@ ja = バージョン %s は安全です。セーブデータは残ります。
 it = La versione %s è sicura, e i tuoi salvataggi restano.
 vi = Phiên bản %s an toàn, và các bản lưu của bạn vẫn còn.
 ko = 버전 %s은(는) 안전하며, 저장 데이터는 그대로 남습니다.
-ru = Версия %s безопасна, сохранения останутся.
+ru = Версия %s безопасна, а ваши сохранения останутся.
 
 [store.no_safe_version]
 note = On a stopped app's page and in the Stopped App question, after the catalog's own reason, when the store has no safe version yet. The player's saves are kept.
@@ -562,7 +562,7 @@ ja = 安全なバージョンはまだありません。セーブデータは残
 it = Non c'è ancora una versione sicura. I tuoi salvataggi restano.
 vi = Chưa có phiên bản an toàn. Các bản lưu của bạn vẫn còn.
 ko = 아직 안전한 버전이 없습니다. 저장 데이터는 그대로 남습니다.
-ru = Безопасной версии пока нет. Сохранения останутся.
+ru = Безопасной версии пока нет. Ваши сохранения останутся.
 
 [store.say_left]
 note = On the page of an installed app the store no longer has. Two short sentences.
@@ -604,7 +604,7 @@ ja = ほかのアプリと同じく、システムから切り離されていま
 it = È tenuta separata dal sistema, come ogni app.
 vi = Nó được tách riêng khỏi hệ thống, như mọi ứng dụng.
 ko = 다른 모든 앱처럼 시스템과 분리되어 있습니다.
-ru = Оно отделено от системы, как все приложения.
+ru = Оно отделено от системы, как и все приложения.
 
 [store.space]
 note = On an app's page when the card has too little room to install it; %s is the free room it needs ("210 MB"). What happened and what to do.
@@ -618,7 +618,7 @@ ja = このアプリにはカードに %s の空きが必要です。空きを�
 it = La scheda deve avere %s liberi per questa app. Libera spazio e riprova.
 vi = Thẻ nhớ cần trống %s cho ứng dụng này. Hãy dọn chỗ rồi thử lại.
 ko = 이 앱을 설치하려면 카드에 %s의 여유 공간이 필요합니다. 공간을 비운 뒤 다시 시도하세요.
-ru = Для приложения на карте нужно %s. Освободите место и попробуйте снова.
+ru = Для этого приложения на карте требуется %s свободного места. Освободите место и попробуйте снова.
 
 [store.app_refused]
 note = On an app's page when the file that came was not the one the store's list names, so nothing of it was installed. What happened and what to do.
@@ -632,7 +632,7 @@ ja = ダウンロードが確認を通らなかったため、何もインスト
 it = Il download non ha superato il controllo, quindi non è stato installato nulla. Riprova più tardi.
 vi = Bản tải về không qua được kiểm tra nên chưa cài gì. Hãy thử lại sau.
 ko = 다운로드가 검사를 통과하지 못해 아무것도 설치하지 않았습니다. 나중에 다시 시도하세요.
-ru = Загрузка не прошла проверку, ничего не установлено. Попробуйте позже.
+ru = Скачанный файл не прошёл проверку, поэтому ничего не было установлено. Попробуйте позже.
 
 [store.app_needs_system]
 note = On an app's page when the app needs a newer ZyperOS than the one installed. Says so, and where to update.
@@ -646,7 +646,7 @@ ja = このアプリには新しい ZyperOS が必要です。MENU > システ�
 it = Questa app richiede uno ZyperOS più recente. Aggiorna ZyperOS in MENU > Aggiornamento di sistema.
 vi = Ứng dụng này cần ZyperOS mới hơn. Hãy cập nhật ZyperOS trong MENU > Cập nhật hệ thống.
 ko = 이 앱을 쓰려면 더 새로운 ZyperOS가 필요합니다. MENU > 시스템 업데이트에서 ZyperOS를 업데이트하세요.
-ru = Нужен более новый ZyperOS. Обновите ZyperOS в MENU > Обновление.
+ru = Для этого приложения нужен более новый ZyperOS. Обновите ZyperOS в MENU > Обновление системы.
 
 [store.app_failed]
 note = On an app's page when its download or its install did not finish. What happened and what to do.
@@ -660,7 +660,7 @@ ja = インストールできませんでした。Wi-Fi を確認して、もう
 it = Non è stata installata. Controlla il Wi-Fi e riprova.
 vi = Chưa cài được. Hãy kiểm tra Wi-Fi và thử lại.
 ko = 설치하지 못했습니다. Wi-Fi를 확인하고 다시 시도하세요.
-ru = Оно не установлено. Проверьте Wi-Fi и попробуйте снова.
+ru = Не удалось установить. Проверьте Wi-Fi и попробуйте снова.
 
 [store.key_pictures]
 note = The hint by the d-pad's Left/Right at the foot of an app's page: they step through its pictures. One word.
@@ -688,7 +688,7 @@ ja = アプリをインストール
 it = Installa app
 vi = Cài ứng dụng
 ko = 앱 설치
-ru = Установка
+ru = Установка приложения
 
 [store.install_ask]
 note = The Install App question, over rows that list what the app asks to use (Rumble, The internet...), each with the maker's reason; %s is the app's name. Ends with a colon.
@@ -702,7 +702,7 @@ ja = %s が次の使用を求めています：
 it = %s chiede di usare:
 vi = %s yêu cầu sử dụng:
 ko = %s에서 다음을 사용하려고 합니다:
-ru = %s просит доступ к:
+ru = %s запрашивает доступ к:
 
 [store.update_heading]
 note = The heading of the question asked before an update that asks for more than the version on the card is installed. Title Case, an action.
@@ -716,7 +716,7 @@ ja = アプリを更新
 it = Aggiorna app
 vi = Cập nhật ứng dụng
 ko = 앱 업데이트
-ru = Обновление
+ru = Обновление приложения
 
 [store.update_ask]
 note = The Update App question, over rows that list what the new version adds; the first %s is the app's name, the second its new version, the third the version on the card, which stays if the answer is Not Now.
@@ -730,7 +730,7 @@ ja = %s %s は追加の使用を求めています。断った場合はバージ
 it = %s %s chiede di più. La versione %s resta se dici di no.
 vi = %s %s yêu cầu thêm. Phiên bản %s được giữ nếu bạn từ chối.
 ko = %s %s에서 더 많은 항목을 요청합니다. 거절하면 버전 %s이(가) 유지됩니다.
-ru = %s %s просит больше. Если отказаться, останется версия %s.
+ru = %s %s просит новые разрешения. Если отказаться, останется версия %s.
 
 [store.ask_next]
 note = The right answer of the Install App and Update App questions while rows of what the app asks for are still hidden under the ones shown: A on it shows the next row, and the answer says Install or Update once the last was shown. One short word, Title Case, with the list's small triangle after it. Not "More": on the handheld that was X's word once, and X is Details.
@@ -758,7 +758,7 @@ ja = 停止中のアプリ
 it = App fermata
 vi = Ứng dụng đã dừng
 ko = 중지된 앱
-ru = Остановлено
+ru = Остановленное приложение
 
 [store.stopped_ask]
 note = The Stopped App question's first sentence; %s is the app's name. The catalog's own reason and what the player can do come after it. Stopped, never banned or blocked.
@@ -786,4 +786,4 @@ ja = バージョン %s は安全です。セーブデータは残ります。
 it = La versione %s è sicura. I tuoi salvataggi restano.
 vi = Phiên bản %s an toàn. Các bản lưu của bạn vẫn còn.
 ko = 버전 %s은(는) 안전합니다. 저장 데이터는 그대로 남습니다.
-ru = Версия %s безопасна. Сохранения останутся.
+ru = Версия %s безопасна. Ваши сохранения останутся.

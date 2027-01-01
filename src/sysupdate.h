@@ -108,7 +108,7 @@ typedef struct {
 	bool notes;              /* What's New under it */
 	bool bar;
 	float frac;
-	char bar_left[48], bar_right[48];
+	char bar_left[64], bar_right[48];
 	char line[256];          /* where the bar goes, when there is none */
 	bool line_warn;
 	/* A problem, said in full where What's New goes (which steps aside):

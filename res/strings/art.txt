@@ -114,7 +114,7 @@ ja = 一覧の取得に失敗
 it = indice non scaricato
 vi = không tải được danh mục
 ko = 목록 다운로드 실패
-ru = список не загрузился
+ru = список не скачался
 
 [art.why_index_refused]
 note = tight. The list of covers did not download: the server answered, with an error (HTTP 404 and the like), not the network

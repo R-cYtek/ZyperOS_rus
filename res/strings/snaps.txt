@@ -26,4 +26,4 @@ ja = %s を解放しました。
 it = %s liberati.
 vi = Lấy lại %s.
 ko = %s 확보됨.
-ru = %s возвращено.
+ru = Освобождено %s.

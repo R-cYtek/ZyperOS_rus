@@ -160,7 +160,7 @@ ja = 移動
 it = Sposta
 vi = Di chuyển
 ko = 이동
-ru = Движение
+ru = Перемещение
 
 [controls.key.up_down]
 note = The button column: the d-pad's up and down.
@@ -216,7 +216,7 @@ ja = 曲/グリッドのズーム
 it = Brano o zoom Griglia
 vi = Bài hoặc thu phóng Lưới
 ko = 곡 또는 격자 확대/축소
-ru = Песня или масштаб Сетки
+ru = Трек или масштаб Сетки
 
 # On the shelf
 
@@ -232,7 +232,7 @@ ja = 開く/プレイ
 it = Apri o gioca
 vi = Mở hoặc chơi
 ko = 열기·재생
-ru = Открыть или играть
+ru = Открыть или запустить
 
 [controls.back]
 note = What B does.
@@ -476,7 +476,7 @@ ja = 再生/一時停止
 it = Riproduci o pausa
 vi = Phát hoặc tạm dừng
 ko = 재생·일시 정지
-ru = Играть или пауза
+ru = Воспроизведение/пауза
 
 [controls.track]
 note = What L1/R1 do in MP4: the previous or next track, or a book's chapter.
@@ -708,7 +708,7 @@ ja = 長押し：電源オフ
 it = Tieni: spegni
 vi = Giữ: tắt máy
 ko = 길게: 전원 끄기
-ru = Удерживать: выключить
+ru = Удерж.: выключить
 
 [controls.turbo]
 note = A button that repeats while held: %s is the button the game sees (A, Button 1). Two such rows are said as one when they share a word: "Turbo A/B".
@@ -1296,7 +1296,7 @@ ja = 長押し：強制終了
 it = Tieni: uscita forzata
 vi = Giữ: buộc thoát
 ko = 길게: 강제 종료
-ru = Удерж.: выход силой
+ru = Удерж.: завершить
 
 [controls.power]
 note = Pokémon mini: its power button.
@@ -1396,7 +1396,7 @@ ja = 必殺技
 it = Speciale
 vi = Chiêu đặc biệt
 ko = 특수 동작
-ru = Особое
+ru = Спецатака
 
 [controls.pause]
 note = OpenBOR: START pauses the game and opens OpenBOR's own menu.
@@ -1424,7 +1424,7 @@ ja = スクショ
 it = Screenshot
 vi = Chụp màn hình
 ko = 스크린샷
-ru = Снимок экрана
+ru = Скриншот
 
 [controls.menu_port]
 note = What MENU does in OpenBOR or a port, each a program of its own: the in-game menu, with no hotkeys. Also what START does in Doom: Doom's own menu.
@@ -1662,7 +1662,7 @@ ja = 概要：%s
 it = Info: %s
 vi = Giới thiệu: %s
 ko = 정보: %s
-ru = О системе: %s
+ru = О программе: %s
 
 [controls.quit_game]
 note = What SELECT+START does in a port that types keys with gptokeyb: PortMaster's own way to end the game, after which the shelf comes back. tight

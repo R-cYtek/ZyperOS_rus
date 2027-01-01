@@ -60,7 +60,7 @@ ja = で戻る
 it = PER TORNARE
 vi = ĐỂ QUAY LẠI
 ko = 되돌리기
-ru = - НАЗАД
+ru = — НАЗАД
 
 [tape.before_load]
 note = A place on the tape: just before a save state was loaded.
@@ -158,7 +158,7 @@ ja = ボタンでスキップ
 it = UN TASTO PER SALTARE
 vi = NHẤN NÚT ĐỂ BỎ QUA
 ko = 버튼을 누르면 건너뛰기
-ru = КНОПКА - ПРОПУСТИТЬ
+ru = ЛЮБАЯ КНОПКА — ПРОПУСТИТЬ
 
 [tape.no_mark]
 note = Retry pressed with no mark on the tape: none was set, or it has left the tape.
@@ -326,7 +326,7 @@ ja = リセットを\n取り消した
 it = RIAVVIO\nANNULLATO
 vi = ĐÃ HOÀN TÁC\nĐẶT LẠI
 ko = 재시작\n취소됨
-ru = СБРОС\nОТМЕНЕН
+ru = СБРОС\nОТМЕНЁН
 
 [tape.try]
 note = A try from the practice mark; its number follows: TRY 3.

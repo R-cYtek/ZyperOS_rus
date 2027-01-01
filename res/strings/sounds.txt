@@ -42,4 +42,4 @@ ja = バブル
 it = Bolla
 vi = Bong bóng
 ko = 물방울
-ru = Пузырь
+ru = Пузыри

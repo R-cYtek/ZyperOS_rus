@@ -112,7 +112,7 @@ ja = 充電が完了しました
 it = Carica completa
 vi = Pin đã đầy
 ko = 충전 완료
-ru = Заряжено полностью
+ru = Полностью заряжено
 
 [charging.limit_in_menu]
 note = The second line when the battery is held at the charge limit: where the setting is (Charge Limit, MENU's row)
@@ -224,7 +224,7 @@ ja = まもなく満充電
 it = Quasi carica
 vi = Sắp đầy
 ko = 곧 충전 완료
-ru = Почти полностью
+ru = Почти полный
 
 [charging.to_full_min]
 note = The second line: the battery full in about so many minutes

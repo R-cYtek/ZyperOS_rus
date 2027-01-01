@@ -128,7 +128,7 @@ ja = ステートセーブ
 it = Stati salvati
 vi = Điểm lưu
 ko = 상태 저장
-ru = Сохранения состояния
+ru = Быстрые сохранения
 
 [transfer.why_outside]
 note = A path outside these folders
@@ -142,7 +142,7 @@ ja = 書き込めない場所です
 it = qui non puoi scrivere
 vi = không ghi được ở đó
 ko = 쓸 수 없는 위치입니다
-ru = не туда, куда можно писать
+ru = недоступно для записи
 
 [transfer.why_root]
 note = One of these folders itself: none of them is ever deleted
@@ -170,7 +170,7 @@ ja = システムのフォルダは、ZyperOS がゲームを見つけられる�
 it = la cartella di una console resta dov'è, così ZyperOS trova i suoi giochi
 vi = thư mục của hệ máy phải ở nguyên chỗ, để ZyperOS tìm thấy trò chơi
 ko = 게임을 찾을 수 있도록 시스템 폴더의 위치는 유지됩니다
-ru = папка системы остаётся на месте, чтобы ZyperOS находил её игры
+ru = папка консоли остаётся на месте, чтобы ZyperOS находил её игры
 
 [transfer.why_games]
 note = The second card's games folder (its roms/, or Roms/): never moved, renamed or deleted from the page, since ZyperOS reads the card's games by it. A clause, as transfer.why_console

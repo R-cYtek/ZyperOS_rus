@@ -198,7 +198,7 @@ ja = もう一度サインイン
 it = Accedi di nuovo
 vi = Đăng nhập lại
 ko = 다시 로그인
-ru = Войдите снова
+ru = Войти снова
 
 [sysmenu.hotspot]
 note = review: Wi-Fi File Transfer's value with no network: the handheld makes a network of its own. pt-BR and es keep the English word; roteador/punto de acceso are the other choices.
@@ -548,7 +548,7 @@ ja = ゲーム名
 it = Nomi dei giochi
 vi = Tên trò chơi
 ko = 게임 이름
-ru = Имена игр
+ru = Названия игр
 
 [sysmenu.names_short]
 note = Game Names' value, as it ships: each game by its name, the tags in brackets after it left out ("Final Fantasy VII")
@@ -1141,7 +1141,7 @@ ja = 一部はリセット後に有効になります。
 it = Alcune valgono solo dopo Riavvia.
 vi = Một số chỉ có hiệu lực sau khi Chơi lại.
 ko = 일부는 다시 시작한 뒤에 적용됩니다.
-ru = Некоторые вступают в силу после «Сброс».
+ru = Некоторые вступают в силу только после пункта «Сброс».
 
 [sysmenu.core_settings_reset_yes]
 note = The yes answer to Reset Core Settings' question, above Cancel: put the options back. Not gamemenu.reset, which starts the game over (a restart in Spanish, Portuguese, German and Italian).
@@ -1421,7 +1421,7 @@ ja = お気に入りを先頭に
 it = Preferiti in cima
 vi = Yêu thích lên đầu
 ko = 즐겨찾기 먼저
-ru = Избранное первым
+ru = Избранное в начале
 
 
 [sysmenu.rescan]
@@ -1564,7 +1564,7 @@ ja = すべてシャッフル
 it = Riproduzione casuale
 vi = Phát ngẫu nhiên
 ko = 전체 무작위 재생
-ru = Перемешать все
+ru = Перемешать всё
 
 [sysmenu.mp4_look]
 note = MP4's menu row on the music shelf: how Now Playing draws a song (Cover, Classic, Spectrum...); A opens the list, its picture the look under the cursor playing
@@ -1634,7 +1634,7 @@ ja = 曲に合わせてリールが回るカセット。曲が変わると巻き
 it = Una cassetta con le bobine che girano; si riavvolge a ogni brano.
 vi = Một cuộn băng, trục quay theo bài hát. Bài mới sẽ tua lại băng.
 ko = 곡에 맞춰 릴이 돌아갑니다. 다음 곡에서는 되감습니다.
-ru = Кассета: катушки крутятся с песней. Новая песня мотает назад.
+ru = Кассета: катушки крутятся под музыку. Новая песня мотает назад.
 
 [sysmenu.look_vinyl]
 note = A Player Look: a vinyl record turning on a turntable, the cover as its label, the tonearm on the song. Begun with a capital
@@ -1690,7 +1690,7 @@ ja = 大きな時計、音に合わせて動くバー、アルバムの曲リス
 it = Un grande orologio, barre che seguono il suono e l'elenco dei brani dell'album.
 vi = Đồng hồ lớn, các vạch nhảy theo âm thanh, và danh sách bài của album.
 ko = 큰 시계·음악에 따라 움직이는 막대·트랙 목록입니다.
-ru = Большие часы, полосы, движущиеся со звуком, и список треков альбома.
+ru = Большие часы, эквалайзер в такт звуку и список треков альбома.
 
 [sysmenu.look_spectrum]
 note = A Player Look: the sound as 32 bars across the screen (a spectrum analyser), under the cover and the names. Begun with a capital
@@ -1816,7 +1816,7 @@ ja = クリーム色のシェルにセージ色の線と茶色の帯。ドット
 it = Guscio crema, una linea verde salvia e una fascia marrone, in pixel art.
 vi = Vỏ kem, một đường xanh xám và dải nâu, kiểu pixel art.
 ko = 크림색 본체·연녹색 선·갈색 띠의 픽셀 아트입니다.
-ru = Кремовый корпус, шалфей и бурая полоса, пиксель-арт.
+ru = Кремовый корпус, шалфейная линия и бурая полоса, в пиксель-арте.
 
 [sysmenu.tape_metal]
 note = A Tape Style: a black shell and a black label printed in gold, as a metal (type IV) tape, drawn as pixel art. Begun with a capital
@@ -1928,7 +1928,7 @@ ja = 何年も聴いたテープ。黄ばみ、しみ、はがれ。ドット絵
 it = Una cassetta ascoltata per anni: ingiallita, macchiata e scollata, in pixel art.
 vi = Cuộn băng đã nghe nhiều năm: nhãn ngả vàng, ố và bong tróc, kiểu pixel art.
 ko = 오래 사용해 누렇게 변하고 벗겨진 테이프의 픽셀 아트입니다.
-ru = Заигранная кассета: пожелтела, в пятнах и облупилась, пиксель-арт.
+ru = Заигранная кассета: пожелтела, в пятнах и облупилась, в пиксель-арте.
 
 [sysmenu.mp4_lock]
 note = MP4's menu row: turn the screen off and keep the music playing
@@ -1970,7 +1970,7 @@ ja = 1本
 it = Uno
 vi = Một
 ko = 한 곡
-ru = Один
+ru = Один трек
 
 [sysmenu.mp4_repeat_all]
 note = Repeat's value: every video in its folder, then round again (videos: masculine in es, pt-BR, it; feminine in fr). Begun with a capital
@@ -2077,7 +2077,7 @@ ja = 連携：%s
 it = Collegato: %s
 vi = Đã liên kết: %s
 ko = %s 연결됨
-ru = Привязано как %s
+ru = Привязан как %s
 
 [sysmenu.sc_link]
 note = A source's value with no account linked, and MENU > Connections' ScreenScraper row's: A links one. Begun with a capital.
@@ -2107,7 +2107,7 @@ ja = 進捗の通知
 it = Avvisi sui progressi
 vi = Thông báo tiến độ
 ko = 진행률 알림
-ru = Всплывающие уведомления
+ru = Уведомления о прогрессе
 
 [sysmenu.show_playing]
 note = A row on RetroAchievements' page (MENU > Connections), under Progress Pop-ups: whether the player's RetroAchievements profile shows the game being played. On or Off.
@@ -2191,7 +2191,7 @@ ja = 連携済み
 it = Collegato
 vi = Đã liên kết
 ko = 연결됨
-ru = Привязано
+ru = Привязан
 
 [sysmenu.unlink]
 note = A row on the ScreenScraper and SteamGridDB pages: forget the account or key
@@ -2219,7 +2219,7 @@ ja = 画像、テキスト、動画プレビュー。
 it = Copertine, testi e anteprime video.
 vi = Ảnh bìa, văn bản và video xem trước.
 ko = 표지·설명·미리보기 영상을 받습니다.
-ru = Обложки, описание и видеоролики.
+ru = Обложки, текст и видеоролики.
 
 [sysmenu.ss_note_free]
 note = A note: an account is free on its site
@@ -2277,7 +2277,7 @@ ja = ゲーム一覧で再生
 it = Riproduci nell'elenco
 vi = Phát trong danh sách
 ko = 목록에서 재생
-ru = Играть на полке
+ru = Воспроизводить на полке
 
 [sysmenu.sn_sound]
 note = Video Snaps' row: how loud a snap plays
@@ -2347,7 +2347,7 @@ ja = すべて削除
 it = Elimina tutto
 vi = Xóa tất cả
 ko = 모두 삭제
-ru = Удалить все
+ru = Удалить всё
 
 # ---- Scraper > SteamGridDB --------------------------------------------------
 
@@ -2533,7 +2533,7 @@ ja = アクセサリーにはすぐ給電します。まだ接続していない
 it = Gli accessori ricevono subito corrente. Un computer non collegato riceve circa 2 secondi di corrente prima di essere rilevato.
 vi = Phụ kiện được cấp điện ngay. Máy tính chưa kết nối sẽ được cấp điện khoảng 2 giây cho đến khi được nhận ra.
 ko = 주변기기에 즉시 전원을 공급합니다. PC도 인식되기 전 약 2초간 전원을 받을 수 있습니다.
-ru = Аксессуары получают питание сразу. Ещё не подключённый компьютер получает около 2 секунд, пока его не увидят.
+ru = Аксессуары получают питание сразу. Неподключённый компьютер получает его около 2 секунд, пока не распознан.
 
 [sysmenu.usb_device]
 note = A MENU row at the top while something on the USB port waits for an answer: A asks "What did you plug in?" again for it, so an answer given wrong, or a plug made during a game, can be answered. Title Case in English.
@@ -2716,7 +2716,7 @@ ja = 時刻と、それに合わせて変わる空。夜は Zyper が眠りま�
 it = L'ora, sotto un cielo che segue il giorno. Zyper di notte dorme.
 vi = Giờ hiện tại dưới bầu trời đổi theo ngày. Ban đêm Zyper ngủ.
 ko = 시간에 따라 바뀌는 하늘과 시계. 밤에는 Zyper가 자요.
-ru = Время на фоне неба, что меняется по часам. Ночью Zyper спит.
+ru = Время на фоне неба, которое меняется по часам. Ночью Zyper спит.
 
 [sysmenu.saver_clock_unset]
 note = On a handheld whose date and time were never set, where the clock screensaver is not shown until they are: under the list of sysmenu.saver_shows while sysmenu.saver_clock is under the cursor, in place of sysmenu.saver_clock_note, and the note of the tutorial's screensaver step while Clock is looked at, in place of tour.saver.note. %s is the MENU row sysmenu.date_time in the language that is on. MENU is the button's name. tight: one row at meta size in the tutorial.
@@ -2744,4 +2744,4 @@ ja = 歌詞を取得
 it = Scarica testi
 vi = Tải lời bài hát
 ko = 가사 가져오기
-ru = Скачать тексты
+ru = Найти текст

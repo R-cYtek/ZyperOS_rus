@@ -121,7 +121,7 @@ ja = ボタンはプレイヤー 1 だけを操作します。
 it = Solo i tuoi tasti giocano, come giocatore 1.
 vi = Chỉ nút của bạn chơi, là người chơi 1.
 ko = 내 버튼은 1P로만 작동해요.
-ru = Только ваши кнопки, как у игрока 1.
+ru = Работают только ваши кнопки (игрок 1).
 
 [player2.off_stops]
 note = On the Player 2 page with Off under the cursor while a friend's phone or computer can play: A on Off stops it. Small, under player2.off_body.
@@ -135,7 +135,7 @@ ja = 選ぶと、友だちのプレイヤー 2 が停止します。
 it = Sceglierlo ferma il Giocatore 2 del tuo amico.
 vi = Chọn mục này sẽ dừng Người chơi 2 của bạn bè.
 ko = 선택하면 친구의 2P 플레이가 종료돼요.
-ru = Этот выбор остановит «Игрока 2» у друга.
+ru = Этот выбор отключит «Игрока 2» у друга.
 
 [player2.same_how]
 note = On the Player 2 page with Same Buttons under the cursor, under its top: what it is for. One short line.
@@ -219,7 +219,7 @@ ja = 友だちが USB ケーブル経由でプレイヤー 2 を操作します�
 it = Un amico gioca come giocatore 2 tramite il cavo USB.
 vi = Bạn bè chơi người chơi 2 qua cáp USB.
 ko = 친구가 USB 케이블로 2P를 플레이해요.
-ru = Друг играет за игрока 2 по кабелю USB.
+ru = Друг играет за игрока 2 по USB-кабелю.
 
 [player2.start_code]
 note = On the Player 2 page with Phone under the cursor before it starts, small, under the line that says how a friend joins: A starts it at once, and the QR code a phone scans takes the picture's place.
@@ -359,7 +359,7 @@ ja = スマホのカメラでスキャンすると、ゲームが開きます。
 it = Inquadra con la fotocamera del telefono: il gioco si apre.
 vi = Quét bằng camera điện thoại; trò chơi sẽ mở.
 ko = 휴대폰 카메라로 스캔하면 게임이 열립니다.
-ru = Сканируйте камерой телефона; игра откроется.
+ru = Отсканируйте камерой телефона; игра откроется.
 
 [player2.cable]
 note = On the Player 2 page with a computer on the USB cable: %s is the address to type in its browser, zyperos.local/play. Wrapped onto two lines at most.
@@ -387,7 +387,7 @@ ja = Wi-Fi アダプターかパソコンを接続してください。
 it = Collega un adattatore Wi-Fi o un computer.
 vi = Hãy cắm bộ thu Wi-Fi hoặc máy tính.
 ko = Wi-Fi 어댑터나 컴퓨터를 연결하세요.
-ru = Вставьте Wi-Fi-адаптер или подключите компьютер.
+ru = Подключите Wi-Fi-адаптер или компьютер.
 
 [player2.intro_wifi]
 note = On the Player 2 page before A starts it, with a Wi-Fi adapter in: A makes a Wi-Fi network of the handheld's own for the game, which the friend's phone joins.
@@ -415,7 +415,7 @@ ja = %s につないだ友だちが、スマホかパソコンで参加できま
 it = Un amico su %s gioca sul telefono o sul computer.
 vi = Bạn bè trong mạng %s chơi trên điện thoại hoặc máy tính.
 ko = %s에 연결한 친구가 휴대폰이나 PC로 참여합니다.
-ru = Друг на %s играет с телефона или компьютера.
+ru = Друг в сети %s играет с телефона или компьютера.
 
 [player2.joining]
 note = On the Player 2 page after Y left the handheld's own Wi-Fi for the network it was on: %s is the network's name, MyHome, which the handheld joins again before a friend can open the page there (a few seconds).
@@ -443,7 +443,7 @@ ja = 友だちが USB ケーブルでつないだパソコンで参加できま�
 it = Un amico gioca sul computer, tramite il cavo USB.
 vi = Bạn bè chơi trên máy tính, qua cáp USB.
 ko = USB 케이블로 연결한 컴퓨터에서 친구가 참여합니다.
-ru = Друг играет на компьютере по кабелю USB.
+ru = Друг играет на компьютере по USB-кабелю.
 
 [player2.failed]
 note = On the Player 2 page when it could not start, or stopped by itself during the game (its server ended, the Wi-Fi it made went away, or the network it was on did, or did not come back after the handheld's own Wi-Fi); A starts it again.

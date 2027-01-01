@@ -267,7 +267,7 @@ ja = %d日
 it = %d g
 vi = %d ng
 ko = %d일
-ru = %d д
+ru = %d д.
 
 [album.empty]
 note = An album with no picture in it (Favorites before the first favorite, Pictures before the first file): the one line in the middle of its page.
@@ -281,7 +281,7 @@ ja = ここにはまだ画像がありません
 it = Qui non ci sono ancora immagini
 vi = Ở đây chưa có ảnh nào
 ko = 아직 사진이 없어요
-ru = Здесь пока нет картинок
+ru = Здесь пока нет снимков
 
 [album.deleted_empty]
 note = Recently Deleted with nothing in it: the one line in the middle of its page. Says a deleted picture is kept 30 days.
@@ -295,7 +295,7 @@ ja = ここには何もありません。削除した画像は30日間残りま�
 it = Niente qui. Un'immagine eliminata resta 30 giorni.
 vi = Chưa có gì. Ảnh đã xóa được giữ 30 ngày.
 ko = 비어 있어요. 삭제한 사진은 30일 동안 남아요.
-ru = Здесь пусто. Удалённая картинка хранится 30 дней.
+ru = Здесь пусто. Удалённые снимки хранятся 30 дней.
 
 [album.moved]
 note = The pop-up after X on a picture: it is not gone, it is in Recently Deleted. tight: one line of a pop-up.
@@ -309,7 +309,7 @@ ja = 「最近削除した項目」に移しました
 it = Spostata in Eliminate di recente
 vi = Đã chuyển vào Đã xóa gần đây
 ko = 최근 삭제된 항목으로 옮겼어요
-ru = Теперь в «Недавно удалённых»
+ru = Перемещено в «Недавно удалённые»
 
 [album.restored]
 note = The pop-up after Restore on a picture in Recently Deleted: it is back in the Library. tight: one line of a pop-up.
@@ -407,7 +407,7 @@ ja = この画像を今すぐカードから削除しますか？元に戻せま
 it = Togliere questa immagine dalla scheda adesso? Non si può annullare.
 vi = Xóa ảnh này khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = 이 사진을 지금 카드에서 지울까요? 되돌릴 수 없습니다.
-ru = Убрать эту картинку с карты сейчас? Это нельзя отменить.
+ru = Удалить эту картинку с карты прямо сейчас? Это действие нельзя отменить.
 
 [album.full_ask]
 note = The question Delete asks when the card is so full that the picture cannot be kept in Recently Deleted (album.deleted), wrapped into lines over its two answers (Delete, Cancel), under the heading album.forever. Its last two sentences are album.forever_ask's.
@@ -421,7 +421,7 @@ ja = カードがいっぱいのため、この画像は「最近削除した項
 it = La scheda è piena, quindi questa immagine non può andare in Eliminate di recente. Togliere questa immagine dalla scheda adesso? Non si può annullare.
 vi = Thẻ nhớ đã đầy nên không thể chuyển ảnh này vào Đã xóa gần đây. Xóa ảnh này khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = 카드가 가득 차서 이 사진을 최근 삭제된 항목으로 옮길 수 없어요. 이 사진을 지금 카드에서 지울까요? 되돌릴 수 없습니다.
-ru = Карта заполнена, и картинка не может попасть в «Недавно удалённые». Убрать её с карты сейчас? Это нельзя отменить.
+ru = Карта заполнена, поэтому картинка не может попасть в «Недавно удалённые». Удалить её с карты прямо сейчас? Это действие нельзя отменить.
 
 [album.play]
 note = A row of a picture's menu in Album's viewer: start the game the screenshot is of. Title Case in English.
@@ -435,7 +435,7 @@ ja = ゲームをプレイ
 it = Gioca
 vi = Chơi
 ko = 게임 시작
-ru = Играть
+ru = Запустить игру
 
 [album.fav_add]
 note = A row of a picture's menu in Album's viewer: make the picture a favorite.
@@ -512,7 +512,7 @@ ja = この画像は表示できません
 it = Impossibile mostrare questa immagine
 vi = Không hiển thị được ảnh này
 ko = 이 사진은 표시할 수 없어요
-ru = Эту картинку нельзя показать
+ru = Не удалось отобразить картинку
 
 [album.hide_bars]
 note = The hint by A in Album's viewer: hide the name and the strip of pictures so the whole picture shows; A brings them back. tight
@@ -792,7 +792,7 @@ ja = ショートカットの入れ替え
 it = Scambia scorciatoie
 vi = Đổi phím tắt
 ko = 단축키 바꾸기
-ru = Обмен кнопок
+ru = Поменять кнопки местами
 
 [album.videos]
 note = The album of every screen recording and every clip on the card, between Pictures and the games' own. As a phone's Videos. tight: under an album's picture, and a page's heading.
@@ -869,7 +869,7 @@ ja = この録画を今すぐカードから削除しますか？元に戻せま
 it = Togliere questa registrazione dalla scheda adesso? Non si può annullare.
 vi = Xóa bản ghi này khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = 이 녹화를 지금 카드에서 지울까요? 되돌릴 수 없습니다.
-ru = Убрать эту запись с карты сейчас? Это нельзя отменить.
+ru = Удалить эту запись с карты? Это нельзя отменить.
 
 [album.mend_full]
 note = The pop-up on the home where a recording cut short waits to be repaired and the card has no room for it, first line; album.mend_wait under it. Short.
@@ -911,7 +911,7 @@ ja = スライドショー
 it = Avvia presentazione
 vi = Trình chiếu ảnh
 ko = 슬라이드쇼 재생
-ru = Слайд-шоу
+ru = Запустить слайд-шоу
 
 [album.clip_here]
 note = A clip (the last seconds of a game, saved from its rewind) that is paused, its menu's first row: the player plays the game on from that moment, for practice. Title Case in English.
@@ -1344,8 +1344,8 @@ it.one = La scheda è piena, quindi %d immagine non può andare in Eliminate di 
 it.other = La scheda è piena, quindi %d immagini non possono andare in Eliminate di recente. Toglierle dalla scheda adesso? Non si può annullare.
 vi = Thẻ nhớ đã đầy nên không thể chuyển %d mục vào Đã xóa gần đây. Xóa khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = 카드가 가득 차서 %d개를 최근 삭제된 항목으로 옮길 수 없어요. 지금 카드에서 지울까요? 되돌릴 수 없습니다.
-ru.one = Карта заполнена, и в «Недавно удалённые» не поместится картинок: %d. Убрать их с карты сейчас? Это нельзя отменить.
-ru.other = Карта заполнена, и в «Недавно удалённые» не поместится картинок: %d. Убрать их с карты сейчас? Это нельзя отменить.
+ru.one = Карта заполнена, и в «Недавно удалённые» не поместится картинок: %d. Удалить их с карты сейчас? Это нельзя отменить.
+ru.other = Карта заполнена, и в «Недавно удалённые» не поместится картинок: %d. Удалить их с карты сейчас? Это нельзя отменить.
 
 [album.n_faved]
 note = The pop-up after Add to Favorites on several. tight: one line of a pop-up.
@@ -1428,8 +1428,8 @@ it.one = Togliere %d immagine dalla scheda adesso? Non si può annullare.
 it.other = Togliere %d immagini dalla scheda adesso? Non si può annullare.
 vi = Xóa %d mục khỏi thẻ ngay bây giờ? Không thể hoàn tác.
 ko = %d개를 지금 카드에서 지울까요? 되돌릴 수 없습니다.
-ru.one = Убрать с карты сейчас картинок: %d? Это нельзя отменить.
-ru.other = Убрать с карты сейчас картинок: %d? Это нельзя отменить.
+ru.one = Удалить сейчас с карты картинок: %d? Это нельзя отменить.
+ru.other = Удалить сейчас с карты картинок: %d? Это нельзя отменить.
 
 [album.slideshow]
 note = The heading of the slideshow's Details, and its name alone: album.show is the row that starts it. One word where it can be.

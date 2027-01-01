@@ -145,7 +145,7 @@ it.one = %d gioco già presente sulla scheda
 it.other = %d giochi già presenti sulla scheda
 vi = %d trò chơi có sẵn trên thẻ
 ko = 카드에 들어 있던 게임 %d개
-ru.one = Игр из комплекта карты: %d
+ru.one = %d игра из комплекта карты
 ru.other = Игр из комплекта карты: %d
 
 [starter.delete_heading]
@@ -180,8 +180,8 @@ it.one = Eliminare il %d gioco gratis? I suoi salvataggi se ne vanno con lui. I 
 it.other = Eliminare i %d giochi gratis? I loro salvataggi se ne vanno con loro. I tuoi giochi restano. Non si può annullare.
 vi = Xóa %d trò chơi miễn phí? Bản lưu của chúng cũng bị xóa. Trò chơi của bạn vẫn còn. Không thể hoàn tác.
 ko = 무료 게임 %d개를 삭제할까요? 저장 데이터도 삭제됩니다. 내 게임은 유지됩니다. 되돌릴 수 없습니다.
-ru.one = Удалить бесплатную игру (%d)? Её сохранения тоже удалятся. Ваши игры останутся. Это нельзя отменить.
-ru.other = Удалить бесплатные игры (%d)? Их сохранения тоже удалятся. Ваши игры останутся. Это нельзя отменить.
+ru.one = Удалить %d бесплатную игру? Её сохранения тоже удалятся. Ваши игры останутся. Это действие нельзя отменить.
+ru.other = Удалить бесплатные игры (%d)? Их сохранения тоже удалятся. Ваши игры останутся. Это действие нельзя отменить.
 
 [starter.delete_ask_sync]
 note = The same question while Sync is on: the saves stay, here and on the other devices; %d is how many
@@ -201,5 +201,5 @@ it.one = Eliminare il %d gioco gratis? I suoi salvataggi restano, qui e sugli al
 it.other = Eliminare i %d giochi gratis? I loro salvataggi restano, qui e sugli altri dispositivi. Restano anche i tuoi giochi.
 vi = Xóa %d trò chơi miễn phí? Bản lưu của chúng vẫn còn, ở đây và trên các thiết bị khác. Trò chơi của bạn cũng vẫn còn.
 ko = 무료 게임 %d개를 삭제할까요? 저장 데이터는 이 기기와 다른 기기에 남습니다. 내 게임도 유지됩니다.
-ru.one = Удалить бесплатную игру (%d)? Её сохранения останутся здесь и на других ваших устройствах. Ваши игры тоже останутся.
+ru.one = Удалить %d бесплатную игру? Её сохранения останутся здесь и на других ваших устройствах. Ваши игры тоже останутся.
 ru.other = Удалить бесплатные игры (%d)? Их сохранения останутся здесь и на других ваших устройствах. Ваши игры тоже останутся.

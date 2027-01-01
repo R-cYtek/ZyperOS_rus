@@ -723,7 +723,7 @@ ja = 動画が停止しました
 it = Video bloccato
 vi = Video bị dừng
 ko = 동영상 멈춤
-ru = Видео остановлено
+ru = Видео зависло
 
 [immich.no_reply]
 note = Album. The route is available but this request timed out.
@@ -793,7 +793,7 @@ ja = 両方を確認して入力し直してください
 it = Controlla entrambe e riscrivile
 vi = Kiểm tra rồi gõ lại
 ko = 확인하고 다시 입력하세요
-ru = Проверьте их и введите снова
+ru = Проверьте данные и введите их снова
 
 [immich.old]
 note = A page's heading: the server's Immich is an older version than ZyperOS needs.
@@ -933,7 +933,7 @@ ja = 今すぐバックアップ
 it = Backup adesso
 vi = Sao lưu ngay
 ko = 지금 백업
-ru = Копировать сейчас
+ru = Скопировать сейчас
 
 [immich.photos_here]
 note = A row of Immich's settings: All Photos, Some Albums or None.
@@ -975,7 +975,7 @@ ja = 画像はカードにも Immich にも残ります。
 it = Tutto resta sulla scheda e in Immich.
 vi = Mọi ảnh vẫn còn trên thẻ và trong Immich.
 ko = 사진은 카드와 Immich에 그대로 있어요.
-ru = Все картинки остаются на карте и в Immich.
+ru = Все снимки останутся на карте и в Immich.
 
 [immich.disconnecting]
 note = While the key is taken off the server.
@@ -1003,7 +1003,7 @@ ja = 解除しました。画像は Immich に残ります
 it = Disconnesso. Le foto restano in Immich
 vi = Đã ngắt. Ảnh vẫn còn trong Immich
 ko = 연결을 끊었어요. 사진은 Immich에 있어요
-ru = Отключено. Картинки остаются в Immich
+ru = Отключено. Снимки останутся в Immich
 
 [immich.key_left]
 note = The message after Disconnect when the server was not told (no answer, or away from home): its key is still there. %s is the key's name.
@@ -1017,7 +1017,7 @@ ja = この本体では解除しました。Immich にキー「%s」が残って
 it = Disconnesso qui. Immich ha ancora la chiave "%s": eliminala lì.
 vi = Đã ngắt ở đây. Immich vẫn còn khóa "%s": hãy xóa nó ở đó.
 ko = 여기서는 끊었어요. Immich에 "%s" 키가 남아 있으니 거기서 지우세요.
-ru = Здесь отключено. В Immich остался ключ «%s»: удалите его там.
+ru = Отключено на консоли. В Immich остался ключ «%s» — удалите его там.
 
 [immich.st_off]
 note = The value of MENU's Immich row when it is connected and Back Up Screenshots is off. Short.
@@ -1031,7 +1031,7 @@ ja = バックアップはオフ
 it = Backup disattivato
 vi = Sao lưu tắt
 ko = 백업 꺼짐
-ru = Копии выкл.
+ru = Копирование выкл.
 
 [immich.st_done]
 note = The backup's state, at the right of Album's first heading and in the settings: the server has every screenshot and recording, it said so just now. It names screenshots because the player's own pictures (the Pictures folder) are never backed up. Short.
@@ -1059,7 +1059,7 @@ ja = バックアップ中 %d/%d
 it = Backup %d di %d
 vi = Đang sao lưu %d/%d
 ko = 백업 중 %d/%d
-ru = Копируется %d из %d
+ru = Копирование: %d из %d
 
 [immich.st_wifi]
 note = The backup's state with no network: how many files wait. Short.
@@ -1079,7 +1079,7 @@ it.one = %d aspetta il Wi-Fi
 it.other = %d aspettano il Wi-Fi
 vi = %d chờ Wi-Fi
 ko = %d개 Wi-Fi 대기
-ru.one = Ждут Wi-Fi: %d
+ru.one = Ждёт Wi-Fi: %d
 ru.other = Ждут Wi-Fi: %d
 
 [immich.st_battery]
@@ -1100,7 +1100,7 @@ it.one = Batteria scarica: %d
 it.other = Batteria scarica: %d
 vi = %d chờ: pin yếu
 ko = %d개 대기: 배터리 부족
-ru.one = Мало заряда, ждут: %d
+ru.one = Мало заряда, ждёт: %d
 ru.other = Мало заряда, ждут: %d
 
 [immich.st_screen]
@@ -1121,7 +1121,7 @@ it.one = Schermo in uso: %d
 it.other = Schermo in uso: %d
 vi = %d chờ: ghi/chia sẻ
 ko = %d개 대기: 녹화/공유
-ru.one = Экран занят, ждут: %d
+ru.one = Экран занят, ждёт: %d
 ru.other = Экран занят, ждут: %d
 
 [immich.st_home]
@@ -1142,7 +1142,7 @@ it.one = %d in attesa: Wi-Fi di casa
 it.other = %d in attesa: Wi-Fi di casa
 vi = %d chờ Wi-Fi ở nhà
 ko = %d개 집 Wi-Fi 대기
-ru.one = Ждут дом. Wi-Fi: %d
+ru.one = Ждёт дом. Wi-Fi: %d
 ru.other = Ждут дом. Wi-Fi: %d
 
 [immich.st_mesh]
@@ -1163,7 +1163,7 @@ it.one = %d in attesa: Rete privata
 it.other = %d in attesa: Rete privata
 vi = %d chờ Mạng riêng
 ko = %d개 사설 네트워크 대기
-ru.one = Ждут частную сеть: %d
+ru.one = Ждёт частную сеть: %d
 ru.other = Ждут частную сеть: %d
 
 [immich.st_server]
@@ -1184,7 +1184,7 @@ it.one = Nessuna risposta: %d
 it.other = Nessuna risposta: %d
 vi = %d chờ: không trả lời
 ko = %d개 대기: 응답 없음
-ru.one = Нет ответа, ждут: %d
+ru.one = Нет ответа, ждёт: %d
 ru.other = Нет ответа, ждут: %d
 
 [immich.st_other]
@@ -1213,7 +1213,7 @@ ja = 新しいカード：未バックアップ
 it = Nuova scheda, no backup
 vi = Thẻ mới, chưa sao lưu
 ko = 새 카드, 백업 안 됨
-ru = Новая карта, копий нет
+ru = Новая карта, без копии
 
 [immich.st_not_taken]
 note = The backup's state when the server refused some files: how many. Short.
@@ -1262,7 +1262,7 @@ ja = Immich がこれらのファイルを受け付けませんでした。空�
 it = Immich non ha preso questi file. Forse è pieno. Backup adesso riprova.
 vi = Immich không nhận các tệp này. Có thể đã đầy. Sao lưu ngay sẽ thử lại.
 ko = Immich가 이 파일들을 받지 않았어요. 꽉 찼을 수 있어요. 지금 백업으로 다시 시도하세요.
-ru = Immich не принял эти файлы. Возможно, он полон. «Копировать сейчас» пробует снова.
+ru = Immich не принял эти файлы. Возможно, хранилище переполнено. «Скопировать сейчас» повторит попытку.
 
 [immich.why_server]
 note = A on the state that the server did not answer.
@@ -1276,7 +1276,7 @@ ja = サーバーの応答がありません。ZyperOS は次のゲームのあ�
 it = Il server non ha risposto. ZyperOS riprova dopo il tuo prossimo gioco.
 vi = Máy chủ không trả lời. ZyperOS sẽ thử lại sau game kế tiếp của bạn.
 ko = 서버가 응답하지 않았어요. 다음 게임이 끝나면 ZyperOS가 다시 시도해요.
-ru = Сервер не ответил. ZyperOS попробует снова после следующей игры.
+ru = Сервер не ответил. ZyperOS повторит попытку после следующей игры.
 
 [immich.why_home]
 note = A on that state, and Back Up Now there: why nothing goes, and where it does. %s is the name of the Wi-Fi the player signed in on.
@@ -1290,7 +1290,7 @@ ja = このアドレスは安全ではないため、ZyperOS はサインイン�
 it = Questo indirizzo non è sicuro: ZyperOS lo usa solo sul Wi-Fi in cui hai fatto l'accesso, %s.
 vi = Địa chỉ này không an toàn nên ZyperOS chỉ dùng nó trên Wi-Fi bạn đã đăng nhập: %s.
 ko = 안전하지 않은 주소라서 ZyperOS는 로그인한 Wi-Fi에서만 사용해요: %s
-ru = Адрес не защищён, поэтому ZyperOS использует его только в сети Wi-Fi, где вы входили: %s.
+ru = Этот адрес не защищён, поэтому ZyperOS использует его только в той сети Wi-Fi, где вы вошли: %s.
 
 [immich.why_mesh]
 note = A message: the server's address is one of the player's private network (http://100.64.0.0 to 100.127.255.255), and that network is off or does not reach it. Said when it is typed, and by A on the state above. Connections is MENU's tab.
@@ -1318,7 +1318,7 @@ ja = このカードの画像を %s にバックアップしますか？
 it = Fare il backup delle immagini di questa scheda su %s?
 vi = Sao lưu ảnh của thẻ này vào %s?
 ko = 이 카드의 사진을 %s에 백업할까요?
-ru = Копировать картинки этой карты в %s?
+ru = Скопировать снимки с этой карты в %s?
 
 [immich.card_yes]
 note = The answer that does it. One or two words.
@@ -1332,7 +1332,7 @@ ja = バックアップ
 it = Backup
 vi = Sao lưu
 ko = 백업
-ru = Копировать
+ru = Скопировать
 
 [immich.in_immich]
 note = A picture's menu, the line that says where it is: on the player's server.
@@ -1374,7 +1374,7 @@ ja = このカードにあり、バックアップ待ちです
 it = Su questa scheda, in attesa di backup
 vi = Trên thẻ này, chờ sao lưu
 ko = 이 카드에 있고 백업을 기다려요
-ru = На карте, ждёт копирования
+ru = На этой карте, ждёт копирования
 
 [immich.saved_only]
 note = Album's Immich tab with no network: only the photos seen before show. A pill over the grid. Short.
@@ -1402,7 +1402,7 @@ ja = 自宅の Wi-Fi 以外：保存済みの画像のみ
 it = Fuori casa: solo foto salvate
 vi = Không ở nhà: chỉ ảnh đã lưu
 ko = 집 Wi-Fi 아님: 저장된 사진만
-ru = Не дома: только сохранённое
+ru = Не домашний Wi-Fi: только сохранённое
 
 [immich.mesh_only]
 note = The Immich tab's pill while Private Network does not reach the server: only pictures kept on the card show. Short.
@@ -1444,7 +1444,7 @@ ja = 保存済みの画像はありません
 it = Nessuna foto salvata
 vi = Chưa có ảnh nào được lưu
 ko = 저장된 사진이 없어요
-ru = Нет сохранённых картинок
+ru = Нет сохранённых снимков
 
 [immich.save]
 note = A row of an Immich photo's menu: a copy into the card's Pictures folder.
@@ -1500,7 +1500,7 @@ ja = 画像を保存できませんでした。Wi-Fi とカードを確認して
 it = La foto non è stata salvata. Controlla Wi-Fi e scheda e riprova.
 vi = Ảnh chưa được lưu. Kiểm tra Wi-Fi và thẻ rồi thử lại.
 ko = 사진을 저장하지 못했어요. Wi-Fi와 카드를 확인하고 다시 시도하세요.
-ru = Картинка не сохранена. Проверьте Wi-Fi и карту и попробуйте снова.
+ru = Изображение не сохранено. Проверьте Wi-Fi и карту и попробуйте снова.
 
 [immich.st_net]
 note = A status at a row's right side: the handheld is on another Private Network than the one the player signed in to Immich on. Short.
@@ -1528,7 +1528,7 @@ ja = この本体は今、別の専用ネットワークにあります。ここ
 it = Questa console ora è su un'altra Rete privata. Anche qui %s è il tuo server Immich?
 vi = Máy này hiện ở một Mạng riêng khác. Ở đây %s cũng là máy chủ Immich của bạn chứ?
 ko = 이 기기는 지금 다른 사설 네트워크에 있어요. 여기서도 %s 주소가 내 Immich 서버인가요?
-ru = Консоль теперь в другой частной сети. %s и здесь ваш сервер Immich?
+ru = Консоль сейчас в другой частной сети. %s — ваш сервер Immich и здесь?
 
 [immich.net_yes]
 note = The button that says yes to immich.net_ask. Short.
@@ -1576,8 +1576,8 @@ it.one = %d non più in Immich
 it.other = %d non più in Immich
 vi = Immich thiếu: %d
 ko = %d개가 Immich에 없어요
-ru.one = Пропало из Immich: %d
-ru.other = Пропало из Immich: %d
+ru.one = Пропал из Immich: %d
+ru.other = Пропали из Immich: %d
 
 [immich.on_seen]
 note = A picture's menu, the line that says where it is, with no connection now: on the card, and the server had it when it was last asked. %s is when, as "today 21:40" or "3d ago".
@@ -1591,7 +1591,7 @@ ja = このカードにあり、Immich で確認：%s
 it = Su questa scheda, visto in Immich %s
 vi = Trên thẻ này, thấy trong Immich %s
 ko = 이 카드에 있음, %s Immich에서 확인
-ru = На карте, в Immich было %s
+ru = На этой карте, было в Immich %s
 
 [immich.on_gone]
 note = The same line for a screenshot that was backed up and was deleted on the server since.
@@ -1605,7 +1605,7 @@ ja = このカードにあり、Immich にはもうありません
 it = Su questa scheda, non più in Immich
 vi = Trên thẻ này, không còn trong Immich
 ko = 이 카드에 있고 Immich에는 이제 없어요
-ru = На карте, в Immich больше нет
+ru = На этой карте, больше нет в Immich
 
 [immich.stays]
 note = Added to the question before a screenshot is deleted from the card for good, when the server said a moment ago that it has it. One short sentence.
@@ -1619,7 +1619,7 @@ ja = Immich には残ります。
 it = Resta in Immich.
 vi = Ảnh vẫn còn trong Immich.
 ko = Immich에는 남아요.
-ru = Копия в Immich останется.
+ru = Копия останется в Immich.
 
 [immich.gone_ask]
 note = The question at A on immich.st_gone: send those files to the server again? Send Again and Cancel under it.
@@ -1639,8 +1639,8 @@ it.one = %d file non è più in Immich. Forse è stato eliminato lì di proposit
 it.other = %d file non sono più in Immich. Forse sono stati eliminati lì di proposito. Inviarli di nuovo?
 vi = %d tệp không còn trong Immich. Có thể chúng đã được cố ý xóa ở đó. Gửi lại chứ?
 ko = 파일 %d개가 Immich에 없어요. 거기서 일부러 지웠을 수도 있어요. 다시 보낼까요?
-ru.one = Этого файла больше нет в Immich (%d). Возможно, его там удалили. Отправить снова?
-ru.other = Файлов больше нет в Immich: %d. Возможно, их там удалили. Отправить снова?
+ru.one = %d файл больше не найден в Immich. Возможно, он был там удалён. Отправить его снова?
+ru.other = Файлов больше не найдено в Immich: %d. Возможно, они были там удалены. Отправить их снова?
 
 [immich.gone_yes]
 note = Its yes. Title Case in English. Short.
@@ -1674,8 +1674,8 @@ it.one = %d file è nel Cestino di Immich. Puoi ripristinarlo lì.
 it.other = %d file sono nel Cestino di Immich. Puoi ripristinarli lì.
 vi = %d tệp đang ở Thùng rác của Immich. Bạn có thể khôi phục ở đó.
 ko = 파일 %d개가 Immich 휴지통에 있어요. 거기서 복원할 수 있어요.
-ru.one = Файл в корзине Immich (%d). Восстановить можно там.
-ru.other = Файлов в корзине Immich: %d. Восстановить можно там.
+ru.one = %d файл находится в корзине Immich. Вы можете восстановить его там.
+ru.other = Файлов в корзине Immich: %d. Вы можете восстановить их там.
 
 [immich.need_line]
 note = Under the heading What You Need (mesh.need_heading), on a page for a player who has no Immich server yet. One line.
@@ -1689,7 +1689,7 @@ ja = Immich は無料で、ZyperOS とは別です。
 it = Immich è gratis e non fa parte di ZyperOS.
 vi = Immich miễn phí và không thuộc ZyperOS.
 ko = Immich는 무료이며 ZyperOS의 일부가 아니에요.
-ru = Immich бесплатен и не входит в ZyperOS.
+ru = Immich бесплатен и не является частью ZyperOS.
 
 [immich.need_server]
 note = The first of three steps there, beside a QR code of the guide's page. Three lines at most.
@@ -1703,7 +1703,7 @@ ja = パソコンか自宅サーバーに Immich を入れます。
 it = Immich installato sul tuo computer o server di casa.
 vi = Immich được cài trên máy tính hoặc máy chủ nhà bạn.
 ko = 내 컴퓨터나 홈 서버에 설치한 Immich.
-ru = Immich на вашем ПК или домашнем сервере.
+ru = Immich, установленный на ваш ПК или домашний сервер.
 
 [immich.need_account]
 note = The second step. Two lines at most.
@@ -1731,4 +1731,4 @@ ja = 次に、ここでそのアドレスを使って接続します。
 it = Poi connettiti qui con il suo indirizzo.
 vi = Sau đó kết nối tại đây bằng địa chỉ của nó.
 ko = 그런 다음 여기서 그 주소로 연결하세요.
-ru = Затем подключитесь здесь по его адресу.
+ru = Затем подключитесь здесь, указав его адрес.

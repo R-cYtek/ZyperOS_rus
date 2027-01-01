@@ -243,8 +243,8 @@ it.one = Stati salvati di %d gioco non giocato da un anno. I salvataggi restano.
 it.other = Stati salvati di %d giochi non giocati da un anno. I salvataggi restano.
 vi = Điểm lưu của %d trò chơi không chơi trong một năm. Bản lưu vẫn còn.
 ko = 1년간 실행하지 않은 게임 %d개의 상태 저장입니다. 게임 내 저장은 유지됩니다.
-ru.one = Сохранения состояния игр, в которые не играли год: %d. Сохранения остаются.
-ru.other = Сохранения состояния игр, в которые не играли год: %d. Сохранения остаются.
+ru.one = Быстрые сохранения %d игры, в которую не играли год. Сохранения остаются.
+ru.other = Быстрые сохранения %d игр, в которые не играли год. Сохранения остаются.
 
 [storage.unused_ask]
 note = The yes/no question for Unused Art; %s is the room it gives back ("1.2 GB"). A fetch is MENU > Scraper's, which can get them again.
@@ -258,7 +258,7 @@ ja = カードにもうないゲームのパッケージ画像と動画プレビ
 it = Eliminare copertine e anteprime video dei giochi non più sulla scheda? %s. Si possono scaricare di nuovo.
 vi = Xóa ảnh bìa và video xem trước của trò chơi không còn trên thẻ nhớ? %s. Có thể tải lại sau.
 ko = 카드에 없는 게임의 표지와 영상을 삭제할까요? %s. 나중에 다시 받을 수 있습니다.
-ru = Удалить обложки и видеоролики игр, которых больше нет на карте? %s. Загрузка может вернуть их.
+ru = Удалить обложки и видеоролики игр, которых больше нет на карте? %s. Их можно будет скачать снова.
 
 [storage.unused_heading]
 note = The heading of the question for Unused Art. A heading, the action.
@@ -292,8 +292,8 @@ it.one = Eliminare gli stati salvati di %d gioco non giocato da un anno? %s. I s
 it.other = Eliminare gli stati salvati di %d giochi non giocati da un anno? %s. I loro salvataggi restano.
 vi = Xóa điểm lưu của %d trò chơi không chơi trong một năm? %s. Bản lưu vẫn còn.
 ko = 1년간 실행하지 않은 게임 %d개의 상태 저장을 삭제할까요? %s. 게임 내 저장은 유지됩니다.
-ru.one = Удалить сохранения состояния игр, в которые не играли год: %d? %s. Сохранения останутся.
-ru.other = Удалить сохранения состояния игр, в которые не играли год: %d? %s. Сохранения останутся.
+ru.one = Удалить быстрые сохранения %d игры, в которую не играли год? %s. Сохранения останутся.
+ru.other = Удалить быстрые сохранения %d игр, в которые не играли год? %s. Сохранения останутся.
 
 [storage.ds_copies]
 note = A recommendation's row: the copies DSperate unpacked of zipped Nintendo DS games (in .dsperate beside them), kept so a game starts at once; they can be deleted and are unpacked again when the game starts. tight
@@ -349,7 +349,7 @@ ja = 古いステートセーブを削除
 it = Elimina stati salvati vecchi
 vi = Xóa điểm lưu cũ
 ko = 오래된 상태 저장 삭제
-ru = Удалить старые сохранения состояния
+ru = Удалить старые быстрые сохранения
 
 [storage.ds_heading]
 note = The heading of the question for Unpacked DS Games. A heading, the action.
@@ -484,7 +484,7 @@ ja = %s の動画プレビューすべて。もう一度取得できます。
 it = Tutte le anteprime video di %s. Si possono scaricare di nuovo.
 vi = Mọi video xem trước của %s. Có thể tải lại sau.
 ko = %s의 모든 미리보기 영상입니다. 다시 받을 수 있습니다.
-ru = Все видеоролики %s. Загрузка может вернуть их.
+ru = Все видеоролики %s. Их можно будет скачать снова.
 
 [storage.last_played]
 note = A part of a game's line under the list: when it was last played; %s is "3mo ago", "yesterday" (stats.*). Lowercase.
@@ -498,7 +498,7 @@ ja = 最後にプレイ：%s
 it = ultima volta %s
 vi = chơi lần cuối %s
 ko = 마지막 플레이 %s
-ru = последняя игра %s
+ru = последний запуск: %s
 
 [storage.never_played]
 note = A game's line under the list when it was never played. Lowercase.
@@ -526,7 +526,7 @@ ja = カードを計測中
 it = Misurazione della scheda
 vi = Đang đo thẻ nhớ
 ko = 카드 용량 계산 중
-ru = Измерение карты
+ru = Анализ карты
 
 [storage.progress]
 note = Under it: the system being measured and how far, "PlayStation · 41 of 116"; %s is the system, then two counts.
@@ -568,7 +568,7 @@ ja = 計測中…
 it = Misurazione...
 vi = Đang đo...
 ko = 계산 중...
-ru = Измерение...
+ru = Измерение…
 
 [storage.orphan_caption]
 note = The line under the list for a folder on the Ports shelf whose script is not on the card (a PortMaster port that cannot start): what it is.
@@ -596,7 +596,7 @@ ja = %s を削除しますか？スクリプトがカードにないため起動
 it = Eliminare %s? Il suo script non è sulla scheda, quindi non può avviarsi. %s. Non si può annullare.
 vi = Xóa %s? Không có tập lệnh của nó trên thẻ nhớ, nên không khởi động được. %s. Không thể hoàn tác.
 ko = %s 항목을 삭제할까요? 실행 스크립트가 없어 실행할 수 없습니다. %s. 되돌릴 수 없습니다.
-ru = Удалить %s? Его скрипта нет на карте, поэтому он не запускается. %s. Это нельзя отменить.
+ru = Удалить %s? Его скрипта нет на карте, поэтому он не может запуститься. %s. Это действие нельзя отменить.
 
 [storage.rest]
 note = The last row on a system's page: the files in its folders that no game on it owns (art of games gone, a loose file), so the rows add up. tight
@@ -624,7 +624,7 @@ ja = どのゲームのものでもない、フォルダー内のファイル
 it = File delle sue cartelle che non sono di nessun gioco
 vi = Tệp trong các thư mục không thuộc trò chơi nào
 ko = 게임에 속하지 않은 폴더 내 파일
-ru = Файлы в его папках, которые не принадлежат ни одной игре
+ru = Файлы в её папках, не принадлежащие ни одной игре
 
 [storage.sort_size]
 note = The order of a Storage list, beside Y under it: the largest first. tight
@@ -673,7 +673,7 @@ ja = %s と中身をすべて削除しますか？%s。元に戻せません。
 it = Eliminare %s e tutto ciò che contiene? %s. Non si può annullare.
 vi = Xóa %s và mọi thứ bên trong? %s. Không thể hoàn tác.
 ko = %s 폴더와 모든 내용을 삭제할까요? %s. 되돌릴 수 없습니다.
-ru = Удалить %s и всё в ней? %s. Это нельзя отменить.
+ru = Удалить %s и всё содержимое? %s. Это действие нельзя отменить.
 
 [storage.media_ask_file]
 note = The yes/no question for a single song, book or video on a media page; the first %s is its name, the second the room it gives back.
@@ -687,7 +687,7 @@ ja = %s を削除しますか？%s。元に戻せません。
 it = Eliminare %s? %s. Non si può annullare.
 vi = Xóa %s? %s. Không thể hoàn tác.
 ko = %s 파일을 삭제할까요? %s. 되돌릴 수 없습니다.
-ru = Удалить %s? %s. Это нельзя отменить.
+ru = Удалить %s? %s. Это действие нельзя отменить.
 
 [storage.media_heading_folder]
 note = The heading of the question for an album, a book or a folder of videos on a media page (storage.media_ask_folder). A heading, the action.
@@ -729,7 +729,7 @@ ja = 上のどの行にも入らない、フォルダー内のファイル：カ
 it = File delle sue cartelle che non sono di nessuna riga: copertine, playlist
 vi = Tệp trong các thư mục không thuộc mục nào ở trên: ảnh bìa, danh sách phát
 ko = 위 항목에 포함되지 않은 표지·재생 목록 등의 파일
-ru = Файлы в его папках, которых нет в строках выше: обложки, плейлисты
+ru = Файлы в её папках, не попавшие в строки выше: обложки, плейлисты
 
 [storage.apps_rest_caption]
 note = The line under the list for the last row (Other Files) on Apps' page in Storage: what the Apps folder holds that is no app's own, so the rows add up: the store's list and the files apps share. As storage.media_rest_caption.
@@ -743,12 +743,12 @@ ja = 上のどのアプリにも入らないファイル：ストアの一覧、
 it = File che non sono di nessuna app: l'elenco dello store, ciò che le app condividono
 vi = Tệp không thuộc ứng dụng nào ở trên: danh sách của cửa hàng, phần ứng dụng dùng chung
 ko = 위 앱에 포함되지 않은 파일: 스토어 목록, 앱이 함께 쓰는 파일
+ru = Файлы, не относящиеся к приложениям выше: каталог магазина, общие данные приложений
 
 # A second card (MENU > System > Storage on a handheld with two card slots,
 # DESIGN.md 11.32): a tab for each card, the second card's own rows, Eject,
 # and what its tab says when it has no card to show. The cards' names are
 # card2.txt's; the slot's name ("TF2") comes from the handheld.
-ru = Файлы в его папках, не попавшие в строки выше: обложки, плейлисты
 
 [storage.free_two]
 note = The MENU row's value with a second card in: the system card's room left, then the second card's ("36.2 + 76.8 GB free"). The first %s leaves out its unit when both have the same one. Lowercase, as storage.free. Where the row's name is long (Almacenamiento, Armazenamento, Archiviazione) the two sizes alone, which is all its row has room for. tight
@@ -818,7 +818,7 @@ ja = ゲームがライブラリに加わります
 it = I suoi giochi entrano nella libreria
 vi = Trò chơi của thẻ đã vào thư viện
 ko = 이 카드의 게임을 라이브러리에 추가해요
-ru = Её игры добавятся в библиотеку
+ru = Её игры добавлены в библиотеку
 
 [storage.card2_left]
 note = The pop-up at the top when Use for Games is turned off: the second card's games leave the library (they stay on the card). Sentence case, no full stop.
@@ -832,7 +832,7 @@ ja = ゲームがライブラリから外れます
 it = I suoi giochi escono dalla libreria
 vi = Trò chơi của thẻ đã rời thư viện
 ko = 이 카드의 게임을 라이브러리에서 숨겨요
-ru = Её игры уйдут из библиотеки
+ru = Её игры убраны из библиотеки
 
 [storage.card2_pm]
 note = The second card's row under Use for Games: whether PortMaster keeps its ports on this card (value On or Off). PortMaster is a name. A row, the action.
@@ -860,7 +860,7 @@ ja = PortMaster はこのカードに移植ゲームをインストールし、�
 it = PortMaster installa i port su questa scheda e mostra quelli presenti.
 vi = PortMaster cài port vào thẻ này và hiển thị các port có trên thẻ.
 ko = PortMaster가 이 카드에 포트를 설치하고 카드에 있는 포트를 보여줘요.
-ru = PortMaster ставит порты на эту карту и показывает их.
+ru = PortMaster устанавливает порты на эту карту и показывает их.
 
 [storage.card2_pm_off]
 note = The line under the list for Use for PortMaster while it is off. A sentence, at most two lines.
@@ -874,7 +874,7 @@ ja = PortMaster はシステムカードに移植ゲームをインストール�
 it = PortMaster installa i port sulla scheda di sistema.
 vi = PortMaster cài port vào thẻ hệ thống.
 ko = PortMaster가 시스템 카드에 포트를 설치해요.
-ru = PortMaster ставит порты на системную карту.
+ru = PortMaster устанавливает порты на системную карту.
 
 [storage.card2_pm_joined]
 note = The pop-up at the top when Use for PortMaster is turned on. Sentence case, no full stop (a pop-up).
@@ -944,7 +944,7 @@ ja = 取り出しています...
 it = Espulsione...
 vi = Đang tháo thẻ...
 ko = 꺼내는 중...
-ru = Извлечение...
+ru = Извлечение…
 
 [storage.card2_ejected]
 note = The pop-up after Eject, and the second card's tab after it: the card is unmounted and can be pulled out. Sentence case, no full stop.
@@ -1020,8 +1020,8 @@ it.one = %d gioco è su entrambe le schede: questo elimina la copia di questa sc
 it.other = %d giochi sono su entrambe: questo elimina le copie di questa scheda. I salvataggi restano.
 vi = %d trò chơi có trên cả hai thẻ: mục này xóa bản trên thẻ này. Bản lưu vẫn còn.
 ko = 게임 %d개가 두 카드에 모두 있어요. 이 카드의 복사본만 지워요. 저장 데이터는 남아요.
-ru.one = Игр на обеих картах: %d — это удалит копии на этой карте. Сохранения останутся.
-ru.other = Игр на обеих картах: %d — это удалит копии на этой карте. Сохранения останутся.
+ru.one = На обеих картах найдено игр: %d — это удалит копии на этой карте. Сохранения останутся.
+ru.other = На обеих картах найдено игр: %d — это удалит копии на этой карте. Сохранения останутся.
 
 [storage.card2_both_heading]
 note = The heading of the question for Games on Both Cards. A heading, the action.
@@ -1055,8 +1055,8 @@ it.one = Eliminare la copia sulla seconda scheda di %d gioco che ha anche la sch
 it.other = Eliminare le copie sulla seconda scheda di %d giochi che ha anche la scheda di sistema? %s. Le copie della scheda di sistema e i loro salvataggi restano.
 vi = Xóa bản trên thẻ thứ hai của %d trò chơi mà thẻ hệ thống cũng có? %s. Bản trên thẻ hệ thống và bản lưu vẫn còn.
 ko = 시스템 카드에도 있는 게임 %d개의 복사본을 두 번째 카드에서 지울까요? %s. 시스템 카드의 게임과 저장 데이터는 남아요.
-ru.one = Удалить копии на второй карте для игр, которые есть и на системной (%d)? %s. Копии на системной карте и сохранения останутся.
-ru.other = Удалить копии на второй карте для игр, которые есть и на системной (%d)? %s. Копии на системной карте и сохранения останутся.
+ru.one = Удалить копию на второй карте для %d игры, которая есть и на системной? %s. Копия на системной карте и её сохранения останутся.
+ru.other = Удалить со второй карты копии %d игр, которые есть и на системной карте? %s. Копии на системной карте и сохранения останутся.
 
 [storage.card2_other_caption]
 note = The line under the list for the second card's Other row: files on it that no system's folder holds (another firmware's own, BIOS, the filesystem's tables). A phrase.
@@ -1161,7 +1161,7 @@ ja = カード自体の記録のエラーを直します
 it = Corregge gli errori nei registri della scheda
 vi = Sửa lỗi trong dữ liệu quản lý của thẻ
 ko = 카드 자체의 기록 오류를 수정해요
-ru = Исправляет ошибки в собственных записях карты
+ru = Исправляет ошибки в служебных записях карты
 
 [storage.card2_repair_heading]
 note = The heading of the question that Repair asks. A heading, the action.
@@ -1189,7 +1189,7 @@ ja = カード自体の記録を直して、フォルダを読み取れるよう
 it = Corregge i registri della scheda, così le cartelle si possono leggere. Alcuni file danneggiati potrebbero essere troncati.
 vi = Thao tác này sửa dữ liệu quản lý của thẻ, để đọc được các thư mục. Vài tệp bị hỏng có thể bị cắt bớt.
 ko = 카드 자체의 기록을 고쳐 폴더를 읽을 수 있게 해요. 손상된 파일 일부가 잘릴 수 있어요.
-ru = Исправляет собственные записи карты, чтобы папки читались. Несколько повреждённых файлов могут обрезаться.
+ru = Исправляет служебные записи карты, чтобы папки снова читались. Часть повреждённых файлов может быть обрезана.
 
 [storage.card2_repairing]
 note = The message while cardslot repairs the second card and the page reads it again. Ends in an ellipsis, as every "-ing" message.
@@ -1203,7 +1203,7 @@ ja = 修復中...
 it = Riparazione...
 vi = Đang sửa lỗi...
 ko = 복구 중...
-ru = Восстановление...
+ru = Восстановление…
 
 [storage.card2_repaired]
 note = Said after the repair when its check finds nothing wrong and every folder reads. Two short sentences.
@@ -1251,8 +1251,8 @@ it.one = Riparata, ma una parte è ancora danneggiata. %d cartella non si può a
 it.other = Riparata, ma una parte è ancora danneggiata. %d cartelle non si possono ancora leggere.
 vi = Đã sửa, nhưng vẫn còn chỗ bị hỏng. Vẫn không đọc được %d thư mục.
 ko = 복구했지만 폴더 %d개는 아직 읽을 수 없어요.
-ru.one = Восстановлено, но часть данных всё ещё повреждена. Не читается папок: %d.
-ru.other = Восстановлено, но часть данных всё ещё повреждена. Не читается папок: %d.
+ru.one = Восстановлено, но часть данных всё ещё повреждена. %d папка всё ещё не читается.
+ru.other = Восстановлено, но часть данных всё ещё повреждена. Папок не читается: %d.
 
 [storage.card2_repair_busy]
 note = Said when cardslot refused the repair because a program still has a file open on the card. A sentence.
@@ -1308,7 +1308,7 @@ ja = カードを入れると、空き容量とゲームが表示されます。
 it = Inseriscine una per vederne spazio e giochi.
 vi = Hãy lắp thẻ để xem dung lượng và trò chơi.
 ko = 카드를 넣으면 여유 공간과 게임을 볼 수 있어요.
-ru = Вставьте её, чтобы увидеть место и игры.
+ru = Вставьте карту, чтобы увидеть её объём и игры.
 
 [storage.card2_reading]
 note = The second card's tab while the card that was just put in is being read (mounted). Sentence case, no full stop.
@@ -1364,7 +1364,7 @@ ja = 電源が切れる前に取り出されていませんでした。大きな
 it = Non è stata espulsa prima dello spegnimento. Le schede grandi richiedono minuti.
 vi = Thẻ chưa được tháo trước khi mất điện. Thẻ lớn có thể mất vài phút.
 ko = 전원이 꺼지기 전에 카드를 안전하게 꺼내지 않았어요. 용량이 크면 몇 분 걸릴 수 있어요.
-ru = Карту не извлекли до выключения. Большая карта может проверяться несколько минут.
+ru = Карту не извлекли до выключения. Проверка большой карты займёт несколько минут.
 
 [storage.card2_unreadable]
 note = The second card's tab when the card in the slot has no filesystem ZyperOS reads, or it could not be mounted. Sentence case, no full stop.
@@ -1392,7 +1392,7 @@ ja = ZyperOS が読み取れるのは exFAT、FAT32、ext4 形式のカードで
 it = ZyperOS legge schede formattate in exFAT, FAT32 o ext4.
 vi = ZyperOS đọc được thẻ định dạng exFAT, FAT32 hoặc ext4.
 ko = ZyperOS는 exFAT, FAT32, ext4로 포맷된 카드를 읽을 수 있어요.
-ru = ZyperOS читает карты в форматах exFAT, FAT32 и ext4.
+ru = ZyperOS читает карты, отформатированные в exFAT, FAT32 или ext4.
 
 [storage.card2_failed_sub]
 note = Under storage.card2_unreadable when the card's format is one ZyperOS reads but the system could not open it (its records are damaged): %s is the format's name, exFAT, FAT32 or ext4, never translated. Repair is storage.card2_repair, the key under it. Two short sentences.
@@ -1406,7 +1406,7 @@ ja = %s にエラーがあるため、開けませんでした。修復で直せ
 it = Il suo %s ha degli errori e non si è potuto aprire. Ripara può correggerli.
 vi = %s của thẻ có lỗi nên không mở được. Sửa lỗi có thể khắc phục.
 ko = %s에 오류가 있어 열 수 없었어요. 복구로 고칠 수 있어요.
-ru = В %s есть ошибки, карту не открыть. Восстановление может помочь.
+ru = В %s обнаружены ошибки, поэтому карту не открыть. Восстановление может их исправить.
 
 [storage.card2_held]
 note = The second card's tab while Flash Drive lends it to a computer. Flash Drive is a feature's name (glossary). Sentence case, no full stop.
@@ -1420,7 +1420,7 @@ ja = 2枚目のカードはUSBメモリとして使用中です
 it = In uso da Chiavetta USB
 vi = Ổ USB đang dùng thẻ thứ hai
 ko = 플래시 드라이브가 두 번째 카드를 사용 중이에요
-ru = Флешка использует вторую карту
+ru = «Флешка» использует вторую карту
 
 [storage.card2_held_sub]
 note = Under storage.card2_held: it comes back by itself. A sentence.
@@ -1434,4 +1434,4 @@ ja = USBメモリが終わると、ここに戻ります。
 it = Torna qui quando Chiavetta USB finisce.
 vi = Thẻ sẽ trở lại đây khi Ổ USB kết thúc.
 ko = 플래시 드라이브를 종료하면 여기에서 다시 볼 수 있어요.
-ru = Она вернётся сюда, когда режим флешки закончится.
+ru = Карта вернётся сюда после выхода из режима «Флешка».

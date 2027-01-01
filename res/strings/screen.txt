@@ -44,7 +44,7 @@ ja = 標準
 it = Standard
 vi = Chuẩn
 ko = 표준
-ru = Стандарт
+ru = Стандартный
 
 [screen.vivid]
 note = The look with more contrast, stronger colors and deeper shadows, for a punchier picture
@@ -184,7 +184,7 @@ ja = 彩度
 it = Saturazione
 vi = Độ bão hòa
 ko = 채도
-ru = Сочность
+ru = Цветность
 
 [screen.gamma]
 note = A row of the Screen Colors page, -10 to +10: the mid-tones darker below 0 and lighter above, black and white kept (for a dark game on a dim screen). The word game settings use for it
@@ -212,7 +212,7 @@ ja = ゲームが描いたままの画面。
 it = L'immagine come la disegna il gioco.
 vi = Hình đúng như trò chơi vẽ.
 ko = 게임의 원래 색상을 표시합니다.
-ru = Картинка такая, как нарисовала игра.
+ru = Изображение без изменений, как в игре.
 
 [screen.vivid_note]
 note = Under the Look list's picture while Vivid is under the cursor: what the look does, in a few words. A short sentence with its full stop
@@ -226,7 +226,7 @@ ja = 色とコントラストを強く。
 it = Colori e contrasto più forti.
 vi = Màu và tương phản mạnh hơn.
 ko = 색상과 명암을 강조합니다.
-ru = Более сильные цвета и контраст.
+ru = Повышенные контраст и сочность цветов.
 
 [screen.intense_note]
 note = Under the Look list's picture while Intense is under the cursor: what the look does, in a few words. A short sentence with its full stop
@@ -240,7 +240,7 @@ ja = 色とコントラストをかなり強く。
 it = Colori e contrasto molto più forti.
 vi = Màu và tương phản mạnh hơn nhiều.
 ko = 색상과 명암을 더욱 강조합니다.
-ru = Гораздо более сильные цвета и контраст.
+ru = Максимально сочные цвета и высокий контраст.
 
 [screen.warm_note]
 note = Under the Look list's picture while Warm is under the cursor: what the look does, in a few words. A short sentence with its full stop
@@ -254,7 +254,7 @@ ja = 暖かい白、色は少し強め。
 it = Un bianco più caldo, un po' più di colore.
 vi = Màu trắng ấm hơn, thêm chút màu.
 ko = 흰색을 따뜻하게 하고 색을 조금 강조합니다.
-ru = Более тёплый белый, чуть больше цвета.
+ru = Более тёплый белый цвет и насыщенные оттенки.
 
 [screen.cool_note]
 note = Under the Look list's picture while Cool is under the cursor: what the look does, in a few words. A short sentence with its full stop
@@ -268,7 +268,7 @@ ja = 冷たい白、コントラストは少し強め。
 it = Un bianco più freddo, un po' più di contrasto.
 vi = Màu trắng mát hơn, thêm chút tương phản.
 ko = 흰색을 차갑게 하고 명암을 조금 높입니다.
-ru = Более холодный белый, чуть больше контраста.
+ru = Более холодный белый цвет и повышенный контраст.
 
 [screen.muted_note]
 note = Under the Look list's picture while Muted is under the cursor: what the look does, in a few words. A short sentence with its full stop
@@ -282,7 +282,7 @@ ja = 色は控えめ、暗部は明るめ。
 it = Colori più tenui, ombre più chiare.
 vi = Màu dịu hơn, bóng tối nhạt hơn.
 ko = 색을 부드럽게 하고 어두운 부분을 밝힙니다.
-ru = Мягче цвета, светлее тени.
+ru = Более мягкие цвета и светлые тени.
 
 [screen.custom_note]
 note = Under the Look list's picture while Custom is under the cursor (it is in the list only while it is the look on): the rows as the player set them by hand. A short sentence with its full stop
@@ -296,4 +296,4 @@ ja = 下の各項目を自分で設定した状態。
 it = Le righe qui sotto, come le hai impostate.
 vi = Các mục bên dưới, theo cách bạn chỉnh.
 ko = 아래 항목의 설정을 적용합니다.
-ru = Строки ниже, как вы их задали.
+ru = Параметры ниже, настроенные вручную.

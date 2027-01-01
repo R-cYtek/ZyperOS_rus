@@ -127,7 +127,7 @@ ja = 低音を強めます。小さなスピーカーではすべては鳴りま
 it = Più bassi. L'altoparlante piccolo non li riproduce tutti.
 vi = Thêm âm trầm. Loa nhỏ không phát hết được.
 ko = 저음을 높입니다. 작은 스피커에서는 일부 소리가 들리지 않을 수 있습니다.
-ru = Больше низких нот. Маленький динамик не все их сыграет.
+ru = Больше низких частот. Маленький динамик не все их сыграет.
 
 [eq.note_voice]
 note = Under the equalizer's list of presets, for Voice: words and singing come forward. A sentence.
@@ -155,7 +155,7 @@ ja = 高音を強めます。
 it = Più alti.
 vi = Thêm âm cao.
 ko = 고음을 높입니다.
-ru = Больше высоких нот.
+ru = Больше высоких частот.
 
 [eq.note_custom]
 note = Under the equalizer's list of presets, for Custom: the player's own five bands, set on the rows under it. A sentence.
