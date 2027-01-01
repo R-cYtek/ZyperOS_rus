@@ -1,12 +1,29 @@
 # The design system
 
-Every color, size, font, sound and picture of ZyperOS has one source, in `design/`, and a tool makes every copy from it. This page says where each source is, which command makes the copies, and which check fails when a copy is behind. Read it before you change how anything looks.
+Start with the shared rules in `design/`. This guide lists the sources, generators and checks for each part of ZyperOS.
+
+## Interactive reference
+
+Run `make design-review` to build the [interactive reference](../../design/reference/README.md).
+Open `build-native/design-review/docs/system/design/index.html` to inspect the
+design rules, components, assets and animations. Select an item to find its source.
+
+## One asset ID across products
+
+Use one editable source for each asset. Generate the formats the products need at build time.
+For example, use `media/microsd` for the card. A browser can request SVG or WebP.
+The installer uses the same cell grid for stills and animations.
+
+The [asset pipeline](../../design/library/README.md) explains the source files, lookup API and checks.
+The design reference includes a manifest and a library download.
 
 ## One source, and copies that are made
 
-Everything of the design is in `design/`: the rules, the tokens, the fonts, the sounds, Zyper, the icons and pixel art, the system art, the handhelds' models, and the tools that make the rest from them.
+The shared library in `design/` contains the rules, the tokens, the fonts, the sounds, Zyper, the icons and pixel art, the system art, the handhelds' models, and the tools that make the rest from them.
 
-- **No other folder keeps a design file by hand.** The launcher, Diatom, the File Transfer page, the Board, the site and both installers take what they need from `design/` when they are built.
+- **Shared assets** come from `design/`. The launcher, Diatom, File Transfer, the Board, the site and both installers use this library.
+- **Desktop installer artwork** also uses `tools/installer-zyper.py` and `tools/installer-zyper-scenes.py`. Run `make installer-zyper` to generate the poses, props and scene data in `installer/ui/zyper/`. Run `make check-installer-zyper` to check them.
+- **Installer animations** also use drawing code in `installer/ui/`. The animation gallery shows the sprite sequences. The installer stage plays the programs with sample controls.
 - **A picture at another size or under another name** comes from `design/export/`, which a tool writes.
 - **`make check-design-files` holds it.** It fails on a file outside `design/` that is a copy of one in it, and on a font, a 3D model or an interface sound kept anywhere else.
 
@@ -40,7 +57,7 @@ The website's style sheets are not written by `make design`. `site/blog.css` has
 
 ## Two themes, and the player's own look
 
-**Beard** is the light theme and the default. **Salt & Pepper** is the dark theme. Each role of a color has one value in each theme, and a screen works in both.
+**Light** is the default theme. Players can also select **Dark**. Each role of a color has one value in each theme, and a screen works in both.
 
 A player can also pick an accent and a tone. `src/look.c` makes that look from the theme while the launcher runs. `make check-look` holds every accent with every tone, in both themes, to its contrast.
 

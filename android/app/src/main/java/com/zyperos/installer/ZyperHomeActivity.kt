@@ -50,7 +50,7 @@ import kotlin.random.Random
 
 /**
  * The installer's home: the desktop installer's page on a phone (Pages), in ZyperOS's design
- * (DESIGN.md): Beard or Salt & Pepper as the phone's theme says, Lexend, lime for the choice that
+ * (DESIGN.md): Light or Dark as the phone's theme says, Lexend, lime for the choice that
  * is on and the action, warning for what erases and what went wrong. Its card is a USB card reader
  * plugged into the phone: the readers are listed as they come and go, and Android asks the player
  * once a reader is chosen. The prepared image goes to the writer (WorkerService), whose screen

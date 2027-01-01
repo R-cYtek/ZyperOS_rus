@@ -8,7 +8,7 @@
  * color is a role of the theme that is on.
  *
  * Zyper is main.c's, handed in, so there is one of him: his moves and his
- * shadow on Beard are draw_zyper's. The volume and brightness bar is the
+ * shadow on Light are draw_zyper's. The volume and brightness bar is the
  * launcher's real one (plat_draw_osd), which the caller draws over this. */
 
 #include <SDL.h>
@@ -19,7 +19,7 @@
 
 /* Zyper as the tutorial draws him: posed by the rig (src/zyperrig.h's
  * zr_pose: tilt, tongue, ears, blink, the hop and breath as `dy`, which
- * leaves his shadow on Beard where it was, and a hop's squash), toward the
+ * leaves his shadow on Light where it was, and a hop's squash), toward the
  * ground by `dim`; `alpha` is his opacity, and `shadow` how strong that
  * shadow is, 0 for none: his shadow is baked for the height he stands at,
  * so none while he pops in by `scale` of his size, which takes his cells a

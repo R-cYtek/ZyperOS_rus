@@ -29,8 +29,8 @@ presses A:
   - a charger on the cable (no computer), usbdrive in the image: the row is
     Wi-Fi File Transfer's; A asks nothing.
 
-And as the R36S (--device r36s), and as the R36S Plus and the R36H, which
-its image carries with its board and port, whose port is a host until File
+And as the R36S (--device r36s) and the handhelds its image carries,
+whose port is a host until File
 Transfer holds it, so no plug and no row can see a computer first: the stand-in cable
 with usbport's folders in it (src/device/deskcable.h) and a stand-in usbrole
 and computer beside the launcher (Beside). No question at the plug or on the
@@ -499,7 +499,9 @@ def main():
         # port, and File Transfer never held it for a computer)
         for device, label in (('r36s', 'the R36S'), ('r36splus', 'the R36S Plus'), ('r36h', 'the R36H'),
                               ('rgb20s', 'the Powkiddy RGB20S'), ('r46h', 'the R46H'), ('r36hpromax', 'the R36H Pro Max'),
-                              ('r36ultrax', 'the R36 Ultra X')):
+                              ('r36ultrax', 'the R36 Ultra X'), ('r36ultra', 'the R36 Ultra'),
+                              ('k36', 'the K36'), ('r36pro', 'the R36 Pro'), ('r36xx', 'the R36XX'),
+                              ('rx6h', 'the RX6H')):
             base_dev = tmp / f'base-{device}'
             desk.make_card(base_dev, device, False)
             r36s_walk(binary, tmp, base_dev, device, label)

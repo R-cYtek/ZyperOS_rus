@@ -53,7 +53,7 @@ static const str_id RESUME_WORDS[] = {
 #define LS_NAME_MID   (DS_LOAD_NAME_MID + canvas_row_y())
 #define LS_WORDS_MID  (DS_LOAD_WORDS_MID + canvas_row_y())
 /* A resume's: Zyper's loading loop (design/illustrations/loading) centered, and the words
- * under him, all over the paused frame under scrim.game, in Salt & Pepper's
+ * under him, all over the paused frame under scrim.game, in Dark's
  * roles as everything over a paused game is (src/ingame_screen.c) */
 #define LS_ZYPER_FRAMES 12
 #define LS_ZYPER_FPS  12
@@ -272,7 +272,7 @@ static SDL_Texture *loop_frame(app *a, int i, bool light)
 	return IMG_LoadTexture(a->r, path);
 }
 
-/* Salt & Pepper's set, which everything over a paused game is drawn in */
+/* Dark's set, which everything over a paused game is drawn in */
 static SDL_Texture *zyper_frame(app *a, int i)
 {
 	return loop_frame(a, i, false);

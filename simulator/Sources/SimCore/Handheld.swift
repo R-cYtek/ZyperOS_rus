@@ -42,12 +42,21 @@ public struct Handheld: Equatable, Identifiable {
     /// battery<N>) that light it green and red; both lit, amber
     public struct Light: Equatable { public let y: Double; public let green, red: Int? }
 
-    /// 0xRRGGBB: the body lit from above to below, the well, a key's cap up
-    /// and pressed, what is printed, the glass, a light off
-    /// A stick, no key of the launcher's: its middle, the radii of the
-    /// well it stands in and of its cap
-    public struct Stick: Equatable { public let x, y, well, cap: Double }
+    /// A stick's middle, the radius of its well and the radius of its cap.
+    public struct Stick: Equatable {
+        public let x, y, well, cap: Double
+        public var side: String { x < 0 ? "l" : "r" }
+        public var click: PadButton { x < 0 ? .l3 : .r3 }
 
+        /// tools/desk stick takes raw axis values. Positive y points down.
+        public static let limit = 1800
+        public func position(x: Double, y: Double) -> (x: Int, y: Int) {
+            let scale = Double(Self.limit) / max(1, hypot(x, y))
+            return (Int((x * scale).rounded()), Int((y * scale).rounded()))
+        }
+    }
+
+    /// 0xRRGGBB colors for the shell, wells, buttons, glass and lights.
     public struct Colors: Equatable {
         public let bodyHi, body, bodyLo, recess, cap, capDown, marking, glass, lightOff: UInt32
     }
@@ -76,7 +85,7 @@ public struct Handheld: Equatable, Identifiable {
     public let light: Size
     public let lights: [Light]
     public let colors: Colors
-    /// The sticks, drawn and never pressed (the R36S's)
+    /// The stick wells and caps. Clickable caps have matching L3 and R3 keys.
     public let sticks: [Stick]
     public let keys: [Key]
     public let labels: [Label]
@@ -100,5 +109,8 @@ public struct Handheld: Equatable, Identifiable {
 
     /// The handheld the VM is: the GKD Pixel 2 until QEMU stands in for
     /// another (docs/simulator.md, "Another handheld")
-    public static var standard: Handheld { named("pixel2") ?? all[0] }
+    public static var standard: Handheld {
+        guard let model = named("pixel2") else { preconditionFailure("The Pixel 2 VM needs its own model") }
+        return model
+    }
 }

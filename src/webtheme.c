@@ -39,8 +39,7 @@ size_t webtheme_css(ds_rgb accent, bool square, char *out, size_t cap)
 	int ix;
 
 	if (!out || !cap) return 0;
-	/* The accent on each of the page's own grounds, Beard's and Salt &
-	 * Pepper's: the accent itself, the text on it, and the accent's ink,
+	/* The accent on each of the page's own grounds, Light's and Dark's: the accent itself, the text on it, and the accent's ink,
 	 * which is the accent where it reads on that ground and a darker or
 	 * lighter one where it does not (src/look.c, the launcher's own rule) */
 	for (ix = 0; ix < DS_THEMES; ix++) look_theme(ix, DS_THEME[ix].ground, accent, &on[ix]);

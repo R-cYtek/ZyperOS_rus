@@ -1929,6 +1929,87 @@ static void menu_look(void)
 	   "g350: ROCKNIX's kernel, \"The G350 kernel\"");
 }
 
+/* Family overlays share the boot image, not the controller layout. Read
+ * the same two inputs the early launcher and portkeys see before launch.sh. */
+static void family_boot(void)
+{
+	char folder[] = "/tmp/zy-family-XXXXXX", model[128], cmd[128];
+	const device_profile *original = plat_profile();
+	FILE *f;
+
+	if (!mkdtemp(folder)) { perror("mkdtemp"); exit(1); }
+	snprintf(model, sizeof model, "%s/model", folder);
+	snprintf(cmd, sizeof cmd, "%s/cmdline", folder);
+	setenv("ZYPEROS_MODEL_FILE", model, 1);
+	setenv("ZYPEROS_CMDLINE_FILE", cmd, 1);
+	for (int n = 0; plat_profile_at(n); n++) {
+		const device_profile *p = plat_profile_at(n);
+		for (const char *const *at = p->board_models; at && *at; at++) {
+			f = fopen(model, "wb");
+			if (!f) { perror(model); exit(1); }
+			fwrite(*at, 1, strlen(*at) + 1, f);
+			fclose(f);
+			f = fopen(cmd, "w");
+			if (!f) { perror(cmd); exit(1); }
+			fputs("root=card xzyperos.handheld=unknown zyperos.handheld= \n", f);
+			fclose(f);
+			plat_profile_select("r36s");
+			ck(plat_profile_boot() && plat_profile() == p, "older boot identifies the exact model from its overlay");
+			f = fopen(cmd, "w");
+			if (!f) { perror(cmd); exit(1); }
+			fputs("zyperos.handheld=r36splus\n", f);
+			fclose(f);
+			ck(plat_profile_boot() && plat_profile() == &device_profile_r36splus, "explicit boot id takes priority");
+		}
+	}
+	unlink(cmd);
+	unlink(model);
+	rmdir(folder);
+	unsetenv("ZYPEROS_CMDLINE_FILE");
+	unsetenv("ZYPEROS_MODEL_FILE");
+	plat_profile_select(original->id);
+}
+
+static void family_profile(const device_profile *p, const td_model *drawing, int height, int slots,
+                           int inside, int fn, const char *id, const char *name)
+{
+	const dev_button *menu = dev_button_of(p, IN_MENU);
+	ck(!strcmp(p->id, id) && !strcmp(p->name, name), "family profile name and id");
+	ck(p->model == drawing && !p->model_borrowed && p->board_models && p->board_models[0],
+	   "family profile owns a drawing and an overlay identity");
+	ck(p->screen.panel_w == (height == 720 ? 720 : 640) && p->screen.panel_h == height &&
+	   p->screen.turn == 0, "family profile uses the native panel");
+	ck(!strcmp(p->userdata, "r36s") && !strcmp(p->boot_label, "R36SBOOT"), "the R36S image and card layout");
+	ck(p->card_slots == slots && p->wifi == (inside ? DEV_WIFI_BUILTIN : DEV_WIFI_ADAPTER), "card slots and radio");
+	ck(dev_button_of(p, IN_L3) && dev_button_of(p, IN_R3) &&
+	   (fn ? menu && !strcmp(menu->label, "FN") : !menu), "stick buttons and actual FN key");
+}
+
+static void k36(void)
+{
+	family_profile(&device_profile_k36, &td_model_k36, 480, 2, 0, 1, "k36", "K36");
+}
+
+static void r36pro(void)
+{
+	family_profile(&device_profile_r36pro, &td_model_r36pro, 480, 2, 0, 1, "r36pro", "R36 Pro");
+}
+
+static void r36xx(void)
+{
+	family_profile(&device_profile_r36xx, &td_model_r36xx, 480, 2, 1, 1, "r36xx", "R36XX");
+}
+
+static void r36ultra(void)
+{
+	family_profile(&device_profile_r36ultra, &td_model_r36ultra, 720, 1, 1, 1, "r36ultra", "R36 Ultra");
+}
+
+static void rx6h(void)
+{
+	family_profile(&device_profile_rx6h, &td_model_rx6h, 480, 1, 0, 0, "rx6h", "RX6H");
+}
+
 static void choosing(void)
 {
 	ck(plat_profile() == &device_profile_desktop, "the host starts as desktop");
@@ -2105,6 +2186,7 @@ static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "rg35xxsp", rg35xxsp }, { "g350", g350 },
 	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
 	{ "r46h", r46h }, { "r36hpromax", r36hpromax }, { "r36ultrax", r36ultrax },
+	{ "k36", k36 }, { "r36pro", r36pro }, { "r36xx", r36xx }, { "r36ultra", r36ultra }, { "rx6h", rx6h },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one
@@ -2171,6 +2253,7 @@ int main(void)
 	sdl_pads();
 	builds();
 	menu_look();
+	family_boot();
 	choosing();
 	canvas();
 	size_floor();

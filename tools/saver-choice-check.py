@@ -8,8 +8,8 @@ which clip it is asked for.
 The shelf is drawn behind a menu each frame and stops whatever clip plays
 while nothing of its own does. The choice's clip has to go on over it, and to
 stop once the player is back in the list. And Album on a new card, whose one
-picture is the screenshot the tutorial asked for, shows the pictures that come
-with ZyperOS, its card going as each has been read (needs Pillow). build-native/zyperos must be built
+picture is the screenshot the tutorial asked for, shows three frames
+of Fetch, its card going as each has been read (needs Pillow). build-native/zyperos must be built
 (make native)."""
 import importlib.util
 import re
@@ -121,6 +121,16 @@ def main():
     tour = base / 'card/ZyperOS/res/tour'
     tour.parent.mkdir()
     tour.symlink_to(ROOT / 'design/illustrations/tour', target_is_directory=True)
+    # The tutorial owns only Fetch stills. They must be distinct, or the
+    # captions could cycle over the same picture and the timing test pass.
+    frames = sorted((tour / 'album').glob('*.png'))
+    check([f.name for f in frames] == [f'Fetch-{n}.png' for n in (1, 2, 3)],
+          "the tutorial has exactly three Fetch frames")
+    with_pixels = set()
+    for frame in frames:
+        with Image.open(frame) as img:
+            with_pixels.add(img.convert("RGB").tobytes())
+    check(len(with_pixels) == 3, "the Fetch frames show three different moments")
     shot = base / 'card/Screenshots/ZyperOS'
     shot.mkdir(parents=True)
     shutil.copyfile(ROOT / 'design/illustrations/tour/home-spotlight-dark.png', shot / 'ZyperOS 2026-12-23 08.12.54.png')
@@ -187,7 +197,7 @@ def main():
         ask(sock, 'tap down 40')
         got = until(said, bool, 6)
         check(got and got[0].endswith("3 of ZyperOS's own"),
-              "Album, on a card with the tutorial's screenshot alone, shows the games' three (%s)" % got)
+              "Album, on a card with the tutorial's screenshot alone, shows three Fetch frames (%s)" % got)
         # Its card: there as the picture grows, then the picture alone for a
         # while, then there for the next picture
         seen, end = [], time.monotonic() + 14

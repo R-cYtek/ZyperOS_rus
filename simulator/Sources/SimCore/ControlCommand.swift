@@ -6,6 +6,9 @@ import Foundation
 /// one JSON line back.
 public enum ControlCommand: Equatable {
     case state
+    case device(SimulatorTarget)
+    case tutorial
+    case stick(String, Int, Int)
     case press([PadButton])
     case release([PadButton])
     case tap([PadButton], milliseconds: Int)
@@ -35,7 +38,7 @@ public enum ControlCommand: Equatable {
     case quit
 
     public static let usage = """
-        state | press|release BUTTON[+BUTTON] | tap BUTTON[+BUTTON] [MS] | battery 0-100 | \
+        state | device ID | tutorial | stick l|r X Y | press|release BUTTON[+BUTTON] | tap BUTTON[+BUTTON] [MS] | battery 0-100 | \
         cable 0|1 | kind wall|computer | headphones 0|1 | power | shutdown | screenshot FILE.png | \
         window-shot FILE.png | wait-frames N | fps | latency BUTTON[+BUTTON] [X Y W H] | keys 0|1 | quit
         """
@@ -46,6 +49,15 @@ public enum ControlCommand: Equatable {
         let arg = words.count > 1 ? words[1] : nil
         switch (verb, words.count) {
         case ("state", 1): self = .state
+        case ("device", 2):
+            guard let target = SimulatorTarget.named(words[1]) else { return nil }
+            self = .device(target)
+        case ("tutorial", 1): self = .tutorial
+        case ("stick", 4):
+            let limit = Handheld.Stick.limit
+            guard words[1] == "l" || words[1] == "r", let x = Int(words[2]), let y = Int(words[3]),
+                  (-limit...limit).contains(x), (-limit...limit).contains(y) else { return nil }
+            self = .stick(words[1], x, y)
         case ("fps", 1): self = .fps
         case ("latency", 2), ("latency", 6):
             guard let buttons = ControlCommand.chord(arg!) else { return nil }

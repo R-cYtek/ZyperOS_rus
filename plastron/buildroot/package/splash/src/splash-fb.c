@@ -65,8 +65,8 @@
  * computer.
  *
  * In the theme the player chose (ZyperOS's DESIGN.md 11.21), as the Pixel 2's
- * splash.c plays it: Beard's frames (frames-light.bin, from
- * scripts/make-splash-frames.py --brick --light) or Salt & Pepper's
+ * splash.c plays it: Light's frames (frames-light.bin, from
+ * scripts/make-splash-frames.py --brick --light) or Dark's
  * (frames.bin). The choice is on the kernel's line, zytheme and zyzone, put
  * there by boot.scr from theme.txt on the boot partition, which ZyperOS's
  * launcher writes (its plat_boot_theme, src/device/brick.c), and the same
@@ -123,13 +123,13 @@ _Static_assert(BRIGHT_SEED_RUNG >= 0 && BRIGHT_SEED_RUNG <= BRIGHT_MAX, "brights
 #define SAY        "/tmp/splash-say"
 #define SAY_COLOR  0xc3c3ba         /* text-soft on the boot screen's ground */
 #define BACKGROUND 0xff111310   /* the Brick's boot screen, if there are no frames */
-/* Beard's, as splash.c has them (ZyperOS's DESIGN.md 3.1): its ground,
+/* Light's, as splash.c has them (ZyperOS's DESIGN.md 3.1): its ground,
  * text-soft and text-dim */
 #define SAY_COLOR_LIGHT  0x3d403e
 #define GROUND_LIGHT     0xffe6e4da
 #define DIM_LIGHT        0xff5a5d5a
 
-/* Beard's frames are playing: the line and a slow start's in its colors */
+/* Light's frames are playing: the line and a slow start's in its colors */
 static int light;
 
 static uint32_t ground(void) { return light ? GROUND_LIGHT : BACKGROUND; }
@@ -394,7 +394,7 @@ static void say_draw(uint32_t *pixels, unsigned w, unsigned h, unsigned *top, un
  * Pixel 2's splash.c says it: from 5 s the step under way at the foot, from
  * 20 s "Taking longer than usual" and what to do; SELECT held 2 s shows the
  * kernel's latest lines; and every 2 s a beat in the kernel's log. The
- * Brick's and the Smart Pro's boot screen is Salt & Pepper's whatever the
+ * Brick's and the Smart Pro's boot screen is Dark's whatever the
  * theme (they have its frames only). The panel line (/tmp/splash-say) sits
  * where the step goes, so it gives way to it.
  */
@@ -460,10 +460,10 @@ static int slow_tick(uint32_t *pixels, unsigned w, unsigned h, double now, unsig
 }
 
 /*
- * Beard (1) or Salt & Pepper (0), as the launcher would pick it, the Pixel 2's
+ * Light (1) or Dark (0), as the launcher would pick it, the Pixel 2's
  * splash.c's theme_light: zytheme is the Appearance setting's word (ZyperOS's
- * src/theme.h), anything else and nothing at all Beard, the launcher's
- * default and a new card's. Auto is Salt & Pepper in the Night Hours its word
+ * src/theme.h), anything else and nothing at all Light, the launcher's
+ * default and a new card's. Auto is Dark in the Night Hours its word
  * carries, local time in zyzone (the kernel set the clock from the RTC, which
  * keeps UTC), as theme_resolve_min has it (zytheme.h). Why, for the log.
  */
@@ -543,8 +543,8 @@ int main(int argc, char **argv)
 		log_to_kernel(said);
 	}
 
-	/* The theme's frames: Beard's where the choice is Beard and the system
-	 * has them, else frames.bin, Salt & Pepper's (the missing-files picture
+	/* The theme's frames: Light's where the choice is Light and the system
+	 * has them, else frames.bin, Dark's (the missing-files picture
 	 * has its own ground) */
 	const char *path = missing ? closedpic_path(MISSING) : FRAMES;
 	if (!missing) {
@@ -553,8 +553,8 @@ int main(int argc, char **argv)
 
 		light = want && access(FRAMES_LIGHT, R_OK) == 0;
 		if (light) path = FRAMES_LIGHT;
-		snprintf(said, sizeof said, "splash: %s (%s)%s\n", light ? "Beard" : "Salt & Pepper", why,
-		         want && !light ? ", no Beard frames here" : "");
+		snprintf(said, sizeof said, "splash: %s (%s)%s\n", light ? "Light" : "Dark", why,
+		         want && !light ? ", no Light frames here" : "");
 		log_to_kernel(said);
 	}
 	unsigned first_row, rows;

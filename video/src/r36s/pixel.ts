@@ -385,7 +385,7 @@ export function zyperHead(n: number, blink = false, pant = false) {
 /* ---------- Zyper whole: src/stickhero.c's Try It hero ---------- */
 export const SHW = 48, SHH = 42;
 const SHCELL = 3.2, SHSCALE = 0.76;
-/** cap, coat, beard, pink, ink, tongue, and the cell round him (src/zypermark.h ZS_RGB) */
+/** cap, coat, chin tuft, pink, ink, tongue, and the cell round him (src/zypermark.h ZS_RGB) */
 const SHRGB = [null, "#525658", "#969998", "#e4e2d8", "#de929e", "#111310", "#d67692", "#2b2d2c"];
 type Pt = [number, number];
 const SHP: Record<string, Pt[]> = {
@@ -397,7 +397,7 @@ const SHP: Record<string, Pt[]> = {
   SKULL: [[-8, -10], [-4, -24], [20, -26], [28, -16], [28, 2], [-6, 4]],
   CAP: [[-4, -24], [20, -26], [28, -16], [26, -11], [12, -9], [-8, -10]],
   MUZZLE: [[22, -10], [46, -9], [50, -2], [48, 3], [22, 4]],
-  BEARD: [[16, 2], [48, 2], [46, 14], [40, 24], [33, 18], [27, 27], [19, 16]],
+  CHIN_TUFT: [[16, 2], [48, 2], [46, 14], [40, 24], [33, 18], [27, 27], [19, 16]],
   BROW: [[8, -13], [20, -18], [33, -13], [36, -6], [30, -7], [22, -11], [10, -9]],
   NOSE: [[45, -11], [51, -9], [52, -3], [46, -3]],
   MOUTH: [[28, 4], [44, 4], [37, 10]],
@@ -460,7 +460,7 @@ export function zyperHero(pose: HeroPose, now: number) {
   leg(24, fn, false); leg(-36, bn, false);
   let part = mTurn(mMove(m, 33, -43), -pitch * 0.55 + duck * 0.12);
   part = mSize(part, 1.14, 1.14);
-  shShape(g, part, SHP.SKULL, 2); shShape(g, part, SHP.CAP, 1); shShape(g, part, SHP.MUZZLE, 3); shShape(g, part, SHP.BEARD, 3);
+  shShape(g, part, SHP.SKULL, 2); shShape(g, part, SHP.CAP, 1); shShape(g, part, SHP.MUZZLE, 3); shShape(g, part, SHP.CHIN_TUFT, 3);
   if (pant > 0.05) { shShape(g, part, SHP.MOUTH, 5); shShape(g, part, SHP.TONGUE.map(([x, y]): Pt => [x, 5 + (y - 5) * pant]), 6); }
   shShape(g, part, SHP.BROW, 3);
   if (shut) {

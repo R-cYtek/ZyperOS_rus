@@ -81,8 +81,13 @@ fi
 # the R36S Plus (board R36S Plus-V20 2025-03-18), the R36S's board with a
 # 720x720 panel, so that panel names it; zy_panel=rgb20s is the Powkiddy
 # RGB20S, whose panel no other board of the R36S's has, so it names that
-# one; any other panel names nothing, and the system runs as the R36S.
+# one. The R36XX shares its panel with several boards. Only its own
+# board overlay names it. The installer board id can outlive a manual
+# edit to these lines, so use the overlay the card actually selects.
 if test -z "${zy_handheld}"; then
+	if test "${zy_board}" = "r36xx"; then
+		setenv zy_handheld r36xx
+	fi
 	if test "${zy_panel}" = "plus"; then
 		setenv zy_handheld r36splus
 	fi
@@ -150,8 +155,9 @@ fi
 # drives the wrong reset line, and no genuine board's overlay, made for the
 # genuine tree. Nor the card's zy_handheld=, for a genuine R36S board's
 # handheld: a clone board that is a carried handheld's own names it by its
-# zy_clone= alone, as a panel does above. ultrax is the R36 Ultra X's board,
-# in no other case.
+# zy_clone= alone, as a panel does above. A shared panel does not make
+# the K36, XiFan R36 Pro and RX6H the same handheld. EE clones keep the
+# R36S profile.
 #
 # And its sound follows its headphone jack (zyaudio=JACK, package/
 # jackswitch), where the genuine R36S's is held at HP (etc/default/
@@ -169,6 +175,24 @@ if test -n "${zy_clone}"; then
 	setenv zy_own_board
 	setenv zy_light
 	setenv zy_handheld
+	if test "${zy_clone}" = "k36p1"; then
+		setenv zy_handheld k36
+	fi
+	if test "${zy_clone}" = "k36p4"; then
+		setenv zy_handheld k36
+	fi
+	if test "${zy_clone}" = "r36prop4"; then
+		setenv zy_handheld r36pro
+	fi
+	if test "${zy_clone}" = "rx6h"; then
+		setenv zy_handheld rx6h
+	fi
+	if test "${zy_clone}" = "ultrav1"; then
+		setenv zy_handheld r36ultra
+	fi
+	if test "${zy_clone}" = "ultrav2"; then
+		setenv zy_handheld r36ultra
+	fi
 	if test "${zy_clone}" = "ultrax"; then
 		setenv zy_handheld r36ultrax
 	fi

@@ -5,10 +5,26 @@ fonts, the sounds, Zyper and the lettering, the icons and pixel art, the
 system art, the handhelds' models, the other pictures, the mock kit, and the
 generators that make the rest from them.
 
-No other folder keeps a design file by hand. Each part of ZyperOS takes what
+[Open the interactive design reference](reference/README.md) to review the
+rules, components, assets, animations and sounds. Run `make design-review`
+to build it on your computer.
+
+The desktop installer also uses its own scene definitions and drawing code.
+See `tools/installer-zyper.py`, `tools/installer-zyper-scenes.py` and
+`installer/ui/`. The reference reads these files and the shared library.
+
+Each part of ZyperOS takes what
 it needs from here when it is built, and what it needs at another size or
 under another name from `export/`, which `make design` writes.
 `make check-design-files` fails on a copy kept anywhere else.
+
+## Reuse an asset
+
+Read the [asset pipeline](library/README.md) before you add another drawing.
+Use the same ID across products. Keep a single editable source and generate
+the formats that each product needs. The microSD card uses
+`design/library/sources/media/microsd.json`. The site and the installer both
+read this grid. The library supplies SVG, PNG, WebP and the cell data.
 
 ## What is here
 
@@ -60,7 +76,7 @@ sources here, never by hand, and their check fails when they differ:
 |---|---|---|
 | `src/design.h`, `src/ds/layout.h` | `tools/designdef.py` | the launcher's tokens in C |
 | `diatom/port/design.h` | `tools/designdef.py` | plastron builds Diatom from `diatom/` alone |
-| the token blocks in `res/web/app.css`, `res/web/play/play.css`, `portal/public/board/board.css`, `installer/ui/style.css`, `android/.../values*/design.xml`, `android/.../ui/Design.kt` | `tools/designdef.py` | each page's and app's own stylesheet |
+| the token blocks in `res/web/app.css`, `res/web/play/frame.css`, `portal/public/board/board.css`, `installer/ui/style.css`, `android/.../values*/design.xml`, `android/.../ui/Design.kt` | `tools/designdef.py` | each page's and app's own stylesheet |
 | `res/web/*.svg` (Zyper, the mark, the icon) | `tools/genzyper.py` | the File Transfer page is served from `res/web` |
 | `src/zypermark.h`, `src/hudglyphs.h`, `src/systemart_data.h` | `tools/genzyper.py`, `tools/genhudglyphs.py`, `tools/systemart.py` | the launcher draws them from C |
 | `src/pixelart.h` | `tools/pixelart.py launcher` (`make design`) | the launcher draws `pixel/`'s sprites from C (`src/ds/pixel.c`); `make check-pixelart` |

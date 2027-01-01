@@ -18,9 +18,9 @@ A set is the same shapes in other colors of the one palette, and the page
 wears the one for its ground (my picks in the Player 2 Pixel Pad lab,
 2026-12-24):
 
-    beard   off-white keys in a cap-grey well, as Zyper's beard on his cap:
+    light   off-white keys in a cap-grey well, as Zyper's chin tuft on his cap:
             on a light page
-    ink     ink keys in a grey well, as the handheld's own: on a dark page
+    dark    ink keys in a grey well, as the handheld's own: on a dark page
 
 The page draws them itself, on whole device pixels, from res/web/play/art.js,
 which this tool writes from the same sprites: the palette's colors by their
@@ -67,12 +67,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "design/pixel/pad"
+ZYPER = OUT.parent / "zyper"
 PAGE = ROOT / "res/web/play/art.js"
 
 # face, highlight, shade, legend; the well and its rim; a pill's face and its words
 SETS = {
-    "beard": dict(face="w", hi="W", shade="g", ink="d", well="d", rim="s", pill="g", pill_hi="w", pill_shade="d", word="s"),
-    "ink":   dict(face="d", hi="g", shade="s", ink="W", well="g", rim="d", pill="d", pill_hi="g", pill_shade="s", word="W"),
+    "light": dict(face="w", hi="W", shade="g", ink="d", well="d", rim="s", pill="g", pill_hi="w", pill_shade="d", word="s"),
+    "dark":  dict(face="d", hi="g", shade="s", ink="W", well="g", rim="d", pill="d", pill_hi="g", pill_shade="s", word="W"),
 }
 # The accent, sunk; what is written on it is X, the text's own color there
 HELD = dict(face="l", hi="L", shade="L", ink="X")
@@ -118,8 +119,8 @@ SMALL = {
 # A computer's keys: a cap's top, its light, its right and lower edge, and its
 # front's two rows; the letter's or the mark's color is the pad's ink
 CAPS = {
-    "beard": dict(face="w", hi="W", shade="g", front="g", foot="d", ink="d"),
-    "ink":   dict(face="d", hi="g", shade="k", front="k", foot="s", ink="w"),
+    "light": dict(face="w", hi="W", shade="g", front="g", foot="d", ink="d"),
+    "dark":  dict(face="d", hi="g", shade="k", front="k", foot="s", ink="w"),
 }
 CAP_W, CAP_H, CAP_FRONT = 16, 17, 3             # a letter's key
 CAP_LOW_H, CAP_LOW_FRONT = 11, 2                # an arrow's and Esc's: a laptop's low keys
@@ -487,10 +488,11 @@ DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
 # Zyper falling asleep and asleep, from the launcher's own cells with its own
 # cell round them: lying down, his head going down, each breath's frame;
 # then his z's, and the cell they start from
-NAP_BREATHS = 9
+NAP_BREATHS = 101  # One half-cycle, sampled at 20 ms with the current 4 s token.
 NAP_DOWN = 2                    # between standing and lying
 NAP_DOZE = 8                    # his head on its way down, 0 to 1
 NAP = r"""
+#include <math.h>
 #include <stdio.h>
 #include "zyper.h"
 int main(void)
@@ -507,7 +509,7 @@ int main(void)
 		if (i < DOWN) p.duck = (float)(i + 1) / (DOWN + 1);
 		else if (i < DOWN + DOZE) p.duck = 1, p.sleep = (float)(i - DOWN) / (DOZE - 1);
 		else if (i == DOWN + DOZE) p.duck = 1, p.sleep = 1, p.shut = true;
-		else p.duck = 1, p.sleep = 1, p.curled = p.shut = true, p.breath = (float)(i - DOWN - DOZE - 1) / (BREATHS - 1);
+		else p.duck = 1, p.sleep = 1, p.curled = p.shut = true, p.breath = .5f - .5f * cosf(3.14159265f * (float)(i - DOWN - DOZE - 1) / (BREATHS - 1));
 		zy_body(&p, 0, c);
 		zy_outline(&c[0][0], ZY_BODY_COLS, ZY_BODY_ROWS, ZY_BODY_COLS);
 		fwrite(c, 1, sizeof c, stdout);
@@ -527,7 +529,7 @@ _nap = None
 
 
 def nap():
-    """({name: grid}, the z's cell in the frames' own cells): Zyper asleep"""
+    """({name: grid}, the z's origin, breath frame indices): Zyper asleep"""
     global _nap
     if _nap:
         return _nap
@@ -567,19 +569,21 @@ def nap():
     xs = [x for f in frames for r in f for x, v in enumerate(r) if v]
     ys = [y for f in frames for y, r in enumerate(f) if any(r)]
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-    out, seen = {}, []
+    out, seen, breaths = {}, [], []
     for name, f in zip(names, frames):
         g = [[letter[v] for v in r[x0:x1 + 1]] for r in f[y0:y1 + 1]]
         if name:
             out[name] = g
-        elif g not in seen:
-            seen.append(g)
+        else:
+            if g not in seen:
+                seen.append(g)
+            breaths.append(seen.index(g))
     for i, g in enumerate(seen):
         out[f"nap-{i}"] = g
     # His z's, each on its own cells with the launcher's cell round it
     for i, z in enumerate(zs):
         out[f"zee-{i}"] = [[letter[v] for v in r] for r in z]
-    _nap = out, (col - x0, row - y0)
+    _nap = out, (col - x0, row - y0), breaths
     return _nap
 
 
@@ -590,17 +594,17 @@ def files():
         out[f"arm-{name}"] = arm(name)
     for name, v in DIRS.items():
         out[f"glow-{name}"] = glow(v)
-    out["a-held"], out["b-held"] = round_key(SETS["beard"], "A", True), round_key(SETS["beard"], "B", True)
+    out["a-held"], out["b-held"] = round_key(SETS["light"], "A", True), round_key(SETS["light"], "B", True)
     for ch in "ab":
         for step in (1, 2):
             out[f"{ch}-press-{step}"] = pressed_key(ch.upper(), step)
-    out["select-held"], out["start-held"] = pill(SETS["beard"], "SELECT", True), pill(SETS["beard"], "START", True)
+    out["select-held"], out["start-held"] = pill(SETS["light"], "SELECT", True), pill(SETS["light"], "START", True)
     for ch in "abxy":
-        out[f"key-{ch}-held"] = small_key(SETS["beard"], ch.upper(), True)
+        out[f"key-{ch}-held"] = small_key(SETS["light"], ch.upper(), True)
         for step in (1, 2):
             out[f"key-{ch}-press-{step}"] = pressed_small_key(ch.upper(), step)
-    out["l-held"], out["l-wide-held"] = shoulder(SETS["beard"], "L", SHOULDER, True), shoulder(SETS["beard"], "L", SHOULDER_WIDE, True)
-    out["r-held"] = shoulder(SETS["beard"], "R", SHOULDER_WIDE, True)
+    out["l-held"], out["l-wide-held"] = shoulder(SETS["light"], "L", SHOULDER, True), shoulder(SETS["light"], "L", SHOULDER_WIDE, True)
+    out["r-held"] = shoulder(SETS["light"], "R", SHOULDER_WIDE, True)
     out["switch-off"], out["switch-on"], out["dot-off"], out["dot-on"] = switch(False), switch(True), dot(False), dot(True)
     for s in CAPS:
         out[f"{s}-board"] = [[CAPS[s]["ink" if c == "#" else "face"] for c in row] for row in BOARD]
@@ -635,6 +639,14 @@ def runs(row):
     return out
 
 
+def sleep_data():
+    frames, at, breaths = nap()
+    def count(prefix):
+        return sum(k.startswith(prefix) and k[len(prefix):].isdigit() for k in frames)
+    return {"down": count("down-"), "doze": count("doze-"), "frames": count("nap-"),
+            "zee": list(at), "breaths": breaths, "heights": [len(frames[f"zee-{i}"]) for i in range(3)]}
+
+
 def page(made):
     """res/web/play/art.js: the palette and the sprites as the page draws them"""
     spec = importlib.util.spec_from_file_location("pixelart", ROOT / "design/tools/pixelart.py")
@@ -650,33 +662,33 @@ def page(made):
         used.update("".join(rows))
         sprites[name] = [runs(r) for r in rows]
     pal = {k: v for k, v in pa.palette().items() if k in used and v and v.startswith("#")}
-    # Zyper asleep: how many frames of each part, and the cell his z's start
-    # from, in a frame's own cells
-    at = nap()[1]
-    count = lambda part: sum(1 for k in made if k.startswith(part) and k[len(part):].isdigit())
-    asleep = {"down": count("down-"), "doze": count("doze-"), "frames": count("nap-"), "zee": list(at)}
+    asleep = sleep_data()
+    timeline = (ROOT / "design/pixel/sleep.js").read_text()
     return ("/* SPDX-License-Identifier: GPL-3.0-only */\n"
             "/* The play page's pad in pixel art: the palette's colors by their letters and\n"
             " * every sprite's rows, each row as its runs (a letter, then how many when more\n"
-            " * than one). GENERATED by design/tools/genpad.py from design/pixel/pad:\n"
+            " * than one). GENERATED by design/tools/genpad.py from design/pixel/{pad,zyper}:\n"
             " * edit there, never here. */\n"
-            "window.P2ART = " + json.dumps({"pal": pal, "s": sprites, "nap": asleep}, separators=(",", ":")) + ";\n")
+            "window.P2ART = " + json.dumps({"pal": pal, "s": sprites, "nap": asleep}, separators=(",", ":")) + ";\n" + timeline)
 
 
 def main():
     check = "--check" in sys.argv
     stale = []
     OUT.mkdir(parents=True, exist_ok=True)
+    ZYPER.mkdir(parents=True, exist_ok=True)
     made = files()
+    def folder(key):
+        return ZYPER if key in nap()[0] else OUT
     for name, body in made.items():
-        p = OUT / f"{name}.txt"
+        p = folder(name) / f"{name}.txt"
         if check:
             if not p.is_file() or p.read_text() != body:
                 stale.append(p.name)
         else:
             p.write_text(body)
-    for p in OUT.glob("*.txt"):
-        if p.stem not in made:
+    for p in [*OUT.glob("*.txt"), *ZYPER.glob("*.txt")]:
+        if p.stem not in made or p.parent != folder(p.stem):
             stale.append(p.name + " (no shape makes it)") if check else p.unlink()
     # Every edge of a leaned d-pad is lit or shaded, never bare: a cell that
     # has the ground beside it is its highlight, its shade or, on a held
@@ -717,7 +729,7 @@ def main():
         PAGE.write_text(js)
     if stale:
         sys.exit("genpad: " + "; ".join(stale[:12]) + (" ..." if len(stale) > 12 else "") + (" (run design/tools/genpad.py)" if check else ""))
-    print(f"genpad: {len(made)} sprites in design/pixel/pad and res/web/play/art.js" + (" are current" if check else ""))
+    print(f"genpad: {len(made)} sprites in design/pixel/pad, design/pixel/zyper and res/web/play/art.js" + (" are current" if check else ""))
 
 
 if __name__ == "__main__":

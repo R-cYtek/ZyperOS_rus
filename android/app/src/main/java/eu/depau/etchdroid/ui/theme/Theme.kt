@@ -17,7 +17,7 @@ data class EtchDroidThemeScope(
 
 /**
  * The writer's screens in ZyperOS's design: its colors (design/tools/designdef.py, com.zyperos.installer.ui)
- * in Beard or Salt & Pepper as the phone's theme says, and Lexend. No dynamic colors: the app
+ * in Light or Dark as the phone's theme says, and Lexend. No dynamic colors: the app
  * wears ZyperOS's, as the desktop installer does.
  */
 @Composable

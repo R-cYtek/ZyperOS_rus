@@ -1,8 +1,8 @@
-/* Beard's shadows, without a screen.
+/* Light's shadows, without a screen.
  *
  *     make check-blur
  *
- * A lift on Beard is a shadow (DESIGN.md 7): a rect blurred by three box
+ * A lift on Light is a shadow (DESIGN.md 7): a rect blurred by three box
  * passes into one texture per kind, made once at half the size it is drawn,
  * and drawn back up in nine pieces under a rect of any size (src/ui.c, with
  * the arithmetic in src/blur.c). Each of the four steps fails in a way

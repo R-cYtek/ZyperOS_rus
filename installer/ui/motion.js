@@ -13,3 +13,10 @@ const sampledEase = (() => {
 	}
 	return (points) => "linear(" + points + ")";
 })();
+
+// His walking or running picture once he has covered `cells` of ground (a cell: one of his pictures' own): a walk's step
+// is 12 cells in 12 pictures, a gallop's 26.1 in 8 (src/zyperbody.c). null: a pose that doesn't travel, or creeps
+function zyStep(pose, cells) {
+	if (/^(run|pose-runcarry|dash-\w+)$/.test(pose)) return Math.floor(Math.abs(cells) / 26.1 * 8) % 8;
+	return /^(walk|prance|sniff|carry-\w+)$/.test(pose) ? Math.floor(Math.abs(cells)) % 12 : null;
+}

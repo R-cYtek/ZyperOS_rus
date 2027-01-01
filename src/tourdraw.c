@@ -5,7 +5,7 @@
  * screens the handheld shows. See src/tourdraw.h.
  *
  * The stage's demonstrations are shapes and tokens - a little shelf of
- * system-colored cards, a stand-in game and a menu whose words are
+ * system-colored cards, a scene from Fetch and a menu whose words are
  * bars - never the player's library, so the tutorial is the same on a card
  * with no games. Text is never under **meta** (DESIGN.md 13): the little
  * shelf's names and the menu's rows are drawn as bars for that reason.
@@ -32,6 +32,7 @@
 #include "theme.h"
 #include "tourdevice.h"
 #include "tourdraw.h"
+#include "tourfetch.h"
 #include "ui.h"
 
 /* The tutorial's composition: 1024 x 768 units, the 4:3 block. On a wider
@@ -378,7 +379,7 @@ static float lesson_cx(const tour *t, uint32_t now)
 /* Zyper `h` high in the box centered on (cx, cy), posed by the rig (`p`),
  * `scale` of his size about the foot of his box (the hello's pop-in), toward
  * the ground by `dim`, at the layer's opacity. His shadow is the hook's, on
- * Beard, and is drawn only at his size at rest: it is baked for the height
+ * Light, and is drawn only at his size at rest: it is baked for the height
  * he stands at. */
 static void zyper(const tour_hooks *hk, float cx, float cy, float h, const zr_pose *p,
                   float scale, float dim)
@@ -506,11 +507,104 @@ static void say_bubble(SDL_Renderer *r, const char *s, float x, float top, float
 
 /* ---- the little things on the stage -------------------------------------------- */
 
+/* Fetch's Player 2 art, on the tutorial's own clock. Expand its palette
+ * once, so a game lesson never opens a ROM or reads the player's library. */
+static SDL_Texture *fetch_tex;
+static bool fetch_tried;
+
+static SDL_Texture *fetch_atlas(SDL_Renderer *r)
+{
+	uint32_t *pixels;
+	size_t at = 0;
+
+	if (fetch_tried) return fetch_tex;
+	fetch_tried = true;
+	pixels = malloc(FETCH_SIZE.x * FETCH_SIZE.y * sizeof *pixels);
+	if (!pixels) { fprintf(stderr, "tour: no memory for Fetch\n"); return NULL; }
+	for (size_t i = 0; i < sizeof FETCH_RUNS; i += 2) {
+		const uint32_t color = FETCH_RGB[FETCH_RUNS[i + 1]];
+
+		for (int n = FETCH_RUNS[i]; n; n--) pixels[at++] = color;
+	}
+	fetch_tex = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, FETCH_SIZE.x, FETCH_SIZE.y);
+	if (!fetch_tex || SDL_UpdateTexture(fetch_tex, NULL, pixels, FETCH_SIZE.x * sizeof *pixels) != 0 ||
+	    SDL_SetTextureScaleMode(fetch_tex, SDL_ScaleModeNearest) != 0 ||
+	    SDL_SetTextureBlendMode(fetch_tex, SDL_BLENDMODE_BLEND) != 0) {
+		fprintf(stderr, "tour: Fetch: %s\n", SDL_GetError());
+		if (fetch_tex) SDL_DestroyTexture(fetch_tex);
+		fetch_tex = NULL;
+	}
+	free(pixels);
+	return fetch_tex;
+}
+
+/* The game area is a 280 x 170 cut of the 288 x 216 valley, at two
+ * units per cell on the stage. Its cards and notices show one still. */
+typedef struct { float x, y, kx, ky; } fetch_view;
+
+static void fetch_part(SDL_Renderer *r, fetch_view v, const SDL_Rect *src, int cx, int cy)
+{
+	const SDL_FRect dst = { v.x + v.kx * (cx - src->w / 2), v.y + v.ky * (cy - src->h / 2),
+	                         src->w * v.kx, src->h * v.ky };
+
+	SDL_RenderCopyF(r, fetch_tex, src, &dst);
+}
+
+static void fetch_scene(SDL_Renderer *r, float x, float y, float w, float h, float op, uint32_t now)
+{
+	const int ms = (int)(now % 1400u);
+	const float t = fminf(ms / 500.0f, 1.0f);
+	const int up = (int)lroundf(4 * t * (1 - t) * 45);
+	/* Leave room for the sun above the peaks. Scroll the grass at the
+	 * dogs' stride speed: 26 cells in 260 ms, 42 cells in 420 ms. */
+	const int grass_y = FETCH_GROUND - 20, sky = grass_y - 26, floor_y = sky + 8;
+	const int left = now / 10u % 280u;
+	const SDL_Rect valley = { FETCH_VALLEY[0].x + 4, FETCH_VALLEY[0].y + 26, 280, sky };
+	const SDL_FRect dest = { x + g_ox, y + g_oy, w, h };
+	const fetch_view v = { dest.x, dest.y, w / 280, h / 170 };
+	const int sx = 74, zx = 146;
+	const SDL_Rect *sh = &FETCH_SH_RUN[now % 420u * SDL_arraysize(FETCH_SH_RUN) / 420u];
+	const SDL_Rect *zy = ms < 500 ? &FETCH_ZY_JUMP[ms * SDL_arraysize(FETCH_ZY_JUMP) / 500]
+	                              : &FETCH_ZY_RUN[now % 260u * SDL_arraysize(FETCH_ZY_RUN) / 260u];
+
+	if (w < 2 || h < 2 || op <= 0.0f || !fetch_atlas(r)) return;
+	SDL_SetTextureAlphaMod(fetch_tex, col(0, op).a);
+	SDL_RenderCopyF(r, fetch_tex, &valley, &(SDL_FRect){ v.x, v.y, w, sky * v.ky });
+	for (int i = 0; i < 2; i++) {
+		const int sx0 = i ? 0 : left, dx0 = i ? 280 - left : 0;
+		const int width = i ? left : 280 - left;
+		const SDL_Rect grass = { valley.x + sx0, FETCH_VALLEY[0].y + grass_y, width, 170 - sky };
+		const SDL_FRect strip = { v.x + dx0 * v.kx, v.y + sky * v.ky, width * v.kx, (170 - sky) * v.ky };
+
+		if (width) SDL_RenderCopyF(r, fetch_tex, &grass, &strip);
+	}
+	/* The bubble arrives at his nose at the top of the jump. On the way
+	 * down the ball flies up and out, then the next bubble drifts in. */
+	const int until = ms <= 250 ? 250 - ms : 1650 - ms;
+	const int bx = 164 + until / 8, by = floor_y - 65 + (int)lroundf(4 * sinf(until * .009f));
+	if (bx < 294) {
+		fetch_part(r, v, FETCH_BUBBLE, bx, by);
+		fetch_part(r, v, FETCH_TOY_BALL, bx, by + 1);
+	}
+	if (ms > 250 && ms < 640) {
+		const float p = (ms - 250) / 390.0f;
+
+		if (ms < 430) fetch_part(r, v, &FETCH_POP[(ms - 250) / 60], 164, floor_y - 65);
+		fetch_part(r, v, FETCH_TOY_BALL, 164 + (int)(58 * p), floor_y - 65 - (int)((floor_y - 59) * p * (2 - p)));
+	}
+	fetch_part(r, v, sh, sx, floor_y + 1 - sh->h / 2);
+	fetch_part(r, v, FETCH_HALO, sx + 17, floor_y - 43);
+	fetch_part(r, v, zy, zx, floor_y + 1 - zy->h / 2 - up);
+	fetch_part(r, v, FETCH_HALO, zx + 12, floor_y - 34 - up);
+}
+
+#define FETCH_STILL_MS 170u
+
 /* A card the shelf's cards at 0.45 make - 150 x 200, its mark, band and name
  * as bars - centered on (cx, cy) at `s` of that, `sx` of its width more (the
  * details' turn), and lifted by its share of the focus. */
 static void lcard(SDL_Renderer *r, unsigned sys, float cx, float cy, float s, float op,
-                  float focus, float sx)
+                  float focus, float sx, bool fetch)
 {
 	const ds_theme *t = theme();
 	const bool dark = theme_index() == DS_DARK;
@@ -535,7 +629,9 @@ static void lcard(SDL_Renderer *r, unsigned sys, float cx, float cy, float s, fl
 	grad_rr(r, x0, y0, w, h, 10.0f * ex, 10.0f * ey,
 	        col(dark ? mix(rgb(t->surface), rgb(t->raised), 0.25f) : rgb(t->surface), op),
 	        col(mix(rgb(t->surface), rgb(t->ground), dark ? 0.3f : 0.35f), op));
-	for (i = 0; i < 4; i++)
+	if (fetch)
+		fetch_scene(r, x0 + 12 * ex, y0 + 22 * ey, 126 * ex, 76.5f * ey, op, FETCH_STILL_MS);
+	for (i = fetch ? 1 : 0; i < 4; i++)
 		grad_rr(r, x0 + part[i][0] * ex, y0 + part[i][1] * ey, part[i][2] * ex,
 		        part[i][3] * ey, part[i][4] * ex, part[i][4] * ey, pc[i], pc[i]);
 }
@@ -571,7 +667,7 @@ typedef struct {
 	float focus_sx;     /* the focus squashed across, the details' turn */
 } shelf_opt;
 
-static void shelf(SDL_Renderer *r, float fpos, const shelf_opt *o, const tour_hooks *hk)
+static void shelf(SDL_Renderer *r, float fpos, const shelf_opt *o)
 {
 	const shelf_opt plain = { 1.0f, false, 1.0f };
 	const int f = TOUR_LITTLE_FOCUS + (int)floorf(fpos + 0.5f);
@@ -587,7 +683,7 @@ static void shelf(SDL_Renderer *r, float fpos, const shelf_opt *o, const tour_ho
 			op = a <= 2.0f ? 1.0f - 0.12f * a : fmaxf(0.0f, 0.76f - 0.76f * (a - 2.0f) / 0.9f);
 			if (!focus) op *= o->dim;
 			lcard(r, TOUR_LITTLE[i].rgb, STAGE_W / 2.0f + off_x(d), 150.0f, scl(d), op, fmaxf(0.0f, 1.0f - a),
-			      focus ? o->focus_sx : 1.0f);
+			      focus ? o->focus_sx : 1.0f, i == TOUR_LITTLE_FOCUS);
 		}
 }
 
@@ -602,65 +698,16 @@ static void card_fill(SDL_Renderer *r, float x, float y, float w, float h, float
 	grad_rr(r, x, y, w, h, rad, rad,
 	        col(dark ? mix(rgb(t->surface), rgb(t->raised), 0.25f) : rgb(t->surface), op),
 	        col(mix(rgb(t->surface), rgb(t->ground), dark ? 0.3f : 0.35f), op));
-	rr(r, x + w / 2.0f - 32.0f, y + 46.0f, 64.0f, 40.0f, 9.0f, col(mark, op));
+	fetch_scene(r, x + w / 2.0f - 63, y + 22, 126, 76.5f, op, FETCH_STILL_MS);
 	rr(r, x, y + 116.0f, w, 6.0f, 0.0f, col(mark, op));
 	rr(r, x + w / 2.0f - 45.0f, y + 140.0f, 90.0f, 10.0f, 5.0f, col(rgb(t->text_dim), 0.6f * op));
 	rr(r, x + w / 2.0f - 28.0f, y + 158.0f, 56.0f, 8.0f, 4.0f, col(rgb(t->text_dim), 0.35f * op));
 }
 
-/* A stand-in game, in shades of its system's color - content, not chrome:
- * a sky, two hills, ground tiles that scroll, a row of blocks, three coins
- * that spin and a hero who hops. In the stage's units. */
-static void game(SDL_Renderer *r, unsigned sys, uint32_t now)
-{
-	const unsigned white = 0xFFFFFF, black = 0x000000;
-	const unsigned sky1 = mix(sys, white, 0.8f), sky2 = mix(sys, white, 0.55f);
-	const unsigned hill = mix(sys, white, 0.32f), hill2 = mix(sys, white, 0.12f);
-	const unsigned mid = sys, dark = mix(sys, black, 0.5f), hero = mix(white, sys, 0.08f);
-	const double t = (double)now;
-	const float scroll = (float)fmod(t * 0.08, 40.0);
-	static const float clouds[3][3] = { { 60, 52, 120 }, { 380, 90, 90 }, { 620, 40, 110 } };
-	float px, jt, jump, hy;
-	int i, leg;
-
-	grad_rr(r, 0, 0, STAGE_W, STAGE_H, 0, 0, col(sky1, 1.0f), col(sky2, 1.0f));
-	for (i = 0; i < 3; i++) {
-		float x = (float)(fmod(fmod(clouds[i][0] - t * (0.015 + 0.006 * i), 860.0) + 860.0, 860.0)) - 120.0f;
-
-		rr(r, x, clouds[i][1], clouds[i][2], 26, 13, col(white, 0.85f));
-	}
-	ellipse(r, -80 + 190, 180 + 190, 190, 190, col(hill, 1.0f));
-	ellipse(r, 360 + 230, 200 + 230, 230, 230, col(hill2, 1.0f));
-	rr(r, 0, 276, STAGE_W, 64, 0, col(dark, 1.0f));
-	for (i = -1; i < 19; i++) rr(r, i * 40.0f - scroll, 276, 36, 22, 0, col(mid, 1.0f));
-	px = (float)fmod(fmod(560.0 - t * 0.08, 900.0) + 900.0, 900.0) - 120.0f;
-	for (i = 0; i < 3; i++) {
-		rr(r, px + i * 36.0f, 176, 34, 30, 0, col(mid, 1.0f));
-		rr(r, px + i * 36.0f, 200, 34, 6, 0, col(dark, 1.0f));
-	}
-	for (i = 0; i < 3; i++) {
-		float cx = (float)fmod(fmod(420.0 + i * 46 - t * 0.08, 900.0) + 900.0, 900.0) - 60.0f;
-		float sp = fabsf(cosf((float)fmod(t / 260.0 + i, 2.0 * M_PI)));
-		float w = 18.0f * sp + 2.0f;
-
-		ellipse(r, cx + 1.0f, 143, w / 2.0f, 11, col(mid, 1.0f));
-		ellipse(r, cx + 1.0f, 143, w / 2.0f - 4.0f, 7, col(hero, 1.0f));
-	}
-	jt = (float)fmod(t, 1400.0) / 500.0f;
-	jump = jt < 1.0f ? 90.0f * 4.0f * jt * (1.0f - jt) : 0.0f;
-	leg = (int)fmod(t / 110.0, 2.0);
-	hy = 276.0f - 40.0f - jump;
-	rr(r, 190, hy, 30, 32, 0, col(dark, 1.0f));
-	rr(r, 193, hy + 3, 24, 26, 0, col(hero, 1.0f));
-	rr(r, 208, hy + 9, 6, 8, 0, col(dark, 1.0f));
-	rr(r, leg ? 192.0f : 198.0f, hy + 32, 8, 8, 0, col(dark, 1.0f));
-	rr(r, leg ? 210.0f : 204.0f, hy + 32, 8, 8, 0, col(dark, 1.0f));
-}
-
 /* The focused card grown `z` of the way into its game, z 0 the card and 1
  * the whole stage: the launch zoom as the stage shows it. Its window's
  * corners go square as it grows. */
-static void zoom(SDL_Renderer *r, float z, uint32_t now, const tour_hooks *hk)
+static void zoom(SDL_Renderer *r, float z, uint32_t now)
 {
 	const shelf_opt o = { 1.0f - z, true, 1.0f };
 	const float x = lerpf(CARD_X, 0, z), y = lerpf(CARD_Y, 0, z);
@@ -669,11 +716,11 @@ static void zoom(SDL_Renderer *r, float z, uint32_t now, const tour_hooks *hk)
 	const float game_op = clampf(z * 1.8f, 0.0f, 1.0f);
 	const float was = g_op;
 
-	shelf(r, 0.0f, &o, hk);
+	shelf(r, 0.0f, &o);
 	if (game_op > 0.0f) {
 		clip_push(r, x, y, w, h);
 		g_op = was * game_op;
-		game(r, SNES, now);
+		fetch_scene(r, 0, 0, STAGE_W, STAGE_H, 1.0f, now);
 		g_op = was;
 		clip_pop(r);
 	}
@@ -719,7 +766,7 @@ static void details_paint(SDL_Renderer *r, int which)
 
 	rr(r, 0, 0, DETAILS_W, DETAILS_H, DS_RADIUS_ROW, col(rgb(t->surface), 1.0f));
 	ring(r, 0, 0, DETAILS_W, DETAILS_H, DS_RADIUS_ROW, DS_FRAME, col(rgb(t->edge), 1.0f));
-	words(r, UI_F_META, "Chrono Trigger", DETAILS_W / 2.0f, 32, 0, t->text_soft, 1.0f);
+	words(r, UI_F_META, "Fetch", DETAILS_W / 2.0f, 32, 0, t->text_soft, 1.0f);
 	rr(r, DET_PAD, 56, DETAILS_W - 2.0f * DET_PAD, DS_RULE, 0, col(ui_sys_mark(SNES), 1.0f));
 	/* The row in focus: the accent plate, its words on-accent */
 	rr(r, DET_PLATE, det_row_y(at) - DET_ROW_H / 2.0f + 2.0f, DETAILS_W - 2.0f * DET_PLATE, DET_ROW_H - 4.0f, 10.0f,
@@ -727,7 +774,7 @@ static void details_paint(SDL_Renderer *r, int which)
 	words(r, UI_F_META, T(S_GAMEMENU_SYNOPSIS), DET_PAD, det_row_y(0), -1, at == 0 ? t->on_accent : t->text_soft, 1.0f);
 	/* Year, a fact and no row to open: text-dim both sides */
 	words(r, UI_F_META, T(S_GAMEMENU_YEAR), DET_PAD, det_row_y(1), -1, t->text_dim, 1.0f);
-	words(r, UI_F_META, "1995", right, det_row_y(1), 1, t->text_dim, 1.0f);
+	words(r, UI_F_META, "2026", right, det_row_y(1), 1, t->text_dim, 1.0f);
 	/* Favorite and its state */
 	words(r, UI_F_META, T(S_CONTROLS_FAVORITE), DET_PAD, det_row_y(2), -1, at == 2 ? t->on_accent : t->text_soft, 1.0f);
 	words(r, UI_F_META, T(which == DET_FAV_ON ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE), right, det_row_y(2), 1,
@@ -912,7 +959,7 @@ static void power_demo(SDL_Renderer *r, float t, bool zyper_on, const tour_hooks
 
 	if (shelf_op > 0.0f) {
 		g_op = was * shelf_op;
-		shelf(r, 0.0f, NULL, hk);
+		shelf(r, 0.0f, NULL);
 		g_op = was;
 	}
 	rr(r, 0, 0, STAGE_W, STAGE_H, 0, col(rgb(th->ground), 1.0f - shelf_op));
@@ -938,7 +985,7 @@ static void game_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_
 		 * the same sheet as the SELECT lesson, on the same clock. */
 		const float back = t->done ? tour_ease(TC_IN, now, t->done_at, DS_MS_EXIT) : 0.0f;
 
-		zoom(r, 1.0f, now, hk);
+		zoom(r, 1.0f, now);
 		if (t->game != TG_PLAY && !(t->done && t->game == TG_SHEET))
 			menu_panel_x(r, t->game == TG_MENU ? tour_ease(TC_OUT, now, t->moved_at, DS_MS_MOVE) : 1.0f - back, xp);
 		if (t->game == TG_SHEET) sheet_scene(tour_ease(TC_OUT, now, t->moved_at, DS_MS_CURTAIN) * (1.0f - back), hk);
@@ -949,13 +996,13 @@ static void game_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_
 		/* the player's X: the menu closes, the game goes into its card */
 		open = 1.0f - tour_ease(TC_IN, now, t->done_at, DS_MS_EXIT);
 		zoomed = 1.0f - tour_ease(TC_OUT, now, t->done_at + 80, DS_MS_LAUNCH);
-		zoom(r, zoomed, now, hk);
+		zoom(r, zoomed, now);
 		if (open > 0.0f) menu_panel_x(r, open, xp);
 		return;
 	}
 	if (t->game != TG_PLAY) {
 		/* their MENU: the menu opens over the game and waits for X */
-		zoom(r, 1.0f, now, hk);
+		zoom(r, 1.0f, now);
 		menu_panel_x(r, tour_ease(TC_OUT, now, t->moved_at, DS_MS_MOVE), xp);
 		return;
 	}
@@ -969,11 +1016,11 @@ static void game_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_
 
 		open = ek(TC_OUT, tl, at, DS_MS_MOVE) * (1.0f - ek(TC_IN, tl, TOUR_QUIT_X_AT + 160, DS_MS_EXIT));
 		zoomed = 1.0f - ek(TC_OUT, tl, TOUR_QUIT_X_AT + 240, DS_MS_LAUNCH);
-		zoom(r, zoomed, now, hk);
+		zoom(r, zoomed, now);
 		if (open > 0.0f) menu_panel_x(r, open, xp);
 		if (back > 0.0f) {
 			g_op = was * back;
-			zoom(r, 1.0f, now, hk);
+			zoom(r, 1.0f, now);
 			g_op = was;
 		}
 	}
@@ -997,20 +1044,15 @@ static void shot_note(SDL_Renderer *r, float op)
 	ui_lift_k(r, &(SDL_Rect){ (int)lroundf(x + g_ox), (int)lroundf(y + g_oy), (int)w, (int)h },
 	          CFG_NO_COLOR, UI_LIFT_PANEL, g_op);
 	rr(r, x, y, w, h, 20, col(rgb(t->surface), 1.0f));
-	/* the picture: the game's sky, its hill and its ground */
-	clip_push(r, px, py, pw, ph);
-	rr(r, px, py, pw, ph, 0, col(mix(SNES, 0xFFFFFF, 0.65f), 1.0f));
-	ellipse(r, px + 24, py + 48, 26, 26, col(mix(SNES, 0xFFFFFF, 0.32f), 1.0f));
-	rr(r, px, py + ph - 10, pw, 10, 0, col(mix(SNES, 0x000000, 0.5f), 1.0f));
-	clip_pop(r);
+	fetch_scene(r, px, py, pw, ph, 1.0f, FETCH_STILL_MS);
 	rr(r, px + pw + 16, y + 20, 96, 9, 4.5f, col(rgb(t->text_dim), 0.5f));
 	rr(r, px + pw + 16, y + 40, 136, 13, 6.5f, col(rgb(t->text), 0.6f));
 	g_op = was;
 }
 
-static void shot_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+static void shot_stage(SDL_Renderer *r, const tour *t, uint32_t now)
 {
-	zoom(r, 1.0f, now, hk);
+	zoom(r, 1.0f, now);
 	if (!t->done) {
 		const int tl = tour_loop_time(t, TOUR_SHOT_LOOP_MS, now);
 
@@ -1028,7 +1070,7 @@ static void record_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tou
 	const int ms = tour_record_ms(t, now);
 	float in, out, note;
 
-	zoom(r, 1.0f, now, hk);
+	zoom(r, 1.0f, now);
 	if (t->done) {
 		in = 1.0f;
 		out = tour_ease(TC_OUT, now, t->done_at, DS_MS_QUICK);
@@ -1083,12 +1125,12 @@ static void lock_panel_small(SDL_Renderer *r, float op)
  * chord, which the tutorial takes in place of the launcher's lock
  * (mk_tour), leaves the stage dark with its panel, for Unlock the Screen
  * to open. Nothing is locked but the stage. */
-static void lock_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+static void lock_stage(SDL_Renderer *r, const tour *t, uint32_t now)
 {
 	const ds_theme *th = theme();
 	float dark, panel;
 
-	shelf(r, 0.0f, NULL, hk);
+	shelf(r, 0.0f, NULL);
 	if (t->done) {
 		dark = tour_ease(TC_OUT, now, t->done_at, DS_MS_QUICK);
 		panel = tour_ease(TC_OUT, now, t->done_at + DS_MS_QUICK, DS_MS_MOVE);
@@ -1110,12 +1152,12 @@ static void lock_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_
  * by the loop, or by the player in Hold to Unlock's time (tour_unlock_fill) -
  * and the shelf back once it is full, the pill holding full and fading as
  * after the real one. */
-static void unlock_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+static void unlock_stage(SDL_Renderer *r, const tour *t, uint32_t now)
 {
 	const ds_theme *th = theme();
 	float dark, fill, pill, pin = 1.0f, open = 0.0f;
 
-	shelf(r, 0.0f, NULL, hk);
+	shelf(r, 0.0f, NULL);
 	if (t->done) {
 		const int since = (int)(now - t->done_at);
 
@@ -1162,13 +1204,13 @@ static void stage_at(SDL_Renderer *r, const tour *t, float a, uint32_t now, cons
 	shelf_opt o = { 1.0f, false, 1.0f };
 
 	switch (t->step) {
-	case TOUR_A: zoom(r, a, now, hk); break;
-	case TOUR_B: zoom(r, 1.0f - a, now, hk); break;
+	case TOUR_A: zoom(r, a, now); break;
+	case TOUR_B: zoom(r, 1.0f - a, now); break;
 	case TOUR_FAV:
 		/* In the details X opened: Y turns Favorite On, the cursor on it */
 		o.dim = 0.25f;
 		o.hide_focus = true;
-		shelf(r, 0.0f, &o, hk);
+		shelf(r, 0.0f, &o);
 		details_fav(r, a);
 		break;
 	case TOUR_X:
@@ -1177,26 +1219,26 @@ static void stage_at(SDL_Renderer *r, const tour *t, float a, uint32_t now, cons
 		if (a < 0.5f) {
 			o.dim = 1.0f - 1.5f * a;
 			o.focus_sx = 1.0f - 2.0f * a;
-			shelf(r, 0.0f, &o, hk);
+			shelf(r, 0.0f, &o);
 		} else {
 			o.dim = 0.25f;
 			o.hide_focus = true;
-			shelf(r, 0.0f, &o, hk);
+			shelf(r, 0.0f, &o);
 			details(r, 2.0f * a - 1.0f);
 		}
 		break;
 	case TOUR_MENU:
-		shelf(r, 0.0f, NULL, hk);
+		shelf(r, 0.0f, NULL);
 		if (a > 0.0f) menu_panel(r, a);
 		break;
 	case TOUR_SELECT:
-		shelf(r, 0.0f, NULL, hk);
+		shelf(r, 0.0f, NULL);
 		sheet_scene(a, hk);
 		break;
 	case TOUR_POWER:
 		power_demo(r, a * (float)tour_step_info(TOUR_POWER)->loop->dur, !t->done, hk);
 		break;
-	default: shelf(r, 0.0f, NULL, hk); break;
+	default: shelf(r, 0.0f, NULL); break;
 	}
 }
 
@@ -1207,7 +1249,7 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 	if (t->step == TOUR_MOVE) {
 		/* The demonstration's step right and back, as the d-pad's arms
 		 * press, until the player moves or jumps it (tour_move_shelf_pos) */
-		shelf(r, tour_move_shelf_pos(t, now), NULL, hk);
+		shelf(r, tour_move_shelf_pos(t, now), NULL);
 		return;
 	}
 	if (t->step == TOUR_VOL || t->step == TOUR_BRIGHT) {
@@ -1215,7 +1257,7 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 		int tl, lv;
 		float in, out;
 
-		shelf(r, 0.0f, NULL, hk);
+		shelf(r, 0.0f, NULL);
 		if (t->done) return;
 		/* A stand-in bar slides down onto the stage and steps up twice; the
 		 * real bar is the launcher's own, at the top. */
@@ -1239,7 +1281,7 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 		return;
 	}
 	if (t->step == TOUR_SHOT) {
-		shot_stage(r, t, now, hk);
+		shot_stage(r, t, now);
 		return;
 	}
 	if (t->step == TOUR_RECORD) {
@@ -1247,15 +1289,15 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 		return;
 	}
 	if (t->step == TOUR_LOCK) {
-		lock_stage(r, t, now, hk);
+		lock_stage(r, t, now);
 		return;
 	}
 	if (t->step == TOUR_UNLOCK) {
-		unlock_stage(r, t, now, hk);
+		unlock_stage(r, t, now);
 		return;
 	}
 	if (!st->loop) {
-		shelf(r, 0.0f, NULL, hk);
+		shelf(r, 0.0f, NULL);
 		return;
 	}
 	if (t->done) {
@@ -2432,6 +2474,9 @@ void tour_message(SDL_Renderer *r, const char *s, float op)
 
 void tour_draw_free(void)
 {
+	if (fetch_tex) SDL_DestroyTexture(fetch_tex);
+	fetch_tex = NULL;
+	fetch_tried = false;
 	for (int k = 0; k < DET_N; k++) {
 		if (details_tex[k]) SDL_DestroyTexture(details_tex[k]);
 		details_tex[k] = NULL;

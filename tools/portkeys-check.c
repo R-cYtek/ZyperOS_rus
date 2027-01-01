@@ -292,7 +292,7 @@ static void bar(void)
 	themefile_write(file, DS_LIGHT);
 	ck(pkset_bar_theme(NULL, utc(12), file) == DS_LIGHT, "and light, read again at each press");
 	unlink(file);
-	ck(pkset_bar_theme(NULL, utc(0), file) == DS_LIGHT, "no file is Beard, the default, at night too");
+	ck(pkset_bar_theme(NULL, utc(0), file) == DS_LIGHT, "no file is Light, the default, at night too");
 
 	themefile_write(file, DS_DARK);
 	ck(pkset_bar_theme("light", utc(12), file) == DS_LIGHT,

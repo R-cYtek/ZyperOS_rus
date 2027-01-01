@@ -20,15 +20,15 @@ This holds:
     commands they use): a card that names a handheld (zy_handheld=ID) gets
     zyperos.handheld=ID whatever its panel; one that names none gets
     zyperos.handheld=r36splus for zy_panel=plus alone, zyperos.handheld=rgb20s
-    for the Powkiddy RGB20S's panel, zy_panel=rgb20s, and nothing for any
-    other panel or none; a clone board (zy_clone=) gets nothing either way,
-    but the R36 Ultra X's own, zy_clone=ultrax: zyperos.handheld=r36ultrax,
-    whatever else the card names;
+    for the Powkiddy RGB20S's panel, zy_panel=rgb20s, or r36xx for its
+    board overlay. A clone's own line alone decides its identity. Every
+    installer board names the handheld in config/family-boards;
     and a value left in U-Boot's environment from before is not the card's;
   - the id is a handheld the R36S's image carries (config/handhelds);
   - r36s-boot.txt tells an R36S Plus's owner the line.
 
 Host Python and dtc, no device."""
+import json
 import os
 import re
 import subprocess
@@ -236,11 +236,38 @@ def main():
             check(handheld_words(card) == [],
                   'a clone board, %s: no zyperos.handheld (its board is no carried handheld\'s)'
                   % ' '.join(card))
-        for card in (['zy_clone=ultrax'], ['zy_panel=plus', 'zy_clone=ultrax'],
-                     ['zy_clone=ultrax', 'zy_handheld=r36h']):
-            check(handheld_words(card) == ['zyperos.handheld=r36ultrax'],
-                  'the R36 Ultra X\'s board, %s: zyperos.handheld=r36ultrax, its board names it'
-                  % ' '.join(card))
+        check(handheld_words(['zy_board=r36xx']) == ['zyperos.handheld=r36xx'],
+              'the R36XX board names it, even without a panel line')
+        check(handheld_words(['zy_handheld=r36h', 'zy_board=r36xx']) == ['zyperos.handheld=r36h'],
+              'an explicit handheld takes precedence over a genuine board overlay')
+        # The installer tables shared with Android (check-installer-data).
+        # Boot each board just as written, then each clone on its own and
+        # with conflicting lines left by a manual edit. A shared panel or
+        # an old board id must never turn one clone into another.
+        owners = {}
+        for row in read('config/family-boards').splitlines():
+            words = row.partition('#')[0].split()
+            for board in words[1:]:
+                owners[board] = words[0]
+        installer = json.loads(read('android/app/src/main/assets/installer-data.json'))['r36s']
+        for board in installer['boards']:
+            if board['group'] == 'panel':
+                continue
+            bid = board['id']
+            owner = owners.get(bid)
+            check(owner is not None, 'config/family-boards names the handheld for ' + bid)
+            expected = [] if owner == 'r36s' else ['zyperos.handheld=' + str(owner)]
+            card = ['zy_board_id=' + bid]
+            for field, key in (('panel', 'panel'), ('clone', 'clone'), ('handheld', 'handheld'),
+                               ('parts', 'board'), ('light', 'light')):
+                if board[field]:
+                    card.append('zy_%s=%s' % (key, board[field]))
+            check(handheld_words(card) == expected, '%s: installer settings select %s' % (bid, owner))
+            if board['clone']:
+                line = 'zy_clone=' + board['clone']
+                for stale in ([], ['zy_board_id=ultrax', 'zy_board=r36xx', 'zy_panel=plus', 'zy_handheld=r36h']):
+                    check(handheld_words(stale + [line]) == expected,
+                          '%s: %s selects %s' % ('stale settings' if stale else 'manual card', line, owner))
         check(handheld_words(['zy_panel=4'], {'zy_handheld': 'r36splus'}) == [],
               'a zy_handheld left in U-Boot\'s environment is not the card\'s: nothing on the line')
         line = boot_line(['zy_panel=plus'])

@@ -27,6 +27,11 @@
 
 #include "clamp.h"
 #include "design.h"
+#include "device/k36_measures.h"
+#include "device/r36pro_measures.h"
+#include "device/r36xx_measures.h"
+#include "device/r36ultra_measures.h"
+#include "device/rx6h_measures.h"
 #include "device/r36h_measures.h"   /* LAND_R36H */
 #include "device/r36hpromax_measures.h"   /* LAND_R36HPROMAX */
 #include "device/r46h_measures.h"   /* LAND_R46H */
@@ -1027,7 +1032,7 @@ static void td_colors(view *v)
 	const ds_theme *th = theme();
 	const bool dark = theme_index() == DS_DARK;
 
-	/* DESIGN.md 11.10's roles: Beard's keys a step darker so the shape of
+	/* DESIGN.md 11.10's roles: Light's keys a step darker so the shape of
 	 * the face reads on its light body */
 	v->body = ui_rgb(th->surface);
 	v->line = ui_rgb(th->edge);
@@ -1285,7 +1290,7 @@ typedef struct {
 	float w, top, rt, rb, rb_r;        /* the body, its half height, its corners (rb_r 0: same as rb) */
 	float front, thin, back, ledge;    /* depths from the middle; the ledge's z */
 	/* The glass, and the lit screen centred in it */
-	float glass_w, glass_h, glass_x, glass_z, glass_r, screen_w, screen_h;
+	float glass_w, glass_h, glass_x, glass_z, glass_r, screen_w, screen_h, screen_z;
 	float arm;                         /* the d-pad's arms, half as wide as they are */
 	float pill_h;                      /* F1 and F2, pills this tall */
 	/* SELECT and START as angled pills (ss_pill_h 0: round) */
@@ -1561,6 +1566,134 @@ static const slab SLAB_RG35XXSP = {
 	.well_r = RG35XXSP_WELL_R, .key_ring = RG35XXSP_KEY_RING,
 };
 
+/* Match the front origins in the three Blender builds and the models' side
+ * keys. A slab has one rear step. Use the grip depth at the shoulders. */
+static const slab SLAB_K36 = {
+	.w = K36_BODY_W, .top = K36_BODY_H / 2.0f, .rt = K36_CORNER_TOP, .rb = K36_CORNER_BOT,
+	.front = -K36_CREST_D / 2.0f, .thin = K36_THIN_D - K36_CREST_D / 2.0f,
+	.back = K36_CREST_D / 2.0f, .ledge = K36_L1_FOOT + 3.2f,
+	.glass_w = K36_GLASS_W, .glass_h = K36_GLASS_H, .glass_z = K36_GLASS_Z, .glass_r = K36_GLASS_R,
+	.screen_z = K36_SCREEN_Z, .screen_w = K36_SCREEN_W, .screen_h = K36_SCREEN_H,
+	.arm = K36_DPAD_ARM / 2.0f,
+	.ss_pill_h = K36_PILL_H, .menu_pill_h = K36_PILL_H,
+	.mic_z = K36_MIC_Z, .mic_r = .45f,
+	.stick_x = K36_STICK_X, .stick_z = K36_STICK_Z, .stick_well = K36_STICK_WELL,
+	.stick_cap = K36_STICK_CAP, .stick_ring = 1.6f,
+	.vol_w = K36_SIDE_W, .power_pill = true,
+	.reset_z = K36_RESET_Z, .reset_r = K36_RESET_L / 2.0f,
+	.key_low = K36_L1_FOOT, .key_press = 1.2f, .key_out = K36_TRIG_D - K36_CREST_D,
+};
+
+/* The R36 Pro's grille is a football pitch. Join narrow vertical slots
+ * to suggest the goals and the two halves of the centre circle. */
+#define PRO_PAIR(x, z, len) { -(x), R36PRO_PITCH_Z + (z), (len) }, { (x), R36PRO_PITCH_Z + (z), (len) }
+static const float R36PRO_SLOTS[][3] = {
+	PRO_PAIR(R36PRO_GOAL_X - R36PRO_GOAL_T / 2.0f, 0, R36PRO_GOAL_H),
+	PRO_PAIR(R36PRO_GOAL_X + .25f, 3.85f, R36PRO_GOAL_T),
+	PRO_PAIR(R36PRO_GOAL_X + .25f, -3.85f, R36PRO_GOAL_T),
+	PRO_PAIR(R36PRO_GOAL_X + 1.3f, 3.85f, R36PRO_GOAL_T),
+	PRO_PAIR(R36PRO_GOAL_X + 1.3f, -3.85f, R36PRO_GOAL_T),
+	PRO_PAIR(1.15f, 3.0f, R36PRO_CIRCLE_T),
+	PRO_PAIR(1.15f, -3.0f, R36PRO_CIRCLE_T),
+	PRO_PAIR(2.3f, 2.25f, R36PRO_CIRCLE_T),
+	PRO_PAIR(2.3f, -2.25f, R36PRO_CIRCLE_T),
+	PRO_PAIR(3.1f, 0, 4.2f),
+};
+#undef PRO_PAIR
+static const slab SLAB_R36PRO = {
+	.w = R36PRO_BODY_W, .top = R36PRO_BODY_H / 2.0f, .rt = R36PRO_CORNER_TOP, .rb = R36PRO_CORNER_BOT,
+	.front = -R36PRO_GRIP_D / 2.0f, .thin = R36PRO_THIN_D - R36PRO_GRIP_D / 2.0f,
+	.back = R36PRO_WAIST_D - R36PRO_GRIP_D / 2.0f, .ledge = R36PRO_L1_CREST,
+	.glass_w = R36PRO_GLASS_W, .glass_h = R36PRO_GLASS_H, .glass_z = R36PRO_GLASS_Z, .glass_r = .95f,
+	.screen_w = R36PRO_SCREEN_W, .screen_h = R36PRO_SCREEN_H,
+	.arm = R36PRO_DPAD_ARM / 2.0f,
+	.slots = R36PRO_SLOTS, .n_slots = sizeof R36PRO_SLOTS / sizeof R36PRO_SLOTS[0],
+	.slot_h = R36PRO_CIRCLE_T, .slot_deg = 90.0f,
+	.mic_z = R36PRO_MIC_Z, .mic_r = .4f,
+	.stick_x = R36PRO_STICK_X, .stick_z = R36PRO_STICK_Z, .stick_well = R36PRO_STICK_WELL / 2.0f,
+	.stick_cap = R36PRO_STICK_CAP / 2.0f,
+	.vol_w = R36PRO_SIDE_W, .power_pill = true,
+	.reset_z = R36PRO_RESET_Z, .reset_r = R36PRO_SIDE_W / 2.0f,
+	.key_low = R36PRO_L1_FOOT, .key_press = 1.2f, .key_out = R36PRO_L2_D - R36PRO_WAIST_D,
+	.panel_w = R36PRO_LABEL_W, .panel_h = R36PRO_LABEL_H, .panel_z = R36PRO_LABEL_Z,
+};
+
+/* Midpoints and end-to-end lengths from tools/build-r36xx-model.py,
+ * including the 1.35 mm round ends. The five slots share one angle. */
+static const float R36XX_SLOTS[][3] = {
+	{ -5.0f, -8.0f, 4.74f }, { -2.95f, -10.05f, 10.54f }, { -.1f, -11.05f, 13.44f },
+	{ 2.95f, -12.3f, 10.05f }, { 5.0f, -14.25f, 4.39f },
+};
+static const slab SLAB_R36XX = {
+	.w = R36XX_BODY_W, .top = R36XX_BODY_H / 2.0f, .rt = R36XX_CORNER_TOP, .rb = R36XX_CORNER_BOT,
+	.front = -R36XX_LOW_D / 2.0f, .thin = R36XX_THIN_D - R36XX_LOW_D / 2.0f,
+	.back = R36XX_CREST_D - R36XX_LOW_D / 2.0f, .ledge = R36XX_L1_FOOT + 3.2f,
+	.glass_w = R36XX_GLASS_W, .glass_h = R36XX_GLASS_H, .glass_z = R36XX_GLASS_Z, .glass_r = R36XX_GLASS_R,
+	.screen_z = R36XX_SCREEN_Z, .screen_w = R36XX_SCREEN_W, .screen_h = R36XX_SCREEN_H,
+	.arm = R36XX_DPAD_ARM / 2.0f,
+	.ss_pill_h = R36XX_PILL_W, .ss_pill_deg = R36XX_PILL_TURN,
+	.slots = R36XX_SLOTS, .n_slots = 5, .slot_h = 1.35f, .slot_deg = 45.0f,
+	/* Centre dot for the light beside SELECT and START. */
+	.mic_z = R36XX_LED_Z, .mic_r = 1.0f,
+	.stick_x = R36XX_STICK_X, .stick_z = R36XX_STICK_Z, .stick_well = R36XX_STICK_WELL,
+	.stick_cap = R36XX_STICK_CAP, .stick_ring = 1.6f,
+	.vol_w = R36XX_SIDE_W, .power_pill = true,
+	.reset_z = R36XX_RESET_Z, .reset_r = R36XX_RESET_L / 2.0f,
+	.key_low = R36XX_L1_FOOT, .key_press = 1.2f, .key_out = R36XX_TRIG_D - R36XX_CREST_D,
+	.rib_z = R36XX_BAR_Z, .rib_gap = R36XX_BAR_DZ, .rib_w = R36XX_BAR_W, .rib_n = 5,
+};
+
+/* Five speaker slots. The number of holes in each row and the 1.1 mm
+ * slot ends are the ones in tools/build-r36ultra-model.py. */
+#define R36ULTRA_SLOT(row, holes) { 0, R36ULTRA_HOLES_Z + (row) * R36ULTRA_HOLES_DZ, (holes - 1) * R36ULTRA_HOLES_DX + 1.1f }
+static const float R36ULTRA_SLOTS[][3] = {
+	R36ULTRA_SLOT(2, 5), R36ULTRA_SLOT(1, 7), R36ULTRA_SLOT(0, 9),
+	R36ULTRA_SLOT(-1, 7), R36ULTRA_SLOT(-2, 5),
+};
+#undef R36ULTRA_SLOT
+
+/* The two-block drawing takes the lower shell at the battery door's depth.
+ * The back keys stand proud of it to the triggers' full depth. */
+static const slab SLAB_R36ULTRA = {
+	.w = R36ULTRA_BODY_W, .top = R36ULTRA_BODY_H / 2.0f,
+	.rt = R36ULTRA_CORNER_TOP, .rb = R36ULTRA_CORNER_BOT,
+	.front = -R36ULTRA_LOW_D / 2.0f, .thin = R36ULTRA_THIN_D - R36ULTRA_LOW_D / 2.0f,
+	.back = R36ULTRA_LOW_D / 2.0f, .ledge = R36ULTRA_CREST_Z,
+	.glass_w = R36ULTRA_GLASS_W, .glass_h = R36ULTRA_GLASS_H, .glass_z = R36ULTRA_GLASS_Z,
+	.glass_r = R36ULTRA_GLASS_R, .screen_z = R36ULTRA_SCREEN_Z,
+	.screen_w = R36ULTRA_SCREEN_W, .screen_h = R36ULTRA_SCREEN_H,
+	.arm = R36ULTRA_DPAD_ARM / 2.0f, .ss_pill_h = R36ULTRA_PILL_H, .menu_pill_h = R36ULTRA_PILL_H,
+	.slots = R36ULTRA_SLOTS, .n_slots = sizeof R36ULTRA_SLOTS / sizeof R36ULTRA_SLOTS[0], .slot_h = 1.1f,
+	.mic_z = R36ULTRA_MIC_Z, .mic_r = .4f,
+	.stick_x = R36ULTRA_STICK_X, .stick_z = R36ULTRA_STICK_Z, .stick_well = R36ULTRA_STICK_WELL,
+	.stick_cap = R36ULTRA_STICK_CAP, .stick_ring = R36ULTRA_STICK_WELL - R36ULTRA_LIGHT_R,
+	.vol_w = R36ULTRA_SIDE_W, .power_pill = true,
+	.reset_z = R36ULTRA_RESET_Z, .reset_r = R36ULTRA_RESET_L / 2.0f,
+	.key_low = R36ULTRA_TRIG_FOOT, .key_press = 1.2f, .key_out = R36ULTRA_TRIG_D - R36ULTRA_LOW_D,
+	.panel_w = R36ULTRA_LABEL_W, .panel_h = R36ULTRA_LABEL_H, .panel_z = R36ULTRA_LABEL_Z,
+	.rib_z = R36ULTRA_BRICK_Z, .rib_gap = R36ULTRA_BRICK_DZ, .rib_w = 2.0f * R36ULTRA_DOOR_X, .rib_n = 5,
+};
+
+/* Draw and locate a key on the same front plane. */
+static const slab *slab_of(td_art art)
+{
+	switch (art) {
+	case TD_ART_BRICK: return &SLAB_BRICK;
+	case TD_ART_BRICKPRO: return &SLAB_BRICKPRO;
+	case TD_ART_R36S: return &SLAB_R36S;
+	case TD_ART_R36SPLUS: return &SLAB_R36SPLUS;
+	case TD_ART_G350: return &SLAB_G350;
+	case TD_ART_RGB20S: return &SLAB_RGB20S;
+	case TD_ART_R36ULTRAX: return &SLAB_R36ULTRAX;
+	case TD_ART_RG35XXSP: return &SLAB_RG35XXSP;
+	case TD_ART_K36: return &SLAB_K36;
+	case TD_ART_R36PRO: return &SLAB_R36PRO;
+	case TD_ART_R36XX: return &SLAB_R36XX;
+	case TD_ART_R36ULTRA: return &SLAB_R36ULTRA;
+	default: return NULL;
+	}
+}
+
 /* The slab being drawn (slab_draw) */
 static const slab *g_slab = &SLAB_BRICK;
 
@@ -1714,6 +1847,27 @@ static int round_pts(const view *v, int k, float press, float y, SDL_FPoint *p)
  * it as wide and as tall as the key) */
 static int bk_round_pts(const view *v, int k, float press, SDL_FPoint *p)
 {
+	if (g_slab == &SLAB_R36PRO) {
+		const td_part *pa = &v->part[k];
+		const float q = 1.0f - 0.08f * press;
+		if (k == TD_A || k == TD_B || k == TD_X || k == TD_Y)
+			return front_rr(v, 2 * pa->r * q, 2 * pa->r * q, R36PRO_KEY_R * q,
+			                pa->x, BK_FRONT, pa->z, p);
+		if (k == TD_SELECT || k == TD_START) {
+			/* Same heart outline as tools/build-r36pro-model.py, from the
+			 * notch around the left lobe. Scale its height to the cap. */
+			const int n = 40;
+			int i;
+
+			for (i = 0; i < n; i++) {
+				const float a = 2.0f * (float)M_PI * i / n;
+				const float s = sinf(a), z = 13 * cosf(a) - 5 * cosf(2*a) - 2 * cosf(3*a) - cosf(4*a);
+				p[i] = at(v, pa->x - s*s*s * pa->r * q, BK_FRONT,
+				          pa->z + ((z + 17.0f) / 28.9f - .5f) * R36PRO_HEART_H * q);
+			}
+			return n;
+		}
+	}
 	if (k == TD_MENU && g_slab->menu_pill_h > 0.0f && g_slab->menu_crescent) {
 		const td_part *pa = &v->part[k];
 		const float q = 1.0f - 0.08f * press;
@@ -1840,7 +1994,8 @@ static void bk_front_face(const view *v)
 	n = front_rr(v, g_slab->glass_w, g_slab->glass_h, g_slab->glass_r, g_slab->glass_x, BK_FRONT,
 	             g_slab->glass_z, pt);
 	face_shape(v, pt, n, col(v, v->glass, 1.0f), col(v, 0, 0.0f), 0.0f);
-	n = front_rr(v, g_slab->screen_w, g_slab->screen_h, 0.3f, g_slab->glass_x, BK_FRONT, g_slab->glass_z, pt);
+	n = front_rr(v, g_slab->screen_w, g_slab->screen_h, 0.3f, g_slab->glass_x, BK_FRONT,
+	             g_slab->screen_z ? g_slab->screen_z : g_slab->glass_z, pt);
 	face_shape(v, pt, n, col(v, v->screen, 1.0f), col(v, 0, 0.0f), 0.0f);
 	for (i = 0; g_slab->grille_n > 1 && i < 2; i++)
 		for (j = 0; j < 2 * g_slab->grille_n; j++) {
@@ -2418,7 +2573,7 @@ typedef struct {
 	 * R46H's grips), 0 for r */
 	float r_bot;
 	/* The glass and the lit picture in it */
-	float glass_w, glass_h, glass_z, glass_r, screen_w, screen_h, screen_r;
+	float glass_w, glass_h, glass_z, glass_r, screen_w, screen_h, screen_r, screen_z;
 	/* The d-pad's arms, half as wide as they are; SELECT's and START's
 	 * marks (0 none) */
 	float arm, icon;
@@ -2574,10 +2729,36 @@ static const land LAND_R36HPROMAX = {
 	.holes = R36HPROMAX_HOLES, .n_holes = (int)(sizeof R36HPROMAX_HOLES / sizeof R36HPROMAX_HOLES[0]),
 };
 
+/* RX6H. The landscape block approximates the flared grips. The opening
+ * sizes and the three depth bands follow tools/build-rx6h-model.py.
+ * Reset is a round recess in the bottom, never a top-edge control. */
+static const struct land_hole RX6H_HOLES[] = {
+	{ LH_SLOT, RX6H_RESET_X, 4.4f, 4.4f },
+	{ LH_SLOT, RX6H_TF_X, 11.8f, 1.4f },
+	{ LH_USBC, RX6H_DC_X, 9.4f, 3.7f },
+	{ LH_JACK, RX6H_JACK_X, 5.4f, 5.4f },
+	{ LH_USBC, RX6H_OTG_X, 9.4f, 3.7f },
+};
+static const land LAND_RX6H = {
+	.w = RX6H_BODY_W, .top = RX6H_BODY_H / 2.0f, .r = 26.0f, .r_bot = 20.0f,
+	.front = -RX6H_GRIP_D / 2.0f, .back = RX6H_GRIP_D / 2.0f,
+	.glass_w = RX6H_GLASS_W, .glass_h = RX6H_GLASS_H, .glass_z = RX6H_GLASS_Z, .glass_r = RX6H_GLASS_R,
+	.screen_w = RX6H_SCREEN_W, .screen_h = RX6H_SCREEN_H, .screen_z = RX6H_SCREEN_Z, .screen_r = .3f,
+	.arm = RX6H_DPAD_ARM, .selstart_h = RX6H_SELSTART_H,
+	.ring_out = RX6H_STICK_WELL, .ring_in = RX6H_STICK_WELL - 1.4f,
+	.row_y0 = 4.6f - RX6H_GRIP_D / 2.0f, .row_y1 = 11.2f - RX6H_GRIP_D / 2.0f,
+	.rear_y0 = 11.9f - RX6H_GRIP_D / 2.0f, .rear_y1 = 25.2f - RX6H_GRIP_D / 2.0f,
+	.mid_y0 = RX6H_PORT_D - 1.0f - RX6H_GRIP_D / 2.0f,
+	.mid_y1 = RX6H_PORT_D + 2.2f - RX6H_GRIP_D / 2.0f, .key_press = .6f,
+	.plate_x = RX6H_LABEL_X, .plate_z = RX6H_LABEL_Z, .plate_w = RX6H_LABEL_W, .plate_h = RX6H_LABEL_H,
+	.holes = RX6H_HOLES, .n_holes = sizeof RX6H_HOLES / sizeof RX6H_HOLES[0],
+};
+
 /* The landscape art's measures for `art`, NULL for an art of another kind */
 static const land *land_of(td_art art)
 {
 	switch (art) {
+	case TD_ART_RX6H:       return &LAND_RX6H;
 	case TD_ART_SMARTPRO:   return &LAND_SMARTPRO;
 	case TD_ART_R36H:       return &LAND_R36H;
 	case TD_ART_R46H:       return &LAND_R46H;
@@ -2652,7 +2833,8 @@ static void sp_front_face(const view *v)
 
 	n = front_rr(v, SP_GLASS_W, SP_GLASS_H, g_land->glass_r, 0.0f, SP_FRONT, SP_GLASS_Z, pt);
 	face_shape(v, pt, n, col(v, v->glass, 1.0f), col(v, 0, 0.0f), 0.0f);
-	n = front_rr(v, SP_SCREEN_W, SP_SCREEN_H, g_land->screen_r, 0.0f, SP_FRONT, SP_GLASS_Z, pt);
+	n = front_rr(v, SP_SCREEN_W, SP_SCREEN_H, g_land->screen_r, 0.0f, SP_FRONT,
+	             g_land->screen_z ? g_land->screen_z : SP_GLASS_Z, pt);
 	face_shape(v, pt, n, col(v, v->screen, 1.0f), col(v, 0, 0.0f), 0.0f);
 	for (i = 0; i < 2; i++)
 		for (j = 0; j < g_land->spk_n; j++) {
@@ -3137,16 +3319,8 @@ static void draw_view(SDL_Renderer *r, view *vp)
 
 	if (!v.m) return;
 	v.r = r;
-	if (v.m->art == TD_ART_BRICK || v.m->art == TD_ART_R36S || v.m->art == TD_ART_R36SPLUS ||
-	    v.m->art == TD_ART_BRICKPRO || v.m->art == TD_ART_G350 || v.m->art == TD_ART_RGB20S ||
-	    v.m->art == TD_ART_R36ULTRAX || v.m->art == TD_ART_RG35XXSP) {
-		slab_draw(&v, v.m->art == TD_ART_G350 ? &SLAB_G350 :
-			      v.m->art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP :
-			      v.m->art == TD_ART_R36S ? &SLAB_R36S :
-			      v.m->art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS :
-			      v.m->art == TD_ART_RGB20S ? &SLAB_RGB20S :
-			      v.m->art == TD_ART_R36ULTRAX ? &SLAB_R36ULTRAX :
-			      v.m->art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : &SLAB_BRICK);
+	if (slab_of(v.m->art)) {
+		slab_draw(&v, slab_of(v.m->art));
 		flush(r);
 		return;
 	}
@@ -3523,9 +3697,10 @@ bool td_key_spot(const td_pose *p, td_key k, SDL_FRect *out)
 	if (art == TD_ART_PIXEL2) y = BODY_FRONT;
 	else if (land_of(art))
 		y = land_of(art)->front;
+	else if (slab_of(art))
+		y = slab_of(art)->front;
 	else
-		y = (art == TD_ART_G350 ? &SLAB_G350 : art == TD_ART_R36S ? &SLAB_R36S : art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS
-		     : art == TD_ART_R36ULTRAX ? &SLAB_R36ULTRAX : art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP : &SLAB_BRICK)->front;
+		return false;
 	c = at(&v, pa->x, y, pa->z);
 	rx = pa->r * v.s * v.cp;
 	ry = pa->r * v.s * v.cq;

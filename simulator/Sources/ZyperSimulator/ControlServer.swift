@@ -57,7 +57,7 @@ final class ControlServer {
         if case let .waitFrames(n) = command { return waitFrames(n) }
         if case let .latency(buttons, region) = command { return latency(buttons, region: region) }
         if case let .tap(buttons, ms) = command {
-            onMain { $0.tap(buttons, milliseconds: ms) }
+            if let error = tap(buttons, milliseconds: ms) { return error }
             Thread.sleep(forTimeInterval: Double(ms) / 1000 + 0.05)
             return json(["ok": true])
         }
@@ -67,10 +67,36 @@ final class ControlServer {
     @MainActor
     private func run(_ command: ControlCommand) -> String {
         guard let sim else { return json(["ok": false, "error": "no simulator"]) }
+        if sim.target.isNative {
+            switch command {
+            case .battery, .cable, .kind, .headphones:
+                return json(["ok": false, "error": "hardware controls require the QEMU guest"])
+            default: break
+            }
+        }
         switch command {
+        case let .device(target):
+            if target != sim.target {
+                guard sim.canSelectTarget, target.isNative || sim.power == .off else {
+                    return json(["ok": false, "error": "shut down before switching targets"])
+                }
+                sim.select(target)
+            }
+            return json(["ok": true, "target": target.id])
+        case .tutorial:
+            guard sim.target.isNative && sim.power != .starting else {
+                return json(["ok": false, "error": "select a native launcher and wait for startup"])
+            }
+            sim.startTutorial()
+        case let .stick(side, x, y):
+            guard sim.target.isNative, sim.power == .on, sim.handheld.sticks.contains(where: { $0.side == side }) else {
+                return json(["ok": false, "error": "select a running native launcher with that stick"])
+            }
+            sim.stick(side, x, y)
         case .state:
             let s = sim.state
             return json(["ok": true, "name": sim.name, "device": sim.handheld.id, "power": sim.power.rawValue,
+                         "target": sim.target.id, "backend": sim.target.isNative ? "native" : "qemu",
                          "ssh_port": sim.sshPort, "frames": sim.frameCount,
                          "screen_path": sim.screenPath, "fps": sim.frameLog.perSecond(),
                          "screen": [sim.frame?.width ?? 0, sim.frame?.height ?? 0],
@@ -137,7 +163,7 @@ final class ControlServer {
         }) else { return json(["ok": false, "error": "no frame yet"]) }
         let before = FrameLog.hash(frame, rect: rect)
         let t0 = FrameLog.now()
-        onMain { $0.tap(buttons, milliseconds: 80) }
+        if let error = tap(buttons, milliseconds: 80) { return error }
         var seen = t0
         while FrameLog.now() - t0 < 3000 {
             for (t, image) in log.frames(after: seen) {
@@ -152,8 +178,18 @@ final class ControlServer {
         return json(["ok": false, "error": "no frame changed in 3 s"])
     }
 
-    private func onMain(_ body: @escaping @MainActor (Simulator) -> Void) {
-        DispatchQueue.main.async { MainActor.assumeIsolated { if let sim = self.sim { body(sim) } } }
+    /// Check the entire chord against the selected model before sending any part of it.
+    private func tap(_ buttons: [PadButton], milliseconds: Int) -> String? {
+        DispatchQueue.main.sync {
+            MainActor.assumeIsolated {
+                guard let sim else { return json(["ok": false, "error": "no simulator"]) }
+                if let b = buttons.first(where: { !sim.handheld.has($0) }) {
+                    return json(["ok": false, "error": "the \(sim.handheld.name) has no \(b.rawValue)"])
+                }
+                sim.tap(buttons, milliseconds: milliseconds)
+                return nil
+            }
+        }
     }
 
     private func json(_ object: [String: Any]) -> String {

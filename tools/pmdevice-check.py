@@ -139,7 +139,7 @@ def control_copy(root, sandbox):
     return text
 
 
-def run(root, bash, image, line, stale=None):
+def run(root, bash, image, line, stale=None, model=None):
     """control.txt sourced for `image`'s file and kernel line `line`: its
     facts, the board file after it, and what device_info.txt saw"""
     with tempfile.TemporaryDirectory(prefix='pmdevice-') as t:
@@ -148,7 +148,10 @@ def run(root, bash, image, line, stale=None):
         (sb / 'home').mkdir()
         (sb / 'pm/device_info.txt').write_text(DEVICE_INFO)
         (sb / 'pm/funcs.txt').write_text('')
-        shutil.copyfile(root / 'sd' / image / 'portmaster.txt', sb / 'device.txt')
+        device = (root / 'sd' / image / 'portmaster.txt').read_text()
+        (sb / 'device.txt').write_text(device.replace('/proc/device-tree/model', str(sb / 'model')))
+        if model is not None:
+            (sb / 'model').write_bytes(model.encode() + b'\0')
         (sb / 'cmdline').write_text(line + '\n')
         if stale is not None:
             (sb / 'home/.config').mkdir()
@@ -401,6 +404,23 @@ def main():
                board_ok(worn, got, f'on the {image}\'s card, {what}', None):
                 ok(f'the {image}\'s card, {what}: {hh[worn]["name"]}' +
                    (' (its own)' if worn == image else ''))
+
+    # System Update keeps boot.scr. Exercise the old kernel line with
+    # the exact model from each board overlay. An explicit ID still wins.
+    overlays = root / 'plastron/buildroot/board/r36s/overlays'
+    for overlay, hid in (('clone-k36p1', 'k36'), ('clone-k36p4', 'k36'), ('clone-r36prop4', 'r36pro'),
+                         ('clone-rx6h', 'rx6h'), ('clone-ultrav1', 'r36ultra'), ('clone-ultrav2', 'r36ultra'),
+                         ('board-r36xx', 'r36xx'), ('clone-eep1', 'r36s'), ('clone-eep4', 'r36s')):
+        model = re.search(r'^\s*model = "([^"]+)";', (overlays / (overlay + '.dts')).read_text(), re.M)
+        if not model or hid not in hh:
+            bad(f'{overlay}: missing model or profile {hid}')
+            continue
+        for kernel, value, worn in ((LINE, model[1], hid), (LINE, model[1] + 'x', 'r36s'),
+                                    (LINE + ' zyperos.handheld=r36h', model[1], 'r36h')):
+            how = f'{kernel}, tree "{value}"'
+            got = run(root, bash, 'r36s', kernel, model=value)
+            if got and facts_ok(worn, hh[worn], got, how) and board_ok(worn, got, how, None):
+                ok(f'{how}: {worn}')
 
     sh = shutil.which('sh')
     if sh:

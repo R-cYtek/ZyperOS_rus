@@ -29,7 +29,7 @@ object Design {
     /** The font, in its two weights (res/font, from design/fonts) */
     const val FONT = "Lexend"
 
-    /** Beard, the light theme */
+    /** Light theme */
     val light = DesignPalette(
         ground = 0xFFE6E4DA,
         surface = 0xFFF5F4EE,
@@ -51,7 +51,7 @@ object Design {
         storeArt = 0xFF0E8A86,
     )
 
-    /** Salt & Pepper, the dark theme */
+    /** Dark theme */
     val dark = DesignPalette(
         ground = 0xFF111310,
         surface = 0xFF1D201E,

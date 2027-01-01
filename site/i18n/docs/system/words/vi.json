@@ -109,7 +109,7 @@
  "A text the launcher shows. It has an ID, and <code class=\"nb\">res/strings/</code> holds it in every language.": "Một đoạn chữ mà launcher hiện. Nó có ID, và <code class=\"nb\">res/strings/</code> chứa nó bằng mọi ngôn ngữ.",
  "A token": "Token",
  "A named value of the design: a color, a size, a time. It is typed once, in <code class=\"nb\">design/tools/designdef.py</code>, and the code uses the name.": "Một giá trị có tên của thiết kế: màu, kích thước, thời gian. Nó được gõ một lần, trong <code class=\"nb\">design/tools/designdef.py</code>, và mã dùng tên đó.",
- "Beard, Salt &amp; Pepper": "Beard, Salt &amp; Pepper",
+ "Light, Dark": "Sáng, Tối",
  "The light theme and the dark theme.": "Giao diện sáng và giao diện tối.",
  "Lexend": "Lexend",
  "The typeface of the whole interface.": "Kiểu chữ của toàn bộ giao diện.",

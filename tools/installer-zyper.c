@@ -126,10 +126,12 @@ int main(void)
 		p = rest(); p.reach = (i % 2) ? 1.0f : 0.25f; p.pitch = 0.4f; p.wag = 1;
 		body("kick", i, &p, i * 60);
 	}
-	/* A shake: all of him turned one way and the other, his ears flying */
+	/* A shake: the head leads and the ear follows, paws on the ground */
 	for (i = 0; i < 6; i++) {
-		p = rest(); p.rock = (i % 2) ? 0.18f : -0.18f; p.ear = 1; p.wag = 1;
-		body("shake", i, &p, i * 40);
+		float phase = (float)(2 * M_PI) * i / 6.0f;
+		p = rest(); p.pitch = 0.6f * sinf(phase); p.ear = 0.6f - 0.35f * cosf(phase);
+		p.wag = 1; p.squash = 1 - 0.04f * sinf(phase) * sinf(phase);
+		body("shake", i, &p, i * 48);
 	}
 	/* A yawn into a bow and out of it */
 	for (i = 0; i < 6; i++) {

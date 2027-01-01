@@ -96,7 +96,7 @@ int td_flat_parts(const td_model *m, td_flat_part *out, int max)
 			 * as a front view sees them stand */
 			o->kind = TD_FLAT_SHOULDER;
 			o->x = p->x;
-			o->y = m->body_h / 2 + f->shoulder_rise;
+			o->y = look->y ? look->y : m->body_h / 2 + f->shoulder_rise;
 			o->w = 2 * p->r;
 			o->h = f->shoulder_h;
 			break;

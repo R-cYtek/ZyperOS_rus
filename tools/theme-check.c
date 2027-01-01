@@ -2,8 +2,8 @@
  * screen.
  *
  * MENU > Appearance is Light, Dark or Auto, and Auto is a rule about the
- * handheld's clock: Salt & Pepper in Night Mode's Night Hours (21:00 to 7:00
- * as they ship), Beard the rest of the day. A rule about a clock is the kind
+ * handheld's clock: Dark in Night Mode's Night Hours (21:00 to 7:00
+ * as they ship), Light the rest of the day. A rule about a clock is the kind
  * of thing that is right at noon and at midnight, which is when anybody
  * looks, and wrong at the two edges nobody is awake for - so the edges are
  * what is held here: 6:59 and 7:00, 20:59 and 21:00, then with 1.0.5's hours
@@ -136,7 +136,7 @@ int main(void)
 		ck(day == 12 && ok, "twelve hours of day, the twelve from seven");
 	}
 	/* An hour that is not an hour is a clock that could not be read, and that
-	 * is not night: Beard is the default, and the smaller harm */
+	 * is not night: Light is the default, and the smaller harm */
 	ck(theme_resolve(APPEAR_AUTO, -1) == DS_LIGHT, "an hour below zero reads as the default");
 	ck(theme_resolve(APPEAR_AUTO, 24) == DS_LIGHT, "so does one past 23");
 
@@ -149,8 +149,8 @@ int main(void)
 			if (theme_resolve(APPEAR_LIGHT, h) != DS_LIGHT) ok_l = 0;
 			if (theme_resolve(APPEAR_DARK, h) != DS_DARK) ok_d = 0;
 		}
-		ck(ok_l, "Light is Beard at every hour");
-		ck(ok_d, "Dark is Salt & Pepper at every hour");
+		ck(ok_l, "Light stays on at every hour");
+		ck(ok_d, "Dark stays on at every hour");
 	}
 	ck(theme_resolve((appearance)99, 12) == DS_LIGHT, "a setting past the three is Light");
 	ck(theme_resolve((appearance)-1, 3) == DS_LIGHT, "so is a negative one, at night too");
@@ -195,10 +195,10 @@ int main(void)
 	ck(appearance_step(APPEAR_AUTO, 0) == APPEAR_AUTO, "and no step from Auto is Auto");
 	ck(appearance_step((appearance)99, 1) == APPEAR_DARK, "a setting past the three steps from Light");
 
-	/* Before anything starts it: Beard, which is what a screen drawn before
+	/* Before anything starts it: Light, which is what a screen drawn before
 	 * the setting is read must be */
 	printf("before theme_init:\n");
-	ck(theme_index() == DS_LIGHT, "the theme is Beard");
+	ck(theme_index() == DS_LIGHT, "the theme is Light");
 	ck(is_table(theme(), DS_LIGHT), "and theme() is its table");
 	ck(theme_appearance() == APPEAR_LIGHT, "the setting is Light");
 
@@ -208,13 +208,13 @@ int main(void)
 
 	printf("theme_init:\n");
 	theme_init(APPEAR_DARK);
-	ck(theme_index() == DS_DARK && is_table(theme(), DS_DARK), "Dark is Salt & Pepper");
-	ck(!strcmp(theme()->name, "Salt & Pepper"), "by name");
+	ck(theme_index() == DS_DARK && is_table(theme(), DS_DARK), "Dark uses DS_DARK");
+	ck(!strcmp(theme()->name, "Dark"), "by name");
 	ck(theme_appearance() == APPEAR_DARK, "and the setting is Dark");
 	ck(on_file() == DS_DARK, "and the file says dark");
 	theme_init(APPEAR_LIGHT);
-	ck(theme_index() == DS_LIGHT && is_table(theme(), DS_LIGHT), "Light is Beard");
-	ck(!strcmp(theme()->name, "Beard"), "by name");
+	ck(theme_index() == DS_LIGHT && is_table(theme(), DS_LIGHT), "Light uses DS_LIGHT");
+	ck(!strcmp(theme()->name, "Light"), "by name");
 	ck(on_file() == DS_LIGHT, "and the file says light");
 	/* Written at every start whether or not it changed: a file left from an
 	 * earlier launcher says what that one decided */
@@ -364,7 +364,7 @@ int main(void)
 	ck(on_file() == theme_index(), "and the file agrees with the theme, whichever it is");
 
 	/* No file, and a file that cannot be written: the theme still changes,
-	 * which is the launcher's, and the bar's other programs read Beard */
+	 * which is the launcher's, and the bar's other programs read Light */
 	printf("no file (the line of log below, from the unwritable one, is expected):\n");
 	theme_set_file(NULL);
 	theme_init(APPEAR_DARK);

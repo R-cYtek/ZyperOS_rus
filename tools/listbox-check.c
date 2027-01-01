@@ -148,7 +148,7 @@ static float worst(ds_rgb ground, int alpha, ds_rgb c)
  * warning line at its ground (up to 92%) in its walked color, 4.5:1 */
 static void contrast(void)
 {
-	static const char *const NAME[DS_THEMES] = { "Beard", "Salt & Pepper" };
+	static const char *const NAME[DS_THEMES] = { "Light", "Dark" };
 	float least_soft = 21, least_warn = 21;
 	int most_soft = 0, most_warn = 0, steps = 0;
 

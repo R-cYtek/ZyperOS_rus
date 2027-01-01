@@ -159,7 +159,7 @@
 .zs .welcome { position: absolute; inset: 0; text-align: center; }
 .zs .welcome svg { position: absolute; left: 362px; top: 120px; width: 300px; height: 316px; }
 
-/* Zyper in Beard: his beard is the light ground's own white, so he casts the
+/* Zyper in Light: his chin tuft is the light ground's own white, so he casts the
    focus-small shadow (DESIGN.md 10) to keep his outline. */
 .zs[data-theme="light"] .zy, .zs[data-theme="light"] .zcorner,
 .zs[data-theme="light"] .welcome svg, .zs[data-theme="light"] .empty svg {

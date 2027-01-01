@@ -145,7 +145,7 @@ static void draw_him(scene *s, const him *is)
 			rgb is = c == ZY_CAPE ? INK(LIME) : c == ZY_CAPE_IN ? INK(LIME_SHADE) : of(zy_rgb[c]);
 
 			/* Once in a long while his coat is gold */
-			if (s->sky & SKY_SHINY) is = c == ZY_COAT ? INK(GOLD_COAT) : c == ZY_CAP ? INK(GOLD_CAP) : c == ZY_BEARD ? INK(GOLD_BEARD) : is;
+			if (s->sky & SKY_SHINY) is = c == ZY_COAT ? INK(GOLD_COAT) : c == ZY_CAP ? INK(GOLD_CAP) : c == ZY_IVORY ? INK(GOLD_IVORY) : is;
 			if (c) put(s, x0 + x, y0 + y, lit(is, light));
 		}
 	if ((s->sky & SKY_SHINY) && !z->ghost)

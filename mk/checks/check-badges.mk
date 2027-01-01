@@ -5,7 +5,7 @@ CHECKS += check-badges
 #| never a hole; a 404 page is never kept as a badge, nor one that a time limit, a lost line or a
 #| signal cut, nor a file that an earlier fetch left, and those that came whole beside it stay;
 #| then the plain badge and Zyper as pixels
-#| (src/noticeart.h), in both themes, his shadow on Beard only; a second card's set whose badge
+#| (src/noticeart.h), in both themes, his shadow on Light only; a second card's set whose badge
 #| or badges folder is a link to the system card: nothing read or written through it; a fetch
 #| going on as the handheld turns off is ended by the system's SIGTERM. No network
 #| (needs SDL2 and SDL2_image; skips without them)

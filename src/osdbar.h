@@ -15,7 +15,7 @@
  * MENU (OSDBAR_MENU), the lock's Hold to Unlock (OSDBAR_UNLOCK) and MENU+START's
  * way Home (OSDBAR_HOME). Every color
  * and time is a token of src/design.h (DESIGN.md 11.6), drawn in the theme
- * the caller names, Beard or Salt & Pepper: the surface and edge for the
+ * the caller names, Light or Dark: the surface and edge for the
  * pill, the track for a step not yet reached, and for the steps reached a
  * color fixed per function rather than the system's, which would make one
  * control change color as you scrolled past it - accent-ink for volume, the
@@ -278,7 +278,7 @@ ds_rgb osdbar_boost_on(const ds_theme *th);
 
 /* Draws the bar into px, w x h from osdbar_size, `stride` pixels a row,
  * clearing what is there. `theme` is DS_LIGHT or DS_DARK (src/design.h);
- * anything else draws DS_LIGHT, Beard, the default, as a theme read from a
+ * anything else draws DS_LIGHT, Light, the default, as a theme read from a
  * file another process wrote may be anything. Pixels are 0xAARRGGBB in a
  * uint32_t - ARGB8888 to both SDL and DRM on a little-endian machine.
  * `premul` gives premultiplied color, which the display controller's

@@ -413,11 +413,11 @@ int main(int argc, char **argv)
 #if defined SV_PIXEL2
 	static const sv_case cases[] = {
 		{ "pixel2", "the GKD Pixel 2 (its 480 x 640 panel, turned)", 1024, 768, 480, 640, true, false },
-		{ "r36s r36h rgb20s g350",
-		  "the R36S, the R36H, the Powkiddy RGB20S, the BatleXP G350 and QEMU (a 640 x 480 panel, not turned)", 1024,
-		  768, 640, 480, true, false },
-		{ "r36splus", "the R36S Plus (its 1056 x 1056 canvas on a 720 x 720 panel)", 1056, 1056, 720, 720, true,
-		  false },
+		{ "r36s r36h rgb20s g350 k36 r36pro r36xx rx6h",
+		  "the R36S, R36H, Powkiddy RGB20S, BatleXP G350, K36, R36 Pro, R36XX, RX6H and QEMU "
+		  "(a 640 x 480 panel, not turned)", 1024, 768, 640, 480, true, false },
+		{ "r36splus r36ultra", "the R36S Plus and R36 Ultra (1056 x 1056 canvas on a 720 x 720 panel)",
+		  1056, 1056, 720, 720, true, false },
 		{ "r46h", "the R46H (its 1192 x 896 canvas on board V20's 1024 x 768 panel, not turned)", 1192, 896,
 		  1024, 768, true, false },
 		{ "r36hpromax", "the R36H Pro Max (its 1256 x 944 canvas on a 1024 x 768 panel, not turned)", 1256, 944,

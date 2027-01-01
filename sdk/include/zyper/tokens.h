@@ -12,8 +12,8 @@
 
 /* ---- Color ----
  *
- * Each role in both themes as they ship, 0xRRGGBB: ZY_LIGHT_* is Beard, the
- * light theme, and ZY_DARK_* is Salt & Pepper. An app draws from
+ * Each role in both themes as they ship, 0xRRGGBB: ZY_LIGHT_* is Light, the
+ * light theme, and ZY_DARK_* is Dark. An app draws from
  * zy_theme_of, which has the theme that is on with the player's own accent
  * and background; these are for a picture made ahead (an icon, a card).
  *

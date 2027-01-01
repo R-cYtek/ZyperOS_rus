@@ -4,6 +4,9 @@
 # JSON answer on stdout.
 #
 #   simulator/simctl [-n NAME] state
+#   simulator/simctl [-n NAME] device ID       (a profile id or vm for QEMU)
+#   simulator/simctl [-n NAME] tutorial        (native launcher)
+#   simulator/simctl [-n NAME] stick l|r X Y   (native, -1800 to 1800)
 #   simulator/simctl [-n NAME] press|release BUTTON[+BUTTON]
 #   simulator/simctl [-n NAME] tap BUTTON[+BUTTON] [MS]
 #   simulator/simctl [-n NAME] battery 0-100 | cable 0|1 | headphones 0|1
@@ -22,11 +25,11 @@
 #
 # NAME is the window's VM, "simulator" unless told (ZYPEROS_QEMU_NAME).
 # Buttons: up down left right a b x y l1 r1 l2 r2 select start menu volup
-# voldown power, and brightdown brightup on a handheld with them (--device).
+# voldown power, and l3 r3 brightdown brightup where present.
 set -eu
 NAME=${ZYPEROS_QEMU_NAME:-simulator}
 if [ "${1:-}" = -n ]; then NAME=$2; shift 2; fi
-[ $# -gt 0 ] || { sed -n '3,25p' "$0"; exit 1; }
+[ $# -gt 0 ] || { sed -n '3,28p' "$0"; exit 1; }
 SOCK=${ZYPEROS_QEMU_HOME:-$HOME/Library/Caches/zyperos-qemu}/$NAME/app.sock
 [ -S "$SOCK" ] || { echo "simctl: no simulator window for $NAME ($SOCK)" >&2; exit 1; }
 # Paths as the window sees them: absolute

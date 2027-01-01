@@ -79,7 +79,7 @@ void ds_focus_ring_in(SDL_Renderer *r, SDL_FRect row, int radius, Uint8 alpha);
 void ds_focus_bar(SDL_Renderer *r, SDL_FRect above, Uint8 alpha);
 
 /* An item's 1-pixel hairline just inside its edge, so very light art on
- * Beard and very dark art on Salt & Pepper keep an edge: ink at 16%, or
+ * Light and very dark art on Dark keep an edge: ink at 16%, or
  * white at 10% */
 void ds_focus_hairline(SDL_Renderer *r, SDL_FRect tile, int radius);
 

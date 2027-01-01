@@ -1,0 +1,46 @@
+{
+  "Controls": [
+    ["action", "Action button", "Start, pause or finish an action.", "ds/action", "ds_action_draw", "11.104", "Downloads"],
+    ["switch", "Switch", "Turn a setting on or off.", "ds/mark", "ds_switch", "11.19", "Quick Settings"],
+    ["scale", "Value scale", "Drag the knob across the zero mark.", "ds/scale", "ds_scale_draw", "11.3", "Option list"],
+    ["tabs", "Tabs", "Select a tab to move the indicator.", "ds/tabs", "ds_tabs_draw", "11.3", "Tabs"],
+    ["choice", "Option row", "Use the arrows to change the value.", "ds/mark", "ds_side_mark", "11.3", "Option list"],
+    ["keys", "Button glyphs", "Press a key to see its active state.", "ds/button", "ds_key_of", "11.9", "Quick actions"],
+    ["keyboard", "Keyboard", "Enter text with the keys. Try Shift and Delete.", "keyboard", "kb_preview_press", "11.5", "Keyboard"],
+    ["secret", "Password field", "Enter digits and change their visibility.", "keyboard", "kb_secret_shot_next", "11.5", "Password"],
+    ["stick", "Stick gauge", "Drag the stick or use the arrow keys.", "ds/gauge", "ds_gauge_draw", "11.74", "Tutorial step"],
+    ["tiles", "Choice tiles", "Pick a connection mode.", "ds/tiles", "ds_tiles_draw", "11.18", "Confirmation"]
+  ],
+  "Navigation": [
+    ["shelf", "System shelf", "Select a system to move the focus.", "home", "home_select", "11.1", "Home shelf"],
+    ["rail", "Scroll rail", "Move through the list to see the position.", "ds/rows", "ds_rows_window", "11.2", "List"],
+    ["menu", "Menu panel", "Select a row to move the highlight.", "menu_panel", "menu_panel", "11.3", "Menu panel"],
+    ["system", "System menu", "Change systems to compare the heading colors.", "ds/panel", "ds_panel_rule", "11.3", "System menu"],
+    ["bottom", "Bottom menu", "Open the menu and select an action.", "ds/bottom_menu", "ds_bottom_menu_draw", "11.3", "Quick actions"],
+    ["legend", "Key legend", "Switch the available actions.", "keyhints_draw", "keyhints_draw", "11.4", "Game shelf"],
+    ["focus", "Focus ring", "Select a mark to move the ring.", "ds/focus", "ds_focus_ring", "11.1", "Cover grid"],
+    ["preview", "Option preview", "Preview a theme before you apply it.", "ds/hover", "ds_hover_at", "11.3", "Option preview"],
+    ["page", "Page header", "Change the page and its subtitle.", "ds/page", "ds_page_head", "11.86", "Downloads"],
+    ["colors", "Color reference", "Adjust the screen colors against the test chart.", "ds/colorref", "ds_color_ref_draw", "11.3", "Option preview"]
+  ],
+  "Feedback": [
+    ["badge", "Status badge", "Select a mark to change its emphasis.", "ds/mark", "ds_badge", "11.19", "Game details"],
+    ["play", "Play disc", "Start or stop a preview.", "ds/mark", "ds_play_disc", "11.19", "Now Playing"],
+    ["wait", "Waiting dots", "Pause or resume the waiting animation.", "ds/mark", "ds_wait_dots", "11.11", "Loading"],
+    ["progress", "Progress bar", "Set the amount complete.", "ds/mark", "ds_bar", "11.11", "Progress notice"],
+    ["ring", "Progress ring", "Adjust the ring or start the waiting state.", "ds/gauge", "ds_ring_wait", "11.74", "Loading"],
+    ["levels", "Volume and brightness", "Set the level for each control.", "osdbar", "osdbar_look_plain", "11.6", "Volume"],
+    ["record", "Recording indicator", "Start or stop the timer. Try private mode.", "recpill", "recpill_render", "11.95", "Recording"],
+    ["storage", "Storage bar", "Change the space in use.", "ds/mark", "ds_bar_in", "11.32", "Storage"],
+    ["status", "Status bar", "Change the battery level and Wi-Fi state.", "topbar", "topbar_draw", "11.12", "Home shelf"],
+    ["caption", "Video captions", "Change the caption size.", "ds/caption", "ds_caption_draw", "11.93", "Now Playing"]
+  ],
+  "Dialogs and messages": [
+    ["confirm", "Confirmation", "Choose an answer to close the dialog.", "ds/confirm", "ds_confirm_draw", "11.31", "Confirmation"],
+    ["permission", "Permission row", "Open the permission details.", "ds/askrow", "ds_ask_row_draw", "11.105", "Action list"],
+    ["notice", "Notice", "Switch between progress and a result.", "notice", "notice_render", "11.7", "Progress notice"],
+    ["message", "One-line message", "Show a temporary message.", "message", "message_begin", "11.8", "Result message"],
+    ["panel", "Panel", "Open and close the panel.", "ds/panel", "ds_panel_open", "11.3", "Menu panel"],
+    ["tutorial", "Tutorial step", "Follow the key prompt to advance.", "tourdevice", "td_draw", "11.10", "Tutorial step"]
+  ]
+}

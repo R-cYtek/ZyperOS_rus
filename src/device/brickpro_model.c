@@ -99,6 +99,7 @@ static const td_flat brickpro_flat = {
 	.keys = brickpro_flat_keys, .n_keys = (int)(sizeof brickpro_flat_keys / sizeof brickpro_flat_keys[0]),
 	.labels = brickpro_flat_labels, .n_labels = (int)(sizeof brickpro_flat_labels / sizeof brickpro_flat_labels[0]),
 	.sticks = brickpro_flat_sticks, .n_sticks = (int)(sizeof brickpro_flat_sticks / sizeof brickpro_flat_sticks[0]),
+	.stick_keys = true,
 };
 
 const td_model td_model_brickpro = {

@@ -1,8 +1,8 @@
 /* ZyperOS Installer, in ZyperOS's design (DESIGN.md, at the top of this
- * repository): Beard, the light theme, and Salt & Pepper where the computer
+ * repository): Light, the light theme, and Dark where the computer
  * asks for dark; Lexend in its two weights; lime as a fill for the choice
  * that is on (accent, with on-accent on it), and as a mark for progress and
- * success (accent-ink, since the fill's lime is 1.3:1 on Beard's ground);
+ * success (accent-ink, since the fill's lime is 1.3:1 on Light's ground);
  * soft corners; snappy motion that is there before the hand is off the
  * mouse. Warning is for what erases and what went wrong, nothing else: the
  * Erase and install choice, its box and its button.
@@ -246,7 +246,7 @@
 :root {
 	--pad: 24px;
 	/* Text on warning as a fill (the erase choice and button): 5.2:1 on
-	 * Beard's warning, 5.9:1 on Salt & Pepper's */
+	 * Light's warning, 5.9:1 on Dark's */
 	--on-warning: var(--surface);
 }
 @media (prefers-color-scheme: dark) { :root { --on-warning: var(--ground); } }

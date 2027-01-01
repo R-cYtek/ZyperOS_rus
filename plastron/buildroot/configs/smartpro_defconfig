@@ -68,7 +68,7 @@ BR2_PLASTRON_DEVICE="smartpro"
 # ZyperOS's first frame (splash-fb.c, inittab's first line, /etc/init.d/splash)
 BR2_PACKAGE_SPLASH=y
 # on the framebuffer, with its own frames and pictures at its panel's
-# 1280x720, no Beard frames yet (package/splash/Config.in)
+# 1280x720, no Light frames yet (package/splash/Config.in)
 BR2_PACKAGE_SPLASH_FB=y
 BR2_PACKAGE_SPLASH_FRAMES="smartpro/frames.bin"
 BR2_PACKAGE_SPLASH_FRAMES_LIGHT=""

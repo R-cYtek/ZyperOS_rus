@@ -1,0 +1,19 @@
+/* No scripts: keep every book reachable, including on a narrow phone. */
+.manual [data-search-open],.manual .d-icon,.manual button.copy {display:none}
+.mast canvas {display:none}
+@media(max-width:1020px){
+  #doc-rail {display:block;position:static;width:auto;padding:14px var(--pad)}
+  .nav-head {margin:0 0 10px}
+  .books {max-height:32vh;overflow:auto;padding-bottom:8px}
+  .nav-exit {display:none}
+}
+@media(max-width:620px){
+  .mast {min-height:0}
+  .mast-copy {padding-bottom:25px}
+  .mast::after {display:none}
+}
+#design-view {display:none}
+
+.design-static {max-width:800px;padding:0 var(--pad);margin:auto}
+.design-static :is(section,figure) {scroll-margin-top:var(--bar)}
+.design-static img {max-width:100%;height:auto}

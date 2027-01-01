@@ -5,16 +5,16 @@
  * Every mark of a system's color - the rail's segment, a menu's heading rule,
  * a save slot's dot, the rule under a generated card's title - goes through
  * one rule (src/sysmark.c, which src/ui.c's ui_sys_mark_in calls), DESIGN.md
- * 3.3: the color as systems.cfg has it in Salt & Pepper, a quarter of the way
- * toward **text** on Beard, and two colors said by role instead. Each part of
+ * 3.3: the color as systems.cfg has it in Dark, a quarter of the way
+ * toward **text** on Light, and two colors said by role instead. Each part of
  * it fails where nobody is looking for it:
  *
  *   a system whose line names no color drawn in some color all the same is a
  *   system that looks like it belongs to another;
- *   lime on Beard's ground is 1.3:1, so MP4's and Favorites' rail would all
+ *   lime on Light's ground is 1.3:1, so MP4's and Favorites' rail would all
  *   but vanish on the light shelf, where accent-ink reads;
- *   a yellow like Game Boy Color's, unmixed on Beard, is a mark nobody can
- *   find, and one mixed on Salt & Pepper is a system's color it does not
+ *   a yellow like Game Boy Color's, unmixed on Light, is a mark nobody can
+ *   find, and one mixed on Dark is a system's color it does not
  *   have.
  *
  * The system colors are the shipped ones, read from config/systems.cfg, so a
@@ -24,7 +24,7 @@
  * answer instead, for every row of systems.cfg that names a card and for the
  * launcher's own two shelves, in both themes, one line each:
  *
- *     band|CARD.png|RRGGBB in Salt & Pepper|RRGGBB in Beard
+ *     band|CARD.png|RRGGBB in Dark|RRGGBB in Light
  *
  * It is the one other copy of this rule that is not C. tools/genplainjane.py
  * draws a Plain Jane card's band in the system's color as a mark (its
@@ -110,13 +110,13 @@ static void systems(const char *path)
 		colored++;
 		dark = sysmark(rgb, DS_DARK);
 		light = sysmark(rgb, DS_LIGHT);
-		snprintf(msg, sizeof msg, "%s (%06X): as it is on Salt & Pepper, got %06X",
+		snprintf(msg, sizeof msg, "%s (%06X): as it is on Dark, got %06X",
 		         s->name, rgb, hex(dark));
 		ck(hex(dark) == rgb, msg);
-		snprintf(msg, sizeof msg, "%s (%06X): a quarter toward text on Beard, got %06X",
+		snprintf(msg, sizeof msg, "%s (%06X): a quarter toward text on Light, got %06X",
 		         s->name, rgb, hex(light));
 		ck(quarter_toward(light, rgb, DS_THEME[DS_LIGHT].text), msg);
-		snprintf(msg, sizeof msg, "%s: a theme that is neither is Beard", s->name);
+		snprintf(msg, sizeof msg, "%s: a theme that is neither is Light", s->name);
 		ck(same(sysmark(rgb, 7), light) && same(sysmark(rgb, -1), light), msg);
 	}
 	ck(colored > 10, "and most of them have a color of their own");
@@ -124,16 +124,16 @@ static void systems(const char *path)
 }
 
 /* The ends of the range, where a mix that is off by one way or the other
- * shows: white and black a quarter of the way to Beard's charcoal text. */
+ * shows: white and black a quarter of the way to Light's charcoal text. */
 static void ends(void)
 {
 	ds_rgb w = sysmark(0xFFFFFFu, DS_LIGHT), k = sysmark(0x000000u, DS_LIGHT);
 
 	printf("the ends of the range\n");
-	ck(quarter_toward(w, 0xFFFFFFu, DS_THEME[DS_LIGHT].text), "white on Beard");
-	ck(quarter_toward(k, 0x000000u, DS_THEME[DS_LIGHT].text), "black on Beard");
+	ck(quarter_toward(w, 0xFFFFFFu, DS_THEME[DS_LIGHT].text), "white on Light");
+	ck(quarter_toward(k, 0x000000u, DS_THEME[DS_LIGHT].text), "black on Light");
 	ck(hex(sysmark(0xFFFFFFu, DS_DARK)) == 0xFFFFFFu &&
-	   hex(sysmark(0x000000u, DS_DARK)) == 0x000000u, "and both as they are on Salt & Pepper");
+	   hex(sysmark(0x000000u, DS_DARK)) == 0x000000u, "and both as they are on Dark");
 }
 
 /* The band table: the mark of every card's color in each theme, for
@@ -151,7 +151,7 @@ static int band_table(const char *path)
 		free(c);
 		return 1;
 	}
-	printf("# band|card|Salt & Pepper|Beard: src/sysmark.c, step for step\n");
+	printf("# band|card|Dark|Light: src/sysmark.c, step for step\n");
 	for (i = 0; i < c->count; i++) {
 		const system_cfg *s = &c->systems[i];
 
@@ -177,6 +177,6 @@ int main(int argc, char **argv)
 	systems(argc > 1 ? argv[1] : "config/systems.cfg");
 	ends();
 	if (fails) { printf("\n%d FAILED\n", fails); return 1; }
-	printf("\nok: a system's mark is its color, mixed on Beard, and two are roles\n");
+	printf("\nok: a system's mark is its color, mixed on Light, and two are roles\n");
 	return 0;
 }

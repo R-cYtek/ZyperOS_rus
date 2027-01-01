@@ -86,6 +86,7 @@ static const td_flat r36ultrax_flat = {
 	.keys = r36ultrax_flat_keys, .n_keys = (int)(sizeof r36ultrax_flat_keys / sizeof r36ultrax_flat_keys[0]),
 	.labels = r36ultrax_flat_labels, .n_labels = (int)(sizeof r36ultrax_flat_labels / sizeof r36ultrax_flat_labels[0]),
 	.sticks = r36ultrax_flat_sticks, .n_sticks = (int)(sizeof r36ultrax_flat_sticks / sizeof r36ultrax_flat_sticks[0]),
+	.stick_keys = true,
 };
 
 const td_model td_model_r36ultrax = {

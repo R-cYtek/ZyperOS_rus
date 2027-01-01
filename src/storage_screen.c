@@ -1610,7 +1610,7 @@ static void store_page(store_view *v)
 }
 
 /* Zyper for the page: his face on ZyperOS's row (tongue out), and over the
- * first walk with his head cocked and his shadow on Beard (tongue in) */
+ * first walk with his head cocked and his shadow on Light (tongue in) */
 void store_zyper(SDL_Renderer *r, float cx, float cy, float h, float tilt, bool shadow)
 {
 	if (shadow) zyper_shadow_draw(r, cx, cy, h, tilt, 1.0f);

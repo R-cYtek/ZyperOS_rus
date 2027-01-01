@@ -36,9 +36,9 @@ static inline void splash_panel_dir(char *dir, size_t n, const char *top, unsign
 	if (!w || !h || !readable(frames)) snprintf(dir, n, "%s", top);
 }
 
-/* The theme's frames and first start's picture in `dir`: Beard's when the
- * card asks for it (`light`) and the folder has them, Salt & Pepper's
- * otherwise. Returns whether Beard's were taken. */
+/* The theme's frames and first start's picture in `dir`: Light's when the
+ * card asks for it (`light`) and the folder has them, Dark's
+ * otherwise. Returns whether Light's were taken. */
 static inline int splash_panel_files(const char *dir, int light, char *frames, size_t fn, char *first, size_t ln,
                                      int (*readable)(const char *path))
 {

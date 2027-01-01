@@ -203,7 +203,7 @@ const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
 /* The pad is pixel art (art.js, written by design/tools/genpad.py from
  * design/pixel/pad): one grid for every part, a cell as many whole device
  * pixels as pad.js's layout says, a cell of outline round each part. Two
- * sets of the same shapes: beard, off-white keys, on a light page, and ink
+ * sets of the same shapes: off-white keys on a light page and dark keys
  * on a dark one. A held part is the accent, sunk, and the d-pad leans to
  * the held side, as a real one tips on its pivot: the art has the leaned
  * d-pad for each of the eight directions, half way and all the way, and
@@ -370,36 +370,18 @@ function drawNap(t) {
 	g.globalAlpha = 1;
 	g.fillStyle = ART.pal.s;
 	g.fillRect(0, 0, w, h);
-	/* Lying down, then dozing off, then asleep since `slept` ms */
-	const lie = token('--t-move', 160), doze = token('--t-zyper-doze', 600);
-	const slept = moving ? t - lie - doze : 0;
-	let body;
-	if (slept >= 0) {
-		const breath = moving ? 0.5 - 0.5 * Math.cos(2 * Math.PI * slept / token('--t-zyper-sleep', 4000)) : 0;
-		body = sprite('nap-' + Math.round(breath * (N.frames - 1)));
-	} else if (t < lie) {
-		body = sprite('down-' + Math.min(N.down - 1, Math.floor(t / lie * N.down)));
-	} else {
-		const u = (t - lie) / doze;
-		body = sprite(u >= 0.6 ? 'doze-shut' : 'doze-' + Math.round((1 - (1 - u) ** 5) * (N.doze - 1)));
-	}
-	/* In the middle, a little low and to the left: his z's have the room
-	 * over him and to his right */
-	const x0 = Math.round((w / c - body[0].length) / 2 - 3) * c, y0 = Math.round((h / c - body.length) / 2 + 1) * c;
-	put(body, x0, y0);
-	const period = token('--t-zyper-z', 3000);
-	for (let z = 0; z < 3 && slept >= 0; z++) {
-		const rs = sprite('zee-' + z);
-		const ph = moving ? (slept + z * period / 3) % period / period : 0.5;
-		const dx = Math.round(1 + z * 7 + ph), dy = Math.round(2 + z * 5 + ph * 3);
-		g.globalAlpha = Math.sin(Math.PI * ph) * (moving ? Math.min(1, slept / 900) : 1);
-		/* its lower left corner, right of and up from the top of his head */
-		put(rs, x0 + (N.zee[0] + dx) * c, y0 + (N.zee[1] - dy - rs.length) * c);
+	const layers = window.zyperNap(N, t, moving, (name, fallback) => token('--t-' + name, fallback));
+	const body = sprite(layers[0][0]);
+	const x0 = Math.round((w / c - body[0].length) / 2 - 3) * c;
+	const y0 = Math.round((h / c - body.length) / 2 + 1) * c;
+	for (const [key, dx, dy, alpha] of layers) {
+		g.globalAlpha = alpha;
+		put(sprite(key), x0 + dx * c, y0 + dy * c);
 	}
 	g.globalAlpha = 1;
 }
 
-/* Asleep from now (Picture switched off), or awake: ten pictures a second
+/* Asleep from now (Picture switched off), or awake: show every settling pose, then sample the native breath
  * while the page shows, one when nothing may move */
 function sleep() {
 	if (napRaf) cancelAnimationFrame(napRaf);
@@ -407,12 +389,14 @@ function sleep() {
 	if (pictureOn) return;
 	napFrom = performance.now();
 	napAt = 0;
+	const settling = token('--t-move', 160) + token('--t-zyper-doze', 600);
 	const step = (now) => {
 		napRaf = 0;
 		if (pictureOn) return;
-		if (!napAt || now - napAt >= 100) {
+		if (!napAt || napAt - napFrom < settling || Math.floor((now-napFrom)/20) !== Math.floor((napAt-napFrom)/20)) {
 			napAt = now;
-			drawNap(now - napFrom);
+			// The first frame timestamp can precede the toggle event.
+			drawNap(Math.max(0, now - napFrom));
 		}
 		if (!still.matches) napRaf = requestAnimationFrame(step);
 	};
@@ -472,7 +456,7 @@ function light() {
 	if (!colors) palette();
 	const g = cv.getContext('2d');
 	g.clearRect(0, 0, w, h);
-	const set = dark ? 'ink' : 'beard';
+	const set = dark ? 'dark' : 'light';
 	const c = Math.max(1, Math.round(L.cell * k)), cb = Math.max(1, Math.round(BAR_CELL * k));
 	/* A sprite with its middle at (cx, cy) CSS px, moved by whole cells */
 	const blit = (name, cx, cy, cell, dx, dy) => {

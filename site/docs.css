@@ -1,6 +1,6 @@
 /* The developer docs' look, for every page mk/docs.py writes under /docs/.
- * It is the site's own (site/blog.css, site/header.css): Beard for a visitor
- * in light mode, Salt & Pepper in dark mode, Lexend, and DESIGN.md's corners
+ * It is the site's own (site/blog.css, site/header.css): Light for a visitor
+ * in light mode, Dark in dark mode, Lexend, and DESIGN.md's corners
  * (card 22, panel 28, row 14, chip 8) and its 80 ms press on the quintic
  * ease-out. The two token blocks are site/blog.css's, value for value, with
  * four of the design's that blog.css does not have (light, favorite, warning
@@ -9,7 +9,7 @@
  * colored with tokens too: accent-ink, light, favorite and text-dim.
  * The header's own styles, and Lexend, come with the header (header.css). */
 
-/* Beard */
+/* Light */
 :root {
   --ground: #e6e4da; --surface: #f5f4ee; --raised: #d9d7cc; --edge: #c9c7bc; --track: #cfcdc2;
   --text: #1a1c1a; --text-soft: #3d403e; --text-dim: #5a5d5a;
@@ -23,7 +23,7 @@
   --bar: 57px;
   color-scheme: light;
 }
-/* Salt & Pepper */
+/* Dark */
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #111310; --surface: #1d201e; --raised: #303433; --edge: #3a3e3c; --track: #3f4341;

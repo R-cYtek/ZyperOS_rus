@@ -1,0 +1,39 @@
+{
+  "id": "media/microsd",
+  "kind": "pixel",
+  "width": 18,
+  "height": 22,
+  "palette": {
+    "#": "#8f9396",
+    "A": "#4a4d4b",
+    "B": "#2b2d2c",
+    "C": "#f2d27a",
+    "D": "#d9a63e",
+    "T": "#3a3d3b",
+    "P": "#5a5e5b"
+  },
+  "rows": [
+    "..##############..",
+    ".#AAAAAAAAAAAAAA#.",
+    ".#BCBCBCBCBCBCBB#.",
+    ".#BDBDBDBDBDBDBB#.",
+    ".#BDBDBDBDBDBDBB#.",
+    ".#BDBDBDBDBDBDBB#.",
+    ".#BDBDBDBDBDBDBB#.",
+    ".#BBBBBBBBBBBB##..",
+    ".#BBBBBBBBBBBB#...",
+    ".#BBBBBBBBBBBB##..",
+    ".#BTBTBBBBBBTBBB#.",
+    ".#BTBTBBBBBBTBBB#.",
+    ".#BTBTTTTTTBTBBB#.",
+    ".#BTBBBBBBTBTBBB#.",
+    ".#BTBBBBBBTBPBBB#.",
+    ".#BTTTPBBBTBBBBB#.",
+    ".#BBBBBBBBTBBBBB#.",
+    ".#BBBBBBBBPBBBBB#.",
+    ".#BBPTTTPBBBBBBB#.",
+    ".#BBBBBBBBBBBBBB#.",
+    ".#BBBBBBBBBBBBBB#.",
+    "..##############.."
+  ]
+}

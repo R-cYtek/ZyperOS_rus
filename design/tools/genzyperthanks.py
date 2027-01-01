@@ -32,7 +32,7 @@ STAND_FRAMES = 8
 N, CELL = 40, 28
 PAGE = (245, 244, 238)  # #f5f4ee, Stripe's page (Settings, Branding, Checkout)
 KEY = {
-    "k": zd.OUT, "c": zd.CAP, "g": zd.COAT, "b": zd.BEARD, "l": zd.LIME,
+    "k": zd.OUT, "c": zd.CAP, "g": zd.COAT, "b": zd.IVORY, "l": zd.LIME,
     "m": (123, 153, 52),    # lime in shade, as in his cape
     "h": (226, 61, 104),    # the heart, in shade, and its light
     "s": (172, 36, 80),

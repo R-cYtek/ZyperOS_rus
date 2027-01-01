@@ -145,11 +145,6 @@ PY
 day=$(git -C "$ROOT" log -1 --format=%cs -- site/index.html 2>/dev/null || true)
 [ -n "$day" ] || day=$(date -u +%Y-%m-%d)
 python3 "$ROOT/mk/blog.py" --out "$OUT" --home-lastmod "$day"
-# The developer docs (mk/docs.py, python3's standard library): the pages
-# docs/nav.txt lists, under /docs/, added to the sitemap that mk/blog.py just
-# wrote. They take the shared header below, whose Developers entry leads to
-# them.
-python3 "$ROOT/mk/docs.py" --out "$OUT"
 # The 404 page in each language, before the header: each gets it in its words
 python3 "$ROOT/mk/site_i18n.py" --out "$OUT" --lost
 # One shared, static header on the landing page, standalone pages and blog.
@@ -159,6 +154,9 @@ python3 "$ROOT/mk/site_header.py" --out "$OUT"
 python3 "$ROOT/mk/site_i18n.py" --out "$OUT"
 # The YouTube videos on the home page of each language (site/videos.json)
 python3 "$ROOT/mk/site_videos.py" --out "$OUT"
+# Developer pages share the documentation rail, language menu and search.
+# Assemble them after the marketing header, using the native media export.
+python3 "$ROOT/mk/docs_preview.py" --site "$OUT"
 # A share picture's address carries a version of its content (?v=), so apps
 # that keep one for an address (Discord, X) fetch the new one when it changes
 python3 - "$OUT" <<'PY'

@@ -14,7 +14,7 @@
  * B X Y on the right under it (A right, B bottom, X top, Y left: the
  * product sheet that shows them the other way round is a mirrored render),
  * the speaker's grille between them, FN, then SELECT and START, and the two
- * sticks at the bottom, which are no keys of the launcher's (art only). The
+ * sticks at the bottom, pressed as L3 and R3. The
  * left side: POWER, a pill, and the reset hole under it (art only); the
  * right side: the volume rocker, VOL+ towards the top. The body is a thin
  * part and, below the middle, a thicker grip behind it, as the Brick's is:
@@ -82,7 +82,7 @@ static const td_flat_label r36s_flat_labels[] = {
 	{ "POWER", -43.6f, 40.0f, true }, { "VOL", 43.6f, 39.7f, true },
 };
 /* The sticks, at the bottom either side: their wells 22 across, their caps
- * 15 (no keys of the launcher's: drawn, never pressed) */
+ * 15, pressed as L3 and R3 */
 static const td_flat_stick r36s_flat_sticks[] = {
 	{ -26.3f, -38.6f, 11.0f, 7.5f }, { 26.3f, -38.6f, 11.0f, 7.5f },
 };
@@ -99,6 +99,7 @@ static const td_flat r36s_flat = {
 	.keys = r36s_flat_keys, .n_keys = (int)(sizeof r36s_flat_keys / sizeof r36s_flat_keys[0]),
 	.labels = r36s_flat_labels, .n_labels = (int)(sizeof r36s_flat_labels / sizeof r36s_flat_labels[0]),
 	.sticks = r36s_flat_sticks, .n_sticks = (int)(sizeof r36s_flat_sticks / sizeof r36s_flat_sticks[0]),
+	.stick_keys = true,
 };
 
 const td_model td_model_r36s = {

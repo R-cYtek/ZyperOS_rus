@@ -30,11 +30,11 @@ Two themes (DESIGN.md 3.1), two sets of frames, the same size, so a player
 treats them alike. The launcher writes the word `light` or `dark` to
 /tmp/zyperos-theme (src/themefile.h):
 
-  dark   Salt & Pepper, design/illustrations/loading/zyper-NN.png. Zyper as he was drawn, on
+  dark   Dark, design/illustrations/loading/zyper-NN.png. Zyper as he was drawn, on
          the ground #111310; he needs nothing else (DESIGN.md 10).
-  light  Beard, design/illustrations/loading/light/zyper-NN.png. The same Zyper with the
-         focus-small shadow of DESIGN.md 7 baked in: on Beard's ground
-         #e6e4da his beard and brows are nearly the ground's own color, and
+  light  Light, design/illustrations/loading/light/zyper-NN.png. The same Zyper with the
+         focus-small shadow of DESIGN.md 7 baked in: on Light's ground
+         #e6e4da his chin tuft and brows are nearly the ground's own color, and
          the shadow is what gives him an edge (DESIGN.md 10).
 
 The shadow is ink at 18%, 5 px down (8 units), blurred as 20 units are
@@ -91,15 +91,15 @@ CORNER = (int(CORNER_UNITS[0] * PANEL_PER_UNIT + 0.5), int(CORNER_UNITS[1] * PAN
 
 THEMES = [
     #  word     name             dir      ground           text           text-dim
-    ("light", "Beard",         "light", (230, 228, 218), (26, 28, 26),  (90, 93, 90)),
-    ("dark",  "Salt & Pepper", "",      (17, 19, 16),    (228, 226, 216), (150, 153, 152)),
+    ("light", "Light",         "light", (230, 228, 218), (26, 28, 26),  (90, 93, 90)),
+    ("dark",  "Dark", "",      (17, 19, 16),    (228, 226, 216), (150, 153, 152)),
 ]
 THEME = dict((t[0], dict(zip(("word", "name", "dir", "ground", "text", "dim"), t)))
              for t in THEMES)
 
 INK = (17, 19, 16)                       # the role `ink`, #111310, in both
 
-# DESIGN.md 7, focus-small in Beard: 8 units down, 20 blur, ink at 18%.
+# DESIGN.md 7, focus-small in Light: 8 units down, 20 blur, ink at 18%.
 SHADOW_Y_UNITS, SHADOW_BLUR_UNITS, SHADOW_A = 8, 20, 0.18
 SHADOW_Y = SHADOW_Y_UNITS * PANEL_PER_UNIT          # 5.0 px
 # src/blur.h makes a shadow of three boxes, each `blur` + 1 units wide, whose
@@ -164,7 +164,7 @@ CHOSEN = "bounce"
 # ---- the canvas ---------------------------------------------------------------
 #
 # The frame the head was drawn in was 96 px square with the chin 6 px from its
-# foot. Beard's shadow reaches farther than that, so both themes' frames are
+# foot. Light's shadow reaches farther than that, so both themes' frames are
 # on one larger canvas, and the head is on it where it was: the old 96x96 frame
 # sits in from the canvas's left and top edges by `left` and `top`.
 
@@ -248,8 +248,8 @@ def shadow_layer(loop_fn, t, cv):
 
 
 def _layers(loop_fn, t, theme, cv):
-    """(frame, shadow) for the theme: the frame is RGBA; Salt & Pepper's has no
-    shadow, and Beard's has it composed under the head."""
+    """(frame, shadow) for the theme: the frame is RGBA; Dark's has no
+    shadow, and Light's has it composed under the head."""
     if theme == "dark":
         return head_frame(loop_fn, t, cv), None
     head = head_frame(loop_fn, t, cv)
@@ -327,10 +327,10 @@ def write(out):
             "# (src/themefile.h). A missing file, or any other word, is light,\n"
             "# as the launcher reads it. The frames of a theme are in its dir,\n"
             "# under this folder, as zyper-00.png to zyper-%02d.png.\n"
-            "#   light  Beard          dir light  ground #e6e4da, Zyper's\n"
+            "#   light  Light          dir light  ground #e6e4da, Zyper's\n"
             "#          focus-small shadow (8 down, 20 blur, ink 18%%) is in\n"
             "#          the frames: composite them over the still, nothing else.\n"
-            "#   dark   Salt & Pepper  dir .      ground #111310\n"
+            "#   dark   Dark  dir .      ground #111310\n"
             "# The ground is the theme's, as the launcher's still has it under\n"
             "# its backdrop; it is here for a player that needs a color, and\n"
             "# the old 'ground 7 8 12' was the launcher's before the themes.\n"

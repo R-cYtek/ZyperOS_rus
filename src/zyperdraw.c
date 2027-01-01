@@ -33,7 +33,7 @@
 /* Zyper as pixel art, from the Zyper module (src/zyper.h): his head's
  * frames, kept as textures, a texel a cell, and drawn a whole number of the
  * panel's pixels a cell on whole pixels, so every cell is sharp and square
- * at every size and on every handheld; his shadow on Beard; and his whole
+ * at every size and on every handheld; his shadow on Light; and his whole
  * body for Try It.
  *
  * A frame is a pose on a grid (zy_look and n): the first time one is asked
@@ -220,13 +220,13 @@ bool zyper_cells_box(SDL_Renderer *r, float cx, float cy, float h, float tilt, f
 	return true;
 }
 
-/* His shadow on Beard, DESIGN.md 10: there his beard is the ground's own
+/* His shadow on Light, DESIGN.md 10: there his chin tuft is the ground's own
  * white, and he casts the **focus-small** shadow, 8 down, blurred 20, ink at
- * 18%, the way everything in Beard is lifted. Salt & Pepper casts none.
+ * 18%, the way everything in Light is lifted. Dark casts none.
  *
  * In his own shape: his cells at the size he is drawn, untilted with the
  * tongue out and the cell round him, filled into a grid a texel to
- * BLUR_UNIT units, blurred by focus-small's three boxes as Beard's other
+ * BLUR_UNIT units, blurred by focus-small's three boxes as Light's other
  * shadows are (blur_shadow_size, blur_box3_by), and kept as a white texture
  * whose alpha is the shadow, tinted **ink** as it is drawn. The tongue, the
  * eyes and the brows are all inside his outline, so his rest pose casts the
@@ -235,7 +235,7 @@ bool zyper_cells_box(SDL_Renderer *r, float cx, float cy, float h, float tilt, f
  * is gone: the shadow is soft, as the lab's was.
  *
  * Its blur is baked, so it is the shadow of one drawn size: one each for
- * the sizes he is drawn at on Beard, made the first time each is asked for
+ * the sizes he is drawn at on Light, made the first time each is asked for
  * and dropped with the other textures, before the renderer goes. The fill
  * and the blur take 0.3 ms for the menu's and 2 ms for the power-off's on
  * the host, a few times that on the handheld: the frame that first asks is
@@ -328,7 +328,7 @@ out:
 
 /* The shadow under Zyper drawn at (cx, cy), `h` tall and cocked `tilt`, at
  * `k` of its strength: 1, or 1 - dim as he goes into the ground. Drawn
- * before him, on Beard only. It stays where he stands: a hop or a breath
+ * before him, on Light only. It stays where he stands: a hop or a breath
  * lifts him off it. */
 void zyper_shadow_draw(SDL_Renderer *r, float cx, float cy, float h,
                        float tilt, float k)

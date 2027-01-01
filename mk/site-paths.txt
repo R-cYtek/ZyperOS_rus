@@ -27,6 +27,14 @@ mk/site_*.py
 mk/blog.py
 mk/blog_i18n.py
 mk/docs.py
+mk/docs_preview.py
+mk/docsite/*
+design/reference/*
+design/mock/tokens.js
+design/pixel/sleep.js
+design/DESIGN.md
+design/library/README.md
+design/sounds/*
 mk/docs_sdk.py
 mk/docs_events.py
 mk/devices_page.py

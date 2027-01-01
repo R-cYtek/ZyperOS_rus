@@ -5,19 +5,19 @@
 The boot animation ends on the lockup and loops on it for the whole boot, and
 on a first start or after a system update the copy's line and bar sit under
 it for most of a minute ("Updating ZyperOS on this card", DESIGN.md 11.20).
-Beard's frames once kept the Z in Salt & Pepper's lime, which is 1.0:1 on
-Beard's ground: the Z all but vanished (Pixel 2, 1.1.1-test.3, 2026-11-26),
+Light's frames once kept the Z in Dark's lime, which is 1.0:1 on
+Light's ground: the Z all but vanished (Pixel 2, 1.1.1-test.3, 2026-11-26),
 though design/tools/genboot.py had long drawn it in accent-ink, lime's dark green,
 as the README's light lockup is. frames-light.bin had not been made again
 since.
 
 So this reads every splash frames file the images carry (the Pixel 2's both
 themes, the R36S's, the TrimUI Brick's and the Smart Pro's, whose splash-fb.c
-plays Salt & Pepper's only), takes the last frame, the lockup at rest, and at
+plays Dark's only), takes the last frame, the lockup at rest, and at
 the middle of each letter's first stroke checks the color is the one
 tools/zyperdef.word_colors gives that theme, and that it keeps TEXT_ON's
 4.5:1 on the frame's own ground (design/tools/designdef.py: accent-ink on ground,
-which is what the Z is in Beard). Standard library only: the frames are zlib
+which is what the Z is in Light). Standard library only: the frames are zlib
 bands (plastron/scripts/make-splash-frames.py).
 """
 import os
@@ -158,14 +158,14 @@ def main():
         if not any(device == d for _, _, device in FILES):
             fails.append("%s (config/handhelds) has no row in FILES: give it its splash frames" % d)
     points = letter_points()
-    beard_z = None
+    light_z = None
     for name, theme, device in FILES:
         ground, got = read(name, device, points)
         want = Z.word_colors(on_dark=(theme == "dark"))
         for i, (ch, _) in enumerate(points):
             c = D.ratio(hexof(got[i]), hexof(ground))
             if name == "frames-light.bin" and ch == "Z":
-                beard_z = c
+                light_z = c
             if max(abs(a - b) for a, b in zip(got[i], want[i])) > CLOSE:
                 fails.append("%s: the %s is #%s, not #%s (%s's, design/tools/zyperdef.word_colors);"
                              " run design/tools/genboot.py%s and plastron/scripts/make-splash-frames.py again"
@@ -178,7 +178,7 @@ def main():
         print("check-bootword:\n  " + "\n  ".join(fails))
         sys.exit(1)
     print("check-bootword: the word in %d splash frames files is its theme's;"
-          " Beard's Z %.1f:1 on its ground" % (len(FILES), beard_z))
+          " Light's Z %.1f:1 on its ground" % (len(FILES), light_z))
 
 
 if __name__ == "__main__":

@@ -5,11 +5,11 @@
 /* Which theme is on: the one answer every screen asks, and the one place the
  * handheld's clock is read to give it.
  *
- * DESIGN.md has two themes, Beard (DS_LIGHT) and Salt & Pepper (DS_DARK), and
+ * DESIGN.md has two themes, Light (DS_LIGHT) and Dark (DS_DARK), and
  * MENU > Appearance has three settings for choosing between them: Light,
- * Dark, and Auto, which is Salt & Pepper in Night Mode's Night Hours by the
+ * Dark, and Auto, which is Dark in Night Mode's Night Hours by the
  * handheld's clock (night.from to night.until, src/nightmode.h; 21:00 to 7:00
- * as it ships) and Beard the rest of the day. 1.0.6 took Auto out for Night
+ * as it ships) and Light the rest of the day. 1.0.6 took Auto out for Night
  * Mode, and 1.1.0 brought it back on Night Mode's hours, one schedule for
  * both: a player missed it on 2026-11-20. Night Mode warms the screen and
  * Auto turns the theme, each on its own setting, by the same two times. The
@@ -43,7 +43,7 @@
 #include "design.h"
 
 /* The setting, in the order the row cycles through them. Light is first and
- * the default: DESIGN.md says Beard is the theme of a new device, and it is
+ * the default: DESIGN.md says Light is the theme of a new device, and it is
  * what anything that is not one of the three reads as. */
 typedef enum { APPEAR_LIGHT, APPEAR_DARK, APPEAR_AUTO } appearance;
 #define APPEARANCES 3
@@ -184,7 +184,7 @@ static inline int theme_clamp(int ix)
 const ds_theme *theme_at(int ix);
 
 /* The theme that is on: its table in src/design.h, and its index into
- * DS_THEME, which is DS_LIGHT or DS_DARK. Beard until theme_init is called,
+ * DS_THEME, which is DS_LIGHT or DS_DARK. Light until theme_init is called,
  * so a screen drawn before the setting is read is the default and not a
  * crash. */
 const ds_theme *theme(void);

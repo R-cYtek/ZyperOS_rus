@@ -122,6 +122,9 @@ typedef struct { const char *codec; int w, h, fps; bool low_delay; } dev_video;
 	{ .trip = 1, .tree_c = (tree), .def_c = (tree), .step_c = -5, .choices = (n), .warn_c = 85, .zones = (zones_) }
 
 typedef struct device_profile {
+	/* Exact DT model property values for older boots without a handheld
+	 * argument. Optional, terminated by NULL. Never match on panel size. */
+	const char *const *board_models;
 	const char *id;          /* "pixel2": --device, the build's DEVICE */
 	const char *name;        /* "GKD Pixel 2", as people call it */
 	/* "Pixel 2": the model alone, as one handheld names another (the Link

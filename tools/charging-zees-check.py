@@ -5,10 +5,10 @@
 
 The real launcher's shot of the charging screen (--charging MS) as the Brick,
 whose panel is the screen's 1024 x 768, so a shot's pixels are the panel's,
-in Beard and in Salt & Pepper, at a moment the first z shows whole
+in Light and in Dark, at a moment the first z shows whole
 (zyper-z's half, past the 900 ms they come in over: src/zyperbody.c's
 zy_zee_at). Right of his head and over his middle:
-  - the first z, a z of 4 x 4 cells of the beard's white (#E4E2D8), each
+  - the first z, a z of 4 x 4 cells of the ivory white (#E4E2D8), each
     cell his head's (4 of the Pixel 2's pixels: 6 of the Brick's) and all
     one color, every cell beside its white his outline (#2B2D2C), the cell
     round him, and the box's corners neither (the ground there): its
@@ -29,7 +29,7 @@ from pathlib import Path
 import scratch
 
 ROOT = Path(__file__).resolve().parents[1]
-BEARD = (0xE4, 0xE2, 0xD8)
+IVORY = (0xE4, 0xE2, 0xD8)
 OUT = (0x2B, 0x2D, 0x2C)
 CELL = 6               # his head's cell at 211 units on the Brick: round(4 / 0.625)
 Z = ['1111', '0010', '0100', '1111']
@@ -102,8 +102,8 @@ def shot(binary, tmp, theme):
 def first_z(path):
     """The first z, the one whole now: the box of its outline, the only
     pixels right of his head and over his middle in his outline's color
-    (the others are fading, the ground and his shadow on Beard are lighter),
-    and its cells: 1 all the beard's white, o all his outline, . neither"""
+    (the others are fading, the ground and his shadow on Light are lighter),
+    and its cells: 1 all the ivory white, o all his outline, . neither"""
     w, h, bpp, rows = png_pixels(path)
 
     def px(x, y):
@@ -123,7 +123,7 @@ def first_z(path):
         row = ''
         for i in range(6):
             cols = {px(left + i * CELL + a, top + j * CELL + b) for a in range(CELL) for b in range(CELL)}
-            row += '1' if cols == {BEARD} else 'o' if cols == {OUT} else '.'
+            row += '1' if cols == {IVORY} else 'o' if cols == {OUT} else '.'
         got.append(row)
     return (left, top, right, bottom, got), None
 
@@ -163,7 +163,7 @@ def main():
     if fails:
         print(f'check-charging-zees: {len(fails)} failed (shots in {tmp})')
         return 1
-    print('ok: the charging screen\'s z\'s are Zyper\'s pixel z\'s, the beard\'s white on his head\'s whole cells '
+    print('ok: the charging screen\'s z\'s are Zyper\'s pixel z\'s, the chin tuft\'s white on his head\'s whole cells '
           'with his outline round them, in both themes; no letter z')
     return 0
 

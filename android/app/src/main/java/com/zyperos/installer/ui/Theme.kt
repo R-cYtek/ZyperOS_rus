@@ -54,7 +54,7 @@ class ZyColors(p: DesignPalette, dark: Boolean) {
     val warning = Color(p.warning)
     val ink = Color(p.ink)
 
-    /** Text on warning as a fill (the erase's choice and button): Beard's surface, Salt & Pepper's ground */
+    /** Text on warning as a fill (the erase's choice and button): Light's surface, Dark's ground */
     val onWarning = if (dark) ground else surface
 
     companion object {
@@ -67,11 +67,11 @@ class ZyColors(p: DesignPalette, dark: Boolean) {
  * Material's roles in ZyperOS's colors, for the screens drawn with Material's parts (the card's
  * check, the write and its errors), as the desktop installer's page wears them: the accent as the
  * fill of what is on, with on-accent on it; accent-ink for marks and progress (the fill's lime is
- * too light on Beard's ground); warning for what erases and what went wrong.
+ * too light on Light's ground); warning for what erases and what went wrong.
  */
 fun zyColorScheme(dark: Boolean): ColorScheme {
     val z = if (dark) ZyColors.Dark else ZyColors.Light
-    // Text on accent-ink and on warning as a fill: Beard's surface, Salt & Pepper's ground (the
+    // Text on accent-ink and on warning as a fill: Light's surface, Dark's ground (the
     // desktop installer's on-warning)
     val onFill = if (dark) z.ground else z.surface
     val onPrimary = if (dark) z.onAccent else onFill

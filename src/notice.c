@@ -29,7 +29,7 @@
  * color as it is at its own alpha. It used to mix the color with the
  * destination's bytes as if they were an opaque color, and the buffer starts
  * as transparent black, so the 85% slab was stored 15% of the way to black -
- * unseen on a dark slab, and a grey one where Beard's is surface. */
+ * unseen on a dark slab, and a grey one where Light's is surface. */
 static void blend(uint8_t *dst, unsigned b, unsigned g, unsigned r, unsigned a)
 {
 	unsigned keep, out;

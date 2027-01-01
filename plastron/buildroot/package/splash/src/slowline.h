@@ -774,10 +774,10 @@ static inline void slow_run_init(slow_run *r, unsigned W, unsigned H, unsigned s
 	r->soft = soft;
 	r->dim = dim;
 	/* The tester's band: the ground darkened, its letters in the step's
-	 * inks of Salt & Pepper whatever the theme (a tester's screen) */
+	 * inks of Dark whatever the theme (a tester's screen) */
 	r->band = 0xff0b0c0a;
 	r->bright = 0xffe6e4da;
-	/* The bar in Salt & Pepper's track and accent-ink; Beard's are
+	/* The bar in Dark's track and accent-ink; Light's are
 	 * 0xffcfcdc2 and 0xff476b00 (DESIGN.md 3.2), which a light boot screen
 	 * sets after this */
 	r->track = 0xff3f4341;

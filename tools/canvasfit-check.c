@@ -59,6 +59,11 @@ static const struct { const char *id; int w, h; float unit; } IS[] = {
 	{ "rgb20s", 1024, 768, 0.625f }, { "brickpro", 1184, 888, 768.0f / 888.0f },
 	{ "r46h", 1192, 896, 768.0f / 896.0f }, { "r36hpromax", 1256, 944, 768.0f / 944.0f },
 	{ "r36ultrax", 1344, 1008, 768.0f / 1008.0f },
+	/* The Ultra has the Plus's 71.8 mm square glass. The four
+	 * 4:3 profiles use the R36S's 52.5 mm active height. */
+	{ "r36ultra", 1056, 1056, 720.0f / 1056.0f },
+	{ "r36pro", 1024, 768, 0.625f }, { "rx6h", 1024, 768, 0.625f },
+	{ "k36", 1024, 768, 0.625f }, { "r36xx", 1024, 768, 0.625f },
 	{ "desktop", 1024, 768, 1.0f },
 };
 

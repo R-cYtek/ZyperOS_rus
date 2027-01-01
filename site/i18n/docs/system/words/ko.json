@@ -109,7 +109,7 @@
  "A text the launcher shows. It has an ID, and <code class=\"nb\">res/strings/</code> holds it in every language.": "런처가 보여 주는 글이에요. ID가 있고, <code class=\"nb\">res/strings/</code>에 모든 언어로 들어 있어요.",
  "A token": "토큰",
  "A named value of the design: a color, a size, a time. It is typed once, in <code class=\"nb\">design/tools/designdef.py</code>, and the code uses the name.": "이름이 붙은 디자인 값이에요: 색, 크기, 시간이에요. <code class=\"nb\">design/tools/designdef.py</code>에 한 번만 입력하고, 코드는 이름을 써요.",
- "Beard, Salt &amp; Pepper": "Beard, Salt &amp; Pepper",
+ "Light, Dark": "밝게, 어둡게",
  "The light theme and the dark theme.": "밝은 테마와 어두운 테마예요.",
  "Lexend": "Lexend",
  "The typeface of the whole interface.": "인터페이스 전체에 쓰는 서체예요.",

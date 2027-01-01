@@ -24,14 +24,20 @@
         button.classList.add('done');
         setTimeout(function () { button.textContent = t('Copy'); button.classList.remove('done'); }, 1400);
       };
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
+      var manual = function () {
+        var selection = window.getSelection(), range = document.createRange();
+        range.selectNodeContents(button.closest('.code').querySelector('pre'));
+        selection.removeAllRanges();
+        selection.addRange(range);
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, manual); else manual();
     });
   });
 
   /* The book's pages on a phone */
   var side = doc.querySelector('[data-nav]'), opener = doc.querySelector('[data-nav-open]');
   if (opener) opener.addEventListener('click', function () {
-    if (!side) { location.href = '/docs/'; return; }
+    if (!side) { location.href = doc.querySelector('.docsbar-home').href; return; }
     var open = side.classList.toggle('open');
     opener.setAttribute('aria-expanded', open);
   });
@@ -71,8 +77,10 @@
     for (var i = 0; i < words.length; i++) {
       var w = words[i], s = 0;
       if (t === w) s = 100;
+      // The reference puts a reusable asset ID or C symbol first in its excerpt.
+      else if (x === w || x.indexOf(w + ' · ') === 0) s = 90;
       else if (t.indexOf(w) === 0) s = 60;
-      else if (new RegExp('(^|[^a-z0-9])' + w.replace(/[^a-z0-9_]/g, '')).test(t)) s = 40;
+      else if (/^[a-z0-9_]+$/.test(w) && new RegExp('(^|[^a-z0-9])' + w).test(t)) s = 40;
       else if (t.indexOf(w) > 0) s = 25;
       else if (x.indexOf(w) >= 0) s = 8;
       else if (entry.p.toLowerCase().indexOf(w) >= 0) s = 3;
@@ -164,12 +172,14 @@
     doc.querySelectorAll('[data-search-open]').forEach(function (b) { b.addEventListener('click', function () { open(); }); });
     input.addEventListener('input', function () { at = 0; run(); });
     input.addEventListener('keydown', function (ev) {
+      if (ev.isComposing || ev.keyCode === 229) return;
       if (ev.key === 'ArrowDown') { ev.preventDefault(); select(at + 1); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); select(at - 1); }
       else if (ev.key === 'Enter') {
         ev.preventDefault();
         var a = list.querySelectorAll('a')[at];
-        if (a && a.getAttribute('href') !== '#') location.href = a.href;
+        // Reuse the pointer path when a result reopens the current item.
+        if (a && a.getAttribute('href') !== '#') a.click();
       }
     });
     filters.addEventListener('click', function (ev) {
@@ -178,6 +188,7 @@
       kind = b.dataset.kind; at = 0; run(); input.focus();
     });
     list.addEventListener('click', function (ev) {
+      if (ev.target.closest('a')) dialog.close();
       var t = ev.target.closest('[data-try]');
       if (t) { input.value = t.dataset.try; run(); input.focus(); }
     });
@@ -192,8 +203,8 @@
     var rows = [].slice.call(doc.querySelectorAll('[data-filter-rows] tr'));
     var said = doc.querySelector('[data-filter-count]');
     /* The count in the page's language: a number has its place in the words */
-    var count = function (n) { return n === 1 ? t('1 check') : t('{n} checks').replace('{n}', n); };
-    said.textContent = count(rows.length);
+    var checkCount = function (n) { return n === 1 ? t('1 check') : t('{n} checks').replace('{n}', n); };
+    said.textContent = checkCount(rows.length);
     filter.addEventListener('input', function () {
       var words = filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean), n = 0;
       rows.forEach(function (tr) {
@@ -202,7 +213,7 @@
         tr.hidden = !show;
         if (show) n++;
       });
-      said.textContent = count(n);
+      said.textContent = checkCount(n);
     });
   }
 
@@ -212,7 +223,7 @@
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); open(); }
       return;
     }
-    if (typing || (dialog && dialog.open)) return;
+    if (typing || ev.defaultPrevented || doc.querySelector('dialog[open]') || ev.target.closest('.lesson, .language, [data-menu]')) return;
     if (ev.key === '/') { ev.preventDefault(); open(); }
     else if (ev.key === 'ArrowLeft') { var p = doc.querySelector('[data-prev]'); if (p) location.href = p.href; }
     else if (ev.key === 'ArrowRight') { var n = doc.querySelector('[data-next]'); if (n) location.href = n.href; }

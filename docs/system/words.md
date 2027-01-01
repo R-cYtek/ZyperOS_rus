@@ -86,6 +86,6 @@ The names you meet in the code, in a pull request and on the Board, each with wh
 |---|---|
 | A string | A text the launcher shows. It has an ID, and `res/strings/` holds it in every language. |
 | A token | A named value of the design: a color, a size, a time. It is typed once, in `design/tools/designdef.py`, and the code uses the name. |
-| Beard, Salt & Pepper | The light theme and the dark theme. |
+| Light, Dark | The light theme and the dark theme. |
 | Lexend | The typeface of the whole interface. |
 | `design/export/` | The pictures at the sizes each part wants, written by `make design`. Never change one by hand. |

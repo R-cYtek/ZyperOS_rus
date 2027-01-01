@@ -20,7 +20,7 @@
  * ZY_SHINE the light in a big eye. ZY_CAPE and ZY_CAPE_IN are Try It's
  * cape and its lining, which are the accent the player chose, so they have
  * no color of their own here: whoever draws them gives it. */
-enum { ZY_NONE, ZY_COAT, ZY_CAP, ZY_PINK, ZY_BEARD, ZY_INK, ZY_TONGUE, ZY_OUT, ZY_SHINE,
+enum { ZY_NONE, ZY_COAT, ZY_CAP, ZY_PINK, ZY_IVORY, ZY_INK, ZY_TONGUE, ZY_OUT, ZY_SHINE,
        ZY_CAPE, ZY_CAPE_IN, ZY_COLORS };
 /* Each as 0xRRGGBB (ZY_NONE's is not drawn; the cape's are 0) */
 extern const uint32_t zy_rgb[ZY_COLORS];
@@ -158,7 +158,7 @@ void zy_body_zee_cell(int *col, int *row);
 /* ---- his z's --------------------------------------------------------------------
  *
  * Asleep (Try It's secret, and the charging screen): three pixel z's over
- * his head, z, z and Z, 4, 5 and 6 cells high, the beard's white with the
+ * his head, z, z and Z, 4, 5 and 6 cells high, the ivory white with the
  * cell round them, each in a lane of its own, a step up and along from the
  * last's; each drifts up and fades in and out over **zyper-z**, a third of it
  * after the last. They are on his own cells, so they are the same art at any
@@ -166,7 +166,7 @@ void zy_body_zee_cell(int *col, int *row);
 #define ZY_ZEES    3
 #define ZY_ZEE_MAX 8     /* the largest with the cell round it */
 
-/* z `i`'s cells (ZY_BEARD, ZY_OUT round it, ZY_NONE), w x h of them */
+/* z `i`'s cells (ZY_IVORY, ZY_OUT round it, ZY_NONE), w x h of them */
 void zy_zee(int i, uint8_t c[ZY_ZEE_MAX][ZY_ZEE_MAX], int *w, int *h);
 /* Where z `i` is `t` ms after they began: its bottom left corner, in whole
  * cells right of and up from where they start (right is away from his face:

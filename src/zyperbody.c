@@ -27,7 +27,7 @@ static const pt LEG_LO[] = { { -5, 15 }, { 5, 15 }, { 6, 29 }, { 9, 34 }, { -6, 
 static const pt SKULL[] = { { -8, -10 }, { -4, -24 }, { 20, -26 }, { 28, -16 }, { 28, 2 }, { -6, 4 } };
 static const pt CAP[] = { { -4, -24 }, { 20, -26 }, { 28, -16 }, { 26, -11 }, { 12, -9 }, { -8, -10 } };
 static const pt MUZZLE[] = { { 22, -10 }, { 46, -9 }, { 50, -2 }, { 48, 3 }, { 22, 4 } };
-static const pt BEARD[] = { { 16, 2 }, { 48, 2 }, { 46, 14 }, { 40, 24 }, { 33, 18 }, { 27, 27 }, { 19, 16 } };
+static const pt CHIN_TUFT[] = { { 16, 2 }, { 48, 2 }, { 46, 14 }, { 40, 24 }, { 33, 18 }, { 27, 27 }, { 19, 16 } };
 static const pt BROW[] = { { 8, -13 }, { 20, -18 }, { 33, -13 }, { 36, -6 }, { 30, -7 }, { 22, -11 }, { 10, -9 } };
 static const pt NOSE[] = { { 45, -11 }, { 51, -9 }, { 52, -3 }, { 46, -3 } };
 static const pt MOUTH[] = { { 28, 4 }, { 44, 4 }, { 37, 10 } };
@@ -47,11 +47,11 @@ static const pt CURL_HIP_IN[] = { { -33, -22 }, { -28, -27 }, { -18, -27 }, { -1
                                   { -27, -8 }, { -33, -12 } };
 static const pt PAW_HIND[] = { { -26, -6 }, { -6, -6 }, { -4, 0 }, { -28, 0 } };
 static const pt PAW_FORE[] = { { 14, -6 }, { 40, -6 }, { 42, 0 }, { 12, 0 } };
-/* ...his chest behind his beard, and the beard's end on his fore paw, so no
+/* ...his chest behind his chin tuft, and the chin tuft's end on his fore paw, so no
  * ground shows between its tufts and his body */
 static const pt CURL_CHEST[] = { { 30, -26 }, { 42, -26 }, { 42, -9 }, { 30, -9 } };
 static const pt CURL_TUFT[] = { { 38, -9 }, { 42, -9 }, { 42, -5 }, { 38, -5 } };
-/* Waking, the yawn: his jaw dropped open, over the beard */
+/* Waking, the yawn: his jaw dropped open, over the chin tuft */
 static const pt YAWN[] = { { 27, 3 }, { 45, 3 }, { 43, 9 }, { 37, 15 }, { 31, 12 } };
 /* Flying: the cape, a cloth from his shoulders, its top edge and its hem
  * hanging over his back and falling behind his rump, tied at his neck. It
@@ -159,11 +159,11 @@ static void leg(grid g, mat m, float hip, float rad, float bend, bool far)
 	m = turned(moved(m, hip, -2), rad);
 	shape(g, m, LEG_UP, N(LEG_UP), far ? ZY_CAP : ZY_COAT);
 	if (bend == 0.0f) {
-		shape(g, m, LEG_LO, N(LEG_LO), far ? ZY_COAT : ZY_BEARD);
+		shape(g, m, LEG_LO, N(LEG_LO), far ? ZY_COAT : ZY_IVORY);
 		return;
 	}
 	for (i = 0; i < N(LEG_LO); i++) lo[i] = (pt){ LEG_LO[i].x, LEG_LO[i].y - KNEE_Y };
-	shape(g, turned(moved(m, 0, KNEE_Y), bend), lo, N(LEG_LO), far ? ZY_COAT : ZY_BEARD);
+	shape(g, turned(moved(m, 0, KNEE_Y), bend), lo, N(LEG_LO), far ? ZY_COAT : ZY_IVORY);
 }
 
 static float mix(float a, float b, float k)
@@ -257,8 +257,8 @@ static void head(grid g, mat part, const zy_body_pose *h)
 
 	shape(g, part, SKULL, N(SKULL), ZY_COAT);
 	shape(g, part, CAP, N(CAP), ZY_CAP);
-	shape(g, part, MUZZLE, N(MUZZLE), ZY_BEARD);
-	shape(g, part, BEARD, N(BEARD), ZY_BEARD);
+	shape(g, part, MUZZLE, N(MUZZLE), ZY_IVORY);
+	shape(g, part, CHIN_TUFT, N(CHIN_TUFT), ZY_IVORY);
 	if (h->yawn > 0.05f) {
 		pt jaw[N(YAWN)];
 
@@ -271,7 +271,7 @@ static void head(grid g, mat part, const zy_body_pose *h)
 		for (i = 0; i < N(TONGUE); i++) tongue[i] = (pt){ TONGUE[i].x, 5.0f + (TONGUE[i].y - 5.0f) * h->pant };
 		shape(g, part, tongue, N(TONGUE), ZY_TONGUE);
 	}
-	shape(g, part, BROW, N(BROW), ZY_BEARD);
+	shape(g, part, BROW, N(BROW), ZY_IVORY);
 	if (h->shut) {
 		/* A shut eye is stamped, as the head's is (DESIGN.md 10.1): a bowl
 		 * of four cells of ink, two on the row through the eye's middle and
@@ -345,9 +345,9 @@ static void curl(const zy_body_pose *h, grid g)
 	shape(g, body, CURL_HIP, N(CURL_HIP), ZY_CAP);
 	shape(g, body, CURL_HIP_IN, N(CURL_HIP_IN), ZY_COAT);
 	shape(g, m, CURL_CHEST, N(CURL_CHEST), ZY_COAT);
-	shape(g, m, CURL_TUFT, N(CURL_TUFT), ZY_BEARD);
-	shape(g, m, PAW_HIND, N(PAW_HIND), ZY_BEARD);
-	shape(g, m, PAW_FORE, N(PAW_FORE), ZY_BEARD);
+	shape(g, m, CURL_TUFT, N(CURL_TUFT), ZY_IVORY);
+	shape(g, m, PAW_HIND, N(PAW_HIND), ZY_IVORY);
+	shape(g, m, PAW_FORE, N(PAW_FORE), ZY_IVORY);
 	part = sized(turned(moved(m, 20, -31 * br), 0.12f), 1.08f, 1.08f);
 	{
 		zy_body_pose face = *h;
@@ -489,7 +489,7 @@ void zy_body_zee_cell(int *col, int *row)
 	*row = 27;
 }
 
-/* z, z and Z, by row, top first: the beard's white */
+/* z, z and Z, by row, top first: the ivory white */
 static const char *const ZEE[ZY_ZEES][6] = {
 	{ "1111", "0010", "0100", "1111" },
 	{ "11111", "00010", "00100", "01000", "11111" },
@@ -505,7 +505,7 @@ void zy_zee(int i, uint8_t c[ZY_ZEE_MAX][ZY_ZEE_MAX], int *w, int *h)
 	memset(c, ZY_NONE, ZY_ZEE_MAX * ZY_ZEE_MAX);
 	for (y = 0; y < rows; y++)
 		for (x = 0; x < cols; x++)
-			if (ZEE[n][y][x] == '1') c[y + 1][x + 1] = ZY_BEARD;
+			if (ZEE[n][y][x] == '1') c[y + 1][x + 1] = ZY_IVORY;
 	*w = cols + 2;
 	*h = rows + 2;
 	zy_outline(&c[0][0], *w, *h, ZY_ZEE_MAX);

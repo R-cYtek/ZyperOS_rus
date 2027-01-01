@@ -167,9 +167,6 @@ DROP = sprite("drop", (".k.", "kDk", "kDk", ".k."))
 HEART = sprite("heart", (".kk.kk.", "kRRkRRk", "kRrRRRk", ".kRRRk.", "..kRk..", "...k..."))
 CHECK = sprite("check", ("........kk", ".......kLk", "kk....kLk.", "kLk..kLk..", ".kLkkLk...", "..kLLk....", "...kk....."))
 
-# A big SD card standing up, twice the held one
-SD2 = tuple("".join(ch * 2 for ch in r) for r in iz.SD for _ in (0, 1))
-BIGSD = sprite("sd-big", SD2)
 WRENCH = sprite("wrench", ("...........kkk.", "kkkkkkkkkkkXXk.", "kXXXXXXXXXXXk..", "kxxxxxxxxxxxk..", "kkkkkkkkkkkxxk.", "...........kkk."))
 HAMMER = sprite("hammer", ("..........kkkkk", "..........kXXXk", "kkkkkkkkkkkxXxk", "knnnnnnnnnkxxxk", "kNNNNNNNNNkxxxk", "kkkkkkkkkkkxxxk", "..........kxxxk", "..........kkkkk"))
 PLANK = sprite("plank", ("kkkkkkkkkkkk", "knnnnNnnnnnk", "knNnnnnnNnnk", "kkkkkkkkkkkk"))
@@ -547,21 +544,28 @@ def hammer_at(deg):
 
 
 def card(stage):
-    """The card at each stage of its update: dull and small, then bigger, its
-    label lime, its contacts gold, at last big and glowing"""
+    """Grow the site's microSD from its own grid. Its contacts light at the first hit."""
     name = "card-%d" % stage
     if name in sprites:
         return name, sprites[name]
-    size = (16, 20, 24, 28)[stage]
-    sx, sy = size / 8, size * 9 / 8 / 9
-    rows = iz.SD
+    rows, palette = iz.SD, iz.SD_COLORS
     if stage == 0:
-        rows = recolor(recolor(rows, "L", "G"), "y", "M")
+        palette = dict(palette, C=C["G"], D=C["M"])
+    width, height = len(rows[0]), len(rows)
+    size = width + stage * 2
+    H = round(height * size / width)
+    # Keep all six contacts the same width at each size. Rounding each
+    # column separately makes a row of alternating wide and narrow pins.
     out = []
-    H = round(9 * sy)
-    for j in range(H):
-        r = rows[min(8, int(j / sy))]
-        out.append("".join(r[min(7, int(i / sx))] for i in range(size)))
+    for y in range(H):
+        row = rows[(2 * y + 1) * height // (2 * H)]
+        contacts = [c for c in row if c in "CD"]
+        if contacts:
+            spacing = row[1] * (2 if stage == 2 else 1)
+            pins = spacing.join(c * (2 if stage == 3 else 1) for c in contacts)
+            out.append(row[0] + pins.center(size - 2, row[1]) + row[-1])
+        else:
+            out.append("".join(row[(2 * x + 1) * width // (2 * size)] for x in range(size)))
     p = iz.Pic(0, 0)
     if stage == 3:   # a glow round it, a cell out
         glow = [["."] * (size + 4) for _ in range(H + 4)]
@@ -572,9 +576,9 @@ def card(stage):
                         for di in range(-2, 3):
                             glow[j + 2 + dj][i + 2 + di] = "L" if abs(di) + abs(dj) > 1 or glow[j + 2 + dj][i + 2 + di] == "L" else glow[j + 2 + dj][i + 2 + di]
         p.put(["".join(r) for r in glow], 0, 0)
-        p.put(out, 2, 2)
+        p.put(out, 2, 2, palette)
     else:
-        p.put(out, 0, 0)
+        p.put(out, 0, 0, palette)
     sprites[name] = p
     return name, p
 
@@ -656,11 +660,12 @@ def tinker():
     growing(3, drops=False)
     # done: the card glowing, sparkles going round it; he hops, thrilled
     cn, cp = card(3)
+    pins = sorted({x for (x, y), color in cp.cells.items() if color == iz.SD_COLORS["C"]})
     for i in range(30):
         a = math.radians(i * 24)
         orbit = [lay(SPARK_S, round(cx + cp.w / 2 - 2 + math.cos(a + k * 2.1) * (cp.w / 2 + 2)) - 1,
                      round(GROUND - cp.h / 2 + math.sin(a + k * 2.1) * (cp.h / 2 + 1)) - 1) for k in range(3)]
-        gl = [lay(GLINT, cx + 2 + (i % 12) * 2, GROUND + 1 - cp.h + 3)] if i % 12 < 10 else []
+        gl = [lay(GLINT, cx - 2 + pins[i % 12], GROUND + 1 - cp.h + 5)] if i % 12 < len(pins) else []
         nm = "hop-%d" % (i % 6) if i < 12 else "thrill-%d" % (i % 6)
         f.append([lay(cn, cx - 2, GROUND + 1 - cp.h), lay("Z:" + nm, zx - 4, 0)] + orbit + gl +
                  [lay(CHECK, cx + cp.w // 2 - 5, 2 - (1 if i % 6 < 3 else 0))])
@@ -1211,10 +1216,11 @@ def files():
         out["pose-" + n + ".svg"] = p.svg("Zyper")
         if n.startswith("runcarry-"):
             nx, ny = nose(p)
-            for kind, rows, dy in iz.PROPS + (("card", iz.SD, iz.SD and len(iz.CART) - len(iz.SD) - 2), ("game", iz.CART, 1)):
+            out["dash-card-" + n.split("-")[1] + ".svg"] = iz.carry_card(p).svg("Zyper")
+            for kind, rows, dy in iz.PROPS + (("game", iz.CART, 1),):
                 q = p.copy()
                 q.put(rows, nx - 3, ny + dy)
-                q.w = p.w + (4 if kind in ("card", "game") else 9)
+                q.w = p.w + (4 if kind == "game" else 9)
                 out["dash-" + kind + "-" + n.split("-")[1] + ".svg"] = q.svg("Zyper")
     used = {l[0] for s in scenes.values() for f in s["frames"] for l in f}
     for n, p in sprites.items():

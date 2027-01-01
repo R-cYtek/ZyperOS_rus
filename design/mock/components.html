@@ -19,11 +19,11 @@
     <svg aria-label="Zyper"><use href="#zyper"/></svg>
     <div>
       <h1 class="zk-h1">ZyperOS <b>Components</b></h1>
-      <p class="zk-lede">Every component in DESIGN.md, drawn from its tokens in both themes at the launcher's 1024&times;768 and scaled down. Beard is the light theme and the default; Salt &amp; Pepper is the dark theme.</p>
+      <p class="zk-lede">This kit illustrates layout ideas. The design reference shows current launcher captures in Light and Dark.</p>
       <div class="themes" role="group" aria-label="Themes shown">
         <button type="button" class="zk-btn" data-show="both" aria-pressed="true">Both themes</button>
-        <button type="button" class="zk-btn" data-show="light" aria-pressed="false">Beard</button>
-        <button type="button" class="zk-btn" data-show="dark" aria-pressed="false">Salt &amp; Pepper</button>
+        <button type="button" class="zk-btn" data-show="light" aria-pressed="false">Light</button>
+        <button type="button" class="zk-btn" data-show="dark" aria-pressed="false">Dark</button>
       </div>
     </div>
   </header>
@@ -38,7 +38,7 @@
   const items = [
     { t: "Colors", why: "Every role, both themes. Text meets 4.5:1 and marks 3:1 wherever they are drawn (make check).",
       d: th => ZK.swatches(th) },
-    { t: "Shelf", why: "Covers are the color; the frame is quiet. Focus is size and lift: a glow in Salt & Pepper, a shadow in Beard. The heart of a favorite sits left of the title.",
+    { t: "Shelf", why: "Covers are the color; the frame is quiet. Focus is size and lift: a glow in Dark, a shadow in Light. The heart of a favorite sits left of the title.",
       d: th => ZK.screen(th, ZK.shelf(th, { fav: true })) },
     { t: "Menu", why: "Surface, 3-unit edge, soft corners. The focused row is the lime fill; Zyper sits beside the heading.",
       d: th => ZK.screen(th, ZK.shelf(th) + ZK.menu(th, { sel: 1, more: false })) },

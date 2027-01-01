@@ -56,6 +56,12 @@ def tool(name):
 
 pixelart = tool("pixelart")
 shurasteydef = tool("shurasteydef")
+genpad = tool("genpad")
+
+# One full step per 26 cells, as in genzyperside.py. Twenty intervals
+# from takeoff to landing place one jump sample about every two game ticks.
+MOTION = dict(run=26, jump=21, squash=6, stretch=24,
+              doze=genpad.NAP_DOZE)
 
 # ---- the colors -----------------------------------------------------------------
 #
@@ -122,8 +128,8 @@ SCENE = (
     ("bow5",      0x6CB6F2, 0x6CB6F2),
     ("bow6",      0xA78BE8, 0xA78BE8),
 )
-ZY = ("coat", "cap", "pink", "beard", "ink", "tongue", "out", "shine")
-LETTERS = {"k": "out", "s": "ink", "d": "cap", "g": "coat", "w": "beard", "W": "shine", "p": "pink", "t": "tongue"}
+ZY = ("coat", "cap", "pink", "ivory", "ink", "tongue", "out", "shine")
+LETTERS = {"k": "out", "s": "ink", "d": "cap", "g": "coat", "w": "ivory", "W": "shine", "p": "pink", "t": "tongue"}
 OWN = ("l", "L", "b", "B", "y", "Y")   # palette.txt's letters with an index of their own
 
 
@@ -152,24 +158,32 @@ POSES = r"""
 	int i;
 	/* standing in his cape, his tail wagging */
 	for (i = 0; i < 8; i++) { now = (unsigned)(i * 285.6f / 8); P(.gait = ZY_BODY_STAND, .squash = 1, .pitch = 0.2f, .wag = 1, .pant = 0.8f, .cape = 1); }
-	/* walking and running: a frame for each twelfth of a step */
+	/* walking and running: one sample per cell travelled */
 	for (i = 0; i < 12; i++) { now = (unsigned)(i * 285.6f / 12); P(.phase = i * 2.0f / 12, .gait = ZY_BODY_WALK, .squash = 1, .pant = 0.8f, .wag = 0.6f, .cape = 1, .cape_fly = 0.3f); }
-	for (i = 0; i < 12; i++) { now = (unsigned)(i * 285.6f / 12); P(.phase = i * 2.0f / 12, .gait = ZY_BODY_RUN, .squash = 1, .pant = 1, .ear = 0.6f, .wag = 0.3f, .cape = 1, .cape_fly = 0.7f); }
+	for (i = 0; i < N_RUN; i++) { now = (unsigned)(i * 285.6f / N_RUN); P(.phase = i * 2.0f / N_RUN, .gait = ZY_BODY_RUN, .squash = 1, .pant = 1, .ear = 0.6f, .wag = 0.3f, .cape = 1, .cape_fly = 0.7f); }
 	now = 0;
-	/* a jump: up, over, down; then the landing */
-	P(.air = true, .jump_t = 0.15f, .squash = 1, .cape = 1, .cape_fly = 0.4f, .ear = 0.3f);
-	P(.air = true, .jump_t = 0.5f, .squash = 1, .cape = 1, .cape_fly = 0.5f, .ear = 0.5f);
-	P(.air = true, .jump_t = 0.9f, .squash = 1, .cape = 1, .cape_fly = 1, .ear = 1);
-	P(.gait = ZY_BODY_STAND, .squash = 0.88f, .cape = 1);
+	/* The velocity selects a point on the jump. Let the ears rise and
+	 * the cape stream out as he tips forward. Recover from the landing
+	 * by degrees over the game's existing six steps. */
+	for (i = 0; i < N_JUMP; i++) {
+		const float t = (float)i / (N_JUMP - 1);
+		now = (unsigned)(t * 687.5f);
+		P(.air = true, .jump_t = t, .squash = 1, .cape = 1, .cape_fly = .4f + .6f * t,
+		  .ear = .3f + .7f * t);
+	}
+	for (i = 0; i < N_SQUASH; i++) {
+		const float t = (float)i / (N_SQUASH - 1);
+		P(.gait = ZY_BODY_STAND, .squash = .94f + .06f * t, .cape = 1, .cape_fly = 1 - ds_out(t));
+	}
+	now = 0;
 	P(.gait = ZY_BODY_STAND, .squash = 1, .duck = 1, .cape = 1, .wag = 1);
-	/* flying: his nose up, level, down; his cape's ripple */
+	/* Flying: his nose up, level, down. A 0.35 radian downward turn
+	 * cut the nose off at column 47. A shallower dive keeps the outline. */
 	for (i = 0; i < 6; i++) { now = (unsigned)(i * 166.7f / 6); P(.squash = 1, .pitch = 0.3f, .ear = 1, .pant = 0.8f, .fly = 1, .rock = -0.35f, .cape = 1, .cape_fly = 1); }
 	for (i = 0; i < 6; i++) { now = (unsigned)(i * 166.7f / 6); P(.squash = 1, .pitch = 0.1f, .ear = 1, .pant = 0.8f, .fly = 1, .cape = 1, .cape_fly = 1); }
-	for (i = 0; i < 6; i++) { now = (unsigned)(i * 166.7f / 6); P(.squash = 1, .ear = 1, .fly = 1, .rock = 0.35f, .cape = 1, .cape_fly = 1); }
+	for (i = 0; i < 6; i++) { now = (unsigned)(i * 166.7f / 6); P(.squash = 1, .ear = 1, .fly = 1, .rock = 0.15f, .cape = 1, .cape_fly = 1); }
 	now = 0;
-	/* asleep, a breath out and in; a bark; looking up; the play bow */
-	P(.gait = ZY_BODY_STAND, .squash = 1, .sleep = 1, .curled = true, .shut = true, .breath = 0);
-	P(.gait = ZY_BODY_STAND, .squash = 1, .sleep = 1, .curled = true, .shut = true, .breath = 1);
+	/* A bark, looking up, and the play bow */
 	P(.gait = ZY_BODY_STAND, .squash = 1, .yawn = 1, .pitch = 0.6f, .cape = 1, .wag = 1);
 	P(.gait = ZY_BODY_STAND, .squash = 1, .pitch = 1, .cape = 1, .wag = 1);
 	P(.gait = ZY_BODY_STAND, .squash = 1, .bow = 1, .yawn = 1, .cape = 1, .wag = 1);
@@ -178,33 +192,41 @@ POSES = r"""
 	P(.gait = ZY_BODY_STAND, .squash = 1, .duck = 0.34f, .cape = 1);
 	P(.gait = ZY_BODY_STAND, .squash = 1, .duck = 0.67f, .cape = 1);
 	for (i = 0; i < 12; i++) P(.phase = i * 2.0f / 12, .gait = ZY_BODY_CRAWL, .squash = 1, .duck = 1, .cape = 1);
-	/* His secret: dozing off, his head going down onto his paws, then his
-	 * eyes shut; and asleep, curled up, five steps of a breath */
-	for (i = 0; i < 8; i++) P(.gait = ZY_BODY_STAND, .squash = 1, .duck = 1, .sleep = i / 7.0f, .cape = 1);
+	/* Fetch retains his cape while dozing. Once curled, he uses the
+	 * same frames and timeline as the phone, from genpad.nap(). */
+	for (i = 0; i < N_DOZE; i++) P(.gait = ZY_BODY_STAND, .squash = 1, .duck = 1,
+	                               .sleep = (float)i / (N_DOZE - 1), .cape = 1);
 	P(.gait = ZY_BODY_STAND, .squash = 1, .duck = 1, .sleep = 1, .shut = true, .cape = 1);
-	for (i = 0; i < 5; i++) P(.gait = ZY_BODY_STAND, .squash = 1, .sleep = 1, .curled = true, .shut = true, .breath = i / 4.0f, .cape = 1);
-	/* Waking, his stretch at twelve moments of zyper-stretch: into a play
-	 * bow, yawning in it; then his hind legs stretched back; then up */
-	for (i = 0; i < 12; i++) {
-		const float s = (i + 0.5f) / 12;
-		const float bow = s < 0.3f ? ds_turn(s / 0.3f) : s < 0.48f ? 1.0f : s < 0.62f ? 1.0f - ds_turn((s - 0.48f) / 0.14f) : 0.0f;
-		const float reach = s < 0.48f ? 0.0f : s < 0.62f ? ds_turn((s - 0.48f) / 0.14f) : s < 0.8f ? 1.0f : 1.0f - ds_turn((s - 0.8f) / 0.2f);
-		const float yawn = s > 0.1f && s < 0.44f ? sinf(3.14159265f * (s - 0.1f) / 0.34f) : 0.0f;
-		P(.gait = ZY_BODY_STAND, .squash = 1, .bow = bow, .reach = reach, .yawn = yawn, .duck = s < 0.3f ? 1.0f - ds_turn(s / 0.3f) : 0.0f,
-		  .shut = yawn > 0.35f, .ear = 0.5f * yawn, .wag = s < 0.62f ? 1.0f : 0.4f, .cape = 1);
+	/* Draw Try It's own wake sequence instead of copying its curves. */
+	sh_hero hero;
+	sh_begin(&hero);
+	hero.mode = SH_WAKE;
+	hero.duck = 1;
+	for (i = 0; i < N_STRETCH; i++) {
+		const unsigned t = (i + 1) * DS_MS_ZYPER_STRETCH / N_STRETCH;
+		sh_step(&hero, 0, 0, 0, t - now, t);
+		now = t;
+		zy_body_pose pose = sh_body(&hero);
+		pose.cape = 1;
+		put(&pose);
 	}
 """
-FRAMES = ([f"stand{i}" for i in range(8)] + [f"walk{i}" for i in range(12)] + [f"run{i}" for i in range(12)]
-          + ["jump0", "jump1", "jump2", "squash", "lie"]
-          + [f"flyu{i}" for i in range(6)] + [f"fly{i}" for i in range(6)] + [f"flyd{i}" for i in range(6)]
-          + ["sleep0", "sleep1", "bark", "up", "bow"]
-          + ["duck1", "duck2"] + [f"crawl{i}" for i in range(12)] + [f"doze{i}" for i in range(8)] + ["dozeshut"]
-          + [f"nap{i}" for i in range(5)] + [f"stretch{i}" for i in range(12)])
+
+
+def sequence(name, count=None):
+    return [f"{name}{i}" for i in range(count or MOTION[name])]
+
+
+FRAMES = (sequence("stand", 8) + sequence("walk", 12) + sequence("run")
+          + sequence("jump") + sequence("squash") + ["lie"]
+          + sequence("flyu", 6) + sequence("fly", 6) + sequence("flyd", 6)
+          + ["bark", "up", "bow", "duck1", "duck2"] + sequence("crawl", 12)
+          + sequence("doze") + ["dozeshut"] + sequence("stretch"))
 PROGRAM = r"""
 #include <math.h>
 #include <stdio.h>
 #include "design.h"
-#include "zyper.h"
+#include "stickhero.h"
 static unsigned now;
 static void put(const zy_body_pose *p)
 {
@@ -216,19 +238,12 @@ static void put(const zy_body_pose *p)
 #define P(...) put(&(zy_body_pose){ __VA_ARGS__ })
 int main(void)
 {
-	int z;
+	int z, col, row;
+	zy_body_zee_cell(&col, &row);
+	printf("%d %d %d %d %d\n", col, row, DS_MS_ZYPER_DOZE, DS_MS_ZYPER_SLEEP, DS_MS_ZYPER_Z);
 	for (z = 1; z <= ZY_SHINE; z++) printf("%06x ", (unsigned)zy_rgb[z]);
-	printf("%d %d %d %d %d\n", ZY_BODY_COLS, ZY_BODY_ROWS, ZY_CAPE, ZY_CAPE_IN, ZY_ZEE_MAX);
+	printf("%d %d %d %d\n", ZY_BODY_COLS, ZY_BODY_ROWS, ZY_CAPE, ZY_CAPE_IN);
 """ + POSES + r"""
-	/* his z's, each on its own small grid: the size, then the cells */
-	for (z = 0; z < ZY_ZEES; z++) {
-		static uint8_t c[ZY_ZEE_MAX][ZY_ZEE_MAX];
-		int w, h;
-		zy_zee(z, c, &w, &h);
-		fputc(w, stdout);
-		fputc(h, stdout);
-		fwrite(c, 1, sizeof c, stdout);
-	}
 	return 0;
 }
 """
@@ -238,13 +253,16 @@ def zyper():
     """His colors, his frames {name: rows of indices} and his z's"""
     with tempfile.TemporaryDirectory() as tmp:
         main, exe = Path(tmp) / "fetch.c", Path(tmp) / "fetch"
-        main.write_text(PROGRAM)
+        definitions = "".join(f"#define N_{name.upper()} {n}\n" for name, n in MOTION.items())
+        main.write_text(definitions + PROGRAM)
         subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-O1", "-ffp-contract=off", "-I", str(ROOT / "src"), str(main),
-                        str(ROOT / "src/zyperbody.c"), str(ROOT / "src/zyperhead.c"), "-lm", "-o", str(exe)], check=True)
+                        str(ROOT / "src/zyperbody.c"), str(ROOT / "src/zyperhead.c"),
+                        str(ROOT / "src/stickhero.c"), "-lm", "-o", str(exe)], check=True)
         data = subprocess.run([str(exe)], check=True, stdout=subprocess.PIPE).stdout
-    head, data = data.split(b"\n", 1)
-    *rgb, w, h, cape, cape_in, zmax = head.decode().split()
-    w, h, cape, cape_in, zmax = int(w), int(h), int(cape), int(cape_in), int(zmax)
+    timing, head, data = data.split(b"\n", 2)
+    col, row, doze, sleep, period = map(int, timing.split())
+    *rgb, w, h, cape, cape_in = head.decode().split()
+    w, h, cape, cape_in = int(w), int(h), int(cape), int(cape_in)
     rgb = [int(v, 16) for v in rgb]
     if (cape, cape_in) != (9, 10) or len(rgb) != 8:
         raise SystemExit("genfetch: src/zyper.h's colors are not the eight and the cape this tool knows")
@@ -253,14 +271,32 @@ def zyper():
         cells = data[at:at + w * h]
         at += w * h
         frames["zy-" + name] = [list(cells[y * w:(y + 1) * w]) for y in range(h)]
-    for z in range(3):
-        zw, zh = data[at], data[at + 1]
-        cells = data[at + 2:at + 2 + zmax * zmax]
-        at += 2 + zmax * zmax
-        frames[f"zee{z}"] = [list(cells[y * zmax:y * zmax + zw]) for y in range(zh)]
     if at != len(data):
         raise SystemExit("genfetch: the frames and the list of their names differ")
-    return rgb, frames
+
+    # Place the pad's cropped cells back on the launcher's grid. The lower
+    # left of the Z animation has the same anchor in both coordinate spaces.
+    pad, (x, y), _ = genpad.nap()
+    nap = genpad.sleep_data()
+    left, top = col - x, row - y
+    entries = {".": 0, **{ch: ZY.index(role) + 1 for ch, role in LETTERS.items()}}
+    for name, grid in pad.items():
+        if name.startswith("zee-"):
+            frames[name.replace("-", "")] = [[entries[ch] for ch in r] for r in grid]
+        elif name.startswith("nap-"):
+            if min(left, top) < 0 or left + len(grid[0]) > w or top + len(grid) > h:
+                raise SystemExit("genfetch: sleeping Zyper exceeds the launcher grid")
+            rows = [[0] * w for _ in range(h)]
+            for i, r in enumerate(grid):
+                rows[top + i][left:left + len(r)] = [entries[ch] for ch in r]
+            frames["zy-" + name.replace("-", "")] = rows
+    edge = ZY.index("out") + 1
+    clipped = [name for name, grid in frames.items() if name.startswith("zy-") and
+               any(r[0] not in (0, edge) or r[-1] not in (0, edge) for r in grid)]
+    if clipped:
+        raise SystemExit("genfetch: no room for Zyper's outline in " + ", ".join(clipped))
+    nap.update(zee=[col, row], ms={"move": 0, "zyper-doze": doze, "zyper-sleep": sleep, "zyper-z": period})
+    return rgb, frames, nap
 
 
 def shurastey(ix):
@@ -343,7 +379,7 @@ def art(text, ix, key):
 # ---- the toys --------------------------------------------------------------------
 
 TOYS = {            # design/pixel/toys: the color of its X, and of its shaded x
-    "bone": ("shine", "beard"),
+    "bone": ("shine", "ivory"),
     "ball": ("cape", "L"),
     "frisbee": ("pink", "tongue"),
     "duck": ("y", "Y"),
@@ -531,8 +567,8 @@ def sign(ix, mark):
             for y in (5 + i, 15 - i):
                 g.rect(12, y, 12 + i * 2, y, ix["cape"])
     else:
-        g.rect(11, 6, 14, 14, ix["beard"])
-        g.rect(17, 6, 20, 14, ix["beard"])
+        g.rect(11, 6, 14, 14, ix["ivory"])
+        g.rect(17, 6, 20, 14, ix["ivory"])
     return g.rows()
 
 
@@ -708,17 +744,17 @@ def runs(rows):
 
 
 def build():
-    zy_rgb, sprites = zyper()
+    zy_rgb, sprites, nap = zyper()
     table = colors(zy_rgb)
     ix = {name: i for i, (name, _, _) in enumerate(table)}
     sprites.update(shurastey(ix))
     sprites.update(toys(ix))
     sprites.update(small(ix))
     sprites["valley"] = valley(ix)
-    return table, ix, sprites
+    return table, ix, sprites, nap
 
 
-def page(table, ix, sprites):
+def page(table, ix, sprites, nap):
     lines = [
         "/* Fetch, the Player 2 demo's game: its pixel art, as palette indices.",
         " * GENERATED by design/tools/genfetch.py: edit that, never this.",
@@ -731,13 +767,15 @@ def page(table, ix, sprites):
         "\tnight: '" + "".join("%06x" % n for _, _, n in table) + "',",
         "\tix: " + json.dumps({n: i for n, i in ix.items() if i}, separators=(",", ":")) + ",",
         "\ttoys: " + json.dumps(list(TOYS), separators=(",", ":")) + ",",
+        "\tmotion: " + json.dumps(MOTION, separators=(",", ":")) + ",",
+        "\tnap: " + json.dumps(nap, separators=(",", ":")) + ",",
         "\ts: {",
     ]
     for name in sorted(sprites):
         rows = sprites[name]
         lines.append(f"\t\t'{name}': [{len(rows[0])}, {len(rows)}, '{runs(rows)}'],")
     lines += ["\t},", "};", ""]
-    return "\n".join(lines)
+    return "\n".join(lines) + (ROOT / "design/pixel/sleep.js").read_text()
 
 
 def sheet(table, sprites, path):
@@ -766,10 +804,10 @@ def sheet(table, sprites, path):
 
 
 def main():
-    table, ix, sprites = build()
+    table, ix, sprites, nap = build()
     if len(table) > 256:
         raise SystemExit("genfetch: more than 256 colors")
-    text = page(table, ix, sprites)
+    text = page(table, ix, sprites, nap)
     if "--sheet" in sys.argv:
         sheet(table, sprites, sys.argv[sys.argv.index("--sheet") + 1])
         return

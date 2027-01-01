@@ -63,13 +63,13 @@
   const W = 288, H = 216, GROUND = 188, STEP = 1 / 60;
   const LEFT_EDGE = 22, RIGHT_EDGE = W - 22, TOP = 48;
   const WALK = 52, RUN = 96, RUN_AFTER = 0.3, JUMP = 165, GRAVITY = 480, FLY = 84, GLIDE = 250, GLIDE_MAX = 105;
-  const WAG_MS = 285.6, RIPPLE_MS = 166.7, PARTY = 6, CRAWL = 22, EGG = 5, DOZE = 0.6, STRETCH = 1, BREATH = 4;
+  const WAG_MS = 285.6, RIPPLE_MS = 166.7, PARTY = 6, CRAWL = 22, EGG = 5, STRETCH = 1, LAND = 0.09;
   // The two dogs: each one's frames and their grid, where his nose and his
   // middle are from his paws, how far a step and a stride carry him, how
   // near a bubble has to be, and where his halo floats
   const DOGS = [
     { art: 'sh-', w: 76, h: 54, nose: 22, top: 30, mid: 17, walk: 23, run: 42, shadow: 18, reach: 17, halo: [17, 43], low: [16, 19] },
-    { art: 'zy-', w: 48, h: 42, nose: 14, top: 21, mid: 13, walk: 12, run: 22, shadow: 12, reach: 15, halo: [12, 34], low: [12, 19] },
+    { art: 'zy-', w: 48, h: 42, nose: 14, top: 21, mid: 13, walk: 12, run: 26, shadow: 12, reach: 15, halo: [12, 34], low: [12, 27] },
   ];
   // Each player's four toys, in their order: where the bubble is. Player 2's
   // teach the pad: a walk, a jump, a flight, a longer flight.
@@ -170,7 +170,7 @@
   const centered = (s, x, y, flip, map, over) => blit(s, x - (s.w >> 1), y - (s.h >> 1), flip, map, over);
 
   /* ---- the players ---- */
-  const newPlayer = (i, x, face) => ({ i, dog: DOGS[i], x, y: GROUND, vx: 0, vy: 0, face, mode: 'ground', held: 0, dist: 0, land: 0, bark: 0, barked: -1, hop: 0, count: 0, next: 0, moved: false, flew: false, lie: false, up: false, sleep: 0, waking: 0, fast: 0, runs: false, shown: 0, pitch: 0, duck: 0, down: 0, woke: 0 });
+  const newPlayer = (i, x, face) => ({ i, dog: DOGS[i], x, y: GROUND, vx: 0, vy: 0, face, mode: 'ground', held: 0, dist: 0, stride: 0, land: 0, bark: 0, barked: -1, hop: 0, count: 0, next: 0, moved: false, flew: false, lie: false, up: false, sleep: 0, waking: 0, fast: 0, runs: false, shown: 0, pitch: 0, duck: 0, down: 0, woke: 0 });
   const head = p => ({ x: p.x + p.face * p.dog.nose, y: p.y - p.dog.top });
 
   function bark(p) {
@@ -222,9 +222,8 @@
     if (p.mode !== 'ground') {
       p.y += p.vy * dt;
       if (p.y < TOP) { p.y = TOP; p.vy = Math.max(0, p.vy); }
-      if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.mode = 'ground'; p.flew = false; p.land = 0.09; p.held = RUN_AFTER; }
+      if (p.y >= GROUND) { p.y = GROUND; p.vy = 0; p.mode = 'ground'; p.flew = false; p.land = LAND; p.held = RUN_AFTER; }
     }
-    if (p.mode === 'ground') p.dist += Math.abs(p.vx) * dt;
     // He goes down and comes up by steps, not at once
     p.duck += ((p.mode === 'ground' && p.lie ? 1 : 0) - p.duck) * Math.min(1, dt * 16);
     // His gait and, off the ground, his nose's pitch are kept from step to
@@ -237,9 +236,23 @@
     p.shown += dt;
     const runs = p.runs ? quick || p.shown < 0.15 : p.fast > 0.1;
     if (runs !== p.runs) { p.runs = runs; p.shown = 0; }
+    if (p.mode === 'ground') {
+      const distance = Math.abs(p.vx) * dt;
+      // Keep Zyper in the same part of his step when his gait changes.
+      // Reinterpreting all previous travel at a new stride made his paws jump.
+      if (p.i) {
+        const stride = p.lie ? 9 : p.runs ? p.dog.run : p.dog.walk;
+        p.stride = (p.stride + distance / stride) % 1;
+      } else p.dist += distance;
+    }
     if (p.mode === 'ground') p.pitch = 0;
     else if (Math.abs(p.vy) > 36) p.pitch = Math.sign(p.vy);
     else if (Math.abs(p.vy) < 24) p.pitch = 0;
+  }
+  // The phone and Fetch share the launcher's sleep timeline. Holding Down
+  // has already lowered him here, so the move phase lasts zero milliseconds.
+  function napLayers(p) {
+    return window.zyperNap(art.nap, p.sleep * 1000, true, key => art.nap.ms[key]);
   }
   function pose(p) {
     const now = elapsed * 1000;
@@ -248,12 +261,10 @@
       // Try It: his head goes down over zyper-doze (out), his eyes shut at
       // 60% of it, then he is curled up, a breath over zyper-sleep
       if (!p.i) return p.sleep > 1.1 ? (Math.floor(elapsed / 1.3) & 1 ? 'sleep1' : 'sleep0') : p.sleep > 0.6 ? 'doze' : 'lie';
-      const u = p.sleep / DOZE;
-      if (u < 1) return u >= 0.6 ? 'dozeshut' : 'doze' + Math.round((1 - (1 - u) ** 5) * 7);
-      return 'nap' + Math.round((0.5 - 0.5 * Math.cos(2 * Math.PI * (p.sleep - DOZE) / BREATH)) * 4);
+      return napLayers(p)[0][0].replace('-', '');
     }
     // Waking, Zyper's stretch: a play bow with a yawn, his hind legs back, up
-    if (p.woke > 0) return 'stretch' + Math.min(11, Math.floor((1 - p.woke / STRETCH) * 12));
+    if (p.woke > 0) return 'stretch' + Math.min(art.motion.stretch - 1, Math.floor((1 - p.woke / STRETCH) * art.motion.stretch));
     if (p.mode === 'fly' || (p.mode === 'air' && p.flew && p.vy < 40)) {
       const frame = Math.floor(now / (RIPPLE_MS / 6)) % 6;
       // Let go, he glides level until he falls (the jump's frames): a nose
@@ -261,16 +272,23 @@
       const pitch = p.mode === 'fly' ? p.pitch : Math.min(0, p.pitch);
       return (pitch < 0 ? 'flyu' : pitch > 0 ? 'flyd' : 'fly') + frame;
     }
+    if (p.i && p.mode === 'air') {
+      // The same arc as the existing physics. Select the nearest pose from
+      // velocity so a release in mid-flight continues on the way down.
+      const phase = Math.min(1, Math.max(0, (1 + p.vy / JUMP) / 2));
+      return 'jump' + Math.round(phase * (art.motion.jump - 1));
+    }
     if (p.mode === 'air') return p.vy < -70 ? 'jump0' : p.vy < 70 ? 'jump1' : 'jump2';
-    if (p.land > 0) return 'squash';
+    if (p.land > 0) return p.i ? 'squash' + Math.floor((1 - p.land / LAND) * art.motion.squash) : 'squash';
     if (p.bark > 0) return 'bark';
     if (p.waking > 0) return 'bow';
     const speed = Math.abs(p.vx);
     if (p.i && p.duck > 0.15) {
       if (p.duck < 0.85) return p.duck < 0.5 ? 'duck1' : 'duck2';
-      return speed > 3 ? 'crawl' + Math.floor(p.dist / 9 * 12) % 12 : 'lie';
+      return speed > 3 ? 'crawl' + Math.floor(p.stride * 12) : 'lie';
     }
     if (p.lie) return 'lie';
+    if (p.i && speed > 5) return p.runs ? 'run' + Math.floor(p.stride * art.motion.run) : 'walk' + Math.floor(p.stride * 12);
     if (p.runs && speed > 5) return 'run' + Math.floor(p.dist / p.dog.run * 12) % 12;
     if (speed > 5) return 'walk' + Math.floor(p.dist / p.dog.walk * 12) % 12;
     if (p.up) return 'up';
@@ -459,10 +477,25 @@
     blit(s, p.x - p.dog.w / 2, p.y - (p.dog.h - 1) - hop, p.face < 0);
     // His halo, over his head wherever his head is
     const curled = /^(sleep|nap)/.test(name);
-    const lying = curled || /^(lie|bow|crawl|doze|duck2)/.test(name) || /^stretch[0-3]$/.test(name);
-    const [hx, hy] = lying ? p.dog.low : p.dog.halo;
-    centered(S.halo, p.x + p.face * hx, p.y - (curled ? hy - 4 : /^stretch/.test(name) && !lying ? hy - 5 : hy) - hop + Math.round(Math.sin(elapsed * 2.4 + p.i * 2)));
-    if (p.mode === 'nap' && p.sleep > 1.4) {
+    const lying = curled || /^(lie|bow|crawl|doze)/.test(name);
+    // Follow the crouch and stretch, including both ends of a short tap.
+    const low = p.woke > 0 ? Math.min(1, p.woke / STRETCH * 2) :
+      lying ? 1 : p.i && p.mode === 'ground' ? p.duck : 0;
+    // Make room for the first Z while he curls up. Move the halo back
+    // over his head during the first quarter of his stretch.
+    const tuck = !p.i ? 0 : p.mode === 'nap' ? Math.min(1, p.sleep * 1000 / art.nap.ms['zyper-doze']) :
+      Math.max(0, 4 * p.woke / STRETCH - 3);
+    const hx = p.dog.halo[0] + (p.dog.low[0] - p.dog.halo[0]) * low - 10 * tuck;
+    const hy = p.dog.halo[1] + (p.dog.low[1] - p.dog.halo[1]) * low - 5 * tuck;
+    centered(S.halo, p.x + p.face * hx, p.y - hy + (!p.i && curled ? 4 : 0) - hop + Math.round(Math.sin(elapsed * 2.4 + p.i * 2)));
+    if (p.i && p.mode === 'nap') {
+      for (const [key, x, y, opacity] of napLayers(p).slice(1)) {
+        // The indexed picture has no alpha. Show each Z once its fade reaches a quarter.
+        if (opacity < 0.25) continue;
+        const sprite = S[key.replace('-', '')];
+        blit(sprite, p.x - p.dog.w / 2 + (p.face < 0 ? p.dog.w - x - sprite.w : x), p.y - (p.dog.h - 1) + y, false);
+      }
+    } else if (p.mode === 'nap' && p.sleep > 1.4) {
       for (let z = 0; z < 3; z++) {
         const life = ((p.sleep - 1.4) / 2.4 + z / 3) % 1;
         if (life > 0.08 && life < 0.9) blit(S['zee' + z], p.x + p.face * (p.dog.low[0] + 6 + life * 9 + z * 2), p.y - p.dog.low[1] - 8 - life * 16 - z * 2, false);
@@ -662,7 +695,7 @@
     const inside = page.contentWindow, art = inside && inside.P2ART, table = inside && inside.P2PAD;
     if (!art || !table || !table.KEYS) return;
     let drawn = 0;
-    const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1)), set = night.matches ? 'ink' : 'beard';
+    const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1)), set = night.matches ? 'dark' : 'light';
     for (const cap of caps) {
       const key = table.KEYS.find(k => k.id === cap.dataset.p2Cap), bit = key ? table.BIT[key.id] : 0;
       const held = (down & bit) !== 0;

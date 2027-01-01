@@ -82,6 +82,10 @@ ROUND = {'A', 'B', 'X', 'Y'}
 PILL = {'L1', 'R1', 'L2', 'R2', 'L3', 'R3', 'MENU', 'START', 'SELECT', 'POWER', 'FN', 'HOME'}
 
 
+# Presentation only. The Markdown reader ignores widgets. The rich layout
+# mounts the named views; prose and commands stay in the page's own file.
+WIDGETS = {'lantern-run', 'example-gallery', 'device-links', 'design-link'}
+
 REF = None          # the app SDK's reference (mk/docs_sdk.py), where docs/nav.txt has an `sdk` line
 MADE = {}           # the reference's pages: the page's file in this program, and what it is made of
 SWITCHES = {}       # docs/nav.txt's `switch` names: True where the site has that part
@@ -155,7 +159,7 @@ def read_nav():
         if word == 'switch' and len(rest) == 2 and rest[1] in ('hidden', 'shown') and rest[0] not in SWITCHES:
             SWITCHES[rest[0]] = rest[1] == 'shown'
         elif (out['book'] or out['group']) and word not in ('home', 'outside', 'closed'):
-            if word not in ('book', 'group', 'page', 'title', 'lead', 'from', 'sdk', 'fact'):
+            if word not in ('book', 'group', 'page', 'title', 'lead', 'from', 'sdk', 'fact', 'widget'):
                 raise Fault(f'docs/nav.txt:{n}: not a line of this file: {line}')
         elif word == 'home' and len(rest) == 1:
             home = {'slug': '', 'kind': 'home', 'file': rest[0], 'facts': [], 'book': None}
@@ -181,6 +185,12 @@ def read_nav():
             OUTSIDE.update(rest)
         elif word == 'closed' and rest:
             CLOSED.update(rest)
+        elif word == 'widget' and page is not None and len(rest) == 1:
+            widget = rest[0]
+            selected = page.setdefault('widgets', [])
+            if widget not in WIDGETS or widget in selected:
+                raise Fault(f'docs/nav.txt:{n}: unknown or repeated widget {widget}')
+            selected.append(widget)
         elif word == 'fact' and page is not None and '=' in line:
             key, _, value = line[len('fact'):].partition('=')
             page['facts'].append((key.strip(), value.strip()))
@@ -414,7 +424,14 @@ class Page:
             self.lead_md = ''
         self.toc = []
         self.lead = self.inline(self.lead_md)
-        self.body = self.blocks(rest)
+        if self.file == 'docs/index.md':
+            import site_docs_home
+            try:
+                self.body = site_docs_home.render(self, rest)
+            except ValueError as err:
+                raise Fault(f'{self.file}: {err}') from err
+        else:
+            self.body = self.blocks(rest)
 
     # a link as written between files, as the site has it
     def href(self, target):
@@ -1044,7 +1061,8 @@ def into_sitemap(out, pages):
     if not sitemap.is_file():
         return
     text = sitemap.read_text(encoding='utf-8')
-    lines = ''.join(f'  <url><loc>{SITE}{i18n.address(L, address(e))}</loc><lastmod>{day_of(e["file"])}</lastmod></url>\n'
+    dates = {file: day_of(file) for file in sorted({e['file'] for e in pages})}
+    lines = ''.join(f'  <url><loc>{SITE}{i18n.address(L, address(e))}</loc><lastmod>{dates[e["file"]]}</lastmod></url>\n'
                     for e in pages for L in i18n.site().LANGS if i18n.written(i18n.table_name(e), L))
     if text.count('</urlset>') != 1:
         raise Fault('sitemap.xml has no one </urlset> to put the docs\' pages before')

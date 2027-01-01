@@ -15,8 +15,7 @@
 # the box restored before each line, a line too wide cut at a whole letter
 # with an ellipsis inside it, and the box turned as the Pixel 2's panel is.
 #
-# Then the letters the launcher writes, in English and German, Beard and Salt
-# & Pepper, shot with the host build (--portload with ZYPEROS_PORTLOAD_OUT):
+# Then the letters the launcher writes, in English and German, Light and Dark, shot with the host build (--portload with ZYPEROS_PORTLOAD_OUT):
 # each reads, sits on the picture's foot under Zyper's frame, and has every
 # printable ASCII letter. And the same on every panel splash holds the screen
 # on (panels, below): the file says that panel's size, or splash draws none of

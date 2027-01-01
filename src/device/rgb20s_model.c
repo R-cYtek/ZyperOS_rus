@@ -93,6 +93,7 @@ static const td_flat rgb20s_flat = {
 	.keys = rgb20s_flat_keys, .n_keys = (int)(sizeof rgb20s_flat_keys / sizeof rgb20s_flat_keys[0]),
 	.labels = rgb20s_flat_labels, .n_labels = (int)(sizeof rgb20s_flat_labels / sizeof rgb20s_flat_labels[0]),
 	.sticks = rgb20s_flat_sticks, .n_sticks = (int)(sizeof rgb20s_flat_sticks / sizeof rgb20s_flat_sticks[0]),
+	.stick_keys = true,
 };
 
 const td_model td_model_rgb20s = {

@@ -29,7 +29,7 @@ the handheld's pixels with LANCZOS, as the boot frames are.
 
 Coverage only, no color: the splash lays each strip on the animation's
 ground in the theme's ink (text-soft, the code and the help in text-dim), so
-one file serves Beard and Salt & Pepper. One file a language and a handheld's
+one file serves Light and Dark. One file a language and a handheld's
 scale, in plastron/buildroot/package/splash/slow/:
 
     px2/CODE.bin       the GKD Pixel 2 and the R36S, 640x480 (0.625 a unit)

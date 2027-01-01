@@ -84,6 +84,7 @@ static const td_flat g350_flat = {
 	.keys = g350_flat_keys, .n_keys = (int)(sizeof g350_flat_keys / sizeof g350_flat_keys[0]),
 	.labels = g350_flat_labels, .n_labels = (int)(sizeof g350_flat_labels / sizeof g350_flat_labels[0]),
 	.sticks = g350_flat_sticks, .n_sticks = (int)(sizeof g350_flat_sticks / sizeof g350_flat_sticks[0]),
+	.stick_keys = true,
 };
 
 const td_model td_model_g350 = {

@@ -47,5 +47,10 @@
  "<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_screen_of\"><code class=\"nb\">zy_screen_of</code></a> for the screen's pixels, its units and its shape.": "<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_screen_of\"><code class=\"nb\">zy_screen_of</code></a> per i pixel dello schermo, le sue unità e la sua forma.",
  "<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code class=\"nb\">zy_has</code></a> for a stick, a shoulder button, a motor or LEDs.": "<a class=\"codelink\" href=\"/docs/reference/sdk-the-buttons/#zy_has\"><code class=\"nb\">zy_has</code></a> per uno stick, un pulsante dorsale, un motore o i LED.",
  "<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_mm\"><code class=\"nb\">zy_mm</code></a> for a size in millimeters, so that text is as large to the eye on a small screen as on a large one.": "<a class=\"codelink\" href=\"/docs/reference/sdk-the-screen/#zy_mm\"><code class=\"nb\">zy_mm</code></a> per una misura in millimetri, così che il testo appaia grande all’occhio su uno schermo piccolo come su uno grande.",
- "The second column is the name that <code class=\"nb\">zyper run --as</code> takes.": "La seconda colonna è il nome che <code class=\"nb\">zyper run --as</code> accetta."
+ "The second column is the name that <code class=\"nb\">zyper run --as</code> takes.": "La seconda colonna è il nome che <code class=\"nb\">zyper run --as</code> accetta.",
+ "K36": "K36",
+ "R36 Pro": "R36 Pro",
+ "R36 Ultra": "R36 Ultra",
+ "R36XX": "R36XX",
+ "RX6H": "RX6H"
 }

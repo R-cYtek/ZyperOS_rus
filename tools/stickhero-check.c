@@ -52,7 +52,7 @@
  *     Zyper changes), the four ways go on counting and he is glad on the
  *     fourth, and a stick's pushes count the same ways and the same glads
  *     with his secret as without it.
- *   - his z's: z, z and Z, 4, 5 and 6 cells high, the beard's white with
+ *   - his z's: z, z and Z, 4, 5 and 6 cells high, the ivory white with
  *     the cell round them; each fades in and out over zyper-z, a third of it
  *     after the last, in a lane of its own that no other z's crosses, and
  *     comes in over its first 900 ms.
@@ -625,15 +625,15 @@ static void zees(void)
 		CHECK(h == 4 + i + 2 && w <= ZY_ZEE_MAX && h <= ZY_ZEE_MAX, "z %d: %d x %d cells", i, w, h);
 		for (y = 0; y < ZY_ZEE_MAX; y++)
 			for (x = 0; x < ZY_ZEE_MAX; x++) {
-				white += c[y][x] == ZY_BEARD;
+				white += c[y][x] == ZY_IVORY;
 				out += c[y][x] == ZY_OUT;
-				other += c[y][x] != ZY_BEARD && c[y][x] != ZY_OUT && c[y][x] != ZY_NONE;
-				if (c[y][x] == ZY_BEARD)
+				other += c[y][x] != ZY_IVORY && c[y][x] != ZY_OUT && c[y][x] != ZY_NONE;
+				if (c[y][x] == ZY_IVORY)
 					CHECK(x > 0 && y > 0 && x < w - 1 && y < h - 1, "z %d: its white at the edge", i);
 			}
 		CHECK(white >= 2 * (h - 2) && out > white && other == 0, "z %d: %d white, %d round, %d other", i, white, out, other);
 		/* its top and bottom rows whole: a z */
-		for (x = 1; x < w - 1; x++) CHECK(c[1][x] == ZY_BEARD && c[h - 2][x] == ZY_BEARD, "z %d is no z", i);
+		for (x = 1; x < w - 1; x++) CHECK(c[1][x] == ZY_IVORY && c[h - 2][x] == ZY_IVORY, "z %d is no z", i);
 	}
 	/* in, over its first 900 ms; out and in again over zyper-z, a third of
 	 * it after the last */

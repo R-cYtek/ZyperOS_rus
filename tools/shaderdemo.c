@@ -69,7 +69,7 @@ static int g_sw = SW, g_sh = SH;
 #define STONE_LO 0xa9a79cu   /* edge, in shade */
 #define LIME     0xbef23cu   /* accent */
 #define LIME_INK 0x476b00u   /* accent-ink */
-#define GOLD     0xf2d27au   /* light, Salt & Pepper's */
+#define GOLD     0xf2d27au   /* light, Dark's */
 #define GREEN    0x5ee08au   /* the green accent */
 #define YELLOW   0xffd84du   /* the yellow accent */
 

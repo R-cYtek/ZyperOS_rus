@@ -4,8 +4,8 @@
 
 /* The handheld's accent and corners as the play page's theme.css
  * (res/web/play, served by p2d's --theme). The page is light or dark by the
- * friend's own phone (prefers-color-scheme), on its own two grounds, Beard's
- * and Salt & Pepper's; what it takes from the handheld is the player's
+ * friend's own phone (prefers-color-scheme), on its own two grounds, Light's
+ * and Dark's; what it takes from the handheld is the player's
  * accent, so a held key, a switch that is on and the status light are the
  * color the handheld's own focus is, and its corners (src/look.h). One file
  * with the accent, the text on it and the accent's ink for the light ground,

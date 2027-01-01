@@ -49,7 +49,7 @@
  * volume and brightness, and lends the drawing Zyper. */
 
 /* Zyper as the tutorial poses him, by the menu's draw_zyper_pose, and on
- * Beard his shadow first, where he stands, so a hop or a breath lifts him
+ * Light his shadow first, where he stands, so a hop or a breath lifts him
  * off it; popping in, his cells a few at a time. */
 void tour_zyper_draw(void *ctx, float cx, float cy, float h, const tour_zyper *z)
 {

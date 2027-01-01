@@ -6,7 +6,7 @@
  * /tmp/zyperos-theme. A file another process writes is the kind of input a
  * reader must not trust, and the readers here draw a pill on the player's
  * screen over a running game, so what is held is: a file that is not there, or
- * is empty, or says something that is not a theme, reads as Beard, the default,
+ * is empty, or says something that is not a theme, reads as Light, the default,
  * and never as an error; the two words the writer says are read back as
  * themselves, with or without the whitespace a person editing it by hand
  * leaves; and a reader never sees half a file, which is the writer's
@@ -125,10 +125,10 @@ int main(void)
 	ck(!strcmp(THEME_FILE, "/tmp/zyperos-theme"), "the theme file is /tmp/zyperos-theme");
 
 	/* Not there: after a cold boot, until the launcher has written it, and for
-	 * a port started straight from a boot. Beard, not a failure. */
-	ck(themefile_read(p) == DS_LIGHT, "no file reads Beard");
-	ck(themefile_read(NULL) == DS_LIGHT, "no path reads Beard");
-	ck(themefile_read(dir) == DS_LIGHT, "a directory where the file should be reads Beard");
+	 * a port started straight from a boot. Light, not a failure. */
+	ck(themefile_read(p) == DS_LIGHT, "no file reads Light");
+	ck(themefile_read(NULL) == DS_LIGHT, "no path reads Light");
+	ck(themefile_read(dir) == DS_LIGHT, "a directory where the file should be reads Light");
 
 	/* What the writer says, and that it reads back as itself */
 	ck(themefile_write(p, DS_DARK), "writes dark");
@@ -158,31 +158,31 @@ int main(void)
 
 	/* What is not a theme reads as the default - and the default, not the
 	 * other theme: a file gone wrong must not turn a player's bar dark */
-	says("purple", DS_LIGHT, "`purple` reads Beard");
-	says("", DS_LIGHT, "an empty file reads Beard");
-	says("\n", DS_LIGHT, "a newline alone reads Beard");
-	says("   ", DS_LIGHT, "spaces alone read Beard");
-	says("darkness\n", DS_LIGHT, "a word that only starts with dark reads Beard");
-	says("dar\n", DS_LIGHT, "a word that dark starts reads Beard");
-	says("dark light\n", DS_LIGHT, "two words read Beard");
-	says("dark\nlight\n", DS_LIGHT, "two lines read Beard");
-	says("1\n", DS_LIGHT, "a number reads Beard");
+	says("purple", DS_LIGHT, "`purple` reads Light");
+	says("", DS_LIGHT, "an empty file reads Light");
+	says("\n", DS_LIGHT, "a newline alone reads Light");
+	says("   ", DS_LIGHT, "spaces alone read Light");
+	says("darkness\n", DS_LIGHT, "a word that only starts with dark reads Light");
+	says("dar\n", DS_LIGHT, "a word that dark starts reads Light");
+	says("dark light\n", DS_LIGHT, "two words read Light");
+	says("dark\nlight\n", DS_LIGHT, "two lines read Light");
+	says("1\n", DS_LIGHT, "a number reads Light");
 	put(p, "dark\0junk", 9);
-	ck(themefile_read(p) == DS_LIGHT, "dark with a NUL and more after it reads Beard");
+	ck(themefile_read(p) == DS_LIGHT, "dark with a NUL and more after it reads Light");
 
 	/* Far more than a word: not ours, whatever it begins with, and not read
 	 * to the end either */
 	memset(big, ' ', sizeof big);
 	memcpy(big + sizeof big - 5, "dark\n", 5);
 	put(p, big, sizeof big);
-	ck(themefile_read(p) == DS_LIGHT, "dark at the end of four kilobytes of spaces reads Beard");
+	ck(themefile_read(p) == DS_LIGHT, "dark at the end of four kilobytes of spaces reads Light");
 	memset(big, 'd', sizeof big);
 	put(p, big, sizeof big);
-	ck(themefile_read(p) == DS_LIGHT, "four kilobytes of one letter reads Beard");
+	ck(themefile_read(p) == DS_LIGHT, "four kilobytes of one letter reads Light");
 	memcpy(big, "dark\n", 5);
 	memset(big + 5, ' ', sizeof big - 5);
 	put(p, big, sizeof big);
-	ck(themefile_read(p) == DS_LIGHT, "dark and then four kilobytes of spaces reads Beard");
+	ck(themefile_read(p) == DS_LIGHT, "dark and then four kilobytes of spaces reads Light");
 
 	/* A theme that is no theme is not written: the file keeps what it said,
 	 * and a reader is never handed something it would have to guess at */
@@ -227,7 +227,7 @@ int main(void)
 		   "as the word and a line of six colors");
 		ck(themefile_read_bar(p, &got) == DS_DARK && got.surface.b == 0x30 &&
 		   got.accent_ink.r == 0x7a && got.text.r == DS_THEME[DS_DARK].text.r,
-		   "read back: the six roles, the rest Salt & Pepper's");
+		   "read back: the six roles, the rest Dark's");
 		ck(themefile_read(p) == DS_DARK, "and themefile_read still says dark");
 		ck(themefile_write_bar(p, DS_LIGHT, NULL) && themefile_read_bar(p, &got) == DS_LIGHT &&
 		   got.surface.r == DS_THEME[DS_LIGHT].surface.r, "no colors is the word alone, the tokens'");
@@ -261,7 +261,7 @@ int main(void)
 		ck(themefile_read_look(p, &got, &sq) == DS_LIGHT && !sq, "the word on its own is no theme's file");
 		unlink(p);
 		sq = true;
-		ck(themefile_read_look(p, NULL, &sq) == DS_LIGHT && !sq, "no file: Beard, rounded");
+		ck(themefile_read_look(p, NULL, &sq) == DS_LIGHT && !sq, "no file: Light, rounded");
 		ck(themefile_write(p, DS_DARK), "dark again");
 	}
 
@@ -290,7 +290,7 @@ int main(void)
 	/* The file is written by another process, and a FIFO left at its name is
 	 * the one thing there that makes a plain open wait: for a writer that
 	 * may never come, on the key path of a program that has no time to wait.
-	 * It reads as Beard, and at once, with nobody writing to it and with
+	 * It reads as Light, and at once, with nobody writing to it and with
 	 * somebody who has written nothing; and it reads what a writer has said. */
 	snprintf(other, sizeof other, "%s/fifo", dir);
 	if (mkfifo(other, 0600) != 0) {
@@ -298,11 +298,11 @@ int main(void)
 	} else {
 		int w;
 
-		ck(read_in_child(other) == DS_LIGHT, "a FIFO nobody writes to reads Beard, and does not wait");
+		ck(read_in_child(other) == DS_LIGHT, "a FIFO nobody writes to reads Light, and does not wait");
 		w = open(other, O_RDWR | O_NONBLOCK);
 		ck(w >= 0, "a writer on the FIFO (setup)");
 		if (w >= 0) {
-			ck(read_in_child(other) == DS_LIGHT, "a FIFO with a writer that said nothing reads Beard, and does not wait");
+			ck(read_in_child(other) == DS_LIGHT, "a FIFO with a writer that said nothing reads Light, and does not wait");
 			ck(write(w, "dark\n", 5) == 5, "the writer says dark (setup)");
 			ck(read_in_child(other) == DS_DARK, "and the FIFO reads dark");
 			close(w);

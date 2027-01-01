@@ -13,8 +13,7 @@
  *                                       the line as raw RGBA after a
  *                                       "W H X Y" line, X Y its place on the
  *                                       1024x768-unit screen at SCALE, for a
- *                                       sheet (THEME 0 Beard, 1 Salt &
- *                                       Pepper; ITEMS "fps,speed"; the rest
+ *                                       sheet (THEME 0 Light, 1 Dark; ITEMS "fps,speed"; the rest
  *                                       the style's words, EDGE 0-2 and
  *                                       OPACITY 0-2). TEXT "-" is the line
  *                                       for sample numbers and ITEMS.
@@ -299,7 +298,7 @@ int main(int argc, char **argv)
 		hud_render(px, w, h, w, 1.0f, t, &st, &DS_THEME[DS_LIGHT], false);
 		p = px[(h / 2) * w + (w - 6)];
 		ck(A(p) == 255 && is_rgb(p, DS_THEME[DS_DARK].surface),
-		   "white text on Beard: Salt & Pepper's pill");
+		   "white text on Light: Dark's pill");
 
 		st = hud_default;
 		st.opacity = 2;

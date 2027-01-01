@@ -22,7 +22,7 @@ to compare.
 
 What it compares instead is the one color the mark and the launcher share:
 Zyper is drawn on the ground, his eyes and nose knocked out in it, so
-zyperdef.BG is Salt & Pepper's **ground** in design/tools/designdef.py, the table
+zyperdef.BG is Dark's **ground** in design/tools/designdef.py, the table
 src/design.h is written from. The boot splash and the power-off screen are
 his ground and not a theme's; a ground that moved in the tokens without him
 would put a seam around the mark at the moment the shelf comes up.
@@ -84,7 +84,7 @@ def main():
 
     ground = {role: dict(zip(d.THEMES, v)) for role, *v in d.COLORS}["ground"]
     if tuple(z.BG) != d.rgb(ground["dark"]):
-        bad.append("zyperdef.BG is %s but Salt & Pepper's ground in "
+        bad.append("zyperdef.BG is %s but Dark's ground in "
                    "design/tools/designdef.py is %s: they are one color"
                    % ("#%02x%02x%02x" % tuple(z.BG), "#" + ground["dark"]))
 

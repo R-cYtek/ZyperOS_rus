@@ -99,7 +99,7 @@ eh_bar eh_wait_bar(const eh_wait *w);
 int eh_way_of_key(char key);
 
 /* Zyper, drawn by whoever owns him (src/main.c), centered on (cx, cy), `h`
- * tall, his shadow under him on Beard */
+ * tall, his shadow under him on Light */
 typedef void (*eh_zyper_fn)(SDL_Renderer *r, float cx, float cy, float h);
 
 /* The empty home under the home's own header and over its ground: while the

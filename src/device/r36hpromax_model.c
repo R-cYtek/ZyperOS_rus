@@ -17,7 +17,6 @@
  * LAND_R36HPROMAX. No SDL. */
 #include "td_model.h"
 #include "r36hpromax_measures.h"
-#include <stddef.h>
 
 /* The top keys' tops: the edge and how far each stands out of it */
 #define TOP_EDGE   (R36HPROMAX_BODY_H / 2.0f)
@@ -46,6 +45,41 @@ static const td_part r36hpromax_parts[] = {
 	{ TD_MENU,   TD_FACE_TOP,    R36HPROMAX_FN_X, PILL_Z, R36HPROMAX_FN_R },
 	{ TD_R2,     TD_FACE_TOP,    R36HPROMAX_SHOULDER_X, SHOULDER_Z, R36HPROMAX_SHOULDER_R },
 	{ TD_R1,     TD_FACE_TOP,    R36HPROMAX_SHOULDER_X, SHOULDER_Z, R36HPROMAX_SHOULDER_R },
+};
+
+/* The white shell and red keys of the six-view drawing. In the flat
+ * view L2 and R2 sit above L1 and R1 so both rows are clickable. */
+static const td_flat_key r36hpromax_flat_keys[] = {
+	{ .key = TD_A, .label = "A", .hint = TD_HINT_RIGHT },
+	{ .key = TD_B, .label = "B", .hint = TD_HINT_BELOW },
+	{ .key = TD_X, .label = "X", .hint = TD_HINT_ABOVE },
+	{ .key = TD_Y, .label = "Y", .hint = TD_HINT_LEFT },
+	{ .key = TD_SELECT, .label = "\xE2\x96\xA0", .hint = TD_HINT_LEFT },
+	{ .key = TD_START, .label = "\xE2\x96\xB6", .hint = TD_HINT_RIGHT },
+	{ .key = TD_L1, .label = "L1", .hint = TD_HINT_ON },
+	{ .key = TD_R1, .label = "R1", .hint = TD_HINT_ON },
+	{ .key = TD_L2, .label = "L2", .hint = TD_HINT_ON, .y = TOP_EDGE + 4.8f },
+	{ .key = TD_R2, .label = "R2", .hint = TD_HINT_ON, .y = TOP_EDGE + 4.8f },
+	{ .key = TD_POWER, .hint = TD_HINT_ON },
+	{ .key = TD_VOLDN, .label = "-", .hint = TD_HINT_ON },
+	{ .key = TD_VOLUP, .label = "+", .hint = TD_HINT_ON },
+	{ .key = TD_MENU, .label = "FN", .hint = TD_HINT_ON },
+};
+static const td_flat_stick r36hpromax_flat_sticks[] = {
+	{ -R36HPROMAX_KEYS_X, R36HPROMAX_ROW_LO_Z, R36HPROMAX_STICK_WELL, R36HPROMAX_STICK_CAP },
+	{ R36HPROMAX_KEYS_X, R36HPROMAX_ROW_LO_Z, R36HPROMAX_STICK_WELL, R36HPROMAX_STICK_CAP },
+};
+static const td_flat r36hpromax_flat = {
+	.corner = R36HPROMAX_CORNER,
+	.margin_x = 6.0f, .margin_top = 8.0f, .margin_bottom = 2.5f,
+	.glass = { 0, R36HPROMAX_GLASS_Z, R36HPROMAX_GLASS_W, R36HPROMAX_GLASS_H }, .glass_r = .8f,
+	.screen = { 0, R36HPROMAX_GLASS_Z, R36HPROMAX_SCREEN_W, R36HPROMAX_SCREEN_H },
+	.dpad_arm = R36HPROMAX_DPAD_ARM, .shoulder_rise = .65f, .shoulder_h = 3.6f,
+	.body_hi = 0xF8F8FA, .body = 0xE9E9EE, .body_lo = 0xCECED3, .recess_c = 0xAFAFB6,
+	.cap = 0x9A0A10, .cap_down = 0x720409, .marking = 0xE9E9EE, .glass_c = 0x070708,
+	.keys = r36hpromax_flat_keys, .n_keys = sizeof r36hpromax_flat_keys / sizeof r36hpromax_flat_keys[0],
+	.sticks = r36hpromax_flat_sticks, .n_sticks = sizeof r36hpromax_flat_sticks / sizeof r36hpromax_flat_sticks[0],
+	.stick_keys = true,
 };
 
 const td_model td_model_r36hpromax = {
@@ -77,7 +111,5 @@ const td_model td_model_r36hpromax = {
 	 * (src/tourdevice.c, td_box_holds) */
 	.keep_tour = { 0, 181, 276, 147 },
 	.keep_tab = { 138, 96, 276, 191 },
-	/* Not drawn flat: its shoulders wrap round 27 mm corners, which the
-	 * flat drawing's (td_flat) do not follow, as the Smart Pro's */
-	.flat = NULL,
+	.flat = &r36hpromax_flat,
 };

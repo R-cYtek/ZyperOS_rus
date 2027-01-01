@@ -536,7 +536,7 @@ static void layout(void)
 		status_marks_size(&m, 1.0f, &w, &h);
 		status_marks_render(a, w, h, w, 1.0f, 7, &m);
 		status_marks_render(px, w, h, w, 1.0f, DS_LIGHT, &m);
-		ck(!memcmp(a, px, (size_t)w * h * sizeof a[0]), "a theme out of range draws Beard");
+		ck(!memcmp(a, px, (size_t)w * h * sizeof a[0]), "a theme out of range draws Light");
 	}
 }
 

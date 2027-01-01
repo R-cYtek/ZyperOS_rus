@@ -253,6 +253,31 @@ From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two stick
 
 I test it on my own R36S-V21, and players on [the ZyperOS Discord](https://discord.gg/Ust8sE22Tm) test it on theirs. If you have one, your logs help a lot (**Download logs** on Wi-Fi File Transfer's page, or the card's `.userdata/r36s/logs`). [Its page for developers](devices/r36s.md) has what is known about its hardware.
 
+### R36S family profiles under review
+
+The development build uses five new launcher profiles on the R36S image.
+Each profile supplies the handheld name, screen layout and button prompts.
+The latest release does not include these profile changes.
+
+In the development installer, select **R36S**.
+On the **Board** screen, select the row for your hardware.
+
+| Handheld | Board choice | Default MENU key |
+| --- | --- | --- |
+| K36 | **K36 · Panel 1** or **K36 · Panel 4** | FN |
+| XiFan R36 Pro | **XiFan R36 Pro (K36 · Panel 4 screen)** | FN |
+| R36XX | **R36XX-V21** | FN |
+| R36 Ultra | **R36 Ultra · V1** or **R36 Ultra · V2** | FN |
+| RX6H | **RX6H** | R3 (press the right stick) |
+
+The R36 Pro row covers only units with the K36 Panel 4 screen.
+The dedicated R36 Pro settings still need a hardware test.
+The RX6H has no FN key. Its tutorial shows R3 for MENU.
+
+A card with the K36 board setting keeps the K36 profile after an update.
+[How ZyperOS selects a profile](devices/r36s.md#launcher-profiles-on-the-r36s-image)
+explains how earlier cards identify the board.
+
 ## The Powkiddy RGB20S
 
 <p align="center">
@@ -2057,7 +2082,7 @@ ZyperOS speaks English, 简体中文, Español, Português (Brasil), Français, 
 
 ## Light and dark
 
-ZyperOS has two themes, Beard in light and Salt & Pepper in dark. **MENU > Display > Appearance** chooses `Light`, `Dark` or `Auto`, and the first start asks Light or Dark too. Auto is dark in Night Mode's hours and light the rest of the day: set the hours with **Night From** and **Until** on the **Night Mode** page (9:00 PM to 7:00 AM to start), whether Night Mode itself is on or not. Auto only follows those hours: Night Mode still decides the warmth on its own, and nothing in Night Mode changes when you pick or leave Auto. At Night From and Until the theme turns together with Night Mode's warmth, in the menus and under a game, and on the Pixel 2 and the Brick the boot screen follows it. Every screen follows it. The File Transfer page follows the phone or computer it is open on instead. For the night, **Night Mode** is on the same tab: it warms the whole screen, always or by the same hours, and never changes the theme.
+ZyperOS has two themes, Light and Dark. **MENU > Display > Appearance** chooses `Light`, `Dark` or `Auto`, and the first start asks Light or Dark too. Auto is dark in Night Mode's hours and light the rest of the day: set the hours with **Night From** and **Until** on the **Night Mode** page (9:00 PM to 7:00 AM to start), whether Night Mode itself is on or not. Auto only follows those hours: Night Mode still decides the warmth on its own, and nothing in Night Mode changes when you pick or leave Auto. At Night From and Until the theme turns together with Night Mode's warmth, in the menus and under a game, and on the Pixel 2 and the Brick the boot screen follows it. Every screen follows it. The File Transfer page follows the phone or computer it is open on instead. For the night, **Night Mode** is on the same tab: it warms the whole screen, always or by the same hours, and never changes the theme.
 
 **MENU > Display > Theme** makes them yours: an accent from ten (lime, green, teal, blue, purple, pink, red, orange, yellow and silver), a background for each theme (warm, neutral or cool grey in light; black, deep blue or dark grey in dark), the folders' color (System Colors, each folder in its system's own, or one of the ten accents for every folder), rounded or square corners, and Zyper on or off. Both themes are drawn small at the top as you change them, and **Reset to Default** puts them back. ZyperOS works out every other color from the two you pick and keeps every word at the contrast it has as it ships.
 
@@ -2072,8 +2097,8 @@ ZyperOS has two themes, Beard in light and Salt & Pepper in dark. **MENU > Displ
 
 <table>
   <tr>
-    <th>Light (Beard)</th>
-    <th>Dark (Salt &amp; Pepper)</th>
+    <th>Light</th>
+    <th>Dark</th>
   </tr>
   <tr>
     <td><img src="../res/readme/shelf-n64.png" width="360" alt="The Nintendo 64 shelf in the light theme, Super Mario 64's box in the middle"></td>

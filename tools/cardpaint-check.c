@@ -169,18 +169,18 @@ static void count_put(void *ctx, texload_got *g)
 	delivered_surf = g->surf;
 }
 
-/* A card asked for in Beard that lands after the turn to Salt & Pepper, and
- * the same slot asked for again in Salt & Pepper: the shelf is handed the
+/* A card asked for in Light that lands after the turn to Dark, and
+ * the same slot asked for again in Dark: the shelf is handed the
  * second and never the first. */
 static void the_turn(void)
 {
-	ui_card_order beard, pepper;
+	ui_card_order light_order, dark_order;
 	SDL_Surface *want;
 	Uint32 until;
 
 	theme_init(APPEAR_LIGHT);
-	ui_card_order_set(&beard, "Metroid", 0x5A3FD8, false);
-	texload_want_or_draw(7, 900, "/no/such/.media/Metroid.png", NULL, &beard);
+	ui_card_order_set(&light_order, "Metroid", 0x5A3FD8, false);
+	texload_want_or_draw(7, 900, "/no/such/.media/Metroid.png", NULL, &light_order);
 	until = SDL_GetTicks() + WAIT_MS;
 	while (texload_waiting() < 1 && SDL_GetTicks() < until) SDL_Delay(1);
 	ck(texload_waiting() == 1, "the card of the theme that was has landed", NULL);
@@ -191,10 +191,10 @@ static void the_turn(void)
 	ck(delivered == 0, "a card of the theme that was is not handed over", NULL);
 	ck(texload_waiting() == 0, "and is not left waiting either", NULL);
 
-	ui_card_order_set(&pepper, "Metroid", 0x5A3FD8, false);
-	ck(pepper.theme_ix == DS_DARK, "an order is in the theme that is on", NULL);
-	want = ui_card_paint(&pepper, false);
-	texload_want_or_draw(7, 900, "/no/such/.media/Metroid.png", NULL, &pepper);
+	ui_card_order_set(&dark_order, "Metroid", 0x5A3FD8, false);
+	ck(dark_order.theme_ix == DS_DARK, "an order is in the theme that is on", NULL);
+	want = ui_card_paint(&dark_order, false);
+	texload_want_or_draw(7, 900, "/no/such/.media/Metroid.png", NULL, &dark_order);
 	until = SDL_GetTicks() + WAIT_MS;
 	while (!delivered && SDL_GetTicks() < until) {
 		texload_deliver(theme_index(), count_put, NULL);
@@ -204,19 +204,19 @@ static void the_turn(void)
 	   "the card of the theme that is on is handed over", NULL);
 	ck(same_pixels(want, delivered_surf), "in that theme's pixels", NULL);
 
-	/* Asked in Beard and in Salt & Pepper before either is drawn, as a turn
-	 * between two frames does: whichever lands, Salt & Pepper's alone is
+	/* Asked in Light and in Dark before either is drawn, as a turn
+	 * between two frames does: whichever lands, Dark's alone is
 	 * handed over. Until the workers have nothing at all (texload_idle),
 	 * rather than for a fixed 300 ms: then whatever was going to land has
 	 * landed and been taken, and a loaded Mac that took longer than that to
 	 * draw one card is not a second card handed over or none. */
 	delivered = 0;
 	theme_init(APPEAR_LIGHT);
-	ui_card_order_set(&beard, "Kirby", 0xF080A0, false);
+	ui_card_order_set(&light_order, "Kirby", 0xF080A0, false);
 	theme_init(APPEAR_DARK);
-	ui_card_order_set(&pepper, "Kirby", 0xF080A0, false);
-	texload_want_or_draw(7, 901, NULL, NULL, &beard);
-	texload_want_or_draw(7, 901, NULL, NULL, &pepper);
+	ui_card_order_set(&dark_order, "Kirby", 0xF080A0, false);
+	texload_want_or_draw(7, 901, NULL, NULL, &light_order);
+	texload_want_or_draw(7, 901, NULL, NULL, &dark_order);
 	until = SDL_GetTicks() + WAIT_MS;
 	while (!texload_idle() && SDL_GetTicks() < until) {
 		texload_deliver(theme_index(), count_put, NULL);
@@ -400,16 +400,16 @@ int main(void)
 	if (!texload_start()) { printf("FAIL texload_start\n"); return 1; }
 	printf("the same pixels, both ways:\n");
 	ui_fonts_for(LANG_EN);
-	same_both_ways("Beard, English");
+	same_both_ways("Light, English");
 	ui_fonts_for(LANG_JA);
-	same_both_ways("Beard, Japanese faces first");
+	same_both_ways("Light, Japanese faces first");
 	ui_fonts_for(LANG_ZH_HANS);
-	same_both_ways("Beard, Chinese faces first");
+	same_both_ways("Light, Chinese faces first");
 	ui_fonts_for(LANG_EN);
 	theme_init(APPEAR_DARK);
-	same_both_ways("Salt & Pepper, English");
+	same_both_ways("Dark, English");
 	ui_fonts_for(LANG_JA);
-	same_both_ways("Salt & Pepper, Japanese faces first");
+	same_both_ways("Dark, Japanese faces first");
 	ui_fonts_for(LANG_EN);
 	theme_init(APPEAR_LIGHT);
 

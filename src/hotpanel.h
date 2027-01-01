@@ -19,7 +19,7 @@ int hotpanel_code_modules(const char *qr);
 int hotpanel_code_side(const char *qr, int module);
 
 /* The code for `qr` on a tile `side` units across with its top-left at
- * (x, y), `module` units a module, centred: ink on Beard's surface in both
+ * (x, y), `module` units a module, centred: ink on Light's surface in both
  * themes, framed in **edge**; and the same tile with no code on it yet.
  *
  * Only src/codepage.c draws one (codepage_tile; make check-codepage): a code is

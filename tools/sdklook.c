@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The player's look as the app SDK reads it: sdk/src/looks.h, every theme
- * the launcher can wear (DESIGN.md 3.5: Beard or Salt & Pepper, each
+ * the launcher can wear (DESIGN.md 3.5: Light or Dark, each
  * background tone, each accent) worked out by the launcher's own src/look.c
  * and written as numbers.
  *

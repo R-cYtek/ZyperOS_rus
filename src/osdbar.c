@@ -29,9 +29,9 @@
  * reached is `track`, and the steps reached are one of two colors fixed per
  * function rather than taken from the system accent, which would make one
  * control change color as you scrolled past it - `light` for brightness,
- * `accent-ink` for volume. Accent-ink and not the accent: in Beard the accent
+ * `accent-ink` for volume. Accent-ink and not the accent: in Light the accent
  * lime is 1.3:1 on the ground, a mark nobody could see, so the darker ink of
- * it is used, and in Salt & Pepper the two are the same lime. The shadow is
+ * it is used, and in Dark the two are the same lime. The shadow is
  * `ink` at the theme's own opacity, `bar_shadow`: 40% against a dark ground,
  * 18% on a light one, where a shadow is the only lift there is. */
 static void rgb3(float out[3], ds_rgb c)

@@ -7,7 +7,7 @@ steps and checks, with no computer. By [Jason3x](https://github.com/Jason3x),
 built on [EtchDroid](https://github.com/EtchDroid/EtchDroid)'s USB writer.
 
 Its screens are in ZyperOS's design ([DESIGN.md](../design/DESIGN.md): Lexend, the
-Beard and Salt & Pepper themes, lime for what is on), at the desktop
+Light and Dark themes, lime for what is on), at the desktop
 installer's sizes and with its motion, in the firmware's eleven languages
 ([res/strings/GLOSSARY.md](../res/strings/GLOSSARY.md)).
 

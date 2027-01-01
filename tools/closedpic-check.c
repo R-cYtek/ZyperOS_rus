@@ -5,8 +5,8 @@
  * (package/splash/src/closedpic.h), over the pictures design/tools/genclosed.py
  * draws: every language's on the Brick (1024x768), the Smart Pro (its
  * 1280x720 framebuffer) and the Smart Pro S (its 720x1280 panel) unpacks at
- * its size and not at another; its corner is its ground (Salt & Pepper's, or
- * Beard's on the Smart Pro S); the Smart Pro S's, turned back as its panel
+ * its size and not at another; its corner is its ground (Dark's, or
+ * Light's on the Smart Pro S); the Smart Pro S's, turned back as its panel
  * shows it, has its three step marks where the screen draws them (x 520 to
  * 620 of 1280, y 240 to 560 of 720), so a picture turned the wrong way fails; the picture in the
  * boot screen's language is taken where there is one, English's otherwise;
@@ -43,7 +43,7 @@ static uint8_t *slurp(const char *path, size_t *n)
 	return b;
 }
 
-/* The Smart Pro S's step marks, Beard's accent-ink, turned back: a quarter
+/* The Smart Pro S's step marks, Light's accent-ink, turned back: a quarter
  * turn clockwise undoes genclosed's counter-clockwise one. genclosed draws
  * them at x 56 to 96 of 1368 units, in the tile from y 224 to 664 of 768, at
  * the panel's 1280x720 */
