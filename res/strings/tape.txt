@@ -580,16 +580,16 @@ vi = LUYỆN TẬP
 ko = 연습
 ru = ТРЕНИРОВКА
 
-[tape.menu_save]
-note = Under tape.practice. MENU is a button: it opens a menu to save there, or to go back to the clip.
-en = MENU TO SAVE
-zh-Hans = 按 MENU 存档
-es = MENU PARA GUARDAR
-pt-BR = MENU PARA SALVAR
-fr = MENU : SAUVEGARDER
-de = MENU: SPEICHERN
-ja = MENU でセーブ
-it = MENU PER SALVARE
-vi = MENU ĐỂ LƯU
-ko = MENU로 저장
-ru = MENU - СОХРАНИТЬ
+[tape.menu_back]
+note = Under tape.practice. MENU is a button: it goes back to the clip.
+en = MENU GOES BACK
+zh-Hans = 按 MENU 返回
+es = MENU PARA VOLVER
+pt-BR = MENU PARA VOLTAR
+fr = MENU : RETOUR
+de = MENU: ZURÜCK
+ja = MENU で戻る
+it = MENU PER TORNARE
+vi = MENU ĐỂ QUAY LẠI
+ko = MENU로 되돌리기
+ru = MENU - НАЗАД

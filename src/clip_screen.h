@@ -6,7 +6,7 @@
  * in the game's own core and has its keys (diatom/src/main.c, clip_show), and
  * X there pauses it for the menu here: Play from Here, Loop, Save This Frame,
  * Trim, Name and Export as Video. MENU while the game is played on from it
- * has another: Continue, Save in the game's own slots, and Back to Clip. */
+ * has another: Continue and Back to Clip. */
 #include "album_state.h"
 
 #include <stdbool.h>

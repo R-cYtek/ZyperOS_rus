@@ -942,7 +942,7 @@ ko = 여기부터 플레이
 ru = Играть отсюда
 
 [album.clip_back]
-note = The menu while a game is played on from a clip (album.clip_here), under Continue and Save: the game is left and the clip is shown again. Title Case in English.
+note = The menu while a game is played on from a clip (album.clip_here), under Continue: the game is left and the clip is shown again. Title Case in English.
 en = Back to Clip
 zh-Hans = 返回片段
 es = Volver al clip

@@ -13259,11 +13259,10 @@ menu (11.3): **Play from Here**, the game played on from that moment; **Loop**, 
 **Trim**, A at its start and A at its end, a new clip; **Name**, kept in the
 file and not in its name; **Export as Video**, an MP4 beside it. What it saves
 is in the list as Album comes back. MENU in a game played on from a clip is a
-bottom menu of three rows *(2026-12-31)*: **Continue**, **Save**, the game's own
-slot strip with its first empty slot, never Auto, and **Back to Clip**. The
-state is the game's, for its Load from the shelf; the quick slot's keys stay
-off, as they would write over a slot unasked. A clip runs with a save folder of its own
-that is emptied after it: the game's save, its other states, its tape, its time played,
+bottom menu of two rows *(2027-01-01)*: **Continue** and **Back to Clip**. It is a
+practice run and nothing of it is kept: there is no Save, the quick slot's keys
+are off, and Diatom writes no state while a clip is open. A clip runs with a save folder of its own
+that is emptied after it: the game's save, its states, its tape, its time played,
 Recents and its achievements are as they were. A clip whose game is not on the
 card, one of another version of its core, and one cut short are not played, and
 a message says which. No clip is made while cheats are on, as a clip could not

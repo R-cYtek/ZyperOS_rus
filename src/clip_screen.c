@@ -75,8 +75,6 @@ typedef struct {
 	app *a;
 	album_state *st;
 	const alb_item *it;
-	int shelf;                 /* its game */
-	const game_entry *game;
 	char path[1536];
 	char name[192], facts[256];
 	SDL_Texture *bg;           /* the paused frame */
@@ -112,11 +110,11 @@ static void clip_menu_draw(clip_menu *m, unsigned now)
 }
 
 /* The menu while its game is played on from it */
-enum { PLAYED_GO, PLAYED_SAVE, PLAYED_BACK, PLAYED_ROWS };
+enum { PLAYED_GO, PLAYED_BACK, PLAYED_ROWS };
 
 static const char *played_word(int row)
 {
-	static const str_id word[PLAYED_ROWS] = { S_GAMEMENU_CONTINUE, S_GAMEMENU_SAVE, S_ALBUM_CLIP_BACK };
+	static const str_id word[PLAYED_ROWS] = { S_GAMEMENU_CONTINUE, S_ALBUM_CLIP_BACK };
 
 	return T(word[row]);
 }
@@ -188,9 +186,8 @@ static void rename_clip(clip_menu *m)
 
 static void renamed(void *ctx) { rename_clip(ctx); }
 
-/* The game played on from the clip paused by MENU (PAUSED for=played). A state
- * of it goes in the game's own slots, for its menu's Load from the shelf; all
- * else of the game's stays as it was. */
+/* The game played on from the clip paused by MENU (PAUSED for=played). It is a
+ * practice run: there is no Save, and nothing of it is kept. */
 static void played_over(clip_menu *m)
 {
 	app *a = m->a;
@@ -222,15 +219,8 @@ static void played_over(clip_menu *m)
 			m->sel = to;
 		} else if (in->pressed[IN_ACCEPT]) {
 			uisound_play(DS_SOUND_ACCEPT);
-			if (m->sel == PLAYED_SAVE) {
-				/* B in the slots is this menu again */
-				on = !game_save_slot(a, m->bg, m->shelf, m->game);
-				plat_input_flush();
-				memset(&a->in, 0, sizeof a->in);
-			} else {
-				back = m->sel == PLAYED_BACK;
-				on = false;
-			}
+			back = m->sel == PLAYED_BACK;
+			on = false;
 		} else if (in->pressed[IN_BACK] || in->pressed[IN_MENU]) {
 			uisound_play(DS_SOUND_BACK);
 			on = false;
@@ -248,7 +238,7 @@ static void played_over(clip_menu *m)
 		ui_frame_rest(16);
 	}
 	if (plat_run_power_pressed()) {
-		/* STOP is said (game_power_off, the slots) */
+		/* STOP is said (game_power_off) */
 	} else if (want_quit || !a->running) {
 		plat_resident_line("STOP");
 	} else {
@@ -507,10 +497,8 @@ int clip_open(album_state *st, int at)
 			snprintf(why, sizeof why, "%s", T(S_ALBUM_CLIP_BROKEN));
 			end = CLIP_END_NOT;
 		} else {
-			m.shelf = shelf;
-			m.game = &sys_games(&a->view[shelf])->items[game];
 			music_sleep_for(stand);
-			end = launch_clip(a, shelf, m.game, m.path, file,
+			end = launch_clip(a, shelf, &sys_games(&a->view[shelf])->items[game], m.path, file,
 			                  (prev >= 0 ? 1 : 0) | (next >= 0 ? 2 : 0), menu_over, &m, why, sizeof why);
 			music_sleep_for(NULL);
 		}

@@ -13,11 +13,13 @@ standing in for the NES's:
     the screenshots' own name and no video;
   - Album has it, the newest, and A in the viewer plays it in Diatom;
   - X there is its menu: Name (typed, and Album says it), Save This Frame,
-    Trim (two presses of A), Loop, and Play from Here, where MENU has
-    a menu: Save, in the game's first empty slot, and Back to Clip;
+    Trim (two presses of A), Loop, and Play from Here, a practice run: the
+    quick save's keys write nothing there, and MENU has Continue and Back to
+    Clip, and no Save;
   - B is Album again, on that clip, with the frame and the part in its list;
-  - the game's save, its state, its tape, its time played and Recents are
-    what they were before any of it, but for the state saved;
+  - every file of the card but the pictures, the clips and the logs, the
+    game's save, states, slots and tape among them, its time played and
+    Recents are what they were before any of it;
   - and a clip whose game is not on the card, one of another version of its
     core, and one cut short are not shown, and Album says which.
 
@@ -142,14 +144,27 @@ def main():
         """All that is the game's or the player's: each file that a play writes, and the database's rows"""
         out = {}
         for p in sorted(card.rglob('*')):
-            if p.is_file() and p.suffix in ('.srm', '.state', '.rew', '.bmp') and p.name != 'pause.bmp':
-                out[str(p.relative_to(card))] = hashlib.md5(p.read_bytes()).hexdigest()
+            rel = str(p.relative_to(card))
+            # What Album saves, the pause's own picture, and what no game is in
+            if p.is_dir() or rel.startswith(('Screenshots/', 'ZyperOS/cores/', 'ZyperOS/diatom')) or p.name == 'pause.bmp':
+                continue
+            if '.db' in p.name or p.suffix == '.log':
+                continue
+            out[rel] = hashlib.md5(p.read_bytes()).hexdigest()
         for p in card.rglob('*.db'):
             with closing(sqlite3.connect(f'file:{p}?mode=ro', uri=True)) as db:
                 for (t,) in db.execute("select name from sqlite_master where type='table'").fetchall():
                     if t == 'games':
                         out['games'] = db.execute('select * from games').fetchall()
         return out
+
+    def quick(v):
+        """SELECT and R1, Quick Save's own keys"""
+        dw.ask(v.sock, 'press select')
+        time.sleep(0.15)
+        v.press('r1')
+        time.sleep(0.15)
+        dw.ask(v.sock, 'release select')
 
     try:
         # A game, played a while, and X as it is rewound
@@ -174,6 +189,8 @@ def main():
         check(said.get('file') == 'fceumm' and said.get('rom', '').startswith('NES/'), f'which says its core and its game ({said.get("file")}, {said.get("rom")})')
         at = frames()
         check(until(lambda: frames() > at + 30), 'the game goes on')
+        quick(v)
+        check(until(lambda: any(k.rsplit('.', 2)[-2:] == ['1', 'state'] for k in theirs())), 'SELECT and R1 are its quick save')
         v.press('menu')
         check(until(lambda: v.state().get('focus') == 'Continue'), 'MENU')
         v.press('x')
@@ -257,26 +274,19 @@ def main():
         check(until(lambda: 'diatom: clip: played on from' in text()), 'Play from Here plays the game on')
         at = frames()
         check(until(lambda: frames() > at + 60), 'the game runs')
+        quick(v)
+        at = frames()
+        check(until(lambda: frames() > at + 60) and theirs() == was, 'SELECT and R1 write nothing there')
         v.press('menu')
         check(until(lambda: v.state().get('screen') == 'Played' and v.state().get('focus') == 'Continue'), 'MENU there is a menu of its own')
         dw.ask(v.sock, f'shot {tmp / "played.png"}')
-        check(v.to('down', 'Save', 'Played'), 'with Save')
-        slots = lambda: v.state().get('screen') == 'Save to'
-        v.press('a')
-        check(until(slots), 'A on it is the game\'s slots')
-        dw.ask(v.sock, f'shot {tmp / "slots.png"}')
-        v.press('b')
-        check(until(lambda: v.state().get('screen') == 'Played' and v.state().get('focus') == 'Save'), 'B in them is the menu again')
-        v.press('a')
-        until(slots)
+        check(v.to('down', 'Back to Clip', 'Played'), 'with Back to Clip')
+        check(v.to('down', 'Continue', 'Played'), 'and nothing else')
         at = frames()
         v.press('a')
-        new = lambda: sorted(set(theirs()) - set(was))
-        check(until(lambda: len(new()) == 3) and [k.rsplit('.nes.', 1)[-1] for k in new()] == ['1.bmp', '1.rew', '1.state'],
-              f'A in them saves a state in the first empty one, with its picture and its rewind ({new()})')
-        check(until(lambda: frames() > at + 60), 'and the game goes on')
+        check(until(lambda: frames() > at + 60), 'Continue goes on with the game')
         v.press('menu')
-        check(until(lambda: v.state().get('screen') == 'Played') and v.to('up', 'Back to Clip', 'Played'), 'MENU, Back to Clip')
+        check(until(lambda: v.state().get('screen') == 'Played') and v.to('down', 'Back to Clip', 'Played'), 'MENU, Back to Clip')
         n = text().count('diatom: clip: shown from')
         v.press('a')
         check(until(lambda: text().count('diatom: clip: shown from') > n), 'is the clip')
@@ -290,7 +300,8 @@ def main():
             time.sleep(0.15)
         seen.add(v.state().get('focus'))
         check(names <= seen, f'with the picture and the part in its list ({names - seen or "both"})')
-        check({k: w for k, w in theirs().items() if k in was} == was, f'the game\'s save, resume point, tape, time and Recents are as they were ({[k for k in was if theirs().get(k) != was[k]]})')
+        now = theirs()
+        check(now == was, f'the game\'s save, states, slots, tape, time and Recents are as they were ({sorted(k for k in now.keys() | was.keys() if now.get(k) != was.get(k))})')
         check('Best jump' in v.drawn(), 'and its name is on the screen')
 
         # Those that cannot be shown: the file is read at each A

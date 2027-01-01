@@ -525,6 +525,7 @@ typedef struct {
  * by the loop (shot_poll) */
 static volatile int g_shot_state;
 static bool         g_clip_stays;   /* a clip's core took its save folder for good */
+static bool         g_clip_game;    /* this game is a clip's: nothing of it is kept */
 static bool         g_clip_video;   /* a clip is made a video of: the sound is the recorder's alone */
 static char         g_shot_done[1100];
 
@@ -3307,6 +3308,11 @@ static bool game_msg(const diatom_msg *m)
 	 * paused to write a state. `preview=` writes the frame beside it, which
 	 * the menu does itself from the pause's picture. */
 	case DIATOM_MSG_SAVE:
+		if (g_clip_game) {
+			printf("diatom: clip: no state is written from one\n");
+			say_saved(m->path, false);
+			return true;
+		}
 		bg_report(true, true);
 		tape_saved(m->path);
 		rewsave_take(m->path);
@@ -5739,7 +5745,7 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 		g_clip.playing_on = going;
 		g_clip.play = false;
 		if (!going) diatom_proto_send("ERROR\tcode=clip_refused\twhy=broken");
-		else pop_up("PRACTICE", "", "MENU TO SAVE", 1200);
+		else pop_up("PRACTICE", "", "MENU GOES BACK", 1200);
 		printf("diatom: clip: played on from %.1f s\n", (double)(g_clip.at) / fps);
 		fflush(stdout);
 	} else if (diatom_audio_tape_plays()) {
@@ -7334,8 +7340,8 @@ keys:
 						card_frame(sn->card, false);
 					}
 					/* MENU in a clip played on from is a menu of its own:
-					 * the launcher saves a state from it (SAVE), or asks
-					 * for the clip again (SETCLIP do=back) */
+					 * the launcher asks there for the clip again (SETCLIP
+					 * do=back) */
 					const bool played = g_clip.playing_on && !g_pause_for[0];
 
 					if (played) {
@@ -7842,6 +7848,7 @@ static int run_session(const diatom_session *sn)
 	diatom_env_save_dir_now();
 	(void)diatom_env_save_asked();
 	g_clip_stays = false;
+	g_clip_game = sn->clip != NULL;
 	diatom_vk_allow(!sn->no_vulkan);
 	/* Off for every game until the launcher asks (player2.h) */
 	p2_set(false, 0, 0);

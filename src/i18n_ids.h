@@ -3210,7 +3210,7 @@ typedef enum {
 	S_TAPE_VIDEO_FAILED,
 	S_TAPE_NO_VIDEO,
 	S_TAPE_PRACTICE,
-	S_TAPE_MENU_SAVE,
+	S_TAPE_MENU_BACK,
 	/* res/strings/theme.txt */
 	S_THEME_LIGHT,
 	S_THEME_DARK,

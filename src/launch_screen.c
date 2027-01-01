@@ -2938,9 +2938,7 @@ static void launch_on_run(app *a)
 	fprintf(stderr, "exit: back in %u ms\n", plat_now_ms() - t_back0);
 }
 
-/* The folder a clip's core writes its save in, emptied for each: nobody's. A
- * state the player saves while playing on from it is the game's (clip_screen.c),
- * and Sync takes the states as it ends, whatever game they are of. */
+/* The folder a clip's core writes its save in, emptied for each: nobody's */
 #define CLIP_SAVES "/tmp/zyperos-clip"
 
 static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,
