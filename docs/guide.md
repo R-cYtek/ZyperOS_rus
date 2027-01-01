@@ -1906,10 +1906,14 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   Neo Geo, MSX2, 3DO and PICO-8.
 - **Save a clip:** press X while you hold Rewind. It saves the last 30
   seconds of play, wherever on the tape you are, and
-  [Album](#album) plays it. NO CLIP / IN THIS GAME means that the game's
-  emulator cannot play one back as you played it, or that nobody has
-  measured it yet: Doom, Vectrex, Nintendo DS, Arcade, Neo Geo,
-  Neo Geo CD, J2ME and emulators you added yourself.
+  [Album](#album) plays it. Clips work for NES, SNES, Game Boy, Game Boy
+  Color, Game Boy Advance, Genesis, Sega CD, 32X, Master System, Game
+  Gear, SG-1000, TurboGrafx-16, Neo Geo Pocket, WonderSwan, Atari 2600,
+  5200, 7800 and Lynx, ColecoVision, Virtual Boy, Pokémon Mini,
+  PlayStation, 3DO, MSX2, Arcade, MAME, Neo Geo and PICO-8 games. They
+  are not ready yet for Doom, Vectrex, Nintendo DS, Neo Geo CD and J2ME
+  games, nor for emulators you added yourself: X says NO CLIP / IN THIS
+  GAME there.
 - **After a Load or a Reset:** rewind to before it, and it is undone.
 
 **Rewind and Speed > Button Guide** lists all of these with your own buttons.
