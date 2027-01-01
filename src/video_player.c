@@ -339,12 +339,25 @@ bool vplay_side_step(int d)
 	return true;
 }
 
-void vplay_side_ended(void)
+/* One that failed, said by the name the player has for it */
+static void failed_say(const char *title)
+{
+	char said[256];
+
+	snprintf(said, sizeof said, T(S_MP4_VID_FAILED), title);
+	fprintf(stderr, "mp4: %s\n", said);
+	say(TOAST_FAILED, said);
+}
+
+bool vplay_side_ended(void)
 {
 	const double len = mp4c_now()->len;
 
+	/* Opened again it would fail again, and again after that */
+	if (mp4c_take_failed()) { failed_say(g_side.s->name); return false; }
 	g_side.ended = true;
 	mp4c_aside_held(g_side.s->path, len > 0.1 ? len - 0.1 : 0);
+	return true;
 }
 
 void vplay_side_press(void)
@@ -553,9 +566,7 @@ void vplay_ended(void)
 
 	if (mp4c_take_failed()) {
 		video_title(track, title, sizeof title);
-		snprintf(said, sizeof said, T(S_MP4_VID_FAILED), title);
-		fprintf(stderr, "mp4: %s\n", said);
-		say(TOAST_FAILED, said);
+		failed_say(title);
 		return;
 	}
 	video_end_words(track, said, sizeof said);

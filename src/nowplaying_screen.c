@@ -1584,7 +1584,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		 * what is under this, which says what is next */
 		if (mp4c_take_over()) {
 			if (!vplay_side_on()) { vplay_ended(); break; }
-			vplay_side_ended();
+			if (!vplay_side_ended()) break;
 		}
 		over = video && vplay_step(plat_now_ms());
 		/* Pictures are decoded only while somebody looks at them. A video

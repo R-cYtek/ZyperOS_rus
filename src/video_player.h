@@ -86,8 +86,9 @@ vplay_side_end vplay_side_open(app *a, const vplay_side *s);
 bool vplay_side_on(void);
 /* L1 or R1 on it: true when the player closes for another */
 bool vplay_side_step(int d);
-/* It played out: it stands at its end */
-void vplay_side_ended(void);
+/* It played out, and stands at its end; false when it would not open or the
+ * card stopped giving it, which is said, and the player closes */
+bool vplay_side_ended(void);
 /* A: from the start again when it stands at its end */
 void vplay_side_press(void);
 /* What the player calls the video */

@@ -36,7 +36,8 @@ while the menu is up, as they are with none.
 And a third, with a recording the newest of its pictures and a stand-in for
 MP4's daemon: A on it in the viewer plays it, by its file, A again pauses it
 and A goes on; the zoom's keys do nothing to it; at its end A plays it from
-the start; Right stops it as it goes to the next picture, and so does B.
+the start; Right stops it as it goes to the next picture, and so does B. One
+that does not open is said once, and its picture is there again.
 
 Then sixty such photos, and the viewer run through thirty of them and back
 before the page's own are read: none of those in sight stays gray. And a card
@@ -448,6 +449,7 @@ class Daemon:
     def __init__(self, path):
         self.got, self.file, self.conn, self.at = [], '', None, 0.0
         self.mute = ()               # hears these, and says nothing: a file still opening
+        self.broken = False          # a file it is to play does not open
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.bind(str(path))
         self.sock.listen(2)
@@ -480,14 +482,17 @@ class Daemon:
                 arg = dict(x.split('=', 1) for x in rest if '=' in x)
                 if verb == 'PLAY':
                     self.file, self.at = arg['path'], float(arg.get('at', 0))
-                    self.say('META\ttitle=x\tartist=\talbum=\tlen=34.2\tchapters=0\tvideo=299x224')
+                    if not self.broken: self.say('META\ttitle=x\tartist=\talbum=\tlen=34.2\tchapters=0\tvideo=299x224')
                 if verb == 'SEEK':
                     self.at = float(arg['at'])
                     self.got.append(f'SEEK {self.at:.1f}')
                     self.say(f'POS\tat={self.at:.1f}\tlen=34.2')
-                if verb in ('PLAY', 'PAUSE', 'RESUME', 'STOP'):
+                if verb == 'PLAY' and self.broken:
+                    self.say(f'ERROR\twhy=it would not open\tpath={self.file}')
+                elif verb in ('PLAY', 'PAUSE', 'RESUME', 'STOP'):
                     if verb not in self.mute:
                         self.state('paused' if arg.get('paused') == '1' else {'PLAY': 'playing', 'PAUSE': 'paused', 'RESUME': 'playing', 'STOP': 'stopped'}[verb])
+                if verb in ('PLAY', 'PAUSE', 'RESUME', 'STOP'):
                     self.got.append(verb if verb != 'PLAY' else 'PLAY ' + arg['path'] + (' held' if arg.get('paused') == '1' else ''))
 
 
@@ -580,6 +585,15 @@ def recording(binary, desk, rs, dw, tmp):
         d.got.clear()
         w.press('b')
         check(dw.until(lambda: w.at('Album Viewer', names[0])) and asked(['STOP']), 'B: its picture, and it stops')
+        # One that does not open, as a file cut short: said once, and its picture again
+        d.broken, n = True, len(d.got)
+        w.press('a')
+        check(dw.until(lambda: 'Cannot play ' in w.text()), 'one that does not open: said')
+        check(dw.until(lambda: w.at('Album Viewer', names[0])), 'and its picture again')
+        w.state(), w.state()
+        check(d.got[n:].count(play) == 1 and not [x for x in d.got[n:] if x.endswith(' held')] and w.text().count('mp4: Cannot play ') == 1,
+              f'asked for once, and said once ({d.got[n:][:6]}, {w.text().count("mp4: Cannot play ")})')
+        d.broken = False
         check(w.step('b', 'Album Library', names[0]), 'B: the page, on it')
         check(w.step('b', 'systems'), 'B: the home')
     finally:
