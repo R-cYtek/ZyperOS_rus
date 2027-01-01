@@ -1091,7 +1091,6 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 		}
 		h[n].key = "A"; h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
 		h[n].key = "L2/R2"; h[n++].label = T(S_HOTKEYS_REWIND);
-		h[n].key = "MENU"; h[n++].label = T(S_MP4_HINT_HELP);
 		/* What Y makes of the picture; nothing where it is the screen's
 		 * shape already */
 		if (clip) { h[n].key = "Y"; h[n++].label = T(mp4c_speed() < 0.99 ? S_MP4_HINT_NORMAL : S_MP4_HINT_SLOW); }

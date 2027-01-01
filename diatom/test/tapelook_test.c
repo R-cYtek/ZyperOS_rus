@@ -50,13 +50,13 @@ int main(void)
 	/* A clip's buttons: on every size a picture has, none past its edge, and
 	 * the picture no other size once they have faded */
 	{
-		static const char *const key[8][2] = { { "B", "BACK" }, { "A", "PAUSE" }, { "Y", "NORMAL" }, { "X", "DETAILS" },
-			{ "< / >", "SEEK" }, { "L1/R1", "CLIP" }, { "L2/R2", "REWIND" }, { "MENU", "HELP" } };
+		static const char *const key[7][2] = { { "B", "BACK" }, { "A", "PAUSE" }, { "Y", "NORMAL" }, { "X", "DETAILS" },
+			{ "< / >", "SEEK" }, { "L1/R1", "CLIP" }, { "L2/R2", "REWIND" } };
 
 		for (i = 0; i < sizeof size / sizeof size[0]; i++) {
 			const int W = size[i][0], H = size[i][1];
 			uint8_t *px = calloc((size_t)(W * H), 4);
-			tape_look l = { .gone = 1.0, .foot_gone = 1.0, .bar = 1.0, .keys = key, .nkeys = 8, .keys_on = 1.0 };
+			tape_look l = { .gone = 1.0, .foot_gone = 1.0, .bar = 1.0, .keys = key, .nkeys = 7, .keys_on = 1.0 };
 			const uint32_t *o = tape_draw(px, W, H, (size_t)W * 4, 4, &l, 1000, &ow, &oh);
 			const int was = ow;
 			long lit = 0, edge = 0;

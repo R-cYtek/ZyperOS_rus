@@ -84,7 +84,7 @@ bool tapewords_write(const char *path)
 	static const struct { const char *key; str_id said; } KEYS[] = {
 		{ "BACK", S_CONTROLS_BACK }, { "PAUSE", S_MP4_HINT_PAUSE }, { "PLAY", S_MP4_HINT_PLAY }, { "SLOW", S_MP4_HINT_SLOW },
 		{ "NORMAL", S_MP4_HINT_NORMAL }, { "DETAILS", S_GAMES_DETAILS }, { "SEEK", S_MP4_HINT_SEEK }, { "CLIP", S_MP4_HINT_CLIP },
-		{ "REWIND", S_HOTKEYS_REWIND }, { "HELP", S_MP4_HINT_HELP }
+		{ "REWIND", S_HOTKEYS_REWIND }
 	};
 	static const char ONE[] = "0123456789:.-/+ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 	const int n = (int)(sizeof SAID / sizeof *SAID + sizeof PLAIN / sizeof *PLAIN + sizeof KEYS / sizeof *KEYS + sizeof ONE - 1 + 1);

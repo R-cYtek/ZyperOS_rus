@@ -2286,20 +2286,6 @@ vi = Chép tệp vào %s, %s hoặc %s trên thẻ hệ thống.
 ko = 시스템 카드의 %s, %s 또는 %s 폴더에 파일을 복사하세요.
 ru = Скопируйте файлы в папки %s, %s или %s на системной карте.
 
-[mp4.hint_help]
-note = The word by MENU on the media app's bottom line: its menu, where this part's Help is. As short as it can be
-en = Help
-zh-Hans = 帮助
-es = Ayuda
-pt-BR = Ajuda
-fr = Aide
-de = Hilfe
-ja = ヘルプ
-it = Aiuto
-vi = Trợ giúp
-ko = 도움말
-ru = Справка
-
 [mp4.hint_slow]
 note = Y's word on a clip's player: it plays at half speed. As short as it can be
 en = Slow

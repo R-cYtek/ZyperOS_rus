@@ -5615,11 +5615,11 @@ static bool clip_show(const diatom_session *sn, double fps, double frame_us, boo
 					{ "B", "BACK" }, { "A", part == SET_A ? "SET START" : part == SET_B ? "SET END" : g_clip.play ? "PAUSE" : "PLAY" },
 					{ part == WHOLE ? "Y" : NULL, g_clip.speed < .99 ? "NORMAL" : "SLOW" },
 					{ part == WHOLE ? "X" : NULL, "DETAILS" }, { "< / >", "SEEK" }, { part == WHOLE ? "L1/R1" : NULL, "CLIP" },
-					{ "L2/R2", "REWIND" }, { part == WHOLE ? "MENU" : NULL, "HELP" },
+					{ "L2/R2", "REWIND" },
 				};
 
 				l.keys = key;
-				l.nkeys = 8;
+				l.nkeys = 7;
 				l.keys_on = winds ? 0.0 : part != WHOLE ? 1.0 : 1.0 - faded(ms - bar_ms, CLIP_BAR_MS, LOOK_FADE_MS);
 				clip_present(&pic, &l, ms);
 			}

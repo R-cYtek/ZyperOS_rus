@@ -280,7 +280,6 @@ bool vplay_tape(SDL_Renderer *r, const mu_now *mn, float k, const SDL_Rect *pic,
 	v.key[2][0] = "Y";     v.key[2][1] = clip ? T(v.rate < 0.99 ? S_MP4_HINT_NORMAL : S_MP4_HINT_SLOW) : np_video_fills() ? T(vplay_filled() ? S_MP4_FIT : S_MP4_FILL) : "";
 	v.key[3][0] = "X";     v.key[3][1] = T(S_GAMES_DETAILS);
 	v.key[5][0] = "L1/R1"; v.key[5][1] = mn->count > 1 ? T(video_is_episode(mp4c_track(mn->index)) ? S_MP4_HINT_EPISODE : S_MP4_HINT_VIDEO) : clip ? T(S_MP4_HINT_CLIP) : "";
-	v.key[7][0] = "MENU";  v.key[7][1] = T(S_MP4_HINT_HELP);
 	return vidtape_draw(r, &v);
 }
 
