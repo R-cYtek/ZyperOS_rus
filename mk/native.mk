@@ -130,6 +130,9 @@ MAIN_SRC += src/lidrun.c src/portzip_run.c
 # The Grid's covers, asked for by the shelf main.c keeps
 MAIN_SRC += src/gridcovers.c
 
+# A clip's controls, drawn with a film's own code (video_player.c and nowplaying_screen.c, above)
+MAIN_SRC += src/clipcontrols.c
+
 # check-board-test-walk's launcher: POWER waits 2 s for a test that cannot
 # end, not the helper's whole bound (src/boardtest_screen.c)
 $(BUILD)/zyperos-shortoff: src/boardtest_screen.c $(OBJS) $(HDRS) tools/hostsync.c
