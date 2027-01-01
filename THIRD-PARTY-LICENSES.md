@@ -285,8 +285,10 @@ itself from then on. ZyperOS carries one file of PortMaster's,
 `LICENSES/MIT-PortMaster.txt`, on the card's `Licenses/` too), which
 `pm-fix.py` puts into PortMaster 2026.06.23-0015 so an incomplete port.json
 does not keep it from starting. The other files in `res/portmaster/` are
-ZyperOS's own settings for it, which launch.sh puts in PortMaster's folder
-before each port. The Ports shelf's art for its entry
+ZyperOS's own: settings for it, which launch.sh puts in PortMaster's folder
+before each port, and `stardew-light/`, a patch for Stardew Valley's port that
+the port's own MonoGame loads from ZyperOS's folder (MIT, with nothing of the
+game, the port, MonoGame or Harmony in it). The Ports shelf's art for its entry
 (`cover-light.png`, `cover-dark.png` and `icon.png` in the card's
 `portmaster` folder) is ZyperOS's own system art
 (`design/systems/original/utility`), with no part of PortMaster's logo or
