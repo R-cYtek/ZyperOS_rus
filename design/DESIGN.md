@@ -481,16 +481,17 @@ the pause's word, the print) stays Lexend.
 | **boost-gap** | 12 | the bar's gap at the top, its thin mark in the middle, before the boost cells |
 | **boost-charge-w** | 36 | the bar's charging cell before the boost opens, wide... |
 | **boost-charge-h** | 30 | ...and tall: big, so its fill is easy to see |
-| **topbar-in** | 64 | the top bar's row, in from both sides: the clock's left edge, and the battery's right one or a recording's pill's in its place |
+| **topbar-in** | 64 | the top bar's row, in from both sides: the clock's left edge, and the battery's right one |
 | **topbar-mid** | 64 | ...its middle, from the top: the words' capitals, the marks, the pill |
-| **rec-pill** | 48 | a recording's pill, its height; its middle on **topbar-mid** on every screen |
+| **rec-pill** | 48 | height of the recording and sharing box at the top right |
 | **rec-pill-pad** | 16 | ...its ends to what is in it |
 | **rec-pill-dot** | 16 | ...its dot |
 | **rec-pill-lock** | 26 | ...the padlock on the dot's middle, while a private screen is hidden |
 | **rec-pill-gap** | 11 | ...the dot to the time |
 | **rec-pill-after** | 14 | ...the time to the words |
+| **rec-pill-share** | 78 | ...its width while the screen is shared, one for each count of viewers |
 | **rec-pill-beside** | 16 | ...to the first of the marks it stands left of |
-| **rec-pill-under** | 8 | ...under On-Screen Stats where they are in its corner, and beside the low-battery disc |
+| **rec-pill-under** | 8 | ...space below the corner box for the low battery disc and On-Screen Stats |
 | **low-disc-in** | 54 | the low-battery disc over a game: its middle from the top and from the right |
 | **low-disc-r** | 15 | ...its radius |
 | **lock-shackle** | 46 | the padlock, in hundredths of its size, a square: its shackle across |
@@ -1173,6 +1174,8 @@ audio rows.)*
 | **back** | B, a menu closing | sine 924-880 Hz 60 ms 0.075 at 0; sine 1760 Hz 24 ms 0.018 at 0 | triangle 820 Hz 50 ms 0.08 at 0 | sine 1300-650 Hz 50 ms 0.07 at 0 |
 | **deny** | a press nothing can act on | triangle 466.2 Hz 50 ms 0.08 at 0; triangle 440 Hz 60 ms 0.08 at 85 | square 330 Hz 40 ms 0.04 at 0; square 330 Hz 40 ms 0.04 at 70 | triangle 520-400 Hz 45 ms 0.07 at 0; triangle 520-400 Hz 45 ms 0.07 at 80 |
 | **reward** | something good | sine 1098.83-1046.5 Hz 220 ms 0.08 at 0; sine 4186 Hz 8 ms 0.015 at 0; sine 1646.4-1568 Hz 380 ms 0.07 at 100; sine 6272 Hz 8 ms 0.012 at 100 | triangle 1318.5 Hz 160 ms 0.08 at 0; triangle 1975.5 Hz 260 ms 0.07 at 90 | sine 900-1318.5 Hz 160 ms 0.075 at 0; sine 1300-1975.5 Hz 280 ms 0.065 at 90 |
+| **share-join** | a viewer joined Share Screen | sine 823.2-784 Hz 92 ms 0.062 at 0; sine 1568 Hz 31 ms 0.016 at 0; sine 3136 Hz 7 ms 0.011 at 0; sine 1233.43-1174.7 Hz 120 ms 0.068 at 100; sine 2349.4 Hz 39 ms 0.013 at 100; sine 4698.8 Hz 7 ms 0.009 at 100 | triangle 784 Hz 70 ms 0.05 at 0; sine 2352 Hz 37 ms 0.009 at 0; triangle 1174.7 Hz 120 ms 0.055 at 100; sine 3524.1 Hz 58 ms 0.009 at 100 | sine 556-784 Hz 88 ms 0.055 at 0; sine 1112-1568 Hz 32 ms 0.008 at 0; sine 885-1174.7 Hz 120 ms 0.062 at 100; sine 1770-2349.4 Hz 40 ms 0.008 at 100 |
+| **share-leave** | a viewer left Share Screen | sine 1233.43-1174.7 Hz 78 ms 0.052 at 0; sine 2349.4 Hz 30 ms 0.012 at 0; sine 4698.8 Hz 6 ms 0.008 at 0; sine 823.2-784 Hz 140 ms 0.059 at 100; sine 1568 Hz 45 ms 0.013 at 100; sine 3136 Hz 8 ms 0.009 at 100 | triangle 1174.7 Hz 75 ms 0.048 at 0; sine 3524.1 Hz 35 ms 0.007 at 0; triangle 784 Hz 140 ms 0.052 at 100; sine 2352 Hz 64 ms 0.009 at 100 | sine 1460-1174.7 Hz 82 ms 0.05 at 0; sine 2920-2349.4 Hz 34 ms 0.006 at 0; sine 1014-784 Hz 140 ms 0.057 at 100; sine 2028-1568 Hz 44 ms 0.007 at 100 |
 | **shutter** | the Screenshot hotkey's shot, over a game or your PICO-8 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 | noise 5200 Hz 12 ms 0.32 at 0; noise 2600-1800 Hz 40 ms 0.16 at 0; sine 220-160 Hz 45 ms 0.08 at 2; noise 4400 Hz 12 ms 0.22 at 115; noise 2200-1500 Hz 60 ms 0.12 at 115; sine 190-140 Hz 55 ms 0.06 at 117 |
 | **tape-key** | MP4's tape, A pressed: its mechanism's click (the Cassette look) | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 | noise 2600 Hz 40 ms 0.16 at 0; sine 140 Hz 60 ms 0.06 at 30 |
 | **tape-wind** | MP4's tape, a new song: the click as it winds (the Cassette look) | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 | noise 1600 Hz 40 ms 0.16 at 0; sine 210 Hz 60 ms 0.06 at 30 |
@@ -2262,7 +2265,7 @@ button once):
 | Y | the screen's one second action, named at the foot: Search, Rescan, Systems, From the Start, a list's order. Favorite on a game's details and an app's alone (below), and it deletes nothing |
 | START | the View on a shelf; Options, a list's order or Done on a page |
 | SELECT | **Quick Settings** (11.99), in a game's menu too. MP4 is its first tile, so A right after it |
-| MENU | the settings of the place, and closes every screen |
+| MENU | the settings of the place, then Quick Settings from that first menu. MENU on the sheet closes both. In a submenu it closes the stack |
 | L1/R1 | the tab, the page or the track before and after |
 | L2/R2 | the song before and after |
 
@@ -3035,12 +3038,13 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | See the Details | X | the card turns into the details, the info screen in small: the game's name over a rule, Synopsis in focus, Year, and Favorite Off | X |
 | Keep a Favorite | Y | in those details Favorite turns from Off to On, the cursor on it; "In the details, press Y to add a favorite." | Y |
 | Settings | MENU | a menu panel opens over the shelf | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, or a wrong press, R3 or SELECT held, which a note then offers (below) |
-| Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
+| Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; B closes it. MENU again opens the practice sheet. B returns to the menu and MENU closes both. The 3 s wait for X runs only on the menu; X first is "That's X. Press MENU first." |
 | Take a Screenshot | MENU, a plus and L1 (the screenshot's button as Hotkeys has it), both lit on the handheld | the stand-in game plays, and at the chord the pop-up of a saved picture comes up small at the stage's foot, the picture beside its two lines, and goes; "On every screen, in a game too." under the line | the chord, which takes the screenshot as on any screen: it is saved and its real pop-up comes up. MENU alone is "Hold MENU, then press L1.", L1 alone "That's L1. Hold MENU too." |
 | Record a Game (only where the handheld records, 11.61) | the same two, both lit on the handheld | the stand-in game plays; the two held for **hold-record** bring the recording's own pill to the stage's top right, its dot, time and words; pressed again it goes, and the pop-up of the saved recording comes up in small. "On every screen, in a game too." where the whole screen is recorded, else "In a game, on some systems.": it promises no game, as which systems record is the handheld's list | the two held, which starts it (accept), then pressed, which ends it (the reward), as the real one. Nothing is recorded and no screenshot is taken in this step. Let go sooner is "Hold MENU+L1 longer.", MENU alone "That's MENU. Try MENU+L1.", L1 alone "That's L1. Hold MENU too." |
 | Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock and its lines), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
 | Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill a stand-in of the unlock's pill at the stage's top (11.6, at 0.8, as Volume's stand-in bar), its padlock opening as it is full, and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the pill filling as they are held and gone when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
-| Quick Settings | SELECT, and L2/R2 lit on the handheld | the sheet itself comes down over the stage, as it is on this handheld (`quick_scene`); "L2/R2 play the previous or next song." under the line, and once pressed "In a game, press MENU, then SELECT." | SELECT, which opens nothing here |
+| Quick Settings | SELECT, and L2/R2 lit on the handheld | the sheet comes down over the stage (`quick_scene`). The note explains the song keys | SELECT alone |
+| Quick Settings in a game | MENU, then MENU, then B | the game waits under the menu and the sheet. On Hold SELECT with no MENU key, hold SELECT and then tap it | B back to the menu and B back to play, or MENU to close both. No timer |
 | Volume | the VOL rocker | a stand-in bar slides onto the stage and steps up | VOL+ or VOL-, which change the real volume and show the real bar |
 | Brightness | MENU+VOL: the MENU pill, a plus and the rocker (F1 and F2 on the Brick) | the stand-in bar's sun steps up | the chord, which changes the real brightness |
 | Power | POWER | the shelf fades to the ground and the power-off's own frames play small, "Saved. See you soon." | POWER, which in this step only does not turn the handheld off; the line under it says so, and after the press it says to hold POWER for 10 s only if the screen stops answering |
@@ -3185,7 +3189,7 @@ of the player's own goes on from wherever the loop was.
   40 bits of confetti falling and turning, in **accent** and **accent-ink**
   only: lime is success (3.3). Its A is heard from 600 ms, so the A that ends
   the last reward does not skip it.
-- **Progress**: a segment for each lesson and each choice (19, or 18 without menu music, and one more with each of Record a Game and the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
+- **Progress**: a segment for each lesson and each choice (20, or 19 without menu music, and one more with each of Record a Game and the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
   **accent-ink**, current **text**, to come **track**. In the volume and
   brightness steps the real bar covers it while it shows.
 - **Stage**: 560 x 340 at (232, 84), **ground** mixed a third toward
@@ -3420,7 +3424,7 @@ of the player's own goes on from wherever the loop was.
     in Dark, both, with the screen around them in the focused one; Home
     Screen shows Spotlight, Gallery and Grid in the theme that is on. They
     are the launcher's own frames of a card holding the little shelf's five
-    systems (Grid's twelve, so it reads as a grid) - stand-ins, as on the
+    systems (Grid's eleven and MP4, so it reads as a grid) - stand-ins, as on the
     stage, never the player's library -
     shipped as `design/illustrations/tour/home-LAYOUT-THEME.png` (380 x 285) and made by
     `make tour-previews`; a 3-unit **edge** frame at **radius.row**.
@@ -11464,11 +11468,19 @@ goes forward again as far as the game had come and Y puts it back where it
 was. A table kept from before (`1;`) that left the speed's three hotkeys as they came takes the new
 keys; one that changed any keeps the player's, and Rewind is None.
 
-**L2 and R2 alone**, held with no SELECT, rewind and fast forward too, where
-the game leaves them free: on a core found to read neither, or to read them for
-something the console's own pad has no such button for (`ctl_free_triggers`:
-mGBA's Turbo L and R, Beetle PCE's six-button switch), and on any system a
-button the player gave nothing. A button the player gave a job keeps it.
+**L2 and R2 alone**, held with no SELECT, rewind and fast forward too. **Auto**
+gives them those where the game can spare them: on a core found to read
+neither, or to read them for something it can do without (`ctl_free_triggers`:
+mGBA's Turbo L and R, Beetle PCE's six-button switch, and two keys of the
+Atari 5200's keypad), and on any system a button the player gave nothing.
+**On** gives them those on every other system too (PlayStation, Virtual Boy,
+WonderSwan, where they are down and up of the second d-pad, and the Atari 2600,
+whose keypad games have their * and # on them), whose games then go without the
+two *(2026-12-30: the row was Not Available there)*. The line under the list
+says so: for every game that PS1 and N64 games lose them, for a system or a game
+that games here use these buttons, but not on Dreamcast, PSP and Game & Watch,
+where neither does anything. The Controls tab says what the game has lost under each button On
+took, as for a button on Nothing: "Z has no button now". A button the player gave a job keeps it.
 Diatom is told which of the two are free (`alone=l2r2`), and the game does not
 see those. The Controls tab and the read-only pages then say Rewind and Fast
 Forward on them. Held only: a tap is nothing. Where a system does not rewind,
@@ -11480,11 +11492,13 @@ Controls tab under Hotkeys. Every row is a choice, round on Left and Right, A
 its list: **Rewind** (Auto, On, Off; a system's and a game's On or Off, what
 Auto comes to there), **Rewind Length** (10, 30, 60 Seconds), **Fast Forward
 Speed** (1.5x, 2x, 3x, Max), **Slow Motion Speed** (3/4x, 1/2x, 1/4x),
-**Sound** (Off, Follow Speed), **VHS Effect** and **L2 and R2 Alone** (Off,
-On), **Last Time On...** (Off, After a Day, Always) and **Rewind Saves** (Auto,
+**Sound** (Off, Follow Speed), **VHS Effect** and **L2 and R2 Alone** (Auto,
+On, Off; a system's and a game's Auto says what it comes to there: `Auto · On`,
+`Auto · Off`, or the one button that is free), **Last Time On...** (Off, After a Day, Always) and **Rewind Saves** (Auto,
 On, Off). A row that can do nothing here is quiet and says why in its value,
-as everywhere: L2 and R2 Alone **Not Available** where the game plays with
-both, Last Time On... **No Rewind Saves** while those are off. Auto is on for the systems with a `rewind|` line in config/systems.cfg,
+as everywhere: L2 and R2 Alone **Not Available** where both have a job that
+stays (a DS game's screens and stylus, or one the player gave), or the game is
+a program of its own (OpenBOR), Last Time On... **No Rewind Saves** while those are off. Auto is on for the systems with a `rewind|` line in config/systems.cfg,
 measured on the slowest handheld, and off for the rest, where the footer says
 the games may stutter. A system whose cores draw with the GPU cannot rewind:
 its row is quiet and says **Not Available**, and Rewind Length and VHS Effect
@@ -11909,7 +11923,7 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   it to the daemon that encodes it, so the daemon keeps the last third of a
   second for the capture (src/zycap/headset.h), at full level whatever the
   headset's volume is.
-- **Its pill is a game's** *(2026-12-24)*, in the top right of every screen,
+- **One corner box**, in the top right of every screen,
   for as long as it runs. It is on the display's cursor window (src/recplane.h)
   and never in the frame, so it is not in the video. Whoever draws the screen
   puts it there: the launcher (src/recsign.h), Diatom, told how long it has run
@@ -11920,33 +11934,27 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   A display with neither shows none. While the video has the
   card in place of a private screen, the lock screen's padlock is where the dot
   was, in **text** and still, and the time does not move. The first time in a
-  recording the pill opens again with it, for as long as with its first words:
+  recording the box opens again with it, for as long as with its first words:
   "Hidden in the recording" *(2026-12-24)*; after that the padlock says it. It follows what the
   file has (zyrec's HIDDEN), not what a screen meant.
-- **Its look and its two places.** **surface** under a 2-unit **edge** rim,
-  **rec-pill** high with round ends; **rec-pill-pad** in, the dot
-  (**rec-pill-dot**) in **warning**, and in **track** for the half of a blink
-  it is out; **rec-pill-gap**, the time in **support**, **text**;
-  **rec-pill-after**, the words in **text-soft**. The padlock is **text**,
-  **rec-pill-lock** square on the dot's middle, drawn from the numbers the lock
-  screen's is (**lock-shackle**, **lock-body**, **lock-body-h**). It is in
-  the top bar's row on every screen, its middle on **topbar-mid**. Where the
-  frame has the top bar it stands left of the first mark there,
-  **rec-pill-beside** from it, and where there is none, in a game, a port, a
-  video or a picture with its bars hidden, its right end is where the bar's
-  is, **topbar-in** from the edge *(2026-12-26)*. No picture is exported: src/recpill.c draws it at each scale,
-  and `ZK.recPill` in the mock kit.
-- **Its second kind says that somebody watches** *(2026-12-24)*. While the
-  screen is shared live and a browser or a TV has it, the pill is there, in the
-  same two places and beside the frame, so nobody who watches sees it. On the
-  dot's middle, **rec-pill-lock** square as the padlock is, is the top bar's own
-  mark for it, a screen that sends, in **warning** as a
-  recording's dot is, its far arc in 55% of it *(2026-12-26)*: it does not blink. In the time's place is how many browsers watch, one
-  digit; a TV has the mark alone, and its pill is round. It has no words. It
-  comes within a quarter of a second of who watches and goes within one
-  (src/sharesign.h), which the
-  launcher, Diatom and portkeys each look at themselves. There is one pill: a
-  recording's comes first, and a share's is back as that ends.
+- **Placement.** The box touches the top and right edges of the display.
+  The bottom left corner alone uses **radius.row**. Use **surface** under
+  a 2-unit **edge** on the left and bottom. Keep **rec-pill** for the height,
+  **rec-pill-dot** for the blinking dot, and the current clock and lock.
+  The words open to the left. The low battery disc and top right statistics
+  leave **rec-pill-under** units below the box. Use the same geometry for
+  the launcher, Diatom and portkeys.
+- **Viewers.** One through four viewers get the same 78-unit width. The
+  sharing mark has its center at (24, 24) and the digit at x 52. A TV
+  alone gets the mark without the count. The number changes immediately.
+  A 4-unit highlight in **accent-ink** follows the bottom edge, curve and
+  left edge on arrival. It runs the other way on departure. The highlight
+  has a 24-unit tail and uses **turn**. Fade it during the final **quick**.
+  The last departure clears the digit at once and fades the box during
+  the final **exit**. That last picture never permits a stream frame.
+  The chosen UI Sounds voice plays **share-join** or **share-leave** once.
+  The shared mix includes it. No extra viewer notice. The stop and
+  failure notices remain.
 - **One at a time** *(2026-12-24)*. Whoever starts the second of the two, a
   recording or a share, is told that the first one runs and can end it there. A
   hold while the screen is shared, watched or not, records nothing and says "Your
@@ -11954,15 +11962,9 @@ one program for whoever wants the handheld's picture and sound: `zyrec
   eight seconds does that. The same on the home, over a game and over a port, for
   a game's own recording too (`sharesign_first`, src/sharesign.h). Both together
   wait for a measure that a game keeps its speed.
-- **The top bar is drawn as ever** *(2026-12-26)*, once, with every mark at its
-  own place: the frame, and so the video, a screenshot and who watches, has the
-  battery, the time left and Wi-Fi, and no pill. The pill goes with what the frame
-  on the panel has at the top right (src/corner.h): with the marks
-  as one comes or goes, and to the edge with the first frame that has none. It has
-  no motion of its own for that. Its words open to the left from there; where they
-  have no room it is moved over the marks as far as they need, and goes back as
-  they close. Album's viewer has its count there, and the pill stands left of it.
-  Where a handheld has no layer beside the frame there is no pill.
+- **Top bar.** The battery, time left and Wi-Fi marks keep their places.
+  The recording and the viewer receive the picture without the corner box.
+  Only the handheld shows it on its separate layer.
 - **One press ends what runs.** A recording begun on the home goes on through
   the games opened after it, and there the press ends it, in a system on the
   list too: there is never one of the game beside one of the screen. It has the
@@ -12218,9 +12220,10 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   SELECT comes makes SELECT the game's at once (the soft reset), the d-pad
   aside, which a hand holds to play. The capture screen of the hotkeys reads
   SELECT as their holder, however long.
-- **MENU is drawn as the handheld's own key** wherever the launcher names
-  MENU, as that key opens it whatever the choice; on a handheld with none, or a
-  unit without it, as the MENU Button: hints, the tutorial's lessons and its drawing (the key
+- **MENU shows the selected stick** when the player chooses L3 or R3.
+  The physical key still works and keeps its own picture in the list.
+  Hold SELECT shows the physical MENU key where one works and SELECT otherwise.
+  The same rule applies to hints, the tutorial's lessons and its drawing (the key
   lit), the chords' rows ("R3+L1"), the words ("Press R3 for settings",
   "Hold SELECT for settings, anywhere."). The row's value is always the
   button chosen.
@@ -17220,10 +17223,10 @@ and films at any depth), and on the real launcher `check-video-pages`, the
 pages walked, and `check-film-next`, L1 and R1 on a film from each list.
 ### 11.95 Private screens
 
-A recording or a stream of the whole system never holds what lets somebody in,
-or who and where the player is. **A screen with either is hidden whole**: the
-picture is a card and the sound is silence. The handheld's own screen is the
-same with a capture and without, so nobody has to wonder what changed.
+A recording always hides private frames. Share Screen does the same by
+default. The viewer sees a card and hears silence. The player sees the
+normal screen. The one exception for a live browser share follows the
+explicit confirmation in 11.96.
 
 **Hidden**: everything typed, on the keyboard and the number pad, as a name is
 typed on the keys a password is; a password, a PIN, a code to compare and a QR
@@ -17289,8 +17292,7 @@ state, never a choice: **Off**, **On**, **2 watching**, the TV's name while a TV
 shows it, or **Needs Wi-Fi** on no network, where the row stays, quiet, and A
 says what it needs (as Sync's, 11.83). A asks where to show it, or opens the
 page of the share that runs: the TV's where there is one, else the code's
-screen. An image with no zycast has no place to ask about, and A goes to the
-code's screen at once.
+screen. Without zycast a connection opens its code page directly.
 
 **The list of places** is a page (11.35's frame, src/sharepanel.c): Zyper, the
 title and "Where do you want to see this handheld?" under it. Under them a
@@ -17408,10 +17410,10 @@ starts with a new key and a new count. Nothing on the handheld's network
 port answers anybody who has neither.
 
 **While somebody watches**, a TV too, the player always sees it. On the home and in the
-menus, and in a game's corner, that is the pill's second kind (11.61): the
+menus, and in a game's corner, that is the corner box (11.61): the
 sharing mark, a screen on its stand that sends, with how many browsers watch,
 or alone for a TV, beside the frame and so not in the shared picture. There is
-one sign, and the top bar stays as it is under it. A pop-up says when somebody comes or goes (11.7). The handheld does
+one sign, and the top bar stays as it is under it. The border and two notes signal a change (11.61). The handheld does
 not turn itself off for being idle while somebody watches.
 
 **No sign, no picture.** The capture itself looks for the pill on the display with
@@ -17476,19 +17478,21 @@ is killed takes the share with it, at once. A launcher that starts takes back a
 share that was handed over, and no other: what it finds of one, it ends and
 clears away. With nobody there twenty seconds after a hand-over, it ends.
 
-**Its own page is shared as it is.** Whoever watches has used the code
-already, so the code's screen hides nothing from them. A recording is kept and
-may be given away, so it has the card there, as on any private screen; while one
-runs beside the share, the viewer has the card on that page too, since both read
-the same picture (`private_mark_live`, src/private.h). While a TV has the picture
-the page is hidden: who sits before it did not come in by the code.
+**Hide Sensitive Screens.** Each new connection list starts with hiding
+on. Use the USB Cable list, with a pixel drawing and a second line in
+each row. USB Cable, Wi-Fi and Hotspot keep their places. Start on the
+first available connection. The fourth row has a padlock and a switch.
+A, Left or Right asks before turning it off. Cancel starts selected. B
+cancels. Show All Screens permits this share alone to show the marked
+pages. A connection still has to be chosen. A new start or retry needs
+fresh permission.
 
-**What is never shared.** A password, a sign-in code, a name typed on the
-keyboard, and a TV's name, which is its owner's word
-(in the list, on the TV's page and in MENU's row): while one is on the handheld's screen
-the viewer sees a card and hears nothing, by the capture's one rule for a
-recording and a share (src/capshare.h). The share starts hidden and shows
-only once the program that draws says it may.
+The joining code and the PIN count as sensitive too. With hiding off,
+all current and later viewers can see private screens and record them.
+Keep the choice on the sender through the game and port handovers.
+With another reader present the capture continues to protect the frame.
+A missing display, a missing live sign or an unavailable program still
+blocks the picture. What a third-party port draws itself is its own.
 
 **The picture's size.** No handheld here has a video chip ZyperOS can use,
 so one CPU core makes the video. A share starts at the whole size and 30
@@ -17551,12 +17555,19 @@ Right from there goes round to the first console.
 
 - Its picture is the art's own `ADD` (design/systems/original/pixel): a blank
   cartridge with an **accent** plus. It hops and lands, the plus swells, and
-  two sparks flash.
+  two sparks flash. Over a name in its middle, on the Grid and in the Gallery,
+  the cartridge is what stands in the middle, in every size and still or
+  moving: the plus and the sparks hang out at its right, and the whole
+  picture in the middle put the cartridge left of its name. The drawing says
+  where its body is (`body` in its `scene.json`); Spotlight has no name under
+  a still, so its picture is where every other is.
 - The name is **Add your games**, and "From a computer or a phone" is where
   a system has its count. A's hint is **Show me how**.
 - Words are wider than a console's name, so the name takes the size below
   the title's, or the grid's below **meta**, when it does not fit at its own.
-  It is never cut.
+  It is never cut: where a cell of the grid has no room for it even at
+  **chrome** (nine systems or more, in most languages), the still says **Add**
+  and the band under the grid the whole name.
 - It is no system: it is not in Home Systems (11.48), and Random Game and
   search do not meet it.
 
@@ -17613,11 +17624,20 @@ POWER on one would not save it first, and B would go back to the game and not
 to the sheet. A tile's page opens there once it says that it does
 (`page_over_game`, src/quick.h). *(My picks, 2026-12-24.)*
 
-**Where it opens.** SELECT, on every screen of the launcher: the home, a
+**Where it opens.** A second MENU release on the first menu opens the
+sheet. There is no double-tap timer. A chord consumes its own release.
+The top hint names the selected key beside a down arrow. With a full
+status row the compact hint sits above the clock. **B Back** sits below
+the panel at the same left margin as Back in Quick Settings.
+It replaces the shelf or player's hints. The panel still fits six full
+rows on a 4:3 screen. B leaves one screen. MENU on a child page retains
+the stack's exit.
+
+SELECT still opens the sheet on the home, a
 shelf, every page and menu, and the in-game menu; and MENU held with SELECT
 in a game, which pauses it for the sheet and goes on as the sheet closes
 (11.61). SELECT alone stays the game's. A page's work goes on under it, and
-B, SELECT or MENU take it up again, back to what was there. MP4 opened from
+B or SELECT returns to what was there. MENU closes the sheet and the menu below it. MP4 opened from
 it is over the same screen: B out of MP4 is that screen, not the sheet. In MP4
 it opens over MP4's own screens, its menu too; its song there is Now Playing,
 never a second MP4, POWER is MP4's, and a recording of the game under them,
@@ -17630,7 +17650,9 @@ above the screen's foot, where the screen under it shows through the scrim
 (the menu's, no blur); its foot's corners in **radius.panel** with the 3-unit
 **edge**, and a handle (**quick-handle-w** x **quick-handle-h**) in the
 middle of the foot. It comes down in **curtain** (200 ms, out) and goes up in
-**exit**; both can be cut short by the next press. No foot of keys.
+**exit**. Over a menu, B Back and MENU Close both share the line with
+the page dots. The sheet reveals the original backdrop on a joint exit.
+Direct openings keep the plain foot.
 
 **The top line** (**quick-top-h**). The clock as the top bar has it, then the
 date in full ("Thursday, December 24"; `quick.date`, the days and months in

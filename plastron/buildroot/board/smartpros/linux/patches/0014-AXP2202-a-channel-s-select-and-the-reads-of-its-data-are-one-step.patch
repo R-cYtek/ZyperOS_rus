@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Thu, 31 Dec 2026 17:00:00 -0300
+Subject: [PATCH] AXP2202: a channel's select and the reads of its data are one
+ step. The chip has one pair of data registers (CEh, CFh) for four channels, and
+ CDh selects which. The battery driver selects the thermistor there and the USB
+ driver the chip's own temperature, each waits 1 ms and reads, and nothing kept
+ the other's select out: the two temp files are read by themselves too (an
+ uevent 10 ms after a supply is registered, the thermal zones), on any core. The
+ one then said the other's number. One lock in the structure the chip's drivers
+ share, held from the select to the last read. Only these two places in the
+ kernel use the registers. They sleep in the bus's transfers already, so the
+ lock is a mutex. No register gets another value
+
+---
+--- a/bsp/drivers/power/include/axp2101.h
++++ b/bsp/drivers/power/include/axp2101.h
+@@ -2029,2 +2029,5 @@
+ 	void (*dts_parse)(struct axp20x_dev *);
++	/* plastron: held from the select of an ADC channel to the last read of
++	 * its data (AXP2202: CDh, CEh, CFh), which the drivers share */
++	struct mutex			adc_lock;
+ };
+--- a/bsp/drivers/power/mfd/axp2101.c
++++ b/bsp/drivers/power/mfd/axp2101.c
+@@ -4174,6 +4174,8 @@
+ {
+ 	int ret;
+ 
++	mutex_init(&axp20x->adc_lock);
++
+ 	/*
+ 	 * on some board ex. qaqc test board, there's no interrupt for axp20x
+ 	 */
+--- a/bsp/drivers/power/supply/axp2202_battery.c
++++ b/bsp/drivers/power/supply/axp2202_battery.c
+@@ -300,5 +300,22 @@
+ 
+ /* read temperature */
+-static int axp2202_get_temp(struct power_supply *ps,
++static int axp2202_read_temp(struct power_supply *ps, union power_supply_propval *val);
++
++/* The select, the wait and the reads are one step: the USB driver selects its
++ * own channel in the same register */
++static int axp2202_get_temp(struct power_supply *ps, union power_supply_propval *val)
++{
++	struct axp2202_bat_power *bat_power = power_supply_get_drvdata(ps);
++	struct axp20x_dev *axp_dev = dev_get_drvdata(bat_power->dev->parent);
++	int ret;
++
++	mutex_lock(&axp_dev->adc_lock);
++	ret = axp2202_read_temp(ps, val);
++	mutex_unlock(&axp_dev->adc_lock);
++
++	return ret;
++}
++
++static int axp2202_read_temp(struct power_supply *ps,
+ 			     union power_supply_propval *val)
+ {
+--- a/bsp/drivers/power/supply/axp2202_usb_power.c
++++ b/bsp/drivers/power/supply/axp2202_usb_power.c
+@@ -203,5 +203,22 @@
+ 
+ /* read temperature */
+-static int axp2202_get_ic_temp(struct power_supply *ps,
++static int axp2202_read_ic_temp(struct power_supply *ps, union power_supply_propval *val);
++
++/* The select, the wait and the reads are one step: the battery driver selects
++ * its own channel in the same register */
++static int axp2202_get_ic_temp(struct power_supply *ps, union power_supply_propval *val)
++{
++	struct axp2202_usb_power *usb_power = power_supply_get_drvdata(ps);
++	struct axp20x_dev *axp_dev = dev_get_drvdata(usb_power->dev->parent);
++	int ret;
++
++	mutex_lock(&axp_dev->adc_lock);
++	ret = axp2202_read_ic_temp(ps, val);
++	mutex_unlock(&axp_dev->adc_lock);
++
++	return ret;
++}
++
++static int axp2202_read_ic_temp(struct power_supply *ps,
+ 			     union power_supply_propval *val)
+ {

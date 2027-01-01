@@ -55,6 +55,12 @@ const char *const pkdev_backlight_file = BACKLIGHT;
 /* Its display is DRM's (the VOP's), whose master the port holds */
 const char *const pkdev_menu_fb = NULL;
 
+#ifdef RK_GAIN_HEADPHONES
+const bool pkdev_unknown_headphone_gain = true;
+#else
+const bool pkdev_unknown_headphone_gain = false;
+#endif
+
 /* And the overlay goes on its cursor window, with a copy of the port's
  * file (tools/portkeys.c): no layer of its own */
 const struct pklayer_ops *const pkdev_layer = NULL;

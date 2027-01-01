@@ -571,6 +571,8 @@ unsigned files_dones(files *f);
 void files_list(files *f, const char *name);
 void files_enter(files *f, const entry *e);
 zy_sound_id files_up(files *f);
+/* B where nothing is above: what is carried put back, else the app closes */
+zy_sound_id files_out(files *f);
 void files_search(files *f);
 /* Back to the folder the search was asked in */
 void files_search_end(files *f);

@@ -18,6 +18,7 @@ say.card.in = Вставлена вторая карта.
 # The keys at the foot
 key.back = Назад
 key.cards = Карты
+key.apps = Приложения
 key.clear = Снять
 key.select = Выбрать
 key.options = Параметры

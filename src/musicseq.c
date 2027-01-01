@@ -8,7 +8,7 @@
 static const musicseq_part *g_parts;
 static int                  g_at = -1;     /* the part that runs; -1 none */
 static int                  g_before;      /* asked about by the parts that are over */
-static int                  g_count;       /* how many the part that runs asks about */
+static char                 g_warning[96];
 static musicseq_status      g_st;
 
 /* The next part that has something to ask about, from `from`: false when
@@ -22,7 +22,6 @@ static bool next_part(int from)
 
 		if (n <= 0) continue;
 		g_at = k;
-		g_count = n;
 		g_st.part = k + 1;
 		g_st.n = g_before + n;
 		return true;
@@ -37,6 +36,7 @@ bool musicseq_begin(const musicseq_part parts[MUSICSEQ_PARTS])
 	if (g_at >= 0) return false;
 	g_parts = parts;
 	g_before = 0;
+	g_warning[0] = 0;
 	memset(&g_st, 0, sizeof g_st);
 	return next_part(0);
 }
@@ -53,16 +53,21 @@ int musicseq_step(unsigned now_ms)
 	snprintf(g_st.now, sizeof g_st.now, "%s", s.now);
 	g_st.wait_ms = s.going ? s.wait_ms : 0;
 	if (s.going) return 1;
-	if (s.problem[0]) {
+	if (s.problem[0] && !(g_at == 0 && s.covers_busy)) {
 		snprintf(g_st.problem, sizeof g_st.problem, "%s", s.problem);
 		g_at = -1;
 		g_st.part = MUSICSEQ_PARTS + 1;
 		return 0;
 	}
-	/* Over by itself: every one of its count asked about, and the next */
-	g_before += g_count;
-	g_st.done = g_before;
-	return next_part(g_at + 1) ? 1 : 0;
+	if (s.problem[0]) snprintf(g_warning, sizeof g_warning, "%s", s.problem);
+	/* Covers can end early on a rescan or a busy service. */
+	g_before = g_st.done;
+	if (next_part(g_at + 1)) {
+		g_st.now[0] = 0;
+		return 1;
+	}
+	snprintf(g_st.problem, sizeof g_st.problem, "%s", g_warning);
+	return 0;
 }
 
 void musicseq_end(void)

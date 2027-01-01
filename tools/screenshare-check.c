@@ -261,9 +261,21 @@ static void ports(void)
 	screenshare_beside();
 	tick_at(5);
 	CHECK(screenshare_on() && screenshare_viewers() == 1 && !strcmp(screenshare_code(), code) && !strstr(g_log, "hold") && !strstr(g_log, "TERM") && fds_open() == 0);
-	state(g_child, 81, 0, "open", "whole"); tick_at(1000);
-	CHECK(screenshare_on() && !screenshare_viewers());
-	g_log[0] = 0; state(g_child, 81, 1, "open", "whole"); tick_at(2000);
+	CHECK(!strstr(g_log, "joined:"));
+	g_log[0] = 0;
+	state(g_child, 81, 0, "open", "whole\nchange -1\nevents -"); tick_at(1000);
+	CHECK(screenshare_on() && !screenshare_viewers() && !strcmp(g_log, "left:0 "));
+	g_log[0] = 0;
+	state(g_child, 81, 0, "open", "whole\nchange -3\nevents -+-");
+	tick_at(1250); tick_at(1500); tick_at(1750);
+	CHECK(!strcmp(g_log, "joined:1 left:0 ") && !screenshare_viewers());
+	g_log[0] = 0; state(g_child, 81, 1, "open", "whole\nchange 4\nevents -+-+"); tick_at(2000);
+	tick_at(2250);
+	CHECK(!strcmp(g_log, "capture joined:1 "));
+	screenshare_use(&OPS, &AT);
+	screenshare_beside();
+	g_log[0] = 0;
+	tick_at(5); tick_at(400);
 	CHECK(!strcmp(g_log, "capture "));
 	screenshare_stop_now();
 	CHECK(!screenshare_on() && !g_child_alive && !file(SCREENSHARE_DOOR)[0]);
@@ -332,6 +344,27 @@ int main(void)
 	CHECK(screenshare_start(false) == SCREENSHARE_NO_START && !screenshare_on() && strstr(g_log, "capture") && !strstr(g_log, "spawn"));
 	CHECK(!file(SCREENSHARE_DOOR)[0] && fds_open() == 0);
 
+	/* Consent belongs to one start, including when the page was reopened. */
+	fresh();
+	CHECK(screenshare_start_choice(false, true) == SCREENSHARE_OK && strstr(g_argv, "--show-sensitive"));
+	CHECK(screenshare_show_sensitive());
+	g_log[0] = 0;
+	state(g_child, 81, 1, "open", "whole\nchange 1\nshow 1");
+	tick_at(1000);
+	tick_at(1250);
+	CHECK(!strcmp(g_log, "capture joined:1 ") && screenshare_show_sensitive());
+	CHECK(screenshare_hand());
+	screenshare_use(&OPS, &AT);
+	g_waits = 1;
+	g_log[0] = 0;
+	tick_at(5);
+	tick_at(1000);
+	CHECK(screenshare_show_sensitive() && !strcmp(g_log, "hold "));
+	screenshare_stop();
+	CHECK(screenshare_start(false) == SCREENSHARE_OK && !strstr(g_argv, "--show-sensitive"));
+	CHECK(!screenshare_show_sensitive());
+	screenshare_stop();
+
 	/* A start: the capture before the sender, the door written before zystream starts, the key and the PIN in the file and not in the arguments */
 	fresh();
 	CHECK(screenshare_start(false) == SCREENSHARE_OK && screenshare_on() && screenshare_viewers() == 0);
@@ -377,6 +410,40 @@ int main(void)
 	tick_at(now += 300);
 	state(g_child, 81, 1, "open", "whole");
 	tick_at(now += 300); CHECK(!strcmp(g_log, "left:0 capture joined:1 "));
+
+	/* A replacement left the count unchanged. One new event, no repeat. */
+	g_log[0] = 0;
+	state(g_child, 81, 1, "open", "whole\nchange 5");
+	tick_at(now += 300);
+	tick_at(now += 300);
+	CHECK(!strcmp(g_log, "joined:1 "));
+
+	/* Up to four ready viewers, then a refused offer with no new event.
+	 * Poll each state twice: no replay at a later tick. */
+	g_log[0] = 0;
+	for (int i = 2; i <= 4; i++) {
+		char size[48];
+
+		snprintf(size, sizeof size, "whole\nchange %d", i + 4);
+		state(g_child, 81, i, "open", size);
+		tick_at(now += 250);
+		tick_at(now += 250);
+		CHECK(screenshare_viewers() == i);
+	}
+	state(g_child, 81, 4, "open", "whole\nchange 8");
+	tick_at(now += 250);
+	CHECK(!strcmp(g_log, "joined:2 joined:3 joined:4 "));
+	g_log[0] = 0;
+	for (int i = 3; i >= 1; i--) {
+		char size[48];
+
+		snprintf(size, sizeof size, "whole\nchange -%d", 12 - i);
+		state(g_child, 81, i, "open", size);
+		tick_at(now += 250);
+		tick_at(now += 250);
+		CHECK(screenshare_viewers() == i);
+	}
+	CHECK(!strcmp(g_log, "left:3 left:2 left:1 "));
 
 	/* The smaller picture by itself is told once; one we asked for is not */
 	g_log[0] = 0;

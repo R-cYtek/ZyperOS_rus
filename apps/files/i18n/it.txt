@@ -18,6 +18,7 @@ say.card.in = C'è una seconda scheda.
 # The keys at the foot
 key.back = Indietro
 key.cards = Schede
+key.apps = App
 key.clear = Annulla
 key.select = Scegli
 key.options = Opzioni

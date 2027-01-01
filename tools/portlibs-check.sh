@@ -1131,6 +1131,49 @@ if [ -s "$D/root-stop.sh" ] && root_stop 460 > /dev/null && ! root_stop 461 > "$
 else
 	fail "$SLOTS does not stop an image with BR2_PACKAGE_LIB32_GL32 when its root passes 460 MiB"
 fi
+# Exercise both production guards and the warning in bytes, without packing a root.
+sed -n '/^if .*ROOT_BYTES.*-gt .*SLOT_BYTES/,/^fi$/p
+	/^GL32_ROOT_MIB=/,/^VERSION=/ { /^VERSION=/!p; }' "$SLOTS" > "$D/root-room.sh"
+mkdir -p "$D/room/etc/zyperos"
+room_case() { # device, gl32 flag, root size (bytes), expected result, expected log text
+	printf 'device %s\n' "$1" > "$D/room/etc/zyperos/system"
+	printf 'BR2_PACKAGE_LIB32_GL32=%s\n' "$2" > "$D/room.config"
+	if BR2_CONFIG="$D/room.config" TARGET_DIR="$D/room" SLOT=512M SLOT_BYTES=$((512 * 1048576)) \
+		BOARD_DIR=board ROOT_BYTES="$3" sh -eu "$D/root-room.sh" > "$D/room.out" 2>&1; then
+		result=quiet
+		if grep -q 'post-image-slots: warning:' "$D/room.out"; then result=warn; fi
+	else
+		result=stop
+	fi
+	if [ "$result" != "$4" ] || ! grep -Fq -- "$5" "$D/room.out" ||
+		{ [ "$4" != stop ] && ! grep -Fq " root $3 bytes, 1.1.3-rc.2 " "$D/room.out"; }; then
+		fail "root room for $1, gl32=$2, $3 bytes: expected $4 and '$5', got $result"
+		cat "$D/room.out"
+	fi
+}
+room_edges() { # device, gl32 flag, warning, hard limit, refusal message
+	warn_bytes=$(($3 * 1048576))
+	stop_bytes=$(($4 * 1048576))
+	room_case "$1" "$2" "$((warn_bytes - 1))" quiet "$1 root"
+	room_case "$1" "$2" "$warn_bytes" warn "$3 MiB warning level"
+	room_case "$1" "$2" "$((warn_bytes + 1))" warn "$3 MiB warning level"
+	room_case "$1" "$2" "$((stop_bytes - 1))" warn "$3 MiB warning level"
+	room_case "$1" "$2" "$stop_bytes" warn "$3 MiB warning level"
+	room_case "$1" "$2" "$((stop_bytes + 1))" stop "$5"
+}
+room_edges smartpros y 455 460 'over the 460 MiB'
+room_edges r36s n 490 512 'a system slot holds'
+# The previous release logged whole MiB. Check all seven devices.
+room_case r36s n $((486 * 1048576 + 1)) quiet '486 whole MiB, change +0 whole MiB'
+room_case pixel2 n $((481 * 1048576)) quiet '481 whole MiB, change +0 whole MiB'
+room_case g350 n $((480 * 1048576)) quiet '480 whole MiB, change +0 whole MiB'
+room_case rg35xxsp n $((456 * 1048576)) quiet '456 whole MiB, change +0 whole MiB'
+room_case brick y $((450 * 1048576)) quiet '451 whole MiB, change -1 whole MiB'
+room_case smartpro y $((451 * 1048576)) quiet '450 whole MiB, change +1 whole MiB'
+room_case smartpros n $((452 * 1048576)) quiet '452 whole MiB, change +0 whole MiB'
+room_case "" n $((455 * 1048576)) quiet 'unknown root'
+room_case qemu n $((455 * 1048576)) quiet 'unknown whole MiB, change unknown'
+room_case qemu y $((455 * 1048576)) warn '455 MiB warning level'
 grep -q 'lib32_flavor=$(flavor_lib32 "$OUTPUT/.config")' plastron/scripts/build.sh && grep -q 'FLAVOR=$lib32_flavor ' plastron/scripts/build.sh ||
 	fail "plastron/scripts/build.sh does not build lib32gl for an image with BR2_PACKAGE_LIB32_GL32"
 [ "$n32" -gt 0 ] && ok "$n32 32-bit libraries, each option set in configs/lib32_defconfig" || fail "$L32 lists no library"

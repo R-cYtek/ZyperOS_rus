@@ -196,11 +196,11 @@ static void state_checks(void)
 	}
 	check(appstate_read(at_card("Apps/.store/huge.txt"), &s) == APPSTATE_UNREAD && s.n == 0,
 	      "state: a file over its size is not read, and is said as unread, not as missing");
-	if (symlink("state.txt", at_card("Apps/.store/link.txt")) != 0) perror("symlink");
+	if (symlink("state-2.txt", at_card("Apps/.store/link.txt")) != 0) perror("symlink");
 	check(appstate_read(at_card("Apps/.store/link.txt"), &s) == APPSTATE_UNREAD,
 	      "state: a link named as the file is unread");
 	check(appstate_read(at_card("Apps/.store"), &s) == APPSTATE_UNREAD, "state: a folder named as the file is unread");
-	check(appstate_read(at_card("Apps/.store/state.txt"), &s) == APPSTATE_READ && s.n == 3,
+	check(appstate_read(at_card("Apps/.store/state-2.txt"), &s) == APPSTATE_READ && s.n == 3,
 	      "state: the card's own file reads (a line naming a link is a row; the link is no app)");
 	appstate_free(&s);
 	unlink(at_card("Apps/.store/huge.txt"));
@@ -332,7 +332,8 @@ int main(void)
 	mkdir(at_card("Apps/link-pack"), 0755);
 	if (symlink("../block-drop/app.zyper", at_card("Apps/link-pack/app.zyper")) != 0) perror("symlink");
 	put("Apps/loose-file", "not a folder");
-	put("Apps/.store/state.txt", "moss-quest stopped It sent data it did not say it would.\n"
+	put("Apps/.store/state.txt", "block-drop stopped Older catalog\n");
+	put("Apps/.store/state-2.txt", "moss-quest stopped It sent data it did not say it would.\n"
 	                             "dice-tray update 2.0.0\nlink-app stopped x\n");
 
 	state_checks();
@@ -340,6 +341,8 @@ int main(void)
 
 	n = apps_list(g_card, &v, &skipped);
 	check(n == 7, "seven apps listed");
+	check(find(v, n, "block-drop") && find(v, n, "block-drop")->state == APPSTATE_NONE,
+	      "the older API's summary never supplies the current shelf");
 	if (n != 7) for (i = 0; i < n; i++) printf("       %s\n", v[i].id);
 	check(n == 7 && !strcmp(v[0].id, "bad-words") && !strcmp(v[1].name, "Block Drop") &&
 	      !strcmp(v[2].name, "Dice Tray") && !strcmp(v[3].name, "Lap Timer") &&
@@ -422,7 +425,7 @@ int main(void)
 	check(!apps_remove(g_card, "link-app", &bytes) && there("Apps/link-app") && there("Apps/block-drop/app.zyper"),
 	      "Remove App refuses a link named as an app; the link and the app it points at stay");
 	snprintf(rel, sizeof rel, "Apps/%s/app.zyper", long_id);
-	check(there(".") && there("Books/mine.txt") && there("Apps/.store/state.txt") && there(rel) &&
+	check(there(".") && there("Books/mine.txt") && there("Apps/.store/state-2.txt") && there(rel) &&
 	      there("Apps/Capital/app.zyper") && there("Apps/moss-quest/app.zyper"),
 	      "and after every refusal the card is as it was");
 
@@ -599,7 +602,7 @@ int main(void)
 	check(!there("Apps/block-drop"), "the folder is gone, its saves and the links in them too");
 	check(there("Books/mine.txt"), "the card folder it named stays, and the file its link pointed at");
 	check(there("Apps/moss-quest/app.zyper") && there("Apps/dice-tray/zyper.manifest") &&
-	      there("Apps/lap-timer/from-card") && there("Apps/.store/state.txt") && there("Apps/link-app"),
+	      there("Apps/lap-timer/from-card") && there("Apps/.store/state-2.txt") && there("Apps/link-app"),
 	      "every other app and the store's files stay");
 	check(!apps_remove(g_card, "block-drop", &bytes), "an app already gone: nothing to remove, said");
 	n = apps_list(g_card, &v, NULL);

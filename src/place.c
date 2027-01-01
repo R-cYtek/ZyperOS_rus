@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "place.h"
+#include "appshelf.h"
 
 #include "atomic.h"
 #include "config.h"
@@ -439,9 +440,19 @@ void restore_place(app *a, bool first)
 
 	g_pending.on = false;
 	a->sys_cursor = 0;
-	if (fresh)
-		for (int i = 0; i < a->sys.count; i++)
-			if (!strcmp(a->sys.systems[i].tag, FIRST_TAG)) { a->sys_cursor = i; break; }
+	if (fresh) {
+		/* The first visible console can follow several special shelves.
+		 * With no console, keep the first card (or the empty Home). */
+		bool console = false;
+		for (int i = 0; i < a->sys.count; i++) {
+			const system_cfg *s = &a->sys.systems[i];
+			if (!strcmp(s->tag, FIRST_TAG)) { a->sys_cursor = i; break; }
+			if (!console && s->folder[0] && strcmp(s->core, PORT_CORE)) {
+				a->sys_cursor = i;
+				console = true;
+			}
+		}
+	}
 	db_get_str(db_lib(), "startup_system", startup, sizeof startup, "");
 	if (startup[0] && !(fresh && startup_seeded(startup)))
 		for (int i = 0; i < a->sys.count; i++)
@@ -463,14 +474,27 @@ void keep_first_place(app *a)
 	if (!place_read(tag, file, dir)) remember_place(a);
 }
 
+static bool place_restore_waiting(app *a);
+
 bool place_restore_pending(app *a)
+{
+	if (g_pending.on && !strcmp(g_pending.tag, APPS_TAG)) return false;
+	return place_restore_waiting(a);
+}
+
+bool place_restore_apps(app *a)
+{
+	return g_pending.on && !strcmp(g_pending.tag, APPS_TAG) && place_restore_waiting(a);
+}
+
+static bool place_restore_waiting(app *a)
 {
 	if (!g_pending.on) return false;
 	g_pending.on = false;
 	/* Only on the home, on the shelf the start stood on: the player has not
 	 * moved since */
 	if (moved_since(a, g_pending.stood) || !place_apply(a, g_pending.tag, g_pending.file, g_pending.dir)) return false;
-	fprintf(stderr, "place: back on %s, its shelf in from the second card\n", g_pending.tag);
+	fprintf(stderr, "place: back on %s, its shelf arrived\n", g_pending.tag);
 	return true;
 }
 

@@ -21,12 +21,14 @@
 #include "nowplaying_screen.h"
 #include "platform.h"
 #include "shelfbuild.h"
+#include "shots.h"
 #include "theme.h"
 #include "topbar.h"
 #include "ui.h"
 #include "uisound.h"
 #include "video_screen.h"
 #include "vidstate.h"
+#include "xfer_screen.h"
 
 #include <SDL_image.h>
 #include <stdio.h>
@@ -129,6 +131,12 @@ static int build(mpage *p)
 	unsigned latest = 0;
 	int i, k, active = -1;
 
+	/* Never turn an empty library into a shuffle shortcut. */
+	if (!g_mp4.ntracks) {
+		h->n = h->nfeatures = h->nclips = 0;
+		h->built = false;
+		return 0;
+	}
 	if (!playing) playing = "";
 	if (h->built && h->library == g_mp4_gen && h->index == mp4idx_gen() && h->seen == seen && h->loaded == loaded &&
 	    h->queue == mp4c_queue_left() && !strcmp(h->path, playing))
@@ -256,6 +264,7 @@ static int build(mpage *p)
 static bool navigate(app *a, mpage *p)
 {
 	hub *h = p->ctx;
+	if (!p->n) return false;
 	const in_button key[] = { IN_LEFT, IN_RIGHT, IN_UP, IN_DOWN };
 	for (int i = 0; i < 4; i++) {
 		const int dir = i % 2 ? 1 : -1;
@@ -505,6 +514,54 @@ static void shortcuts(app *a, mpage *p, SDL_Rect box, unsigned phase, uint32_t *
 	}
 }
 
+/* Literal system-card directories, even in translated instructions. */
+static void empty_line(SDL_Renderer *r, char *s, int x, int cy)
+{
+	static const char *const names[] = { "Music", "Videos", "Audiobooks" };
+	TTF_Font *plain = ui_font(UI_F_META), *bold = page_font(PAGE_GAME_TITLE);
+
+	while (*s) {
+		char *next = NULL;
+		size_t len = 0;
+		for (int i = 0; i < 3; i++) {
+			char *at = strstr(s, names[i]);
+			if (at && (!next || at < next)) { next = at; len = strlen(names[i]); }
+		}
+		const bool folder = next == s;
+		TTF_Font *font = folder ? bold : plain;
+		char *end = folder ? s + len : next ? next : s + strlen(s);
+		const char saved = *end;
+		*end = 0;
+		ui_text(r, font, s, x, ui_cap_y(font, cy), -1, folder ? UI_TEXT : UI_TEXT_SOFT);
+		x += ui_text_width(font, s);
+		*end = saved;
+		s = end;
+	}
+}
+
+/* The same MP4 heading and Back as the library. The artwork labels no
+ * buttons. The count stays zero, even with a saved queue on the card. */
+static void empty_library(SDL_Renderer *r, hub *h)
+{
+	const bool scanning = lib_read_pending() || (shot_music && !strcmp(shot_music, "home-scanning"));
+	const int cx = ZYPEROS_SCREEN_W / 2, cy = ZYPEROS_SCREEN_H / 2;
+	const int x = cx - 448, art = x + 546;
+	char text[LB_LINE], lines[6][LB_LINE];
+	TTF_Font *title = ui_font(UI_F_TITLE);
+	const char *heading = T(scanning ? S_LIBRARY_SCANNING : S_MP4_EMPTY);
+
+	snprintf(text, sizeof text, T(S_MP4_EMPTY_FOLDERS), "Music", "Videos", "Audiobooks");
+	const int count = scanning ? 0 : ui_fill_lines(page_font(PAGE_GAME_TITLE), text, 514, 6, lines);
+	const int top = cy - (72 + (count ? 20 + count * 50 : 0)) / 2;
+	if (ui_text_width(title, heading) > 514) title = ui_font(UI_F_LABEL);
+	ui_text(r, title, heading, x, ui_cap_y(title, top + 36), -1, UI_TEXT);
+	for (int i = 0; i < count; ++i) empty_line(r, lines[i], x, top + 117 + 50 * i);
+	if (count) ui_fit_drawn(text);
+	icon(r, h, MH_BOOKS, art + 106, cy - 62, 192);
+	icon(r, h, MH_MUSIC, art + 238, cy + 7, 224);
+	icon(r, h, MH_VIDEO, art + 128, cy + 53, 224);
+}
+
 static void body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait)
 {
 	hub *h = p->ctx;
@@ -518,12 +575,11 @@ static void body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait)
 	const int panel_gap = sf->sys.h / 2;
 	const SDL_Rect box = { sf->sys.x, sf->sys.y - panel_gap, sf->sys.w, y - sf->sys.y };
 	const int center = ZYPEROS_SCREEN_W / 2;
-	if (!p->n) return;
 	if (h->nfeatures && h->f[h->selected].track == h->playing) {
 		h->f[h->selected].at = mp4c_at_live();
 		if (mp4c_now()->len > 0) h->f[h->selected].len = mp4c_now()->len;
 	}
-	if (h->item[0] == MH_FEATURE) {
+	if (p->n && h->item[0] == MH_FEATURE) {
 		SDL_Texture *pic = mp4thumb_feature(a, h->f[h->selected].al, false, MP4THUMB_FEATURE_PX, NULL, 0);
 		if (pic) mb_backdrop(r, pic, y, .38f);
 	}
@@ -531,13 +587,16 @@ static void body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait)
 	 * the top bar on a quick B. Never put the page title under its key. */
 	if (!hometoast_on()) {
 		if (!h->videos) {
-			icon(r, h, MH_FEATURE, center - 70, TOPBAR_MID, 62);
-			ui_text(r, page_font(PAGE_META), "MP4", center + 12, ui_cap_y(page_font(PAGE_META), TOPBAR_MID), 0,
-			        UI_TEXT);
+			TTF_Font *font = page_font(p->n ? PAGE_META : PAGE_GAME_TITLE);
+			int mark = p->n ? center - 70 : center - (ui_text_width(font, "MP4") + 12) / 2;
+
+			icon(r, h, MH_FEATURE, mark, TOPBAR_MID, 62);
+			ui_text(r, font, "MP4", center + (p->n ? 12 : 37), ui_cap_y(font, TOPBAR_MID), 0, UI_TEXT);
 		} else
 			line(r, page_font(PAGE_ACTION), T(S_SYSMENU_MP4_VIDEOS), (SDL_Rect){ center - 220, TOPBAR_MID - 24, 440, 48 }, UI_TEXT,
 			     phase, wait, true);
 	}
+	if (!p->n) { empty_library(r, h); return; }
 	if (h->item[0] == MH_FEATURE)
 		panel(a, p, box, phase, wait);
 	else
@@ -623,6 +682,10 @@ static bool can_open_more(const mpage *p)
 static int hints(mpage *p, key_hint *out)
 {
 	const hub *h = p->ctx;
+	if (!p->n) {
+		out[0] = (key_hint){ "B", T(S_CONTROLS_BACK) };
+		return 1;
+	}
 	const mh_item k = h->item[p->cursor];
 	int n = 0;
 
@@ -783,6 +846,7 @@ static mp4_exit home_page(app *a, bool videos, mb_kind *target)
 	hub h = { .videos = videos, .target = target };
 	mpage p = {
 		.ctx = &h,
+		.library_home = !videos,
 		.videos = videos,
 		.count = build,
 		.name_of = name_of,
@@ -799,9 +863,9 @@ static mp4_exit home_page(app *a, bool videos, mb_kind *target)
 	mp4_exit how;
 
 	snprintf(p.heading, sizeof p.heading, "MP4 / %s", T(videos ? S_SYSMENU_MP4_VIDEOS : S_MP4_LIB_TITLE));
-	mp4idx_open();
 	g_mp4_paged = g_mpage_shot < 0;
 	do {
+		if (g_mp4.ntracks) mp4idx_open();
 		how = mpage_run(a, &p);
 		while (how == MP4_REBUILT && h.changed[0] && a->running && !want_quit) {
 			rebuild_folders(a, h.changed);
@@ -809,7 +873,7 @@ static mp4_exit home_page(app *a, bool videos, mb_kind *target)
 			how = video_folders(a, h.changed, false);
 			if (how == MP4_BACK) how = MP4_REBUILT;
 		}
-	} while (how == MP4_REBUILT && a->running && !want_quit && g_mp4.ntracks &&
+	} while (how == MP4_REBUILT && a->running && !want_quit &&
 	         (!videos || ml_count_kind(&g_mp4, ML_VIDEOS)));
 	g_mp4_paged = paged;
 	for (int i = 0; i < MH_COUNT; i++)

@@ -284,7 +284,9 @@ static void draw_hud(bool repaint, const char *text, const hud_style *st,
 	glUseProgram(g_prog_plain);
 	glUniform1i(uloc(g_prog_plain, "u_tex"), 0);
 	glUniform2f(uloc(g_prog_plain, "u_size"), (float)w, (float)h);
-	draw_quad((float)x, (float)y, (float)w, (float)h, (float)w, (float)h, turned);
+	const int floor_y = recpill_floor(s);
+	const bool below = g_rec_under > 0 && __atomic_load_n(&g_rec_on, __ATOMIC_RELAXED);
+	draw_quad((float)x, (float)(below && y < floor_y ? floor_y : y), (float)w, (float)h, (float)w, (float)h, turned);
 }
 
 /* A recording's pill (rec_host.h), at the top right: painted when its time,
@@ -316,7 +318,9 @@ static void draw_rec(bool hud, bool disc, bool turned)
  * right edges of the surface. */
 static void draw_low_battery(bool turned)
 {
-	const int r = 9, cx = g_surface_w - 34, cy = 34;
+	const int r = 9, cx = g_surface_w - 34;
+	const int below = recpill_floor(unit_scale()) + r;
+	const int cy = __atomic_load_n(&g_rec_on, __ATOMIC_RELAXED) && below > 34 ? below : 34;
 	int dy;
 
 	for (dy = -r; dy <= r; dy++) {

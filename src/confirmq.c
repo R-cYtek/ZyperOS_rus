@@ -273,8 +273,23 @@ static const cq_def CQ[CQ_COUNT] = {
 	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
 	[CQ_WIFI_OFF_SSH] = { "wifi-off-ssh", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SSH,
 	                      CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_SHARE_SHOW_ALL] = { "share-show-all", S_SCREENSHARE_SHOW_YES, S_SCREENSHARE_SHOW_ASK, S_SCREENSHARE_SHOW_RECORD,
+	                        CANCEL, S_SCREENSHARE_SHOW_YES, CQ_LOSES },
 	[CQ_WIFI_OFF_SHARE] = { "wifi-off-share", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SHARE,
 	                        CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_WIFI_STOP_USERS] = { "wifi-stop-users", S_MENU_WIFI, S_QUICKRADIO_STOP_USERS, NONE, CANCEL, S_KEYHINT_STOP, 0 },
+	[CQ_WIFI_OFF_PLAYER] = { "wifi-off-player", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_PLAYER,
+	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_WIFI_OFF_LINK] = { "wifi-off-link", S_FNSWITCH_WIFI_OFF, S_QUICKRADIO_WIFI_OFF_ASK, S_QUICKRADIO_WIFI_OFF_LINK,
+	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_HOT_OFF_PLAYER] = { "hot-off-player", S_SYSMENU_HOTSPOT, S_QUICKRADIO_HOT_OFF_ASK, S_QUICKRADIO_WIFI_OFF_PLAYER,
+	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_HOT_OFF_LINK] = { "hot-off-link", S_SYSMENU_HOTSPOT, S_QUICKRADIO_HOT_OFF_ASK, S_QUICKRADIO_WIFI_OFF_LINK,
+	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_HOT_OFF_XFER] = { "hot-off-xfer", S_SYSMENU_HOTSPOT, S_QUICKRADIO_HOT_OFF_ASK, S_QUICKRADIO_WIFI_OFF_XFER,
+	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
+	[CQ_HOT_OFF_SHARE] = { "hot-off-share", S_SYSMENU_HOTSPOT, S_QUICKRADIO_HOT_OFF_ASK, S_QUICKRADIO_WIFI_OFF_SHARE,
+	                       CANCEL, S_KEYHINT_TURN_OFF, 0 },
 };
 
 const cq_def *cq_of(cq_id q)
@@ -399,6 +414,8 @@ cq_step cq_press(const cq_def *d, cq_state s, cq_key k, bool fresh)
 		r.edge = fresh;
 		return r;
 	}
+	/* A direction that opened the privacy warning can still repeat. */
+	if (d == cq_of(CQ_SHARE_SHOW_ALL) && !fresh && (along || across)) return r;
 	if (along) {
 		int dir = (k == CQK_LEFT || k == CQK_UP) ? -1 : +1, to = s.sel + dir;
 

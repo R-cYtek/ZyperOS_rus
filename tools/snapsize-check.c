@@ -46,6 +46,29 @@ static int failures;
 static mpf_head *g_shm;
 static uint32_t  g_serial;
 
+/* Inject failures at the actual texture upload, after the reader has
+ * selected a slot. The software renderer still handles every good copy. */
+enum { NORMAL, FAIL_CLEAR, FAIL_COPY, TORN, REPLACED };
+static int fault;
+
+static int upload(SDL_Texture *t, const SDL_Rect *at, const Uint8 *y, int ys,
+                  const Uint8 *u, int us, const Uint8 *v, int vs)
+{
+	if ((!at && fault == FAIL_CLEAR) || (at && fault == FAIL_COPY)) return -1;
+	int result = SDL_UpdateYUVTexture(t, at, y, ys, u, us, v, vs);
+	if (at && (fault == TORN || fault == REPLACED)) {
+		mpf_slot *s = &g_shm->slot[g_shm->latest];
+
+		s->seq += 2;
+		if (fault == REPLACED) g_shm->picture[g_shm->latest].serial = g_shm->serial = s->serial = ++g_serial;
+	}
+	return result;
+}
+
+#define SDL_UpdateYUVTexture upload
+#include "../src/snapview.c"
+#undef SDL_UpdateYUVTexture
+
 /* One picture of w x h, as src/mp4d/snap.c's publish() writes it: luma a
  * ramp, chroma grey, the last byte of each plane written */
 static void publish(uint32_t w, uint32_t h, uint32_t file)
@@ -64,7 +87,57 @@ static void publish(uint32_t w, uint32_t h, uint32_t file)
 	g_shm->slot[s].file = file;
 	g_shm->slot[s].pts = 0;
 	g_shm->sar_num = g_shm->sar_den = 1;
-	mpf_publish(g_shm, s);
+	mpf_publish_play(g_shm, s, g_request);
+}
+
+/* A and B both finish late. A second selection of A is a new request,
+ * even if the worker skipped the stop and is still on the first A. */
+static void refocus(SDL_Renderer *r)
+{
+	unsigned a = snapv_begin(), b = snapv_begin(), again = snapv_begin();
+	unsigned old[] = { a, b, 0 };
+
+	CHECK(a && b && again && a != b && b != again && a != again, "distinct preview requests");
+	g_shm->active = 1;
+	for (int i = 0; i < 3; ++i) {
+		publish(320, 180, ++g_shm->file);
+		g_shm->picture[g_shm->latest].play = old[i];
+		CHECK(!snapv_pending() && !snapv_update(r) && !snapv_texture(NULL, NULL, NULL),
+		      "discard an earlier or untagged preview %d", i);
+	}
+	publish(320, 180, ++g_shm->file);
+	CHECK(snapv_pending() && snapv_update(r) && snapv_texture(NULL, NULL, NULL), "the final A arrives");
+	snapv_begin();
+	CHECK(!snapv_texture(NULL, NULL, NULL), "a new request hides the old texture immediately");
+	snapv_release();
+}
+
+static void readiness(SDL_Renderer *r)
+{
+	puts("first picture: failed clear, failed copy, torn slot and replacement");
+	for (int bad = FAIL_CLEAR; bad <= REPLACED; bad++) {
+		snapv_release();
+		snapv_begin();
+		g_shm->file++;
+		g_shm->active = 1;
+		publish(320, 180, g_shm->file);
+		fault = bad;
+		CHECK(!snapv_update(r), "fault %d: no successful upload", bad);
+		CHECK(!snapv_texture(NULL, NULL, NULL), "fault %d: no preview", bad);
+		CHECK(snapv_pending() == (bad == REPLACED), "fault %d: only a new serial stays pending", bad);
+		fault = NORMAL;
+		if (bad != REPLACED) publish(320, 180, g_shm->file);
+		CHECK(snapv_update(r) && snapv_texture(NULL, NULL, NULL), "fault %d: next good picture accepted", bad);
+		/* Neither an aspect update for the next picture nor an upload
+		 * failure after playback starts can lend a frame its identity. */
+		int width = 0;
+		g_shm->sar_num = 2;
+		CHECK(snapv_texture(&width, NULL, NULL) && width == 320, "keep the uploaded picture's aspect");
+		publish(320, 180, g_shm->file);
+		fault = FAIL_COPY;
+		CHECK(!snapv_update(r) && !snapv_texture(NULL, NULL, NULL) && !snapv_pending(), "drop a failed replacement");
+		fault = NORMAL;
+	}
 }
 
 static SDL_Texture *g_cover;
@@ -190,6 +263,8 @@ int main(void)
 	}
 	g_cover = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 256, 328);
 
+	refocus(r);
+	readiness(r);
 	printf("snaps of every shape, read and drawn:\n");
 	for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) one_size(r, SIZES[i][0], SIZES[i][1]);
 	snapv_release();

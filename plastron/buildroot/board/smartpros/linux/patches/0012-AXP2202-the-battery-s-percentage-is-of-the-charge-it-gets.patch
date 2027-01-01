@@ -1,0 +1,103 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Thu, 31 Dec 2026 15:00:00 -0300
+Subject: [PATCH] AXP2202: the battery's percentage is of the charge it gets. The
+ gauge counts against its model, and the Smart Pro S's, TrimUI's own, ends at
+ 4.30 V at rest: a cell charged to 4.35 V. The charger stops at 4.2 V, as
+ TrimUI's tree has it too, and a battery that is full there is 88% in the
+ gauge. So it stayed at 88% on the charger for hours, and a charge the chip
+ did call done, which sets the gauge to 100, fell back to 88% in half an hour
+ of use. pmu_bat_full_soc in the battery's node says what the gauge reads at
+ the end of a charge; capacity and Full are by that, and a tree with no such
+ line keeps the gauge's own number. No voltage, no current and no register of
+ the chip changes
+
+---
+--- a/bsp/drivers/power/supply/axp2202_battery.c
++++ b/bsp/drivers/power/supply/axp2202_battery.c
+@@ -22,6 +22,9 @@
+ 	struct device_node	*qc_supply_np;
+ 
+ 	int			charger_cooler_type;
++
++	/* the gauge's percentage at the end of a charge, 0 for 100 */
++	u32			full_soc;
+ 
+ 	/* charge_limit_process */
+ 	atomic_t		pmu_limit_status;
+@@ -475,15 +478,52 @@
+ 	return 0;
+ }
+ 
++/*
++ * The gauge's percentage as a percentage of the charge this battery gets. The
++ * gauge counts to the voltage its model's cell was charged to; where the
++ * charger stops below that (pmu_init_chgvol), a finished charge is full_soc in
++ * the gauge and 100 here. Empty is 0 in both.
++ */
++static unsigned int axp2202_charge_soc(struct axp2202_bat_power *bat_power,
++				       unsigned int soc)
++{
++	if (!bat_power->full_soc)
++		return soc;
++	if (soc >= bat_power->full_soc)
++		return AXP2202_SOC_MAX;
++
++	return DIV_ROUND_CLOSEST(soc * AXP2202_SOC_MAX, bat_power->full_soc);
++}
++
+ static int axp2202_get_bat_status(struct power_supply *ps,
+ 				  union power_supply_propval *val)
+ {
+ 	struct axp2202_bat_power *bat_power = power_supply_get_drvdata(ps);
++	unsigned int data;
+ 	int ret;
+ 
+ 	ret = _axp2202_get_bat_status(bat_power, val);
++	if (ret < 0 || !bat_power->full_soc)
++		return ret;
+ 
+-	return ret;
++	/*
++	 * 100 with the cable in is Full, as above, here by the percentage that
++	 * is shown. Not above: the probe asks there whether a gauge that is
++	 * wrong is on a charger, and has to get the charger's own answer.
++	 */
++	ret = regmap_read(bat_power->regmap, AXP2202_COMM_STAT0, &data);
++	if (ret < 0)
++		return ret;
++	if (!(data & AXP2202_MASK_VBUS_STAT))
++		return 0;
++
++	ret = regmap_read(bat_power->regmap, AXP2202_GAUGE_SOC, &data);
++	if (ret < 0)
++		return ret;
++	if (axp2202_charge_soc(bat_power, data) == AXP2202_SOC_MAX)
++		val->intval = POWER_SUPPLY_STATUS_FULL;
++
++	return 0;
+ }
+ 
+ static int axp2202_get_soc(struct power_supply *ps,
+@@ -508,6 +548,8 @@
+ 	if (ret < 0)
+ 		return ret;
+ 
++	data = axp2202_charge_soc(bat_power, data);
++
+ 	axp2202_get_bat_status(ps, val);
+ 	if ((val->intval == POWER_SUPPLY_STATUS_FULL) && data == 99)
+ 		data = 100;
+@@ -1770,6 +1812,12 @@
+ 		return;
+ 	}
+ 
++	/* no line, or one that is no percentage under 100: the gauge's own */
++	if (of_property_read_u32(bat_power->dev->of_node, "pmu_bat_full_soc",
++				 &bat_power->full_soc) ||
++	    bat_power->full_soc >= AXP2202_SOC_MAX)
++		bat_power->full_soc = 0;
++
+ 	axp_config = &bat_power->dts_info;
+ 	ret = axp2202_bat_dt_parse(bat_power->dev->of_node, axp_config);
+ 	if (ret) {

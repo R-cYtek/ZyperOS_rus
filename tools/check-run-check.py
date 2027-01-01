@@ -174,8 +174,10 @@ def shards(cr):
     deal = [set(cr.shard(['check-a', 'check-b', 'check-c'], i, 2, {}, (), [0.0, 40.0])) for i in (1, 2)]
     check(deal == [{'check-a', 'check-b', 'check-c'}, set()], f'a part with less of the split check is dealt more of the rest ({deal})')
     begun = cr.shots_of(18)
-    check(len(begun) == 18 and min(begun) > 0 and max(begun[1:]) - min(begun[1:]) < 0.02 * max(begun) and begun[0] < max(begun),
-          f'18 parts: the shots of each are counted, the first with fewer ({begun[0]:.0f}, the rest {min(begun[1:]):.0f} to {max(begun):.0f} s)')
+    check(len(begun) == 18 and min(begun) > 0 and max(begun[1:]) - min(begun[1:]) < 0.02 * max(begun) and
+          begun[0] / cr.SHOT_FIRST < min(begun[1:]) / cr.SHOT and begun[0] > max(begun[1:]),
+          f'18 parts: the shots of each are counted, the first with fewer and dearer ones ({begun[0]:.0f}, the rest '
+          f'{min(begun[1:]):.0f} to {max(begun[1:]):.0f} s)')
     one = cr.shard(['check-a', 'check-b'], 1, 2, {})
     two = cr.shard(['check-a', 'check-b'], 2, 2, {})
     check(len(one) == 1 and len(two) == 1, 'two checks the table has not met: one a part')

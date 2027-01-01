@@ -148,7 +148,11 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-rewind check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-rec check-crashcode check-frameswap check-procclock check-procstate
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-framerate check-framerate-e2e check-fbrefresh check-border-e2e check-pace check-levelfeel check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-procfile check-procrecords check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-idleline check-coreend check-thname check-heaptrim check-rtc check-gbclock check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-startpaused check-mic check-menuquick check-vkshare check-vkfallback check-stopwaiting check-crashline check-mailbox check-pagepick check-heappolicy check-warmup check-replay check-crashcode check-frameswap check-procclock check-procstate
+# The two longest, half of the time all of them take. ZyperOS runs each as a check
+# of its own (check-diatom-rewind, check-diatom-rec) and names here what it
+# leaves out for that; make check in this folder runs them all.
+check: $(filter-out $(APART),check-rewind check-rec)
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -781,11 +785,17 @@ check-premap:
 .PHONY: check-premap
 
 # What Diatom runs now (src/now.h): the file there exactly while a game is
-# loaded, and its counters written again only while a tool asks. On
-# check-stateplane's terms: the stub core, a few seconds, skipped unbuilt.
-check-now:
+# loaded, and its counters written again only while a tool asks. First two
+# Diatoms that start a game at once, each with its own (test/now_test.c). The
+# rest on check-stateplane's terms: the stub core, a few seconds, skipped unbuilt.
+NOW_TEST := $(BUILD)/now-test
+check-now: $(NOW_TEST)
+	@./$(NOW_TEST)
 	$(FRESH_IF_BUILT)
 	@python3 test/now.py
+$(NOW_TEST): test/now_test.c src/now.c src/now.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -Isrc -o $@ test/now_test.c
 .PHONY: check-now
 
 # On-Screen Stats' FPS and Speed end to end (src/emumeter.h): the stub core that

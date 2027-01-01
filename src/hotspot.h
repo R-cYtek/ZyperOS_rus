@@ -77,6 +77,8 @@ bool hotspot_start_named(const char *ssid, const char *pass);
 /* Every frame while the screen is open: moves the start along, answers the
  * DNS questions waiting, and notices hostapd going away. Bounded work. */
 hotspot_state hotspot_poll(void);
+/* Last state, without driving a start or touching the adapter. */
+hotspot_state hotspot_now(void);
 
 /* While it starts, the step it is on, and in `ms` how long it has been on
  * it: for a screen's loading bar, a third a step (xfer_screen.c). The

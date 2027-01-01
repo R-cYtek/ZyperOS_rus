@@ -3,6 +3,7 @@
 #include "store_model.h"
 
 #include "zyapp.h"     /* ZYAPP_RUMBLE and the rest */
+#include "appfirst.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -262,7 +263,7 @@ static void app_fill(stm_app *a, const appcat_app *rec, const app_item *inst)
 }
 
 bool stm_set_build(stm_set *s, const stm_list *list, const app_item *inst, int ninst, int level,
-                   const char *const *has, int nhas)
+                   const char *const *has, int nhas, const char *first)
 {
 	static const char *const KIND[] = { "games", "apps", "tools" };
 	const appcat *cat = list && list->have ? &list->cat : NULL;
@@ -279,10 +280,11 @@ bool stm_set_build(stm_set *s, const stm_list *list, const app_item *inst, int n
 		if (max > 0 && !(s->tab[t] = calloc((size_t)max, sizeof *s->tab[t]))) goto fail;
 	for (i = 0; cat && i < cat->napps; i++) {
 		const appcat_app *rec = &cat->apps[i];
-
+		/* Installed entries still get their separate row below. */
+		if (!appfirst_offers(first, rec, level, has, nhas)) continue;
 		app_fill(&s->app[n], rec, on_card(s, rec->id));
 		for (t = 0; t < 3; t++)
-			if (!strcmp(rec->kind, KIND[t]) && appcat_fits(rec, level, has, nhas))
+			if (!strcmp(rec->kind, KIND[t]))
 				s->tab[t][s->ntab[t]++] = n;
 		n++;
 	}
@@ -324,6 +326,7 @@ void stm_stage_of(const stm_app *a, const stm_status *st, bool alive, bool waits
 
 	memset(out, 0, sizeof *out);
 	out->act = a ? act_of(a) : STM_ACT_NONE;
+	if (a && !a->rec) return;
 	if (!about) {
 		/* Held to go on, and the status is another command's by now (the
 		 * list was looked at meanwhile): it still waits */
@@ -457,12 +460,14 @@ void stm_consent_none(const appcat_app *rec, stm_consent *c)
 	memset(c, 0, sizeof *c);
 	if (!rec) return;
 	c->build = rec->build;
+	snprintf(c->digest, sizeof c->digest, "%s", rec->sha256);
 	snprintf(c->folder, sizeof c->folder, "%s", rec->folder);
 }
 
 bool stm_consent_holds(const stm_consent *c, const appcat_app *rec)
 {
-	return c && rec && c->build > 0 && rec->build == c->build && !strcmp(rec->folder, c->folder);
+	return c && rec && c->build > 0 && rec->build == c->build && !strcmp(rec->folder, c->folder) &&
+	       !strcmp(c->digest, rec->sha256);
 }
 
 bool stm_question_of(const stm_app *a, unsigned more, long build, stm_question *q)
@@ -505,6 +510,7 @@ bool stm_question_of(const stm_app *a, unsigned more, long build, stm_question *
 	snprintf(q->version, sizeof q->version, "%s", a->rec->version);
 	snprintf(q->had, sizeof q->had, "%s", a->inst ? a->inst->version : "");
 	q->consent.build = a->rec->build;
+	snprintf(q->consent.digest, sizeof q->consent.digest, "%s", a->rec->sha256);
 	snprintf(q->consent.folder, sizeof q->consent.folder, "%s", a->rec->folder);
 	return true;
 }
@@ -546,8 +552,15 @@ bool stm_auto_due(stm_auto *a, bool net, bool metered, long long now_s)
 	if (!net || metered) return false;
 	/* A clock set back since: no network time yet at the last start */
 	if (a->started > now_s) a->started = 0;
-	due = !a->started || now_s - a->started >= AUTO_DAY_S ||
-	      ((came || a->due) && now_s - a->started >= AUTO_APART_S);
+	/* A job can start before the worker's day expires and do no fetch.
+	 * Keep the response clock through such jobs. An unstamped failure
+	 * after expiry still waits a day unless the network or store intervenes. */
+	long long daily = a->started;
+	if (a->refreshed > 0 && a->refreshed <= now_s &&
+	    (a->started <= a->refreshed || a->started - a->refreshed < AUTO_DAY_S))
+		daily = a->refreshed;
+	due = !a->started || (now_s - a->started >= AUTO_APART_S &&
+	      (came || a->due || now_s - daily >= AUTO_DAY_S));
 	if (!due) return false;
 	a->due = false;
 	a->started = now_s;

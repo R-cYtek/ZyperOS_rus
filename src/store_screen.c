@@ -107,7 +107,7 @@ static void rebuild(void)
 	int nhas = store_has_words(&has), ninst = apps_items(&inst);
 
 	stm_set_free(&S.set);
-	stm_set_build(&S.set, &S.list, inst, ninst, ZYAPP_API, has, nhas);
+	stm_set_build(&S.set, &S.list, inst, ninst, ZYAPP_API, has, nhas, apps_first_list());
 }
 
 static void list_ask(void)
@@ -1139,7 +1139,7 @@ static void store_closed_run(app *a)
 void store_open(app *a)
 {
 	if (apps_closed()) store_closed_run(a);
-	else front_run(a);
+	else if (apps_store_has()) front_run(a);
 }
 
 /* ---- from the Apps shelf ---------------------------------------------------------- */
@@ -1153,6 +1153,7 @@ void store_page_open(app *a, const char *id, bool update)
 {
 	bool there;
 
+	if (!apps_store_has()) return;
 	uisound_play(DS_SOUND_ACCEPT);
 	store_begin(a);
 	/* An app that is not on the card is in the kept list alone, which the

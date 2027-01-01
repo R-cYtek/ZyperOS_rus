@@ -4,6 +4,7 @@
 
 #include "canvasfit.h"   /* the panel's pixels a unit */
 #include "design.h"
+#include "keyrepeat.h"
 
 #include <math.h>
 #include <string.h>
@@ -250,15 +251,56 @@ bool mp4l_tape_moving(const mp4l_tape *t, float target)
 /* Under this the needle is where it goes: a tenth of a unit */
 #define ARM_NEAR 0.1f
 
-void mp4l_disc_step(mp4l_disc *d, float dt, float spin, float arm)
+/* Compare just the positions on either side of the local seek. An
+ * ordinary position report or a jump to the previous song never winds
+ * the disc. Right can clamp to a point behind the latest position. */
+void mp4l_disc_seek(mp4l_wind *w, unsigned play, unsigned now, int request, double before, double after)
 {
+	const bool moved = request < 0 ? after < before : after > before;
+
+	const int dir = play && moved && after >= 0 ? request : 0;
+	const bool repeat = dir && w->dir == dir && w->play == play && now - w->at < REPEAT_DELAY_MS + DS_MS_QUICK;
+
+	*w = (mp4l_wind){ .play = play, .at = now, .since = repeat ? w->since : now, .dir = dir };
+}
+
+int mp4l_disc_wind(mp4l_wind *w, unsigned play, unsigned now, bool left, bool right)
+{
+	const unsigned age = now - w->at;
+	const bool down = w->dir < 0 ? left : right;
+
+	if (!play || w->play != play || age >= REPEAT_DELAY_MS + DS_MS_QUICK || (!down && age >= DS_MS_QUICK))
+		w->dir = 0;
+	return w->dir;
+}
+
+float mp4l_disc_speed(float spin, int dir)
+{
+	/* At 30 frames a second, two reflections move 16 degrees a frame.
+	 * A paused disc can wind too. The playback motor runs independently. */
+	return dir ? (float)dir * 2.4f : spin;
+}
+
+void mp4l_disc_frame(mp4l_disc *d, float dt, float spin, float arm, const mp4l_wind *wind, unsigned now)
+{
+	const int dir = wind ? wind->dir : 0;
+	const float turn_ms = dir ? fminf(dt, (float)(now - wind->since)) : dt;
+
+	spin = mp4l_disc_speed(spin, dir);
 	if (!d->known) {
 		d->known = true;
 		d->arm = arm;
 	}
-	d->ang = fmodf(d->ang + spin * MP4L_RPM_DEG_S * dt / 1000.0f, 360.0f);
+	d->ang = fmodf(d->ang + spin * MP4L_RPM_DEG_S * turn_ms / 1000.0f, 360.0f);
+	if (d->ang < 0) d->ang += 360.0f;
+	if (d->ang == 360.0f) d->ang = 0;  /* a tiny negative rounds up on the addition */
 	d->arm += (arm - d->arm) * (1.0f - expf(-dt / (float)DS_MS_ARM_GLIDE));
 	if (fabsf(arm - d->arm) < ARM_NEAR) d->arm = arm;
+}
+
+void mp4l_disc_step(mp4l_disc *d, float dt, float spin, float arm)
+{
+	mp4l_disc_frame(d, dt, spin, arm, NULL, 0);
 }
 
 bool mp4l_disc_moving(const mp4l_disc *d, float arm)

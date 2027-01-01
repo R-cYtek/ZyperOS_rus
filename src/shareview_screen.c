@@ -15,6 +15,12 @@
 #include "aout_route.h"
 #include "capshare.h"
 #include "codepage.h"
+#include "confirmq.h"
+#include "quickart_tex.h"
+#include "ds/tiles.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"
+#endif
 #include "db.h"
 #include "devmode_screen.h"
 #include "device/profile.h"
@@ -39,6 +45,7 @@
 #include "recsign.h"
 #include "screenshare.h"
 #include "share_screen.h"
+#include "localaddress.h"
 #include "sharefront.h"
 #include "shareidle.h"
 #include "sharepanel.h"
@@ -312,6 +319,15 @@ static void op_notice(screenshare_news what, int count)
 	fprintf(stderr, "share: news %d, %d watching\n", (int)what, screenshare_viewers());
 	/* The code's page says it itself while it is on screen: who watches, the picture, and the end */
 	code_ended(what);
+	/* The corner counts viewers, including over the code. Do not queue a
+	 * second notice that can turn up after the viewer has gone. */
+	if (what == SCREENSHARE_JOINED || what == SCREENSHARE_LEFT) {
+		/* Use the same output the capture hears. UI Sounds Off, the mute
+		 * switch and the selected voice apply just as they do to A and B. */
+		uisound_play(what == SCREENSHARE_JOINED ? DS_SOUND_SHARE_JOIN : DS_SOUND_SHARE_LEAVE);
+		if (g_over_game) uisound_release();
+		return;
+	}
 	if (code_page_here() && what != SCREENSHARE_NEW_CODE) return;
 	if (what == SCREENSHARE_STOPPED || what == SCREENSHARE_NO_PICTURE) stopped_say(T(words[what]));
 	else notice_queue_art(NQ_SET, 3000, TOASTART_TV, TOAST_PLAIN, T(S_SCREENSHARE_ROW), T(words[what]));
@@ -450,6 +466,28 @@ static void end_both(void)
 	else sharetv_stop();
 }
 
+static unsigned g_screenshare_session;
+unsigned screenshare_radio_session(void)
+{
+	const tv_state tv = tv_now();
+
+	return (g_screenshare_session << 2) | (screenshare_on() && !on_cable() ? 1u : 0u) |
+	       (tv == TV_ON || tv == TV_ASKING ? 2u : 0u);
+}
+
+bool screenshare_uses_hotspot(void) { return screenshare_on() && on_hotspot(); }
+
+void screenshare_stop_wifi(void)
+{
+	if (screenshare_on() && !on_cable()) {
+		end_both();
+		sharefront_end();
+	} else if (screenshare_tv_here() && (tv_now() == TV_ON || tv_now() == TV_ASKING)) {
+		sharetv_stop();
+	}
+	sound_follow();
+}
+
 /* The words for a share that ends, by whom it was to */
 static str_id stopped_words(void) { return screenshare_on() || !screenshare_tv_here() ? S_SCREENSHARE_NEWS_STOPPED : S_SCREENSHARE_NEWS_TV_STOPPED; }
 
@@ -488,7 +526,9 @@ static void address_look(unsigned now)
 		.name_off = link_holds_radio() || share_holds_radio(),
 		.door_held = g_xs.on || with_p2 || httpd_running(),
 		.sheet = webway_hot(&g_via) }, now);
-	screenshare_known_as(sharefront_name(), sharefront_open());
+	/* A browser uses the number first on Wi-Fi. The port-80 door, when
+	 * open, serves both addresses. The QR link still targets the sender. */
+	screenshare_known_as(on_cable() ? sharefront_name() : NULL, sharefront_open());
 }
 
 /* While somebody watches, the handheld does not turn itself off for being
@@ -806,28 +846,63 @@ static void pass_end(app *a)
 
 /* A new browser share always starts with a choice. Unavailable routes stay
  * in their rows, so a plug cannot move a different one under the cursor. */
-static void ways_show(app *a, int sel, const bool ready[WATCH_WAYS])
+static void ways_show(app *a, int sel, const bool ready[WATCH_WAYS], bool show)
 {
-	const key_hint keys[] = { { "B", T(S_REPORT_KEY_BACK) }, { "A", T(S_KEYHINT_CHOOSE) } };
-	menu_row rows[WATCH_WAYS + 2] = {
-		{ T(S_QUICKRADIO_USB_CABLE), NULL, ready[WATCH_USB] },
-		{ T(S_MENU_WIFI), NULL, ready[WATCH_WIFI] },
-		{ T(S_SYSMENU_HOTSPOT), NULL, ready[WATCH_HOTSPOT] },
-	};
-	int n = WATCH_WAYS;
+	const bool privacy = sel == WATCH_WAYS;
+	const key_hint keys[] = { { "B", T(S_REPORT_KEY_BACK) }, { "A", T(privacy ? S_KEYHINT_CHANGE : S_KEYHINT_CHOOSE) } };
+	const char *const icons[] = { "cable", "wifi-3", "hotspot", "padlock" };
+	const str_id label[] = { S_QUICKRADIO_USB_CABLE, S_MENU_WIFI, S_SYSMENU_HOTSPOT };
+	const str_id hint[] = { S_SCREENSHARE_WAY_USB, S_SCREENSHARE_WAY_WIFI, S_SCREENSHARE_WAY_HOT };
+	menu_row rows[WATCH_WAYS + 2];
+	int marks[WATCH_WAYS + 1];
 
-	if (!ready[sel]) rows[n++] = MENU_QUIET(T(sel == WATCH_HOTSPOT ? S_KEYHINT_NOT_NOW : S_MENU_NOT_CONNECTED));
-	rows[n++] = MENU_NOTE(keyhints_legend(keys, ready[sel] ? 2 : 1));
-	panel_show(a, PANEL_MENU, T(S_SCREENSHARE_ROW), rows, n, sel, menu_std_width(a), MENU_ZYPEROS, NULL, false, 0, NULL);
+	for (int i = 0; i < WATCH_WAYS; i++) {
+		const str_id off = i == WATCH_HOTSPOT ? S_KEYHINT_NOT_NOW : S_MENU_NOT_CONNECTED;
+		rows[i] = (menu_row){ T(label[i]), T(ready[i] ? hint[i] : off), ready[i] };
+		marks[i] = (QUICKART_MARK + quickart_at(icons[i])) | (ready[i] ? 0 : DS_LIST_DISABLED);
+	}
+	rows[WATCH_WAYS] = (menu_row){ T(S_SCREENSHARE_HIDE), T(show ? S_SCREENSHARE_HIDE_OFF : S_SCREENSHARE_HIDE_ON), true };
+	marks[WATCH_WAYS] = (QUICKART_MARK + quickart_at(icons[WATCH_WAYS])) | (show ? DS_LIST_OFF : DS_LIST_ON);
+	rows[WATCH_WAYS + 1] = MENU_NOTE(keyhints_legend(keys, privacy || ready[sel] ? 2 : 1));
+	tiles_show(a, PANEL_LIST, T(S_SCREENSHARE_ROW), rows, WATCH_WAYS + 2, marks, WATCH_WAYS + 1, sel);
+#ifdef ZYPEROS_DESK
+	desk_note_focus(T(S_SCREENSHARE_ROW), sel, rows[sel].label);
+#endif
 }
 
-static page_pass choose_way(app *a, const page_over *o, watch_way *way)
+typedef struct {
+	const page_over *over;
+	const bool *ready;
+	bool power;
+} privacy_ask;
+
+static void privacy_under(app *a, void *ctx, float k)
+{
+	const privacy_ask *ask = ctx;
+
+	pass_under(a, ask->over, 1);
+	ways_show(a, WATCH_WAYS, ask->ready, false);
+	ui_scrim_k(a->r, 1, k);
+}
+
+static menu_result privacy_power(app *a, void *ctx)
+{
+	privacy_ask *ask = ctx;
+
+	ask->power = true;
+	return ask->over->on_power(a, ask->over->ctx);
+}
+
+/* No saved preference. Only an explicit answer here can start one sender
+ * with permission to show sensitive screens. A retry asks afresh. */
+static page_pass choose_way(app *a, const page_over *o, watch_way *way, bool *show)
 {
 	int lv = panel_open(), sel = -1;
 	bool ready[WATCH_WAYS] = { false };
 	unsigned looked = 0;
 	float k;
 
+	*show = false;
 	while (!want_quit && a->running) {
 		const page_pass p = pass_begin(a, o, lv);
 		const unsigned now = plat_now_ms();
@@ -846,9 +921,27 @@ static page_pass choose_way(app *a, const page_over *o, watch_way *way)
 				for (int i = 0; i < WATCH_WAYS; i++) if (ready[i]) { sel = i; break; }
 			}
 		}
-		if (in_repeat(&a->in, IN_DOWN)) sel = list_step_heard(a, IN_DOWN, WATCH_WAYS, sel);
-		if (in_repeat(&a->in, IN_UP)) sel = list_step_heard(a, IN_UP, WATCH_WAYS, sel);
-		if (a->in.pressed[IN_ACCEPT]) {
+		if (in_repeat(&a->in, IN_DOWN)) sel = list_step_heard(a, IN_DOWN, WATCH_WAYS + 1, sel);
+		if (in_repeat(&a->in, IN_UP)) sel = list_step_heard(a, IN_UP, WATCH_WAYS + 1, sel);
+		if (sel == WATCH_WAYS && (a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT])) {
+			if (*show) {
+				*show = false;
+				uisound_play(DS_SOUND_ACCEPT);
+			} else {
+				privacy_ask ask = { o, ready, false };
+				const menu_style style = { .backdrop = privacy_under, .on_power = o->on_power ? privacy_power : NULL };
+				char question[1024];
+
+				cq_text(CQ_SHARE_SHOW_ALL, question, sizeof question);
+				*show = confirm_ask_over(a, CQ_SHARE_SHOW_ALL, question, &style, &ask);
+				memset(&a->in, 0, sizeof a->in);
+				if (ask.power || !a->running) {
+					panel_close(a, lv, true);
+					return ask.power ? PASS_GAME_ENDS : PASS_OFF;
+				}
+			}
+			continue;
+		} else if (a->in.pressed[IN_ACCEPT]) {
 			if (ready[sel]) {
 				*way = (watch_way)sel;
 				uisound_play(DS_SOUND_ACCEPT);
@@ -861,7 +954,7 @@ static page_pass choose_way(app *a, const page_over *o, watch_way *way)
 		screenshare_poll(a);
 		if (!panel_frame(a, lv, &k)) continue;
 		pass_under(a, o, k);
-		ways_show(a, sel, ready);
+		ways_show(a, sel, ready, *show);
 		pass_end(a);
 	}
 	panel_close(a, lv, !a->running);
@@ -894,9 +987,10 @@ static void code_ended(screenshare_news what)
  * the copy that leaves too, whose rows carry all of its text */
 static void code_show(app *a, code_at at, const char *code, const char *address, const char *pin, int n, bool smaller)
 {
-	static char watching[48], computer[192];
+	static char watching[48], computer[192], status[384];
 	sharepanel p = { .look = SHAREPANEL_CODE };
 	const bool starting = at == CODE_STARTS || at == CODE_USB || at == CODE_HOT;
+	static char local[80];
 
 	p.keys[p.nkeys++] = (key_hint){ "B", T(starting || at == CODE_ON ? S_KEYHINT_CLOSE : S_REPORT_KEY_BACK) };
 	switch (at) {
@@ -917,13 +1011,24 @@ static void code_show(app *a, code_at at, const char *code, const char *address,
 		p.note = at != CODE_USB ? T(S_SCREENSHARE_SCAN) : T(plat_usb_port()->cable_hint ? plat_usb_port()->cable_hint : S_QUICKRADIO_USB_CABLE);
 		break;
 	case CODE_ON:
-		p.sub = T(on_cable() ? S_QUICKRADIO_USB_CABLE : S_MESH_WAITING);
+		/* The waiting dots already show that no viewer has joined.
+		 * Keep the privacy state visible without a scrolling sentence. */
+		p.sub = on_cable() ? T(S_QUICKRADIO_USB_CABLE) : "";
 		if (n > 0) {
 			snprintf(watching, sizeof watching, TN(S_SCREENSHARE_VALUE_WATCHING, n), n);
 			p.sub = watching;
 			p.look |= SHAREPANEL_HERE;
 		}
+		snprintf(status, sizeof status, "%s%s%s %s", p.sub, *p.sub ? " · " : "", T(S_SCREENSHARE_HIDE),
+		         T((screenshare_show_sensitive() || shot_is("watching-open")) ? S_MENU_OFF_TITLE : S_MENU_ON_TITLE));
+		p.sub = status;
 		p.rows[p.n++] = (menu_row){ code, address, false };
+		if (g_shot_screenshare && !shot_is("code-long")) {
+			/* The shot has no responder. Supply both display lines together. */
+			if (!on_hotspot()) p.rows[0].value = pose_name("192.168.1.45:81");
+			p.more = pose_name("zyperos-2.local:81");
+		}
+		else if (!on_cable() && local_address(local, sizeof local, address)) p.more = local;
 		if (pin[0]) p.rows[p.n++] = (menu_row){ "PIN", pin, false };
 		else p.rows[p.n++] = (menu_row){ T(S_SCREENSHARE_NEWS_PIN_OFF), NULL, false };
 		p.note = T(smaller ? S_SCREENSHARE_NEWS_SMALLER : pin[0] ? S_SCREENSHARE_SCAN : S_SCREENSHARE_SCAN_ONLY);
@@ -976,12 +1081,15 @@ static void network_show(app *a, const char *qr, const char *ssid, const char *p
 	const key_hint keys[] = {
 		{ "B", T(S_KEYHINT_CLOSE) }, { "Y", T(S_SCREENSHARE_ADDRESS) }, { "A", T(S_SCREENSHARE_STOP) }
 	};
+	char local[80];
 	codepage p = { .title = T(S_SCREENSHARE_ROW), .sub = T(S_SYSMENU_HOTSPOT), .qr = qr,
 	               .state = CODEPAGE_STILL, .legend = keyhints_legend(keys, 3) };
 
 	p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), ssid, NULL };
 	p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, T(S_PANEL_PASSWORD), pass, NULL };
-	p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), address, NULL };
+	p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), address,
+	                                 g_shot_screenshare ? pose_name("zyperos-2.local:81") :
+	                                 local_address(local, sizeof local, address) ? local : NULL };
 	if (pin[0]) p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, "PIN", pin, NULL };
 	codepage_show(a, &p);
 }
@@ -997,7 +1105,7 @@ static void screenshare_show(app *a, code_at at)
 }
 
 /* A share to a phone or a computer, started if none runs */
-static code_at browsers_start(watch_way way)
+static code_at browsers_start(watch_way way, bool show)
 {
 	screenshare_fail why;
 	char addr[48];
@@ -1024,8 +1132,11 @@ static code_at browsers_start(watch_way way)
 	/* Like Player 2, wait on the page for the gadget's asynchronous bind.
 	 * There is no sender, capture or PIN while waiting. B releases the hold. */
 	if (on_cable() && !op_browser_addr(addr, sizeof addr)) return CODE_USB;
+	/* Invalidate a pending stop on every new sender attempt, even when
+	 * the previous route disappeared and the new start fails. */
+	if (!screenshare_on()) g_screenshare_session++;
 	webtheme_write(WEBTHEME_FILE, theme()->accent, look_square());
-	if ((why = screenshare_start(false)) == SCREENSHARE_OK) return CODE_ON;
+	if ((why = screenshare_start_choice(false, show)) == SCREENSHARE_OK) return CODE_ON;
 	uisound_play(DS_SOUND_DENY);
 	if (on_hotspot()) {
 		browser_link_end();
@@ -1043,7 +1154,7 @@ static code_at browsers_start(watch_way way)
  * on it, and A there tries again. The power button and Auto Off end the share
  * with the page (power_off's screenshare_leave). True when the power rule ran
  * over a game. */
-static bool screenshare_screen(app *a, const page_over *o, watch_way way)
+static bool screenshare_screen(app *a, const page_over *o, watch_way way, bool show)
 {
 	code_at at = screenshare_on() ? CODE_ON : CODE_STARTS;
 	bool done = false;
@@ -1074,7 +1185,7 @@ static bool screenshare_screen(app *a, const page_over *o, watch_way way)
 				screenshare_stop();
 				done = true;
 			} else if (at != CODE_STARTS && at != CODE_USB && at != CODE_HOT && (screenshare_running() || !recording_first())) {
-				const page_pass choice = choose_way(a, o, &way);
+				const page_pass choice = choose_way(a, o, &way, &show);
 
 				if (choice == PASS_GAME_ENDS || choice == PASS_OFF) {
 					g_code_page = false;
@@ -1087,7 +1198,7 @@ static bool screenshare_screen(app *a, const page_over *o, watch_way way)
 			}
 		}
 		levels_keys(&a->in, BOOST_HIDE);
-		if (!done && (at == CODE_USB || at == CODE_HOT || (at == CODE_STARTS && shown && plat_now_ms() - shown >= DS_MS_MOVE))) at = browsers_start(way);
+		if (!done && (at == CODE_USB || at == CODE_HOT || (at == CODE_STARTS && shown && plat_now_ms() - shown >= DS_MS_MOVE))) at = browsers_start(way, show);
 		screenshare_poll(a);
 		if (!done && at == CODE_ON && !screenshare_on()) {
 			browser_link_end();
@@ -1275,9 +1386,10 @@ static bool tv_page(app *a, const page_over *o)
 				uisound_play(DS_SOUND_ACCEPT);
 				g_tv_page = false;
 				watch_way way = WATCH_WIFI;
-				const page_pass choice = screenshare_on() ? PASS_ON : choose_way(a, o, &way);
+				bool show = false;
+				const page_pass choice = screenshare_on() ? PASS_ON : choose_way(a, o, &way, &show);
 
-				if (choice == PASS_OFF || choice == PASS_GAME_ENDS || (choice == PASS_ON && screenshare_screen(a, o, way))) {
+				if (choice == PASS_OFF || choice == PASS_GAME_ENDS || (choice == PASS_ON && screenshare_screen(a, o, way, show))) {
 					panel_close(a, lv, true);
 					return choice != PASS_OFF;
 				}
@@ -1363,7 +1475,10 @@ static bool tv_start(app *a, const cast_tv *tv)
 	char addr[16], own[48];
 
 	snprintf(addr, sizeof addr, "%d.%d.%d.%d", tv->addr[0], tv->addr[1], tv->addr[2], tv->addr[3]);
-	if (tvfind_near(tv) && sharetv_start(tv->name, addr, tv->port, false)) return true;
+	if (tvfind_near(tv) && sharetv_start(tv->name, addr, tv->port, false)) {
+		g_screenshare_session++;
+		return true;
+	}
 	uisound_play(DS_SOUND_DENY);
 	result_message(a, T(S_SCREENSHARE_ROW), T(op_net_addr(own, sizeof own) ? S_SCREENSHARE_NO_START : S_SCREENSHARE_WIFI_GONE));
 	return false;
@@ -1372,7 +1487,7 @@ static bool tv_start(app *a, const cast_tv *tv)
 /* The list of places: a phone or a computer, and each TV the network has. A
  * starts the share and its own page follows. True when the power rule ran
  * over a game. */
-static bool where_page(app *a, const page_over *o)
+static bool where_page(app *a, const page_over *o, bool show)
 {
 	const unsigned t0 = plat_now_ms();
 	const bool reopened = screenshare_on();
@@ -1423,7 +1538,7 @@ static bool where_page(app *a, const page_over *o)
 	tvfind_stop();
 	panel_close(a, lv, !a->running);
 	if (!picked) return false;
-	return sel ? tv_page(a, o) : screenshare_screen(a, o, WATCH_WIFI);
+	return sel ? tv_page(a, o) : screenshare_screen(a, o, WATCH_WIFI, show);
 }
 
 /* ---- the row's A ------------------------------------------------------------------- */
@@ -1432,19 +1547,20 @@ static bool row_open(app *a, const page_over *at)
 {
 	const page_over o = *at;
 	watch_way way = WATCH_WIFI;
+	bool show = false;
 	page_pass choice;
 
 	if (tv_now() != TV_OFF) return tv_page(a, &o);
 	if (screenshare_on()) {
 		/* Reopening a running share must not change its route. */
-		if (on_hotspot() || on_cable()) return screenshare_screen(a, &o, on_hotspot() ? WATCH_HOTSPOT : WATCH_USB);
-		return screenshare_tv_here() ? where_page(a, &o) : screenshare_screen(a, &o, WATCH_WIFI);
+		if (on_hotspot() || on_cable()) return screenshare_screen(a, &o, on_hotspot() ? WATCH_HOTSPOT : WATCH_USB, false);
+		return screenshare_tv_here() ? where_page(a, &o, show) : screenshare_screen(a, &o, WATCH_WIFI, false);
 	}
-	choice = choose_way(a, &o, &way);
+	choice = choose_way(a, &o, &way, &show);
 	if (choice != PASS_ON) return choice == PASS_GAME_ENDS;
 	if (recording_first()) return false;
-	if (way == WATCH_WIFI && screenshare_tv_here()) return where_page(a, &o);
-	return screenshare_screen(a, &o, way);
+	if (way == WATCH_WIFI && screenshare_tv_here()) return where_page(a, &o, show);
+	return screenshare_screen(a, &o, way, show);
 }
 
 bool screenshare_row_open_over(app *a, void (*backdrop)(app *a, void *ctx, float scrim),
@@ -1465,23 +1581,30 @@ void screenshare_row_open(app *a) { screenshare_row_open_over(a, NULL, NULL, NUL
 void screenshare_shot_draw(app *a)
 {
 	sharepanel_fresh();
+	/* Match pass_under: a list opens over the shelf on its own layer. */
+	if (shot_is("privacy-on") || shot_is("privacy-off") || shot_is("connections") ||
+	    shot_is("connections-off") || shot_is("connections-wait")) ui_scrim(a->r, 0);
+	if (shot_is("privacy-on") || shot_is("privacy-off")) {
+		ways_show(a, WATCH_WAYS, (bool[]){ false, true, true }, shot_is("privacy-off"));
+		return;
+	}
 	if (shot_is("connections")) {
-		ways_show(a, WATCH_HOTSPOT, (bool[]){ true, true, true });
+		ways_show(a, WATCH_HOTSPOT, (bool[]){ true, true, true }, false);
 		return;
 	}
 	if (shot_is("connections-off") || shot_is("connections-wait")) {
-		ways_show(a, shot_is("connections-off") ? WATCH_WIFI : WATCH_USB, (bool[]){ false, true, false });
+		ways_show(a, shot_is("connections-off") ? WATCH_WIFI : WATCH_USB, (bool[]){ false, true, false }, false);
 		return;
 	}
 	if (shot_is("hotspot-address")) {
 		g_via.kind = WEBWAY_HOTSPOT;
-		code_show(a, CODE_ON, pose_name("http://10.42.1.1:81/#Zr8kQ2mXv7Lp4TnB"), "zyperos.local", pose_code("4071"), 0, false);
+		code_show(a, CODE_ON, pose_name("http://10.42.1.1:81/#Zr8kQ2mXv7Lp4TnB"), pose_name("10.42.1.1:81"), pose_code("4071"), 0, false);
 		g_via.kind = WEBWAY_WIFI;
 		return;
 	}
 	if (shot_is("hotspot")) {
 		network_show(a, pose_name("WIFI:T:WPA;S:ZyperOS-7A2B;P:demo1234;;"), pose_name("ZyperOS-7A2B"),
-		             pose_name("demo1234"), "zyperos.local", pose_code("4071"));
+		             pose_name("demo1234"), pose_name("10.42.1.1:81"), pose_code("4071"));
 		return;
 	}
 	if (screenshare_tv_here() && !strncmp(g_shot_screenshare, "where", 5)) {
@@ -1507,5 +1630,5 @@ void screenshare_shot_draw(app *a)
 	          : shot_is("no-start") ? CODE_NO_START : shot_is("no-picture") ? CODE_NO_PICTURE : shot_is("stopped") ? CODE_STOPPED : CODE_ON,
 	          pose_name(shot_is("code-long") ? "http://255.255.255.255:83/#Zr8kQ2mXv7Lp4TnB" : "http://192.168.1.45:81/#Zr8kQ2mXv7Lp4TnB"),
 	          pose_name(shot_is("code-long") ? "255.255.255.255:83" : "zyperos.local"), shot_is("nopin") ? "" : pose_code("4071"),
-	          shot_is("watching") || shot_is("smaller") || shot_is("nopin") ? 2 : 0, shot_is("smaller"));
+	          shot_is("watching") || shot_is("watching-open") || shot_is("smaller") || shot_is("nopin") ? 2 : 0, shot_is("smaller"));
 }

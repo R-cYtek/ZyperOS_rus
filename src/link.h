@@ -463,4 +463,6 @@ const char  *link_code(void);
 /* The host being joined or asked (LINK_JOIN_JOINING, LINK_JOIN_ASKING) */
 const char  *link_joining_name(void);
 
+/* Changes when the radio owner is replaced during a confirmation. */
+unsigned link_radio_session(void);
 #endif

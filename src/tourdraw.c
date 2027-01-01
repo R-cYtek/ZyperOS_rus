@@ -367,6 +367,7 @@ static float lesson_cx(const tour *t, uint32_t now)
 	const bool told = t->done && t->other_took != IN_NONE, offer = tour_other_up(t, now);
 	const float cx = words_cx(st->title, told ? NULL : tour_line(t), told ? NULL : st->note);
 
+	if (t->game == TG_SHEET) return words_cx(st->title, tour_line(t), tour_note(t, now));
 	if (!t->done && !offer) return cx;
 	return lerpf(cx, fminf(cx, words_cx(NULL, tour_line(t), tour_note(t, now))),
 	             told ? 1.0f : tour_ease(TC_OUT, now, offer ? tour_other_at(t) : t->done_at, DS_MS_MOVE));
@@ -927,11 +928,23 @@ static void power_demo(SDL_Renderer *r, float t, bool zyper_on, const tour_hooks
  * closing as the game goes back into its card, the launch zoom run back
  * (11.10's Go Back), held, and the game again. The player's own MENU opens
  * the menu and holds it open for X; their X runs the rest. */
-static void quit_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+static void game_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
 {
 	const float xp = tour_part_press(t, TP_X, now);
 	float open, zoomed;
 
+	if (t->step == TOUR_QUICK || t->game == TG_SHEET) {
+		/* The game never leaves this lesson. The second MENU reveals
+		 * the same sheet as the SELECT lesson, on the same clock. */
+		const float back = t->done ? tour_ease(TC_IN, now, t->done_at, DS_MS_EXIT) : 0.0f;
+
+		zoom(r, 1.0f, now, hk);
+		if (t->game != TG_PLAY && !(t->done && t->game == TG_SHEET))
+			menu_panel_x(r, t->game == TG_MENU ? tour_ease(TC_OUT, now, t->moved_at, DS_MS_MOVE) : 1.0f - back, xp);
+		if (t->game == TG_SHEET) sheet_scene(tour_ease(TC_OUT, now, t->moved_at, DS_MS_CURTAIN) * (1.0f - back), hk);
+		else if (t->game == TG_RETURN) sheet_scene(1.0f - tour_ease(TC_IN, now, t->moved_at, DS_MS_EXIT), hk);
+		return;
+	}
 	if (t->done) {
 		/* the player's X: the menu closes, the game goes into its card */
 		open = 1.0f - tour_ease(TC_IN, now, t->done_at, DS_MS_EXIT);
@@ -940,7 +953,7 @@ static void quit_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_
 		if (open > 0.0f) menu_panel_x(r, open, xp);
 		return;
 	}
-	if (t->moves > 0) {
+	if (t->game != TG_PLAY) {
 		/* their MENU: the menu opens over the game and waits for X */
 		zoom(r, 1.0f, now, hk);
 		menu_panel_x(r, tour_ease(TC_OUT, now, t->moved_at, DS_MS_MOVE), xp);
@@ -1216,8 +1229,8 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 			            in * (1.0f - out));
 		return;
 	}
-	if (t->step == TOUR_QUIT) {
-		quit_stage(r, t, now, hk);
+	if (t->step == TOUR_QUIT || t->step == TOUR_QUICK) {
+		game_stage(r, t, now, hk);
 		return;
 	}
 	/* The sticks' measure, the caller's: its gauge in the stage */
@@ -1331,6 +1344,13 @@ static void glyph(SDL_Renderer *r, const tour *t, tour_step s, float cx, float c
 	const int x = (int)lroundf(cx + g_ox), y = (int)lroundf(cy + g_oy);
 
 #define P(p) tour_part_press(t, (p), now)
+	if (t->game >= TG_SHEET) {
+		const bool both = s == TOUR_QUICK && t->done && t->game == TG_SHEET;
+
+		ui_button_pressed(r, both ? "MENU" : "B", x, y, both ? 64 : 96, UI_BUTTON_PLAIN,
+		                  P(both ? TP_MENU : TP_B), k, op);
+		return;
+	}
 	switch (st->glyph) {
 	case TG_FACE: {
 		static const tour_part face[4] = { TP_A, TP_B, TP_X, TP_Y };
@@ -1379,12 +1399,12 @@ static void glyph(SDL_Renderer *r, const tour *t, tour_step s, float cx, float c
 		w = wa + ws + wb;
 		x0 = cx - w / 2.0f;
 		ui_button_pressed(r, a, (int)lroundf(cx + (x0 + wa / 2.0f - cx) * k + g_ox), y, 64,
-		                  UI_BUTTON_PLAIN, P(part_named(a)), k, op);
+		                  UI_BUTTON_PLAIN, s == TOUR_QUICK && t->game == TG_MENU ? 0.0f : P(part_named(a)), k, op);
 		words(r, UI_F_META, then ? "," : "+",
 		      cx + (x0 + wa + (then ? 10.0f : ws / 2.0f) - cx) * k, cy, then ? -1 : 0,
 		      theme()->text_dim, 1.0f);
 		ui_button_pressed(r, b, (int)lroundf(cx + (x0 + wa + ws + wb / 2.0f - cx) * k + g_ox), y, 64,
-		                  UI_BUTTON_PLAIN, P(part_named(b)), k, op);
+		                  UI_BUTTON_PLAIN, s == TOUR_QUICK && t->game == TG_PLAY ? 0.0f : P(part_named(b)), k, op);
 		/* Leave a Game's keys, each pressed in its turn: a check on each
 		 * glyph's top-left corner as it counts, so MENU is seen counted
 		 * while the lesson waits for X (the Pixel 2 test of 1.1.1-test.3)

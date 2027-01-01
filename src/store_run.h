@@ -79,7 +79,7 @@ bool stq_take_look(stm_status *st);
 
 /* Counters that step when something may have changed, for whoever keeps a
  * copy: the kept list (a refresh or auto ended), the apps on the card or
- * what the store says of them (state.txt), and pictures: at each file that
+ * what the store says of them (state-<level>.txt), and pictures: at each file that
  * came, and at a look's end */
 unsigned stq_gen_list(void);
 unsigned stq_gen_apps(void);
@@ -95,7 +95,7 @@ const char *stq_art_looked(int k);
  * since: true once, for whoever asks for the list again (stm_again) */
 bool stq_look_again(void);
 
-/* The shelf was built (src/apps_screen.c): state.txt is asked for again
+/* The shelf was built (src/apps_screen.c): state-<level>.txt is asked for again
  * when it is older than the kept list, once for each list */
 void stq_shelf_built(void);
 /* The store was left; `updates` wait in it */
@@ -140,6 +140,8 @@ typedef struct {
 	/* STW_CONSENT (src/store_run.c's own): a consent held to the kept
 	 * list's record of the app, as the card has it now */
 	stm_consent consent;
+	bool stick;
+	const char *first; /* immutable for this launcher */
 	bool holds;
 } stw_req;
 

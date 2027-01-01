@@ -245,6 +245,10 @@ int main(void)
 		pk_scene s = { .lw = LW, .lh = LH };
 
 		CHECK(pkover_union(&s).w == 0, "nothing up: no picture");
+		/* A 30 pixel sign on the small panel, then the five pixel gap. */
+		s.layer[PK_LAYER_REC] = (pk_layer){ scratch, 580, 0, 60, 30 };
+		s.disc = true;
+		CHECK(pkover_union(&s).y == 0 && pkover_union(&s).h == 54, "space below the corner for the low battery disc");
 	}
 
 	printf("frames a second, from the framebuffer at each blank:\n");

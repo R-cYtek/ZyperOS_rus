@@ -9,11 +9,8 @@
  * portkeys does. While nothing is recorded and somebody watches the screen
  * live (src/sharesign.h) it is the pill's second kind, in the same place.
  *
- * Here it stands in the top bar's row (src/topbar.h), left of the marks that
- * the frame on the panel has there (corner_left), so each can be read. On a
- * frame with none it ends where the bar does, as over a game (recpill_place).
- * The bar knows nothing of it: the frame, and so the video, has every mark at
- * its place. */
+ * The box stays at the outer top right, above the marks. The panel has
+ * the sign, the outgoing picture only the normal top bar. */
 #include "sysrec.h"
 
 #include <stdbool.h>

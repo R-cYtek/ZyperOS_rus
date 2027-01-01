@@ -11,9 +11,7 @@ in while File Transfer takes a file waits for the file; one that goes does not.
 import importlib.machinery
 import http.client
 import importlib.util
-import itertools
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -53,51 +51,27 @@ def to_menu_row(w, tab, row):
     return w.at(tab) and w.to('down', row, tab, most=24)
 
 
-def pins(w):
-    """The PINs the screen can be showing. Its digits are drawn one by one and
-    the log says a string once a run, so a digit the PIN has twice is there
-    once: at most seven PINs give the same line of first digits."""
-    def digits():
-        after = w.drawn()
-        after = after[after.index('PIN') + 1:] if 'PIN' in after else []
-        return ''.join(s for s in after if re.fullmatch(r'\d', s))
-
-    if not dw.until(digits, 10):
-        return []
-    time.sleep(0.5)     # the rest of that frame's
-    seen = digits()
-    return [''.join(p) for p in itertools.product(seen, repeat=4) if ''.join(dict.fromkeys(p)) == seen]
-
-
 def upload(w):
     """Half a file sent to File Transfer's page, signed in; the connection the
     other half goes on, or None"""
-    maybe = pins(w)
+    if not dw.until(lambda: 'PIN' in w.drawn(), 10):
+        return None
     for port in (80, 8080, 8081):
         h = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
-        for pin in maybe:
-            r = None
-            for _ in range(2):
-                try:
-                    h.request('POST', '/api/auth', pin)
-                    r = h.getresponse()
-                    r.read()
-                except (OSError, http.client.HTTPException):
-                    break
-                if r.status != 429:
-                    break
-                h.close()           # the server's end of it goes meanwhile
-                time.sleep(31)      # five wrong ones: the page's own wait
-            if r is None:
-                break
-            if r.status != 200:
-                continue
-            h.putrequest('PUT', '/api/file?p=roms/NES/hdmi-wait.nes')
-            h.putheader('Cookie', r.getheader('Set-Cookie').split(';')[0])
-            h.putheader('Content-Length', str(2 * len(HALF)))
-            h.endheaders()
-            h.send(HALF)
-            return h
+        try:
+            h.request('POST', '/api/auth', dw.pin(w.sock))
+            r = h.getresponse()
+            r.read()
+        except (OSError, http.client.HTTPException):
+            continue
+        if r.status != 200:
+            continue
+        h.putrequest('PUT', '/api/file?p=roms/NES/hdmi-wait.nes')
+        h.putheader('Cookie', r.getheader('Set-Cookie').split(';')[0])
+        h.putheader('Content-Length', str(2 * len(HALF)))
+        h.endheaders()
+        h.send(HALF)
+        return h
     return None
 
 

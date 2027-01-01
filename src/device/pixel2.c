@@ -1705,7 +1705,9 @@ static void backlight_watch(void)
 
 static int mixer_fd = -1;
 static int cur_vol = -1, cur_bright = -1;
-static int jack_was = -1;
+/* -1 is an actual failed reading on Pixel 2, distinct from handover. */
+#define JACK_UNSET (-2)
+static int jack_was = JACK_UNSET;
 
 static bool write_file(const char *path, const char *text)
 {
@@ -1744,8 +1746,17 @@ static int jack_state(void)
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
 
-/* For the volume's window: a jack not known is the speaker's */
+/* Report a plug only if the switch confirms it. */
 static int jack_present(void) { return jack_state() == 1; }
+
+static int volume_route(int state)
+{
+#ifdef RK_GAIN_HEADPHONES
+	return state;
+#else
+	return state == 1;
+#endif
+}
 
 static void ctl_write(const char *name, long raw)
 {
@@ -1783,9 +1794,13 @@ static bool tv_quiet_now(void)
 	return spkquiet_cuts(true, tv_quiet.all, jack_state(), d == AOUT_USB, d == AOUT_BT);
 }
 
-static void apply_volume(int v)
+static void apply_volume_on(int v, int route)
 {
-	int hp = jack_present();
+#ifdef RK_GAIN_HEADPHONES
+	int hp = RK_GAIN_HEADPHONES(route);
+#else
+	int hp = route != 0;
+#endif
 	bool quiet = tv_quiet_now();
 #if RK_FN_SW >= 0
 	/* The switch cuts as level 0 does, on every route that applies a
@@ -1795,13 +1810,18 @@ static void apply_volume(int v)
 	long raw = px2_gain_raw(spkquiet_cut(v, false, quiet) ? 0 : v, hp);
 #endif
 
-	jack_was = hp;
+	jack_was = route;
 	tv_quiet_was = quiet;
 	cur_vol = v;
 	ctl_write(GAIN_CTL, raw);
 	/* Never cut for a TV: the share takes this volume off again, which it
 	 * cannot at 0 (src/speakerquiet.h) */
 	ctl_write(USB_CTL, px2_usb_raw(v));
+}
+
+static void apply_volume(int v)
+{
+	apply_volume_on(v, volume_route(jack_state()));
 }
 
 /* alsa-lib makes the USB control itself the first time something plays
@@ -2303,22 +2323,24 @@ void plat_display_plain(void)
 void plat_audio_jack_poll(void)
 {
 	static int said = -1;
-	int hp = jack_present();
+	int state = jack_state();
+	int route = volume_route(state);
 
-	if (jack_fd >= 0 && hp != said) {
-		fprintf(stderr, "audio: headphone jack %s (the kernel's switch)\n", hp ? "in" : "out");
-		said = hp;
+	if (state >= 0 && state != said) {
+		fprintf(stderr, "audio: headphone jack %s (the kernel's switch)\n", state ? "in" : "out");
+		said = state;
 	}
-	if (!aout_should_reapply(jack_was, hp != 0, cur_vol >= 0)) {
+	if (cur_vol < 0) return;
+	if (route == jack_was) {
 		/* A TV that began to play the sound, or stopped: the speaker's cut
 		 * comes or goes with no plug moved */
-		if (cur_vol >= 0 && tv_quiet_now() != tv_quiet_was) apply_volume(cur_vol);
+		if (tv_quiet_now() != tv_quiet_was) apply_volume_on(cur_vol, route);
 		return;
 	}
 	/* A plug in or out closes the volume boost: the new output starts at
 	 * the top without it (src/levels.c), the first poll aside */
-	if (jack_was >= 0) levels_output_changed();
-	apply_volume(cur_vol);
+	if (jack_was != JACK_UNSET) levels_output_changed();
+	apply_volume_on(cur_vol, route);
 }
 
 bool plat_headphones_present(void) { return jack_present() != 0; }
@@ -3073,13 +3095,13 @@ bool plat_muted(void) { return muted == 1; }
 
 /* What this side knew of the switch was formed while it drove; a game just
  * did, so it is read again, as the jack is */
-void device_levels_forget(void) { jack_was = -1; muted = -1; }
+void device_levels_forget(void) { jack_was = JACK_UNSET; muted = -1; }
 #else
 /* No FN switch on this device. */
 bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 bool plat_muted(void) { return false; }
 
-void device_levels_forget(void) { jack_was = -1; }
+void device_levels_forget(void) { jack_was = JACK_UNSET; }
 #endif
 
 /* Where the launcher has the level it is written at once, as plat_mute_poll

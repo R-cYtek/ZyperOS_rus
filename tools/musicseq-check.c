@@ -2,8 +2,7 @@
 /* The order of Downloads' music lane (src/musicseq.h) with parts of the
  * check's own: the covers and then the lyrics as one run with one count; a
  * part with nothing to ask about passed over; no part with anything, no
- * run; a part that stops for a reason ends the run there, the next never
- * begun; and an end while a part runs cancels that part and no other. */
+ * run; busy covers can hand over to lyrics, a lost network stops both; and an end while a part runs cancels that part and no other. */
 #include <stdio.h>
 #include <string.h>
 
@@ -18,13 +17,14 @@ static int fails;
 
 /* A part: `n` to ask about, one a step, every other one found; it stops
  * with `stop_at` asked about, for `why`, when that is set */
-typedef struct { int n, at, begun, cancelled, stop_at; const char *why; const char *name; } fake;
+typedef struct { int n, at, begun, cancelled, stop_at; const char *why; const char *name; bool busy; } fake;
 static fake g_f[2];
 
 static int begin_of(fake *f) { f->begun++; f->at = 0; return f->n; }
 static void step_of(fake *f, musicseq_step_t *out)
 {
 	f->at++;
+	out->covers_busy = f->busy;
 	out->done = f->at;
 	out->found = (f->at + 1) / 2;
 	snprintf(out->now, sizeof out->now, "%s %d", f->name, f->at);
@@ -90,6 +90,53 @@ int main(void)
 	set(0, 0);
 	CHECK(!musicseq_begin(PARTS) && !musicseq_running(), "a run of nothing began");
 
+	/* The same words can mean different causes. Only the flag decides. */
+	set(5, 4);
+	g_f[0].why = "The network stopped answering";
+	g_f[0].busy = true;
+	g_f[0].stop_at = 3;
+	CHECK(musicseq_begin(PARTS), "busy covers");
+	for (int i = 0; i < 3; i++) CHECK(musicseq_step(0), "handover step %d", i);
+	musicseq_status_get(&st);
+	CHECK(st.part == 2 && st.done == 3 && st.n == 7 && !st.problem[0] && !st.now[0], "handover counters");
+	run(&st);
+	CHECK(g_f[1].begun == 1 && st.done == 7 && st.found[0] == 2 && st.found[1] == 2 &&
+	      !strcmp(st.problem, g_f[0].why), "lost cover warning or skipped lyrics");
+
+	set(5, 0);
+	g_f[0].why = "covers";
+	g_f[0].busy = true;
+	g_f[0].stop_at = 3;
+	CHECK(musicseq_begin(PARTS) && run(&st) && st.done == 3 && st.n == 5 &&
+	      !strcmp(st.problem, "covers"), "no lyrics available");
+
+	set(5, 4);
+	g_f[0].why = "covers";
+	g_f[0].busy = true;
+	g_f[0].stop_at = 3;
+	g_f[1].why = "card";
+	g_f[1].stop_at = 1;
+	CHECK(musicseq_begin(PARTS) && run(&st) && st.done == 4 && !strcmp(st.problem, "card"), "card stop wins");
+
+	/* Cancellation at the handover wins over the pending warning. */
+	set(5, 4);
+	g_f[0].why = "covers";
+	g_f[0].busy = true;
+	g_f[0].stop_at = 3;
+	CHECK(musicseq_begin(PARTS), "cancel at handover");
+	for (int i = 0; i < 3; i++) CHECK(musicseq_step(0), "cover step %d", i);
+	musicseq_end();
+	musicseq_status_get(&st);
+	CHECK(!musicseq_running() && !musicseq_step(0) && !st.problem[0] && st.done == 3 &&
+	      g_f[1].cancelled == 1 && !g_f[1].at, "cancelled handover still fetched lyrics");
+
+	/* A rescan ended covers without an error. Count only the jobs it finished. */
+	set(5, 4);
+	g_f[0].why = "";
+	g_f[0].stop_at = 2;
+	CHECK(musicseq_begin(PARTS) && run(&st) && st.done == 6 && st.n == 6 && !st.problem[0],
+	      "rescan credited unfinished covers or retained a warning");
+
 	/* The covers stop for the network: the run ends there, no lyrics */
 	set(5, 4);
 	g_f[0].why = "The network stopped answering";
@@ -98,6 +145,15 @@ int main(void)
 	run(&st);
 	CHECK(!musicseq_running() && !strcmp(st.problem, "The network stopped answering") && st.done == 3 && st.n == 5 &&
 	      g_f[1].begun == 0, "the covers stopped for a reason: '%s', %d / %d, the lyrics begun %d", st.problem, st.done, st.n, g_f[1].begun);
+
+	/* A user cancellation while covers run must never start lyrics. */
+	set(5, 4);
+	CHECK(musicseq_begin(PARTS) && musicseq_step(0), "start covers before cancellation");
+	musicseq_end();
+	musicseq_end();
+	musicseq_status_get(&st);
+	CHECK(g_f[0].cancelled == 1 && !g_f[1].begun && !g_f[1].cancelled && !musicseq_running() &&
+	      !musicseq_step(1) && st.done == 1 && !st.problem[0], "a cancellation started lyrics or lost the count");
 
 	/* Stopped while the lyrics run: that part cancelled, and no other */
 	set(1, 4);
@@ -112,6 +168,6 @@ int main(void)
 	CHECK(g_f[1].cancelled == 1, "an end with nothing running cancelled a part");
 	if (fails) { fprintf(stderr, "musicseq-check: %d failed\n", fails); return 1; }
 	printf("musicseq-check: the covers then the lyrics as one count, a part with nothing passed over, no run of nothing, "
-	       "a part's reason ending the run, an end cancelling the part that runs\n");
+	       "busy covers yielding to lyrics, network loss stopping both, cancellation ending the active part\n");
 	return 0;
 }

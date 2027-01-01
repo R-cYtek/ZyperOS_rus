@@ -37,7 +37,10 @@
  * the meaning it had. An app says the level it was written for in zy_config;
  * a library of a lower level refuses it in words.
  *
- * Level 1 so far: the screen, the buttons and the sticks, the app's life
+ * Level 2 adds zy_sheet_draw and zy_sheet_row_box. An app that uses
+ * either call sets both its manifest and zy_config to level 2.
+ *
+ * Level 1: the screen, the buttons and the sticks, the app's life
  * (pause, resume, quit), its folders and its saves, what it is allowed; the
  * system's look: the theme's colors and the language, text in the system's
  * typeface, round shapes, each button's glyph as this handheld prints it,
@@ -79,8 +82,7 @@
  * the cursor (zy_details), with Favorite and Delete inside it where an app
  * has them. "The buttons" has the rule whole.
  *
- * Level 1, later pieces, not in this header yet (nothing here pretends to
- * be them):
+ * These planned calls have no API level yet:
  *   - sound through a call of its own (until then: SDL's audio on its
  *     default device, which goes through the player's equalizer as a
  *     port's does)
@@ -105,7 +107,7 @@ extern "C" {
 #endif
 
 /* The level this header describes */
-#define ZY_API 1
+#define ZY_API 2
 
 #if defined(__GNUC__) || defined(__clang__)
 #define ZY_PUBLIC __attribute__((visibility("default")))
@@ -1566,7 +1568,8 @@ typedef struct {
 	unsigned            now;                   /* zy_time as the frame began, for every call of the frame; 0 to read it at each */
 } zy_sheet;
 
-/* Draw the scrim over the page and the sheet on it. Returns the first row
+/* Draw the scrim over the page and the sheet on it. API level 2.
+ * Returns the first row
  * in sight: `top`, or as little past it as brings the cursor's row in; the
  * app keeps it for the next frame. While the sheet rises zy_sliding is
  * true, so an app that draws when something changes draws the next frame
@@ -1579,7 +1582,7 @@ ZY_PUBLIC int zy_sheet_draw(zy_app *app, const zy_sheet *sheet);
 /* Where row `row` of that sheet is drawn, in units, between the panel's
  * paddings: for a value that is no word, which the app draws itself over
  * the sheet (a scale of dots), its right end at x + w. Any of the four may
- * be NULL. False for a row that is not in sight. While the sheet rises its
+ * be NULL. API level 2. False for a row that is not in sight. While the sheet rises its
  * place is the clock's: put zy_time in the sheet's `now` once a frame, and
  * the value stands on its row. */
 ZY_PUBLIC bool zy_sheet_row_box(zy_app *app, const zy_sheet *sheet, int row, int *x, int *y, int *w, int *h);

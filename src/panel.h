@@ -127,6 +127,8 @@ typedef struct {
 	 * MENU opens on the systems row, and no other. MENU_ZYPEROS is Wi-Fi,
 	 * About and the sign-ins too, so the accent cannot say it. */
 	bool     zyper;
+	/* Only the first menu. Its child pages keep MENU as the way out. */
+	bool     quick_menu;
 	/* The row the cursor starts on: 0, the first, unless a screen says
 	 * otherwise (MENU > Language starts on the language that is on) */
 	int      start_sel;
@@ -220,6 +222,7 @@ typedef struct {
  * How a screen ended, for the callers that act differently on each. */
 typedef enum {
 	MENU_LEFT_BACK,     /* B or MENU, the ordinary way out */
+	MENU_LEFT_SHEET,    /* like Back, but the sheet already drew the exit */
 	MENU_LEFT_SCREEN,   /* the screen's own handler said so */
 	MENU_LEFT_GONE      /* quit, power, or nothing left to show */
 } menu_exit;
@@ -590,7 +593,8 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_SHARE: Share Screen's list of places and a TV's page
  * (src/sharepanel.h), its look in the accent */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
-       PANEL_LINK, PANEL_CONFIRM, PANEL_CODE, PANEL_SHARE };
+       PANEL_LINK, PANEL_CONFIRM, PANEL_CODE, PANEL_SHARE,
+       PANEL_MENU_ROOT, PANEL_MENU_PAUSED };
 typedef struct {
 	bool     run;            /* ours runs now, as `mode`, and has the name (mdns) */
 	bool     up;             /* sshlink_start or sshlink_start_net said yes */
@@ -1062,7 +1066,7 @@ typedef struct {
 typedef enum {
 	SELECT_NOT,                /* not pressed, or refused */
 	SELECT_BACK,               /* opened, and back on the page: it draws again */
-	SELECT_RESUME,             /* the page and every menu close, g_menu_closing said: the
+	SELECT_RESUME,             /* MENU closed both, or the page and every menu close: the
 	                            * paused game is to go on, for a recording that begins with
 	                            * it, MP4 under them opens Now Playing (sheet_mp4_asks), or
 	                            * the shelf itself is wanted (sheet_shelf) */

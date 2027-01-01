@@ -5,6 +5,7 @@
 #include "logsaved.h"
 #include "reportcard.h"  /* REPORT_CARD_DIR */
 #include "pminstall.h"   /* PM_FOLDER, PM_LOG */
+#include "portcmd.h"
 #include "spawn.h"
 
 #include <ctype.h>
@@ -435,18 +436,98 @@ void logpack_mask_syncthing(char *line, size_t cap)
 
 /* ---- the pack ------------------------------------------------------------- */
 
+/* launch.sh rotates .1 through .9. During the handoff the last log
+ * can still be .prev. Select and filter exactly the same files. */
+static bool boot_log(const char *name)
+{
+	static const char base[] = "zyperos.log";
+	const char *suffix;
+
+	if (strncmp(name, base, sizeof base - 1)) return false;
+	suffix = name + sizeof base - 1;
+	return !*suffix || !strcmp(suffix, ".prev") ||
+	       (suffix[0] == '.' && suffix[1] >= '1' && suffix[1] <= '9' && !suffix[2]);
+}
+
+typedef enum { CMD_NONE, CMD_BOOT, CMD_PORT } cmd_source;
+
+/* launch.sh appends the exit status even when the last write did not
+ * finish its line. Only split a trailing marker with a decimal status.
+ * Preserve the marker while masking the preceding fragment separately. */
+static char *command_exit(char *raw)
+{
+	static const char marker[] = "port: ended, ";
+	char *end = raw + strcspn(raw, "\r\n"), *p = end;
+
+	while (p > raw && p[-1] >= '0' && p[-1] <= '9') p--;
+	if (p == end || (size_t)(p - raw) < sizeof marker - 1) return NULL;
+	p -= sizeof marker - 1;
+	return !memcmp(p, marker, sizeof marker - 1) ? p : NULL;
+}
+
+/* A progress label can supply the first ": " before a helper's path.
+ * Look for the numbered exec diagnostic without guessing where the
+ * path starts. Keep ordinary numbered progress and file errors. */
+static bool numbered_exec(const char *raw)
+{
+	const char *p = raw;
+
+	while ((p = strstr(p, ": exec: "))) {
+		const char *digits = p;
+
+		while (digits > raw && digits[-1] >= '0' && digits[-1] <= '9') digits--;
+		if (digits < p && digits - raw >= 2 && !memcmp(digits - 2, ": ", 2)) return true;
+		p += 8;
+	}
+	return false;
+}
+
+/* A shell error in the boot log can come from startup or an App.
+ * Mask it there too, but only label a marked port run, a port's own
+ * log or an explicit summary as a port diagnostic. */
+static void command_record(char *line, size_t cap, const char *raw, cmd_source source,
+                           bool *in_port, portcmd_list *seen)
+{
+	char word[PORTCMD_SIZE];
+	const char *name;
+
+	if (source == CMD_BOOT) {
+		if (!strncmp(raw, "port: /", 7)) {
+			*in_port = true;
+			seen->used = 0;
+		} else if (!strncmp(raw, "app: ", 5)) {
+			*in_port = false;
+		}
+	}
+	name = portcmd_read(raw, word, true);
+	/* A progress fragment can run straight into a shell or wrapper
+	 * diagnostic. The command's start is ambiguous: keep no raw text
+	 * from that record. This fallback applies only to the report copy. */
+	if (!name && (((strstr(raw, "sh: ") || numbered_exec(raw)) &&
+	              (strstr(raw, ": not found") || strstr(raw, ": command not found"))) ||
+	             (strstr(raw, "can't execute '") && strstr(raw, "': No such file or directory"))))
+		name = PORTCMD_OTHER;
+	if (!name) memcpy(line, raw, strlen(raw) + 1);
+	else if (!*in_port && strncmp(raw, PORTCMD_PREFIX, sizeof PORTCMD_PREFIX - 1))
+		snprintf(line, cap, "shell: missing command %s\n", name);
+	else if (portcmd_seen(seen, name)) line[0] = 0;
+	else snprintf(line, cap, PORTCMD_PREFIX "%s\n", name);
+}
+
 /* `in` copied to `to`, every line masked, and closed. With `tail` above 0,
  * only the last `tail` bytes of a longer file, from its first whole line:
  * wifi.log grows for as long as the radio stays on (it is cut when the radio
  * starts), and the pack must stay small whatever its size. */
 static bool copy_masked_from(FILE *in, const char *to,
                              const char *const *secrets, int n, long tail,
-                             void (*more)(char *, size_t))
+                             void (*more)(char *, size_t), cmd_source source)
 {
 	FILE *out;
 	char *raw = NULL, *line = NULL;
 	size_t rawcap = 0, cap = 0;
 	ssize_t len;
+	portcmd_list seen = { 0 };
+	bool in_port = source == CMD_PORT;
 
 	if (!(out = fopen(to, "w"))) { fclose(in); return false; }
 	if (tail > 0 && fseek(in, 0, SEEK_END) == 0 && ftell(in) > tail) {
@@ -474,10 +555,54 @@ static bool copy_masked_from(FILE *in, const char *to,
 			line = more_room;
 			cap = room;
 		}
-		memcpy(line, raw, (size_t)len + 1);
-		logpack_mask_line(line, cap, secrets, n);
-		if (more) more(line, cap);
-		fputs(line, out);
+		if (source == CMD_NONE) {
+			memcpy(line, raw, (size_t)len + 1);
+			logpack_mask_line(line, cap, secrets, n);
+			if (more) more(line, cap);
+			fputs(line, out);
+			continue;
+		}
+		if (memchr(raw, 0, (size_t)len)) continue;
+		/* A progress update can end in CR alone. Never send any bytes
+		 * past the record we parsed. Keep ordinary CR and CRLF intact.
+		 * Older summaries can follow unfinished output without a break. */
+		for (char *part = raw; *part; ) {
+			char *next = part + strcspn(part, "\r\n"), *tag, *ended;
+			char saved, word[PORTCMD_SIZE];
+
+			if (*next == '\r') next++;
+			if (*next == '\n') next++;
+			saved = *next;
+			*next = 0;
+			ended = command_exit(part);
+			if (ended) *ended = 0;
+			tag = strstr(part, PORTCMD_PREFIX);
+			/* A diagnostic can itself contain the summary marker.
+			 * In that case mask the entire diagnostic, including its path. */
+			if (tag && tag != part && !portcmd_read(part, word, true)) {
+				*tag = 0;
+				command_record(line, cap, part, source, &in_port, &seen);
+				logpack_mask_line(line, cap, secrets, n);
+				fputs(line, out);
+				if (*line && line[strlen(line) - 1] != '\n') fputc('\n', out);
+				*tag = PORTCMD_PREFIX[0];
+				part = tag;
+			}
+			command_record(line, cap, part, source, &in_port, &seen);
+			if (ended) {
+				/* Rejoin before masking. No part of an exit line should
+				 * bypass the normal filters, even across the boundary. */
+				size_t used = strlen(line);
+
+				*ended = 'p';
+				snprintf(line + used, cap - used, "%s", ended);
+				if (source == CMD_BOOT) in_port = false;
+			}
+			logpack_mask_line(line, cap, secrets, n);
+			fputs(line, out);
+			*next = saved;
+			part = next;
+		}
 	}
 	free(raw);
 	free(line);
@@ -492,7 +617,10 @@ static bool copy_masked(const char *from, const char *to,
 {
 	FILE *in = fopen(from, "r");
 
-	return in && copy_masked_from(in, to, secrets, n, tail, more);
+	const char *name = strrchr(from, '/');
+
+	return in && copy_masked_from(in, to, secrets, n, tail, more,
+	                              boot_log(name ? name + 1 : from) ? CMD_BOOT : CMD_NONE);
 }
 
 /* ---- the ports' own logs -------------------------------------------------- */
@@ -548,7 +676,7 @@ static bool pack_one_port_log(int pfd, const char *folder, const char *name, con
 	snprintf(path, sizeof path, "%s/ports/%s", dir, folder);
 	if (mkdir(path, 0755) != 0 && errno != EEXIST) { fclose(in); return false; }
 	snprintf(path, sizeof path, "%s/ports/%s/%s", dir, folder, name);
-	if (!copy_masked_from(in, path, secrets, n, tail, NULL)) return false;
+	if (!copy_masked_from(in, path, secrets, n, tail, NULL, CMD_PORT)) return false;
 	when.actime = when.modtime = st.st_mtime;
 	utime(path, &when);
 	return true;
@@ -678,7 +806,7 @@ static bool pack_setup(const logpack_setup *s, const char *dir, const char *cons
 
 	if (!s || !s->len || !(mem = fmemopen(s->text, s->len, "r"))) return false;
 	snprintf(path, sizeof path, "%s/" LOGPACK_SETUP, dir);
-	return copy_masked_from(mem, path, secrets, n, 0, NULL);
+	return copy_masked_from(mem, path, secrets, n, 0, NULL, CMD_NONE);
 }
 
 static bool run(char *const argv[])
@@ -728,7 +856,7 @@ static void (*more_for(const char *name))(char *, size_t)
  * is not one of them: logpack_build takes it as text, never from the card */
 static bool packed(const char *name)
 {
-	return !strncmp(name, "zyperos.log", 10) || !strcmp(name, "usb.log") ||
+	return boot_log(name) || !strcmp(name, "usb.log") ||
 	       !strcmp(name, "kernel.log") ||
 	       !strcmp(name, "wifi.log") || !strcmp(name, "wifi.log.1") ||
 	       !strcmp(name, "syncthing.log") ||

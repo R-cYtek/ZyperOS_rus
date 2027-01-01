@@ -51,6 +51,8 @@ void ds_keys_set(const dev_button *table, int n);
  * (src/menubutton.h): IN_R3, IN_L3 or IN_SELECT; IN_NONE for MENU's own
  * glyph. A hint, a lesson or a chord ("MENU+L1") names MENU as ever. */
 void ds_keys_menu_as(in_button as);
+/* The literal key in the MENU Button choices, even with a stick selected. */
+#define DS_MENU_KEY "MENU_KEY"
 
 /* The glyph for the button named `name` on this handheld. A name no button
  * has ("PIN", a word of a screen's own) is a pill with that word. "DPAD" is

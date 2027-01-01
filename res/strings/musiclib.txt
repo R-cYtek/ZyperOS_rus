@@ -1,3 +1,17 @@
+[musiclib.art_busy]
+note = Album covers only. The cover service is busy.
+en = The cover service is busy
+zh-Hans = 封面服务繁忙
+es = El servicio de portadas está ocupado
+pt-BR = O serviço de capas está ocupado
+fr = Le service de pochettes est occupé
+de = Der Coverdienst ist ausgelastet
+ja = ジャケット取得サービスが混雑しています
+it = Il servizio delle copertine è occupato
+vi = Dịch vụ ảnh bìa đang bận
+ko = 표지 서비스가 사용 중입니다
+ru = Сервис обложек занят
+
 # MP4's shelves (src/mp4lib.c): what MENU's Sort By row says for music,
 # books and videos; then why Album Art stopped early (src/mp4art.c).
 

@@ -69,6 +69,8 @@ window.ZYPEROS_STRINGS = {
   "size.gb": "%s GB",
   "act.open": "Mở",
   "act.download": "Tải về",
+  "video.preview": "Xem trước %s",
+  "video.unavailable": "Trình duyệt này không phát được video. Hãy tải tệp gốc xuống.",
   "act.rename": "Đổi tên",
   "act.delete": "Xóa",
   "rename.folder": "Đổi tên thư mục",

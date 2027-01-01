@@ -24,8 +24,8 @@ void ctl_set_chords(const dev_chords *c)
  * once so the two cannot come to disagree. A button is named as it is
  * printed, in every language; what it does is in the language that is on. */
 static menu_row row_menu(void)   { return (menu_row){ "MENU", T(S_CONTROLS_INGAME_MENU), false }; }
-/* SELECT in the in-game menu; MENU+SELECT in the game opens it at once, but not where SELECT held is MENU */
-static menu_row row_quick(void)  { return (menu_row){ "MENU, SELECT", T(S_QUICK_NAME), false }; }
+/* Two separate presses. SELECT alone stays the game's. */
+static menu_row row_quick(void)  { return (menu_row){ "MENU, MENU", T(S_QUICK_NAME), false }; }
 /* POWER's rows say a hold when MENU > Power Button is Hold (src/powerhold.h) */
 static menu_row row_save_off(void)
 {
@@ -782,8 +782,15 @@ bool ctl_free_triggers(const char *tag, const char *ext, const char *core)
 		"pokemini", "vecx", "fake08", "tic80",
 		/* Something the console's own pad does with no button of these
 		 * names: mGBA's a turbo of L and R, Beetle PCE's the switch of a
-		 * six-button pad. L2 and R2 Alone takes them, and Off gives them
-		 * back (2026-12-29). */
+		 * six-button pad, a5200's two keys of a keypad L1 shows whole. L2
+		 * and R2 Alone takes them, and Off gives them back (2026-12-29).
+		 * Opera reads R2 for a flight stick and for an arcade machine's
+		 * service button, and neither from the pad ZyperOS gives it. Not
+		 * here (2026-12-31): Beetle WonderSwan, where they are down and up
+		 * of the console's second d-pad in every game until SELECT turns
+		 * the picture; and Stella 2014, where they are the * and # of a
+		 * keypad game, and all that puts a difficulty switch back to B. */
+		"a5200", "opera",
 		"mgba", "mednafen_pce_fast", "mednafen_pce_fast_beehive", "mednafen_supergrafx",
 		"mednafen_supergrafx_beehive"
 	};
@@ -794,6 +801,16 @@ bool ctl_free_triggers(const char *tag, const char *ext, const char *core)
 	for (i = 0; i < (int)(sizeof FREE / sizeof FREE[0]); i++)
 		if (!strcmp(core, FREE[i])) return true;
 	return false;
+}
+
+bool ctl_spare_triggers(const char *tag)
+{
+	/* map|DC puts the Dreamcast's triggers on L1 and R1, and flycast2021
+	 * reads nothing of its pad on RetroPad's L and R, which L2 and R2 send
+	 * then; the PSP has one pair of shoulders, and PPSSPP reads no L2; a
+	 * Game & Watch script with a key on one of them has it in the menu
+	 * SELECT opens too, and gw takes it off the button (compatinit.lua) */
+	return tag && (!strcmp(tag, "DC") || !strcmp(tag, "PSP") || !strcmp(tag, "GW"));
 }
 
 void ctl_set_alone(const char *l2, const char *r2)

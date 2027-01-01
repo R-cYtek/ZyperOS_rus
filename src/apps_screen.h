@@ -26,6 +26,8 @@
  * line says `store`: an image with the store's engine and its key; the
  * store's entry is drawn and reached only there) */
 bool apps_has(void);
+const char *apps_first_list(void);
+void apps_receive(app *a);
 bool apps_store_has(void);
 /* Whether this handheld starts no apps yet, as the start said it (the "has"
  * line says `apps-closed`, which launch.sh writes where its answer is no):

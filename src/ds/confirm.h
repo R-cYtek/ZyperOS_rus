@@ -52,6 +52,7 @@
 
 /* An answer's marks */
 enum {
+	DS_CONFIRM_ICON = 1u << 2,   /* keep room for the heading mark */
 	DS_CONFIRM_WARN = 1u << 0,   /* it loses something: its words in **warning** at rest */
 	DS_CONFIRM_B    = 1u << 1,   /* B gives it: B's glyph before its word */
 };
@@ -105,6 +106,7 @@ typedef struct {
 	const char *note;         /* a sentence under the rows (ds_ask_note_draw); NULL for none */
 	int rows_first;           /* the first row in the rows' window, when they do not all fit (0 at the top) */
 	const char *more;         /* the right answer's word while rows are hidden under the window; NULL: its own, always */
+	void (*icon)(SDL_Renderer *r, int x, int y);
 } ds_confirm;
 
 typedef struct {

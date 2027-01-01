@@ -198,7 +198,9 @@ static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *
 	nhead = ui_balance_lines(fh, heading, inner, 2, head);
 	if (nhead < 1) nhead = 1;
 	for (i = 0; i < n; i++) {
-		nsub[i] = ui_balance_lines(fs, rows[i].value, inner - text_x - 24, 2, sub[i]);
+		const int hold = marks && (marks[i] & DS_LIST_SWITCH) ? DS_LIST_SWITCH_ROOM : 0;
+
+		nsub[i] = ui_balance_lines(fs, rows[i].value, inner - text_x - 24 - hold, 2, sub[i]);
 		if (nsub[i] < 0) nsub[i] = 0;
 		rh[i] = CHOICE_PAD_Y + lm + nsub[i] * ls + CHOICE_PAD_Y;
 		if (rh[i] < 100) rh[i] = 100;
@@ -225,7 +227,9 @@ static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *
 		SDL_Color dim = on ? ink : UI_TEXT_DIM;
 		const char *label = rows[i].label ? rows[i].label : "";
 		int words = lm + nsub[i] * ls, ty = t.y + (t.h - words) / 2;
-		TTF_Font *fn = ui_text_width(fm, label) <= inner - text_x - 24 ? fm : fs;
+		const int hold = marks && (marks[i] & DS_LIST_SWITCH) ? DS_LIST_SWITCH_ROOM : 0;
+		const bool disabled = marks && (marks[i] & DS_LIST_DISABLED);
+		TTF_Font *fn = ui_text_width(fm, label) <= inner - text_x - 24 - hold ? fm : fs;
 
 		ui_round_rect(r, &t, DS_RADIUS_CARD, ui_col(on ? thm->accent : thm->raised, 255));
 		if (art && marks && marks[i] > UI_GLYPH_COUNT)
@@ -234,7 +238,7 @@ static void choice_list_panel(SDL_Renderer *r, const ds_pass *pass, const char *
 			ui_glyph_draw(r, marks ? (ui_glyph)marks[i] : UI_GLYPH_COUNT, t.x + 24 + 48, t.y + t.h / 2,
 			              CHOICE_MARK, ink);
 		ui_text(r, fn, label, t.x + text_x, ui_line_y(fn == fm ? UI_F_MENU : UI_F_META, ty), -1,
-		        on ? ink : UI_TEXT);
+		        on ? ink : disabled ? UI_TEXT_DIM : UI_TEXT);
 		ui_fit_drawn(label);
 		for (k = 0; k < nsub[i]; k++)
 			ui_text(r, fs, sub[i][k], t.x + text_x, ui_line_y(UI_F_META, ty + lm + k * ls), -1, dim);

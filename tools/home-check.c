@@ -10,11 +10,120 @@
 #include "systemart_data.h"
 #include "platform.h"
 #include "startword.h"
+#include "canvas.h"
+#include "ds/focus.h"
+#include "look.h"
 #include <SDL_image.h>
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+
+/* The middle of what stands on the ground in `band`: of its columns with ink
+ * in `share` of the rows at the least, the first and the last. -1 for none. */
+static float ink_middle(const SDL_Surface *s, SDL_FRect band, Uint32 ground, float share)
+{
+    const int x0=(int)lroundf(band.x), x1=(int)lroundf(band.x+band.w);
+    const int y0=(int)lroundf(band.y), y1=(int)lroundf(band.y+band.h);
+    int first=-1, last=-1;
+
+    for(int x=x0;x<x1;x++) {
+        int ink=0;
+        for(int y=y0;y<y1;y++)
+            ink+=((const Uint32*)((const Uint8*)s->pixels+y*s->pitch))[x]!=ground;
+        if(!ink || ink<share*(y1-y0)) continue;
+        if(first<0) first=x;
+        last=x;
+    }
+    return first<0 ? -1 : (first+last+1)/2.0f;
+}
+
+/* Add your games stands over its name by its cartridge, not by the picture
+ * with the plus and the sparks that hang out at its right (sa_asset's mid):
+ * in every size of the Grid, in the focus and out of it, on the way into it
+ * and in each pose of its loop, and in the Gallery, whose name is under the
+ * still too. Measured on the canvas as `device`'s panel has it laid out, in
+ * rows of the cartridge that the plus and the sparks do not reach, and told
+ * in the panel's pixels. How many were off by more than one and a half. */
+static int add_over_its_name(const char *device, const systems_cfg *cfg)
+{
+    static const int counts[]={3,8,10,12,21};   /* a still of 256, 176, 128 and 104, and the full grid */
+    static const lang langs[]={LANG_EN,LANG_DE};
+    static const char *const in[]={"English","German"};
+    const sa_asset *add=&SA_ASSETS[home_asset("ADD")];
+    const look was=*look_now();
+    look plain=was;
+    home_item items[21];
+    int off=0, seen=0;
+    float worst=0;
+
+    assert(plat_profile_select(device));
+    canvas_init(plat_profile());
+    const float k=ds_focus_k();
+    SDL_Surface *s=SDL_CreateRGBSurfaceWithFormat(0,ZYPEROS_SCREEN_W,ZYPEROS_SCREEN_H,32,SDL_PIXELFORMAT_ARGB8888);
+    SDL_Renderer *r=SDL_CreateSoftwareRenderer(s);
+    const Uint32 ground=SDL_MapRGBA(s->format,71,81,91,255);
+    assert(r && ZYPEROS_SCREEN_W==1024 && ZYPEROS_SCREEN_H==768);
+    assert(ui_init(r,"design/fonts/menu.ttf") && page_fonts_init("design/fonts/menu.ttf"));
+    plain.focus=LOOK_FOCUS_NONE;                /* no shadow and no ring to be taken for it */
+    look_set(&plain);
+    for(unsigned l=0;l<sizeof langs/sizeof *langs;l++) for(unsigned c=0;c<=sizeof counts/sizeof *counts;c++) {
+        const bool gallery=c==sizeof counts/sizeof *counts;
+        const int n=gallery ? 5 : counts[c];
+
+        i18n_set(langs[l]);
+        for(int i=0;i<n-1;i++) items[i]=(home_item){cfg->systems[i].tag,cfg->systems[i].name,0};
+        items[n-1]=(home_item){"ADD",T(S_STARTER_ADD),0};
+        /* out of the focus, on the way into it, then each pose of its loop */
+        for(int step=gallery?2:0;step<2+add->nframes;step++) {
+            const int cur=step ? n-1 : n-2;
+            const char *what=step==0 ? "out of the focus" : step==1 ? "coming into it" : "in the focus";
+            uint32_t now=add->duration_ms;
+            home h={0};
+            SDL_FRect body, name;
+
+            home_reset(&h,step==1?n-2:cur,n,0);
+            for(int pass=0;pass<4;pass++) home_prepare(&h,r,"design/systems",items,n,cur,0);
+            for(int i=2;i<step;i++) now+=add->frames[i-2].ms;
+            if(step==1) {
+                home_draw(&h,r,HOME_GRID,items,n,n-2,"","Show me how",now,true);
+                home_select(&h,n-1,n,1,now);
+                now+=DS_MS_QUICK/3;
+            }
+            SDL_SetRenderDrawColor(r,71,81,91,255);
+            SDL_RenderClear(r);
+            home_draw(&h,r,gallery?HOME_GALLERY:HOME_GRID,items,n,cur,"","Show me how",now,true);
+            SDL_RenderPresent(r);
+            if(gallery) {
+                body=(SDL_FRect){512-192,120+384*.32f,384,384*.23f};
+                name=(SDL_FRect){512-240,562-24,480,48};
+            } else {
+                const home_tile *t=&h.grid_was[n-1];
+                const float out=DS_GRID_GAP/2-2;
+
+                body=(SDL_FRect){t->x-out,t->y+t->s*.32f,t->cw+2*out,t->s*.23f};
+                name=(SDL_FRect){t->x-out,t->y+t->ch-28,t->cw+2*out,28+12};
+            }
+            const float cart=ink_middle(s,body,ground,.8f), word=ink_middle(s,name,ground,0);
+            const float by=(cart-word)*k;
+
+            assert(cart>0 && word>0);
+            seen++;
+            if(fabsf(by)>worst) worst=fabsf(by);
+            if(fabsf(by)>1.5f) {
+                off++;
+                printf("home-check: %s, %s, %s of %d, %s: the cartridge %.1f px %s of its name's middle\n",device,
+                       in[l],gallery?"the Gallery":"a Grid",n,what,fabsf(by),by<0?"left":"right");
+            }
+            home_free(&h);
+        }
+    }
+    printf("home-check: %s, Add your games over its name: %d pictures, %.1f px off at the most\n",device,seen,worst);
+    look_set(&was);
+    i18n_set(LANG_EN);
+    page_fonts_quit(); ui_quit(); SDL_DestroyRenderer(r); SDL_FreeSurface(s);
+    return off;
+}
 
 int main(void)
 {
@@ -94,6 +203,39 @@ int main(void)
         assert(home_group_key("PRT", "port", "Ports") == 2);
         assert(home_group_key("GB", "gambatte", "game boy") == 'G');
         assert(home_group_key("A", "c", "  3DO") == '3' && home_group_key("A", "c", "...") == '#');
+    }
+    /* Every combination of the optional shelves. An A or M system
+     * next to Apps or MP4 belongs to a separate letter group. */
+    {
+        static const char *const tag[] = { "FAV", "APPS", "MP4", "SHOT", "PRT", "RECENT", "COLL", "ALL" };
+        for (int mask = 0; mask < 256; mask++) {
+            unsigned char keys[12];
+            int n = 0;
+            for (int i = 0; i < 8; i++) if (mask & (1 << i)) {
+                const char *name = i == 2 ? "MP4" : "Apps";
+                keys[n] = home_group_key(tag[i], i == 4 ? "port" : "", name);
+                assert(keys[n] < '0' && keys[n] != '#');
+                for (int k = 0; k < n; k++) assert(keys[k] != keys[n]);
+                n++;
+            }
+            int first = n;
+            keys[n++] = 'A';
+            keys[n++] = 'A';
+            keys[n++] = 'M';
+            keys[n++] = home_group_key("ADD", "", "Add your games");
+            for (int i = 0; i < first; i++) {
+                assert(home_letter_jump(keys, n, i, 1) == i + 1);
+                assert(home_letter_jump(keys, n, i, -1) == (i + n - 1) % n);
+            }
+            assert(home_letter_jump(keys, n, first + 1, -1) == first);
+            assert(home_letter_jump(keys, n, first, 1) == first + 2);
+            assert(home_letter_jump(keys, n, n - 1, 1) == 0);
+            assert(home_letter_jump(keys, n, 0, -1) == n - 1);
+            for (int i = 0; i < n; i++) {
+                assert(home_jump(i, n, 1) == (i + 3) % n);
+                assert(home_jump(i, n, -1) == (i + n - 3) % n);
+            }
+        }
     }
     /* The same on the real list, sorted as A to Z sorts it: every Down lands on
      * the first system of a letter, and ten of them go all the way round. */
@@ -188,6 +330,26 @@ int main(void)
         for(int j=0;j<HOME_STILLS;j++) if(h.still[j].tex) resident++;
         assert(resident==n);
     }
+    /* A menu owns the key legend. No clipped Home shortcuts can show
+     * below it. Once uncovered, the keys must come back on every layout. */
+    home preview={0};
+    home_reset(&preview,0,5,0);
+    home_prepare(&preview,r,"design/systems",items,5,0,0);
+    for(int layout=0;layout<HOME_LAYOUTS;layout++) {
+        for(int covered=1;covered>=0;covered--) {
+            preview.covered=covered;
+            SDL_SetRenderDrawColor(r,71,81,91,255);
+            SDL_RenderClear(r);
+            home_draw(&preview,r,(home_layout)layout,items,5,0,"1 game","Open games",0,false);
+            SDL_RenderPresent(r);
+            const Uint32 *row=(const Uint32*)((const Uint8*)surface->pixels+720*surface->pitch);
+            const Uint32 bg=SDL_MapRGBA(surface->format,71,81,91,255);
+            int ink=0;
+            for(int x=64;x<260;x++) ink+=row[x]!=bg;
+            assert(covered ? ink==0 : ink>0);
+        }
+    }
+    home_free(&preview);
     /* The selected atlas honors every source delay, including its loop seam. */
     home_reset(&h,0,5,0);
     const sa_asset *gb=&SA_ASSETS[h.atlas.asset];
@@ -463,7 +625,13 @@ int main(void)
      * still home draws whole frames, not focus frames (a Brick tester's
      * flickering menu, 2026-11-21). Only desk mode's screen texture keeps it. */
     assert(!plat_screen_kept());
-    home_free(&h); page_fonts_quit(); ui_quit(); SDL_DestroyRenderer(r); SDL_FreeSurface(surface); IMG_Quit(); SDL_Quit();
-    puts("ok: home choice, labels, motion, cached music, renderer state, bounded assets, worker isolation, missing art, a first picture with all its icons or none, their pixels made in an empty room, and no focus frame on a screen that is not kept");
+    home_free(&h); page_fonts_quit(); ui_quit(); SDL_DestroyRenderer(r); SDL_FreeSurface(surface);
+    {
+        const int off=add_over_its_name("pixel2",&cfg)+add_over_its_name("brick",&cfg);
+
+        assert(!off);
+    }
+    IMG_Quit(); SDL_Quit();
+    puts("ok: home choice, labels, motion, cached music, renderer state, bounded assets, worker isolation, missing art, a first picture with all its icons or none, their pixels made in an empty room, no focus frame on a screen that is not kept, and Add your games over its name by its cartridge");
     return 0;
 }

@@ -25,6 +25,9 @@
 #include "levels.h"
 #include "link.h"
 #include "meshart.h"
+#include "localaddress.h"
+#include "share_screen.h"
+#include "webway.h"
 #include "meshd.h"
 #include "panel.h"
 #include "platform.h"
@@ -156,7 +159,8 @@ typedef struct {
 	int chosen;              /* the row of the details, -1 for none */
 	float from;              /* the focus's glide, from this place */
 	unsigned glide_at;
-	char url[192], typed[64], pin[8];
+	char url[192], typed[64], pin[8], local[96];
+	unsigned name_claim, name_seen;
 	char seal[MESHSEAL_KEY + 1];   /* the code's own key (src/meshseal.h) */
 	bool scanned;                  /* its page was heard: only sealed tokens now */
 } mesh_view;
@@ -302,6 +306,8 @@ static void code_draw(const mesh_view *v, unsigned now)
 		if (silent) snprintf(line, sizeof line, T(S_MESH_TRYING), whose(v));
 		else snprintf(line, sizeof line, T(S_MESH_COMPUTER), v->typed, v->pin);
 		p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, line, NULL };
+		if (!v->svc->by_link && v->local[0])
+			p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, v->local, NULL };
 		if (silent) p.warn = p.n;
 	}
 	p.legend = keyhints_legend((key_hint[]){ { "Y", T(v->svc->by_link ? S_MESH_OTHER_WAYS : S_MESH_TYPE_IT) },
@@ -696,6 +702,9 @@ static mesh_view *g_code;
 static void code_stop(void)
 {
 	if (!g_code) return;
+	mdns_drop_idle(g_code->name_claim);
+	g_code->name_claim = g_code->name_seen = 0;
+	g_code->local[0] = 0;
 	hare_stop();
 	hare_only_mesh(false);
 	hare_set_mesh(NULL, NULL);
@@ -793,11 +802,38 @@ static bool phone_token(const char *text, char *why, size_t n)
 	return false;
 }
 
+/* Never give a phone's tether, a game network or another interface
+ * the local name. Take an idle responder only for this page's Wi-Fi. */
+static void code_name(mesh_view *v, unsigned now)
+{
+	char wifi[48];
+
+	if (v->name_seen && now - v->name_seen < 1000) {
+		if (v->local[0]) local_address(v->local, sizeof v->local, v->typed);
+		return;
+	}
+	v->name_seen = now ? now : 1;
+	v->local[0] = 0;
+	if (link_holds_radio() || share_holds_radio() || !webway_net_addr(wifi, sizeof wifi) ||
+	    strlen(wifi) != strcspn(v->typed, ":/") || strncmp(wifi, v->typed, strlen(wifi))) {
+		mdns_drop_idle(v->name_claim);
+		v->name_claim = 0;
+		return;
+	}
+	const unsigned claim = mdns_take_idle(wifi);
+	if (claim) v->name_claim = claim;
+	local_address(v->local, sizeof v->local, v->typed);
+}
+
 /* A step of the page a phone opens */
 static void code_serve(app *a)
 {
 	(void)a;
 	if (!g_code) return;
+	const unsigned now = plat_now_ms();
+
+	if (g_code->name_claim) mdns_poll(now);
+	code_name(g_code, now);
 	hare_poll();
 	/* The player is at another screen, making the token: Auto Off waits
 	 * for them, for a while (src/taskhold.h) */
@@ -1339,6 +1375,7 @@ bool mesh_shot(app *a, const char *k)
 	for (i = 0; i < sizeof AT / sizeof *AT; i++) if (!strcmp(AT[i].k, k)) v->at = AT[i].at;
 	snprintf(v->pin, sizeof v->pin, "%s", pose_code("4821"));
 	snprintf(v->typed, sizeof v->typed, "%s", pose_name("192.168.1.42/mesh"));
+	if (!v->svc->by_link) snprintf(v->local, sizeof v->local, "%s", pose_name("zyperos-2.local/mesh"));
 	snprintf(v->url, sizeof v->url, "%s", v->svc->by_link ? v->st.link : pose_name("http://192.168.1.42/mesh#4821Ab3_-xyzAb3_-xyzAb3_-0"));
 	if (!strcmp(k, "home-many")) { v->sel = 5; v->first = 3; }
 	if (!strcmp(k, "card")) v->sel = 3;

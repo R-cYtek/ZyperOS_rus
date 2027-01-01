@@ -209,6 +209,11 @@ static int column(const face *f, const char *page, const codepage_part *q, int n
 		const char *l = lang_code(i18n_lang());
 
 		hotfit_column_of(q, n, room, tall, &at, &c);
+		if (!c.whole) {
+			printf("  %s: room %d x %d, size %d", page, room, tall, c.size);
+			for (int k = 0; k < n; k++) printf(" [%d+%d]", c.part[k].y, c.part[k].h);
+			printf("\n");
+		}
 		check(c.whole && c.n == n, "%s, %s on %d x %d: a part is cut, left out or too close to the next", l, page, CANVAS[i].w, CANVAS[i].h);
 		if (hotfit_group(q, n)) {
 			const int over = c.part[0].y, under = tall - c.part[n - 1].y - c.part[n - 1].h;
@@ -287,12 +292,21 @@ static int pages(const face *f)
 			{ CODEPAGE_ADDRESS, T(S_XFER_STEP_ADDRESS), TYPED[i], away }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
 			{ CODEPAGE_WORDS, NULL, T(S_MESH_STEP_SCAN), NULL } }, 3);
 	}
+	snprintf(away, sizeof away, T(S_XFER_AWAY), "100.124.255.248:8080");
+	smaller += column(f, "File Transfer with Private Network and a local name", (codepage_part[]){
+		{ CODEPAGE_ADDRESS, T(S_XFER_STEP_ADDRESS), "192.168.100.200:8080", "zyperos-99.local:8080" },
+		{ CODEPAGE_WORDS, NULL, away, NULL }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
+		{ CODEPAGE_WORDS, NULL, T(S_MESH_STEP_SCAN), NULL } }, 4);
 	smaller += column(f, "File Transfer with the Wi-Fi gone", (codepage_part[]){
 		{ CODEPAGE_ADDRESS, T(S_XFER_STEP_ADDRESS), "", "" }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
 		{ CODEPAGE_WORDS, NULL, T(S_PANEL_NEEDS_WIFI), NULL } }, 3);
 	smaller += column(f, "File Transfer's own network", (codepage_part[]){
 		{ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), "ZyperOS-7A2B", NULL }, { CODEPAGE_NAME, T(S_PANEL_PASSWORD), "q7mx-3kpa", NULL },
 		{ CODEPAGE_CELLS, "PIN", "4071", NULL } }, 3);
+	smaller += column(f, "File Transfer hotspot with a local name", (codepage_part[]){
+		{ CODEPAGE_NAME, T(S_HOTPANEL_NETWORK), "ZyperOS-7A2B", NULL }, { CODEPAGE_NAME, T(S_PANEL_PASSWORD), "q7mx-3kpa", NULL },
+		{ CODEPAGE_CELLS, "PIN", "4071", NULL }, { CODEPAGE_WORDS, NULL, "10.42.1.1:8080", NULL },
+		{ CODEPAGE_WORDS, NULL, "zyperos-99.local:8080", NULL } }, 5);
 	smaller += column(f, "File Transfer over a phone's tethering", (codepage_part[]){
 		{ CODEPAGE_ADDRESS, T(S_XFER_STEP_ADDRESS), "192.168.142.137:8080", T(S_XFER_PHONE_WHERE) }, { CODEPAGE_CELLS, "PIN", "4071", NULL },
 		{ CODEPAGE_WORDS, NULL, T(S_MESH_STEP_PHONE), NULL } }, 3);
@@ -313,7 +327,7 @@ static int pages(const face *f)
 	snprintf(line, sizeof line, T(S_MESH_COMPUTER), "192.168.100.200:8080/mesh", "4821");
 	smaller += column(f, "Meshnet's sign-in", (codepage_part[]){
 		{ CODEPAGE_STEP, NULL, T(S_MESH_STEP_SCAN), NULL }, { CODEPAGE_STEP, NULL, T(S_MESH_STEP_PASTE), NULL }, { CODEPAGE_STEP, NULL, T(S_MESH_STEP_ON), NULL },
-		{ CODEPAGE_WORDS, NULL, line, NULL } }, 4);
+		{ CODEPAGE_WORDS, NULL, line, NULL }, { CODEPAGE_WORDS, NULL, "zyperos-99.local:8080/mesh", NULL } }, 5);
 	snprintf(line, sizeof line, T(S_MESH_COMPUTER_LINK), "");
 	for (size_t k = 0; k < 2; k++)
 		smaller += column(f, k ? "Suggest an Idea" : "Report a Bug", (codepage_part[]){
@@ -342,6 +356,10 @@ static int pages(const face *f)
 			}
 			snprintf(line, sizeof line, "Player 2's panel, %s, %d friends", net ? "a network" : "the hotspot", who);
 			smaller += beside(f, line, q, 3 + who, 944 - 2 * 32 - 370 - 48, 370);
+			q[0].kind = CODEPAGE_NAME;
+			q[2] = (codepage_part){ CODEPAGE_LINK, net ? "192.168.100.200/play/" : "10.42.1.1/play/",
+			                        "zyperos-99.local/play/", NULL };
+			smaller += beside(f, "Player 2 with a local name", q, 3 + who, 944 - 2 * 32 - 370 - 48, 370);
 		}
 	}
 	return smaller;
@@ -532,6 +550,12 @@ int main(void)
 		const int wide_as = less(CANVAS_W - DS_INSET - DS_PAGE_HEAD_X);
 
 		i18n_set(LANG_EN);
+		check(!hotfit_named(out, sizeof out, "Waiting", "TV", wide_as, 1, wide, &t) && !out[0],
+		      "a missing name slot must leave no stale subtitle");
+		check(hotfit_named(out, sizeof out, "On %s", "TV 50%", wide_as, 1, wide, &t) && !strcmp(out, "On TV 50%"),
+		      "a percent in a name stays literal");
+		check(!hotfit_named(out, 4, "On %s", "TV", wide_as, 1, wide, &t) && !out[0],
+		      "a short buffer cannot hold a partial subtitle");
 		check(!hotfit_all(T(S_SCREENSHARE_TV_HEADSET), l, lb_fill(T(S_SCREENSHARE_TV_HEADSET), wide_as, 1, wide, &t, l)),
 		      "a line cut at the end of one is not seen");
 		check(!hotfit_named(out, sizeof out, "%s and a sentence round it that is much too long for the one line that it is given here", "TV", wide_as, 1, wide, &t),

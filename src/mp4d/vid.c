@@ -110,6 +110,7 @@ static void dbg_note(double off, bool shown)
 static struct {
 	pthread_mutex_t mu;
 	pthread_cond_t  cv;
+	unsigned        play;         /* the owner of the requested pictures */
 	unsigned        req;          /* bumped by every vid_sync and vid_close */
 	char            path[1024];
 	double          at;
@@ -121,7 +122,7 @@ static struct {
 	bool            show;
 	bool            resync;       /* show came on: catch up with the sound */
 	bool            quit;
-	unsigned        there;        /* the request a picture has gone out for, or never will (vid_ready) */
+	unsigned        there;        /* request at its target or out of pictures (vid_ready) */
 	int             sub;          /* the text track asked for, -1 none (vid_subs) */
 	unsigned        sub_req;      /* bumped as it changes */
 } V = { .mu = PTHREAD_MUTEX_INITIALIZER, .sub = -1, .speed = 1 };
@@ -147,8 +148,10 @@ typedef struct {
 	int              ssi;         /* the text track read with it, -1 none */
 	int              sub_asked;   /* ...and the one asked for, text or not */
 	double           tb;          /* the stream's time base, in seconds */
+	double           origin;      /* stream seconds at zero on the silence clock */
 	double           fdur;        /* one frame, from the stream's rate */
 	uint32_t         turn;        /* mpf_head.turn */
+	bool             stream_turn; /* the stream supplied the turn, even zero */
 	double           skip_before; /* after a seek: frames before this are not shown */
 	double           pos;         /* the newest frame's time */
 	int64_t          read;        /* the newest picture packet's, since the last seek */
@@ -157,7 +160,7 @@ typedef struct {
 	int              refused;     /* packets it refused before that */
 	/* Of a file that is far away (far.h): the requests it answers to, and a
 	 * read of it that a newer one ended */
-	unsigned         req, sub_req;
+	unsigned         req, sub_req, play;
 	bool             known, cut;
 } vdec;
 
@@ -217,10 +220,21 @@ static void sub_packet(vdec *d)
 	const int64_t ts = d->pkt->pts != AV_NOPTS_VALUE ? d->pkt->pts : d->pkt->dts;
 	char text[SUB_TEXT];
 	vid_sub *s;
+	double at, dur;
 
 	if (ts == AV_NOPTS_VALUE ||
 	    !subs_packet(avcodec_get_name(st->codecpar->codec_id), d->pkt->data, (size_t)d->pkt->size, text, sizeof text))
 		return;
+	at = ts * av_q2d(st->time_base) - d->origin;
+	dur = d->pkt->duration > 0 ? d->pkt->duration * av_q2d(st->time_base) : 0;
+	/* A cue that straddles the first silent picture still has words
+	 * left. The launcher rejects a negative start. Keep the original
+	 * end, and never turn an expired cue into an open-ended one. */
+	if (d->origin > 0 && at < 0) {
+		if (at + dur <= 0) return;
+		dur += at;
+		at = 0;
+	}
 	pthread_mutex_lock(&V.mu);
 	if (g_subs.n == SUB_RING) {
 		fprintf(stderr, "mp4d: video: a subtitle nobody took, dropped\n");
@@ -230,8 +244,8 @@ static void sub_packet(vdec *d)
 	s = &g_subs.v[(g_subs.head + g_subs.n++) % SUB_RING];
 	snprintf(s->path, sizeof s->path, "%s", d->path);
 	s->stream = d->ssi;
-	s->at = ts * av_q2d(st->time_base);
-	s->dur = d->pkt->duration > 0 ? d->pkt->duration * av_q2d(st->time_base) : 0;
+	s->at = at;
+	s->dur = dur;
 	snprintf(s->text, sizeof s->text, "%s", text);
 	pthread_mutex_unlock(&V.mu);
 	if (g_wake_main) g_wake_main();
@@ -273,6 +287,15 @@ static vdec *vdec_open(const char *path, unsigned req, unsigned sub_req)
 	far_ready(d->fmt);
 	d->known = true;
 	st = d->fmt->streams[d->si];
+	/* dec.c counts silence from zero, like still_there's packet times.
+	 * A real sound stream keeps its timestamps, including any delay
+	 * between sound and picture. Decide before discarding other tracks. */
+	if (st->start_time > 0) {
+		const AVCodec *audio = NULL;
+
+		if (av_find_best_stream(d->fmt, AVMEDIA_TYPE_AUDIO, -1, -1, &audio, 0) < 0)
+			d->origin = st->start_time * av_q2d(st->time_base);
+	}
 	/* What it is, for MP4's words should it not play (mpf_head.trouble) */
 	snprintf(g_shm->format, sizeof g_shm->format, "%s", avcodec_get_name(st->codecpar->codec_id));
 	g_shm->rate_milli = st->avg_frame_rate.num > 0 && st->avg_frame_rate.den > 0
@@ -303,7 +326,7 @@ static vdec *vdec_open(const char *path, unsigned req, unsigned sub_req)
 	if (!d->pkt || !d->fr) goto fail;
 	d->tb = av_q2d(st->time_base);
 	d->fdur = st->avg_frame_rate.num > 0 ? 1.0 / av_q2d(st->avg_frame_rate) : 1.0 / 25;
-	d->turn = turn_of(st->codecpar);
+	d->stream_turn = turn_stream(st->codecpar, &d->turn);
 	d->skip_before = -1;
 	d->read = AV_NOPTS_VALUE;
 	fprintf(stderr, "mp4d: video: %s %dx%d %.2f fps, %d threads%s\n", codec->name,
@@ -360,7 +383,7 @@ static bool words_before(vdec *d, double at)
 static bool vdec_on_way(const vdec *d, double at)
 {
 	AVStream *st = d->fmt->streams[d->si];
-	const int64_t ts = (int64_t)(at / d->tb);
+	const int64_t ts = (int64_t)((at + d->origin) / d->tb);
 	const AVIndexEntry *key;
 
 	if (d->cut || d->flushed || d->eof || d->ssi >= 0 || d->read == AV_NOPTS_VALUE || at <= d->pos) return false;
@@ -370,7 +393,7 @@ static bool vdec_on_way(const vdec *d, double at)
 
 static void vdec_seek(vdec *d, double at)
 {
-	const int64_t ts = (int64_t)(at / d->tb);
+	const int64_t ts = (int64_t)((at + d->origin) / d->tb);
 
 	if (vdec_on_way(d, at)) {
 		d->skip_before = at;
@@ -381,8 +404,9 @@ static void vdec_seek(vdec *d, double at)
 	d->cut = false;
 	far_again(d->fmt);
 	av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
-	if (words_before(d, at)) av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
+	if (words_before(d, at + d->origin)) av_seek_frame(d->fmt, d->si, ts, AVSEEK_FLAG_BACKWARD);
 	avcodec_flush_buffers(d->cc);
+	if (!d->stream_turn && at == 0) d->turn = 0;
 	d->flushed = d->eof = false;
 	d->skip_before = at;
 	d->pos = at;
@@ -411,8 +435,10 @@ static int vdec_next(vdec *d, double *pts, double by)
 		if (r == 0) {
 			int64_t ts = d->fr->best_effort_timestamp;
 
+			/* A seek can skip the very frame that carries the turn. */
+			if (!d->stream_turn) turn_picture(d->fr, &d->turn);
 			d->decoded = true;
-			double t = ts == AV_NOPTS_VALUE ? d->pos + d->fdur : ts * d->tb;
+			double t = ts == AV_NOPTS_VALUE ? d->pos + d->fdur : ts * d->tb - d->origin;
 
 			d->pos = t;
 			if (d->skip_before >= 0 && t < d->skip_before - d->fdur / 2) {
@@ -540,7 +566,8 @@ static void publish(vdec *d, double pts)
 		g_shm->sar_num = (uint32_t)f->sample_aspect_ratio.num;
 		g_shm->sar_den = (uint32_t)f->sample_aspect_ratio.den;
 	}
-	mpf_publish(g_shm, s);
+	g_shm->turn = d->turn;
+	mpf_publish_play(g_shm, s, d->play);
 }
 
 /* The sound's clock, now: where it last said, and on from there while it
@@ -613,6 +640,8 @@ static void *vthread(void *arg)
 			double at = V.at;
 			bool open = V.open;
 			const int sub = V.sub;
+			const unsigned play = V.play;
+			const bool new_play = d && d->play != play;
 
 			seen = V.req;
 			sub_seen = V.sub_req;
@@ -620,7 +649,7 @@ static void *vthread(void *arg)
 			V.resync = false;
 			asked_at = mono();
 			pthread_mutex_unlock(&V.mu);
-			if (d) { d->req = seen; d->sub_req = sub_seen; }
+			if (d) { d->req = seen; d->sub_req = sub_seen; d->play = play; }
 			if (d && (!open || strcmp(d->path, path))) {
 				if (dropped) fprintf(stderr, "mp4d: video: %ld shown, %ld dropped\n", shown, dropped);
 				vdec_close(d);
@@ -639,11 +668,11 @@ static void *vthread(void *arg)
 				g_shm->sar_num = g_shm->sar_den = 1;
 				g_shm->turn = d ? d->turn : 0;
 				__atomic_store_n(&g_shm->active, d ? 1u : 0u, __ATOMIC_RELEASE);
-				if (d) { vdec_subs(d, sub); vdec_seek(d, at); }
+				if (d) { d->play = play; vdec_subs(d, sub); vdec_seek(d, at); }
 				have = false;
 				preroll = true;
 				shown = dropped = 0;
-			} else if (fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub || d->cut || d->skip_before >= 0) {
+			} else if (new_play || fabs((have ? pts : d->pos) - at) >= NEAR || d->sub_asked != sub || d->cut || d->skip_before >= 0) {
 				if (d->sub_asked != sub) vdec_subs(d, sub);
 				vdec_seek(d, at);
 				have = false;
@@ -706,7 +735,8 @@ static void *vthread(void *arg)
 					pthread_mutex_unlock(&V.mu);
 					publish(d, pts);
 					pthread_mutex_lock(&V.mu);
-					V.there = seen;
+					/* Progress before the target keeps a jump visible.
+					 * Only the target picture or EOF releases a PLAY. */
 					shown_at = mono();
 				}
 				av_frame_unref(d->fr);
@@ -818,12 +848,18 @@ void vid_quit(void)
 	g_started = false;
 }
 
-void vid_sync(const char *path, double at)
+void vid_sync(const char *path, double at, unsigned play)
 {
 	if (!g_started) return;
 	pthread_mutex_lock(&V.mu);
 	snprintf(V.path, sizeof V.path, "%s", path);
 	V.at = at;
+	V.play = play;
+	/* Publish the position and its clock together. A PLAY beyond the
+	 * end reopens at zero inside the player loop, without another
+	 * command to set the clock before the second picture is due. */
+	V.heard = at;
+	clock_gettime(CLOCK_MONOTONIC, &V.heard_t);
 	V.open = true;
 	V.req++;
 	pthread_cond_signal(&V.cv);

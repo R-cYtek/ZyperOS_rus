@@ -263,6 +263,7 @@ typedef struct {
 
 	home home;
 	home_layout home_layout;
+	int grid_zoom;            /* game shelves only, independent of Album */
 	/* When the focused system's shelf is asked for ahead of A: once the
 	 * home's cursor has rested on it (src/shelf_keys.c); 0 for none */
 	Uint32 home_prime_at;

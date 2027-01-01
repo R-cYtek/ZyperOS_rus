@@ -60,12 +60,6 @@ _Static_assert(MENU_RUN_ROWS >= MENU_MAX_ROWS, "MENU_RUN_ROWS < MENU_MAX_ROWS");
 /* ...and the in-game menu's Controls tab's (src/ctltab.h) */
 _Static_assert(MENU_RUN_ROWS >= CT_MAX_ROWS, "MENU_RUN_ROWS < CT_MAX_ROWS");
 
-/* How a screen ended, for the callers that have to act differently. The
- * in-game menu is the one that does: B and MENU mean Continue there, and it
- * has to send RESUME - but the runner owns those two buttons and flushes the
- * input on the way out, so asking a->in afterwards would always say no. */
-/* menu_exit, in src/panel.h */
-
 /* Fill `rows`, name the screen, and return how many rows. MUST NOT touch the
  * renderer or the event loop, and the part that actually decides what the rows
  * SAY must be a separate function in a file the check can link - src/wifi_menu.c
@@ -369,7 +363,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (st->on_power(a, ctx) == MENU_DONE) return MENU_LEFT_GONE;
 		}
 		if (st->take) st->take(a, ctx, sel);
-		if (menu_leaving(a))
+		if (!sheet_menu_press(a, st) && menu_leaving(a))
 			return MENU_LEFT_BACK;
 		/* A computer plugged in while a menu is open: said over it, and the
 		 * menu stays. Not over a game's or a port's menu: nothing is said
@@ -386,7 +380,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (!g_port_menu || sheet_opens(SHEET_PORT) || port_mp4_ready(a)) {
 			switch (page_select(a, &(select_page){ .over = st, .ctx = ctx })) {
 			case SELECT_GONE:   return MENU_LEFT_GONE;
-			case SELECT_RESUME: return MENU_LEFT_BACK;
+			case SELECT_RESUME: return MENU_LEFT_SHEET;
 			case SELECT_BACK:   continue;
 			case SELECT_NOT:    break;
 			}
@@ -616,7 +610,8 @@ menu_exit menu_run(app *a, const menu_style *st,
 		free(big);
 	}
 	g_menu_sel_to = -1;
-	panel_close(a, lv, how == MENU_LEFT_GONE);
+	panel_close(a, lv, how == MENU_LEFT_GONE || how == MENU_LEFT_SHEET);
+	if (how == MENU_LEFT_SHEET) how = MENU_LEFT_BACK;
 
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);

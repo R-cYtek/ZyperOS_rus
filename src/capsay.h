@@ -48,12 +48,15 @@ void capsay_look(void);
  * CAPSAY_GONE: the capture ended, and there is nothing to hide from. */
 typedef enum { CAPSAY_HIDDEN, CAPSAY_WAITS, CAPSAY_GONE } capsay_said;
 capsay_said capsay_hide(int ms);
+/* A marked launcher frame: a confirmed live reader alone may see it. */
+capsay_said capsay_sensitive(int ms);
 /* The same for a page that who watches live may see and nobody may keep
  * (CAP_LIVE): CAPSAY_HIDDEN, a recording does not get what is drawn from now
  * on. And capsay_clear's, for one that comes after a secret: the last picture
  * with that has left the panel. */
 capsay_said capsay_live(int ms);
 bool capsay_live_only(void);
+bool capsay_sensitive_only(void);
 /* The last picture with a secret has left the panel. False when it could not
  * be said: the capture stays hidden, and it is said again. */
 bool capsay_clear(void);

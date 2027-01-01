@@ -42,6 +42,8 @@ mp4l_id np_look_for(void);
  * picture would change by itself, in ms: 0 while it moves, which is always
  * while music plays */
 unsigned npl_draw(app *a, mp4l_id look, const mu_now *mn);
+/* A seek on the visible player only. Previews never inherit the wind. */
+unsigned npl_draw_wind(app *a, const mu_now *mn, const mp4l_wind *wind);
 
 /* Under the lock nothing moves (DESIGN.md 11.64): the bars rest and the
  * daemon stops measuring, until it is let go */

@@ -159,15 +159,18 @@ int main(int argc, char **argv)
 	ck(mp4c_playing() && !mp4c_waiting() && mp4c_is_videos(), "as a video");
 	mp4c_toggle();
 	turn();
+	ck(g_play && mp4c_aside_play() == g_play, "pause keeps the Album PLAY number");
 	ck(asked("PAUSE") && mp4c_now()->state == MU_PAUSED, "held");
 	mp4c_toggle();
 	turn();
+	ck(mp4c_aside_play() == g_play, "resume keeps the Album PLAY number");
 	ck(asked("RESUME") && mp4c_playing(), "and on");
 	ends();
 	ck(!mp4c_playing() && !mp4c_waiting() && mp4c_now()->state == MU_STOPPED && !strstr(g_said, "PLAY"),
 	   "at its end it stops, whatever Repeat says");
 	mp4c_aside_end();
 	turn();
+	ck(!mp4c_aside_play(), "leaving Album clears the picture owner");
 	ck(!mp4c_aside_on() && !mp4c_heard() && !mp4c_track(0) && !strstr(g_said, "PLAY"), "nothing was playing, and nothing is");
 	ck(asked("STOP") && !strcmp(g_state, "stopped"), "the daemon is told to stop");
 	/* Left in its middle, the same: never a video heard with no screen */
@@ -190,6 +193,7 @@ int main(int argc, char **argv)
 		g_said[0] = '\0';
 		say(late);
 		turn();
+		ck(g_play && g_play != old && mp4c_aside_play() == g_play, "replacement has its own PLAY number");
 		ck(mp4c_playing() && !mp4c_take_failed() && !strstr(g_said, "STOP"),
 		   same ? "a late error cannot stop a replay" : "a late error cannot stop the next video");
 		say(late);

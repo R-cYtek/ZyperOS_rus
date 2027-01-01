@@ -129,6 +129,8 @@ static void shares(const char *dir)
 	ck(v.pictures > 0 && v.hidden == v.pictures && !v.marked && !v.loud, "a recording is there: hidden", "%d of %d hidden, %d marked", v.hidden, v.pictures, v.marked);
 	close(r);
 	nap(150);
+	v = look(b, 700);
+	ck(!v.pictures && !v.loud, "the original reader also retires", "%d pictures, %d loud", v.pictures, v.loud);
 	v = look(b2, 1300);
 	ck(v.pictures > 0 && v.marked == v.pictures && v.sign == v.pictures && !v.hidden, "the share alone: who watches sees it", "%d of %d, %d signed, %d hidden",
 	   v.marked, v.pictures, v.sign, v.hidden);
@@ -177,15 +179,144 @@ static void shares(const char *dir)
 	waitpid(pid, &st, 0);
 }
 
+/* Check the mapping itself. look() deliberately starts after old sound. */
+static void sensitive(const char *dir)
+{
+	char sign[600];
+	cap_welcome w;
+	pid_t pid;
+	int st, screen, live, other;
+	const cap_head *h;
+	seen v;
+
+	snprintf(sign, sizeof sign, "%s/sign", dir);
+	sign_file(sign, "share");
+	setenv("ZYCAP_FAKE_SIGN", sign, 1);
+	pid = start("xrgb", "0", false);
+	unsetenv("ZYCAP_FAKE_SIGN");
+	if (pid <= 1) { ck(false, "capture starts", "no child"); return; }
+	screen = come(CAP_SCREEN, 0, 0);
+	ck(says(screen, CAP_SENSITIVE), "first frame marked", "no answer");
+	live = come_as(CAP_READER, 30, CAP_WHOLE, CAP_SHARE_ALL);
+	h = welcomed(live, &w);
+	ck(h != NULL, "confirmed reader gets a mapping", "none");
+	if (h) {
+		v = look(h, 700);
+		ck(v.sign && v.marked && v.loud, "confirmed reader gets picture and sound", "%d marked, %d loud", v.marked, v.loud);
+	}
+	const cap_head *active = h;
+	/* Give a card time to replace the latest picture before another reader arrives. */
+	ck(says(screen, CAP_HIDE), "block overrides consent", "no answer");
+	nap(100);
+	other = come(CAP_READER, 30, CAP_WHOLE);
+	h = welcomed(other, &w);
+	ck(h != NULL, "recording gets a mapping", "none");
+	if (h) {
+		const uint8_t *ring = (const uint8_t *)h + CAP_SOUND_AT;
+		unsigned old = 0, loud = 0;
+
+		for (unsigned i = 0; i < CAP_SLOTS; i++) {
+			bool mark = true;
+			for (int j = 0; j < 64; j++) mark &= cap_pixels(h, i)[j] == FAKE_MARK(j);
+			old += mark;
+		}
+		for (size_t i = 0; i < CAP_SIZE - CAP_SOUND_AT; i++) loud += ring[i] != 0;
+		ck(!old && !loud, "no old pixels or audio at welcome", "%u slots, %u bytes", old, loud);
+		ck(says(screen, CAP_SENSITIVE), "mark again beside a recorder", "no answer");
+		v = look(h, 700);
+		ck(v.hidden && !v.marked && !v.loud, "recorder keeps both hidden", "%d marked, %d loud", v.marked, v.loud);
+		/* A closed reader keeps its mapping while the live reader resumes.
+		 * Use a synthetic test pattern only. The old clock and slots stop. */
+		close(other);
+		other = -1;
+		nap(120);
+		const uint64_t frames = h->frames;
+		const int64_t sound = h->sound_end;
+		v = look(h, 800);
+		ck(h->frames == frames && h->sound_end == sound && !v.marked && !v.loud,
+		   "a retired mapping receives no later data", "%d pictures, %d loud", v.pictures, v.loud);
+		munmap((void *)h, CAP_SIZE);
+	}
+	if (other >= 0) close(other);
+	if (active) {
+		v = look(active, 800);
+		ck(v.sign && v.marked && v.loud, "the surviving reader resumes", "%d pictures, %d loud", v.pictures, v.loud);
+		munmap((void *)active, CAP_SIZE);
+	}
+	close(live);
+	live = come_as(CAP_READER, 30, CAP_WHOLE, CAP_SHARE);
+	h = welcomed(live, &w);
+	ck(h != NULL, "next share starts", "none");
+	if (h) {
+		v = look(h, 700);
+		ck(v.hidden && !v.marked && !v.loud, "new share defaults to hidden", "%d marked, %d loud", v.marked, v.loud);
+		munmap((void *)h, CAP_SIZE);
+	}
+	close(live);
+	close(screen);
+	sign_file(sign, NULL);
+	kill(pid, SIGTERM);
+	waitpid(pid, &st, 0);
+}
+
+/* Force the initial read past its deadline and close its only reader
+ * before the capture checks the door again. No live display or codec. */
+static void first_disconnect(const char *dir)
+{
+	char gate[180], entered[190];
+	int screen, reader, status;
+	pid_t pid;
+	cap_welcome w;
+
+	snprintf(gate, sizeof gate, "%s/first", dir);
+	snprintf(entered, sizeof entered, "%s.in", gate);
+	unlink(entered);
+	sign_file(gate, "wait");
+	setenv("ZYCAP_FAKE_HANG", gate, 1);
+	pid = start("nv12", "0", false);
+	unsetenv("ZYCAP_FAKE_HANG");
+	if (pid <= 1) { unlink(gate); ck(false, "start capture", "no child"); return; }
+	screen = come(CAP_SCREEN, 0, 0);
+	ck(says(screen, CAP_CLEAR), "visible synthetic panel before first reader", "no reply");
+	reader = come(CAP_READER, 60, CAP_WHOLE);
+	for (int i = 0; i < 1000 && access(entered, F_OK); i++) nap(2);
+	ck(reader >= 0 && !access(entered, F_OK), "first acquisition started", "never entered");
+	nap(60);
+	close(reader);
+	unlink(gate);
+	nap(100);
+	/* The second connection cannot race the first retirement. */
+	const bool idle = says(screen, CAP_HIDE);
+	ck(idle, "capture still answers after last reader left during first acquisition", "no reply");
+	if (idle) {
+		reader = come(CAP_READER, 20, CAP_HALF);
+		const cap_head *h = welcomed(reader, &w);
+
+		ck(h && w.fps == 20 && w.size == CAP_HALF && h->frames && (h->slot[h->latest].flags & CAP_HIDDEN),
+		   "next reader starts at its own rate with a private card", "wrong welcome");
+		if (h) munmap((void *)h, CAP_SIZE);
+		close(reader);
+	}
+	close(screen);
+	unlink(entered);
+	kill(pid, SIGTERM);
+	if (waitpid(pid, &status, 0) == pid)
+		ck(WIFEXITED(status) && !WEXITSTATUS(status), "capture exits cleanly", "child status %d", status);
+}
+
 int main(int argc, char **argv)
 {
-	if (argc != 3) return 2;
+	if (argc != 3 && (argc != 4 || strcmp(argv[3], "--first-disconnect"))) return 2;
 	g_zycap = argv[1];
 	snprintf(g_sock, sizeof g_sock, "%s/s", argv[2]);
 	signal(SIGPIPE, SIG_IGN);
 	setvbuf(stdout, NULL, _IOLBF, 0);
-	signs();
-	shares(argv[2]);
+	first_disconnect(argv[2]);
+	if (argc == 3) {
+		signs();
+		shares(argv[2]);
+		sensitive(argv[2]);
+	}
 	printf(fails ? "%d FAILED\n" : "all ok\n", fails);
 	return fails != 0;
 }

@@ -114,6 +114,8 @@ void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, co
 void mp4c_aside(const char *path);
 void mp4c_aside_end(void);
 bool mp4c_aside_on(void);
+/* Which PLAY owns Album's frames, or zero until the command goes out. */
+unsigned mp4c_aside_play(void);
 /* A PLAY or a RESUME on its way: asked for, and MP4 has not said yet what
  * came of it (it may still be starting) */
 bool mp4c_waiting(void);
@@ -149,9 +151,9 @@ bool mp4c_bands(uint8_t out[MP4C_BANDS], unsigned *age_ms);
  * stops it. `vol` is its sound, 0 to 100, 0 muted. `hold` asks for its
  * first picture only, held with no clock and no sound, and the same path
  * with `hold` false then starts it from there (src/mp4d/snap.h). Sent only
- * when one of the three changes, so a loop may say it every pass. Nothing
+ * on a change. Keep snapv_begin's request through hold and release. Nothing
  * at all without a daemon: the shelf keeps its cover. */
-void mp4c_snap(const char *path, int vol, bool hold);
+void mp4c_snap(const char *path, int vol, bool hold, unsigned request);
 
 /* A queue of videos - a film, or a series' episodes: in order whatever the
  * mode is, as a book is (a film on repeat is not how anyone watches one), and
@@ -199,6 +201,9 @@ bool mp4c_take_ran_out(void);
  * it is on is then no file that plays, and nothing is to be kept or counted
  * for it (a book's place, the row to resume from, a play). */
 bool mp4c_named(void);
+/* The current PLAY, even when the same track starts again. Zero while
+ * waiting for the daemon to name the track, or after playback stops. */
+unsigned mp4c_play_id(void);
 /* The connection to the player was lost with a track on, and the next one
  * has not said yet what it plays: the state is not known, where "stopped"
  * would be read as nothing playing */

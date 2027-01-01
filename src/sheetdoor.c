@@ -17,7 +17,8 @@ static bool g_games;
 
 /* The sheet that is up */
 static struct {
-	bool up, gone;
+	bool up, gone, close_menu;
+	bool over_menu;              /* distinct from the backdrop and POWER owner */
 	bool mp4;                    /* its Song tile was pressed */
 	bool shelf;                  /* the shelf is wanted: sheet_shelf */
 	const menu_style *over;
@@ -29,7 +30,7 @@ static struct {
  * the presses there had been */
 static struct {
 	bool on;
-	const void *page;
+	const menu_style *page;
 	unsigned presses;
 } g_ask;
 static sheet_asks g_asks;            /* a sheet over MP4, of MP4's own screens */
@@ -53,7 +54,7 @@ sheet_where sheet_place(void)
 
 const menu_style *sheet_over(void **ctx)
 {
-	*ctx = g_sheet.ctx;
+	if (ctx) *ctx = g_sheet.ctx;
 	return g_sheet.over;
 }
 
@@ -84,9 +85,22 @@ void sheet_auto_off(const app *a)
 	if (sheet_place() == SHEET_GAME) game_idle_say(a);
 }
 
+bool sheet_over_menu(void)
+{
+	return g_sheet.up && g_sheet.over_menu;
+}
+
+bool sheet_close_menu(void)
+{
+	if (!sheet_over_menu()) return false;
+	g_sheet.close_menu = true;
+	return true;
+}
+
 void sheet_under(app *a)
 {
-	if (g_sheet.frame) {
+	/* When closing both, reveal the original backdrop on the way up. */
+	if (g_sheet.frame && !g_sheet.close_menu) {
 		if (g_sheet.secret) private_mark();
 		SDL_RenderCopy(a->r, g_sheet.frame, NULL, NULL);
 	} else if (g_sheet.over && g_sheet.over->backdrop) {
@@ -102,7 +116,14 @@ static void ask_drop(void)
 	mk_frame_drop();
 }
 
-bool select_now(app *a, bool shelf, const void *page)
+bool sheet_menu_press(const app *a, const menu_style *page)
+{
+	/* inengine only emits a press on release when no shortcut took it. */
+	return a->in.pressed[IN_MENU] && page && page->quick_menu && !a->in.pressed[IN_BACK] &&
+	       !g_menu_closing && !g_sheet.up && sheet_opens(sheet_place());
+}
+
+bool select_now(app *a, bool shelf, const menu_style *page)
 {
 	bool power;
 
@@ -117,7 +138,7 @@ bool select_now(app *a, bool shelf, const void *page)
 			return true;
 		}
 	}
-	if (!a->in.pressed[IN_SELECT]) return false;
+	if (!a->in.pressed[IN_SELECT] && !sheet_menu_press(a, page)) return false;
 	if (shelf || !sheet_opens(sheet_place())) return true;
 	/* On a page the sheet opened there is nothing to open: it is up */
 	if (g_sheet.up) {
@@ -145,16 +166,17 @@ bool sheet_ends(app *a)
 	       (sheet_place() != SHEET_HOME && plat_run_power_pressed());
 }
 
-select_end sheet_open(app *a, const menu_style *over, void *ctx)
+static select_end sheet_run(app *a, const menu_style *over, void *ctx, bool over_menu)
 {
 	const sheet_where w = sheet_place();
 	message_under was;
-	bool rec, gone, mp4, shelf, now = false;
+	bool rec, gone, mp4, shelf, close_menu, now = false;
 
 	/* From a page that the sheet opened: it is up already */
 	if (g_sheet.up || !sheet_opens(w)) return SELECT_BACK;
 	g_sheet.up = true;
-	g_sheet.gone = g_sheet.mp4 = g_sheet.shelf = false;
+	g_sheet.over_menu = over_menu;
+	g_sheet.gone = g_sheet.mp4 = g_sheet.shelf = g_sheet.close_menu = false;
 	g_sheet.over = over;
 	g_sheet.ctx = ctx;
 	if (g_framed && mk_frame_there()) {
@@ -176,6 +198,7 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx)
 	gone = sheet_ends(a);
 	mp4 = g_sheet.mp4 && !gone;
 	shelf = g_sheet.shelf && w == SHEET_HOME;
+	close_menu = g_sheet.close_menu;
 	if (g_sheet.frame) SDL_DestroyTexture(g_sheet.frame);
 	g_sheet.frame = NULL;
 	g_sheet.secret = false;
@@ -199,16 +222,24 @@ select_end sheet_open(app *a, const menu_style *over, void *ctx)
 	rec = rec && w != SHEET_HOME;
 	if ((shelf || rec) && mp4_up()) g_asks = SHEET_ASKS_CLOSE;
 	message_back(was);
-	/* Nothing on the sheet closes the menu it was opened over, MENU pressed on
-	 * a page of it neither */
+	/* A tile's own page can close without requesting the sheet's MENU
+	 * action. Only an explicit close on the sheet propagates. */
 	g_menu_closing = false;
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
-	return gone ? SELECT_GONE : now || shelf || rec ? SELECT_RESUME : SELECT_BACK;
+	if (gone) return SELECT_GONE;
+	return now || shelf || rec || close_menu ? SELECT_RESUME : SELECT_BACK;
+}
+
+/* The game shortcut needs the paused frame and its power rule, but
+ * game_sheet has no open menu. Only page_select can bring a menu here. */
+select_end sheet_open(app *a, const menu_style *over, void *ctx)
+{
+	return sheet_run(a, over, ctx, false);
 }
 
 select_end select_open(app *a, const menu_style *over, void *ctx)
 {
-	if (sheet_opens(sheet_place())) return sheet_open(a, over, ctx);
+	if (sheet_opens(sheet_place())) return sheet_run(a, over, ctx, over != NULL);
 	return mp4_open(a, over, ctx) ? SELECT_GONE : SELECT_BACK;
 }

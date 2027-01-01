@@ -45,6 +45,7 @@ typedef enum { SRC_TEST, SRC_CAPTURE, SRC_FILE } src_kind;
  * to three seconds, as the capture may be starting, or the file, unused for
  * the test; `fps` the most pictures a second wanted, `half` the size. */
 bool src_open(src_kind kind, const char *where, int fps, bool half);
+bool src_open_choice(src_kind kind, const char *where, int fps, bool half, bool show_sensitive);
 void src_close(void);
 bool src_is_open(void);
 

@@ -29,7 +29,12 @@ This reads the launcher's source, builds nothing, and fails on:
 
 Then it proves itself: each mark is taken out in turn, in memory, and the same
 reading has to fail each time, and so with one name more in each counted one.
+What a file or a function says is kept by its text (functools.cache), so of
+those four hundred readings each reads anew only what was changed for it: they
+were 36 minutes of one processor on GitHub's runner, the whole of a part's time
+(2026-12-31).
 """
+import functools
 import pathlib
 import re
 import sys
@@ -143,6 +148,7 @@ KNOWN = {
     "main.c:panel_show": "if (g_menu_secret) private_mark();",
     "main.c:snap_draw": "if (s->secret) private_mark();",
     "main.c:snap_record": "s->secret = g_menu_secret;",
+    "store_run.c:start": "no: a package's digest, given to the store's own program, no PIN; nothing of it is drawn",
     "immichvid.c:where": "no: the request a video is fetched with, on its own thread; nothing of it is drawn",
     "main.c:menu_wifi": "no: it hands the name on, and its callers are looked at themselves",
     "main.c:menu_draw_styled": "g_menu_secret = st->secret;",
@@ -298,6 +304,7 @@ KNOWN = {
     "mesh_screen.c:sign_in_start": "no: it wipes the last one",
     "mesh_screen.c:card_build": ("dev_name(d)", "private_name(d ? d->addr : v->st.addr)"),
     "mesh_screen.c:code_start": "see mesh_screen.c:code_draw",
+    "mesh_screen.c:code_name": "see mesh_screen.c:code_draw",
     "mesh_screen.c:follow": "see mesh_screen.c:code_draw",
     "mesh_screen.c:shot_network": "no: a shot's, with names of its own",
     "mesh_screen.c:mesh_shot": "no: a shot's, with names of its own",
@@ -329,7 +336,7 @@ KNOWN = {
     "album_show.c:draw_words": "if (alb_from_immich(w->it[d->i])) private_mark();",
     "album_show.c:slide_want": "see album_show.c:draw_slide",
     # Share Screen: its code, and the names of TVs
-    "sharepanel.c:code_draw": "private_mark_live();",
+    "sharepanel.c:code_draw": "private_mark();",
     "shareview_screen.c:screenshare_show": "see sharepanel.c:code_draw",
     "shareview_screen.c:code_show": "see sharepanel.c:code_draw",
     "shareview_screen.c:screenshare_row_tv": "see quick_radio.c:share_state",
@@ -432,6 +439,7 @@ FETCHES = {
     "devmode_screen.c:dev_cable_has_addr": 2,
     "devmode_screen.c:dev_ssh_tick": 10,
     "hare.c:on_request": 0,
+    "store_run.c:start": 0,
     "main.c:main": 10,
     "syncgroups.c:syncgroups_merge": 2,
     "sync_screen.c:sync_shot": 13,
@@ -479,7 +487,12 @@ def bare(text):
 
 def functions(text):
     """{name: (first line, body)} of a file in the launcher's style: a brace
-    at a line's start opens a function and another ends it"""
+    at a line's start opens a function and another ends it. The caller's own"""
+    return dict(functions_of(text))
+
+
+@functools.cache
+def functions_of(text):
     out, lines, i = {}, text.split("\n"), 0
     while i < len(lines):
         if lines[i].rstrip() == "{":
@@ -520,6 +533,7 @@ def counted(key):
     return all("_name(" in t for t, _ in marks(what))
 
 
+@functools.cache
 def fetches(f, body):
     """How many times a function of `f` fetches a secret or a name"""
     return sum(len(re.findall(r, body)) for r, home in [*SECRETS.items(), *NAMES.items(), *TYPED.items()] if f != home)
@@ -534,30 +548,42 @@ def read():
     return src
 
 
+WATCH = [*((r, home, "a secret") for r, home in SECRETS.items()),
+         *((r, home, "a name") for r, home in NAMES.items()),
+         *((r, home, "typed text") for r, home in TYPED.items()),
+         (WORDS, None, "the word over a secret"), (r"\bkb_state\s+\w+;", "keyboard.c", "a keyboard of its own")]
+
+
+@functools.cache
+def look_at(f, fn, line, body):
+    """What is wrong in one function, as lines"""
+    bad = []
+    key = f"{f}:{fn.rstrip(chr(39))}"
+    for rx, home, what in WATCH:
+        m = re.search(rx, body)
+        if m and f != home and key not in KNOWN:
+            at = line + body[:m.start()].count("\n")
+            bad.append(f"src/{f}:{at}: {fn} has {what} ({m.group(0)}) and no place in KNOWN")
+    if re.search(r"\bqr_encode\(", body) and f not in ("hotpanel.c", "qr.c"):
+        bad.append(f"src/{f}:{line}: {fn} makes a QR code past src/hotpanel.c")
+    if re.search(r"\bhotpanel_code_in_open\(", body) and key not in OPEN:
+        bad.append(f"src/{f}:{line}: {fn} draws a code as anybody's and is not in OPEN")
+    if re.search(r"\bcodepage\b", body) and re.search(r"\.open = ", body) and key not in OPEN:
+        bad.append(f"src/{f}:{line}: {fn} has a page whose code is anybody's and is not in OPEN")
+    if "SDL_RenderPresent(" in body and key not in PRESENTS:
+        bad.append(f"src/{f}:{line}: {fn} puts a frame on the panel past plat_present")
+    return tuple(bad)
+
+
+@functools.cache
+def maybe(text):
+    return bool(MAYBE.search(text))
+
+
 def look(src, cut=None):
     """What is wrong, as lines"""
-    bad = []
-    fns = {f: cut[f] if cut and f in cut else functions(t) for f, t in src.items()}
-    watch = [(r, home, "a secret") for r, home in SECRETS.items()]
-    watch += [(r, home, "a name") for r, home in NAMES.items()]
-    watch += [(r, home, "typed text") for r, home in TYPED.items()]
-    watch += [(WORDS, None, "the word over a secret"), (r"\bkb_state\s+\w+;", "keyboard.c", "a keyboard of its own")]
-    for f, table in fns.items():
-        for fn, (line, body) in table.items():
-            key = f"{f}:{fn.rstrip(chr(39))}"
-            for rx, home, what in watch:
-                m = re.search(rx, body)
-                if m and f != home and key not in KNOWN:
-                    at = line + body[:m.start()].count("\n")
-                    bad.append(f"src/{f}:{at}: {fn} has {what} ({m.group(0)}) and no place in KNOWN")
-            if re.search(r"\bqr_encode\(", body) and f not in ("hotpanel.c", "qr.c"):
-                bad.append(f"src/{f}:{line}: {fn} makes a QR code past src/hotpanel.c")
-            if re.search(r"\bhotpanel_code_in_open\(", body) and key not in OPEN:
-                bad.append(f"src/{f}:{line}: {fn} draws a code as anybody's and is not in OPEN")
-            if re.search(r"\bcodepage\b", body) and re.search(r"\.open = ", body) and key not in OPEN:
-                bad.append(f"src/{f}:{line}: {fn} has a page whose code is anybody's and is not in OPEN")
-            if "SDL_RenderPresent(" in body and key not in PRESENTS:
-                bad.append(f"src/{f}:{line}: {fn} puts a frame on the panel past plat_present")
+    fns = {f: cut[f] if cut and f in cut else functions_of(t) for f, t in src.items()}
+    bad = [b for f, table in fns.items() for fn, (line, body) in table.items() for b in look_at(f, fn, line, body)]
     for key, what in KNOWN.items():
         f, fn = key.split(":")
         if fn not in fns.get(f, {}):
@@ -573,7 +599,7 @@ def look(src, cut=None):
             if have < times:
                 bad.append(f"src/{f}: {fn} hides it {have} of {times} times: {text}")
     for f, text in src.items():
-        if MAYBE.search(text):
+        if maybe(text):
             bad.append(f"src/{f}: takes private.h only where it is there: under another name every mark is off, "
                        "with no error")
     for f in ("devtools_network.c", "devtools_logs.c"):
@@ -590,7 +616,7 @@ def look(src, cut=None):
     menu = fns["main.c"].get("port_menu_main", (0, ""))[1]
     if re.findall(r"\bplat_set_overlay\((\w*)", menu) != ["port_overlay"] or "g_port_unseen = !port_seen(tag);" not in menu:
         bad.append("src/main.c: port_menu_main sets one overlay, port_overlay, and says whether the port may be seen")
-    if not re.search(r"if \(g_port_unseen\) private_mark\(\);\s*mk_overlay\(r\);", fns["main.c"].get("port_overlay", (0, ""))[1]):
+    if not re.search(r"if \(g_port_unseen\) private_block\(\);\s*mk_overlay\(r\);", fns["main.c"].get("port_overlay", (0, ""))[1]):
         bad.append("src/main.c: port_overlay hides a port that may not be seen, and draws the notice")
     for f in GATED:
         body = "".join(b for _, b in fns[f].values())
@@ -630,6 +656,7 @@ The tide is out. | - Did you hear the bell?\\n- Not from here. | The tide is out
 Whoever rang it wanted us to come down to the harbor before the ferry left without us.
 \\xe2\\x99\\xaa Low tide, slow tide \\xe2\\x99\\xaa""",
     "a library a port asks for": "libSDL2_mixer-2.0.so.0",
+    "what kind of file a browser is given": "video/mp4 | video/webm | video/quicktime",
     "a playlist or a collection, by a name the player gave it, which is shown": "Road Trip | Lo-fi Beats | Couch Co-op",
     "a system": """
 SNES | NES | Game Boy | Game Boy Advance | Nintendo 64 | PlayStation | Genesis | neogeo | gba | megadrive | gbc | snes | psx | gb
@@ -767,8 +794,8 @@ def main():
             if not look(src, {f: table}):
                 missed += 1
                 print(f"  {key}: without its mark ({text}) nothing fails")
-    maybe = '#if __has_include("../private.h")\n#include "../private.h"\n#endif\n'
-    if not look(dict(src, **{"zz.h": maybe})):
+    where = '#if __has_include("../private.h")\n#include "../private.h"\n#endif\n'
+    if not look(dict(src, **{"zz.h": where})):
         missed += 1
         print("  a header that takes private.h only where it is there: nothing fails")
     more = 0
@@ -789,7 +816,7 @@ def main():
     # The menu over a port, with a second overlay after the one that hides, and with that one's mark gone
     table = functions(src["main.c"])
     for fn, was, now in (("port_menu_main", "plat_set_overlay(port_overlay);", "plat_set_overlay(port_overlay);\n\tplat_set_overlay(mk_overlay);"),
-                         ("port_overlay", "if (g_port_unseen) private_mark();", "")):
+                         ("port_overlay", "if (g_port_unseen) private_block();", "")):
         line, body = table[fn]
         tried += 1
         if was not in body or not look(src, {"main.c": {**table, fn: (line, body.replace(was, now))}}):

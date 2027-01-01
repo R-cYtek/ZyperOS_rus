@@ -1285,14 +1285,12 @@ uint32_t diatom_input_stick_keys(uint32_t *hold)
 	return g_stick_on ? g_stick_tog_keys : 0;
 }
 
-bool diatom_input_plain(int b)
+bool diatom_input_stick_key(int b)
 {
 	uint32_t hold;
+	const uint32_t keys = diatom_input_stick_keys(&hold);
 
-	ensure_identity();
-	/* As it comes, or given nothing (-1) by the player */
-	return b >= 0 && b < DIATOM_BTN_COUNT && (button_map[b] == identity_map[b] || button_map[b] < 0) && !turbo_period[b] &&
-	       shift_src != b && !shift_set[b] && !((diatom_input_stick_keys(&hold) | hold) & DIATOM_BIT(b));
+	return ((keys | hold) & DIATOM_BIT(b)) != 0;
 }
 
 /* `spec` is the state plane's whole-table form: `a:b,x:none`, or `identity`.

@@ -52,6 +52,9 @@ src/i18n_tables.c: res/strings $(wildcard res/strings/*.txt) tools/i18n.py
 # table, which each such PR added a line to the end of, conflicted every
 # time (2026-11-20: #421 twice, #422 and #428 once).
 CHECKS :=
+# Diatom's own checks that are one of these each, so that check-diatom leaves
+# them out: a name comes here in the file of the check that runs it
+DIATOM_APART :=
 # The handhelds in the tree with an image of their own, in their order
 # (config/handhelds): every list here that names each handheld is made from
 # it (DEVICE_PROFILES, DEVICE_BUILDS, check-device-compile's loops), and
@@ -156,7 +159,7 @@ check-prep: src/i18n_tables.c
 check-diatom:
 	@if pkg-config --exists sdl2 2>/dev/null || command -v sdl2-config > /dev/null; then \
 		$(MAKE) --no-print-directory -C diatom $(NATIVE_J) all stub && \
-		$(MAKE) --no-print-directory -C diatom check && \
+		$(MAKE) --no-print-directory -C diatom APART="$(DIATOM_APART)" check && \
 		$(MAKE) --no-print-directory build-native/gamezone-check && \
 		./build-native/gamezone-check diatom/build/desktop/diatom; \
 	else \
@@ -1258,6 +1261,7 @@ check-pkkeys: build-native/pkkeys-check
 
 build-native/pkkeys-check: tools/pkkeys-check.c tools/pkkeys.c tools/pkkeys.h src/keyrepeat.h \
                            src/device/pixel2_levels.h src/device/rk817_levels.h src/device/usbdac_levels.h src/audioout.c src/audioout.h \
+                           src/pixel2speaker.h \
                            src/boost.h src/osdbar.h src/design.h src/eqdsp.h \
                            tools/pkhot.c tools/pkhot.h diatom/src/chord.c diatom/src/chord.h \
                            tools/pkkbd.c tools/pkkbd.h tools/pkshot.c tools/pkshot.h src/p8draw.c src/p8draw.h \
@@ -1496,8 +1500,9 @@ build-native/portzip-check: tools/portzip-check.c src/portzip.c src/portzip.h $(
 # runs; with file names, what it says of each
 check-portwhy: build-native/portwhy-check
 	@./build-native/portwhy-check
+	@CC="$(CC)" python3 -B tools/port-command-check.py
 
-build-native/portwhy-check: tools/portwhy-check.c src/portwhy.c src/portwhy.h tools/pkdrew.c tools/pkdrew.h \
+build-native/portwhy-check: src/portcmd.h tools/portwhy-check.c src/portwhy.c src/portwhy.h tools/pkdrew.c tools/pkdrew.h \
                             src/portclosed.c src/portclosed.h src/confirmq.c src/confirmq.h $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -fsanitize=address,undefined -o $@ tools/portwhy-check.c src/portwhy.c tools/pkdrew.c \
@@ -1626,6 +1631,7 @@ build-native/panelgamma-sunxi-check: tools/panelgamma-sunxi-check.c src/panelgam
 # off the page (tools/quick-check.c); pure numbers
 check-quick: build-native/quick-check
 	@./build-native/quick-check
+	@CC='$(CC)' python3 tools/radio-owners-check.py
 
 build-native/quick-check: tools/quick-check.c src/quick_layout.c src/quick_layout.h FORCE
 	@mkdir -p build-native
@@ -2249,6 +2255,8 @@ build-native/snaprest-check: tools/snaprest-check.c src/snaprest.c src/snaprest.
 # from its art, where the cells go, which art is a cut-out
 check-gridrule: build-native/gridrule-check
 	@./build-native/gridrule-check
+	@python3 -B tools/grid-zoom-check.py
+	@python3 -B tools/grid-media-check.py
 
 build-native/gridrule-check: tools/gridrule-check.c src/gridrule.c src/gridrule.h FORCE
 	@mkdir -p build-native
@@ -2441,7 +2449,9 @@ build-native/linksteps-check: tools/linksteps-check.c src/linksteps.c src/linkst
 # (src/luns.c, configfs's mkdir, rmdir, symlink and unlink faked), the end
 # once both drives are ejected, B taking both, and the card borrowed from
 # cardslot on a stand-in FIFO and state file (src/second.c), in the same
-# states the launcher draws its page for two drives in (tests/lend-check.sh).
+# states the launcher draws its page for two drives in (tests/lend-check.sh);
+# and an eject on the handheld shows the waiting picture before the call that
+# waits for the card (tests/eject-check.py, src/usbdrive.c's own branch).
 # Host compiler only, no device.
 check-usbdrive:
 	@CC="$(CC)" sh tools/usbdrive-keys-check.sh
@@ -2479,6 +2489,7 @@ check-usbdrive:
 		-o build-native/second-check/check plastron/buildroot/package/usbdrive/tests/second-check.c \
 		plastron/buildroot/package/usbdrive/src/second.c && \
 		build-native/second-check/check "$(CURDIR)/build-native/second-check/cardslot"
+	@CC="$(CC)" python3 plastron/buildroot/package/usbdrive/tests/eject-check.py
 	@sh plastron/buildroot/package/usbdrive/tests/lend-check.sh
 	@sh plastron/buildroot/package/usbdrive/tests/home-check.sh
 
@@ -3295,7 +3306,7 @@ PIXELART_C := things/album-favorites things/album-pictures things/album-deleted 
               things/handheld things/laptop things/phone things/server things/key things/arrow things/tv color/tv color/cassette
 
 # Quick Settings' color drawings (src/quickart.c)
-QUICKART_C := $(addprefix color/,wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
+QUICKART_C := $(addprefix color/,hotspot wifi-0 wifi-1 wifi-2 wifi-3 bluetooth night rumble lights padlock power \
               transfer ssh appearance clock cable charge globe stick \
               record network share-screen share-games colors saver pad \
               switch-on switch-on-cursor switch-off switch-off-dark \
@@ -4955,7 +4966,7 @@ build-native/mp4lib-check: tools/mp4lib-check.c src/mp4lib.c src/mp4lib.h src/vi
 check-logpack: build-native/logpack-check
 	@./build-native/logpack-check
 
-build-native/logpack-check: tools/logpack-check.c src/logpack.c src/logpack.h src/logsaved.c src/logsaved.h FORCE
+build-native/logpack-check: src/portcmd.h tools/logpack-check.c src/logpack.c src/logpack.h src/logsaved.c src/logsaved.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -pthread \
 	      -o $@ tools/logpack-check.c src/logpack.c src/logsaved.c -lz

@@ -106,6 +106,20 @@ static void *present_thread(void *arg)
 		hud_style hud_st;
 
 		if (g_pending < 0 && !g_want_blank && !g_capture_path) {
+			/* No swap, no core framebuffer and no GPU fence for a change
+			 * to the separate panel layer over a still picture. */
+			if (g_rec_dirty) {
+				g_rec_dirty = false;
+				if (g_front >= 0 && !g_frames[g_front].plain) {
+					g_rec_drawing = true;
+					pthread_mutex_unlock(&g_mx);
+					PRESENT_SIGN();
+					pthread_mutex_lock(&g_mx);
+					g_rec_drawing = false;
+				}
+				pthread_cond_broadcast(&g_idle);
+				continue;
+			}
 			pthread_cond_wait(&g_cv, &g_mx);
 			continue;
 		}
@@ -124,6 +138,7 @@ static void *present_thread(void *arg)
 		}
 
 		if (g_want_blank) {
+			g_rec_dirty = false;
 			g_want_blank = false;
 			g_blanking = true;
 			pthread_mutex_unlock(&g_mx);
@@ -138,6 +153,7 @@ static void *present_thread(void *arg)
 			continue;
 		}
 
+		g_rec_dirty = false;
 		frame = g_pending;
 		g_pending  = -1;
 		g_inflight = frame;
@@ -270,6 +286,7 @@ static void drain(void)
 	pthread_mutex_lock(&g_mx);
 	while (g_thread_running &&
 	       (g_pending >= 0 || g_inflight >= 0 || g_want_blank || g_blanking ||
+	        g_rec_dirty || g_rec_drawing ||
 	        g_capture_path))
 		pthread_cond_wait(&g_idle, &g_mx);
 	pthread_mutex_unlock(&g_mx);

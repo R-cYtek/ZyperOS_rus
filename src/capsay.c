@@ -163,7 +163,7 @@ static int answer(long until)
 
 	if (g_unmet) return welcome(until);
 	if ((got = message(&m, sizeof m, until)) <= 0) return got;
-	if (got == (int)sizeof m && (m.say == CAP_HIDE || m.say == CAP_CLEAR || m.say == CAP_LIVE) && g_owed) g_owed--;
+	if (got == (int)sizeof m && (m.say == CAP_HIDE || m.say == CAP_CLEAR || m.say == CAP_LIVE || m.say == CAP_SENSITIVE) && g_owed) g_owed--;
 	return 1;
 }
 
@@ -192,7 +192,13 @@ static capsay_said tell(uint32_t what, int ms)
 }
 
 capsay_said capsay_hide(int ms) { return tell(CAP_HIDE, ms); }
+capsay_said capsay_sensitive(int ms) { return tell(CAP_SENSITIVE, ms); }
 capsay_said capsay_live(int ms) { return tell(CAP_LIVE, ms); }
+
+bool capsay_sensitive_only(void)
+{
+	return g_fd >= 0 && (g_said == CAP_SENSITIVE || say(CAP_SENSITIVE));
+}
 
 bool capsay_live_only(void)
 {

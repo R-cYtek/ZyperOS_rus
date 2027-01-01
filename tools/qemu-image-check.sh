@@ -250,6 +250,23 @@ if command -v ssh-keygen > /dev/null; then
 	if [ -f "$VMKEY" ] && [ -n "$f" ] && cmp -s "$f" "$VMKEY.pub" && said "made $VMKEY"; then
 		ok "start with no key: makes the VMs' own and hands QEMU its public half"
 	else bad "start with no key: $(cat "$T/out") $(cat "$T/qemu-args" 2> /dev/null | tr '\n' ' ')"; fi
+	# start looks at QEMU at once, and in the middle of its exec Linux's ps has
+	# no words of it, only "[name]": that was "QEMU exited" over a QEMU that
+	# had just begun (CI, 2026-12-31). Here ps's first answer is that one, over
+	# a stand-in that is there a little longer
+	mkdir -p "$T/exec"
+	printf '#!/bin/sh\n[ "$1" = -display ] || sleep 0.5\nexec "%s/bin/qemu-system-aarch64" "$@"\n' "$T" > "$T/exec/qemu-system-aarch64"
+	cat > "$T/exec/ps" <<-EOF
+	#!/bin/sh
+	case \$* in *command=*) [ -e "$T/asked" ] || { : > "$T/asked"; echo "[qemu-system-aar]"; exit 0; } ;; esac
+	exec "$(command -v ps)" "\$@"
+	EOF
+	chmod +x "$T/exec/qemu-system-aarch64" "$T/exec/ps"
+	rm -f "$T/home2/vms/check/qemu.pid"   # the first look is at the one it starts
+	start PATH="$T/exec:$T/bin:$PATH"
+	if [ -e "$T/asked" ] && [ -f "$T/qemu-args" ] && said "QEMU exited"; then
+		ok "a QEMU still in its exec at the first look is one that runs, and one that has ended is seen to have"
+	else bad "a QEMU in the middle of its exec: $(cat "$T/out")"; fi
 	ssh-keygen -q -t ed25519 -N '' -f "$T/mykey" < /dev/null
 	ssh-keygen -y -f "$T/mykey" > "$T/mykey.expect"
 	rm -f "$T/mykey.pub"

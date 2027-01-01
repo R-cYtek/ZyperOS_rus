@@ -3842,6 +3842,26 @@ static void ctl_tab(void)
 	ck(ct_at(ids, n, CT_WARN + RT_B) < 0 && ct_at(ids, n, CT_WARN + RT_X) == ct_at(ids, n, CT_BUTTON + RM_X) + 1,
 	   "a turbo of it is a button; triangle is the one with none now, under X");
 
+	/* ct_warn_taken: L2 and R2 Alone on On takes the two from the game, each
+	 * said under its button; on Auto, or where another button gives it, no */
+	ct_ps1(&m);
+	m.alone[0] = "Rewind";
+	m.alone[1] = "Fast Forward";
+	n = ct_rows(&m, ids, rows, vcol, &b);
+	ck(ct_at(ids, n, CT_WARN + RT_L2) < 0 && ct_at(ids, n, CT_WARN + RT_R2) < 0,
+	   "ct_warn_taken: L2 and R2 free by Auto, nothing said");
+	m.taken[0] = m.taken[1] = true;
+	n = ct_rows(&m, ids, rows, vcol, &b);
+	k = ct_at(ids, n, CT_WARN + RT_L2);
+	ck(k > 0 && ids[k - 1] == CT_BUTTON + RM_L2 && !strcmp(lbl(&rows[k]), "L2 has no button now") &&
+	   !strcmp(val(&rows[k - 1]), "Rewind"),
+	   "taken by On: \"L2 has no button now\" under L2, which says Rewind");
+	k = ct_at(ids, n, CT_WARN + RT_R2);
+	ck(k > 0 && ids[k - 1] == CT_BUTTON + RM_R2 && !strcmp(lbl(&rows[k]), "R2 has no button now"), "and R2's under R2");
+	m.cur.b[RM_X] = (rm_choice){ RT_L2, 0 };
+	n = ct_rows(&m, ids, rows, vcol, &b);
+	ck(ct_at(ids, n, CT_WARN + RT_L2) < 0, "not once X gives L2");
+
 	/* ct_warn_cause: Y given cross, so B gives square; then B on Nothing:
 	 * square has no button now, under B, whose change did it, not under Y,
 	 * which gave it by default */

@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check gauge-word-check charger-input-check battery-temp-check charge-full-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
+.PHONY: gauge-check charge-limit-check gauge-word-check charger-input-check battery-temp-check charge-full-check battery-level-check start-soc-check push all builder volume cores image base lib32 qemu sdk sdk-toolchain brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -679,6 +679,32 @@ charger-input-check:
 			buildroot/board/smartpro/charger-input-check.c && \
 		$(CHARGER_INPUT_OUT)/check
 
+# The TrimUI Smart Pro S's power chip at a start
+# (board/smartpros/measure-start-check.c): the BSP driver's set-up of it as it
+# stands (measure-start-driver.c) and the parts of three files that share the
+# chip with it (measure-start-shared.c), each laid out at its own path, the
+# kernel patches put on them as the kernel build does, with no line guessed, and
+# what comes out run on this computer on a chip of registers, with the numbers of
+# the board's own device tree. No Docker, no kernel, no device. Into out/.
+MEASURE_START_BOARD := buildroot/board/smartpros
+MEASURE_START_NUMBERS := 0013 0014 0015 0016
+MEASURE_START_PATCHES := $(sort $(wildcard $(patsubst %,$(MEASURE_START_BOARD)/linux/patches/%-AXP2202-*.patch,$(MEASURE_START_NUMBERS))))
+MEASURE_START_DTS := $(MEASURE_START_BOARD)/dts/sun55iw3p1-trimui-smartpros.dts
+MEASURE_START_OUT := out/measure-start-check
+.PHONY: measure-start-check
+measure-start-check:
+	@[ "$(words $(MEASURE_START_PATCHES))" = "$(words $(MEASURE_START_NUMBERS))" ] || { \
+		echo "not one kernel patch for each of $(MEASURE_START_NUMBERS), the Smart Pro S's power chip at a start" >&2; exit 1; }
+	@mkdir -p $(addprefix $(MEASURE_START_OUT)/bsp/drivers/power/,include mfd supply) && \
+		awk '/x-powers,axp2202-bat-power-supply/ { p = 1 } p && /^\t\t};/ { exit } p' $(MEASURE_START_DTS) | \
+			sed -n 's/^[[:space:]]*\([a-z][a-z0-9_]*\) = <\([0-9]*\)>;$$/{ "\1", \2 },/p' > $(MEASURE_START_OUT)/tree.h && \
+		cp $(MEASURE_START_BOARD)/measure-start-driver.c $(MEASURE_START_OUT)/bsp/drivers/power/supply/axp2202_battery.c && \
+		awk -v out=$(MEASURE_START_OUT)/ '/^\/\* FILE / { f = out $$3; next } f { print > f }' $(MEASURE_START_BOARD)/measure-start-shared.c && \
+		for p in $(MEASURE_START_PATCHES); do patch -s -p1 -F0 -d $(MEASURE_START_OUT) < "$$p" || exit 1; done && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$(MEASURE_START_OUT) -o $(MEASURE_START_OUT)/check \
+			$(MEASURE_START_BOARD)/measure-start-check.c && \
+		$(MEASURE_START_OUT)/check
+
 # The RG35XX SP's battery status at the end of a charge
 # (board/rg35xxsp/charge-full-check.c): the driver's choice of a status as
 # Linux 7.2 has it (charge-full-driver.c), its kernel patch put on it as the
@@ -700,6 +726,27 @@ charge-full-check:
 		cc -std=c11 -Wall -Wextra -Werror -O1 -I$(CHARGE_FULL_OUT) -o $(CHARGE_FULL_OUT)/check \
 			$(CHARGE_FULL_BOARD)/charge-full-check.c && \
 		$(CHARGE_FULL_OUT)/check
+
+# The TrimUI Smart Pro S's battery percentage and status
+# (board/smartpros/battery-level-check.c): the BSP driver's functions as they
+# stand (battery-level-driver.c), its kernel patch put on them as the kernel
+# build does, with no line guessed, and what comes out run on this computer
+# with the percentage the device tree names for a full charge, on what a
+# unit's battery log held. No Docker, no kernel, no device. Into out/.
+BATTERY_LEVEL_BOARD := buildroot/board/smartpros
+BATTERY_LEVEL_PATCH := $(wildcard $(BATTERY_LEVEL_BOARD)/linux/patches/0012-AXP2202-*.patch)
+BATTERY_LEVEL_DTS := $(BATTERY_LEVEL_BOARD)/dts/sun55iw3p1-trimui-smartpros.dts
+BATTERY_LEVEL_OUT := out/battery-level-check
+battery-level-check:
+	@[ -n "$(BATTERY_LEVEL_PATCH)" ] || { echo "no kernel patch for the Smart Pro S's battery percentage" >&2; exit 1; }
+	@mkdir -p $(BATTERY_LEVEL_OUT) && \
+		full=$$(sed -n 's/^[[:space:]]*pmu_bat_full_soc = <\([0-9]*\)>;$$/\1/p' $(BATTERY_LEVEL_DTS)) && \
+		cp $(BATTERY_LEVEL_BOARD)/battery-level-driver.c $(BATTERY_LEVEL_OUT)/driver.c && \
+		patch -s -F0 $(BATTERY_LEVEL_OUT)/driver.c < $(BATTERY_LEVEL_PATCH) && \
+		cc -std=gnu11 -Wall -Wextra -Werror -O1 -DTREE_FULL_SOC=$${full:--1} \
+			-I$(BATTERY_LEVEL_OUT) -o $(BATTERY_LEVEL_OUT)/check \
+			$(BATTERY_LEVEL_BOARD)/battery-level-check.c && \
+		$(BATTERY_LEVEL_OUT)/check
 
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its

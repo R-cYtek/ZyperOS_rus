@@ -48,6 +48,7 @@
 #include "gamern_screen.h"
 #include "storage_screen.h"
 #include "album_screen.h"
+#include "albumgrid.h"
 #include "media_screen.h"
 #include "menu_panel.h"
 #include "confirmq.h"
@@ -69,6 +70,7 @@
 #include "immichd.h"
 #include "immichpics.h"
 #include "shareview_screen.h"
+#include "screenshare.h"
 #include "shareidle.h"  /* SCREENSHARE_ALONE_MS, for game_idle_tell */
 #include "sharepanel.h"
 #include "syncd.h"
@@ -218,6 +220,7 @@
 #include "ds/mark.h"    /* badges, switch marks, the progress bar */
 #include "ds/page.h"    /* a page: its frame, heading, line over the keys, foot */
 #include "ds/tiles.h"   /* a question in tiles, or a list */
+#include "ds/layout.h"
 #include "ds/button.h"  /* the buttons as this handheld prints them */
 #include "wifi_menu.h"
 #include "zyperrig.h"
@@ -247,6 +250,7 @@
 #include "safemove.h"
 #include "pminstall.h"
 #include "portclosed.h"
+#include "portcmd.h"
 #include "portzip_run.h"
 #include "portload.h"
 #include "loadstate.h"
@@ -1688,6 +1692,8 @@ static bool screen_card_paths(app *a, int s, int o, const game_entry *g, char *f
 
 void view_load(app *a)
 {
+	a->grid_zoom = db_get_int(db_dev(), GG_ZOOM_KEY, ALB_ZOOM_SHIPS);
+	if (a->grid_zoom < 0 || a->grid_zoom >= ALB_ZOOMS) a->grid_zoom = ALB_ZOOM_SHIPS;
 	recents_picture_load();
 	for (int i = 0; i < a->sys.count; i++) {
 		a->view[i].listed = view_listed(a->sys.systems[i].tag);
@@ -2668,7 +2674,7 @@ static void port_quiet_follow(bool force)
 		return;
 	}
 	g_port_quiet_said = q;
-	if (getenv("ZYPEROS_MIX_PCM")) fprintf(stderr, "audio: MP4 %s over the port\n", q ? "playing" : "idle");
+	if (mix_pcm_enabled()) fprintf(stderr, "audio: MP4 %s over the port\n", q ? "playing" : "idle");
 	else fprintf(stderr, "quiet: PICO-8 %s\n", q ? "quiet, MP4 plays" : "heard");
 }
 
@@ -5162,11 +5168,10 @@ static void status_gather(status_marks *m, bool moving)
 	memset(m, 0, sizeof *m);
 	if (!plat_has_wifi()) {
 		wifi = STATUS_WIFI_NONE;
-	} else if (hotspot_in_use()) {
-		/* The radio is on as an access point, with no supplicant to ask:
-		 * the whole fan, as Quick Settings' tile has it then */
-		wifi = STATUS_WIFI_FULL;
-	} else if (!moving) {
+	} else if (hotspot_now() == HOTSPOT_UP) {
+		/* Named networks and shared hotspots both run without a supplicant. */
+		wifi = STATUS_WIFI_HOTSPOT;
+	} else if (!moving || wifi == STATUS_WIFI_HOTSPOT) {
 		wifi_state ws = menu_wifi(NULL, 0);
 
 		wifi = ws == WIFI_OFF       ? STATUS_WIFI_NONE
@@ -5642,7 +5647,7 @@ void snap_draw(app *a, mm_pose pose)
 		g_snap_drawing = true;
 		menu_panel(a, s->heading, s->rows, s->n, s->sel, s->fixed_w, s->accent,
 		           s->has_vcolors ? s->vcolors : NULL, s->visits_all, s->loop_at,
-		           s->note, pose);
+		           s->note, pose, s->kind);
 		g_snap_drawing = false;
 		g_row_mark = mark;
 		g_menu_header = head;
@@ -5714,7 +5719,7 @@ void panel_show(app *a, int kind, const char *heading,
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, n, sel, fixed_w, true, f.panel);
 	else menu_panel(a, heading, rows, n, sel, fixed_w, accent, vcolors,
-	                visits_all, loop_at, heading_note, f.panel);
+	                visits_all, loop_at, heading_note, f.panel, kind);
 }
 
 /* A question in tiles through panel_show: its style as the kind
@@ -5761,6 +5766,10 @@ void menu_draw(app *a, const char *heading, const menu_row *rows, int n,
 void menu_draw_styled(app *a, const menu_style *st, const char *heading,
                       const menu_row *rows, int n, int sel)
 {
+	/* Keep the first menu's hints and its layout in the closing frame. */
+	const int kind = !st->quick_menu ? PANEL_MENU :
+	                 st->backdrop ? PANEL_MENU_PAUSED : PANEL_MENU_ROOT;
+
 	g_menu_tabs = st->tabs;
 	g_row_mark = st->row_mark;
 	g_menu_header = st->header;
@@ -5772,8 +5781,8 @@ void menu_draw_styled(app *a, const menu_style *st, const char *heading,
 	g_menu_secret = st->secret;
 	g_menu_close = st->close;
 	if (st->row_icon) g_row_icon = st->row_icon;
-	menu_draw_ex(a, heading, rows, n, sel, st->fixed_w,
-	             st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0);
+	panel_show(a, kind, heading, rows, n, sel, st->fixed_w,
+	           st->follow_tint ? a->tint : st->accent, st->vcolors, st->visits_all, 0, NULL);
 	if (st->row_icon) g_row_icon = NULL;
 	g_menu_side = NULL;
 	g_menu_side_w = 0;
@@ -7049,13 +7058,19 @@ static int g_cq_first;
 #define CQ_MARK_MORE ((int)DS_PIXEL_COUNT + 2)
 #define CQ_MARK_FIRST ((int)DS_PIXEL_COUNT + 3)
 
+static void confirm_lock(SDL_Renderer *r, int x, int y)
+{
+	quickart_draw(r, quickart_at("padlock"), QUICKART_COLOR, (float)x, (float)y, DS_LIST_MARK, 255);
+}
+
 static ds_confirm confirm_of(const char *heading, const menu_row *rows, const int *marks, int n, int sel,
                              int width)
 {
 	static ds_ask_row asks[DS_CONFIRM_ROWS];
 	ds_confirm c = { heading, rows[0].label, { rows[1].label, rows[2].label },
 	                 { (unsigned)marks[1], (unsigned)marks[2] }, width, sel, (float)sel, -1, 0.0f,
-	                 anim_now() - g_cq_t0, NULL, 0, NULL, 0, NULL };
+	                 anim_now() - g_cq_t0, NULL, 0, NULL, 0, NULL,
+	                 marks[1] & DS_CONFIRM_ICON ? confirm_lock : NULL };
 	int i;
 
 	for (i = 3; i < n && i < CQ_ROWS; i++) {
@@ -7101,6 +7116,7 @@ static int confirm_rows_of(cq_id q, const char *text, menu_row rows[CQ_ROWS], in
 	rows[2] = (menu_row){ d->flags & CQ_ONE ? NULL : T(d->right), NULL, true };
 	marks[0] = 0;
 	marks[1] = d->flags & CQ_B_NONE ? 0 : DS_CONFIRM_B;
+	if (q == CQ_SHARE_SHOW_ALL) marks[1] |= DS_CONFIRM_ICON;
 	marks[2] = d->flags & CQ_LOSES ? DS_CONFIRM_WARN : 0;
 	/* ...and what the app asks for, a row and its mark each */
 	for (i = 0; i < g_cq_nrows; i++) {
@@ -8038,6 +8054,7 @@ menu_style zyperos_menu_style(app *a, int screen)
 		 * shelf's color - which tick_tint is still moving while it is open. */
 		.follow_tint = screen != SCREEN_SYSTEMS,
 		.zyper       = screen == SCREEN_SYSTEMS,
+		.quick_menu  = true,
 		/* The ZyperOS menu's tabs; a system's menu is one list */
 		.tabs        = screen != SCREEN_GAMES ? &g_tabs : NULL,
 		/* and the themes' chips on Display's Theme row */
@@ -8072,11 +8089,7 @@ void zyperos_menu_draw(app *a, int sel)
 		g_menu_zyper = &zy;
 		g_menu_zyper_at = zms;
 	}
-	g_menu_tabs = st.tabs;
-	g_row_mark = st.row_mark;
-	menu_draw(a, heading, rows, n, sel, st.fixed_w, st.follow_tint ? a->tint : st.accent);
-	g_row_mark = NULL;
-	g_menu_tabs = NULL;
+	menu_draw_styled(a, &st, heading, rows, n, sel);
 	g_menu_zyper = NULL;
 }
 
@@ -8178,7 +8191,7 @@ const char *const TOUR_STEP_NAMES[TOUR_STEPS] = {
 	[TOUR_LANG] = "lang", [TOUR_WELCOME] = "welcome", [TOUR_MOVE] = "move", [TOUR_A] = "a",
 	[TOUR_B] = "b", [TOUR_X] = "x", [TOUR_FAV] = "fav", [TOUR_MENU] = "menu",
 	[TOUR_QUIT] = "quit", [TOUR_SHOT] = "shot", [TOUR_RECORD] = "record", [TOUR_LOCK] = "lock", [TOUR_UNLOCK] = "unlock",
-	[TOUR_SELECT] = "select", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
+	[TOUR_SELECT] = "select", [TOUR_QUICK] = "quick", [TOUR_VOL] = "vol", [TOUR_BRIGHT] = "bright",
 	[TOUR_POWER] = "power", [TOUR_STICKS] = "sticks", [TOUR_THEME] = "theme", [TOUR_HOME] = "home",
 	[TOUR_SAVER] = "saver", [TOUR_SOUNDS] = "sounds", [TOUR_MUSIC] = "music", [TOUR_FINISH] = "finish" };
 
@@ -8345,7 +8358,7 @@ static int mp4_follow_main(void)
 		if (!db_init_follower(dev, lib))
 			fprintf(stderr, "mp4 follow: no settings database; no places kept\n");
 	}
-	mp4_setup(false, mix_enabled() && getenv("ZYPEROS_MIX_PCM"), NULL);
+	mp4_setup(false, mix_enabled() && mix_pcm_enabled(), NULL);
 	/* Headphones in or out while the port plays: the speaker's tuning
 	 * follows them from here, as the launcher is gone */
 	if (mix_enabled()) spktune_join();
@@ -8414,6 +8427,28 @@ static int mp4_follow_main(void)
 	return 0;
 }
 
+/* launch.sh sends the port and this call to the same boot log. Read
+ * only the regular file stderr already holds. No path from a script and
+ * no walk of either card. A terminal, pipe or old image has no summary. */
+static void port_command_log(void)
+{
+	const char *from = getenv("ZYPEROS_PORT_LOG_FROM");
+	struct stat log_file, opened;
+	FILE *in;
+	int fd;
+
+	if (!from || !*from || fstat(STDERR_FILENO, &log_file) != 0 || !S_ISREG(log_file.st_mode)) return;
+	fd = open("/proc/self/fd/2", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0) return;
+	if (fstat(fd, &opened) != 0 || opened.st_dev != log_file.st_dev ||
+	    opened.st_ino != log_file.st_ino || !(in = fdopen(fd, "r"))) {
+		close(fd);
+		return;
+	}
+	portcmd_notes(in, from, stderr);
+	fclose(in);
+}
+
 /* --port-played (src/stats.h, "a program of its own"): the session of the
  * program that just ended closed in the library database, from the note the
  * launcher left as it handed the program over, and the note removed. launch.sh
@@ -8428,6 +8463,7 @@ static int port_played_main(void)
 	paths_init();
 	db_paths_ready(dev, sizeof dev, lib, sizeof lib, env, sizeof env);
 	if (!db_init(dev, lib, env)) {
+		port_command_log();
 		fprintf(stderr, "port: no library database; its play time is not kept\n");
 		return 1;
 	}
@@ -8452,6 +8488,7 @@ static int port_played_main(void)
 		unlink(plat_flag(PORTGFX_FAILED));
 	}
 	db_shutdown();
+	port_command_log();
 	fprintf(stderr, "port: %s\n", closed ? "its play time kept" : "no play time to keep");
 	return 0;
 }
@@ -8501,6 +8538,8 @@ static int port_rec_main(const char *folder)
  * draw until it lent this menu the display */
 static void port_menu_poll(void)
 {
+	/* portkeys waits for the menu. This process owns the cues until exit. */
+	screenshare_tick(plat_now_ms());
 	capjoin_poll();
 	sysrec_poll_port();
 }
@@ -8514,7 +8553,7 @@ static void port_menu_poll(void)
 static bool g_port_unseen;
 static void port_overlay(SDL_Renderer *r)
 {
-	if (g_port_unseen) private_mark();
+	if (g_port_unseen) private_block();
 	mk_overlay(r);
 }
 
@@ -8641,6 +8680,7 @@ static int port_menu_main(int argc, char **argv)
 	if (app) {
 		/* An app owns a private output. Its menu is silent. */
 		unsetenv("ZYPEROS_MIX_V1");
+		unsetenv("ZYPEROS_EARLY_MIX");
 		unsetenv("ZYPEROS_MIX_PCM");
 	}
 	/* Its buttons when ZyperOS knows them (OpenBOR's); over the standalone
@@ -8712,7 +8752,7 @@ static int port_menu_main(int argc, char **argv)
 	if (mix_enabled()) spktune_join();
 	/* The follower is stopped for the whole menu. Take the queue now so
 	 * a track ending before SELECT still advances, with its timer intact. */
-	if (g_port_mp4 && getenv("ZYPEROS_MIX_PCM")) port_mp4_ready(&a);
+	if (g_port_mp4 && mix_pcm_enabled()) port_mp4_ready(&a);
 	/* The sticks' gains from their calibration, before any game or port
 	 * reads them (src/stickcal.h): nothing where none was kept, or on a
 	 * handheld whose sticks take none */
@@ -9366,7 +9406,7 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 	mk_init(a);
 	lid_init(a);
 #ifdef ZYPEROS_DESK
-	desk_asks(quick_ask, mk_lock_now);
+	desk_asks(quick_ask, mk_lock_now, hare_pin);
 #endif
 	/* ...and a recording of the whole system, which can be older than this
 	 * launcher */
@@ -10070,6 +10110,18 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--tour-ids")) shot_tour_ids = true;
 		else if (!strcmp(argv[i], "--tour-demo") && i + 1 < argc) shot_tour_demo = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-held") && i + 1 < argc) shot_tour_held = atoi(argv[++i]);
+		else if (!strcmp(argv[i], "--tour-game") && i + 1 < argc) {
+			static const char *const AT[] = { [TG_MENU] = "menu", [TG_SHEET] = "sheet", [TG_RETURN] = "return" };
+			int k;
+
+			i++;
+			for (k = TG_MENU; k <= TG_RETURN && strcmp(AT[k], argv[i]); k++) ;
+			if (k > TG_RETURN) {
+				fprintf(stderr, "--tour-game: %s is not menu, sheet or return\n", argv[i]);
+				return 2;
+			}
+			shot_tour_game = k;
+		}
 		else if (!strcmp(argv[i], "--tour-short") && i + 1 < argc) shot_tour_short = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "--tour-other") && i + 1 < argc) shot_tour_other = !strcmp(argv[++i], "stick");
 		/* --port-waiting: with --gamemenu N port, the menu over a program
@@ -10530,7 +10582,7 @@ int main(int argc, char *argv[])
 			v->pass = pose_name("q7mx-3kpa");
 			captive_wifi_qr(qr, sizeof qr, v->ssid, v->pass);
 			v->qr = qr;
-			v->url = P2_HOTSPOT_ADDR "/play";
+			v->url = pose_name(P2_HOTSPOT_ADDR "/play/");
 			if (!strcmp(kind, "connected"))      { v->st = P2_CONNECTED; v->guests = 1; }
 			else if (!strcmp(kind, "cable"))     { v->link = P2_CABLE; v->url = "zyperos.local/play"; }
 			/* A system with three players, as the page lays out up to
@@ -10588,13 +10640,13 @@ int main(int argc, char *argv[])
 			 * and a network's name of 32 letters with a long address, for
 			 * the fit */
 			else if (!strncmp(kind, "network", 7) || !strcmp(kind, "joining")) {
-				const bool lng = !strcmp(kind, "network-long");
+				const bool lng = !strncmp(kind, "network-long", 12);
 
 				v->link = P2_NETWORK;
 				v->other = P2_HOTSPOT;
 				v->net = private_name(pose_name(lng ? "Apartment 4B Guest Network 5 GHz" : "MyHome"));
 				v->pin = pose_code("4071");
-				v->url = pose_name(lng ? "192.168.100.200/play" : "192.168.1.73/play");
+				v->url = pose_name(lng ? "192.168.100.200/play/" : "192.168.1.73/play/");
 				v->qr = pose_name(lng ? "http://192.168.100.200/play/#4071" : "http://192.168.1.73/play/#4071");
 				if (!strcmp(kind, "network-off")) v->st = P2_OFF;
 				else if (!strcmp(kind, "network-connected")) { v->st = P2_CONNECTED; v->guests = 1; }
@@ -10604,10 +10656,13 @@ int main(int argc, char *argv[])
 				else if (!strcmp(kind, "network-own")) {
 					v->link = P2_HOTSPOT;
 					v->other = P2_NETWORK;
-					v->url = P2_HOTSPOT_ADDR "/play";
+					v->url = pose_name(P2_HOTSPOT_ADDR "/play/");
 					v->qr = qr;
 				}
 			}
+			/* ...and its address alone, the local name not up yet */
+			if ((v->link == P2_NETWORK || v->link == P2_HOTSPOT) && !strstr(kind, "-address"))
+				v->local = pose_name("zyperos-2.local/play/");
 		}
 		/* --link KIND: the Link Cable's page over a paused Game Boy game
 		 * (src/link_screen.h's kinds: tiles, no-adapter, starting,
@@ -11732,6 +11787,7 @@ int main(int argc, char *argv[])
 				{ "a", IN_ACCEPT }, { "b", IN_BACK }, { "x", IN_X }, { "y", IN_Y },
 				{ "up", IN_UP }, { "down", IN_DOWN }, { "left", IN_LEFT },
 				{ "right", IN_RIGHT }, { "l1", IN_L1 }, { "r1", IN_R1 }, { "start", IN_START },
+				{ "l2", IN_L2 }, { "r2", IN_R2 },
 			};
 			size_t len = strcspn(k, ",");
 			unsigned j;
@@ -11745,6 +11801,14 @@ int main(int argc, char *argv[])
 			memset(&a.in, 0, sizeof a.in);
 			a.in.pressed[KEYS[j].b] = true;
 			a.screen = SCREEN_GAMES;
+			if (KEYS[j].b == IN_L2 || KEYS[j].b == IN_R2) {
+				/* --shot-at needs the grid at rest before the zoom press. */
+				if (shot_at >= 0 && a.view[a.sys_cursor].grid) {
+					prime_window(&a, a.sys_cursor);
+					draw_shelf(&a);
+				}
+				song_keys(&a);
+			}
 			update_games(&a);
 			memset(&a.in, 0, sizeof a.in);
 			fprintf(stderr, "shelf-press: %s -> %s [%s] %d/%d\n", KEYS[j].w,
@@ -12228,6 +12292,7 @@ int main(int argc, char *argv[])
 		shelf_album_pass(&a);
 		/* An app's files from zyapp, and its icons after a change of
 		 * look (src/apps_screen.h) */
+		if (last_render) apps_receive(&a);
 		apps_tick(&a);
 
 		/* Back on the shelf, so any menu MENU closed is closed: put the flag
@@ -12271,7 +12336,7 @@ int main(int argc, char *argv[])
 		 * Both handles its own, because there MENU and B mean two different
 		 * menus and the screen cannot say which. */
 		if (a.in.pressed[IN_MENU]) { jumppop_hide(); zyperos_menu(&a); continue; }
-		/* L2/R2, the menu music's tracks, on either screen */
+		/* L2/R2 resize the game grid, and change tracks elsewhere. */
 		song_keys(&a);
 		if (a.screen == SCREEN_SYSTEMS) update_systems(&a);
 		else update_games(&a);

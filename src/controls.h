@@ -15,8 +15,8 @@
  * so. Eric's, 2026-09-18.
  *
  * The controls that need it most are the ones no screen announces. SELECT
- * opens MP4 from anywhere, the volume keys and F1/F2 work everywhere, and Y
- * sets the play mode on one MP4 screen of four. Each of those is learned, or
+ * opens Quick Settings outside play, the volume keys and F1/F2 work
+ * everywhere, and Y sets the play mode on one MP4 screen of four. Each of those is learned, or
  * read in a README that is not on the Brick. This page is where a player who
  * has only the handheld can look them up.
  *
@@ -198,10 +198,14 @@ int ctl_game_rows(const ctl_game *g, int page, menu_row *out, ctl_buf *b);
 bool ctl_game_known(const char *tag);
 
 /* Whether the handheld's L2 and R2 do nothing in a game of this system on
- * this core, so Rewind and Fast Forward can have them with no SELECT held
- * (Diatom's alone=): the core reads neither, and this page names neither.
- * Only cores looked at are free; any other keeps its buttons. */
+ * this core, or something Rewind and Fast Forward may have them from, with no
+ * SELECT held (Diatom's alone=): what L2 and R2 Alone's Auto comes to. Only
+ * cores looked at are here; any other keeps its buttons until the player
+ * turns it on. */
 bool ctl_free_triggers(const char *tag, const char *ext, const char *core);
+/* Whether the system's games have nothing on L2 and R2 as ZyperOS sends them,
+ * so L2 and R2 Alone on On takes nothing from them */
+bool ctl_spare_triggers(const char *tag);
 
 /* Whether a system's core keeps save states, so its in-game menu has a quick
  * slot and SELECT+R1 and SELECT+L1 save and load it: every system Diatom

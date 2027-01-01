@@ -755,7 +755,7 @@ void diatom_port_rec_beside(uint32_t ms);
  * (recpill_look's `share`), beside the frame as that one is, and none where
  * there is no such layer. 0 takes it off, and does nothing to a recording's,
  * which takes its place by the calls above. */
-void diatom_port_rec_share(int share);
+void diatom_port_rec_share(int share, int motion);
 
 /* The display refused that pill the last time it was put up: it is wanted and
  * not there. False for one that is up, for none wanted, and where there is no

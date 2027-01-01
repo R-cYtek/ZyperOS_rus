@@ -91,6 +91,9 @@ extern heatpop_state g_heatpop;
 extern unsigned last_tint_ms;
 Uint32 anim_ticks(void);
 bool snap_new_picture(void);
+/* B puts the preview away. A grid size change cancels even a pending one. */
+void grid_preview_cancel(void);
+bool grid_preview_back(void);
 /* The shelf drawn last was the Video view (DESIGN.md 11.57) with its snap
  * playing: somebody watching, which holds the screensaver's countdown as
  * music does (saver_screen.c) */

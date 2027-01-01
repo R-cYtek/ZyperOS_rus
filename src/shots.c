@@ -516,6 +516,7 @@ int shot_tour_ms = 2000, shot_tour_done = -1;
 int shot_tour_wrong = -1, shot_tour_wrong_ms = 300;
 int shot_tour_pick = -1, shot_tour_pick_ms = 5000;
 int shot_tour_held = -1;
+int shot_tour_game = -1;
 int shot_tour_short = -1;    /* --tour-short MS: Record a Game let go too soon, MS ago */
 int shot_tour_other = -1;    /* 1 the stick's press, 0 SELECT held */
 int shot_tour_demo = -1;
@@ -670,6 +671,7 @@ bool shot_status_parse(const char *spec)
 		else if (!strcmp(w, "24h")) shot_st.h24 = 1;
 		else if (!strcmp(w, "12h")) shot_st.h24 = 0;
 		else if (!strcmp(w, "wifi=off")) shot_st.m.wifi = STATUS_WIFI_NONE;
+		else if (!strcmp(w, "wifi=hotspot")) shot_st.m.wifi = STATUS_WIFI_HOTSPOT;
 		else if (!strcmp(w, "wifi=idle")) shot_st.m.wifi = STATUS_WIFI_IDLE;
 		else if (!strncmp(w, "wifi=", 5) && w[5] >= '1' && w[5] <= '3' && !w[6])
 			shot_st.m.wifi = w[5] - '0';
@@ -983,6 +985,8 @@ static void shot_draw_ctltab(app *a, menu_tabs *tabs)
 		return;
 	}
 	st.tabs = tabs;
+	st.quick_menu = true;
+	st.backdrop = gm_backdrop;
 	st.side = ctlscr_side;
 	st.side_w = CTLSCR_SIDE_W;
 	st.vcolors = vcol;
@@ -1224,6 +1228,8 @@ static void shot_draw_gamemenu(app *a)
 		st.fixed_w = gm_width(a);
 		st.follow_tint = true;
 		st.tabs = &tabs;
+		st.quick_menu = true;
+		st.backdrop = gm_backdrop;
 		an = achtab_rows(a, &f, gm_at_source(), &ab, arows, MENU_RUN_ROWS, st.fixed_w, &st);
 		asel = shot_gamemenu_sel < an ? shot_gamemenu_sel : an - 1;
 		/* Where the runner puts the cursor (menu_run_body): off a dead row
@@ -1293,9 +1299,9 @@ static void shot_draw_gamemenu(app *a)
 		if (bg) SDL_DestroyTexture(bg);
 		return;
 	}
-	menu_draw(a, gm_tab_name(tabs.at), rows, n,
-	          shot_gamemenu_sel < n ? shot_gamemenu_sel : n - 1,
-	          gm_width(a), a->tint);
+	menu_draw_styled(a, &(menu_style){ .tabs = &tabs, .quick_menu = true, .backdrop = gm_backdrop, .side = g_menu_side,
+	                                  .fixed_w = gm_width(a), .follow_tint = true },
+	                 gm_tab_name(tabs.at), rows, n, shot_gamemenu_sel < n ? shot_gamemenu_sel : n - 1);
 	g_menu_side = NULL;
 	g_menu_tabs = NULL;
 	if (bg) SDL_DestroyTexture(bg);
@@ -1309,7 +1315,8 @@ static void shot_draw_gamemenu(app *a)
  * closing-cable, the stop on each link; network, network-off, joining,
  * network-own and network-long, the Wi-Fi network the handheld has joined
  * (its code with the PIN, before A, the way back from the handheld's own
- * Wi-Fi, the handheld's own with Y back, a long name). With --gamemenu the
+ * Wi-Fi, the handheld's own with Y back, a long name), and network-address
+ * and network-long-address, the address alone. With --gamemenu the
  * in-game menu instead, its Player 2 row saying that state. */
 static void shot_draw_player2(app *a)
 {
@@ -1406,6 +1413,7 @@ int shot_quick_fit;
 int shot_quick = -1;
 bool shot_quick_game;
 static bool shot_quick_no_wifi;   /* no-wifi: a handheld whose adapter is out */
+static bool shot_quick_over_menu; /* over-menu: opened over a menu, both ways back at the foot */
 const char *shot_quick_net;
 const char *shot_quick_headset;
 int shot_quick_down;
@@ -1422,6 +1430,7 @@ bool shot_quick_word(const char *w)
 {
 	if (!strcmp(w, "game")) shot_quick_game = true;
 	else if (!strcmp(w, "no-wifi")) shot_quick_no_wifi = true;
+	else if (!strcmp(w, "over-menu")) shot_quick_over_menu = true;
 	else if (!strcmp(w, "cable")) g_usb_cable_shot = true;
 	else if (!strncmp(w, "net=", 4)) shot_quick_net = w + 4;
 	else if (!strncmp(w, "headset=", 8)) shot_quick_headset = w + 8;
@@ -1478,18 +1487,19 @@ static void quick_shot_song(void)
  * words; with none of those, as the computer itself answers */
 static void quick_shot_draw(app *a)
 {
-	const bool said = shot_st.set && (shot_st.m.wifi >= 0 || shot_st.m.bt);
+	const bool said = shot_st.set && (shot_st.m.wifi != STATUS_WIFI_NONE || shot_st.m.bt);
 	const quick_made made = {
 		.game = shot_quick_game, .wifi = shot_st.set ? shot_st.m.wifi : -1, .no_wifi = shot_quick_no_wifi, .bt = shot_st.set && shot_st.m.bt,
 		.net = pose_name(shot_quick_net), .headset = pose_name(shot_quick_headset), .under = shot_quick_game ? quick_shot_under : NULL,
 		.down = shot_quick_down, .level = shot_quick_level, .turning = shot_quick_turning,
 		.from = shot_quick_from, .to = shot_quick_to[0] ? shot_quick_to : NULL, .way = shot_quick_way,
 		.split = shot_quick_split >= 0, .game_volume = shot_quick_split, .on = shot_quick_on, .paced = shot_quick_paced,
+		.over_menu = shot_quick_over_menu,
 	};
 
 	quick_shot_song();
 	if (shot_quick_level) levels_shot(shot_quick_level, shot_osd_max(shot_quick_level), shot_quick_boost);
-	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_no_wifi || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] || shot_quick_on ? &made : NULL);
+	quick_shot(a, shot_quick, said || shot_quick_game || shot_quick_over_menu || shot_quick_no_wifi || shot_quick_down || shot_quick_level || shot_quick_turning || shot_quick_to[0] || shot_quick_on ? &made : NULL);
 }
 
 /* A question's words for a shot: the inventory's own examples (the confirm
@@ -1507,6 +1517,13 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	sys_menu_bytes(525000000ull, mb525, sizeof mb525);
 	sys_menu_bytes(38000000ull, mb38, sizeof mb38);
 	switch (q) {
+	case CQ_WIFI_STOP_USERS: {
+		char names[384];
+
+		snprintf(names, sizeof names, "%s, %s, %s", T(S_PLAYER2_ROW), T(S_QUICKRADIO_SSH), T(S_SCREENSHARE_ROW));
+		cq_text(q, out, n, names);
+		break;
+	}
 	case CQ_WIFI_FORGET: case CQ_WIFI_FORGET_JOINED: cq_text(q, out, n, private_name(item ? item : pose_name("Casa 5G"))); break;
 	case CQ_P8_RESTART_DISPLAY: cq_text(q, out, n, dmode_label(0)); break;
 	case CQ_HOTKEYS_SWAP: case CQ_ALBUM_SWAP:
@@ -2416,7 +2433,14 @@ static void shot_compose_once(app *a)
 			g_tabs.t0 = 0;
 		}
 	}
-	draw_shelf(a);
+	/* A still of Controls covers the shelf's keys just like the last
+	 * frame of opening it from the menu. */
+	if (shot_controls >= 0 && !mm_depth()) {
+		const int lv = mm_open(anim_now(), false);
+
+		draw_shelf(a);
+		mm_close(lv, anim_now(), 0, false);
+	} else draw_shelf(a);
 	if (shot_wifi_page) {
 		wifi_ui w = { .n = 2, .on = true, .scanned = true, .connected = true, .via_phone = net_via_phone };
 		menu_row rows[12];
@@ -4161,6 +4185,7 @@ static void shot_tour_draw(app *a)
 		if (shot_tour_wrong >= 0)
 			tour_pose_wrong(&t, (tour_key)shot_tour_wrong, now, shot_tour_wrong_ms);
 		if (shot_tour_held >= 0) tour_pose_held(&t, now, shot_tour_held);
+		if (shot_tour_game >= 0) tour_pose_game(&t, (tour_game_stage)shot_tour_game, now);
 		if (shot_tour_short >= 0) tour_pose_short(&t, now, shot_tour_short);
 		tour_set_demos(&t, (1u << SAVER_SHOWS) - 1);
 		if (shot_tour_demo >= 0 && t.step == TOUR_SAVER) {

@@ -200,11 +200,15 @@ def sheet_walk(dw, start, card, flags):
         dw.sheet_tiles(w, name)
         return w.state().get('focus') == name
 
+    check(w.step('menu', dw.SHEET) and w.step('b', 'Game', 'Continue'), 'MENU again then B: port still paused')
     check(w.step('select', dw.SHEET), 'SELECT: Quick Settings')
     seen = dw.sheet_tiles(w)
     check({'Brightness', 'Volume', 'Lock Screen', 'Power Off'} <= set(seen) and
           not {'MP4', 'Auto Off', 'Wi-Fi', 'SSH'} & set(seen), f'its tiles, what works there ({seen})')
     check(w.step('select', 'Game', 'Continue'), 'SELECT again: the menu')
+    check(w.step('menu', dw.SHEET) and w.ends('menu') == CONTINUE, 'MENU on the sheet returns to the port')
+    w = start('sheet', port)
+    check(w.up('Game', 'Continue'), 'open the menu again')
     check(w.step('select', dw.SHEET) and tile('Lock Screen'), 'Lock Screen')
     w.press('a')
     check(dw.until(lambda: 'lock: locked (Quick Settings, over a port)' in w.text()), 'A: the lock, over the port')
@@ -355,7 +359,9 @@ def states_walk(dw, start, card, tmp, flags, env):
         said once a run, so each reason is asked for once a menu"""
         ok = dw.until(lambda: shown(w, text) or w.proc.poll() is not None) and w.proc.poll() is None
         w.press('a')
-        return ok
+        # The menu's focus stays in desk state behind a message. Wait for
+        # its exit, or it consumes the B intended for the menu itself.
+        return ok and dw.until(lambda: w.proc.poll() is not None or w.state().get('message') is False)
 
     def shown(w, text):
         """The whole sentence, in one line or in as many as it takes"""
@@ -381,7 +387,7 @@ def states_walk(dw, start, card, tmp, flags, env):
             w.press('a')
             ok = ok and said(w, text) and dw.until(lambda: w.at('Game', 'Save'))
             check(ok and helper.asked == ['can'], f'Save, no {code}: "{text}", the menu stays, nothing saved')
-            w.ends('b')
+            check(w.ends('b') == CONTINUE, f'B after {code} resumes the port')
         helper.says = {}
         w, ok = opened('st-save')
         ok = ok and w.to('down', 'Save')
@@ -408,7 +414,7 @@ def states_walk(dw, start, card, tmp, flags, env):
             check(ok and [a.split()[0] for a in helper.asked] == ['save', 'load'] and
                   f('undo.state').read_text() == 'the undo from before' and not f('now.state').exists(),
                   f'Load, no {code}: "{text}", the undo state from before still there')
-            w.ends('b')
+            check(w.ends('b') == CONTINUE, f'B after {code} resumes the port')
         helper.says = {'save': 'no full'}
         w, ok = opened('st-undo-no')
         ok = ok and w.to('down', 'Load')

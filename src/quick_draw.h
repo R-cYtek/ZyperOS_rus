@@ -22,6 +22,7 @@
 typedef struct {
 	app *a;
 	quick_where where;
+	bool over_menu;         /* B returns one level, MENU leaves both */
 	quick_plan plan;
 	const quick_tile *tile[QUICK_TILES];   /* by place, as plan.at */
 	quick_state st[QUICK_TILES];           /* by place: this frame's */

@@ -83,11 +83,14 @@ typedef struct {
 	 * it has been heard to play, it played to its end; and the last press,
 	 * which the card and the band stay a moment after */
 	bool video, begun, ended, cannot;
+	unsigned shown;               /* last picture drawn for this item */
 	/* One of the server's (src/immichvid.h): held for want of more of it, or
 	 * let go again and not heard yet; held by the player's own press until it
 	 * is heard to stand still, and whether it was told to; since when it is
 	 * not here to play */
 	bool far, held, go, still, told, away_shot;
+	char requested[sizeof ((alb_item *)0)->path]; /* private copy, not the rotating item buffer */
+	bool timeout, retry;         /* the old request is closed; Back is first */
 	unsigned wait_at;
 	unsigned press_at;
 	float posed;                  /* a shot's: playing, this far through; 0 for none */
@@ -171,15 +174,29 @@ static bool video_moves(const viewer *v)
 	return v->posed > 0 || (v->video && !v->ended && !v->cannot && !v->still && (v->held || v->go || mp4c_playing() || mp4c_waiting()));
 }
 
+/* A refresh follows the focused ID to its new place, or chooses a
+ * neighbour if the item vanished. Never play that neighbour on Retry. */
+static bool same_video(const viewer *v)
+{
+	const album_state *st = v->st;
+	const alb_item *it;
+
+	if (!st->list_imm || v->i < 0 || v->i >= st->nlist) return false;
+	it = album_at(st, v->i);
+	return it->kind == ALB_VIDEO && !strcmp(it->path, v->requested);
+}
+
 static void video_play(viewer *v)
 {
 	const alb_item *it = album_at(v->st, v->i);
 	char path[320];
 
+	v->timeout = v->retry = false;
 	v->far = v->st->list_imm;
 	v->held = v->go = v->still = v->told = false;
 	v->wait_at = 0;
 	if (v->far) {
+		snprintf(v->requested, sizeof v->requested, "%s", it->path);
 		if (!immvid_open(it->path + strlen(ALB_IMMICH_PATH), path, sizeof path)) {
 			v->video = v->cannot = true;
 			return;
@@ -201,6 +218,7 @@ static void video_stop(viewer *v)
 {
 	if (!v->video) return;
 	v->video = false;
+	v->shown = 0;
 	mp4c_video_show(false);
 	mp4c_aside_end();
 	/* After the player has its next word: its reads of this one end by that */
@@ -220,6 +238,7 @@ static void video_hold(viewer *v)
 	else if (mp4c_waiting() && !v->begun) video_stop(v);
 	else {
 		/* Held for want of more, it was told already */
+		farvid_playback(true, false);
 		v->still = true;
 		v->told = v->held || v->go;
 		v->held = v->go = false;
@@ -233,11 +252,15 @@ static void video_press(viewer *v)
 	if (!v->video || v->ended || v->cannot) video_play(v);
 	else if (v->still) {
 		/* On again: after the PAUSE, if that is on its way */
+		farvid_playback(false, false);
 		v->go = v->told;
 		v->still = v->told = false;
 	}
 	else if (video_moves(v)) video_hold(v);
-	else mp4c_toggle();
+	else {
+		if (v->far) farvid_playback(false, false);
+		mp4c_toggle();
+	}
 }
 
 /* One of the server's: held before what is here ends, since the sound and the
@@ -260,11 +283,15 @@ static void far_tick(viewer *v)
 	lack = farvid_short(n->len > 0 ? n->len : (double)album_at(v->st, v->i)->ms / 1000, v->held);
 
 	if (v->held && !lack) {
+		/* A pending automatic resume can still report PAUSED. Only
+		 * video_hold suspends the deadline for a manual pause. */
+		farvid_playback(false, false);
 		v->held = false;
 		v->go = true;
 	} else if (!v->held && !v->go && lack && n->state == MU_PLAYING && !mp4c_waiting()) {
 		mp4c_toggle();
 		v->held = true;
+		farvid_playback(false, true);
 		fprintf(stderr, "album: video waits for the server\n");
 	}
 	if (v->go && n->state == MU_PAUSED && !mp4c_waiting()) {
@@ -280,7 +307,14 @@ static void video_tick(viewer *v)
 {
 	const mu_now *n = mp4c_now();
 
-	if (!v->video || v->ended || v->cannot) return;
+	if (!v->video) return;
+	if (v->far && farvid_now() == FARVID_TIMEOUT) {
+		v->timeout = true;
+		v->retry = v->sheet = false;
+		video_stop(v);
+		return;
+	}
+	if (v->ended || v->cannot) return;
 	if (v->far) far_tick(v);
 	if (n->state == MU_PLAYING) v->begun = true;
 	if (mp4c_waiting() || n->state != MU_STOPPED) return;
@@ -608,6 +642,7 @@ static void view_draw(viewer *v)
 	float st_ = part(v->slide_at, now, DS_MS_MOVE);
 	const album_tex *x;
 	SDL_FRect at;
+	unsigned shown = v->shown;
 	SDL_Texture *vt = NULL;
 	SDL_Rect vs;
 	/* A recording's card and band go a moment after the last press while it
@@ -618,8 +653,7 @@ static void view_draw(viewer *v)
 	want(v);
 	words(v);
 	if (v->video) {
-		mp4v_update(r);
-		if (v->begun || v->ended) vt = mp4v_texture(&vs);
+		vt = mp4v_album_texture(r, &vs, v->begun || v->ended, mp4c_aside_play(), &shown);
 	} else if (v->posed > 0) {
 		if (!mp4v_texture(NULL)) mp4v_test_picture(r, 256, 224);
 		vt = mp4v_texture(&vs);
@@ -635,18 +669,15 @@ static void view_draw(viewer *v)
 	}
 
 	x = picture(v, &at);
-	/* Its frames over where its still was; one with no still has the
-	 * screen to itself */
+	/* The still owns the tile transition. A decoded frame has its own
+	 * dimensions, sample aspect ratio and turn, even when a preview
+	 * with a different shape is cached. */
 	if (vt && t >= 1) {
-		SDL_FRect dst = x ? at : (SDL_FRect){ 0, 0, (float)W, (float)H };
+		const SDL_Rect fit = mp4v_fit((SDL_Rect){ 0, 0, W, H });
+		const SDL_FRect dst = { (float)fit.x, (float)fit.y, (float)fit.w, (float)fit.h };
 
-		if (!x) {
-			const SDL_Rect q = mp4v_fit((SDL_Rect){ 0, 0, W, H });
-
-			dst = (SDL_FRect){ (float)q.x, (float)q.y, (float)q.w, (float)q.h };
-		}
 		SDL_SetTextureScaleMode(vt, SDL_ScaleModeLinear);
-		plat_copy_turned(r, vt, &vs, dst, 0);
+		if (plat_copy_turned(r, vt, &vs, dst, 0) == 0) v->shown = shown;
 	} else if (x) {
 		SDL_Rect src = { 0, 0, x->w, x->h };
 		SDL_FRect dst = at;
@@ -687,10 +718,27 @@ static void view_draw(viewer *v)
 	}
 	/* Nothing of it here yet: its color, in a photo's shape */
 	if (!x && !vt && st->list_imm) ui_round_rect(r, &(SDL_Rect){ (W - H * 4 / 3) / 2, 0, H * 4 / 3, H }, 0, album_imm_color(st, v->i));
-	if (!x && !vt && st->list_imm && album_imm_pill(st)) {
-		TTF_Font *f = ui_font(UI_F_META);
+	if (t >= 1 && v->timeout) {
+		const menu_row choices[] = { { T(S_GAMES_BACK), NULL, true }, { T(S_UPDATE_TRY_AGAIN), NULL, true } };
+		char heading[320];
 
-		ui_text(r, f, T(S_MENU_NEEDS_WIFI), W / 2, ui_cap_y(f, H / 2), 0, (SDL_Color){ 228, 226, 216, 255 });
+		snprintf(heading, sizeof heading, "%s\n%s", immichd_network() ? "Immich" : album_imm_reason(),
+		         T(S_IMMICH_VIDEO_STALLED));
+		ui_scrim(r, 0);
+		menu_draw(st->a, heading, choices, 2, v->retry, menu_std_width(st->a), ZYPEROS_ACCENT);
+		return;
+	}
+	if (t >= 1 && st->list_imm && !v->sheet && !away) {
+		/* A cached preview is no evidence of a working connection. */
+		const char *why = album_imm_pill(st);
+
+		if (why) {
+			TTF_Font *f = ui_face_at(26, false);
+			const int y = DS_ALBUM_BAR_IN + DS_ALBUM_NAME_H + DS_GRID;
+			const int w = ui_text_width(f, why) + 32;
+			ui_round_rect(r, &(SDL_Rect){ W - DS_ALBUM_BAR_IN - w, y, w, 42 }, 21, ui_col(theme()->surface, 237));
+			ui_text(r, f, why, W - DS_ALBUM_BAR_IN - 16, ui_cap_y(f, y + 21), 1, UI_TEXT_SOFT);
+		}
 	}
 	if (t >= 1 && is_video(v) && !v->sheet) {
 		if (v->cannot || album_at(st, v->i)->lost) {
@@ -862,6 +910,22 @@ static int view_keys(viewer *v)
 	const abk_keys *k = &st->keys;
 	int n = st->nlist;
 
+	if (v->timeout) {
+		if (!same_video(v)) return 2;
+		if (in->pressed[IN_BACK] || (in->pressed[IN_ACCEPT] && !v->retry)) {
+			uisound_play(DS_SOUND_BACK);
+			return 2;
+		}
+		if (in->pressed[IN_ACCEPT]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			v->press_at = anim_now();
+			video_play(v);
+		} else if (in->pressed[IN_UP] || in->pressed[IN_DOWN]) {
+			uisound_play(DS_SOUND_MOVE);
+			v->retry = !v->retry;
+		}
+		return 1;
+	}
 	if (v->sheet) {
 		rows_for(v);
 		const int ud = in_repeat_axis(in, IN_UP, IN_DOWN);
@@ -1060,6 +1124,7 @@ int album_view(album_state *st, int at, SDL_Rect from, bool more)
 			 * near it, and nothing here is of the old one any more */
 			if (!st->nlist) { out = ALBUM_VIEW_EMPTY; break; }
 			v.i = st->cur;
+			if ((v.timeout || v.far) && !same_video(&v)) { out = v.i; break; }
 			v.sheet = false;
 			v.words_for = v.game_for = -1;
 			zoom_rest(&v);
@@ -1132,6 +1197,7 @@ void album_view_shot(album_state *st, const char *name)
 		v.bars_off = !strcmp(name, "viewer-bars-off");
 		if (!strcmp(name, "viewer-video-playing")) v.posed = .35f;
 		v.cannot = !strcmp(name, "viewer-video-broken");
+		v.timeout = !strcmp(name, "viewer-video-timeout");
 		/* The server's, which is slow, or gives no answer */
 		if (!strncmp(name, "viewer-video-wait", 17)) {
 			v.wait_at = anim_now() - WAIT_SHOW_MS;

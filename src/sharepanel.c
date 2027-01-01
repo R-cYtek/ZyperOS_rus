@@ -301,16 +301,14 @@ static void code_draw(app *a, const char *title, const menu_row *top, const menu
 	codepage p = { .title = title, .sub = top[AT_SUB].label, .state = look & SHAREPANEL_HERE ? CODEPAGE_HERE : CODEPAGE_WAITS,
 	               .qr = n > 0 ? rows[0].label : "", .open = true, .legend = top[AT_KEYS].label };
 
-	/* The code, the address and the PIN, before the code is there too: who
-	 * watches has them, a recording must not. Who sits before a TV did not
-	 * come in by the code. Asked here, as the page is drawn from what it was
-	 * while it closes */
-	if (look & SHAREPANEL_HIDE) private_mark();
-	private_mark_live();
+	/* Protect the joining code too, including the closing frame. Only a
+	 * share the player explicitly opened to all screens may show it. */
+	private_mark();
 	if (n > 0) p.part[p.n++] = (codepage_part){ CODEPAGE_ADDRESS, T(S_SCREENSHARE_ADDRESS), rows[0].value, NULL };
 	if (n > 1 && rows[1].value) p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, rows[1].label, rows[1].value, NULL };
 	else if (n > 1) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, rows[1].label, NULL };
 	if (top[AT_NOTE].label) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, top[AT_NOTE].label, NULL };
+	if (n > 0) p.part[0].more = top[AT_NOTE].value;
 	codepage_draw(a, &p, now);
 }
 

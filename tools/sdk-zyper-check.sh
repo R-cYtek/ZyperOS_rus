@@ -712,8 +712,9 @@ breaks "no manifest" 'rm zyper.manifest' "zyper.manifest: there is none"
 breaks "a missing LICENSE" 'rm LICENSE' "LICENSE: there is none"
 breaks "a license that is no SPDX name of an open one" 'sed "s/^license .*/license GPL-3.0/" zyper.manifest > m && mv m zyper.manifest' \
 	'the license "GPL-3.0" is not among the open licenses by their SPDX names (sdk/licenses.txt): SPDX writes it GPL-3.0-only or GPL-3.0-or-later'
-breaks "a level this SDK does not have" 'sed "s/^api .*/api 2/" zyper.manifest > m && mv m zyper.manifest' \
-	"zyper.manifest: api 2, and this SDK is level $level"
+future=$((level + 1))
+breaks "a level this SDK does not have" 'sed "s/^api .*/api $future/" zyper.manifest > m && mv m zyper.manifest' \
+	"zyper.manifest: api $future, and this SDK is level $level"
 breaks "a picture of another size" 'python3 "$PYT" png shot-800x600 shots/1.png' "shots/1.png: 800 x 600 pixels"
 breaks "a sixth picture" 'for i in 3 4 5 6; do cp shots/1.png shots/$i.png; done' "shots/6.png: a picture's name is 1.png to 5.png"
 breaks "pictures with one left out" 'rm shots/1.png' "shots: no 1.png"

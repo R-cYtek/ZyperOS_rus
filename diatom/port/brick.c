@@ -805,7 +805,8 @@ static int bright_read(void)
 #define DOT_R  9
 #define DOT_IN 34
 static bool g_lowbat, g_lowbat_blink;
-static bool g_dot_painted[FB_PAGES];
+static int g_dot_painted[FB_PAGES];  /* y of the previous disc, or zero */
+static int dot_center_y(void);
 
 /* Shown this frame: always when low, the even seconds when blinking. */
 static bool dot_visible(void)
@@ -835,12 +836,12 @@ static inline uint32_t bd_px(int x, int y)
 	return g_bd_px ? g_bd_px[(size_t)y * g_vinfo.xres + (size_t)x] : g_opaque;
 }
 
-static void dot_page(uint8_t *base, diatom_rect dst, bool draw)
+static void dot_page(uint8_t *base, diatom_rect dst, int cy, bool draw)
 {
 	const unsigned ro = g_vinfo.red.offset, go = g_vinfo.green.offset;
 	const unsigned bo = g_vinfo.blue.offset;
 	const uint32_t red = (224u << ro) | (72u << go) | (72u << bo) | g_opaque;
-	const int cx = (int)g_vinfo.xres - DOT_IN, cy = DOT_IN;
+	const int cx = (int)g_vinfo.xres - DOT_IN;
 	int dy;
 
 	for (dy = -DOT_R; dy <= DOT_R; dy++) {
@@ -859,6 +860,16 @@ static void dot_page(uint8_t *base, diatom_rect dst, bool draw)
 				row[x] = bd_px(x, y);
 		}
 	}
+}
+
+static void dot_update(int page, uint8_t *base, diatom_rect dst, bool draw)
+{
+	const int cy = draw ? dot_center_y() : 0;
+	const int was = g_dot_painted[page];
+
+	if (was && was != cy) dot_page(base, dst, was, false);
+	if (cy) dot_page(base, dst, cy, true);
+	g_dot_painted[page] = cy;
 }
 
 void diatom_port_low_battery(bool on, bool blink)
@@ -2139,11 +2150,11 @@ static void rec_beside(int under)
 
 		if (g_beside_panel.disp < 0) sunxisign_panel_of(g_disp_fd, &g_beside_panel);
 		recpill_place(k, d.w, (int)g_vinfo.xres, under, __atomic_load_n(&g_lowbat, __ATOMIC_RELAXED), &x, &y);
-		up = sunxisign_show(&g_beside_panel, d.px, d.w, d.h, x, y, d.look.share != 0);
+		up = sunxisign_show(&g_beside_panel, d.px, d.w, d.h, x, y, recpill_live(d.look.share));
 		/* One refused leaves none of the one before it either */
 		if (!up && g_beside_up) sunxisign_hide(&g_beside_panel);
 		__atomic_store_n(&g_beside_up, up, __ATOMIC_RELAXED);
-		__atomic_store_n(&g_rec_refused, d.look.share && !up, __ATOMIC_RELAXED);
+		__atomic_store_n(&g_rec_refused, recpill_live(d.look.share) && !up, __ATOMIC_RELAXED);
 	}
 	pthread_mutex_unlock(&g_beside_mx);
 }
@@ -2407,7 +2418,9 @@ static void give_display(void)
 #define diatom_port_gpu_proc  gl_gpu_proc
 bool gl_gpu_begin(const diatom_gpu_spec *spec);
 void *gl_gpu_proc(const char *name);
+#define PRESENT_SIGN() rec_beside(0)
 #include "gles_present.h"
+#undef PRESENT_SIGN
 #undef diatom_port_gpu_begin
 #undef diatom_port_gpu_proc
 
@@ -2626,9 +2639,24 @@ static void px_page(uint8_t *base, diatom_rect dst, const uint32_t *px, diatom_r
 	*was = r;
 }
 
+static int dot_center_y(void)
+{
+	const float k = panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
+	const int below = recpill_floor(k) + DOT_R;
+
+	return __atomic_load_n(&g_rec_on, __ATOMIC_RELAXED) && below > DOT_IN ? below : DOT_IN;
+}
+
 static void hud_page(uint8_t *base, int page, diatom_rect dst)
 {
-	px_page(base, dst, g_hudc_px, g_hudc_rect, &g_hudc_painted[page]);
+	diatom_rect box = g_hudc_rect;
+
+	if (box.w && g_hudc_style.corner == HUD_TOP_RIGHT && __atomic_load_n(&g_rec_on, __ATOMIC_RELAXED)) {
+		const int top = recpill_floor(panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres));
+
+		if (box.y < top) box.y = top;
+	}
+	px_page(base, dst, g_hudc_px, box, &g_hudc_painted[page]);
 }
 
 /* A recording's pill on the CPU path, the same way (rec_host.h). Pages with
@@ -2810,8 +2838,7 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 			bool dot = dot_visible();
 
 			if (dot || g_dot_painted[g_page_front]) {
-				dot_page(page_base(g_page_front), dst, dot);
-				g_dot_painted[g_page_front] = dot;
+				dot_update(g_page_front, page_base(g_page_front), dst, dot);
 			}
 		}
 		overlay_page(page_base(g_page_front), g_page_front);
@@ -2853,8 +2880,7 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 		bool dot = dot_visible();
 
 		if (dot || g_dot_painted[page]) {
-			dot_page(page_base(page), dst, dot);
-			g_dot_painted[page] = dot;
+			dot_update(page, page_base(page), dst, dot);
 		}
 	}
 	overlay_page(page_base(page), page);

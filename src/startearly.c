@@ -208,6 +208,18 @@ static void park(void)
 		    !(parked[i].t = SDL_CreateThread(parked_run, "zyperos-parked", (void *)(intptr_t)i))) break;
 }
 
+/* The launcher predates the shell and the mounted card. Reserve its name
+ * before SDL or any worker reads the environment. mix_name checks the
+ * actual card when audio starts, on the far side of the gate. */
+static bool reserve_mix(void)
+{
+	char name[48];
+
+	snprintf(name, sizeof name, "zyperos-mix-early-%ld", (long)getpid());
+	return !unsetenv("ZYPEROS_MIX_V1") && !unsetenv("ZYPEROS_MIX_PCM") &&
+	       !setenv("ZYPEROS_EARLY_MIX", name, 1);
+}
+
 static void words_out(void)
 {
 	static const char *const w[] = { "ZYPEROS_GATE", "ZYPEROS_GATE_CWD", "ZYPEROS_GATE_LOG", "ZYPEROS_GLWARM", "ZYPEROS_VIDTHREAD" };
@@ -362,12 +374,16 @@ void start_early(void (*first)(void))
 
 	/* Every word read before the threads begin, and taken out once they are
 	 * joined (words_out): Mesa and SDL read the environment on them */
+	if (!getenv("ZYPEROS_GATE")) return;
+	if (!reserve_mix()) {
+		perror("early: cannot reserve the audio session");
+		exit(1);
+	}
 	g_gate = getenv("ZYPEROS_GATE");
 	g_gate_cwd = getenv("ZYPEROS_GATE_CWD");
 	g_gate_log = getenv("ZYPEROS_GATE_LOG");
 	g_want_warm = getenv("ZYPEROS_GLWARM") != NULL;
 	g_want_vid = getenv("ZYPEROS_VIDTHREAD") != NULL;
-	if (!g_gate) return;
 	early = early_was = true;
 	start_early_mark("early-main");
 	plat_first_panel();

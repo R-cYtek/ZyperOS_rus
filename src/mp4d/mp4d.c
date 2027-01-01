@@ -391,7 +391,7 @@ static int reopen(double at)
 	/* The picture to the same place. vid_sync leaves a picture alone that is
 	 * already there, so a pause and resume, which reopens the sound, does
 	 * not make the video seek. */
-	if (dec_video(g_dec, &S.vw, &S.vh)) vid_sync(S.path, at);
+	if (dec_video(g_dec, &S.vw, &S.vh)) vid_sync(S.path, at, S.play);
 	else                                vid_close();
 	return 1;
 }
@@ -694,7 +694,9 @@ static void *player(void *arg)
 		if (n == 0 && S.at_place && !dec_gave(g_dec)) {
 			say("nothing at the place asked for: from the start");
 			S.at_place = false;
-			reopen(0);
+			/* The exhausted seek released the first wait. A fresh
+			 * picture at zero must precede this PLAY's first sound. */
+			if (reopen(0)) g_await = S.vw > 0;
 			continue;
 		}
 		/* The file opened and gave no sound at all, well before its length (its
@@ -825,7 +827,7 @@ static bool client_let_go(int *cfd, size_t *have)
 	g_client_stuck = 0;
 	if (*cfd < 0) return false;
 	say("the client does not read, or has gone: let go");
-	snap_play(NULL, 0, false);       /* nobody is looking at a snap */
+	snap_play(NULL, 0, false, 0);       /* nobody is looking at a snap */
 	g_bands_on = 0;                  /* and at no bars */
 	close(*cfd);
 	*cfd = -1;
@@ -985,14 +987,13 @@ static void command(int fd, const char *line)
 	if (!strncmp(line, "SNAP", 4)) {
 		/* A game's video snap on the shelf (snap.h): its own thread and
 		 * frames, nothing to do with what is playing. Empty path stops. */
-		char p[PATH_MAX_];
-
-		char h[8];
+		char p[PATH_MAX_], h[8], request[16];
 
 		arg(line, "path", p, sizeof p);
 		arg(line, "vol", v, sizeof v);
 		arg(line, "hold", h, sizeof h);
-		snap_play(p, atoi(v), atoi(h) != 0);
+		arg(line, "request", request, sizeof request);
+		snap_play(p, atoi(v), atoi(h) != 0, (unsigned)strtoul(request, NULL, 10));
 		return;
 	}
 	if (!strncmp(line, "BANDS", 5)) {
@@ -1325,7 +1326,7 @@ int main(void)
 
 			if (got <= 0) {
 				/* The launcher gone: nobody is looking at a snap */
-				snap_play(NULL, 0, false);
+				snap_play(NULL, 0, false, 0);
 				g_bands_on = 0;           /* and at no bars */
 				close(cfd); cfd = -1; have = 0; continue;
 			}

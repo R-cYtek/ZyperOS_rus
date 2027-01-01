@@ -216,7 +216,7 @@ static bool g_same;
 static bool g_usb;
 static int  g_usb_in = -1;
 static unsigned g_usb_at;
-static unsigned g_joins;
+static unsigned g_joins, g_p2_session;
 #define USB_LOOK_MS 500
 
 static struct {
@@ -284,6 +284,7 @@ static void guests_now(unsigned bits, unsigned now_ms)
 			g.gone_at[k] = 0;
 			if (!(g.guests & b)) {
 				g.guests |= b;
+				g_p2_session++;
 				if (k == 0) g_joins++;
 				if (g_ops->notice) g_ops->notice(P2_JOINED, (int)k + 2);
 			}
@@ -380,6 +381,8 @@ static bool net_on(const char *addr, bool tell)
 	return true;
 }
 
+unsigned p2_radio_session(void) { return g_p2_session; }
+
 bool p2_start(const char *core, p2_link l)
 {
 	const p2_system *s = p2_system_of(core);
@@ -390,6 +393,7 @@ bool p2_start(const char *core, p2_link l)
 
 	if (!g_ops || !s || l == P2_NO_LINK) return false;
 	if (g.st == P2_WAITING || g.st == P2_CONNECTED) return true;
+	g_p2_session++;
 	p2_stop();                         /* what a failure left */
 	/* Diatom answers every SETPLAYER2, the on=0 of a stop or a failure too,
 	 * and nothing reads its lines while the game is paused under the page
@@ -715,7 +719,15 @@ const char *p2_join_url(void)
 
 	switch (p2_link_on()) {
 	case P2_HOTSPOT: return "http://" P2_HOTSPOT_ADDR "/play/";
-	case P2_CABLE:   return "http://zyperos.local/play/";
+	case P2_CABLE: {
+		const char *ip = g_ops->cable_addr;
+		const char *name;
+
+		if (!ip || !*ip) return "";
+		name = g.mdns && !g.cable_wait && g_ops->cable_name ? g_ops->cable_name(ip) : NULL;
+		snprintf(url, sizeof url, "http://%s/play/", name && *name ? name : ip);
+		return url;
+	}
 	case P2_NETWORK:
 		if (g.joining || !g.addr[0]) return "";
 		snprintf(url, sizeof url, "http://%s/play/", g.addr);

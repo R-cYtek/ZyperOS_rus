@@ -73,6 +73,8 @@ typedef struct {
 
 void snapshelf_media_changed(void);
 unsigned snapshelf_media_gen(void);
+/* Ignore media refreshes when tracking a dismissed game preview. */
+bool snapshelf_changed_game(snapshelf_at was, snapshelf_at now);
 bool snapshelf_refocus(snapshelf_at was, snapshelf_at now);
 
 #endif

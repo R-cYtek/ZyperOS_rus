@@ -6,7 +6,7 @@
  *
  *   again N, loop N        N sweeps, each with a program that starts itself
  *                          again without end, or a shell that starts sleep
- *   thread, late, born, reused   one sweep; each is said where it is made
+ *   thread, late, born, reused, rights   one sweep; each is said where it is made
  *   journal DIR            a folder of the card whose flush fails
  *
  * A line for each thing held, "ok WHAT" or "FAIL WHAT". */
@@ -116,8 +116,14 @@ static void journal(const char *dir)
 }
 
 #ifdef __linux__
+#include <grp.h>
+#include <linux/capability.h>
 #include <pthread.h>
+#include <sys/prctl.h>
 #include <sys/ptrace.h>
+#include <sys/syscall.h>
+
+#define PLAIN 65533             /* a user with nothing of its own */
 
 static char mark[64];
 static bool reuse, birth, late;
@@ -287,12 +293,29 @@ static void sweeps(const char *what, const char *const *argv, int n, bool dead)
 	held(!left && !refused, what, why);
 }
 
+/* A plain user's program with a right that the user has not, as `systemd
+ * --user` is on a computer (CAP_WAKE_ALARM): root alone can make one. This
+ * right is one that a container's root may give too */
+static int with_a_right(void)
+{
+	const unsigned right = CAP_NET_BIND_SERVICE;
+	struct __user_cap_header_struct head = { _LINUX_CAPABILITY_VERSION_3, 0 };
+	struct __user_cap_data_struct its[2] = { { 1u << right, 1u << right, 1u << right }, { 0, 0, 0 } };
+
+	if (!prctl(PR_SET_KEEPCAPS, 1, 0, 0, 0) && !setgroups(0, NULL) && !setresgid(PLAIN, PLAIN, PLAIN) &&
+	    !setresuid(PLAIN, PLAIN, PLAIN) && !syscall(SYS_capset, &head, its) &&
+	    !prctl(PR_CAP_AMBIENT, PR_CAP_AMBIENT_RAISE, right, 0, 0))
+		execl(sleeper[0], sleeper[0], sleeper[1], NULL);
+	return 1;
+}
+
 static int linux_main(int argc, char **argv)
 {
 	static const char *const loop[] = { "/bin/sh", "-c", "while :; do /bin/sleep 0.0005; done", NULL };
 	static const char *const threads[] = { "/proc/self/exe", "threads", NULL };
 	static const char *const turn[] = { "/proc/self/exe", "turn", NULL };
 	static const char *const ends[] = { "/proc/self/exe", "ends", NULL };
+	static const char *const right[] = { "/proc/self/exe", "right", NULL };
 	const char *kind = argv[1];
 	char err[BT_ERROR_MAX + 1] = "";
 	int n = argc > 2 ? atoi(argv[2]) : 1;
@@ -303,6 +326,7 @@ static int linux_main(int argc, char **argv)
 		return 1;
 	}
 	if (!strcmp(kind, "quiet")) asleep(NULL);
+	if (!strcmp(kind, "right")) return with_a_right();
 	if (!strcmp(kind, "turn")) {
 		signal(SIGUSR1, to_quiet);
 		asleep(NULL);
@@ -348,6 +372,22 @@ static int linux_main(int argc, char **argv)
 	} else if (!strcmp(kind, "born")) {
 		birth = true;
 		held(jail_sweep(mark, err, sizeof err) && !birth && !still_there(), "one born behind the pass", err);
+	} else if (!strcmp(kind, "rights")) {
+		char its[64];
+		struct stat st;
+		int folder;
+
+		leave(right);
+		while (!in_file(made, "cmdline", sleeper[1])) usleep(100);
+		if (setgroups(0, NULL) || setresgid(PLAIN, PLAIN, PLAIN) || setresuid(PLAIN, PLAIN, PLAIN)) return 2;
+		/* Its folder held open: both looks are at this one program */
+		snprintf(its, sizeof its, "/proc/%d", (int)made);
+		folder = open(its, O_RDONLY | O_DIRECTORY);
+		held(folder >= 0 && openat(folder, "environ", O_RDONLY) < 0 && errno == EACCES &&
+		     !fstatat(folder, "environ", &st, 0) && st.st_uid == PLAIN,
+		     "a program of the user's own with one right more: its environment is the user's, and not to be read", strerror(errno));
+		held(jail_sweep("ZT_SOCK=/none/other/sock", err, sizeof err), "it is not the last test's", err);
+		held(still_there() == 1, "and it is left alone", "it has ended");
 	} else if (!strcmp(kind, "reused")) {
 		leave(turn);
 		/* Until it waits for the signal */

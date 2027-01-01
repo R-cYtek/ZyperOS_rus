@@ -31,6 +31,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -188,10 +189,22 @@ printf "%s %s %s\\n" "$1" "$5" "$7" >> "$ZYPEROS_CARD/calls"
     def pair(want):
         return stored() == want and copy.is_file() and copy.read_text() == want + '\n' and not pending.exists()
 
-    def start(name):
+    def start(name, looked=True):
+        # Once a start is 30 seconds old the launcher looks for an update by itself, unless the last look is
+        # a recent one (src/sysupdate.h, su_auto_step). A busy computer takes that long to come to a refused
+        # change, and its rule is that nothing was asked of the program: so the last look is a recent one.
+        if looked:
+            (dev / 'update/status').write_text(f'state idle\ntime {int(time.time())}\n')
         return Start(binary, card, tmp, name, {'ZYPEROS_USERDATA': str(dev),
                      'ZYPEROS_DIATOM_SOCKET': str(tmp / 'no-diatom.sock'),
                      'ZYPEROS_DIATOM_PIDFILE': str(tmp / 'none.pid')}, device='r36s')
+
+    s = start('first', looked=False)
+    try:
+        if not check(s.w.up('systems') and dw.until(lambda: pair('stable')), 'stable on a card with no update folder yet'):
+            return
+    finally:
+        s.end()
 
     for old, new in [('stable', 'test'), ('test', 'stable')]:
         s = start('to-' + new)
@@ -216,8 +229,17 @@ printf "%s %s %s\\n" "$1" "$5" "$7" >> "$ZYPEROS_CARD/calls"
                 failed = 'update: could not save the channel'
                 picked = f'channel {new}, chosen'
                 answered = choose() and dw.until(lambda: failed in w.text()[mark:] or picked in w.text()[mark:])
-                return check(answered and failed in w.text()[mark:] and pair(old) and not calls.exists() and
-                             picked not in w.text()[mark:], f'{why}: keep {old} in both places, no check for {new}')
+                said = w.text()[mark:]
+                row, held = stored(), copy.read_text().strip() if copy.is_file() else 'no copy'
+                asked = calls.read_text().split('\n')[:-1] if calls.exists() else []
+                good = check(answered and failed in said and picked not in said and pair(old) and not asked,
+                             f'{why}: keep {old} in both places, no check for {new}')
+                if not good:
+                    print(f'       the question answered, back on its row: {answered}; the log: '
+                          f'{"refused" if failed in said else "no refusal"}, {"chosen" if picked in said else "not chosen"}\n'
+                          f'       the database: {row}; the copy: {held}{", its change not ended" if pending.exists() else ""}\n'
+                          f'       the program was asked: {", ".join(asked) or "nothing"}')
+                return good
 
             block.mkdir()
             try:

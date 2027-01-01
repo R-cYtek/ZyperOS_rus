@@ -3,6 +3,10 @@
 """check-pico8-mp4: MP4 over your PICO-8 (DESIGN.md 11.55, src/mp4hand.h), as
 over a Diatom game: it keeps playing, and Quick Settings in its menu opens it.
 
+With --ordinary, compare a synthetic Ports entry to the game's RUN and
+MENU path. Exercise the launcher request, run_port with stand-ins, the
+follower, the port menu and the next launcher on temporary cards.
+
 1. launch.sh's run_port, on a copy with the card and /tmp in a scratch folder
    and stand-ins for the launcher, the program, portkeys and killall (as
    check-launch-start does): for a request whose fifth field is "mp4" (your
@@ -92,7 +96,7 @@ def module(name, path):
 
 # ---- 1. launch.sh ---------------------------------------------------------
 
-def launch_sh(tmp):
+def launch_sh(tmp, ordinary_request=None):
     """run_port for your PICO-8 and for OpenBOR, with stand-ins"""
     d = tmp / 'sh'
     card, bin_ = d / 'card', d / 'bin'
@@ -192,7 +196,10 @@ while :; do sleep 0.05; done
         # is up (portkeys, and your PICO-8's follower), its TERM trap set
         # first, at most CEILING: an event, not a time, so a busy runner
         # cannot end the program before they start
-        for script, beside in (('pico8/PICO-8.sh', '^portkeys |^follow start '), ('openbor/OpenBOR.sh', '^portkeys ')):
+        scripts = [('pico8/PICO-8.sh', '^portkeys |^follow start '), ('openbor/OpenBOR.sh', '^portkeys ')]
+        if ordinary_request:
+            scripts.append(('../Roms/Ports/Test.sh', '^portkeys |^follow start ' if shared else '^portkeys '))
+        for script, beside in scripts:
             need = len(beside.split('|'))
             put(zy / script, f'''#!/bin/bash
 echo "program {script} $*" >> "{calls}"
@@ -215,6 +222,28 @@ exit 0
         """the PCMs launch.sh gave the program"""
         conf = d / 'tmp/zyperos_port_eq.conf'
         return conf.read_text() if conf.exists() else ''
+
+    if ordinary_request:
+        # Replay the launcher's request on the shell fixture's own card.
+        assert ordinary_request[1:3] == ['', 'PRT']
+        shared = ordinary_request[4:5] == ['mp4']
+        script = card / 'Roms/Ports/Test.sh'
+        words = [str(script), *ordinary_request[1:]]
+        assert all("'" not in word and '\n' not in word for word in words)
+        lines = run('\t'.join(words), shared=shared)
+        keys = next(l for l in lines if l.startswith('portkeys '))
+        assert f'--menu {zy}/zyperos.elf PRT {script} ' in keys
+        assert ('killall -TERM mp4d' in lines) != shared
+        assert ('--follow ' in keys) == shared
+        if shared:
+            pid = next(l.split()[-1] for l in lines if l.startswith('follow start '))
+            assert f'--follow {pid} ' in keys and lines.index('follow TERM') < lines.index('launcher 2')
+            assert any(l.startswith('alsa ') and l.endswith('zyperos_game.hook') for l in lines)
+            assert 'type zymix' in chain() and 'ladspa' not in chain()
+        else:
+            assert not any(l.startswith('follow start ') for l in lines)
+        print('  run_port: PRT menu, shared hook and follower' if shared else '  run_port: PRT menu, stop MP4, no follower')
+        return
 
     print('launch.sh, your PICO-8 (a request with "mp4" fifth):')
     tab = '\t'
@@ -896,6 +925,237 @@ def launcher(tmp):
             dsock.unlink()
 
 
+def ordinary(tmp, case):
+    """Open a synthetic script on Ports. Use launch.sh's mixer decision, never a forced tile."""
+    import fakediatom
+    desk = module('desk', ROOT / 'tools/desk')
+    rs = module('rs', ROOT / 'tools/readme-shots.py')
+    card = tmp / 'card'
+    rs.card_dirs(card)
+    root = card / 'ZyperOS'
+    desk.card_sounds(card)
+    flags, ctl, sock, player = [tmp / name for name in ('flags', 'ctl', 'desk', 'mp4')]
+    flags.mkdir()
+    ctl.mkdir()
+    game = case.startswith('game')
+    stopped = case in ('empty', 'stopped', 'game-stopped')
+    active = 'stopped' if stopped else 'paused' if case == 'paused' else 'playing'
+    shared = case not in ('no-plugin', 'no-marker', 'missing32', 'bad-hook', 'game')
+    tag, file = ('SFC', 'SNES/Test.sfc') if game else ('PRT', 'Ports/Test.sh')
+    path = card / 'Roms' / file
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(bytes(4096) if game else b'#!/bin/sh\nexit 0\n')
+    (root / '.last').write_text(tag + '\n\n')
+    if case != 'empty':
+        for track in TRACKS:
+            recording = card / track
+            recording.parent.mkdir(exist_ok=True, parents=True)
+            recording.write_bytes(b'ID3')
+    rs.set_settings(card, {'tour.done': '1', 'home': 'spotlight'}, True)
+    if case != 'no-marker':
+        (root / 'mix-v1').write_text('1\n')
+    for abi in ('lib', 'lib32'):
+        plug = tmp / 'usr' / abi / 'alsa-lib/libasound_module_pcm_zymix.so'
+        plug.parent.mkdir(parents=True)
+        if case not in ('no-plugin', 'game') and not (case == 'missing32' and abi == 'lib32'):
+            plug.write_bytes(b'fixture')
+    shutil.copyfile(ROOT / 'sd/zyperos/eq-port.sh', root / 'eq-port.sh')
+    if case == 'bad-hook':
+        (tmp / 'zyperos_port_eq.hook').mkdir()
+    shell = (ROOT / 'sd/zyperos/launch.sh').read_text()
+    setup = shell[shell.index('# A complete set of matching audio clients'):shell.index('start_resident()')]
+    setup = setup.replace('/tmp/', str(tmp) + '/').replace('/usr/lib', str(tmp / 'usr/lib'))
+    env = desk.card_env(card, None)
+    env.update(SDL_VIDEODRIVER='dummy', SDL_RENDER_DRIVER='software', SDL_AUDIODRIVER='dummy',
+               ZYPEROS_DESK_FORCE='1', ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(flags),
+               ZYPEROS_CTL_DIR=str(ctl), ZYPEROS_MP4_SOCKET=str(player), ZYPEROS_EQ_FILE=str(tmp / 'eq'),
+               ZYPEROS_DIATOM_SOCKET=str(tmp / 'resident'), ZYPEROS_DIATOM_PIDFILE=str(tmp / 'pid'))
+    for k in ('ZYPEROS_HEADLESS', 'ZYPEROS_MIX_V1', 'ZYPEROS_EARLY_MIX', 'ZYPEROS_MIX_PCM'):
+        env.pop(k, None)
+    # Pass on only the values that the real startup code exported for this session.
+    words = subprocess.check_output(['sh', '-c', setup + '\nprintf "%s\\n%s\\n" "$ZYPEROS_MIX_V1" "$ZYPEROS_MIX_PCM"'],
+                                    env=dict(PATH='/usr/bin:/bin', LOG=str(tmp / 'start.log'), ZYPEROS_DIR=str(root)),
+                                    text=True, timeout=10, stderr=subprocess.PIPE).splitlines()
+    assert bool(words[0]) == (case != 'no-marker') and bool(words[1]) == shared, case
+    for k, v in zip(('ZYPEROS_MIX_V1', 'ZYPEROS_MIX_PCM'), words):
+        if v:
+            env[k] = v
+    if shared:
+        assert all('type zymix' in (tmp / ('zyperos_' + k + '.conf')).read_text() for k in ('game', 'port_eq'))
+    hand, request = flags / 'zyperos_mp4_queue', flags / 'zyperos_port'
+    if not stopped:
+        hand.write_text(hand_text(card, 0).replace('state\tplaying', 'state\t' + active))
+    daemon = Daemon(str(player), '' if stopped else str(card / TRACKS[0]))
+    daemon.state = active
+    procs = []
+
+    def start(name, *args):
+        sock.unlink(missing_ok=True)
+        log = tmp / (name + '.log')
+        with log.open('w') as out:
+            proc = subprocess.Popen([BINARY, *args], env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+        procs.append(proc)
+        return deskwalk.Walk(sock, proc, log)
+
+    def wait(w, predicate, label):
+        if not deskwalk.until(lambda: w.proc.poll() is not None or predicate(), 10) or w.proc.poll() is not None:
+            s = w.state() if w.proc.poll() is None else {}
+            # What each side had: the folder goes, and a red seen once has only these lines
+            print(f'  {case}, {label}: the player got {daemon.got[-6:]}; the queue\'s file '
+                  f'{"is" if hand.exists() else "is not"} there; the launcher\'s files: '
+                  f'{", ".join(sorted(p.name for p in flags.iterdir())) or "none"}; its log ends:')
+            for line in [l for l in w.text().splitlines() if 'fit: ' not in l][-25:]:
+                print('    ' + line[:200])
+            raise AssertionError((case, label, s.get('screen'), s.get('focus'), w.proc.poll()))
+
+    def step(w, key, screen, focus=None):
+        w.press(key)
+        wait(w, lambda: w.at(screen, focus), key + ' -> ' + screen)
+
+    def sheet(w, song, volume):
+        step(w, 'select', 'Quick Settings')
+        assert (w.state().get('focus') == 'MP4') == song, (case, 'song', w.state().get('focus'))
+        rows = [w.state()['focus']]
+        for _ in range(3):
+            assert w.press('down')
+            w.state()
+            rows.append(w.state().get('focus'))
+        assert 'Volume' in rows and ('Game Volume' in rows) == volume, (case, rows)
+        if volume:
+            assert rows.index('Game Volume') == rows.index('Volume') + 1
+            if case == 'switch':
+                assert w.press('right')
+        print(' ', case, 'Song', song, 'Game Volume', volume, flush=True)
+
+    try:
+        if game:
+            (root / 'cores').mkdir(exist_ok=True)
+            (root / 'cores/snes9x2010_libretro.so').write_bytes(b'\x7fELF' + bytes(8192))
+            (root / 'diatom-ends').write_text('held')
+            (root / 'diatom-menu').touch()
+            fakediatom.install(root)
+        w = start('launcher', '--device', 'pixel2')
+        wait(w, lambda: w.at('systems', tag), 'initial Home')
+        if not stopped:
+            wait(w, lambda: '<connect>' in daemon.got and not hand.exists(), 'initial adoption')
+        if case == 'refused':
+            hand.mkdir()
+        step(w, 'a', 'games')
+        w.press('a')
+        if game:
+            wait(w, lambda: w.at('Game', 'Continue'), 'resident pause')
+            assert fakediatom.games(root)[0]['--rom'] == str(path)
+            sheet(w, True, not stopped)
+            assert not daemon.plays()
+            return
+        if case == 'refused':
+            wait(w, lambda: 'could not hand over' in w.text(), 'write refusal')
+            assert not request.exists() and w.proc.poll() is None
+            return
+        assert w.proc.wait(timeout=CEILING) == 0 and request.exists()
+        fields = request.read_text().rstrip('\n').split('\t')
+        assert fields[:3] == [str(path), '', tag]
+        assert (fields[4:5] == ['mp4']) == shared and hand.exists() == shared
+        print(' ', case, 'field five', shared, 'handoff', hand.exists(), flush=True)
+        if case in ('switch', 'no-plugin'):
+            launch_sh(tmp, fields)
+        if shared:
+            h = hand.read_text()
+            assert field(h, 'n') == ('0' if stopped else '3') and field(h, 'state') == active
+            connects = daemon.got.count('<connect>')
+            f = start('follow', '--mp4-follow')
+            wait(f, lambda: 'mp4 follow: beside the program' in f.text(), 'follower ready')
+            if not stopped:
+                wait(f, lambda: daemon.got.count('<connect>') > connects, 'follower adoption')
+            if case == 'switch':
+                daemon.end()
+                wait(f, lambda: daemon.plays() == [str(card / TRACKS[1])], 'END during port')
+            f.proc.send_signal(signal.SIGSTOP)
+            assert deskwalk.until(lambda: os.waitpid(f.proc.pid, os.WUNTRACED | os.WNOHANG)[0] == f.proc.pid, 5)
+        m = start('menu', '--port-menu', tag, str(path), '--device', 'pixel2')
+        wait(m, lambda: m.at('Game', 'Continue'), 'port menu')
+        song = shared and case != 'empty'
+        sheet(m, song, song and active == 'playing')
+        if shared:
+            assert 'port menu: MP4 ready' in m.text()
+        if song:
+            step(m, 'select', 'Game', 'Continue')
+            step(m, 'select', 'Quick Settings', 'MP4')
+            if case == 'switch':
+                step(m, 'a', 'Now Playing')
+                wait(m, lambda: 'Open Road' in m.drawn() and '2 / 3' in m.drawn(), 'advanced in port')
+                m.press('r1')
+                wait(m, lambda: daemon.plays()[-1] == str(card / TRACKS[2]), 'advance from menu')
+                step(m, 'b', 'MP4 / Library')
+                step(m, 'b', 'Game', 'Continue')
+            elif stopped:
+                step(m, 'a', 'MP4 / Library')
+                step(m, 'a', 'Now Playing')
+                wait(m, lambda: len(daemon.plays()) == 1, 'start a song')
+                step(m, 'b', 'MP4 / Library')
+                step(m, 'b', 'Game', 'Continue')
+            else:
+                m.press('y')
+                wait(m, lambda: daemon.state == ('paused' if active == 'playing' else 'playing'), 'Y toggle')
+                step(m, 'select', 'Game', 'Continue')
+                sheet(m, True, active == 'paused')
+                step(m, 'select', 'Game', 'Continue')
+        else:
+            step(m, 'select', 'Game', 'Continue')
+        m.press('b')
+        assert m.proc.wait(timeout=10) == 10
+        if not shared:
+            assert not hand.exists() and not daemon.plays()
+            return
+        if case == 'switch':
+            with contextlib.closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db:
+                assert db.execute("SELECT value FROM settings WHERE key='game_volume'").fetchone() == ('1',)
+        after = hand.read_text()
+        assert field(after, 'state') == daemon.state, (case, 'menu handoff', field(after, 'state'), daemon.state)
+        connects = daemon.got.count('<connect>')
+        f.proc.send_signal(signal.SIGCONT)
+        if song:
+            wait(f, lambda: daemon.got.count('<connect>') > connects, 'follower resumed')
+        f.proc.terminate()
+        assert f.proc.wait(timeout=10) == 0
+        result = hand.read_text()
+        assert field(result, 'state') == daemon.state
+        index = 2 if case == 'switch' else 0
+        if song:
+            assert field(result, 'order') == '0 1 2' and field(result, 'pos') == str(index)
+            assert [r[6:] for r in result.splitlines() if r.startswith('track\t')] == TRACKS
+        before = daemon.plays()
+        back = start('back', '--device', 'pixel2')
+        wait(back, lambda: back.at('games', 'Test') and not hand.exists(), 'return to port shelf')
+        assert 'mp4: took over' in back.text() and before == daemon.plays()
+        if song:
+            step(back, 'select', 'Quick Settings', 'MP4')
+            step(back, 'a', 'Now Playing')
+            wait(back, lambda: Path(TRACKS[index]).stem[3:] in back.drawn() and f'{index+1} / 3' in back.drawn(), 'original queue')
+            assert daemon.plays() == before and daemon.state == field(result, 'state')
+        print(' ', case, 'returned', field(result, 'n'), 'tracks', daemon.state, flush=True)
+    finally:
+        for proc in reversed(procs):
+            if proc.poll() is None:
+                proc.terminate()
+                proc.send_signal(signal.SIGCONT)
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+        daemon.close()
+
+
+def port_music():
+    tmp = Path(scratch.folder('zyperos-port-music-'))
+    for case in ('game', 'game-stopped', 'playing', 'paused', 'stopped', 'empty', 'switch',
+                 'no-plugin', 'missing32', 'no-marker', 'bad-hook', 'refused'):
+        ordinary(tmp / case, case)
+        print('ok', case, flush=True)
+    return int(bool(fails))
+
+
 def main():
     tmp = Path(scratch.folder('zyperos-pico8-mp4-'))
     try:
@@ -917,4 +1177,4 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(port_music() if sys.argv[1:] == ['--ordinary'] else main())

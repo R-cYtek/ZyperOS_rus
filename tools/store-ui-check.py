@@ -10,7 +10,7 @@ a stand-in, as ZYPEROS_ZYAPP names zyapp's in check-apps-shelf: a script
 that writes down how it was called and then plays one status sequence from
 a plan the check wrote beside it (the status file's lines in store.h's
 order, each held for a moment), with what the real program would leave on
-the card at its end: the kept list, an installed app's folder, state.txt,
+the card at its end: the kept list, an installed app's folder, state-2.txt,
 an app's pictures. The kept list is in the catalog's format with a sign
 line of the right shape and no key behind it: the launcher reads that file
 for what it shows and never checks a signature (src/store_model.h).
@@ -57,7 +57,7 @@ What it holds, in desk mode in SDL's dummy window, over its control socket:
     the safe version asked for; Open on a page starts the app as the shelf
     does; X on a page opens Details, whose Remove App removes it, and Y does
     nothing there;
-  - state.txt older than the kept list is asked for again when the shelf is
+  - state-2.txt older than the kept list is asked for again when the shelf is
     built, once; `zystore auto` is wired to the launcher's quiet clock and
     never to a game's.
 
@@ -72,7 +72,7 @@ stand-in, a line of the launcher's log); what a press must not do is looked
 at after the frames that answer it were drawn, and by the launcher's own
 log line for a copy of zystore it starts, written as it starts one. The
 stand-in leaves on the card what zystore leaves, in zystore's order
-(state.txt before its last word), and where a row is about a state on its
+(state-2.txt before its last word), and where a row is about a state on its
 way (the ring's percent) the stand-in holds that state at a gate the walk
 opens once it has seen it. A slow computer makes the walk slower and
 changes nothing it says.
@@ -175,7 +175,7 @@ STOP_WHY = 'It sent data it did not say it would.'
 TESTED = {'star-map': 'r46h rgb20s', 'dice-tray': 'rgb20s'}
 
 
-def list_text(seq=12, level=1, only=None, stops=(('moss-quest', 9, STOP_WHY),), left=('old-game',), tested='pixel2 brick'):
+def list_text(seq=12, level=2, only=None, stops=(('moss-quest', 9, STOP_WHY),), left=('old-game',), tested='pixel2 brick'):
     """The kept list, in the catalog's format (src/appcat.h)"""
     out = [f'zyper-catalog 1', f'seq {seq}', f'api {level}']
     n = 0
@@ -293,11 +293,11 @@ def installed(base, aid, version=None, build=None, asks=None, folder=None, from_
 
 def store_files(base, on_card=(), state='', listed=True, pictures=True, status='', **kw):
     """The store's files onto a card: the kept list, the pictures of every
-    app, the apps on the card, state.txt and the status file"""
+    app, the apps on the card, state-2.txt and the status file"""
     store = base / 'Apps/.store'
     store.mkdir(parents=True, exist_ok=True)
     if listed:
-        (store / 'apps-1.txt').write_text(list_text(**kw))
+        (store / 'apps-2.txt').write_text(list_text(**kw))
     if pictures:
         for c in CATALOG:
             art(base, c[0])
@@ -306,7 +306,7 @@ def store_files(base, on_card=(), state='', listed=True, pictures=True, status='
             installed(base, x[0], **x[1])
         else:
             installed(base, x)
-    (store / 'state.txt').write_text(state)
+    (store / 'state-2.txt').write_text(state)
     if status:
         (store / 'status').write_text(status)
 
@@ -332,6 +332,8 @@ allow = args[args.index('--allow') + 1] if '--allow' in args else None
 words = [a for i, a in enumerate(args)
          if not a.startswith('--') and (i == 0 or args[i - 1] not in ('--card', '--allow', '--build', '--folder'))]
 cmd, aid = words[0], (words[1] if len(words) > 1 else '')
+with open(os.path.join(here, 'worker-profile'), 'a') as p:
+    print(cmd, os.environ.get('ZYPEROS_STORE_STICK', '?'), os.environ.get('ZYPEROS_STORE_PIN', ''), file=p)
 with open(os.path.join(here, 'zystore.calls'), 'a') as f:
     f.write(' '.join(args[:args.index('--card')] if '--card' in args else args) + '\n')
 plan = json.load(open(os.path.join(here, 'plan.json')))
@@ -377,8 +379,8 @@ for i, s in enumerate(steps):
             if os.path.isdir(src): shutil.copytree(src, dest, dirs_exist_ok=True)
             else:
                 os.makedirs(os.path.dirname(dest), exist_ok=True); shutil.copy(src, dest)
-        elif one.startswith('state '):         # state.txt's whole text
-            whole(os.path.join(store, 'state.txt'), one[6:].replace('\\n', '\n'))
+        elif one.startswith('state '):         # state-2.txt's whole text
+            whole(os.path.join(store, 'state-2.txt'), one[6:].replace('\\n', '\n'))
     say(s, end)
     # A state the check is to see on its way is held until the check says
     # it saw it (a file it makes), never for a time; the check's card gone,
@@ -444,7 +446,7 @@ def donor(tmp, aid, **kw):
 def download(total, do=None, ms=20, gate=None, state=None):
     """An install's states to its end: the bytes coming, the check, into
     place, done. `gate`: the first of them held until the walk has seen it
-    (open_gate). `state`: state.txt's text as this end leaves it, written
+    (open_gate). `state`: state-2.txt's text as this end leaves it, written
     before the last word as zystore writes it (store/main.c: state_write,
     then say "done"), where the app had a line there"""
     steps = [{'state': 'downloading', 'done': total * k // 4, 'total': total, 'ms': ms} for k in range(1, 5)]
@@ -607,7 +609,7 @@ def part_tabs(tmp):
     keep.write_text(list_text(seq=13))
     env['ZYPEROS_ZYSTORE'] = standin(base, {'art': [{'state': 'nothing'}], 'refresh': [
         {'state': 'refreshing', 'gate': 'list'},
-        {'state': 'done', 'seq': 13, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-1.txt'}]})
+        {'state': 'done', 'seq': 13, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-2.txt'}]})
     d = Desk(base, env, 'tabs')
     if d.up:
         open_store(d)
@@ -656,7 +658,7 @@ def part_network(tmp):
         d.frames(4)
         check(asked() == 2, f'the network gone: not asked ({asked()})')
         replan(base, {'art': [{'state': 'nothing'}], 'refresh': [
-            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-1.txt'}]})
+            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-2.txt'}]})
         route.write_text(way)
         st = until(d.state, lambda s: s.get('screen') == 'store Games', WAIT)
         check(st.get('screen') == 'store Games' and asked() == 3, f'and back: the list comes with no press ({st.get("screen")}, {asked()})')
@@ -774,6 +776,9 @@ def part_sticks(tmp):
         if d.up:
             open_store(d)
             check('Night Drive' in rows(d), 'a handheld with sticks is offered the app that needs one')
+            profile = base / 'worker-profile'
+            check(until(lambda: profile.exists() and 'refresh 1 ' in profile.read_text(), bool, WAIT),
+                  'the R36S refresh worker gets the stick capability')
         d.end()
 
 
@@ -805,6 +810,9 @@ def part_get(tmp):
         d.tap('right')
         d.tap('a')
         got = until(lambda: calls(base), lambda c: any(x.startswith('install') for x in c), WAIT)
+        expected = 'install 0 ' + hashlib.sha256(b'block-drop').hexdigest()
+        check(expected in (base / 'worker-profile').read_text().splitlines(),
+              'the Pixel 2 install worker gets no stick and the digest the player saw')
         check('install block-drop --allow rumble lights --build 32' in got,
               f'Install passes exactly the rows it showed, and the build they were for '
               f'({[c for c in got if c.startswith("install")]})')
@@ -852,7 +860,7 @@ def part_more(tmp):
     plan = {'refresh': [{'state': 'nothing'}], 'art': [{'state': 'nothing'}],
             'update:lap-timer:': [{'state': 'asks', 'build': 12, 'version': '1.2.0', 'more': 'lights',
                                    'message': 'build 12 asks for more: lights'}],
-            # the update in place, and state.txt with no line for it any more
+            # the update in place, and state-2.txt with no line for it any more
             'update:lap-timer:lights': download(400000, f'copy {donor(tmp, "lap-timer")} Apps/lap-timer', state='')}
     env['ZYPEROS_ZYSTORE'] = standin(base, plan)
     d = Desk(base, env, 'more')
@@ -901,7 +909,7 @@ def part_offline(tmp):
         keep.write_text(list_text())
         replan(base, {'refresh': [
             {'state': 'refreshing', 'ms': 100},
-            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-1.txt'}]})
+            {'state': 'done', 'seq': 12, 'apps': 16, 'do': f'copy {keep} Apps/.store/apps-2.txt'}]})
         n = len(calls(base))
         d.tap('a')
         st = until(d.state, lambda s: s.get('screen') == 'store Games', WAIT)
@@ -947,6 +955,10 @@ def part_states(tmp):
         st = d.state()
         check(asked and st.get('screen') == 'store Games',
               f'a kept list and a catalog that then has none: the kept list is shown, not "Nothing here yet" ({st.get("screen")}, asked: {asked})')
+        # The stand-in records a call before it writes the result. Both
+        # refresh and the queued artwork lookup can still change the frame.
+        check(ended(d, 'refresh', 'said by the check'), 'the empty refresh ended')
+        check(ended(d, 'art block-drop', 'done'), 'the first row artwork lookup ended')
         # The list with nothing moving on it, and then an app's page: a frame
         # a second (src/pace.h's heartbeat) and no more, so three take over a
         # second. Every pass drew before, three in 0.05 s. A slow computer
@@ -1029,7 +1041,7 @@ def part_yes(tmp):
     base = tmp / 'yes'
     env = store_card(base, on_card=(('lap-timer', dict(version='1.1.0', build=11, asks=(('rumble', 'At each lap'),))),),
                      state='lap-timer update 1.2.0\n')
-    kept = base / 'Apps/.store/apps-1.txt'
+    kept = base / 'Apps/.store/apps-2.txt'
     plan = {'refresh': [{'state': 'nothing'}], 'art': [{'state': 'nothing'}],
             'install:page-turner': download(1400000, f'copy {donor(tmp, "page-turner")} Apps/page-turner'),
             # zystore names a thing the list's record has no row for
@@ -1245,7 +1257,7 @@ def part_card(tmp):
     # answers, with the window's end shown
     base = tmp / 'card-window'
     env = store_card(base)
-    (base / 'Apps/.store/apps-1.txt').write_text(window_list())
+    (base / 'Apps/.store/apps-2.txt').write_text(window_list())
     env['ZYPEROS_ZYSTORE'] = standin(base, plan)
     d = Desk(base, env, 'card-window')
     if d.up:
@@ -1346,19 +1358,19 @@ def part_card(tmp):
 
 
 def part_shelf(tmp):
-    # 7. The shelf: X, a stopped app, Remove, state.txt
+    # 7. The shelf: X, a stopped app, Remove, state-2.txt
     base = tmp / 'shelf'
     env = store_card(base, on_card=('dice-tray', ('lap-timer', dict(from_card=True)),
                                     ('moss-quest', dict(version='0.9.3', build=9))),
                      state=f'moss-quest stopped {STOP_WHY}\n')
     plan = {'refresh': [{'state': 'nothing'}], 'art': [{'state': 'nothing'}],
             'state': [{'state': 'done', 'do': f'state moss-quest stopped {STOP_WHY}\\n'}],
-            # the safe version in place, and state.txt with no stop for it any more
+            # the safe version in place, and state-2.txt with no stop for it any more
             'update:moss-quest': download(12000000, f'copy {donor(tmp, "moss-quest")} Apps/moss-quest', state='')}
     env['ZYPEROS_ZYSTORE'] = standin(base, plan)
-    # state.txt older than the kept list
+    # state-2.txt older than the kept list
     old = time.time() - 3600
-    os.utime(base / 'Apps/.store/state.txt', (old, old))
+    os.utime(base / 'Apps/.store/state-2.txt', (old, old))
     # The real wait first: a launcher with no shorter wait named, looked at
     # as soon as its home is up, and ended
     d = Desk(base, A.real_wait(env), 'shelf')
@@ -1375,7 +1387,7 @@ def part_shelf(tmp):
         d.tap('a')
         until(d.state, lambda s: s.get('screen') == 'games')
         got = until(lambda: calls(base), lambda c: 'state' in c, WAIT)
-        check(got.count('state') == 1, f'state.txt older than the kept list: zystore state is asked, once ({got})')
+        check(got.count('state') == 1, f'state-2.txt older than the kept list: zystore state is asked, once ({got})')
         check(d.to_entry('Dice Tray'), 'the shelf reaches Dice Tray')
         d.tap('x')
         st = until(d.state, lambda s: s.get('screen') == 'Dice Tray', WAIT)
@@ -1671,7 +1683,7 @@ def run_shots(tmp, outdir, only=None):
     bare_files(bare)
     win = tmp / 'window'
     envw = shot_card(win)
-    (win / 'Apps/.store/apps-1.txt').write_text(window_list(stops=STOPS))
+    (win / 'Apps/.store/apps-2.txt').write_text(window_list(stops=STOPS))
     for card in (base, bare, win):
         (card / 'ZyperOS/.last').write_text('APPS\n.store\n')
     n = 0

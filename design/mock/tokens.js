@@ -129,6 +129,7 @@ window.ZYPER_TOKENS = {
     "rec-pill-lock": 26,
     "rec-pill-gap": 11,
     "rec-pill-after": 14,
+    "rec-pill-share": 78,
     "rec-pill-beside": 16,
     "rec-pill-under": 8,
     "low-disc-in": 54,
@@ -949,6 +950,106 @@ window.ZYPER_TOKENS = {
               "at": 100
             }
           ],
+          "share-join": [
+            {
+              "wave": "sine",
+              "hz": [
+                823.2,
+                784
+              ],
+              "ms": 92,
+              "peak": 0.062,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": 1568,
+              "ms": 31,
+              "peak": 0.016,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": 3136,
+              "ms": 7,
+              "peak": 0.011,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1233.435,
+                1174.7
+              ],
+              "ms": 120,
+              "peak": 0.068,
+              "at": 100
+            },
+            {
+              "wave": "sine",
+              "hz": 2349.4,
+              "ms": 39,
+              "peak": 0.013,
+              "at": 100
+            },
+            {
+              "wave": "sine",
+              "hz": 4698.8,
+              "ms": 7,
+              "peak": 0.009,
+              "at": 100
+            }
+          ],
+          "share-leave": [
+            {
+              "wave": "sine",
+              "hz": [
+                1233.435,
+                1174.7
+              ],
+              "ms": 78,
+              "peak": 0.052,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": 2349.4,
+              "ms": 30,
+              "peak": 0.012,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": 4698.8,
+              "ms": 6,
+              "peak": 0.008,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                823.2,
+                784
+              ],
+              "ms": 140,
+              "peak": 0.059,
+              "at": 100
+            },
+            {
+              "wave": "sine",
+              "hz": 1568,
+              "ms": 45,
+              "peak": 0.013,
+              "at": 100
+            },
+            {
+              "wave": "sine",
+              "hz": 3136,
+              "ms": 8,
+              "peak": 0.009,
+              "at": 100
+            }
+          ],
           "shutter": [
             {
               "wave": "noise",
@@ -1288,6 +1389,66 @@ window.ZYPER_TOKENS = {
               "at": 90
             }
           ],
+          "share-join": [
+            {
+              "wave": "triangle",
+              "hz": 784,
+              "ms": 70,
+              "peak": 0.05,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": 2352,
+              "ms": 37,
+              "peak": 0.009,
+              "at": 0
+            },
+            {
+              "wave": "triangle",
+              "hz": 1174.7,
+              "ms": 120,
+              "peak": 0.055,
+              "at": 100
+            },
+            {
+              "wave": "sine",
+              "hz": 3524.1,
+              "ms": 58,
+              "peak": 0.009,
+              "at": 100
+            }
+          ],
+          "share-leave": [
+            {
+              "wave": "triangle",
+              "hz": 1174.7,
+              "ms": 75,
+              "peak": 0.048,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": 3524.1,
+              "ms": 35,
+              "peak": 0.007,
+              "at": 0
+            },
+            {
+              "wave": "triangle",
+              "hz": 784,
+              "ms": 140,
+              "peak": 0.052,
+              "at": 100
+            },
+            {
+              "wave": "sine",
+              "hz": 2352,
+              "ms": 64,
+              "peak": 0.009,
+              "at": 100
+            }
+          ],
           "shutter": [
             {
               "wave": "noise",
@@ -1586,6 +1747,90 @@ window.ZYPER_TOKENS = {
               "ms": 280,
               "peak": 0.065,
               "at": 90
+            }
+          ],
+          "share-join": [
+            {
+              "wave": "sine",
+              "hz": [
+                556,
+                784
+              ],
+              "ms": 88,
+              "peak": 0.055,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1112,
+                1568
+              ],
+              "ms": 32,
+              "peak": 0.008,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                885,
+                1174.7
+              ],
+              "ms": 120,
+              "peak": 0.062,
+              "at": 100
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1770,
+                2349.4
+              ],
+              "ms": 40,
+              "peak": 0.008,
+              "at": 100
+            }
+          ],
+          "share-leave": [
+            {
+              "wave": "sine",
+              "hz": [
+                1460,
+                1174.7
+              ],
+              "ms": 82,
+              "peak": 0.05,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                2920,
+                2349.4
+              ],
+              "ms": 34,
+              "peak": 0.006,
+              "at": 0
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                1014,
+                784
+              ],
+              "ms": 140,
+              "peak": 0.057,
+              "at": 100
+            },
+            {
+              "wave": "sine",
+              "hz": [
+                2028,
+                1568
+              ],
+              "ms": 44,
+              "peak": 0.007,
+              "at": 100
             }
           ],
           "shutter": [

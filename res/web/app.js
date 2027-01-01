@@ -162,8 +162,9 @@ const onCard2 = (path) => !!path && !!(rootOf(path) || {}).card2;
 
 /* Every non-200 is an error with the server's own words in it. The routes
  * answer in plain text precisely so this can show them without a schema. */
-async function api(method, path, body, signal) {
+async function api(method, path, body, signal, visit) {
 	const r = await fetch(path, { method, body, signal, credentials: 'same-origin' });
+	if (visit !== undefined && visit !== goSeq) return null;
 	if (r.status === 401) { showGate(endedWords()); throw new Error('unauthorized'); }
 	if (!r.ok) throw Object.assign(new Error((await r.text()).split('\n')[1] || r.statusText),
 	                               { status: r.status });
@@ -208,6 +209,9 @@ const boxes = [...$('boxes').querySelectorAll('input')];
 boxes.forEach((b, i) => b.setAttribute('aria-label', i ? t('gate.digit', i + 1) : t('gate.digit_first', 1)));
 const zy = $('gatezy');
 let checking = false;
+/* Every return to sign-in ends the previous PIN and report callbacks.
+ * The initial cookie refusal keeps the same gate and any typed digits. */
+let gateVisit = 0;
 let blinkTimer = 0;
 
 function pinDigits() { return boxes.map((b) => b.value).join(''); }
@@ -224,11 +228,27 @@ function focusFirstEmpty() {
  * ended, which may be a File Transfer the handheld opened again over the
  * other link: its name asked again (askLink). */
 function showGate(msg, keep) {
+	nextPlace();
+	movieReturn = null;
+	movieSuspended = false;
+	clearMovies();
+	/* A path on the next card may mean a different file. Jobs waiting
+	 * for another PIN keep their own folders and files in the queue. */
+	dragEnd(false);
+	moveClose();
+	pickNone();
+	albumShown(false);
+	$('albumdays').replaceChildren();
+	$('list').replaceChildren();
+	pics = [];
+	entries = [];
 	closeMenu(true);
 	closeDialog(null);
 	$('app').hidden = true;
 	$('gate').hidden = false;
 	if (!keep) {
+		gateVisit++;
+		clearReport();
 		askLink();
 		gateSay(msg || '', false);
 		boxes.forEach((b) => { b.value = ''; });
@@ -334,21 +354,35 @@ boxes.forEach((b, i) => {
 });
 $('pinform').addEventListener('submit', (e) => { e.preventDefault(); afterType(); });
 
+/* Cookie restoration and the PIN can both succeed on the first page.
+ * Only the first to leave the gate starts the page and reads its report.
+ * An expired session opens the gate again (showGate). */
+async function enterApp() {
+	if ($('gate').hidden) return;
+	$('gate').hidden = true;
+	$('app').hidden = false;
+	await start();
+}
+
 async function sendPin(pin) {
-	if (checking) return;
+	if (checking || $('gate').hidden) return;
+	const visit = gateVisit;
 	checking = true;
 	$('boxes').classList.add('busy');
 	let r;
 	try {
 		r = await fetch('/api/auth', { method: 'POST', body: pin });
 	} catch (err) {
-		return wrongPin(t('gate.unreachable'));
+		if (visit === gateVisit) wrongPin(t('gate.unreachable'));
+		return;
 	}
+	if (visit !== gateVisit) return;
 	if (r.status === 429) return wrongPin(t('gate.locked'));
 	if (!r.ok) {
 		/* "wrong PIN, 4 tries left" from the device: the count, if it says
 		 * one; at the fifth it says to wait instead. */
 		const said = await r.text().catch(() => '');
+		if (visit !== gateVisit) return;
 		if (/wait/.test(said)) return wrongPin(t('gate.locked'));
 		const left = /(\d+) tr(y|ies) left/.exec(said);
 		return wrongPin(left ? tn('gate.wrong_left', +left[1]) : t('gate.wrong'));
@@ -357,12 +391,11 @@ async function sendPin(pin) {
 	zy.classList.add('hop');
 	clearTimeout(blinkTimer);
 	setTimeout(async () => {
+		if (visit !== gateVisit) return;
 		zy.classList.remove('hop');
 		checking = false;
-		$('gate').hidden = true;
-		$('app').hidden = false;
-		try { await start(); } catch (err) { /* the gate is back up */ }
-		if ($('gate').hidden) resumeWaiting();
+		try { await enterApp(); } catch (err) { /* the gate is back up */ }
+		if (visit === gateVisit && $('gate').hidden) resumeWaiting();
 	}, still.matches ? 0 : ms('zyper-hop'));
 }
 
@@ -370,12 +403,14 @@ async function sendPin(pin) {
  * digits stay up in the warning color for as long, so the mistake can be
  * seen, and then clear for the next try. */
 function wrongPin(msg) {
+	const visit = gateVisit;
 	gateSay(msg, false);
 	$('boxes').classList.remove('busy');
 	$('boxes').classList.add('bad');
 	zy.classList.remove('shut');
 	zy.classList.add('tilt');
 	setTimeout(() => {
+		if (visit !== gateVisit) return;
 		zy.classList.remove('tilt');
 		boxes.forEach((b) => { b.value = ''; });
 		$('boxes').classList.remove('bad');
@@ -532,16 +567,36 @@ function open(path) {
  * older one that lands last does not take the page back to where it was. */
 let goSeq = 0;
 
+function nextPlace() {
+	clearTimeout(albumAsk);
+	albumAsk = 0;
+	return ++goSeq;
+}
+
+async function placeData(path, seq) {
+	if (seq !== goSeq) return null;
+	try {
+		const r = await api('GET', path, undefined, undefined, seq);
+		if (!r) return null;
+		const data = await r.json();
+		return seq === goSeq ? data : null;
+	} catch (err) {
+		if (seq !== goSeq && err.message !== 'unauthorized') return null;
+		throw err;
+	}
+}
+
 async function go(path, hist) {
 	if (path === SETTINGS) return openSettings(hist);
 	if (path === ALBUM && hasAlbum) return openAlbum(hist);
 	if (path === BORDERS && hasBorders) return openBorders(hist);
 	if (!path) path = roots.length ? roots[0].path : 'roms';
-	const seq = ++goSeq;
-	let r;
+	const seq = nextPlace();
+	let data;
 	try {
-		r = await api('GET', '/api/list?p=' + enc(path) + (showHidden ? '&hidden=1' : ''));
+		data = await placeData('/api/list?p=' + enc(path) + (showHidden ? '&hidden=1' : ''), seq);
 	} catch (err) {
+		if (err.message === 'unauthorized') throw err;
 		if (seq !== goSeq) return;
 		/* The second card not in: its place, empty, saying so */
 		if (err.status !== 410 || !onCard2(path)) throw err;
@@ -549,9 +604,8 @@ async function go(path, hist) {
 		drawRoom();
 		return;
 	}
-	const data = await r.json();
-	if (seq !== goSeq) return;
-	if (data.path !== cwd) selected.clear();
+	if (!data || seq !== goSeq) return;
+	if (data.path !== cwd) { selected.clear(); lastPicked = null; }
 	cwd = data.path;
 	settingsShown(false);
 	/* Sorted: vfat's readdir order is creation order, which is no order at all
@@ -577,6 +631,8 @@ async function go(path, hist) {
  * empty, its mark crossed over the handheld's words, and no upload or new
  * folder (the handheld refuses them all the same) */
 function cardOut(path, why, hist) {
+	nextPlace();
+	lastPicked = null;
 	placeState(path, true, why);
 	selected.clear();
 	cwd = path;
@@ -632,6 +688,7 @@ $('showhidden').addEventListener('change', () => {
 });
 
 function settingsShown(on) {
+	clearMovies();
 	inSettings = on;
 	albumShown(false);
 	bordersShown(false);
@@ -650,7 +707,7 @@ function settingsShown(on) {
 
 function openSettings(hist) {
 	/* Newer than any listing still in flight, which must not close it */
-	goSeq++;
+	nextPlace();
 	settingsShown(true);
 	const nav = $('crumbs');
 	const here = document.createElement('span');
@@ -737,6 +794,7 @@ function placeHead(path, name, hist) {
 }
 
 async function openAlbum(hist) {
+	const seq = nextPlace();
 	settingsShown(true);        /* the list, its tools and the drop line give way */
 	inSettings = false;
 	$('settings').hidden = true;
@@ -747,7 +805,7 @@ async function openAlbum(hist) {
 	pics = [];
 	$('albumdays').textContent = '';
 	albumNote('');
-	await albumRead(0);
+	await albumRead(0, seq);
 }
 
 function albumNote(text) {
@@ -756,12 +814,12 @@ function albumNote(text) {
 }
 
 /* The list, asked again while the handheld reads the card */
-async function albumRead(turn) {
-	const data = await (await api('GET', '/api/album')).json();
-	if (!inAlbum) return;
+async function albumRead(turn, seq) {
+	const data = await placeData('/api/album', seq);
+	if (!data || seq !== goSeq || !inAlbum) return;
 	if (data.wait) {
 		if (turn > 1) albumNote(t('album.reading'));
-		albumAsk = setTimeout(() => albumRead(turn + 1).catch((err) => {
+		albumAsk = setTimeout(() => albumRead(turn + 1, seq).catch((err) => {
 			if (err.message !== 'unauthorized') toast(err.message, true);
 		}), 300);
 		return;
@@ -784,10 +842,196 @@ function dayName(w) {
 	                                    year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
 
+/* File Transfer video. The handheld streams the open file. One browser
+ * decoder supplies a small still to each visible tile in turn. A preview
+ * takes its place, with controls and no automatic playback. */
+const movieType = (path) => {
+	const ext = /\.(mp4|m4v|webm|mov)$/i.exec(path);
+	if (!ext) return '';
+	return ({ mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' })[ext[1].toLowerCase()];
+};
+let movieObserver = null, frameJob = null, movieDialog = null;
+const visibleMovies = new Set();
+const movieTiles = new WeakMap();
+let movieSuspended = false, movieReturn = null;
+
+function releaseMovie(v) {
+	v.onloadedmetadata = v.onloadeddata = v.onseeked = v.onerror = null;
+	v.pause();
+	v.removeAttribute('src');
+	v.load();
+	v.remove();
+}
+
+function frameNext() {
+	if (frameJob || movieDialog || movieSuspended || document.hidden || albumBusy || $('app').hidden) return;
+	const tile = [...visibleMovies].find((node) => node.isConnected && !movieTiles.get(node).done);
+	if (!tile) return;
+	const job = movieTiles.get(tile);
+	const v = document.createElement('video');
+	let limit;
+	const finish = (keep) => {
+		if (frameJob !== job) return;
+		clearTimeout(limit);
+		frameJob = null;
+		job.done = keep;
+		job.stop = null;
+		releaseMovie(v);
+		if (keep) setTimeout(frameNext, 0);
+	};
+	frameJob = job;
+	job.stop = () => finish(false);
+	if (!v.canPlayType(job.type)) { finish(true); return; }
+	v.muted = true;
+	v.playsInline = true;
+	v.preload = 'metadata';
+	v.onerror = () => finish(true);
+	limit = setTimeout(() => finish(true), 8000);
+	v.onloadedmetadata = () => {
+		/* Some browsers only fetch the header until the first seek. */
+		if (v.readyState < 2 && v.duration > 0) {
+			try { v.currentTime = Math.min(0.1, v.duration / 2); } catch (_) { finish(true); }
+		}
+	};
+	v.onloadeddata = v.onseeked = () => {
+		if (frameJob !== job || v.seeking || v.readyState < 2) return;
+		try {
+			if (!v.videoWidth || !v.videoHeight || !visibleMovies.has(tile) || !tile.isConnected) return;
+			const c = document.createElement('canvas');
+			const scale = Math.min(1, 192 / Math.max(v.videoWidth, v.videoHeight));
+			c.width = Math.max(1, Math.round(v.videoWidth * scale));
+			c.height = Math.max(1, Math.round(v.videoHeight * scale));
+			c.setAttribute('aria-hidden', 'true');
+			c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+			tile.prepend(c);
+			job.still = c;
+		} catch (_) { /* The play mark and original download remain. */ }
+		finally { finish(true); }
+	};
+	v.src = job.url + '&preview=1';
+}
+
+function forgetFrame(tile, leaving = true) {
+	const job = movieTiles.get(tile);
+	if (leaving) visibleMovies.delete(tile);
+	if (frameJob === job) job.stop();
+	if (job.still) {
+		job.still.remove();
+		job.still.width = job.still.height = 0;
+		job.still = null;
+		job.done = false;
+	}
+}
+
+function clearMovies() {
+	if (movieObserver) movieObserver.disconnect();
+	movieObserver = null;
+	for (const tile of visibleMovies) forgetFrame(tile);
+	if (movieDialog) closeDialog(null);
+}
+
+function movieButton(name, url, type, pick) {
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.className = 'movie-play';
+	button.title = t('video.preview', name);
+	button.setAttribute('aria-label', button.title);
+	button.textContent = '▶';
+	const tile = pick || button;
+	const job = { type, url, name, button, done: false };
+	button.onclick = () => { if (!albumBusy) previewMovie(job); };
+	if ('IntersectionObserver' in window) {
+		if (!movieObserver) movieObserver = new IntersectionObserver((changes, observer) => {
+			if (observer !== movieObserver) return;
+			for (const c of changes) {
+				if (c.isIntersecting && c.target.isConnected) visibleMovies.add(c.target);
+				else forgetFrame(c.target);
+			}
+			frameNext();
+		});
+		movieTiles.set(tile, job);
+		movieObserver.observe(tile);
+	}
+	return button;
+}
+
+async function previewMovie(job) {
+	if (document.hidden || $('app').hidden) return;
+	if (movieSuspended) {
+		await resumeMovies();
+		if (movieSuspended || document.hidden || $('app').hidden || !job.button.isConnected) return;
+	}
+	if (frameJob) frameJob.stop();
+	const answer = ask({ title: job.name, yes: t('act.download') });
+	const v = document.createElement('video');
+	movieDialog = v;
+	$('dlgform').classList.add('preview');
+	v.controls = true;
+	v.playsInline = true;
+	v.preload = 'metadata';
+	v.setAttribute('aria-label', job.name);
+	const unavailable = () => {
+		if (movieDialog !== v) return;
+		releaseMovie(v);
+		$('dlgtext').textContent = t('video.unavailable');
+	};
+	/* The browser can reuse media without asking the server again.
+	 * Check before opening and on a later seek error. Only the current
+	 * dialog may take the page back to the PIN. */
+	const signedIn = async () => {
+		try {
+			const r = await fetch('/api/list', { credentials: 'same-origin', cache: 'no-store' });
+			if (movieDialog !== v) return false;
+			if (r.status === 401) showGate(endedWords());
+			return r.ok;
+		} catch (_) { return false; }
+	};
+	if (await signedIn() && v.canPlayType(job.type)) {
+		v.onerror = () => { unavailable(); signedIn(); };
+		$('dlgfield').before(v);
+		v.src = job.url + '&preview=1';
+		v.focus();
+	} else unavailable();
+	if (await answer) save(job.url, job.name);
+}
+
+/* Keep the observer, never a decoded picture or player, across a tab
+ * switch or a trip through the back/forward cache. Only the latest return
+ * may enable decoding. Do not rerun startup or read the report again. */
+function suspendMovies() {
+	if ($('app').hidden) return;
+	movieSuspended = true;
+	movieReturn = null;
+	for (const tile of visibleMovies) forgetFrame(tile, false);
+	if (movieDialog) closeDialog(null);
+}
+
+async function resumeMovies() {
+	if (!movieSuspended || movieReturn || document.hidden || $('app').hidden) return;
+	const token = movieReturn = {};
+	try {
+		const r = await fetch('/api/state', { credentials: 'same-origin', cache: 'no-store' });
+		if (movieReturn !== token || document.hidden) return;
+		if (r.status === 401) { showGate(endedWords()); return; }
+		if (!r.ok) return;
+		movieSuspended = false;
+		frameNext();
+	} catch (_) { /* Stay blank until the next check succeeds. */ }
+	finally { if (movieReturn === token) movieReturn = null; }
+}
+
+document.addEventListener('visibilitychange', () => {
+	if (document.hidden) suspendMovies();
+	else resumeMovies();
+});
+addEventListener('pagehide', suspendMovies);
+addEventListener('pageshow', resumeMovies);
+
 const albumFile = (p) => '/api/album/file?p=' + enc(p);
 const picName = (e) => e.n.replace(/\s*[([].*$/, '') || e.n;
 
 function albumDraw() {
+	clearMovies();
 	const all = document.createDocumentFragment();
 	let day = '', box = null;
 	for (const e of pics) {
@@ -806,12 +1050,8 @@ function albumDraw() {
 		b.title = picName(e) + ' · ' + e.w.slice(11);
 		b.setAttribute('aria-label', b.title);
 		b.setAttribute('aria-pressed', 'false');
-		if (/\.mp4$/i.test(e.p)) {
-			const s = document.createElement('span');
-			s.className = 'len';
-			s.textContent = '▶';
-			b.append(s);
-		} else {
+		const type = movieType(e.p);
+		if (!type) {
 			const i = document.createElement('img');
 			i.alt = '';
 			i.loading = 'lazy';
@@ -825,7 +1065,14 @@ function albumDraw() {
 			b.setAttribute('aria-pressed', albumPicked.has(e.p) ? 'true' : 'false');
 			albumBar();
 		};
-		box.append(b);
+		if (type) {
+			/* Siblings, never a button inside another button. The tile
+			 * still picks the original for a download or a ZIP. */
+			const clip = document.createElement('div');
+			clip.className = 'clip';
+			clip.append(b, movieButton(e.p.split('/').pop(), albumFile(e.p), type, b));
+			box.append(clip);
+		} else box.append(b);
 	}
 	$('albumdays').replaceChildren(all);
 	albumBar();
@@ -927,6 +1174,7 @@ async function albumGet() {
 		return;
 	}
 	albumBusy = true;
+	if (frameJob) frameJob.stop();
 	$('albumget').disabled = $('albumall').disabled = $('albumclear').disabled = true;
 	try {
 		let z = zip(), k = 1;
@@ -947,6 +1195,7 @@ async function albumGet() {
 		if (err.message !== 'unauthorized') toast(err.message, true);
 	} finally {
 		albumBusy = false;
+		frameNext();
 		$('albumget').disabled = $('albumall').disabled = $('albumclear').disabled = false;
 		albumBar();
 	}
@@ -965,8 +1214,10 @@ addEventListener('popstate', (e) => {
  * fragment naming a folder that has since gone falls back to ROMs; an expired
  * cookie is rethrown, or the gate would be raised twice. */
 async function start() {
+	const visit = gateVisit;
 	const r = await api('GET', '/api/list');
 	const data = await r.json();
+	if (visit !== gateVisit) return;
 	roots = data.entries;
 	hasAlbum = !!data.album;
 	hasBorders = !!data.borders;
@@ -978,8 +1229,10 @@ async function start() {
 		await go(want, 'replace');
 	} catch (err) {
 		if (err.message === 'unauthorized') throw err;
+		if (visit !== gateVisit) return;
 		await go('', 'replace');
 	}
+	if (visit !== gateVisit) return;
 	drawArt();
 	drawSgdb();
 	drawRoom();
@@ -1006,6 +1259,7 @@ function bordersShown(on) {
 }
 
 async function openBorders(hist) {
+	nextPlace();
 	settingsShown(true);
 	inSettings = false;
 	$('settings').hidden = true;
@@ -1018,9 +1272,9 @@ async function openBorders(hist) {
 	await bordersRead();
 }
 
-async function bordersRead() {
-	const data = await (await api('GET', '/api/borders')).json();
-	if (!inBorders) return;
+async function bordersRead(seq = goSeq) {
+	const data = await placeData('/api/borders', seq);
+	if (!data || seq !== goSeq || !inBorders) return;
 	screen_ = { w: data.w, h: data.h };
 	$('bordernote').textContent = data.items.length ? t('borders.note', data.w, data.h) : t('borders.empty');
 	/* Those with a picture first, then the home's order */
@@ -1164,13 +1418,24 @@ async function borderOff(e) {
  * send, as a browser opens a tab only for a press. */
 let report = null;        /* /api/report: { on, link, board, bytes, when } */
 
+function clearReport() {
+	report = null;
+	$('report').hidden = true;
+	$('reportopen').hidden = true;
+	$('reportlink').removeAttribute('href');
+	$('reportmsg').textContent = '';
+}
+
 async function drawReport() {
+	const visit = gateVisit;
+	let next = null;
 	try {
-		report = await (await api('GET', '/api/report')).json();
+		next = await (await api('GET', '/api/report')).json();
 	} catch (err) {
-		if (err.message === 'unauthorized') throw err;
-		report = null;
+		if (err.message === 'unauthorized') return;
 	}
+	if (visit !== gateVisit) return;
+	report = next;
 	const on = !!(report && report.on);
 	$('report').hidden = !on;
 	if (!on) return;
@@ -1183,6 +1448,7 @@ async function drawReport() {
 
 $('reportgo').addEventListener('click', async () => {
 	if (!report || !report.on) return;
+	const sendingReport = report;
 	const tab = window.open('about:blank', '_blank');
 	if (tab) tab.opener = null;
 	const say = (words) => { $('reportmsg').textContent = words; };
@@ -1193,10 +1459,12 @@ $('reportgo').addEventListener('click', async () => {
 	let ticket = '';
 	try {
 		const pack = await (await api('GET', '/api/report/pack')).blob();
+		if (report !== sendingReport) { if (tab) tab.close(); return; }
 		$('reportfill').style.width = '45%';
 		const r = await fetch(report.board.replace(/\/$/, '') + '/tickets', {
 			method: 'POST', body: pack, headers: { 'Content-Type': 'application/gzip' }, mode: 'cors' });
 		const body = (await r.text()).trim();
+		if (report !== sendingReport) { if (tab) tab.close(); return; }
 		if (r.status === 201 && /^[a-z2-9]{10}$/.test(body)) ticket = body;
 		else {
 			if (tab) tab.close();
@@ -1206,8 +1474,8 @@ $('reportgo').addEventListener('click', async () => {
 			return;
 		}
 	} catch (err) {
-		if (err.message === 'unauthorized') { if (tab) tab.close(); throw err; }
 		if (tab) tab.close();
+		if (err.message === 'unauthorized' || report !== sendingReport) return;
 		/* The handheld could not make the pack: its words, not the Board's */
 		say(err.status ? err.message : t('report.offline'));
 		$('reportbar').hidden = true;
@@ -1221,8 +1489,8 @@ $('reportgo').addEventListener('click', async () => {
 	$('reportopen').hidden = false;
 	$('reportbar').hidden = true;
 	say(t('report.sent'));
-	try { await api('POST', '/api/report/sent'); } catch (err) { if (err.message === 'unauthorized') throw err; }
-	report = null;
+	try { await api('POST', '/api/report/sent'); } catch (_) { /* api handles expiry */ }
+	if (report === sendingReport) report = null;
 });
 
 const thumb = (path) => '/api/file?thumb=1&p=' + enc(path);
@@ -1253,6 +1521,7 @@ function draw() {
 		/* Ctrl or Cmd with a press picks the row, Shift the rows from the
 		 * last one picked; while any is picked, a press on a row is a pick */
 		li.addEventListener('click', (ev) => {
+			if (ev.target.closest('.movie-play')) return;
 			const mod = ev.ctrlKey || ev.metaKey || ev.shiftKey;
 			if (!mod && !selected.size) return;
 			if (!selected.size && ev.target.closest('.iconbtn')) return;
@@ -1272,7 +1541,10 @@ function draw() {
 		 * game's own folder's (a disc set's), a folder's pixel art, or a
 		 * file's mark. A game's is the one the shelf shows, its own or
 		 * EmulationStation's: the device names it (src/hare.c, game_art). */
-		if (e.dir && e.covers && e.covers.length > 1) {
+		const type = !e.dir && movieType(e.path);
+		if (type) {
+			li.append(movieButton(e.name, '/api/file?p=' + enc(e.path), type));
+		} else if (e.dir && e.covers && e.covers.length > 1) {
 			const g = document.createElement('span');
 			g.className = 'cover grid';
 			for (const p of e.covers.slice(0, 4)) g.append(img('', thumb(p)));
@@ -1594,7 +1866,7 @@ addEventListener('keydown', (ev) => {
 });
 
 function dragDown(ev, e, li) {
-	if (ev.button !== 0 || ev.target.closest('.iconbtn') || drag) return;
+	if (ev.button !== 0 || ev.target.closest('.iconbtn, .movie-play') || drag) return;
 	heldTouch = false;
 	drag = { paths: selected.has(e.path) ? [...selected] : [e.path], name: e.name, entry: e,
 	         id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY,
@@ -1946,6 +2218,12 @@ function ask({ title, text = '', field = null, yes, no = t('cancel'), danger = f
 
 function closeDialog(v) {
 	if ($('dialog').hidden) return;
+	if (movieDialog) {
+		releaseMovie(movieDialog);
+		movieDialog = null;
+		$('dlgform').classList.remove('preview');
+		setTimeout(frameNext, 0);
+	}
 	$('dialog').hidden = true;
 	document.body.classList.remove('held');
 	const d = dlgDone;
@@ -4035,20 +4313,16 @@ function toast(msg, bad, action) {
 /* A reload should not always mean re-entering the PIN: the cookie may still be
  * good. Ask for the roots, and only show the gate if that is refused. */
 (async () => {
-	let refused = false;
+	const visit = gateVisit;
+	const r = await fetch('/api/list', { credentials: 'same-origin' }).catch(() => null);
+	/* Only the first gate owns this reply. The PIN may have opened the
+	 * page already, even if a later expiry has put up a new gate. */
+	if (visit !== gateVisit || $('gate').hidden) return;
+	if (!r || !r.ok) return showGate('', true);   /* keep any digits already typed */
 	try {
-		const r = await fetch('/api/list', { credentials: 'same-origin' });
-		if (!r.ok) { refused = true; throw new Error(); }
-		$('gate').hidden = true;
-		$('app').hidden = false;
-		await start();
+		await enterApp();
 	} catch (e) {
 		/* An expired session has put the gate up already, with its words */
-		if (e.message === 'unauthorized') return;
-		/* The gate has been up since the page came, and the PIN may be half
-		 * typed already: it stays. A PIN typed and let in before the handheld
-		 * answered has taken the page past the gate, and is not asked again. */
-		if (refused) { if (!$('gate').hidden) showGate('', true); }
-		else showGate('');
+		if (visit === gateVisit && e.message !== 'unauthorized') showGate('');
 	}
 })();

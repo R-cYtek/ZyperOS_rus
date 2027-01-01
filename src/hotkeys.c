@@ -48,7 +48,7 @@ void hk_default(hk_table *t)
 	t->length = HK_RL_30;
 	t->slow = HK_SM_12;
 	t->vhs = true;
-	t->alone = true;
+	t->alone = HK_RW_AUTO;
 	t->last = HK_LT_DAY;
 	t->saves = HK_RW_AUTO;
 }
@@ -158,7 +158,7 @@ void hk_run_speed(const hk_table *t, bool system_on, bool free_l2, bool free_r2,
 		text_addf(out, n, &at, "\trewsave=1");
 		if (t->last != HK_LT_OFF) text_addf(out, n, &at, "\tlasttime=%s", LAST_WORD[t->last]);
 	}
-	if (t->alone && (free_l2 || free_r2))
+	if (t->alone != HK_RW_OFF && (free_l2 || free_r2))
 		text_addf(out, n, &at, "\talone=%s%s", free_l2 ? "l2" : "", free_r2 ? "r2" : "");
 }
 
@@ -233,7 +233,7 @@ void hk_store(const hk_table *t, char *out, size_t n)
 	if (t->length != def.length) pair_add(out, n, &at, "rwsecs", SECS_WORD[t->length]);
 	if (t->slow != def.slow) pair_add(out, n, &at, "slow", hk_slow_word(t->slow));
 	if (t->vhs != def.vhs) pair_add(out, n, &at, "vhs", YES_NO[t->vhs]);
-	if (t->alone != def.alone) pair_add(out, n, &at, "alone", YES_NO[t->alone]);
+	if (t->alone != def.alone) pair_add(out, n, &at, "alone", YES_NO[t->alone == HK_RW_ON]);
 	if (t->last != def.last) pair_add(out, n, &at, "lasttime", LAST_WORD[t->last]);
 	if (t->saves != def.saves) pair_add(out, n, &at, "rwsaves", YES_NO[t->saves == HK_RW_ON]);
 }
@@ -287,7 +287,7 @@ static int pair_read(hk_table *t, const char *name, size_t nl, const char *value
 	case 3: t->length = (signed char)v; break;
 	case 4: t->slow = (signed char)v; break;
 	case 5: t->vhs = v; break;
-	case 6: t->alone = v; break;
+	case 6: t->alone = v ? HK_RW_ON : HK_RW_OFF; break;
 	case 7: t->last = (signed char)v; break;
 	case 8: t->saves = v ? HK_RW_ON : HK_RW_OFF; break;
 	}

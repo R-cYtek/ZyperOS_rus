@@ -154,8 +154,10 @@ static const step_def STEPS[TOUR_STEPS] = {
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_KEYS, "SELECT+START", NO_TEXT, "SELECT+START", NULL,
 	                   NULL },
 	[TOUR_SELECT]  = { S_QUICK_NAME, S_TOUR_SELECT_LINE,
-	                   NO_TEXT, S_TOUR_SELECT_NOTE, S_TOUR_SELECT_GAME, TG_PILL,
+	                   NO_TEXT, S_TOUR_SELECT_NOTE, NO_TEXT, TG_PILL,
 	                   "SELECT", NO_TEXT, "SELECT", NULL, &LOOP_SELECT },
+	[TOUR_QUICK]   = { S_QUICK_NAME, S_TOUR_SELECT_GAME,
+	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_KEYS, "MENU, MENU", NO_TEXT, "MENU", NULL, NULL },
 	[TOUR_VOL]     = { S_TOUR_VOL_TITLE, S_TOUR_VOL_LINE,
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_ROCKER, NULL, S_TOUR_TRY_VOL, NULL, NULL,
 	                   NULL },
@@ -223,7 +225,7 @@ void tour_menu_held(bool held)
 static str_id menu_line(str_id id)
 {
 	if (!g_menu_held) return id;
-	if (id == S_TOUR_MENU_LINE) return S_TOUR_MENU_LINE_HOLD;
+	if (id == S_TOUR_MENU_LINE || id == S_TOUR_SELECT_GAME) return S_TOUR_MENU_LINE_HOLD;
 	if (id == S_TOUR_QUIT_LINE) return S_TOUR_QUIT_LINE_HOLD;
 	return id;
 }
@@ -277,11 +279,12 @@ const tour_info *tour_step_info(tour_step s)
 	                       /* POWER held, when MENU > Power Button is Hold
 	                        * (src/powerhold.h): the step lands on the hold */
 	                       s == TOUR_POWER && powerhold_mode() ? T(S_TOUR_POWER_LINE_HOLD)
-	                       : s == TOUR_MENU || s == TOUR_QUIT ? with_menu(line[s], sizeof line[s], menu_line(d->line))
-	                                        : said(d->line),
+	                       : s == TOUR_MENU || s == TOUR_QUIT || s == TOUR_QUICK
+	                           ? with_menu(line[s], sizeof line[s], menu_line(d->line)) : said(d->line),
 	                       with_menu(line_fn[s], sizeof line_fn[s], d->line_fn), said(d->note),
 	                       said(d->note_done), d->glyph, d->label,
 	                       d->want == NO_TEXT ? wk : T(d->want), wf, d->loop };
+	if (s == TOUR_QUICK && g_menu_held) info[s].label = "MENU, SELECT";
 	if (s == TOUR_STICKS) {
 		static const str_id line[3][2] = { { S_STICKS_REST, S_STICKS_REST },
 		                                   { S_STICKS_SPIN_LEFT, S_STICKS_SPIN_RIGHT },
@@ -326,6 +329,8 @@ const char *tour_note(const tour *t, uint32_t now)
 	static char note[200];
 	const tour_info *st = tour_step_info(t->step);
 
+	if (t->game == TG_SHEET && !t->done)
+		return g_menu_held ? T(S_TOUR_QUICK_HOLD_CLOSE) : with_menu(note, sizeof note, S_TOUR_QUICK_CLOSE);
 	if (t->done && took_other(t)) return T(S_TOUR_MENU_NOW_NOTE);
 	if (t->done && st->note_done) return st->note_done;
 	/* Through its reward too, where the lesson's own button landed it */
@@ -341,6 +346,15 @@ const char *tour_line(const tour *t)
 	static char line[200];
 	const tour_info *st = tour_step_info(t->step);
 
+	if (t->step == TOUR_QUICK || t->step == TOUR_QUIT) {
+		if (t->game == TG_SHEET) {
+			if (!t->done) return T(S_TOUR_B_LINE);
+			return g_menu_held ? T(S_TOUR_QUICK_HOLD_CLOSE) : with_menu(line, sizeof line, S_TOUR_QUICK_CLOSE);
+		}
+		if (t->step == TOUR_QUICK && t->game == TG_MENU)
+			return g_menu_held ? T(S_TOUR_SELECT_LINE) : with_menu(line, sizeof line, S_TOUR_QUICK_AGAIN);
+		if (t->step == TOUR_QUICK && t->game == TG_RETURN) return T(S_TOUR_QUICK_PLAY);
+	}
 	if (t->done && took_other(t)) {
 		snprintf(line, sizeof line, T(t->other_took == IN_SELECT ? S_TOUR_MENU_NOW_HOLD : S_TOUR_MENU_NOW),
 		         key_said(tour_key_of(t->other_took)));
@@ -686,12 +700,18 @@ static float demo_press(const tour *t, tour_part p, uint32_t now)
 
 		return p == TP_A ? press_window(ms < 0 ? 0 : ms % LOOP_A_MS, 900, 1060) : 0.0f;
 	}
-	if (t->done || ((t->step == TOUR_MOVE || t->step == TOUR_QUIT || t->step == TOUR_RECORD) && t->moves > 0))
+	if (t->step == TOUR_QUICK && !t->done && t->game < TG_SHEET) {
+		const bool tap = g_menu_held && t->game == TG_MENU;
+		const int ms = tour_loop_time(t, 2000, now);
+
+		return p == (tap ? TP_SELECT : TP_MENU) ? press_window(ms, 600, g_menu_held && !tap ? 1600 : 760) : 0.0f;
+	}
+	if (t->done || t->game != TG_PLAY || ((t->step == TOUR_MOVE || t->step == TOUR_RECORD) && t->moves > 0))
 		return 0.0f;
 	/* ...and Move Around's after a jump of the player's too */
 	if (t->step == TOUR_MOVE && t->jumped) return 0.0f;
 	if (t->step == TOUR_QUIT) {
-		/* MENU, and X once the menu is open (tourdraw's quit_demo) */
+		/* MENU, and X once the menu is open (tourdraw's game_stage) */
 		tl = tour_loop_time(t, QUIT_LOOP_MS, now);
 		return p == TP_MENU ? press_window(tl, TOUR_QUIT_MENU_AT, TOUR_QUIT_MENU_AT + 160)
 		     : p == TP_X    ? press_window(tl, TOUR_QUIT_X_AT, TOUR_QUIT_X_AT + 160) : 0.0f;
@@ -963,6 +983,7 @@ static void enter(tour *t, tour_step s, uint32_t now)
 	t->done_at = 0;
 	t->a0 = 0.0f;
 	t->moves = 0;
+	t->game = TG_PLAY;
 	t->jumped = false;
 	t->pos = 0;
 	t->pos_from = 0.0f;
@@ -1218,10 +1239,13 @@ static int missed(tour *t, tour_key k, uint32_t now)
 	if (t->step == TOUR_STICKS)
 		snprintf(t->hint, sizeof t->hint, T(t->sticks_stage == 0 ? S_TOUR_WRONG_STICKS_REST : S_TOUR_WRONG_STICKS),
 		         key_said(k));
-	else if (t->step == TOUR_QUIT && t->moves == 0 && k == TK_X)
+	else if (t->step == TOUR_QUIT && t->game == TG_PLAY && k == TK_X)
 		snprintf(t->hint, sizeof t->hint, T(S_TOUR_WRONG_FIRST), key_said(k), g_menu_word);
-	else if (t->step == TOUR_QUIT)
-		snprintf(t->hint, sizeof t->hint, T(wrong), key_said(k), t->moves ? "X" : g_menu_word);
+	else if (t->step == TOUR_QUIT || t->step == TOUR_QUICK) {
+		const char *next = t->game >= TG_SHEET ? "B" : tour_quit_menu_in(t) ? "X" : g_menu_word;
+
+		snprintf(t->hint, sizeof t->hint, T(wrong), key_said(k), next);
+	}
 	/* MENU alone; Record a Game's is held, not pressed: the last answer */
 	else if (chord_of(t->step) >= 0 && t->step != TOUR_RECORD && k == TK_MENU)
 		snprintf(t->hint, sizeof t->hint, T(S_TOUR_WRONG_CHORD_KEY), g_menu_word, chord_key_name(t->step));
@@ -1240,6 +1264,46 @@ static int missed(tour *t, tour_key k, uint32_t now)
 		t->other_at = now;
 	}
 	return hinted(t, now);
+}
+
+/* A MENU press is already a release with no chord. No window for the
+ * second press, and the quit exercise's timer only runs on its menu. */
+static int game_press(tour *t, tour_key k, uint32_t now)
+{
+	const bool practice = t->step == TOUR_QUICK;
+	tour_game_stage next;
+	int sound = DS_SOUND_BACK;
+
+	switch (t->game) {
+	case TG_PLAY:
+		if (k != TK_MENU) return missed(t, k, now);
+		next = TG_MENU;
+		sound = DS_SOUND_ACCEPT;
+		break;
+	case TG_MENU:
+	case TG_RETURN:
+		if (k == TK_X && !practice) return landed(t, now);
+		if (k == TK_B) {
+			if (t->game == TG_RETURN) return landed(t, now);
+			next = TG_PLAY;
+		} else if (k == TK_MENU || k == TK_SELECT) {
+			next = TG_SHEET;
+			sound = DS_SOUND_ACCEPT;
+		} else return missed(t, k, now);
+		break;
+	case TG_SHEET:
+		if (k == TK_MENU) {
+			if (practice) return landed(t, now);
+			next = TG_PLAY;
+		} else if (k == TK_B || k == TK_SELECT) next = practice ? TG_RETURN : TG_MENU;
+		else return missed(t, k, now);
+		break;
+	default: return TOUR_QUIET;
+	}
+	t->game = next;
+	t->moved_at = now;
+	t->wrong = false;
+	return sound;
 }
 
 int tour_press(tour *t, tour_key k, uint32_t now)
@@ -1370,25 +1434,8 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 		t->kept[c] = t->pick[c];
 		return landed(t, now);
 	}
-	/* Leave a Game: MENU opens the menu over the game, X then quits it;
-	 * MENU or B with it open closes it, as over a game. X first is MENU
-	 * first, in his answer. */
-	if (t->step == TOUR_QUIT) {
-		if (!t->moves) {
-			if (k != TK_MENU) return missed(t, k, now);
-			t->moves = 1;
-			t->moved_at = now;
-			t->wrong = false;
-			return DS_SOUND_ACCEPT;
-		}
-		if (k == TK_X) return landed(t, now);
-		if (k == TK_MENU || k == TK_B) {
-			t->moves = 0;
-			t->moved_at = now;
-			return DS_SOUND_BACK;
-		}
-		return missed(t, k, now);
-	}
+	if (t->step == TOUR_QUIT || t->step == TOUR_QUICK)
+		return game_press(t, k, now);
 	/* The sticks step: every press is a wrong one; the measure lands it
 	 * (tour_sticks_done). Y is the exception once a stick's spin has begun:
 	 * it skips that stick (the caller's, tour_sticks_skipped) and is no
@@ -1466,8 +1513,8 @@ void tour_tick(tour *t, uint32_t now)
 	zyper_tick(t, now);
 	/* Leave a Game's menu, open with no X for TOUR_QUIT_WAIT_MS: it closes,
 	 * as B would, and the lesson starts over at MENU */
-	if (t->step == TOUR_QUIT && t->moves && !t->done && since(now, t->moved_at) >= TOUR_QUIT_WAIT_MS) {
-		t->moves = 0;
+	if (t->step == TOUR_QUIT && t->game == TG_MENU && !t->done && since(now, t->moved_at) >= TOUR_QUIT_WAIT_MS) {
+		t->game = TG_PLAY;
 		t->moved_at = now;
 	}
 	/* The line round a screensaver is whole: it is shown */
@@ -1534,11 +1581,12 @@ float tour_unlock_fill(const tour *t, uint32_t now)
 
 bool tour_quit_menu_in(const tour *t)
 {
-	return t->step == TOUR_QUIT && t->moves > 0;
+	return t->step == TOUR_QUIT && t->game == TG_MENU;
 }
 
 bool tour_key_checked(const tour *t, int i)
 {
+	if (t->step == TOUR_QUICK) return i == 0 && t->game == TG_MENU;
 	if (t->step != TOUR_QUIT) return false;
 	return i == 0 ? tour_quit_menu_in(t) : i == 1 && t->done;
 }
@@ -1593,7 +1641,7 @@ void tour_pose(tour *t, tour_step step, uint32_t now, int ms, int done_ms,
 		/* Leave a Game lands on X, MENU counted before it, as long before
 		 * as the loop has them */
 		if (step == TOUR_QUIT) {
-			t->moves = 1;
+			t->game = TG_MENU;
 			t->moved_at = t->done_at - (TOUR_QUIT_X_AT - TOUR_QUIT_MENU_AT);
 		}
 	}
@@ -1608,12 +1656,20 @@ void tour_pose_wrong(tour *t, tour_key k, uint32_t now, int ms)
 
 void tour_pose_held(tour *t, uint32_t now, int ms)
 {
-	if (t->step == TOUR_QUIT || t->step == TOUR_RECORD) {
-		t->moves = 1;
+	if (t->step == TOUR_QUIT || t->step == TOUR_QUICK || t->step == TOUR_RECORD) {
+		if (t->step == TOUR_RECORD) t->moves = 1;
+		else t->game = TG_MENU;
 		t->moved_at = now - (uint32_t)ms;
 	} else if (t->step == TOUR_UNLOCK) {
 		t->unlock_from = now - (uint32_t)ms;
 	}
+}
+
+void tour_pose_game(tour *t, tour_game_stage at, uint32_t now)
+{
+	if (t->step != TOUR_QUIT && t->step != TOUR_QUICK) return;
+	t->game = at;
+	t->moved_at = now - TOUR_QUIT_WAIT_MS / 2;
 }
 
 void tour_pose_short(tour *t, uint32_t now, int ms)

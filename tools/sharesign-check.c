@@ -139,15 +139,33 @@ static void looking(void)
 #endif
 	called("zystream");
 	ck(sharesign_now(&tv) == 2 && !tv && sharesign_on(), "two browsers");
-	/* Once a second while somebody watches, whatever the file says meanwhile */
+	/* Once a quarter second while somebody watches, whatever the file says meanwhile */
 	ck(sharesign_look(&s, 5000, &tv) == 2 && !tv, "the first look is one");
 	put_pid(at_stream, getpid(), "viewers 0\n");
-	ck(sharesign_look(&s, 5999, &tv) == 2, "the last answer within the second");
-	ck(sharesign_look(&s, 6000, &tv) == 0, "and a new one after it");
+	ck(sharesign_look(&s, 5249, &tv) == 2, "the last answer within the quarter second");
+	ck(sharesign_look(&s, 5250, &tv) == 0, "and a new one after it");
 	put_pid(at_stream, getpid(), "viewers 1\n");
-	ck(sharesign_look(&s, 6249, &tv) == 0, "nobody a moment ago is nobody yet");
-	ck(sharesign_look(&s, 6250, &tv) == 1, "and who comes is seen in a quarter of a second");
+	ck(sharesign_look(&s, 5499, &tv) == 0, "nobody a moment ago is nobody yet");
+	ck(sharesign_look(&s, 5500, &tv) == 1, "and who comes is seen in a quarter of a second");
 	ck(sharesign_look(&s, 100, &tv) == 1, "a clock that began again");
+	put_pid(at_stream, getpid(), "viewers 1\nchange 3\n");
+	ck(sharesign_look(&s, 1100, &tv) == 1 && sharesign_motion(&s, 1100, 300) == 1, "a viewer replaced another");
+	ck(sharesign_motion(&s, 1200, 300) == 101 && !sharesign_motion(&s, 1400, 300), "the join ends on time");
+	put_pid(at_stream, getpid(), "viewers 0\nchange -4\n");
+	ck(sharesign_look(&s, 2100, &tv) == 0 && sharesign_motion(&s, 2100, 300) == -1, "last viewer left");
+	put_pid(at_stream, getpid(), "viewers 0\nchange -6\n");
+	ck(!sharesign_look(&s, 2350, &tv) && !sharesign_motion(&s, 2350, 300), "no empty exit when both counts were zero");
+	put_pid(at_stream, getpid(), "viewers 1\nchange -9\n");
+	ck(sharesign_look(&s, 2600, &tv) == 1 && sharesign_motion(&s, 2600, 300) == 1, "two joins and a leave are a net join");
+	{
+		sharesign restored = { 0 };
+		ck(sharesign_look(&restored, 2700, &tv) == 1 && !sharesign_motion(&restored, 2700, 300), "handover is silent");
+		put_pid(at_stream, getpid(), "viewers 2\nchange 10\n");
+		ck(sharesign_look(&restored, 2950, &tv) == 2 && sharesign_motion(&restored, 2950, 300) == 1, "join within a quarter second");
+		put_pid(at_stream, getpid(), "viewers 1\nchange -11\n");
+		ck(sharesign_look(&restored, 3200, &tv) == 1 && sharesign_motion(&restored, 3200, 300) == -1, "departure replaces join");
+	}
+	ck(!recpill_live(RECPILL_EXIT) && !recpill_live(0) && recpill_live(1), "an exit never signs a picture");
 	put_pid(at_stream, getpid(), "viewers 0\n");
 	ck(sharesign_on(), "shared, with nobody watching");
 	sharesign_stop();
@@ -278,7 +296,9 @@ static void was_render(uint32_t *px, int w, int h, int stride, float scale, cons
 	for (int y = 0; y < h; y++)
 		for (int x = 0; x < w; x++) {
 			const float X = (float)x + 0.5f, Y = (float)y + 0.5f;
-			const float d = hypotf(X - fminf(fmaxf(X, r), (float)w - r), Y - r) - r;
+			/* Reference mask: two half planes and a circle at the lower left. */
+			const float cr = DS_RADIUS_ROW * scale;
+			const float d = X < cr && h - Y < cr ? hypotf(X - cr, Y - (h - cr)) - cr : -fminf(X, h - Y);
 			uint32_t *o = &px[(size_t)y * (size_t)stride + (size_t)x];
 
 			over_rgb(o, t->edge, cover(d));
@@ -405,6 +425,23 @@ static void share_pill(float s, const ds_theme *t)
 		ckat(w2 == w && h2 == h, "nothing else gives it another size", s);
 		recpill_render(now_px, w, h, w, s, &l, (const uint8_t *)first, 16, 16, t);
 		ckat(!memcmp(was_px, now_px, (size_t)w * (size_t)h * 4), "nor another look", s);
+	}
+	/* The same border moves in opposite directions. At rest and in motion
+	 * its size and the count stay fixed. The final exit loses all alpha. */
+	{
+		recpill_look l = { .share = 2, .motion = 80 };
+		int w, h;
+
+		recpill_size(s, &l, 0, &w, &h);
+		ckat(w == w1, "a join keeps the width", s);
+		recpill_render(first, w, h, w, s, &l, NULL, 0, 0, t);
+		l.motion = -80;
+		recpill_render(now_px, w, h, w, s, &l, NULL, 0, 0, t);
+		ckat(memcmp(first, now_px, (size_t)w * h * 4) != 0, "the two directions differ", s);
+		l.share = RECPILL_EXIT;
+		l.motion = -(DS_MS_TURN + 1);
+		recpill_render(now_px, w, h, w, s, &l, NULL, 0, 0, t);
+		for (int j = 0; j < w * h; j++) ckat(!(now_px[j] >> 24), "nothing left on the panel", s);
 	}
 	/* The recording's own dot is red, so the count of it above means something */
 	{

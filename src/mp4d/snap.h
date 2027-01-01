@@ -23,7 +23,7 @@ bool snap_init(void);
 void snap_quit(void);
 
 /* Play `path` from its start, looping; NULL or "" stops. A second call with
- * the file already playing changes nothing. `vol` is its sound, 0 to 100:
+ * the same request and file keeps its decoder. A reselect gets a new request. `vol` is its sound, 0 to 100:
  * 0 is muted (MENU > Scraper > Video Snaps > Sound, muted to start), and then
  * nothing of the sound is even decoded. Its sound goes to ALSA's "default",
  * the system's mix, beside whatever else is playing; the launcher sends 0
@@ -35,6 +35,6 @@ void snap_quit(void);
  * bar was full), and the same path with `hold` false starts it from that
  * picture the moment the bar is. Only the hold changing keeps the file open;
  * a new path or volume starts again. */
-void snap_play(const char *path, int vol, bool hold);
+void snap_play(const char *path, int vol, bool hold, unsigned request);
 
 #endif

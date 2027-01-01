@@ -139,6 +139,7 @@ void mp4c_init(const char *mp4_bin, const char *root)
 static char g_snap_sent[1024], g_snap_want[1024];
 static int  g_snap_vol, g_snap_want_vol;
 static bool g_snap_hold, g_snap_want_hold;
+static unsigned g_snap_request, g_snap_want_request;
 
 /* A connection lost with a track on: its state and the second it was heard
  * at. The next connection's first word says whether the daemon is the one
@@ -1098,6 +1099,7 @@ static bool    g_aside, g_aside_had;
 static mp4hand g_aside_queue;
 
 bool mp4c_aside_on(void) { return g_aside; }
+unsigned mp4c_aside_play(void) { return g_aside && !g_pending ? g_play_id : 0; }
 bool mp4c_waiting(void) { return g_pending || g_asked; }
 
 void mp4c_aside(const char *path)
@@ -1205,20 +1207,24 @@ bool mp4c_bands(uint8_t out[MP4C_BANDS], unsigned *age_ms)
 static void snap_send(void)
 {
 	if (g_fd < 0) return;
-	if (!strcmp(g_snap_sent, g_snap_want) && g_snap_vol == g_snap_want_vol &&
+	if (g_snap_request == g_snap_want_request && !strcmp(g_snap_sent, g_snap_want) &&
+	    g_snap_vol == g_snap_want_vol &&
 	    g_snap_hold == g_snap_want_hold)
 		return;
 	snprintf(g_snap_sent, sizeof g_snap_sent, "%s", g_snap_want);
 	g_snap_vol = g_snap_want_vol;
 	g_snap_hold = g_snap_want_hold;
-	sendf("SNAP\tpath=%s\tvol=%d\thold=%d", g_snap_sent, g_snap_vol, g_snap_hold ? 1 : 0);
+	g_snap_request = g_snap_want_request;
+	sendf("SNAP\tpath=%s\tvol=%d\thold=%d\trequest=%u", g_snap_sent, g_snap_vol,
+	      g_snap_hold ? 1 : 0, g_snap_request);
 }
 
-void mp4c_snap(const char *path, int vol, bool hold)
+void mp4c_snap(const char *path, int vol, bool hold, unsigned request)
 {
 	/* A tab or a line break would end the line's field or the line */
 	if (!path || strpbrk(path, "\t\n")) path = "";
 	snprintf(g_snap_want, sizeof g_snap_want, "%s", path);
+	g_snap_want_request = *path ? request : 0;
 	g_snap_want_vol = vol;
 	g_snap_want_hold = *path && hold;
 	/* A stop with no daemon needs no daemon */
@@ -1240,6 +1246,11 @@ void mp4c_toggle(void)
 void mp4c_on_before_heard(void (*fn)(void)) { g_before_heard = fn; }
 
 bool mp4c_named(void) { return !g_unnamed; }
+
+unsigned mp4c_play_id(void)
+{
+	return mp4c_named() && (g_now.state == MU_PLAYING || g_now.state == MU_PAUSED) ? g_play_id : 0;
+}
 bool mp4c_lost(void) { return g_lost.live; }
 
 bool mp4c_heard(void) { return g_now.state == MU_PLAYING || g_asked; }

@@ -181,6 +181,7 @@ extern int shot_tour_other;  /* --tour-other stick|select: Settings landed by th
 extern int shot_tour_demo;   /* --tour-demo MS: the screensaver step, the focused one shown MS ago */
 extern int shot_tour_short;  /* --tour-short MS: Record a Game let go too soon */
 extern int shot_tour_held;   /* --tour-held MS: Leave a Game's MENU, the unlock's hold */
+extern int shot_tour_game;   /* --tour-game menu|sheet|return: a game exercise at that stage, at rest */
 extern bool shot_tour_music;
 extern bool shot_tour_ids;   /* --tour-ids: each key in its own color (td_ids) */
 extern int shot_fn_volume;

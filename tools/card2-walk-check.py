@@ -175,18 +175,28 @@ def shelf_games(w):
     return seen
 
 
-def marks_at(w, shot, pixels):
-    """The first column of the top bar's marks, the row at its right (src/topbar.h's
-    TOPBAR_TOP, 30 units high on a canvas of 768): a mark more moves it to the left"""
-    if not dw.ask(w.sock, f'shot {shot}').get('ok'):
-        raise OSError('no picture of the panel')
-    wide, high, rows = pixels(shot)
+def marks_in(wide, high, rows):
+    """The first column of the top bar's marks in a picture, the row at its right
+    (src/topbar.h's TOPBAR_TOP, 30 units high on a canvas of 1024 by 768), or the
+    picture's width with no mark up: a mark more moves it to the left. The row
+    ends at STATUS_RIGHT. What else can stand at this height ends before it and is
+    no mark: the menu's "again for Quick Settings" as it fades, a toast"""
     band = rows[49 * high // 768:79 * high // 768]
-    for x in range(wide // 2, wide):
+    at = None
+    for x in range(960 * wide // 1024 + 2, wide // 2, -1):
         lit = [sum(row[x]) // 3 for row in band]
         if max(lit) - min(lit) > 12:
-            return x
-    return wide
+            at = x
+        elif (at or 960 * wide // 1024) - x > 32 * wide // 1024:
+            break
+    return at or wide
+
+
+def marks_at(w, shot, pixels):
+    """marks_in the panel as it is now"""
+    if not dw.ask(w.sock, f'shot {shot}').get('ok'):
+        raise OSError('no picture of the panel')
+    return marks_in(*pixels(shot))
 
 
 def played(card):
@@ -691,7 +701,9 @@ def main():
         dw.write_whole(state, 'seq 1\nstate absent\nslot TF2\ndisk mmcblk1\n')
         s = start('r36s', 'alone-out', alone)
         w = s.walk
-        check(w.up() and drawn(w, none_yet), f'the card taken out while it was off: "{none_yet}"')
+        def blank_home(w):
+            return dw.until(lambda: w.at('systems'), 10) and home_has(w, 'MP4') and home_has(w, 'ADD')
+        check(w.up() and blank_home(w), 'the card taken out while it was off: MP4 and Add your games')
         check('games kept' not in log() and reading not in w.drawn(), 'and none of its shelves')
         s.stop()
         dw.write_whole(state, mounted('6666-EEEE'))
@@ -700,7 +712,7 @@ def main():
         check(w.up() and dw.until(lambda: w.at(ASK), 20) and 'games kept' not in log() and none_yet not in w.drawn(),
               'another card: nothing kept of the last one used, the question')
         w.press('b')
-        check(drawn(w, none_yet), f'B, Not Now: "{none_yet}"')
+        check(blank_home(w), 'B, Not Now: MP4 and Add your games')
         s.stop()
         dw.write_whole(state, mounted(SERIAL))
         with open(bare / 'ZyperOS/systems.cfg', 'a') as f:
@@ -744,7 +756,7 @@ def main():
         dw.write_whole(state, checking)
         s = start('r36s', 'alone-dead', alone)
         w = s.walk
-        check(w.up() and drawn(w, none_yet) and looking not in w.drawn(), f'nothing is coming: "{none_yet}"')
+        check(w.up() and blank_home(w) and looking not in w.drawn(), 'nothing is coming: MP4 and Add your games')
         s.stop()
         dw.write_whole(state, mounted(SERIAL))
 

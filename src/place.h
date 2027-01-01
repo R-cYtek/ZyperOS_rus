@@ -25,6 +25,7 @@ void keep_first_place(app *a);
  * system the second card alone has games for) and the player is still on
  * the home where the start put them. True when the cursor moved there. */
 bool place_restore_pending(app *a);
+bool place_restore_apps(app *a);
 /* The game being played, written as it starts and cleared as it ends */
 bool playing_set(app *a);              /* false: the card has none of it */
 const char *playing_record(void);     /* the record's own path */

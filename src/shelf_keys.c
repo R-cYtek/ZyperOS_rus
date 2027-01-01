@@ -256,7 +256,7 @@ void update_systems(app *a)
 			else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
 			else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
 		}
-		home_select(&a->home, a->sys_cursor, n, dir, plat_now_ms());
+		home_select(&a->home, a->sys_cursor, a->sys.count, dir, plat_now_ms());
 		return;
 	}
 	/* L1/R1 jump three systems, round the ends as a step goes (home_jump),
@@ -286,7 +286,7 @@ void update_systems(app *a)
 		else if (is_add(&a->sys.systems[a->sys_cursor])) { uisound_play(DS_SOUND_ACCEPT); add_page(a, false); return; }
 		else { uisound_play(DS_SOUND_ACCEPT); enter_system(a); }
 	}
-	home_select(&a->home, a->sys_cursor, n, dir, plat_now_ms());
+	home_select(&a->home, a->sys_cursor, a->sys.count, dir, plat_now_ms());
 }
 
 /* The first alphanumeric character of a name, upper-cased, or '\0' for a name
@@ -551,6 +551,10 @@ void update_games(app *a)
 
 		for (int b = 0; b < IN_COUNT && !any; b++) any = a->in.pressed[b] || a->in.down[b];
 		if (any) snaprest_touch(&v->lm.details, plat_now_ms());
+	}
+	if (v->grid && a->in.pressed[IN_BACK] && grid_preview_back()) {
+		uisound_play(DS_SOUND_BACK);
+		return;
 	}
 	int dir = shelf_move(a, v);
 

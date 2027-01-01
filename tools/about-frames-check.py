@@ -6,7 +6,10 @@ and renders next to nothing over 160 frames (`state`'s text_work,
 src/ui.h), and nothing at all in most of them. About reads its values again
 every two seconds, so a computer that draws those frames slowly sees more
 readings and no fault: the 40 texts are for eight seconds of them, and every
-one of the 160 is looked at however long they take. Each page says how many
+one of the 160 is looked at however long they take. Auto Off is off here: a
+page stands with no key for as long as its frames take, over its two minutes
+on GitHub's runner, and the handheld was turned off under the check (run
+52892702551, 2026-12-31). Each page says how many
 texts it made as it came too, and none is a red: then nothing was counted. A page whose every row was drawn, those outside its window too,
 had more texts than ui.c keeps, and made all of them again in each frame.
 
@@ -68,7 +71,8 @@ def main():
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1', ZYPEROS_DESK_SOCK=str(sock),
                ZYPEROS_FLAG_DIR=str(tmp / 'flags'), ZYPEROS_CTL_DIR=str(tmp / 'ctl'))
     env.pop('ZYPEROS_HEADLESS', None)
-    subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
+    for kv in ('tour.done=1', 'autooff=0'):
+        subprocess.run([str(BINARY), '--set', kv], env=env, check=True, stdout=subprocess.DEVNULL)
     with open(tmp / 'log', 'w') as out:
         p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
     w = dw.Walk(sock, p, tmp / 'log')
@@ -115,6 +119,14 @@ def main():
                 before = work()
             # R1 turns the page as Right does (DESIGN.md 11.3)
             w.press('right' if page == 'the system' else 'r1')
+    except (OSError, ValueError, KeyError) as e:
+        # No answer, or an empty one: the launcher has ended, or is about to
+        try:
+            p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        last = [s for s in w.text().splitlines() if s and not s.startswith(('fit: ', 'ALSA '))][-4:]
+        check(False, f'the launcher answers ({type(e).__name__}: {e}; its end: {p.poll()}; its last words: {last})')
     finally:
         if p.poll() is None:
             p.kill()

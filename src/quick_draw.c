@@ -37,6 +37,8 @@
 #include "private.h"
 #include "canvas.h"
 #include "design.h"
+#include "ds/mark.h"
+#include "menukeys_screen.h"
 #include "home.h"
 #include "look.h"
 #include "osdbar.h"
@@ -112,6 +114,7 @@ static struct {
 	SDL_Texture *body;
 	unsigned body_key;
 	topbar_drawn bar;
+	int dots_x;             /* between the measured exit hints */
 	SDL_Texture *page[QUICK_PAGES_MAX];
 	unsigned page_key[QUICK_PAGES_MAX];
 	SDL_Texture *lit[QUICK_TILES];          /* by place */
@@ -277,6 +280,7 @@ static int tile_art(const quick_tile *t, const quick_state *st)
 	char name[48];
 	int step = st->mark_step, i;
 
+	if (t->id == QUICK_WIFI && step == STATUS_WIFI_HOTSPOT) return quickart_at("hotspot");
 	if (st->phase == QUICK_BUSY) step = (int)(D.now / BUSY_STEP_MS % 4);
 	/* off, the whole drawing in gray: no strength to say */
 	if (st->phase == QUICK_OFF) step = 3;
@@ -941,6 +945,8 @@ static unsigned body_key_of(const quick_view *v)
 	int i;
 
 	h = h_int(h, (unsigned)v->plan.pages);
+	h = h_int(h, v->over_menu);
+	if (v->over_menu) h = h_int(h, (unsigned)mb_shown(plat_profile(), mk_menu_button()));
 	h = h_int(h, (unsigned)(now / 60));
 	h = h_int(h, (unsigned)(now / 10));
 	/* a radio a tile just switched shows in the top line at once */
@@ -948,6 +954,64 @@ static unsigned body_key_of(const quick_view *v)
 		if (v->plan.at[i].id == QUICK_WIFI || v->plan.at[i].id == QUICK_BLUETOOTH)
 			h = h_int(h, (unsigned)v->st[i].phase * 8u + (unsigned)v->st[i].mark_step);
 	return h;
+}
+
+/* The middle of the header belongs to the menu while it is up. Keep the
+ * clock and the measured status marks clear. A full status line still has
+ * the strip above it, without changing the menu's row count. */
+void quick_menu_hint(app *a, float alpha, bool paused)
+{
+	SDL_Renderer *r = a->r;
+	const ds_theme *th = theme();
+	const bool held = mk_menu_held();
+	const char *key = held ? "SELECT" : "MENU";
+	const char *text = T(held ? S_QUICK_NAME : S_QUICK_AGAIN);
+	TTF_Font *font = ui_font(UI_F_META);
+	const Uint8 al = (Uint8)(255 * alpha);
+	const int pad = DS_HINTS_GAP_SPREAD, gap = DS_HINT_GAP;
+	int left, right, x, cy, w, size = DS_TOPBAR_PILL;
+	int kw = ui_button_width(key, size);
+	SDL_Rect q;
+
+	if (!al) return;
+	header_room(&left, &right);
+	w = kw + 2 * (gap + pad) + ui_text_width(font, text) + DS_MORE_W;
+	if (w <= right - left) {
+		cy = (MENU_TOP - 2 * DS_GRID) / 2;
+		x = (canvas_w - w) / 2;
+		if (x + w > right) x = right - w;
+		if (x < left) x = left;
+	} else {
+		/* Use the same compact type and key as the shelf's footer. */
+		font = page_font(PAGE_CHROME);
+		size = DS_HINT_GLYPH;
+		kw = ui_button_width(key, size);
+		w = kw + 2 * (gap + pad) + ui_text_width(font, text) + DS_MORE_W;
+		cy = DS_HINTS_ROW / 2;
+		x = (canvas_w - w) / 2;
+	}
+	cy -= (int)((1.0f - alpha) * DS_GRID * 2);
+	q = (SDL_Rect){ x, -DS_RADIUS_PANEL, w, cy * 2 + DS_RADIUS_PANEL };
+	ui_round_rect(r, &q, DS_RADIUS_CARD, ui_col(th->edge, al));
+	q.x += DS_FRAME;
+	q.w -= DS_FRAME * 2;
+	q.h -= DS_FRAME;
+	ui_round_rect(r, &q, DS_RADIUS_CARD - DS_FRAME, ui_col(th->surface, al));
+	x += pad;
+	ui_button_pressed(r, key, x + kw / 2, cy, size, UI_BUTTON_PLAIN,
+	                  a->in.down[held ? IN_SELECT : IN_MENU] ? 1.0f : 0.0f, 1.0f, alpha);
+	x += kw + gap;
+	x += ui_text(r, font, text, x, ui_cap_y(font, cy), -1, ui_col(th->text, al));
+	ds_more(r, x + gap + DS_MORE_W / 2, cy - DS_MORE_H / 2, false, ui_col(th->accent_ink, al));
+
+	/* The same left edge as Quick Settings. The paused game's scrim is
+	 * dark in either theme. */
+	cy = canvas_foot_y();
+	font = page_font(PAGE_ACTION);
+	ui_button_pressed(r, "B", DS_TOPBAR_IN + DS_HINT_GLYPH / 2, cy, DS_HINT_GLYPH,
+	                  UI_BUTTON_PLAIN, 0.0f, 1.0f, alpha);
+	ui_text(r, font, T(S_GAMES_BACK), DS_TOPBAR_IN + DS_HINT_GLYPH + DS_HINT_GAP,
+	        ui_cap_y(font, cy), -1, ui_col(paused ? theme_at(DS_DARK)->text : th->text, al));
 }
 
 /* The sheet's ground, its edge and its handle, the top line, and the keys
@@ -984,12 +1048,23 @@ static bool body_make(SDL_Renderer *r, const quick_view *v)
 	right = D.bar.marks.w > 0 ? D.bar.marks.x : TOPBAR_RIGHT;
 	date_paint(r, left, right - DATE_GAP);
 
+	D.dots_x = W / 2;
+	if (v->over_menu) {
+		const char *key = mk_menu_held() ? T(S_HOTKEYS_MENU_BUTTON_HOLD) : "MENU";
+		const int cy = H - (v->plan.pages > 1 ? QUICK_DOTS_H / 2 + 8 : DS_HINT_GLYPH / 2);
+		const int back_w = page_hint_width("B", T(S_GAMES_BACK), false);
+		const int close_w = page_hint_width(key, T(S_QUICK_CLOSE_BOTH), false);
+
+		page_hint(r, "B", T(S_GAMES_BACK), DS_TOPBAR_IN, cy, false, false);
+		page_hint(r, key, T(S_QUICK_CLOSE_BOTH), W - DS_TOPBAR_IN - close_w, cy, false, false);
+		D.dots_x = (W + back_w - close_w) / 2;
+	}
 	if (v->plan.pages > 1) {
 		const int cy = H - QUICK_DOTS_H / 2 - 8, half = dots_w(v->plan.pages) / 2 + DOT_NOW;
 		const int lw = ui_button_width("L1", DS_HINT_GLYPH), rw = ui_button_width("R1", DS_HINT_GLYPH);
 
-		ui_button(r, "L1", W / 2 - half - lw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
-		ui_button(r, "R1", W / 2 + half + rw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
+		ui_button(r, "L1", D.dots_x - half - lw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
+		ui_button(r, "R1", D.dots_x + half + rw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
 	}
 	back(r, &s);
 	return true;
@@ -1015,7 +1090,7 @@ bool quick_draw_open(quick_view *v, void (*under)(app *a))
 	SDL_Renderer *r = v->a->r;
 	kept k;
 
-	quick_draw_close();
+	/* target() reuses the still when a joint exit changes its backdrop. */
 	scale_read(r);
 	/* drawn straight into its picture: no way through the CPU, and its mark
 	 * is this frame's */
@@ -1341,7 +1416,7 @@ void quick_draw_frame(quick_view *v, unsigned now)
 
 	/* the pages' dots, the one of the page shown long and on its way */
 	if (v->plan.pages > 1) {
-		const float x0 = (float)(W / 2 - dots_w(v->plan.pages) / 2);
+		const float x0 = (float)(D.dots_x - dots_w(v->plan.pages) / 2);
 		const float y = sy + (float)(H - QUICK_DOTS_H / 2 - 8 - DOT / 2);
 		const SDL_Rect q = { (int)lroundf(x0 + turn * DOT_STEP - (DOT_NOW - DOT) / 2.0f), (int)lroundf(y), DOT_NOW,
 			             DOT };

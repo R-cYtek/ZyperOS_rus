@@ -132,9 +132,10 @@ typedef struct {
 } stm_set;
 
 /* `list` NULL or not `have`: the apps on the card alone, every other tab
- * empty. `has`: what this handheld has that an app may need ("stick"). */
+ * empty. `has`: what this handheld has that an app may need ("stick").
+ * `first`: allowed id=digest pairs, NULL only when unrestricted. */
 bool stm_set_build(stm_set *s, const stm_list *list, const app_item *inst, int ninst, int level,
-                   const char *const *has, int nhas);
+                   const char *const *has, int nhas, const char *first);
 void stm_set_free(stm_set *s);
 /* An app by its id, or -1 */
 int stm_set_find(const stm_set *s, const char *id);
@@ -210,6 +211,7 @@ typedef struct {
 	unsigned words;                      /* the bits of the rows shown, exactly */
 	long build;                          /* the record's build */
 	char folder[ZYPACK_FOLDER_MAX + 1];  /* ...and its card folder's name, "" for none */
+	char digest[65];                     /* the exact pack behind the question */
 } stm_consent;
 
 /* A question's row: one thing, with the maker's reason. Its own copy of
@@ -289,6 +291,7 @@ bool stm_resume_due(stm_resume *r, bool net, bool metered, unsigned now_ms);
  * asks for the list once a day at most (STORE_DAY). */
 typedef struct {
 	bool net_was;
+	long long refreshed;       /* last catalog response for this level, 0 for none */
 	long long started;         /* unix seconds of the last start, 0 for never */
 	long long reached;         /* ...of the last one that did not end with no network */
 	bool due;                  /* the store was left with updates waiting */

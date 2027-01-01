@@ -12,6 +12,7 @@
 #include "controls.h"
 #include "design.h"
 #include "device/profile.h"
+#include "ds/button.h"
 #include "gamedel_screen.h"
 #include "hkstore.h"
 #include "home.h"
@@ -110,36 +111,56 @@ void speed_said(int quarters, char *out, size_t n)
 	else                       snprintf(out, n, T(S_POPUP_SPEED_WHOLE), quarters / 4);
 }
 
-/* Whether a game of `s` plays with L2 or R2: a button the player gave
- * something is the game's, whatever its core reads */
-static void free_triggers(const system_cfg *s, const char *file, bool *l2, bool *r2)
+/* One of them, by what the game is sent: nothing on it, it is free; the
+ * player's choice for it, the game's, whatever its core reads; and as the
+ * system has it, free where `idle` says so. A stick's key (the PSP's R2) is
+ * Diatom's. */
+static bool trigger_free(const rm_table *def, const rm_table *sent, int b, bool idle)
+{
+	if (sent->b[b].to == RM_NONE) return true;
+	return idle && !rm_changed(def, sent, b) && !RM_IS_STICK(sent->b[b].to);
+}
+
+/* Which of L2 and R2 are free in a game of `s`: `alone` (HK_RW_*) Auto by
+ * its core, On whatever the core reads, Off neither */
+static void free_triggers(const system_cfg *s, const char *file, int alone, bool *l2, bool *r2)
 {
 	const char *dot = file ? strrchr(file, '.') : NULL;
 	char core[CFG_STR];
-	rm_table sent;
+	rm_table def, sent;
 	bool idle;
 
 	*l2 = *r2 = false;
-	if (!s) return;
+	if (!s || alone == HK_RW_OFF) return;
 	if (!file || !file[0] || !core_game_get(s, file, core, sizeof core)) snprintf(core, sizeof core, "%s", s->core);
-	idle = ctl_free_triggers(s->tag, dot ? dot + 1 : NULL, core);
+	/* A program of its own (run:) and a port read the buttons themselves */
+	idle = alone == HK_RW_ON ? ctl_game_known(s->tag) && strncmp(core, "run:", 4) != 0
+	                         : ctl_free_triggers(s->tag, dot ? dot + 1 : NULL, core);
+	rms_default(s, &def);
 	rms_sent(s, file ? file : "", rms_stick_get(s, file ? file : ""), &sent);
-	*l2 = sent.b[RM_L2].to == RM_NONE || (idle && sent.b[RM_L2].to == rm_own(RM_L2) && !sent.b[RM_L2].turbo);
-	*r2 = sent.b[RM_R2].to == RM_NONE || (idle && sent.b[RM_R2].to == rm_own(RM_R2) && !sent.b[RM_R2].turbo);
+	*l2 = trigger_free(&def, &sent, RM_L2, idle);
+	*r2 = trigger_free(&def, &sent, RM_R2, idle);
 	/* A DS game's are Diatom's own (ct_held_of) */
 	if (ct_held_of(s->tag)) *l2 = *r2 = false;
 }
 
-void hotkeys_alone(const system_cfg *s, const char *file, const char **l2, const char **r2)
+void hotkeys_alone(const system_cfg *s, const char *file, const char **l2, const char **r2, bool *taken)
 {
 	hk_table t;
 	bool f2, b2;
 
 	*l2 = *r2 = NULL;
+	if (taken) taken[0] = taken[1] = false;
 	if (!s) return;
 	hks_get(HKS_GAME, s->tag, file, &t);
-	if (!t.alone) return;
-	free_triggers(s, file, &b2, &f2);
+	free_triggers(s, file, t.alone, &b2, &f2);
+	if (taken) {
+		bool l, r;
+
+		free_triggers(s, file, HK_RW_AUTO, &l, &r);
+		taken[0] = b2 && !l;
+		taken[1] = f2 && !r;
+	}
 	/* With no tape L2 is slow motion while it is held */
 	if (b2) *l2 = T(hk_rewinds(&t, s->rewind_on) && !s->needs_gpu_frames ? S_HOTKEYS_REWIND : S_SPEED_G_SLOW);
 	if (f2) *r2 = T(S_HOTKEYS_FFWD);
@@ -152,7 +173,7 @@ void hotkeys_run(const system_cfg *s, const char *file, char *keys, size_t kn, c
 
 	hks_get(HKS_GAME, s->tag, file, &t);
 	hk_run(&t, keys, kn);
-	free_triggers(s, file, &l2, &r2);
+	free_triggers(s, file, t.alone, &l2, &r2);
 	hk_run_speed(&t, s->rewind_on, l2, r2, speed, sn);
 }
 
@@ -225,6 +246,7 @@ static str_id foot_id(int id)
 static str_id speed_foot_id(const hk_page *p, int id)
 {
 	hk_table t, back;
+	bool l2, r2;
 
 	shown(p, &t, &back, NULL);
 	switch (id) {
@@ -237,7 +259,10 @@ static str_id speed_foot_id(const hk_page *p, int id)
 	case HKR_FF_SOUND: return S_SPEED_SOUND_NOTE;
 	case HKR_VHS:      return S_SPEED_VHS_NOTE;
 	case HKR_ALONE:
-		return S_SPEED_ALONE_NOTE;
+		if (!p->s) return t.alone == HK_RW_AUTO ? S_SPEED_ALONE_AUTO_NOTE
+		                : t.alone == HK_RW_ON ? S_SPEED_ALONE_ON_NOTE : S_SPEED_ALONE_NOTE;
+		free_triggers(p->s, p->file, HK_RW_AUTO, &l2, &r2);
+		return (l2 && r2) || ctl_spare_triggers(p->s->tag) ? S_SPEED_ALONE_NOTE : S_SPEED_ALONE_USED_NOTE;
 	case HKR_LAST:
 		return S_SPEED_LAST_NOTE;
 	case HKR_GUIDE:    return S_SPEED_GUIDE_NOTE;
@@ -388,19 +413,28 @@ static str_id speed_row(hk_page *p, int id, const hk_table *t, const hk_table *b
 		break;
 	default:
 		name = S_SPEED_ALONE;
+		*count = HK_RW_STATES;
+		*cur = t->alone;
+		*was = back->alone;
+		snprintf(txt[HK_RW_AUTO], sizeof txt[0], "%s", T(S_SLOTS_AUTO));
+		snprintf(txt[HK_RW_ON], sizeof txt[0], "%s", T(S_MENU_ON_TITLE));
+		snprintf(txt[HK_RW_OFF], sizeof txt[0], "%s", T(S_MENU_OFF_TITLE));
 		if (p->s) {
 			bool l2, r2;
 
-			/* A game that plays with both: nothing to turn on */
-			free_triggers(p->s, p->file, &l2, &r2);
+			/* Neither can be, whatever the choice: nothing to turn on */
+			free_triggers(p->s, p->file, HK_RW_ON, &l2, &r2);
 			if (!l2 && !r2) {
 				*count = 1;
+				*cur = *was = 0;
 				snprintf(txt[0], sizeof txt[0], "%s", T(S_SPEED_NOT_HERE));
 				break;
 			}
+			/* What Auto comes to here: both, neither, or the one */
+			free_triggers(p->s, p->file, HK_RW_AUTO, &l2, &r2);
+			snprintf(txt[HK_RW_AUTO], sizeof txt[0], "%s \xc2\xb7 %s", T(S_SLOTS_AUTO),
+			         l2 && r2 ? T(S_MENU_ON_TITLE) : l2 ? "L2" : r2 ? "R2" : T(S_MENU_OFF_TITLE));
 		}
-		*cur = t->alone;
-		*was = back->alone;
 		break;
 	}
 	/* Off and On, but Sound, whose other choice is how it plays */
@@ -443,7 +477,7 @@ static bool speed_step(hk_page *p, int id, int d)
 		else if (cur == was) t.saves = back.saves;
 		else t.saves = cur ? HK_RW_ON : HK_RW_OFF;
 		break;
-	default:           t.alone = cur; break;
+	default:           t.alone = (signed char)cur; break;
 	}
 	hks_put(p->scope, p->s ? p->s->tag : NULL, p->file, &t);
 	send(p);
@@ -476,18 +510,18 @@ static int guide_build(void *ctx, menu_row *rows, int max, const char **heading)
 	size_t i;
 
 	shown(p, &t, &back, NULL);
-	free_triggers(p->s, p->file, &l2, &r2);
+	free_triggers(p->s, p->file, t.alone, &l2, &r2);
 	*heading = T(S_SPEED_GUIDE);
 #define VAL(id_) p->guide_val[(id_) - HKR_G_REWIND]
 #define ROW(id_, r_) do { if (n < max && n < HKR_MAX) { p->ids[n] = (id_); rows[n] = (r_); \
 	p->vcol[n] = 0u; p->sound[n] = MENU_SND_NO_A; p->choice[n] = (menu_choice){ 0 }; n++; } } while (0)
 	if (!gpu) {
-		guide_keys(&t, HK_REWIND, t.alone && l2 ? "L2" : NULL, VAL(HKR_G_REWIND), CTL_KEYS_MAX);
+		guide_keys(&t, HK_REWIND, l2 ? "L2" : NULL, VAL(HKR_G_REWIND), CTL_KEYS_MAX);
 		ROW(HKR_G_REWIND, ((menu_row){ T(S_SPEED_G_REWIND), VAL(HKR_G_REWIND), true }));
 	}
 	guide_keys(&t, HK_REWIND, NULL, VAL(HKR_G_SLOW), CTL_KEYS_MAX);
 	ROW(HKR_G_SLOW, ((menu_row){ T(S_SPEED_G_SLOW), VAL(HKR_G_SLOW), true }));
-	guide_keys(&t, HK_FFWD, t.alone && r2 ? "R2" : NULL, VAL(HKR_G_FF), CTL_KEYS_MAX);
+	guide_keys(&t, HK_FFWD, r2 ? "R2" : NULL, VAL(HKR_G_FF), CTL_KEYS_MAX);
 	ROW(HKR_G_FF, ((menu_row){ T(S_SPEED_G_FF), VAL(HKR_G_FF), true }));
 	guide_keys(&t, HK_FFWD, NULL, VAL(HKR_G_FF_ON), CTL_KEYS_MAX);
 	ROW(HKR_G_FF_ON, ((menu_row){ T(S_SPEED_G_FF_ON), VAL(HKR_G_FF_ON), true }));
@@ -498,7 +532,7 @@ static int guide_build(void *ctx, menu_row *rows, int max, const char **heading)
 			snprintf(VAL(HELD[i].id), CTL_KEYS_MAX, "%s%s", MENU_KEYS_MARK, HELD[i].keys);
 			ROW(HELD[i].id, ((menu_row){ T(HELD[i].name), VAL(HELD[i].id), true }));
 		}
-		guide_keys(&t, HK_REWIND, t.alone && l2 ? "L2" : NULL, VAL(HKR_G_CUT), CTL_KEYS_MAX);
+		guide_keys(&t, HK_REWIND, l2 ? "L2" : NULL, VAL(HKR_G_CUT), CTL_KEYS_MAX);
 		ROW(HKR_G_CUT, ((menu_row){ T(S_SPEED_G_CUT), VAL(HKR_G_CUT), true }));
 	}
 	ROW(HKR_FOOT_RULE, MENU_RULE);
@@ -606,7 +640,7 @@ static int build(void *ctx, menu_row *rows, int max, const char **heading)
 			for (k = 0; k < no; k++) {
 				if (mb_held(o[k])) snprintf(p->mb_txt[k], sizeof p->mb_txt[k], "%s", T(S_HOTKEYS_MENU_BUTTON_HOLD));
 				else snprintf(p->mb_txt[k], sizeof p->mb_txt[k], "%s%s", MENU_KEYS_MARK,
-				              in_info_of(mb_button(o[k]))->name);
+				              o[k] == MB_OWN ? DS_MENU_KEY : in_info_of(mb_button(o[k]))->name);
 				p->mb_lab[k] = p->mb_txt[k];
 				if (o[k] == c) on = k;
 			}

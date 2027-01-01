@@ -2,6 +2,9 @@
 #include "quickart_tex.h"
 
 #include "ds/layout.h"
+#include "ds/tiles.h"
+#include "theme.h"
+#include "platform.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -87,6 +90,15 @@ float quickart_switch_draw(SDL_Renderer *r, int i, float right, float cy, float 
 
 void quickart_mark_draw(SDL_Renderer *r, int mark, int cx, int cy, bool lit)
 {
-	quickart_draw(r, mark - QUICKART_MARK, lit ? QUICKART_LIT : QUICKART_COLOR, (float)cx, (float)cy, DS_QUICK_ART,
-	              255);
+	const quickart_tone tone = mark & DS_LIST_DISABLED ? QUICKART_GRAY : lit ? QUICKART_LIT : QUICKART_COLOR;
+
+	quickart_draw(r, (mark & ~DS_LIST_FLAGS) - QUICKART_MARK, tone, (float)cx, (float)cy, DS_QUICK_ART, 255);
+	if (mark & DS_LIST_SWITCH) {
+		const float right = (float)ZYPEROS_SCREEN_W - cx + 48;
+		const int i = quickart_switch((mark & DS_LIST_ON) != 0, lit, theme_index() == DS_DARK);
+		float k, ky;
+
+		SDL_RenderGetScale(r, &k, &ky);
+		quickart_switch_draw(r, i, right, (float)cy, k);
+	}
 }

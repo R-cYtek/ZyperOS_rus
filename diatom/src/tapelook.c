@@ -192,6 +192,27 @@ static void put_drawn(float *to, int W, int H, const tape_word *m, int left, int
 	}
 }
 
+/* A recap has at most 24 letters on a line (last_time, tape_name).
+ * A six-dot advance and seven rows match the native 12 x 14 cell.
+ * Only a bitmap line that would run off the picture needs a mask.
+ * put_drawn then averages its dots exactly as for a translation. */
+#define RECAP_CHARS 24
+#define DOTS_PER_LETTER (6 * 7)
+static void recap_mask(run *r, tape_word *m, uint8_t *alpha)
+{
+	const int width = r->n * 6;
+
+	for (int y = 0; y < 7; y++)
+		for (int i = 0; i < r->n; i++) {
+			const unsigned bits = FONT[r->s[i] & 127][y];
+
+			for (int x = 0; x < 6; x++)
+				alpha[y * width + 6 * i + x] = x < 5 && (bits & (16u >> x)) ? 255 : 0;
+		}
+	*m = (tape_word){ width, 7, 0, 7, alpha };
+	r->m = m;
+}
+
 /* ---- the recorder's words ----
  *
  * Never crisp: a tape holds little detail across, so each line of them is
@@ -200,7 +221,7 @@ static void put_drawn(float *to, int W, int H, const tape_word *m, int left, int
  * parts of the picture behind them dimmed, keep them readable on a white
  * game (a Game Boy's); a dark picture is left as it is. Put in the picture before the lines, which
  * bend them with it. */
-static void words(const run *r, int n, bool right, int y, int s, int w, int h, uint64_t ms, double gone)
+static void words(run *r, int n, bool right, int y, int s, int w, int h, uint64_t ms, double gone, bool recap)
 {
 	const int tick = (int)(ms / 50), shake = (int)(ms / 70);
 	const int f = T.noise[shake & (NOISE - 1)];
@@ -208,12 +229,34 @@ static void words(const run *r, int n, bool right, int y, int s, int w, int h, u
 	int i, j, q, u, v, x, yy, ch, drawn = 0, wide, left, at;
 	double cap = 14.0 * s;
 
-	for (i = 0; i < n; i++) drawn += r[i].m != NULL;
-	/* Drawn words too long for the picture are smaller */
-	while (drawn && cap > 7.0 && runs_w(r, n, s, cap) > w - 28) cap -= .5;
-	wide = runs_w(r, n, s, cap);
-	left = right ? w - 14 - wide + (drawn ? 0 : 2 * s) : 14;
+	/* In Last Time On the search bar can pull a row 20 pixels to the
+	 * left (k=.7, worn=0). Leave room for the color split, outline,
+	 * shake and trailing ghost too. Use the picture after its own upscale. */
+	const int start = recap ? 28 : 14, end = recap ? 18 : 14;
+	const int room = w - start - end;
+	uint8_t alpha[RECAP_CHARS * DOTS_PER_LETTER];
+	tape_word masks[RUNS];
 
+	if (recap && runs_w(r, n, s, cap) > room) {
+		int used = 0;
+
+		for (i = 0; i < n; i++) {
+			if (r[i].m || !r[i].n) continue;
+			if (r[i].n > RECAP_CHARS - used) return;
+			recap_mask(&r[i], &masks[i], alpha + used * DOTS_PER_LETTER);
+			used += r[i].n;
+		}
+	}
+	for (i = 0; i < n; i++) drawn += r[i].m != NULL;
+	while (drawn && cap > (recap ? .5 : 7.0) && runs_w(r, n, s, cap) > room) cap -= .5;
+	wide = runs_w(r, n, s, cap);
+	if (recap && wide > room) return;
+	left = right ? w - end - wide + (drawn || recap ? 0 : 2 * s) : start;
+
+	/* Below the native cell height the normal five-pixel blur spans
+	 * adjacent letters. Keep a sharper center while retaining tape grain,
+	 * the dark outline and the moving color fringe. */
+	const bool narrow = recap && cap < 12;
 	const int over = drawn ? 7 * s : 0;
 	const int x1 = left + wide, X0 = left - 8 < 8 ? 8 : left - 8;
 	const int X1 = x1 + 10 > w - 8 ? w - 8 : x1 + 10, Y0 = y - 3 - over, Y1 = y + 14 * s + 3 + over;
@@ -247,7 +290,9 @@ static void words(const run *r, int n, bool right, int y, int s, int w, int h, u
 		for (x = X0; x < X1; x++) {
 			const int X = x + sh;
 			const float edge = X >= 6 && X < w - 6 ? SOFT(X - 3) + SOFT(X - 1) + SOFT(X + 1) + SOFT(X + 3) + (up2[X] + dn2[X] + up2[X - 2] + dn2[X + 2]) * .3f : SOFT(X);
-			const float dark = 1.0f - fminf(.85f, edge * .9f) * a, one = SOFT(X) * .95f + (X >= 10 ? SOFT(X - 6) * .2f : 0.0f);
+			const float dark = 1.0f - fminf(.85f, edge * .9f) * a;
+			const float one = narrow ? r[x] * 1.1f + SOFT(X) * .12f :
+			                  SOFT(X) * .95f + (X >= 10 ? SOFT(X - 6) * .2f : 0.0f);
 			const float grain = (.76f + .24f * (float)T.noise[((x >> 1) + yy * 131 + tick * 613) & (NOISE - 1)] / 255.0f) * a;
 			uint32_t c = T.raw[yy * w + x], o = 0;
 			const float lum = (float)((c >> 16 & 255) + 2 * (c >> 8 & 255) + (c & 255)) / 1020.0f;
@@ -255,7 +300,7 @@ static void words(const run *r, int n, bool right, int y, int s, int w, int h, u
 			const float shade = 1.0f - .72f * lum * lum * fminf(1.0f, (float)(in + 1) / 7.0f) * fminf(1.0f, (float)(down + 1) / 4.0f) * a;
 
 			for (ch = 0; ch < 3; ch++) {
-				const float k = fminf(.96f, SOFT(X + (ch - 1) * 2) * .7f + one) * grain;
+				const float k = fminf(.96f, SOFT(X + (ch - 1) * 2) * (narrow ? .25f : .7f) + one) * grain;
 
 				o |= (uint32_t)((float)((c >> (ch * 8)) & 255) * dark * shade * (1.0f - k) + (ch ? 238.0f : 250.0f) * k) << (ch * 8);
 			}
@@ -265,13 +310,41 @@ static void words(const run *r, int n, bool right, int y, int s, int w, int h, u
 	}
 }
 
-/* The same words with VHS Effect off: one line, each word and number of it
- * drawn, white with a dark edge */
+static int plain_width(const tape_word *const *m, int n, double cap, int space)
+{
+	int wide = 0;
+
+	for (int i = 0; i < n; i++) wide += m[i] ? drawn_w(m[i], cap) : space;
+	return wide;
+}
+
+/* A recap that does not fit on one line can break before the footer.
+ * Keep the title and the skip instruction whole, with the same edge. */
+static void recap_row(const tape_word *const *m, int n, int s, int w, int y)
+{
+	double cap = 10.0 * s;
+	int wide, space, x;
+
+	for (;;) {
+		space = (int)ceil(cap * .4);
+		wide = plain_width(m, n, cap, space);
+		if (wide <= w - 20) break;
+		if (cap <= .5) return;
+		cap -= .5;
+	}
+	x = w - 10 - wide;
+	for (int i = 0; i < n; i++) {
+		if (m[i]) put_drawn(T.text, w, 52 * s, m[i], x, y, cap);
+		x += m[i] ? drawn_w(m[i], cap) : space;
+	}
+}
+
+/* The same words with VHS Effect off, white with a dark edge. */
 static void plainly(const tape_look *l, int s, int w, int h)
 {
 	const char *part[3] = { l->gone < .5 ? l->top : NULL, l->gone < .5 ? l->under : NULL, l->foot_gone < .5 ? l->foot : NULL };
 	const tape_word *m[48];
-	int n = 0, i, k, x, y, wide = 0;
+	int n = 0, i, k, x, y, wide = 0, separator = -1, bottom = 32 * s;
 	double cap = 10.0 * s;
 	const int space = 4 * s;
 
@@ -282,6 +355,7 @@ static void plainly(const tape_look *l, int s, int w, int h)
 		if (!part[i] || !*part[i]) continue;
 		/* The second line of two that are one */
 		got = runs_of(part[i], i == 0 ? l->under : i == 1 ? l->top : NULL, i == 1, true, r);
+		if (i == 2 && n && n < 48) separator = n;
 		if (n && n < 48) m[n++] = i == 2 ? tapewords_find("|", 1, 0, true) : NULL;
 		for (k = 0; k < got; k++) {
 			int c;
@@ -299,17 +373,29 @@ static void plainly(const tape_look *l, int s, int w, int h)
 		}
 		if (n == had + 1 && had) n = had;
 	}
-	for (;; cap -= .5) {
-		for (wide = i = 0; i < n; i++) wide += m[i] ? drawn_w(m[i], cap) : space;
-		if (wide <= w - 20 || cap <= 6.0) break;
-	}
 	if (!n || h < 40 * s) return;
-	memset(T.text, 0, (size_t)w * (size_t)(34 * s) * sizeof *T.text);
-	for (x = w - 10 - wide, i = 0; i < n; i++) {
-		if (m[i]) put_drawn(T.text, w, 32 * s, m[i], x, 12 * s, cap);
-		x += m[i] ? drawn_w(m[i], cap) : space;
+	if (l->recap) {
+		bottom = 52 * s;
+		if (h <= bottom) return;
+		memset(T.text, 0, (size_t)w * (size_t)(bottom + 1) * sizeof *T.text);
+		if (separator > 0 && separator + 1 < n && plain_width(m, n, 7.0 * s, 3 * s) > w - 20) {
+			recap_row(m, separator, s, w, 12 * s);
+			recap_row(m + separator + 1, n - separator - 1, s, w, 32 * s);
+		} else {
+			recap_row(m, n, s, w, 12 * s);
+		}
+	} else {
+		for (;; cap -= .5) {
+			wide = plain_width(m, n, cap, space);
+			if (wide <= w - 20 || cap <= 6.0) break;
+		}
+		memset(T.text, 0, (size_t)w * (size_t)(34 * s) * sizeof *T.text);
+		for (x = w - 10 - wide, i = 0; i < n; i++) {
+			if (m[i]) put_drawn(T.text, w, bottom, m[i], x, 12 * s, cap);
+			x += m[i] ? drawn_w(m[i], cap) : space;
+		}
 	}
-	for (y = 1; y < 32 * s; y++)
+	for (y = 1; y < bottom; y++)
 		for (x = 1; x < w - 1; x++) {
 			const float *t = T.text + (size_t)y * (size_t)w + x, one = fminf(1.0f, *t);
 			const float edge = fminf(1.0f, t[-1] + t[1] + t[-w] + t[w] + t[-w - 1] + t[w + 1] + t[-w + 1] + t[w - 1] + one);
@@ -499,9 +585,9 @@ const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, c
 	} else {
 		run r[RUNS];
 
-		if (l->top && *l->top) words(r, runs_of(l->top, l->under, 0, false, r), true, 14 * s, s, W, H, ms, l->gone);
-		if (l->under && *l->under) words(r, runs_of(l->under, l->top, 1, false, r), true, 36 * s, s, W, H, ms, l->gone);
-		if (l->foot && *l->foot) words(r, runs_of(l->foot, NULL, 0, false, r), false, H - 34 * s, s, W, H, ms, l->foot_gone);
+		if (l->top && *l->top) words(r, runs_of(l->top, l->under, 0, false, r), true, 14 * s, s, W, H, ms, l->gone, l->recap);
+		if (l->under && *l->under) words(r, runs_of(l->under, l->top, 1, false, r), true, 36 * s, s, W, H, ms, l->gone, l->recap);
+		if (l->foot && *l->foot) words(r, runs_of(l->foot, NULL, 0, false, r), false, H - 34 * s, s, W, H, ms, l->foot_gone, l->recap);
 	}
 	*ow = W;
 	*oh = H;

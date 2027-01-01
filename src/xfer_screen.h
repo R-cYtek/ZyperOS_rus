@@ -121,9 +121,13 @@ void lib_read_again(app *a, bool asked);
  * (long_task_busy). A count the thread takes back as it ends, so it cannot
  * be left set. */
 bool lib_read_busy(void);
+/* The library can still change, including a finished read not yet applied. */
+bool lib_read_pending(void);
 void xs_tick(app *a);
 bool xs_shelf_due(void);
 void xs_mark(status_marks *m);
 int xs_finish_rows(menu_row *rows, char *line, size_t ln, const char *file);
 
+/* Changes when the radio owner is replaced during a confirmation. */
+unsigned xs_radio_session(void);
 #endif

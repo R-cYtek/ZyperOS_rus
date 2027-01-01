@@ -711,6 +711,34 @@ vi = Xóa khóa đó trong Immich để ngắt máy này.
 ko = Immich에서 그 키를 지우면 연결이 끊겨요.
 ru = Удалите этот ключ в Immich, чтобы отключить консоль.
 
+[immich.video_stalled]
+note = Album. The requested video stopped making progress. A reply can still have arrived.
+en = Video stalled
+zh-Hans = 视频加载停止
+es = El vídeo se detuvo
+pt-BR = O vídeo parou
+fr = Vidéo bloquée
+de = Video stockt
+ja = 動画が停止しました
+it = Video bloccato
+vi = Video bị dừng
+ko = 동영상 멈춤
+ru = Видео остановлено
+
+[immich.no_reply]
+note = Album. The route is available but this request timed out.
+en = Immich does not answer
+zh-Hans = Immich 没有应答
+es = Immich no responde
+pt-BR = O Immich não responde
+fr = Immich ne répond pas
+de = Immich antwortet nicht
+ja = Immich から応答がありません
+it = Immich non risponde
+vi = Immich không trả lời
+ko = Immich 응답 없음
+ru = Immich не отвечает
+
 [immich.no_answer]
 note = A page's heading: nothing answered at the server's address.
 en = No Answer

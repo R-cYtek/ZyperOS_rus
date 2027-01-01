@@ -715,9 +715,7 @@ typedef struct {
 	/* A playlist's page: its name (the favorites' PL_FAVORITES), read again
 	 * after a song may have left it; "" for any other list */
 	char  list[PL_NAME];
-	int   cover;            /* the album whose cover was requested last, plus one: 0 none */
-	int   at;               /* the row the cursor was on, and since when */
-	unsigned at_ms;
+	int   warmed;           /* last row whose neighbours were requested, plus one */
 } album_ctx;
 
 /* The songs of the playlist `name` that are on the card, into `out` */
@@ -820,44 +818,49 @@ static void album_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool foc
 	ui_text_tabular(r, f, label, box.x + box.w - DS_HINT_GAP, ui_cap_y(f, box.y + box.h / 2), 1, ink);
 }
 
-/* Whether the cursor goes by itself, a key held that steps it: the pace of
- * its steps, 0 once it rests (a tap rests at once). A key held on at the
- * list's end steps nothing, and rests there. */
-static unsigned album_going(const app *a, album_ctx *c, int cursor, unsigned now)
-{
-	static const in_button KEY[] = { IN_UP, IN_DOWN, IN_L1, IN_R1 };
-	unsigned every = 0;
-	size_t i;
-
-	if (cursor != c->at) { c->at = cursor; c->at_ms = now; }
-	for (i = 0; i < sizeof KEY / sizeof KEY[0]; i++)
-		if (a->in.down[KEY[i]] && a->in.repeat_every[KEY[i]] > every) every = a->in.repeat_every[KEY[i]];
-	return every && now - c->at_ms < every + DS_MS_QUICK ? every : 0;
-}
-
-/* The artwork follows the selected song. A held key can pass many albums
- * before the next frame, so ask the thumbnail worker only where it rests. */
+/* The artwork follows the selected song even on a held key. Use the
+ * four large slots for the current record and nearby records. */
 static void album_cover(app *a, album_ctx *c, int al, int cursor, SDL_Rect box, uint32_t *wait)
 {
 	const bool artist = c->albums && !cursor;
-	SDL_Texture *pic = NULL;
-
-	if (al >= 0) {
-		if (album_going(a, c, cursor, plat_now_ms()) && c->cover != al + 1) {
-			if (*wait > DS_MS_PRESS) *wait = DS_MS_PRESS;
-		} else {
-			c->cover = al + 1;
-			if (artist) pic = mp4thumb_feature(a, al, true, MPAGE_QUAD_PX, NULL, 0);
-			if (!pic) pic = mp4thumb_whole(a, al, MPAGE_COVER_PX);
-		}
-	}
+	SDL_Texture *pic = artist ? mp4thumb_feature(a, al, true, MPAGE_QUAD_PX, NULL, 0) : NULL;
+	if (!pic && al >= 0) pic = mp4thumb_selected(a, al, MPAGE_COVER_PX);
 	ui_lift(a->r, &box, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
 	ui_round_rect(a->r, &box, 12, ui_col(theme()->raised, 255));
 	if (pic) {
 		mb_image_in(a->r, pic, box, 12, true);
+	} else if (al >= 0 && !c->albums) {
+		/* A track without a readable sleeve still has its own title.
+		 * No borrowed cover or generic tape while the worker reads it. */
+		const char *name = album_name_of(c, cursor);
+		mb_text_line(a->r, page_font(PAGE_GAME_TITLE), name, box.x + DS_SECTION,
+		             box.y + box.h / 2, box.w - 2 * DS_SECTION, UI_TEXT,
+		             mq_phase(MQ_ROWS, cursor, al), wait);
 	} else {
 		const ds_pixel mark = artist ? DS_PIXEL_MP4_ARTIST : al < 0 ? DS_PIXEL_MP4_SONGS : DS_PIXEL_MP4_TAPE;
 		mb_glyph(a->r, mark, box.x + box.w / 2, box.y + box.h / 2, box.w / 3);
+	}
+
+	if (shot_path || c->albums || c->album >= 0 || al < 0 || c->warmed == cursor + 1) return;
+	int n;
+	const int *songs = album_songs(c, &n);
+	const ms_lib *m = music();
+	if (!songs || !m || n < 2) return;
+	const int dir = c->warmed && cursor + 1 < c->warmed ? -1 : 1;
+	c->warmed = cursor + 1;
+	/* Warm the next different record in either direction. Bound the
+	 * walk even when hundreds of adjacent tracks share a sleeve. */
+	int last = al;
+	for (int d = dir, k = 0; k < 2; k++, d = -d) {
+		for (int step = 1; step <= 6; step++) {
+			const int i = cursor + step * d;
+			if (i < 0 || i >= n) break;
+			const int other = m->songs[songs[i]].album;
+			if (other == al) continue;
+			if (other != last) mp4thumb_whole(a, other, MPAGE_COVER_PX);
+			last = other;
+			break;
+		}
 	}
 }
 
@@ -2107,17 +2110,24 @@ static void lyrics_get(app *a)
 		lyrrun_status_get(&st);
 		music_lyrics_took(&st);
 
-		ui_fit_text(ui_font(UI_F_LABEL),
-		            working ? (st.now[0] ? st.now : T(S_MP4_ART_STARTING))
-		            : st.problem[0] ? st.problem
-		            : n == 0 ? T(S_MP4_LYR_NONE_LEFT) : T(S_MP4_ART_DONE),
-		            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
-		snprintf(head, sizeof head, "%s\n%s", T(S_SYSMENU_MP4_LYRICS), fit);
+		/* A heading scrolls its full second line. Never shorten the
+		 * reason the run stopped before the panel gets it. */
+		if (working)
+			ui_fit_text(ui_font(UI_F_LABEL), st.now[0] ? st.now : T(S_MP4_ART_STARTING),
+			            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
+		const char *status = working ? fit : st.problem[0] ? st.problem
+		                   : n == 0 ? T(S_MP4_LYR_NONE_LEFT) : T(S_MP4_ART_DONE);
+		snprintf(head, sizeof head, "%s\n%s", T(S_SYSMENU_MP4_LYRICS), status);
 		snprintf(where, sizeof where, "%d / %d", st.done, st.n);
 		if (st.failed) snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS_FAILED), st.found, st.missing, st.failed);
 		else           snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS), st.found, st.missing);
 		rows[0] = (menu_row){ T(S_MP4_LIB_SONGS), where, false };
-		rows[1] = (menu_row){ T(S_MP4_LYRICS), counts, false };
+		/* The heading already names lyrics. Give long counts the full
+		 * row, with the panel's scrolling note for the longest ones. */
+		const int width = menu_std_width(a);
+		TTF_Font *fm = ui_font(UI_F_MENU);
+		rows[1] = ui_text_width(fm, T(S_MP4_LYRICS)) + menu_row_h() / 2 + ui_text_width(fm, counts) <= width
+		        ? (menu_row){ T(S_MP4_LYRICS), counts, false } : MENU_NOTE(counts);
 		n_rows = 2;
 		/* LRCLIB asked for time: how long, counted down, in a line of its
 		 * own; the heading's is too short for it and cut the time off */
@@ -2126,7 +2136,7 @@ static void lyrics_get(app *a)
 
 			snprintf(left, sizeof left, "%u:%02u", sec / 60, sec % 60);
 			snprintf(waits, sizeof waits, T(S_RADL_RETRYING), left);
-			rows[n_rows++] = MENU_QUIET(waits);
+			rows[n_rows++] = ui_text_width(ui_font(UI_F_META), waits) <= width ? MENU_QUIET(waits) : MENU_NOTE(waits);
 		}
 		rows[n_rows++] = (menu_row){ working ? b_legend(S_KEYHINT_STOP) : b_legend(S_KEYHINT_CLOSE), NULL, false };
 
@@ -2156,7 +2166,7 @@ static void lyrics_get(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		menu_draw(a, head, rows, n_rows, -1, menu_std_width(a), ZYPEROS_ACCENT);
+		menu_draw(a, head, rows, n_rows, -1, width, ZYPEROS_ACCENT);
 		plat_draw_osd(a->r);
 		plat_present();
 		ui_frame_rest(8);
@@ -2528,7 +2538,7 @@ void music_shot(app *a, const char *page, int arg, int row)
 	if (!strncmp(page, "video-", 6)) { video_shot(a, page + 6, arg, row); return; }
 	if (!strcmp(page, "browse") && arg >= 0 && arg < MBR_COUNT) mp4_browser(a, (mb_kind)arg);
 	else if (!strcmp(page, "film-detail")) mp4_film_shot(a, row);
-	else if (!strcmp(page, "home")) mp4_home(a);
+	else if (!strcmp(page, "home") || !strcmp(page, "home-scanning")) mp4_home(a);
 	else if (!strcmp(page, "library")) mp4_library_tab(a, MBR_ALBUMS, &(mb_kind){MBR_ALBUMS});
 	else if (!strcmp(page, "artists")) mp4_browser(a, MBR_ARTISTS);
 	else if (!strcmp(page, "songs")) all_songs_page(a);

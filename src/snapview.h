@@ -11,10 +11,9 @@
  * a YUV texture, the way src/mp4video.c reads MP4's. Apart from that file so
  * the two can be on screen at once and neither ever shows the other's.
  *
- * snapv_begin marks the moment a snap is asked for: only a picture of a file
- * the daemon opened after it counts, so the last game's last frame is never
- * taken for this game's first. */
-void snapv_begin(void);
+ * Each new request gets a nonzero identity. Send it with the path and
+ * keep it through hold and release. File opens can finish out of order. */
+unsigned snapv_begin(void);
 
 /* Whether a newer picture of the snap asked for is waiting: two atomic
  * reads, no copy, for a loop deciding whether a frame is worth drawing. */
@@ -31,5 +30,7 @@ SDL_Texture *snapv_texture(int *w, int *h, SDL_Rect *src);
 
 /* The texture given back: when the snap stops, and before the renderer goes. */
 void snapv_release(void);
+/* Moving within Grid: retire the picture but reuse its allocation. */
+void snapv_hide(void);
 
 #endif

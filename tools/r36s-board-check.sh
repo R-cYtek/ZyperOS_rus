@@ -47,7 +47,8 @@ grep -q '^#define RK_JACK[[:space:]]*0' src/device/r36s.c &&
 # window; the mark reads the same switch, plat_headphones_present)
 P=src/device/pixel2.c
 jp=$(awk '/^void plat_audio_jack_poll\(void\)/ { on = 1 } on { print } on && /^}/ { exit }' "$P")
-echo "$jp" | grep -q 'audio: headphone jack %s' && echo "$jp" | grep -q 'hp != said' &&
+echo "$jp" | grep -q 'audio: headphone jack %s' &&
+	echo "$jp" | tr '\n' ' ' | grep -Eq '([a-z_]+) != said\) \{[^}]*said = \1;' &&
 	ok "the launcher logs each change of the jack's switch (plat_audio_jack_poll)" ||
 	bad "pixel2.c's plat_audio_jack_poll does not log the jack's switch when it changes"
 grep -q '^bool plat_headphones_present(void) { return jack_present() != 0; }' "$P" &&

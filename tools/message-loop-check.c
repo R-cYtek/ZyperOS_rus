@@ -106,8 +106,9 @@ static void ui_frame_rest(unsigned ms) { SDL_Delay(ms); }
 static void menu_panel(app *a, const char *heading, const menu_row *rows,
                        int n, int sel, int fixed_w, unsigned accent,
                        const unsigned *colors, bool visits_all, int loop_at,
-                       const char *note, mm_pose pose)
+                       const char *note, mm_pose pose, int kind)
 {
+	(void)kind;
 	(void)a; (void)heading; (void)rows; (void)n; (void)sel; (void)fixed_w;
 	(void)accent; (void)colors; (void)visits_all; (void)loop_at; (void)note;
 	assert(pose.scale >= MM_SCALE_FROM && pose.scale <= 1);

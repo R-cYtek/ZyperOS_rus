@@ -18,6 +18,7 @@ say.card.in = 두 번째 카드가 들어왔어요.
 # The keys at the foot
 key.back = 뒤로
 key.cards = 카드
+key.apps = 앱
 key.clear = 선택 해제
 key.select = 선택
 key.options = 옵션

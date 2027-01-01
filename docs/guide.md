@@ -113,7 +113,7 @@ The Pixel 2 has no radio of its own. A USB Wi-Fi adapter in its USB-C port gives
 
 ### The first start
 
-The first time ZyperOS starts on a handheld, Zyper says hello in each of its eleven languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Y in those details (a favorite), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, recording where your handheld can (MENU+L1 held to start, and pressed to stop), locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels. The first time, the screen starts at full brightness, and so does the volume where the handheld can tell that no headphones are in (the R36S and the RG35XX SP cannot, and keep their usual volume). Both stay as you leave them.
+The first time ZyperOS starts on a handheld, Zyper says hello in each of its eleven languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X (a game's details), Y in those details (a favorite), MENU, leaving a game (MENU, then X), a screenshot (MENU+L1), which is saved as on any screen, recording where your handheld can (MENU+L1 held to start, and pressed to stop), locking the screen (MENU+L2) and unlocking it (SELECT and START held), Quick Settings (SELECT, then practice in a game), the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. If your handheld has no MENU button (some R36S clones have no FN), wait five seconds on that step: it offers **R3**, or **SELECT** held for a second, and the one you use opens MENU from then on ([MENU Button](#controls-and-menus) changes it later). POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels. The first time, the screen starts at full brightness, and so does the volume where the handheld can tell that no headphones are in (the R36S and the RG35XX SP cannot, and keep their usual volume). Both stay as you leave them.
 
 Then he asks five things, each shown as you look at it: the theme, the home screen, the screensaver (Clock, Game Videos or Album; stay on one for two seconds and it plays, nearly as large as the screen), the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold; the foot of the screen names both, **A** Choose and **START** Skip. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Help > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
 
@@ -530,7 +530,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **Left/Right** | move left or right along the shelf |
 | **Up/Down** | jump to the previous or next initial on the games shelf, and the letter you land on shows big for a moment. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
 | **L1/R1** | jump three systems on the systems row, seven games on a games shelf, coming round at the ends. In the grid and the list, a screenful or to the last game, then round to the first |
-| **L2/R2** | the previous / next song on the systems row and a games shelf: MP4's while it plays (a book's chapter, as L1/R1 in MP4), else the menu music's. Zyper pops up with its name |
+| **L2/R2** | In the games Grid, **L2** makes the covers smaller. **R2** makes them larger. The handheld keeps the size for all games grids. On Home and other shelf views, these buttons select the previous or next song. MP4 takes priority during playback. For a book, they change chapters. |
 | **A** | open a system, a folder of games, or start a game |
 | **B** | up one folder of games, or back to the systems row from a shelf's top |
 | **X** | the details of the game under the cursor, with **Favorite** and **Delete Game** among their rows. **Y** there makes the game a favorite, or no longer one, from any row. X is the same on every list: more about what is under the cursor |
@@ -544,11 +544,11 @@ as `chdman createdvd` makes. Achievements do not work for a
 | **X** (in the in-game menu) | Quit, from any row of any tab: the game ends and the shelf comes back, as A on Quit does. The Quit row shows the X button to remind you |
 | **SELECT+R1** (in game) | quick save: a state into the Quick Slot |
 | **SELECT+L1** (in game) | quick load: the state in the Quick Slot |
-| **SELECT+L2** (in game) | hold: rewind. Tap: slow motion, and again to end it. **L2** held alone rewinds too, in a game that does not use it. See **Rewind, fast forward and slow motion** below |
-| **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, each tap goes to the next speed, and after Max it ends. **R2** held alone is fast forward too, in a game that does not use it |
+| **SELECT+L2** (in game) | hold: rewind. Tap: slow motion, and again to end it. **L2** held alone rewinds too, where games can spare it. See **Rewind, fast forward and slow motion** below |
+| **SELECT+R2** (in game) | hold: fast forward. Tap: fast forward stays on, each tap goes to the next speed, and after Max it ends. **R2** held alone is fast forward too, where games can spare it |
 | **SELECT+Y**, held (in a Nintendo DS game) | the microphone: while you hold it, the game hears you blow into it. In other games SELECT+Y is the game's |
 | **SELECT + a button you choose** (in game) | your own hotkeys: Faster, Slower, Next Shader, Next Display, Reset Game and Quit, none until you set them in **Hotkeys** (below) |
-| **MENU** (inside any menu) | closes the whole menu, however deep in it you are. B goes back one screen |
+| **MENU** (in the first menu) | opens Quick Settings. MENU there closes both screens. In a submenu MENU still closes the whole menu. B goes back one screen |
 | **MENU+L1** | a screenshot of the screen, on any screen: the home, a shelf, a menu. It goes to Screenshots/ZyperOS on the card and shows in the home's Album, named ZyperOS, beside your games' screenshots. In a game it is the game's own picture, in Screenshots/ under the game's system. Over a port it is the port's picture, in Screenshots/Ports. MENU opens the menu when it is let go, so a button pressed while it is held does not open it |
 | **MENU+L2** | locks the handheld. A game or port pauses. The clock shows Zyper and the unlock keys. A playing video stays visible and dim. Press a button to see the unlock keys again. Hold **SELECT+START** to unlock. The ring around the padlock shows your progress on the clock. A video uses the hold bar. Change the lock shortcut or the hold time in **MENU > System > Hotkeys**. |
 | **MENU+START**, held a second | **Force Quit**, as Hotkeys and the Controls pages name it: the way out of anything. Whatever runs ends (a game, saved as POWER saves it; a port; a screen that stopped answering) and the home comes back. Use it when a game or a port will not let you out. On the TrimUI Brick Pro and Smart Pro S, **HOME** does the same at a press |
@@ -562,7 +562,7 @@ as `chdman createdvd` makes. Achievements do not work for a
 |---|---|
 | **MENU** (the FUNCTION key) | opens the menu when it is let go, and works as a modifier when held |
 | **MENU+VOL** | brighter / dimmer (VOL+ / VOL-), everywhere, including in game: the Pixel 2 has no brightness keys of its own |
-| **L2+R2** (outside a game) | flash the battery level on the side lights, below. L2 or R2 alone is the menu music's song, and acts as it is let go, so the pair never changes the song |
+| **L2+R2** (outside a game) | Flash the battery level on the side lights. A single button acts on release. The pair keeps the current song and cover size. |
 
 **On the TrimUI handhelds** (the Brick, the Brick Pro, the Smart Pro and the
 Smart Pro S), **L2+R2** (outside a game) flashes the battery level on their
@@ -635,9 +635,10 @@ such lights, and no LED Lights row.
 
 MENU means three different menus depending on where you are, and each one is
 about the thing you are looking at: the firmware on the systems row, one
-console inside it, the running game in a game. Inside any of them MENU closes
-the whole menu at once - from Play Time or Wi-Fi straight back to where you
-were, or back into the game - and B goes back one screen at a time.
+console inside it, the running game in a game. Press **MENU** again in the
+first menu for **Quick Settings**. There is no time limit between presses.
+**B** goes back one screen. **MENU** in Quick Settings closes both screens.
+In a submenu such as Play Time or Wi-Fi, **MENU** still closes the whole menu.
 
 **MENU is in six tabs:** Games, Display, Sound, Connections, System and Help,
 with **L1** and **R1** going round them. MENU opens on the tab you left it on,
@@ -827,8 +828,12 @@ the handheld buzzes once (where it has a motor): let go and MENU opens. Your
 handheld's own MENU key opens MENU whatever you pick.
 
 If your handheld has no MENU key, or its key does nothing, hold **START** and
-**SELECT** together for ten seconds, on any screen or in a game: **Hold
-SELECT** opens MENU from then on, and ZyperOS says so on the screen.
+**SELECT** together for ten seconds. **Hold SELECT** opens MENU from then on.
+If the physical MENU key works, press it at Home to restore its choice.
+Then select that key under **MENU > System > Hotkeys > MENU Button**.
+On a Pixel 2, it is the button with three dots. The first press alone
+leaves Hold SELECT on. With no MENU key, hold SELECT to open the menu,
+then tap SELECT for Quick Settings. Hold SELECT again to close both.
 
 The Hotkeys list's last row in a game, **All Controls**, opens what you could
 always read here: what a system adds (the Nintendo 64's C buttons, hold
@@ -945,7 +950,7 @@ than any one console:
 | **LED Lights** | the Pixel 2 and the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, whose LEDs also have **Color**, **Effect**, **Brightness** and a switch for each place (above), and the R36S (its one light has Charging Bar, Low Battery, Files and Covers and Achievements, and **Color**, `Red` or its other color (`Green`, `Blue`, or `Green or Blue` where the card does not say), its color when nothing else shows, [the R36S](#the-r36s)): a page of switches for what the side lights show on their own, `Charging Bar`, `Low Battery`, `Volume and Brightness`, `Files and Covers` and `Achievements`, each `On` or `Off`, and the row under the cursor plays its pattern on the lights; the row says how many are on, `All on` only when every part is. L2+R2 shows the level in all four. `5 on` on a new device (Battery Level starts off) |
 | **Slow Down At** | in System, under LED Lights, on the RK3326 handhelds (the Pixel 2, the R36S, R36S Plus, R36H, R46H, RGB20S and G350): the temperature at which the chip starts to slow down to cool off, `85°C`, `90°C` or `95°C`. It is `90°C` on the R36S and `85°C` on the others until you change it. Higher keeps a heavy game at full speed for longer, and the handheld gets hotter; **Getting hot** comes at the same temperature. It is set again at every start. On the TrimUI handhelds it stays at or under where their own system slows the chip, never over it: `58°C` or `63°C` on the Brick and Brick Pro, `70°C`, `75°C` or `80°C` on the Smart Pro, `60°C`, `65°C` or `70°C` on the Smart Pro S, the highest until you change it. Lower keeps the handheld cooler, and a heavy game slows down sooner; **Getting hot** stays at `85°C` there |
 | **FN Switch** | in System, under Sticks, on the TrimUI handhelds: the FN switch's job while it is on, `Mute`, `Fast Forward`, `Night Mode`, `Lights Off`, `Wi-Fi Off` or `Nothing` - see **The FN switch** above. `Mute` on a new card, `Nothing` on the Smart Pro |
-| **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Favorites stays first, then Recents, and Ports, MP4 and Album stay last |
+| **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Home shows Favorites, Apps, MP4, Album, Ports, Recents, Collections and All Games before the systems. It skips unavailable or hidden shelves. Add your games stays last |
 | **Home Systems** | which shelves the home shows: `All`, or how many are on. A opens a switch for Favorites, Recents (the ten games played last), Collections (once you have one), Album (once the card has a picture, or [Immich](#immich) shows photos) and every system with games; Left, Right or A turns one on or off. A hidden system leaves the home, Random Game and Search; its games stay on Favorites, Recents, Collections and the card. The last system on stays on. On a card it erases, ZyperOS Installer for Android's **Systems** step sets which systems are on before the card's first start |
 | **Game Names** | `Short`, as it ships, or `File Name`: how every game is named, on the shelves in every view, Favorites, Recents, Collections, Album, Search, Play Time, a game's details and the in-game menu - see [the shelf](#the-shelf) |
 | **Appearance** | `Light`, `Dark` or `Auto`, which is dark in Night Mode's hours (**Night From** to **Until**, 9:00 PM to 7:00 AM to start) and light the rest of the day. `Light` on a new device. A handheld that had `Auto` in 1.0.5 keeps it, on the hours it had; one that 1.0.6 turned to `Light` or `Dark` keeps that - see [Light and dark](#light-and-dark) |
@@ -987,13 +992,21 @@ put back. To write a test, see [Writing a test](board-tests.md).
 
 ### Quick Settings
 
-**SELECT** pulls Quick Settings down over the screen you are on: the home, a shelf, almost any menu or page. In a game SELECT is the game's, so press **MENU**, then **SELECT**, or hold MENU and press SELECT. Over a port and your PICO-8 it is **MENU**, then **SELECT**.
+Press **MENU** to open the menu. Release it, then press it again for Quick Settings.
+The hint at the top shows your key, including **FN**, **L3** or **R3**.
+The physical MENU key still works when you choose a stick.
+
+**SELECT** also opens Quick Settings directly at Home, on a shelf or on most pages.
+In a running game, SELECT belongs to the game. You can hold MENU and press
+SELECT together to go directly to Quick Settings. Closing it resumes play.
+Over a port or PICO-8, open the menu first. SELECT in the menu still works.
 
 At the top are the time, the date and the battery. Under them are the song, the brightness, the volume, and a tile for each thing you may want to change at once:
 
 - **The song:** **A** opens [MP4](#mp4), and **Y** plays or pauses it from any tile. The cursor starts here, so SELECT, then A is the way to MP4. It is not there on a card with nothing to play.
 - **Brightness** and **Volume:** LEFT and RIGHT change them. At the top, RIGHT held for a second, or pressed three times, opens [the boost](#past-the-top-the-boost), as the brightness and volume keys do.
-- **Wi-Fi** and **Bluetooth:** **A** turns Wi-Fi on or off on a Pixel 2. On the other handhelds, and for Bluetooth on all of them, **A** opens the page with the switch.
+- **Wi-Fi** and **Bluetooth:** **A** turns Wi-Fi on or off on a Pixel 2. On the other handhelds, and for Bluetooth on all of them, **A** opens the page with the switch at Home. That page stays closed over a game. On those handhelds, choose **Stop** in a paused game to end the listed connections. The saved Wi-Fi setting stays the same.
+  A hotspot has a dot with waves on both sides. The tile asks before it stops a game connection or a share. Choose **Cancel** or press **B** to keep it. Choose **Turn Off** to turn off Wi-Fi or the hotspot and end the listed connections. A USB game link stays open.
 - **Night Mode**, **LED Lights** and **SSH** (once Developer Mode is on): **A** turns one on or off. A filled square is on, an empty one is off. Night Mode turned off while it is **By Hours** is By Hours again when you turn it on. SSH is one switch for both ways, over Wi-Fi and over USB: off, neither lets anyone in. On an R36S with something in its USB port, turning it on leaves SSH over USB off, as that would cut the power to what is plugged in.
 - **Rumble**, **Appearance** and **Auto Off:** **A** goes to the next choice.
 - **File Transfer**, **Lock Screen** and **Power Off:** **A** opens it or does it. Power Off asks first.
@@ -1003,7 +1016,7 @@ At the top are the time, the date and the battery. Under them are the song, the 
 - **Share Games:** **A** opens [its page](#share-games), to send games to another handheld or to receive them. Its line says Sending, Receiving or Waiting while games move. With no Wi-Fi it is there on a handheld that can send over a USB-C cable.
 - **Share Screen:** its line says Off, On, or how many watch. **A** opens [its page](#share-screen), to start a share or to stop one, and **B** there is Quick Settings again. Over a port it is there while a share runs.
 
-**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B**, **SELECT** or **MENU** closes it, back to where you were. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game Wi-Fi, Bluetooth, File Transfer, Private Network and Share Games are not there. Every setting here is the same one as in MENU.
+**X** opens the details of a tile that has its own page: your networks on Wi-Fi, the headsets on Bluetooth, the hours of Night Mode. Over a paused game the tiles work, and X does not open their pages. **L1** and **R1** turn the page when there is more than one. **B** or **SELECT** returns to the same screen and row. **MENU** also closes the menu under Quick Settings. You see only what your handheld has: no Rumble without a motor, no LED Lights without lights that can go dark. Over a paused game, Wi-Fi stays on the sheet. Bluetooth, File Transfer, Private Network and Share Games are absent. Every setting here is the same one as in MENU.
 
 ### A game that takes a moment to start
 
@@ -1463,7 +1476,7 @@ kids' games. Press X on a game and choose **Add to Collection**: a tick shows ea
 game is in, A puts it in or takes it out, and **New Collection** names a new one on the keyboard,
 with the game as its first. The row's value says how many collections the game is in.
 
-Once a collection has a game, the home has a **Collections** group after Favorites and Recents.
+Once a collection has a game, the home has a **Collections** group after Recents and before All Games.
 Its shelf shows each collection as a folder with its count; A opens it, and B goes back. Inside,
 games of every system mix, each with its system under its name, and each starts on its own
 system's core. MENU on the shelf, headed by the collection's name:
@@ -1491,7 +1504,7 @@ starting with `#` are notes. ZyperOS reads up to 36 collections.
 
 **All Games** is one shelf with every game on the card, from every system, in one list. It is off
 until you turn it on: **MENU > Display > Home Systems**, then **All Games**. It sits on the home
-after Favorites, Recents and Collections, before the first system.
+after Collections and before the first system.
 
 It has the games of the systems you turned off the home too, and a second card's games with the
 rest. It opens as a list, A to Z by name; START turns it into covers, a grid or the video view, as
@@ -1508,8 +1521,9 @@ goes a system at a time.
 
 ### Album
 
-Once the card has a picture, the home has an **Album** right after MP4,
-the last shelf when there is no music or video. It holds every screenshot you take (MENU+L1, under
+When the card has a picture, Home shows **Album** after **MP4** and before **Ports**.
+Album keeps this position even when the media library is empty.
+It holds every screenshot you take (MENU+L1, under
 Hotkeys above), every recording of a game, and every picture you put in the card's **`Pictures`**
 folder, PNG or JPEG, in folders of your own if you like. **A** opens it.
 
@@ -1829,9 +1843,14 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
 - **Slow motion:** tap SELECT+L2, and again to end it. While the game is fast
   or slow, a tap of SELECT+L2 is always back to normal speed.
 - **L2 and R2 alone:** hold L2 or R2 without SELECT for the same rewind and
-  fast forward, in a game that does not need them. On Game Boy Advance and
-  TurboGrafx-16 they take the place of Turbo L and R and of the six-button
-  switch; turn **L2 and R2 Alone** off to have those back.
+  fast forward. This is on from the start where games can spare them, and off
+  where they need them, such as PlayStation, WonderSwan and Atari 2600; **L2 and
+  R2 Alone** turns it on or off for a game, a system or every game. Turned on
+  where games need them, it takes the two from the game, and the Controls tab
+  says which button the game has lost. On these systems it takes the place of
+  something from the start, and Off gives that back: Turbo L and R on Game Boy
+  Advance, the six-button switch on TurboGrafx-16, and keypad 3 and 1 on Atari
+  5200 (L1 still shows the whole keypad).
 - **While you hold Rewind:** Left and Right step one picture at a time, Up and
   Down jump to a save or a mark, A sets a mark, B goes back to it and times
   each try, and X saves the tape so far as a video. A mark lasts as long as the
@@ -1856,7 +1875,7 @@ system or Every Game:
 | **Slow Motion Speed** | `3/4x`, `1/2x` or `1/4x` |
 | **Sound** | `Follow Speed`, the game's sound faster, slower or backward with the picture, or `Off`, silence at every speed but the normal one |
 | **VHS Effect** | the lines, the jumps and the words of a video tape while a game rewinds, and its words at the other speeds |
-| **L2 and R2 Alone** | whether L2 and R2 work without SELECT. `Not Available` in a game that needs both. A button you set to None in the Controls tab is free for it too |
+| **L2 and R2 Alone** | whether L2 and R2 work without SELECT: `Auto`, `On` or `Off`. Auto is on where games can spare them, and for a system or a game it says which: `Auto · On` or `Auto · Off`. With On, the game does not get those two buttons. A button you gave another job in the Controls tab keeps it, and one you set to None is free. `Not Available` on Nintendo DS, whose L2 and R2 are the screens and the stylus, and where a game runs without Diatom, such as OpenBOR |
 | **Last Time On...** | your last 10 seconds, played before a game goes on from its save: `Off`, `After a Day` away or `Always`. Any button skips it; with nobody there, the game waits in its menu after half a minute. It needs Rewind Saves |
 | **Rewind Saves** | `Auto`, `On` or `Off`: the last 10 seconds are kept beside each save state, so you can rewind as soon as you go on. Auto is on where Rewind's Auto is. Up to 0.3 MB a save there, about 2 MB on the heavier systems |
 
@@ -2161,7 +2180,8 @@ easier one to type, and the number always works. Over the USB cable the name com
 and the number under it: if `zyperos.local` does not open, as on some Windows
 computers, type the number. Over Wi-Fi the number comes first, because
 anyone on the network could answer for a name, so the number on the
-handheld's own screen is the one to trust.
+handheld's own screen is the one to trust. The local name appears below
+the number when it is ready. Private Network has its own line below them.
 The page asks for the PIN and opens as the fourth digit goes in. Five wrong
 PINs and the page waits 30 seconds.
 
@@ -2245,7 +2265,7 @@ outside its subnet, get no answer.
 
 Leaving the screen rescans the shelf, so games that arrived are on it.
 
-A new card comes with a few [free games](#free-games). A card with no games on it opens on the two ways to add them, side by side:
+A new card comes with a few [free games](#free-games). On a blank card, select **Add your games** on Home. Press **A** to see both transfer options.
 **A** starts USB File Transfer (with a computer on the cable it asks **Web Portal**, where the cursor is, or **Flash Drive**) and **Y** Wi-Fi File Transfer. On the Pixel 2
 the cable and the Wi-Fi adapter use the same port, so the way that cannot
 start now is dimmed and says why, and lights up as you plug in or unplug.
@@ -3279,12 +3299,24 @@ it on, in **MENU > Connections > Share Screen**, in the middle of a game
 in **MENU > Display > Share Screen**, or from its tile in
 [Quick Settings](#quick-settings).
 
+**Before you start.** Choose USB Cable, Wi-Fi or Hotspot. The last row,
+**Hide Sensitive Screens**, starts On for each share. Viewers see a card
+and hear silence when you open a private ZyperOS screen. This includes
+the code for joining the share.
+
+To show those screens, select **Hide Sensitive Screens** before you choose
+a connection. Read the warning. **Cancel** keeps them hidden. If you choose
+**Show All Screens**, everyone who watches now or joins later can see
+passwords, PINs, sign-in codes, private photos and what you type. They can
+record it on their device. To change this choice during a share, stop
+sharing and start again. This setting does not change **Record Screen**.
+
 **To watch.** Point a phone's camera at the code on the handheld's screen:
 the page opens and shows the handheld. On a computer, type the **Address**
-into a browser, `zyperos.local`, then the four digits of the **Code**. With
-two handhelds on one Wi-Fi the second one is `zyperos-2.local`: type what its
-screen shows. While File Transfer or Player 2 is on, the address ends in
-`:81`. The browser then goes on to a number, and that is right. Some
+into a browser. Then enter the four digits of the **Code**. On Wi-Fi the
+number comes first. A second line shows the local name when available.
+With two handhelds on one Wi-Fi, one name can be `zyperos-2.local`.
+Include the port if the handheld shows one, such as `:81`. Some
 Android phones do not open a name that ends in `.local`; the code they scan
 has the number. Tap **Sound** on the page to hear it. Up to four screens can watch at once.
 
@@ -3293,8 +3325,7 @@ own network, as for [Wi-Fi File Transfer](#wi-fi-file-transfer-with-no-network),
 and shows a code, the network's name, its password and the PIN. Point the phone's
 camera at the code and join the network. The page opens by itself, in the phone's
 sign-in sheet: type the PIN. The sheet is a small browser. If it shows no
-picture, do what the line at the top of the page says, and open `zyperos.local`
-in Safari or Chrome. A computer joins by the name and the password, and then opens
+picture, open the address on the handheld in Safari or Chrome. A computer joins by the name and the password, and then opens
 the address.
 
 **On a TV.** On a TV with Google Cast, or one with a Chromecast in its HDMI
@@ -3311,11 +3342,11 @@ Share Screen says so; press A again to stop the recording and share. The
 recording is saved, and is in Album. While it is being saved, the browser
 shows a card for a moment.
 
-**While you share.** Press B to go back to what you were doing: the share
-goes on. A mark in the top bar shows for as long as somebody watches, and a
-pop-up, over a game too, says when somebody comes or goes.
-Passwords, sign-in codes and what you type in ZyperOS are never shown: the
-other screen sees a card until they are gone. If ZyperOS
+**While you share.** Press B to close the page and keep sharing.
+The box in the top right corner shows how many people watch. The line
+around the box moves up when someone joins and down when someone leaves.
+With UI Sounds on, two notes go up for a join and down for a departure.
+Viewers who turn on Sound can hear them too. If ZyperOS
 cannot send whole pictures in time, it sends smaller ones and tells you. On the
 TrimUIs a heavy game may run slower while you share. Share only on a
 Wi-Fi that you trust: the page and its code are not encrypted on their way, as
@@ -3506,7 +3537,7 @@ its songs into `Menu Music`. **MENU > Menu Music**:
 | **Song Pop-up** | `On` or `Off`: whether Zyper says each new song's name on the shelf, and MP4's track when L2 or R2 moves it. `On` to start |
 | **Playing** | the song playing; A goes to the next |
 
-On the systems row and a games shelf, **R2** is the next song and **L2** the one
+On the systems row and games shelves outside Grid, **R2** is the next song and **L2** the one
 before, back through the last 32 heard; after going back, R2 goes forward through
 them again before anything new. With **Track** on one song, L2 and R2 move the
 setting to the song before or after it in the list, which then plays over and
@@ -3617,7 +3648,13 @@ A tuning is a small text file, and making one for another handheld is described 
 
 ## MP4
 
-Open **MP4** on the systems row. Home shows the selected song, book,
+Home shows **MP4** by default, even on a blank card. Press **A** to open it.
+After the scan, **No media yet** means the player found no supported files.
+Copy files to **Music**, **Videos** or **Audiobooks** on the system card.
+MP4 does not scan the second card. Press **MENU** and select **Rescan Folder**.
+Press **B** on the empty screen to return to **MP4** on Home.
+
+With media, MP4 Home shows the selected song, book,
 or video and its saved position when it has one. **Left** and **Right**
 change the item. **A** plays or resumes it. **X** opens the show's episodes,
 the book's files, or **Up Next** for the current song. **Y** shuffles music
@@ -3914,7 +3951,7 @@ paused, not stopped, so it is where you left it the next day, and Auto Off
 turns the handheld off after it as usual.
 
 **Game Volume** sets the game level while MP4 plays music.
-Press **MENU** in a game. Press **SELECT** to open Quick Settings.
+Press **MENU** in a game. Press **MENU** again to open Quick Settings.
 The Volume row shows **Game Volume** beside the master volume.
 Use **Left** and **Right** to adjust the game level.
 The initial setting is **Off**. ZyperOS saves the setting for all games.
@@ -3965,9 +4002,9 @@ Old saved layout and card-style values do not change this behavior.
 MENU > Home Screen selects Spotlight, Gallery or Grid; START on the home steps
 from one to the next, and its hint at the foot names the next. MENU > System Order puts the
 systems A to Z by name (3DO, 32X, Arcade, Atari 2600 ...) or by their release
-dates, as before. Favorites stays first, then Recents, and Ports, MP4 and
-Album stay last.
-MENU > Home Systems shows or hides each of them. Spotlight puts the system name
+dates. Home shows Favorites, Apps, MP4, Album, Ports, Recents, Collections
+and All Games before the systems. It skips unavailable or hidden shelves.
+Add your games stays last. MENU > Home Systems lists the shelves you can show or hide. Spotlight puts the system name
 beside its animated console sprite, with nearby systems below. Gallery puts the
 focused sprite between its neighbors and shows the full system name below.
 Grid shows the systems in three rows of six, each sprite with its short name,
@@ -4002,6 +4039,13 @@ The games page uses a horizontal cover row. The focused cover is larger than its
 neighbors. Its full scraped title, play time and achievement count appear below.
 A resumes an available saved game or starts it otherwise. Y starts it
 from the start; X opens its details, where Y makes it a favorite. A game without a cover keeps a readable text fallback.
+
+In the games **Grid**, press **L2** for smaller covers or **R2** for larger covers.
+The same game stays selected. Changing the size closes an open preview and cancels a pending preview.
+A border fills around the selected cover for two seconds once its video preview is ready.
+The preview then fills the screen and keeps its original shape. A game without a preview keeps its cover.
+Press **B** to return to the same game. The preview stays closed until you move.
+Press **A** to start or resume the game.
 
 **Change Cover**, for a game you took screenshots of, opens them beside the
 cover the shelf shows now. Left and right move along them, the newest first,

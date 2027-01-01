@@ -182,7 +182,7 @@ int main(int argc, char **argv)
 	long shelf_turns = 0;
 	bool left;
 	int page_frames = 0, drawn = -1;        /* (the screen of the frame before this one, or none yet) */
-	zy_config cfg = { .api = ZY_API, .title = "Books" };
+	zy_config cfg = { .api = 2, .title = "Books" };
 	reader r = { 0 };
 	Uint32 saved_at, paused_at = 0, held_since = 0, held_last = 0;
 	int held = -1;

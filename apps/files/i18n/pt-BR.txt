@@ -18,6 +18,7 @@ say.card.in = Há um segundo cartão.
 # The keys at the foot
 key.back = Voltar
 key.cards = Cartões
+key.apps = Apps
 key.clear = Limpar
 key.select = Marcar
 key.options = Opções

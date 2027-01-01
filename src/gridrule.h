@@ -58,9 +58,8 @@ int gg_page(int cursor, int n, int page, int dir, bool fresh);
  * from `top`) and as many rows either side, a page, counted round the ends,
  * since Left from the first cover, Right from the last and L1/R1 at the ends
  * come round; at an end, one row more round it, which the glide into the
- * other end's page shows a sliver of. So whatever one press brings into
- * sight - a row, a page, the other end - is in hand before it slides in.
- * Pure. */
+ * other end's page shows a sliver of. At four visible rows keep one
+ * extra row each side to bound the number of decoded covers. Pure. */
 bool gg_row_kept(int row, int top, int win, int nrows);
 
 /* The rows outside the window to ask for ahead, at most `max` (they are

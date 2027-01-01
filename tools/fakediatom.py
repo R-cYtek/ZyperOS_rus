@@ -27,6 +27,7 @@ the root it is installed in:
   launcher kills it);
 - diatom-plays: a shell command, run as each game is played, before it ends: a
   play that takes its time, or something done to the card meanwhile;
+- diatom-menu: answer the first SETIDLE during play with a normal MENU pause;
 - diatom-idle: nobody plays the game: IDLE, as MENU > Auto Off says it, and
   diatom-plays is run at the STOP that comes of it;
 - diatom-badpop: while it is there, SETPOP is answered with ERROR code=bad_pop,
@@ -172,6 +173,9 @@ def main():
                         c.settimeout(None)
                 elif verb in ('PAUSE', 'RESUME') and playing and held(root):
                     c.sendall(b'PAUSED\n' if verb == 'PAUSE' else b'RUNNING\n')
+                elif verb == 'SETIDLE' and playing and (root / 'diatom-menu').exists():
+                    (root / 'diatom-menu').unlink()
+                    c.sendall(b'PAUSED\n')
                 elif verb == 'SETIDLE' and playing and (root / 'diatom-idle').exists():
                     c.sendall(b'IDLE\n')
                 elif verb == 'SETIDLE' and playing or verb == 'STOP':

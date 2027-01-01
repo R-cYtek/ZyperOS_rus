@@ -206,6 +206,8 @@ typedef struct {
 	/* The handheld's own address on the cable, which p2d binds there: each
 	 * unit's own (plat_cable_addr, src/cableid.h) */
 	const char *cable_addr;
+	/* Current, ready name on this cable address only. Never a Wi-Fi name. */
+	const char *(*cable_name)(const char *addr);
 } p2_ops;
 
 /* The game's PIN on the network: four digits, as File Transfer's */
@@ -364,8 +366,8 @@ unsigned p2_joins(void);
 /* How many play at once, the handheld's player too: 2 on the NES; 0 off */
 int      p2_players(void);
 /* The page's address on the link it is on, the same for every player:
- * http://10.42.1.1/play/ on the hotspot, http://zyperos.local/play/ on the
- * cable, http://<its address>/play/ on the network; "" while off and while
+ * http://10.42.1.1/play/ on the hotspot, the ready local name or the
+ * cable number on USB, the number on the network; "" while off and while
  * the network joins */
 const char *p2_join_url(void);
 /* On the network, what the page's code says: the page's address with the
@@ -374,4 +376,6 @@ const char *p2_join_url(void);
  * is in no request; "" elsewhere (the hotspot's code is its Wi-Fi's) */
 const char *p2_join_code(void);
 
+/* Changes when the radio owner is replaced during a confirmation. */
+unsigned p2_radio_session(void);
 #endif

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Where Quick Settings opens from (DESIGN.md 11.61, "In a game too"): SELECT
- * on a screen of the launcher's, SELECT in the in-game menu and MENU+SELECT in
+ * on a launcher screen, MENU again from its first menu, or MENU+SELECT in
  * the game, the last two over the game as Diatom paused it, and SELECT in the
  * menu over a port, which is a launcher of its own (port_menu_main). The sheet itself
  * is src/quick.h's; this is what stands round it: what it is over, the way
@@ -35,17 +35,19 @@ sheet_where sheet_place(void);
  * `over`'s backdrop and with its power rule. page_select's (src/panel.h), and
  * nobody else's: SELECT_BACK, SELECT_RESUME or SELECT_GONE */
 select_end select_open(app *a, const menu_style *over, void *ctx);
-/* Whether SELECT opens it in this pass, page_select's too. On the shelf, and
+/* Whether SELECT or a first menu's MENU opens it in this pass. On the shelf, and
  * wherever it is MP4, at the press; on a page or a menu the pass after, once
  * the frame that is under the sheet has been drawn and kept (mk_frame_ask):
  * nothing else could draw the page there. A button pressed meanwhile is the
  * page's, and no sheet comes, then or on the page after it. `page`: the menu
  * asking (its style), NULL a full page. On a page the sheet opened SELECT is
  * denied: the sheet is up. In MP4 it opens as anywhere, over MP4's screens */
-bool select_now(app *a, bool shelf, const void *page);
-/* SELECT was pressed, and its frame is on its way */
+bool select_now(app *a, bool shelf, const menu_style *page);
+/* A fresh MENU release on the first menu is a sheet request, not Back. */
+bool sheet_menu_press(const app *a, const menu_style *page);
+/* The opening press was read, and its frame is on its way */
 bool select_waits(void);
-/* The sheet alone, where sheet_opens(sheet_place()) */
+/* Direct opening over a backdrop, without a parent menu. */
 select_end sheet_open(app *a, const menu_style *over, void *ctx);
 
 /* ---- for MP4's own screens (mp4_quick, src/nowplaying_screen.h) ---- */
@@ -70,6 +72,11 @@ void sheet_under(app *a);
 /* POWER pressed, Auto Off, or Power Off's tile answered: the way off of what
  * it is over. The sheet closes */
 void sheet_power(app *a);
+/* The footer and the exit action must agree, including over a paused game. */
+bool sheet_over_menu(void);
+/* MENU on the sheet itself also closes the menu below it. False on a
+ * direct opening, including Diatom's MENU+SELECT. */
+bool sheet_close_menu(void);
 /* The Song tile: the sheet closes, and MP4 opens over what it was over and
  * with its power rule, as SELECT opens it with no sheet. On a sheet over MP4
  * it is MP4's Now Playing */
@@ -85,7 +92,7 @@ void sheet_auto_off(const app *a);
  * game told to stop from outside, or POWER pressed on a page it opened */
 bool sheet_ends(app *a);
 /* What it is over, for a page it opens: its backdrop and its power rule, and
- * `ctx` theirs; NULL over a screen that has none */
+ * `ctx` theirs if requested; NULL over a screen that has none */
 const menu_style *sheet_over(void **ctx);
 
 #endif

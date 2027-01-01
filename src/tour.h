@@ -11,13 +11,15 @@
  * strip fills, the reward sound plays - and the next step comes on by itself.
  * START skips the rest at any point.
  *
- * Thirteen steps, one per thing to learn, in the order a player needs them:
+ * The lessons, one per thing to learn, in the order a player needs them:
  * move, open (A), back (B), details (X), favorite (Y in the
  * details, where everything a game has is), settings (MENU),
- * leaving a game (MENU, then X), locking the screen (MENU and L2; the Pixel 2
+ * leaving a game (MENU, then X), a screenshot, recording where available,
+ * locking the screen (MENU and L2; the Pixel 2
  * test of 1.1.1-test.2) and opening it again (SELECT and START held; its
  * test of 1.1.1-test.3: the lesson locked the real launcher, and taught no
- * unlock of its own), music (SELECT), volume, brightness and power. Each is a press, not a reading, so
+ * unlock of its own), Quick Settings (SELECT, then a game exercise),
+ * volume, brightness and power. Each is a press, not a reading, so
  * the minute it takes is spent with a thumb on the button rather than on a
  * page of text; MENU > Controls stays the list to look things up in. The
  * shoulders ride on two of them as a note, with no step of their own: L1/R1
@@ -76,7 +78,7 @@ typedef enum {
 	TOUR_WELCOME,
 	TOUR_MOVE, TOUR_A, TOUR_B, TOUR_X, TOUR_FAV,
 	TOUR_MENU, TOUR_QUIT, TOUR_SHOT, TOUR_RECORD, TOUR_LOCK, TOUR_UNLOCK,
-	TOUR_SELECT, TOUR_VOL, TOUR_BRIGHT, TOUR_POWER,
+	TOUR_SELECT, TOUR_QUICK, TOUR_VOL, TOUR_BRIGHT, TOUR_POWER,
 	TOUR_STICKS,
 	TOUR_THEME, TOUR_HOME, TOUR_SAVER, TOUR_SOUNDS, TOUR_MUSIC,
 	TOUR_FINISH,
@@ -104,7 +106,7 @@ typedef enum {
 #define TOUR_LESSONS      (TOUR_POWER - TOUR_MOVE + 1)
 
 /* The five that ask, after them, and the sticks step between where the
- * handheld has it. The progress strip counts them all: 19, or 18 on a card
+ * handheld has it. The progress strip counts them all: 20, or 19 on a card
  * with no menu music, and one more with each of Record a Game and the sticks
  * step. */
 #define TOUR_FIRST_CHOICE TOUR_THEME
@@ -333,6 +335,12 @@ typedef struct {
 /* The cheer Zyper says for lesson `i` (0 to TOUR_LESSONS - 1). */
 const char *tour_cheer(int i);
 
+/* The two game exercises. After B lifts the sheet, the Quick Settings
+ * exercise asks for one more B. Leave a Game waits for X again. */
+typedef enum {
+	TG_PLAY, TG_MENU, TG_SHEET, TG_RETURN
+} tour_game_stage;
+
 /* What the step model keeps. Read by the drawing; written only here. */
 typedef struct {
 	tour_step step;
@@ -343,6 +351,7 @@ typedef struct {
 	uint32_t  done_at;
 	float     a0;            /* where its loop was when the press landed */
 	int       moves;         /* the move step: presses so far */
+	tour_game_stage game;    /* Leave a Game and Quick Settings */
 	bool      jumped;        /* the move step: an L1/R1 jump of the player's,
 	                          * which is no move but ends the demonstration */
 	int       pos;           /* where its little shelf is going, -2 to 2 */
@@ -667,6 +676,8 @@ void tour_pose_demo(tour *t, uint32_t now, int ms);
 /* And the player's first half `ms` ago: Leave a Game's MENU pressed (its
  * check on, the menu open), Unlock the Screen's SELECT and START held. */
 void tour_pose_held(tour *t, uint32_t now, int ms);
+/* A game exercise (TOUR_QUIT, TOUR_QUICK) come to rest at one of its stages */
+void tour_pose_game(tour *t, tour_game_stage at, uint32_t now);
 /* And Record a Game's buttons let go too soon, `ms` ago. */
 void tour_pose_short(tour *t, uint32_t now, int ms);
 /* And Settings landed by another button than MENU: SELECT held, or, `stick`,

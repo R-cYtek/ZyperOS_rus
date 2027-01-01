@@ -27,9 +27,9 @@
  * position 1. About 31 dB, so about 1.6 dB a press. Players found 172 too
  * loud at night (1.0.5, Discord: "one or two steps between mute and the
  * lowest"), so since 1.0.6 the floor is two of those steps lower: position 1
- * is raw 163 and 2 is 168, both under the old lowest, 3 is about it (173),
- * and the top is as it was. About 34 dB, 1.8 dB a press, and the twenty
- * positions, their bar and the levels kept on the card all as they were.
+ * is raw 163 and 2 is 168. The speaker table keeps both and the top.
+ * Its larger steps up to raw 220 at position 10 leave smaller steps above.
+ * The numbers kept on the card are still positions, not raw values.
  *
  * Headphones (Apple EarPods): walked up from quiet to the most wanted - full
  * volume was a step too far, raw 244 is the top. The floor was walked down
@@ -37,9 +37,9 @@
  * 3.3 dB a press; EarPods are efficient, and a less sensitive pair will want
  * a different floor, as on the Brick.
  *
- * The constants are the windows that put positions 1 and 20 exactly on those
- * raw values with aout_level_to_raw's rounding: speaker 0-97, headphones
- * 11-188, in attenuation (the speaker's 0-87 until 1.0.6).
+ * Keep the original speaker attenuation window as a reference for the
+ * shared RK817 checks. Only the headphone window still uses that formula
+ * on the Pixel 2.
  *
  * Kept as ATTENUATION from 255 (rk817_levels.h says why). Diatom's Pixel port
  * uses the same numbers: change one, change the other. */
@@ -48,7 +48,11 @@
 #define HP_ATT_TOP    11
 #define HP_ATT_BOTTOM 188
 
+#include "../pixel2speaker.h"
+#define RK_GAIN_HEADPHONES pixel2_headphone_gain
+#define RK817_SPEAKER_RAW pixel2_speaker_raw
 #include "rk817_levels.h"
+#undef RK817_SPEAKER_RAW
 
 /* sysfs, 0-255, 0 dark. The device tree's brightness-levels table sends 1 to 17
  * all to the same output (a PWM duty of 1666 of 25000 ns) and is one-to-one

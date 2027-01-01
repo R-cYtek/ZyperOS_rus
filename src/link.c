@@ -468,8 +468,12 @@ static void lost(link_news why)
 	if (!g.over && g_ops->notice) g_ops->notice(why, g.peer);
 }
 
+static unsigned g_link_session;
+unsigned link_radio_session(void) { return g_link_session; }
+
 static void linked(void)
 {
+	g_link_session++;
 	g.st = LINK_LINKED;
 	g.heard_at = g.sent_at = now();
 	fprintf(stderr, "link: linked with %s at %s as the %s\n", g.peer, g.peer_addr,
@@ -908,6 +912,7 @@ void link_game_over(void)
 void link_stop(void)
 {
 	if (!g_ops) return;
+	g_link_session++;
 	/* Twice: a datagram can be lost, and the other one would wait
 	 * LINK_LOST_MS for a beat to say what this says at once */
 	if (g.st == LINK_LINKED && g.sock >= 0) {

@@ -846,7 +846,7 @@ void plat_ending(bool on)
 extern char **environ;
 
 /* The environment a child starts with: this process's, with `envkv` laid over
- * it - each "KEY=VALUE" replacing any KEY already there. Built BEFORE the fork
+ * it - each "KEY=VALUE" replaces KEY and a bare "KEY" omits it. Built BEFORE the fork
  * and handed to execve, so between fork and exec the child calls nothing but
  * chdir, setsid, execve, write and _exit.
  *
@@ -874,7 +874,7 @@ static char **child_environ(const char *const envkv[])
 		bool replaced = false;
 
 		for (k = 0; k < add && !replaced; k++)
-			replaced = !strncmp(envkv[k], environ[i], klen) && envkv[k][klen] == '=';
+			replaced = !strncmp(envkv[k], environ[i], klen) && (!envkv[k][klen] || envkv[k][klen] == '=');
 		if (!replaced) out[n++] = environ[i];
 	}
 	for (k = 0; k < add; k++)

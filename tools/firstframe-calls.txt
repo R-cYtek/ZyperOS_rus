@@ -16,6 +16,7 @@ appearance_id
 appearance_parse
 apps_closed back from a port, whether Apps has a shelf to come back to: two looks into the has line, which is in memory
 apps_no_say why an app did not start, said once: only after a frame of the home (last_render), so none of it is before the first
+apps_receive never before the first frame: last_render says that one was drawn
 apps_tick before the start is over it only compares the look's number in memory: the store, the card and the packs' files wait for late_work_start_over() inside it
 art_begin
 art_status
@@ -87,7 +88,7 @@ db_paths_ready
 db_set_str
 db_shutdown
 db_write_boot_env
-desk_asks two pointers kept, desk mode only
+desk_asks three pointers kept, desk mode only
 dev_ssh_tick
 dev_usb_on
 devmode_usb
@@ -97,6 +98,7 @@ dl_news_watch
 dlq_on_step
 dlq_wait
 downloads_test
+draw_shelf a pose alone: --shelf-press l2 or r2 with --shot-at
 ds_keys_set
 empty_watch
 es_art_hooks Box Art's questions about EmulationStation's pictures, set once at the start, before a page or a run can ask: function pointers kept in memory, no look at the card

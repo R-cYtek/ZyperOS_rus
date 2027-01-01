@@ -50,8 +50,9 @@ static int           g_pw, g_ph;    /* the panel, landscape */
 static float         g_zoom;        /* window points a panel pixel (0 until set) */
 static bool          g_face = true; /* the handheld drawn around the screen */
 static bool          g_help;
-static void        (*g_quick)(void);  /* `quick` and `lock` (desk_asks) */
+static void        (*g_quick)(void);  /* `quick`, `lock` and `pin` (desk_asks) */
 static bool        (*g_lock)(void);
+static const char *(*g_pin)(void);
 static double        g_hz = 60;
 
 /* The buttons held by desk mode's own ways in (keys, mouse, controller,
@@ -71,10 +72,11 @@ static int            g_npower;
 
 /* ---- what this run is ---------------------------------------------------- */
 
-void desk_asks(void (*quick)(void), bool (*lock)(void))
+void desk_asks(void (*quick)(void), bool (*lock)(void), const char *(*pin)(void))
 {
 	g_quick = quick;
 	g_lock = lock;
+	g_pin = pin;
 }
 
 bool desk_on(void)
@@ -1424,6 +1426,11 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		reply(fd, g_lock && g_lock() ? "{\"ok\":true}"
 		                        : "{\"ok\":false,\"error\":\"locked already, or in the tutorial\"}");
 		g_dirty = true;
+	} else if (!strcmp(verb, "pin")) {
+		/* File Transfer's (hare_pin), as its page shows it: its figures are
+		 * drawn one by one, and the log says a string once, so it does not
+		 * say where the PIN has a figure twice */
+		reply(fd, "{\"ok\":true,\"pin\":\"%s\"}", g_pin ? g_pin() : "");
 	} else if (!strcmp(verb, "quit")) {
 		SDL_Event q;
 		SDL_zero(q);
@@ -1433,7 +1440,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 	} else {
 		reply(fd, "{\"ok\":false,\"error\":\"state | press|release|tap BUTTON[+BUTTON] [MS] | menu-clock 0|1 | latency BUTTON | "
 		          "shot FILE.png [window] | wait-frames N | stats | zoom N | frame 0|1 | hints [0|1] | help [0|1] | "
-		          "stick l|r X Y | afresh | power-clock 0|1 | lock | quick | quit\"}");
+		          "stick l|r X Y | afresh | power-clock 0|1 | lock | quick | pin | quit\"}");
 	}
 	free(line);
 }

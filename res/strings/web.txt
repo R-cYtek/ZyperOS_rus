@@ -535,6 +535,34 @@ vi = Tải về
 ko = 다운로드
 ru = Скачать
 
+[web.video.preview]
+note = Play button on a video in Album or a folder. %s is the file name.
+en = Preview %s
+zh-Hans = 预览 %s
+es = Vista previa de %s
+pt-BR = Prévia de %s
+fr = Aperçu de %s
+de = Vorschau von %s
+ja = %s をプレビュー
+it = Anteprima di %s
+vi = Xem trước %s
+ko = %s 미리 보기
+ru = Предпросмотр %s
+
+[web.video.unavailable]
+note = The browser cannot decode the preview. The original download is still available.
+en = This browser cannot play this video. Download the original file.
+zh-Hans = 无法播放此视频。请下载原文件。
+es = Este navegador no puede reproducir el vídeo. Descarga el archivo original.
+pt-BR = Este navegador não consegue reproduzir o vídeo. Baixe o arquivo original.
+fr = Ce navigateur ne peut pas lire cette vidéo. Téléchargez le fichier original.
+de = Dieser Browser kann das Video nicht abspielen. Lade die Originaldatei herunter.
+ja = このブラウザーでは動画を再生できません。元のファイルをダウンロードしてください。
+it = Questo browser non può riprodurre il video. Scarica il file originale.
+vi = Trình duyệt này không phát được video. Hãy tải tệp gốc xuống.
+ko = 이 브라우저에서는 동영상을 재생할 수 없어요. 원본 파일을 다운로드하세요.
+ru = Этот браузер не может воспроизвести видео. Скачайте исходный файл.
+
 [web.act.rename]
 note = A row's menu, and the button of the rename question
 en = Rename

@@ -77,8 +77,9 @@ class Sheet:
             row = ''.join((letter[self.g[y][x]] if self.g[y][x] else '.') * 2 for x in range(x0, x1 + 1))
             out += [row, row]
         return out
-def write(folder, key, name, description, colors, case, poses, box, still, frames):
-    """poses: name -> Sheet; box: the moving part in 128 cells (last cells included); frames: [(pose, ms)]."""
+def write(folder, key, name, description, colors, case, poses, box, still, frames, body=None):
+    """poses: name -> Sheet; box: the moving part in 128 cells (last cells included); frames: [(pose, ms)];
+    body: the first and the last column of the thing itself, where a mark hangs out at one side of it."""
     os.makedirs(os.path.join(folder, 'poses'), exist_ok=True)
     with open(os.path.join(folder, 'palette.txt'), 'w') as f:
         for i, (n, (h, note)) in enumerate(colors.items()): f.write('%s %s %s\n' % (LETTERS[i], h, note))
@@ -88,4 +89,5 @@ def write(folder, key, name, description, colors, case, poses, box, still, frame
     x0, y0, x1, y1 = box
     scene = {'key': key, 'name': name, 'description': description, 'region': [2 * x0, 2 * y0, 2 * (x1 - x0 + 1), 2 * (y1 - y0 + 1)],
              'still': still, 'frames': [[n, ms] for n, ms in frames]}
+    if body: scene['body'] = [2 * body[0], 2 * (body[1] - body[0] + 1)]
     open(os.path.join(folder, 'scene.json'), 'w').write(json.dumps(scene, indent=1) + '\n')

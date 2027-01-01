@@ -11,26 +11,23 @@
 
 #include "hudglyphs.h"
 
-/* The pill, in units */
+/* The corner box, in units */
 #define H      ((float)DS_REC_PILL)
 #define PAD    ((float)DS_REC_PILL_PAD)
 #define DOT_R  (DS_REC_PILL_DOT / 2.0f)
 #define GAP    ((float)DS_REC_PILL_GAP)
 #define WGAP   ((float)DS_REC_PILL_AFTER)
 #define RIM    ((float)DS_RULE)
-#define EDGE   ((float)DS_TOPBAR_IN)   /* from the screen's right edge, where the top bar ends */
-#define TOP    ((float)DS_TOPBAR_MID - H / 2)  /* and in the bar's row, with no bar there too */
-/* How much of its red the far arc of a share's mark has */
 #define FAR    0.55f
-#define UNDER  ((float)DS_REC_PILL_UNDER)
-/* The low-battery disc's left edge from the screen's right one, and a gap */
-#define DISC   ((float)(DS_LOW_DISC_IN + DS_LOW_DISC_R + DS_REC_PILL_UNDER))
+#define CORNER ((float)DS_RADIUS_ROW)
+#define SHARE_W ((float)DS_REC_PILL_SHARE)
 
 void recpill_at(uint32_t ms, recpill_look *l)
 {
 	l->secs = ms / 1000;
 	l->hidden = false;
 	l->share = 0;
+	l->motion = 0;
 	l->lit = ms % DS_MS_REC_BLINK < DS_MS_REC_BLINK / 2;
 	if (ms <= DS_MS_HOLD_REC_WORDS) l->open = 1;
 	else if (ms >= DS_MS_HOLD_REC_WORDS + DS_MS_QUICK) l->open = 0;
@@ -116,7 +113,7 @@ static float time_width(const hudglyph_size *s, const char *t)
 static void said(const recpill_look *l, char *out, size_t n)
 {
 	if (!l->share) time_of(l->secs, out, n);
-	else if (l->share == RECPILL_TV) out[0] = '\0';
+	else if (l->share == RECPILL_TV || l->share == RECPILL_EXIT) out[0] = '\0';
 	else snprintf(out, n, "%d", l->share > 9 ? 9 : l->share);
 }
 
@@ -134,16 +131,18 @@ void recpill_size(float scale, const recpill_look *l, int ww, int *w, int *h)
 {
 	const float words = ww > 0 && !l->share ? ((float)ww + WGAP) * scale * l->open : 0;
 
-	*w = (int)ceilf(words_at(scale, l) + words + PAD * scale);
+	*w = l->share && l->share != RECPILL_TV ? (int)lroundf(SHARE_W * scale)
+	     : (int)ceilf(words_at(scale, l) + words + PAD * scale);
 	*h = (int)lroundf(H * scale);
 }
 
 void recpill_place(float scale, int w, int sw, int under, bool disc, int *x, int *y)
 {
-	const float right = (float)sw - (disc && !under ? DISC : EDGE) * scale;
-
-	*x = (int)lroundf(right) - w;
-	*y = under > 0 ? under + (int)lroundf(UNDER * scale) : (int)lroundf(TOP * scale);
+	(void)scale;
+	(void)under;
+	(void)disc;
+	*x = sw - w;
+	*y = 0;
 }
 
 static float cover(float d) { return fminf(fmaxf(0.5f - d, 0), 1); }
@@ -231,6 +230,18 @@ static void words_pixel(const uint8_t *w, int ww, int wh, float scale, int px, i
 	*b = sb / sa;
 }
 
+/* Distance along the two exposed edges, measured from the bottom right.
+ * Evaluate the circular part only for pixels near the curved border. */
+static float rim_at(float x, float y, float w, float h, float radius, float rim)
+{
+	const float horizontal = w - radius;
+	const float vertical = h - radius;
+
+	if (x >= radius) return w - x;
+	if (y <= vertical) return horizontal + (radius - rim) * 1.57079633f + vertical - y;
+	return horizontal + (radius - rim) * atan2f(radius - x, y - vertical);
+}
+
 void recpill_render(uint32_t *px, int w, int h, int stride, float scale, const recpill_look *l,
                     const uint8_t *words, int ww, int wh, const ds_theme *t)
 {
@@ -243,16 +254,36 @@ void recpill_render(uint32_t *px, int w, int h, int stride, float scale, const r
 	char time[16];
 	int pen = (int)lroundf((PAD + 2 * DOT_R + GAP) * scale * 64);
 
+	const int age = l->motion < 0 ? -l->motion - 1 : l->motion ? l->motion - 1 : 0;
+	const float u = fminf(1, (float)age / DS_MS_TURN);
+	const float light = 1 - fmaxf(0, (float)(age - (DS_MS_TURN - DS_MS_QUICK)) / DS_MS_QUICK);
+	const float opacity = l->share == RECPILL_EXIT ?
+	    1 - ds_in(fmaxf(0, (float)(age - (DS_MS_TURN - DS_MS_EXIT)) / DS_MS_EXIT)) : 1;
+	const float radius = CORNER * scale;
+	const float span = w + h - 2 * radius + (radius - RIM * scale) * 1.57079633f;
+	const float trail = 24 * scale;
+	const float front = ds_turn(u) * (span + trail);
+
+	if (l->share) pen = (int)lroundf(52 * scale * 64) - cell / 2;
 	if (w <= 0 || h <= 0) return;
 	for (int y = 0; y < h; y++) memset(px + (size_t)y * (size_t)stride, 0, (size_t)w * 4);
 	for (int y = 0; y < h; y++)
 		for (int x = 0; x < w; x++) {
 			const float X = (float)x + 0.5f, Y = (float)y + 0.5f;
-			const float d = hypotf(X - fminf(fmaxf(X, r), (float)w - r), Y - r) - r;
+			/* Only the lower left corner has a radius. Clip at the screen's
+			 * own top and right edges without rounding either one. */
+			const float dx = radius - X, dy = Y - (h - radius);
+			const float inset = radius - (dx > 0 && dy > 0 ? hypotf(dx, dy) : fmaxf(dx, dy));
 			uint32_t *o = &px[(size_t)y * (size_t)stride + (size_t)x];
 
-			over_rgb(o, t->edge, cover(d));
-			over_rgb(o, t->surface, cover(d + RIM * scale));
+			over_rgb(o, t->edge, cover(-inset));
+			over_rgb(o, t->surface, cover(RIM * scale - inset));
+			if (l->motion && inset >= 0 && inset < 4 * scale) {
+				const float path = rim_at(X, Y, (float)w, (float)h, radius, RIM * scale);
+				const float behind = front - (l->motion < 0 ? span - path : path);
+
+				if (behind >= 0 && behind < trail) over_rgb(o, t->accent_ink, light * (1 - behind / trail));
+			}
 			/* The dot out is its ring's place kept, a shade of the edge */
 			if (l->share) {
 				over_rgb(o, t->warning, FAR * cover(share_mark((X - cx) / scale, (Y - r) / scale, true) * scale));
@@ -276,6 +307,14 @@ void recpill_render(uint32_t *px, int w, int h, int stride, float scale, const r
 		pen += adv;
 	}
 
+	if (l->share == RECPILL_EXIT) {
+		for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++) {
+				uint32_t *p = &px[(size_t)y * (size_t)stride + (size_t)x];
+
+				*p = (*p & 0xffffffu) | ((uint32_t)lroundf((float)(*p >> 24) * opacity) << 24);
+			}
+	}
 	if (!words || ww <= 0 || l->open <= 0 || l->share) return;
 	/* As much of them as the pill has room for, fading as it closes */
 	for (int y = 0; y < h; y++)

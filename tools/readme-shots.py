@@ -218,7 +218,7 @@ SHOTS={
     'list':('demo','GBA',['--screen','games','--view','list']),
     # MENU > View > Grid (DESIGN.md 11.47): the Game Boy Advance shelf's top,
     # its folders and its square boxes; Favorites, a shelf of every shape
-    # (square cells for an even mix); a game's video snap opened wide
+    # (square cells for an even mix); a game's video, grown to the whole screen
     'grid':('demo','GBA',['--screen','games','--view','grid']),
     'grid-favorites':('demo','FAV',['--screen','games','--view','grid']),
     'grid-snap':('demo','PS1',['--screen','games','--view','grid','--snap','1']),
@@ -258,7 +258,7 @@ SHOTS={
     'media':('demo','PS1',['--screen','games','--media','page','--media-art','{card}/media-art']),
     'media-look':('demo','PS1',['--screen','games','--media','look','--media-art','{card}/media-art']),
     'media-video':('demo','PS1',['--screen','games','--media','video','--media-art','{card}/media-art']),
-    'empty':('empty','',['--ways','usb']),
+    'empty':('empty','ADD',['--ways','usb,add']),
     'tour-theme':('demo','PS1',['--tour','theme','2000','--tour-music','--tour-pick','0']),
     'tour-home':('demo','PS1',['--tour','home','2000','--tour-music','--tour-pick','1']),
     'tour-sounds':('demo','PS1',['--tour','sounds','2000','--tour-music','--tour-pick','1']),
@@ -343,9 +343,11 @@ DARK=['systems','menu','topbar','nowplaying','video-controls','video-full','medi
 # launcher's corner check (shot_corner_clear in src/main.c) reports this after
 # writing a right picture: the charging screen's clock is its own (DESIGN.md
 # 11.25); and the tutorial, which has no corner, on a handheld whose clock was
-# never set, a date only --status can give. Accepted for those shots alone, by
-# its exact words.
+# never set, a date only --status can give. And the Grid's video, which is the
+# whole screen with nothing over it. Accepted for those shots alone, by its
+# exact words.
 CORNER_OWN={'charging':'no corner drawn, though --status gave it something to show',
+            'grid-snap':'no corner drawn, though --status gave it something to show',
             'tour-saver-clock-unset':'no corner drawn, though --status gave it something to show'}
 # MENU > System Update as a card with two system slots sees an update (83 MB,
 # the size of the Pixel 2's two-slot test download, tarikbc/ZyperOS#59)

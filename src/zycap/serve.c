@@ -24,14 +24,13 @@ static void own(int fd)
 	fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
 }
 
-bool serve_open(serve *s, const char *path, int ro)
+bool serve_open(serve *s, const char *path)
 {
 	struct sockaddr_un a = { .sun_family = AF_UNIX };
 	char dir[sizeof s->path], *slash;
 	int probe, r;
 
 	memset(s, 0, sizeof *s);
-	s->ro = ro;
 	s->door = -1;
 	if (strlen(path) >= sizeof a.sun_path || strlen(path) >= sizeof s->path) return false;
 	snprintf(s->path, sizeof s->path, "%s", path);
@@ -66,6 +65,7 @@ bool serve_open(serve *s, const char *path, int ro)
 
 static void drop(serve *s, int i)
 {
+	if (s->p[i].role == CAP_READER) s->readers_epoch++;
 	close(s->p[i].fd);
 	s->p[i] = s->p[--s->n];
 }
@@ -116,6 +116,20 @@ bool serve_kept(const serve *s)
 	return false;
 }
 
+bool serve_all(const serve *s)
+{
+	bool one = false;
+
+	for (int i = 0; i < s->n; i++) {
+		const serve_peer *p = &s->p[i];
+
+		if (p->role != CAP_READER) continue;
+		if (!p->all || one) return false;
+		one = true;
+	}
+	return one;
+}
+
 bool serve_live(const serve *s)
 {
 	for (int i = 0; i < s->n; i++)
@@ -132,6 +146,7 @@ bool serve_hidden(const serve *s)
 	for (int i = 0; i < s->n; i++) {
 		if (s->p[i].role != CAP_SCREEN) continue;
 		if (!s->p[i].clear) return true;
+		if (s->p[i].sensitive && !serve_all(s)) return true;
 		clear = true;
 		live |= s->p[i].live;
 	}
@@ -165,7 +180,7 @@ static uint32_t rate(uint32_t fps) { return fps < 1 ? 1 : fps > 60 ? 60 : fps; }
 
 /* One message of a peer's; false for one that is gone or talks nonsense. *said
  * where a reader's or a screen's word waits for its answer. */
-static bool hear(serve_peer *p, bool *said, bool *more)
+static bool hear(serve *s, serve_peer *p, bool *said, bool *more)
 {
 	union { cap_hello hello; cap_want want; cap_say say; } m;
 	const size_t n = !p->role ? sizeof m.hello : p->role == CAP_READER ? sizeof m.want : sizeof m.say;
@@ -183,9 +198,12 @@ static bool hear(serve_peer *p, bool *said, bool *more)
 		    (m.hello.role != CAP_READER && m.hello.role != CAP_SCREEN))
 			return false;
 		p->role = m.hello.role;
+		p->output = -1;
+		if (p->role == CAP_READER) s->readers_epoch++;
 		p->fps = rate(m.hello.fps);
 		p->size = m.hello.size == CAP_HALF ? CAP_HALF : CAP_WHOLE;
-		p->share = m.hello.share != 0;
+		p->share = m.hello.share == CAP_SHARE || m.hello.share == CAP_SHARE_ALL;
+		p->all = m.hello.share == CAP_SHARE_ALL;
 		memcpy(p->name, m.hello.name, sizeof m.hello.name);
 		p->name[sizeof p->name - 1] = '\0';
 		fprintf(stderr, "zycap: %s %s\n", p->role == CAP_READER ? "reader" : "screen", p->name);
@@ -195,9 +213,10 @@ static bool hear(serve_peer *p, bool *said, bool *more)
 		p->size = m.want.size == CAP_HALF ? CAP_HALF : CAP_WHOLE;
 		p->asked = *said = true;
 	} else {
-		p->live = m.say.say == CAP_LIVE;
+		p->sensitive = m.say.say == CAP_SENSITIVE;
+		p->live = p->sensitive || m.say.say == CAP_LIVE;
 		p->clear = p->live || m.say.say == CAP_CLEAR;
-		p->owed[p->owes++] = p->live ? CAP_LIVE : p->clear ? CAP_CLEAR : CAP_HIDE;
+		p->owed[p->owes++] = p->live ? m.say.say : p->clear ? CAP_CLEAR : CAP_HIDE;
 		*said = true;
 	}
 	return true;
@@ -210,7 +229,7 @@ static void hear_all(serve *s, int i, bool *said, bool *clear)
 	bool more = true, now = false;
 
 	while (more)
-		if (!hear(&s->p[i], said, &more)) {
+		if (!hear(s, &s->p[i], said, &more)) {
 			fprintf(stderr, "zycap: %s is gone\n", s->p[i].name[0] ? s->p[i].name : "a caller");
 			/* A reader and a screen say who they are as they come: one
 			 * that went without a word is serve_open's of another */
@@ -221,7 +240,11 @@ static void hear_all(serve *s, int i, bool *said, bool *clear)
 			}
 			drop(s, i);
 			break;
-		} else if (more && s->p[i].role == CAP_SCREEN) now = s->p[i].clear;
+		} else if (more && s->p[i].role == CAP_SCREEN) {
+			/* A live-only frame may still have another program behind it.
+			 * Only a fully clear frame can release a handover block. */
+			now = s->p[i].clear && !s->p[i].live;
+		}
 	if (now) *clear = true;
 }
 
@@ -257,7 +280,7 @@ bool serve_turn(serve *s, int ms)
 }
 
 /* The welcome, a reader's with the memory's descriptor */
-static void welcome(serve *s, serve_peer *p, uint32_t fps, uint32_t size)
+static void welcome(serve_peer *p, uint32_t fps, uint32_t size)
 {
 	cap_welcome w = { CAP_MAGIC, CAP_VERSION, 1, fps, size };
 	union { char b[CMSG_SPACE(sizeof(int))]; struct cmsghdr h; } c;
@@ -274,7 +297,7 @@ static void welcome(serve *s, serve_peer *p, uint32_t fps, uint32_t size)
 		h->cmsg_level = SOL_SOCKET;
 		h->cmsg_type = SCM_RIGHTS;
 		h->cmsg_len = CMSG_LEN(sizeof(int));
-		memcpy(CMSG_DATA(h), &s->ro, sizeof(int));
+		memcpy(CMSG_DATA(h), &p->output, sizeof(int));
 	}
 	(void)!sendmsg(p->fd, &m, MSG_NOSIGNAL);   /* one that went is seen at the next turn */
 }
@@ -285,7 +308,7 @@ void serve_answer(serve *s, uint32_t fps, uint32_t size)
 		serve_peer *p = &s->p[i];
 
 		if (p->asked && !p->met) {
-			welcome(s, p, fps, size);
+			welcome(p, fps, size);
 			p->met = true;
 		} else if (p->asked) {
 			const cap_note a = { CAP_CHANGED, fps, size };

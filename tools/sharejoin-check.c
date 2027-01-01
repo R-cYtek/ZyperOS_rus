@@ -15,6 +15,7 @@ static int g_port80;
 #include "../src/httpd.h"
 #include "../src/p2.h"
 #include "../src/db.h"
+#include "../src/localaddress.h"
 #include "../src/usblink.h"
 #include "../src/webway.h"
 #include "joins.h"
@@ -51,6 +52,8 @@ static webway g_via;
 static p2_state g_p2 = P2_OFF;
 static char g_typed[64];
 
+static bool on_cable(void) { return g_via.kind == WEBWAY_CABLE; }
+
 p2_state p2_state_now(void) { return g_p2; }
 static bool screenshare_on(void) { return g_share_on; }
 static const char *screenshare_host(void) { return HOME; }
@@ -68,6 +71,7 @@ static bool g_named, g_no_name;
 bool mdns_start(const char *ifname, const char *addr, bool probe) { (void)ifname; (void)addr; (void)probe; return g_named = !g_no_name; }
 void mdns_stop(void) { g_named = false; }
 void mdns_poll(unsigned now) { (void)now; }
+bool mdns_ready(void) { return g_named; }
 const char *mdns_name_at(const char *addr) { return g_named && !strcmp(addr, HOME) ? "zyperos.local" : NULL; }
 
 #include ADDRESS_LOOK
@@ -125,7 +129,7 @@ static const char *told(const char *asked)
 
 int main(void)
 {
-	char want[1024], sheet[1024];
+	char want[1024], sheet[1024], local[80];
 	const int zero = 0;
 
 	/* A port that is free here, in 80's place */
@@ -151,11 +155,13 @@ int main(void)
 		CHECK(!strcmp(said, sheet), "its check on port 80 is sent to the share's page, so the sign-in sheet opens");
 	}
 	CHECK(!strstr(sheet, "PIN") && !strchr(sheet, '#') && !strstr(sheet, "k=") && !strstr(sheet, "pin="), "with no key and no PIN in the answer");
-	CHECK(!strcmp(g_typed, "zyperos.local"), "and the address to type needs no number");
+	/* The screen's two lines (code_show, src/shareview_screen.c): the number, then the name */
+	CHECK(!strcmp(g_typed, HOME), "and the address to type, the number, needs no port");
+	CHECK(local_address(local, sizeof local, g_typed) && !strcmp(local, "zyperos.local"), "nor does the name under it");
 	{
-		char at_end[80];
+		char at_end[96];
 
-		snprintf(at_end, sizeof at_end, "/?%s\r\n", g_typed);
+		snprintf(at_end, sizeof at_end, "/?%s\r\n", local);
 		CHECK(strstr(sheet, at_end), "which is the one that the sheet's page is told to say");
 	}
 
@@ -169,7 +175,7 @@ int main(void)
 	/* No name to be had: the page says its number, as the handheld's screen does */
 	g_share_on = false; pass();
 	g_no_name = g_share_on = true; later();
-	CHECK(!strcmp(told("iphone-check"), want) && !strcmp(g_typed, HOME), "with no name the sheet is told none");
+	CHECK(!strcmp(told("iphone-check"), want) && !strcmp(g_typed, HOME) && !local_address(local, sizeof local, g_typed), "with no name the sheet is told none, and the screen has the number alone");
 	g_no_name = false;
 	/* The end: the door, the name, the DNS and the network */
 	g_share_on = false; pass();
@@ -184,7 +190,7 @@ int main(void)
 	/* The cable: the number and the port, and port 80 stays free */
 	webway_open(&g_via, HOT_WATCH, WEBWAY_CABLE);
 	g_share_on = true; later();
-	CHECK(!strcmp(told("iphone-check"), "refused") && !g_named && !strcmp(g_typed, HOME ":81"), "over the cable neither port 80 nor the name is taken");
+	CHECK(!strcmp(told("iphone-check"), "refused") && !g_named && !strcmp(g_typed, HOME ":81") && !local_address(local, sizeof local, g_typed), "over the cable neither port 80 nor the name is taken");
 	webway_close(&g_via);
 	if (fails) return 1;
 	puts("sharejoin-check: ok");

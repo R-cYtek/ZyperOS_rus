@@ -34,6 +34,7 @@ typedef struct {
 } mix_client;
 
 #include "mixlevels.h"
+#include "mixsession.h"
 #include "btvol.h"
 
 typedef struct {
@@ -60,7 +61,7 @@ typedef struct {
 
 static inline bool mix_enabled(void)
 {
-	const char *name = getenv("ZYPEROS_MIX_V1");
+	const char *name = mix_name();
 	return name && name[0];
 }
 
@@ -87,7 +88,7 @@ static inline int mix_socket_at(bool server, const char *name)
 
 static inline int mix_socket(bool server)
 {
-	return mix_socket_at(server, getenv("ZYPEROS_MIX_V1"));
+	return mix_socket_at(server, mix_name());
 }
 
 static inline int mix_send(int fd, const mix_request *req, int share)
@@ -143,7 +144,7 @@ fail:
 
 static inline bool mix_join_gain(mix_client *s, enum mix_source source, float local_gain)
 {
-	return mix_join_at(s, source, local_gain, getenv("ZYPEROS_MIX_V1"));
+	return mix_join_at(s, source, local_gain, mix_name());
 }
 
 static inline bool mix_join(mix_client *s, enum mix_source source)

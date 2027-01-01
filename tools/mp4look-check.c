@@ -47,6 +47,15 @@ int main(void)
 	mp4l_bars_t b;
 	int i, look;
 
+	/* A backwards step crosses zero without leaving the angle range. */
+	{
+		mp4l_disc d = { .ang = 1.0f };
+		mp4l_disc_step(&d, 20, -1.0f, 145);
+		near("back across zero", d.ang, 357, 0.001);
+		mp4l_disc_step(&d, 20, 1.0f, 145);
+		near("forward across zero", d.ang, 1, 0.001);
+	}
+
 	memset(full, 255, sizeof full);
 
 	/* The words: each look's, round; one nobody knows is the default, Cassette */
@@ -217,6 +226,87 @@ int main(void)
 			near("the needle on its song's ring", hypotf(nx, ny), r, 0.01);
 			if (at < 20 || at > 75) fail("the needle off the record's lower right (degrees)", at, 45);
 		}
+	}
+
+	/* A paused record's previous frame can be almost a second old.
+	 * The look treats more than 250 ms as a gap. */
+	{
+		const unsigned idle[] = { 16, 200, 250, 251 };
+		for (int i = 0; i < 4; i++) {
+			mp4l_disc d = { .ang = 180, .known = true, .arm = 145 };
+			mp4l_wind w = { 0 };
+			const unsigned press = 1000 + idle[i];
+			const float dt = idle[i] > 250 ? 0 : (float)idle[i];
+			mp4l_disc_seek(&w, 1, press, -1, 60, 50);
+			mp4l_disc_frame(&d, dt, 0, 150, &w, press);
+			printf("paused %u ms: %.2f degrees on press\n", idle[i], d.ang - 180);
+			near("no winding before Left", d.ang, 180, .001);
+			if (dt > 0 && d.arm <= 145) fail("the arm has its own clock", d.arm, 150);
+			mp4l_disc_frame(&d, 16, 0, 150, &w, press + 16);
+			near("16 ms of rewind", d.ang, 172.32, .001);
+		}
+		mp4l_disc d = { .ang = 180 };
+		mp4l_wind w = { 0 };
+		mp4l_disc_seek(&w, 7, 100, -1, 80, 70);
+		mp4l_disc_frame(&d, 204, 0, 0, &w, 104);
+		near("four ms after Left", d.ang, 178.08, .001);
+		d.ang = 180;
+		mp4l_disc_seek(&w, 7, 400, -1, 70, 60);
+		mp4l_disc_frame(&d, 16, 0, 0, &w, 400);
+		near("repeat does not stop rotation", d.ang, 172.32, .001);
+		mp4l_disc_seek(&w, 7, 413, 1, 60, 70);
+		mp4l_disc_frame(&d, 16, 0, 0, &w, 416);
+		near("only three ms of Right", d.ang, 173.76, .001);
+	}
+
+	/* Only a seek that moved the playhead may start the record winding.
+	 * Hold through the first repeat delay, then every 90 ms. */
+	{
+		mp4l_disc dk = { .ang = 3.0f };
+		mp4l_wind w = { 0 };
+		const unsigned play = 5;
+		float was;
+		int dir;
+
+		mp4l_disc_step(&dk, 0, 1, 145);
+		mp4l_disc_seek(&w, play, 0, -1, 100, 90);
+		for (unsigned ms = 0; ms < 600; ms += 15) {
+			if (ms >= 300 && (ms - 300) % 90 == 0)
+				mp4l_disc_seek(&w, play, ms, -1, 90, 88);
+			dir = mp4l_disc_wind(&w, play, ms, true, false);
+			was = dk.ang;
+			mp4l_disc_step(&dk, 15, mp4l_disc_speed(1, dir), 150);
+			if (dir != -1 || remainderf(dk.ang - was, 360) >= 0 || dk.ang < 0 || dk.ang >= 360)
+				fail("Left held turns back through zero", dk.ang, was);
+		}
+		if (dk.arm <= 145 || dk.arm >= 150) fail("the arm still glides", dk.arm, 149);
+		dir = mp4l_disc_wind(&w, play, 740, false, false);
+		near("release restores the playing speed", mp4l_disc_speed(1, dir), 1, 0);
+		mp4l_disc_seek(&w, play, 800, -1, 4, 0);
+		dir = mp4l_disc_wind(&w, play, 820, false, false);
+		was = dk.ang;
+		mp4l_disc_step(&dk, 20, mp4l_disc_speed(0, dir), dk.arm);
+		if (remainderf(dk.ang - was, 360) >= 0) fail("a short tap while paused", dir, -1);
+		mp4l_disc_seek(&w, play, 830, 1, 0, 10);
+		dir = mp4l_disc_wind(&w, play, 830, false, true);
+		if (mp4l_disc_speed(0, dir) <= 1) fail("Right immediately after Left", dir, 1);
+		dir = mp4l_disc_wind(&w, play, 830 + DS_MS_QUICK, false, false);
+		near("paused again", mp4l_disc_speed(0, dir), 0, 0);
+		mp4l_disc_seek(&w, play, 990, -1, 1, 0);
+		mp4l_disc_seek(&w, play, 1000, -1, 0, 0);
+		near("clamped repeat cancels rewind", mp4l_disc_wind(&w, play, 1010, true, false), 0, 0);
+		mp4l_disc_seek(&w, play, 1100, 1, 99.9, 99);
+		near("Right clamped behind the last report", mp4l_disc_wind(&w, play, 1100, false, true), 0, 0);
+		mp4l_disc_seek(&w, play, 1200, -1, 20, 10);
+		near("new PLAY at the same queue index", mp4l_disc_wind(&w, play + 1, 1210, true, false), 0, 0);
+		mp4l_disc_seek(&w, play, 1300, -1, 10, 0);
+		near("hidden screen", mp4l_disc_wind(&w, 0, 1310, true, false), 0, 0);
+		near("back on the same song", mp4l_disc_wind(&w, play, 1320, true, false), 0, 0);
+		was = dk.ang;
+		mp4l_disc_step(&dk, 20, mp4l_disc_speed(1, 0), dk.arm + 12);
+		near("a position correction only moves the arm", remainderf(dk.ang - was, 360), 4, 0.001);
+		mp4l_disc_seek(&w, play, 1400, -1, 20, 10);
+		near("a gap drops a stale hold", mp4l_disc_wind(&w, play, 1900, true, false), 0, 0);
 	}
 
 	/* The cassette's styles: every word back, Pinstripe the default and for

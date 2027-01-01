@@ -69,6 +69,7 @@ struct input_event { struct timeval time; uint16_t type, code; int32_t value; };
 #define NLONGS(n) (((n) + BITS_PER_LONG - 1) / BITS_PER_LONG)
 #define HAS(bits,b) ((bits[(b) / BITS_PER_LONG] >> ((b) % BITS_PER_LONG)) & 1)
 static int jack = -1;
+static bool pkdev_unknown_headphone_gain;
 /* The handheld's MENU and battery's empty voltage (portkeys.c's, from its
  * profile): the Pixel 2's */
 static int menu_code = PK_BTN_MENU, batt_empty_mv = PX2_BATT_EMPTY_MV;
@@ -769,6 +770,10 @@ static bool stopped(int pid)
 }
 static int app_usleep(useconds_t us) { app_naps++; mono_ms += us / 1000; return 0; }
 static void app_pause_checks(void);
+/* A menu's end (menu_ended) takes over the viewers that the launcher counted
+ * (pill_adopt, its own check in share-handoff-check.py): how often it did */
+static int adopts;
+static void pill_adopt(void) { adopts++; }
 #define usleep app_usleep
 #include "portkeys-app-pause.inc"
 #undef usleep
@@ -947,13 +952,14 @@ static void menu_fb_checks(void)
 	int r;
 
 	/* MENU's lock: opened (Continue), the port goes on where it was */
-	applies = nights = 0;
+	applies = nights = adopts = 0;
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_CONTINUE << 8);
 	ck(r == 1 && !strcmp(trail, go_on),
 	   "the lock: the port stopped, the launcher's lock, then its frame back, its queues emptied, it goes on");
 	if (strcmp(trail, go_on)) fprintf(stderr, "  trail: %s\n", trail);
 	ck(applies == 1, "the level written once by this side after a launcher had the codec");
 	ck(nights == 1, "Night Mode read again: Quick Settings in the menu may have changed it");
+	ck(adopts == 1, "the viewers counted under the menu taken over once: no sound for them again");
 	/* Auto Off or the battery while locked: POWER, the port going on first
 	 * as after POWER in the menu, and launch.sh ending it */
 	r = fb_run(true, PORT_MENU_LOCK_ARG, PORT_MENU_POWER << 8);
@@ -1454,9 +1460,10 @@ static void menu_waiting_checks(void)
 	split_fixture = false;
 	/* Keep Waiting: the port's group stopped, its loading screen kept, the
 	 * launcher waited for, the screen back, the queues emptied, it goes on */
-	applies = 0;
+	applies = adopts = 0;
 	r = waiting_run(false, PORT_MENU_CONTINUE << 8, false);
 	ck(applies == 1, "the level written once after the menu over a port still starting too");
+	ck(adopts == 1, "and the viewers counted under it taken over once");
 	snprintf(want, sizeof want, "kill -900 STOP|still 51|follower held|launcher %s|launcher ended|follower on|"
 	         "loading screen back|queues emptied 900|kill -900 CONT|", PORT_MENU_WAITING);
 	ck(r == 1 && menu_reaped == 1 && !strcmp(trail, want),
@@ -2107,6 +2114,11 @@ int main(void)
 	reset(); has_menu[0] = has_vol[1] = true; eof_device = 1; tune_unread = 0; jack = fds[1].fd;
 	run_loop();
 	ck(jack == -1 && tune_unread == 1, "the jack's device gone, the speaker's tuning is told");
+	reset(); has_menu[0] = has_vol[1] = true; eof_device = 1; jack = fds[1].fd;
+	pkdev_unknown_headphone_gain = true;
+	run_loop();
+	ck(jack == -1 && plugs == 1, "the Pixel 2 jack gone: reapply gain before a key press");
+	pkdev_unknown_headphone_gain = false;
 	jack = -1;
 	reset(); has_menu[0] = has_vol[1] = true; ready = 1; vpad_home = true;
 	put(0, 1000000, EV_KEY, PK_BTN_MENU, 1); put(0, 1000050, EV_KEY, PK_BTN_MENU, 0);

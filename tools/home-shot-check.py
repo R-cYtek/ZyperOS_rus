@@ -318,7 +318,7 @@ def in_pad(image, card):
     x1 = card[1]
     return len(set(image.crop((x1 - 26, CARD_TOP + 24, x1 - 2, CARD_BOTTOM - 24)).convert('RGB').getdata())) == 1
 for theme in ('light','dark'):
-    ways={w:shot(empty,f'empty-{w}-{theme}','--ways',w,'--theme',theme) for w in ('usb','wifi','both','none')}
+    ways={w:shot(empty,f'empty-{w}-{theme}','--ways',w+',add','--theme',theme) for w in ('usb','wifi','both','none')}
     for w,image in ways.items():
         assert same(image.crop((0,0,1024,CARD_TOP)),ways['usb'].crop((0,0,1024,CARD_TOP))), f'{w} {theme}: heading'
         assert same(image.crop((0,CARD_BOTTOM,1024,768)),ways['usb'].crop((0,CARD_BOTTOM,1024,768))), f'{w} {theme}: foot'
@@ -329,7 +329,7 @@ for theme in ('light','dark'):
     assert same(left(ways['usb']),left(ways['both'])) and same(left(ways['wifi']),left(ways['none']))
     assert same(right(ways['wifi']),right(ways['both'])) and same(right(ways['usb']),right(ways['none']))
     assert not same(left(ways['usb']),left(ways['wifi'])) and not same(right(ways['usb']),right(ways['wifi']))
-    brick=shot(empty,f'empty-brick-{theme}','--ways','none,brick','--theme',theme)
+    brick=shot(empty,f'empty-brick-{theme}','--ways','none,brick,add','--theme',theme)
     assert in_pad(brick,CARD_L) and in_pad(brick,CARD_R), f'brick {theme}: a card overflows'
     assert not same(left(brick),left(ways['none'])) and not same(right(brick),right(ways['none']))
 # Music alone gives a playable MP4 shelf. The file transfer cards stay on an empty card.

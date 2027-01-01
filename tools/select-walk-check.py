@@ -103,7 +103,7 @@ def module(name, path):
 class Run:
     """One launcher on a card of its own, with `env` over the desk's"""
 
-    def __init__(self, c, name, env=None, card=None):
+    def __init__(self, c, name, env=None, card=None, device='pixel2', menu_button=None):
         self.dir = c.tmp / name
         self.dir.mkdir(exist_ok=True)
         self.card = card or c.card(name)
@@ -120,8 +120,10 @@ class Run:
         e.update({k: str(v) for k, v in (env or {}).items()})
         log = self.dir / 'log'
         with open(log, 'w') as out:
-            self.proc = subprocess.Popen([str(c.binary), '--device', 'pixel2'], env=e, stdout=out,
-                                         stderr=subprocess.STDOUT)
+            cmd = [str(c.binary), '--device', device]
+            if menu_button:
+                cmd.extend(['--menu-button', menu_button])
+            self.proc = subprocess.Popen(cmd, env=e, stdout=out, stderr=subprocess.STDOUT)
         self.w = dw.Walk(self.sock, self.proc, log)
 
     def __enter__(self):
@@ -238,6 +240,30 @@ class Checks:
         self.rs.demo_card(card, None, {'artwork': {}})
         return card
 
+    def menuquick(self):
+        with Run(self, 'menuquick') as r:
+            w = r.w
+            if not check(w.up('systems') and w.step('menu', 'Games') and w.to('down', 'Play Time'),
+                         'MENU at Home, the cursor on Play Time'):
+                return
+            check('again for Quick Settings' in w.drawn(), 'the first menu names its second press')
+            if not check(w.leaves('menu') and w.at(dw.SHEET), 'a second MENU opens Quick Settings'):
+                return
+            check('Close both' in w.drawn(), 'the sheet names its return path')
+            check(w.step('b', 'Games', 'Play Time'), 'B returns to the same row')
+            check(w.step('menu', dw.SHEET) and w.step('menu', 'systems'), 'MENU closes both layers')
+            check(w.step('menu', 'Games') and w.step('select', dw.SHEET) and w.step('menu', 'systems'),
+                  'MENU closes both after SELECT too')
+            check(w.step('select', dw.SHEET) and w.step('menu', 'systems'), 'direct SELECT returns to Home')
+
+        for stick in ('l3', 'r3'):
+            with Run(self, stick, device='r36s', menu_button=stick) as r:
+                w = r.w
+                if not check(w.up('systems') and w.step(stick, 'Games'), f'{stick}: the selected key opens MENU'):
+                    continue
+                check(w.step(stick, dw.SHEET) and w.step('b', 'Games'), f'{stick} opens the sheet, B restores the menu')
+                check(w.step('menu', dw.SHEET) and w.step(stick, 'systems'), f'FN still works, {stick} closes both')
+
     def downloads(self):
         print('MENU > Downloads:')
         go = self.tmp / 'go'
@@ -282,7 +308,8 @@ class Checks:
             w.press('menu')
             dw.until(lambda: w.state().get('screen') not in (LIBRARY, None))
             sheet("MP4's MENU", w.state().get('screen'))
-            check(w.step('b', LIBRARY), 'B: the Library')
+            check(w.step('menu', dw.SHEET) and w.step('menu', LIBRARY),
+                  "MENU again: the sheet, then back to MP4 without leaving the player")
             if not check(dw.mp4_category(w.sock, 'Music'), 'Music from MP4 Home'):
                 return
             music = 'MP4 / Music'
@@ -361,16 +388,17 @@ class Checks:
         w.state()
         w.afresh()
         check(dw.until(page), f'{where}: X leaves the connection chooser open')
-        # L1 moves the sheet's cursor only after B closes the chooser.
+        # L1 moves the sheet's cursor only after B closes the chooser, which
+        # says its own row while it is up.
         w.press('l1')
         w.state()
-        check(w.at(dw.SHEET, 'Share Screen'), f'{where}: the sheet waits under it, the cursor on the tile')
+        check(w.at('Share Screen', 'USB Cable'), f'{where}: L1 is not the chooser\'s, its cursor where it was')
+        check(w.step('b', dw.SHEET, 'Share Screen'), f'{where}: B is the sheet that waited under it, the cursor on the tile')
 
         def moves():
             w.press('l1')
             return w.at(dw.SHEET) and not w.at(dw.SHEET, 'Share Screen')
-        w.press('b')
-        check(dw.until(moves), f'{where}: B is the sheet again')
+        check(dw.until(moves), f'{where}: L1 moves it again')
 
     def share(self):
         print("Share Screen's tile on the home:")
@@ -552,8 +580,10 @@ class Checks:
                 if not on(w, 'ADD') or not w.step('a', 'add'):
                     return False
                 if menu:
-                    # MENU there and closed by MENU, and once more
-                    return w.step('menu', 'Games') and w.step('menu', 'add') and w.step('menu', 'Games')
+                    # MENU there, MENU again for Quick Settings, a third that
+                    # closes both, and MENU once more
+                    return w.step('menu', 'Games') and w.step('menu', dw.SHEET) and w.step('menu', 'add') and \
+                        w.step('menu', 'Games')
                 return True
             return way
         for name, where, menu in (('add', "Add Your Games' page", False), ('addmenu', "MENU over Add Your Games' page", True)):
@@ -931,6 +961,9 @@ class Checks:
                 w = r.w
                 ok = w.up() and dw.until(lambda: 'PAUSE' in diatom.words() and w.state().get('focus'))
                 menu = w.state().get('screen')
+                if not check(ok and w.step('menu', dw.SHEET) and w.step('b', menu) and 'RESUME' not in diatom.words(),
+                             'MENU again and B leave the game paused on its menu'):
+                    return
                 if not check(ok and w.step('select', dw.SHEET), 'SELECT in the in-game menu opens it'):
                     return
                 told = diatom.words()
@@ -1031,7 +1064,7 @@ class Checks:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
-    ap.add_argument('--only', help='one page: downloads, inmp4, nomusic, nogames, scraper, media, favorite, transfer, addtransfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
+    ap.add_argument('--only', help='one page: menuquick, downloads, inmp4, nomusic, nogames, scraper, media, favorite, transfer, addtransfer, tiletransfer, renamed, cable, player2, tiles, share, sharegames, sendover, overgame, report, mesh')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
@@ -1039,7 +1072,7 @@ def main():
         return 1
     tmp = Path(scratch.folder('zysw-'))
     c = Checks(binary, tmp)
-    for page in ('downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'favorite', 'transfer', 'addtransfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
+    for page in ('menuquick', 'downloads', 'inmp4', 'nomusic', 'nogames', 'scraper', 'media', 'favorite', 'transfer', 'addtransfer', 'tiletransfer', 'renamed', 'cable', 'player2', 'tiles', 'share', 'sharegames', 'sendover', 'overgame', 'report', 'mesh'):
         if not args.only or args.only == page:
             getattr(c, page)()
     print('check-select-walk: ' + (f'{len(fails)} FAILED' if fails else 'ok'))

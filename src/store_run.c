@@ -6,6 +6,9 @@
 #include "app.h"            /* net_internet, t_boot0 */
 #include "appicon.h"
 #include "apps_screen.h"    /* apps_store_has */
+#include "appfirst.h"
+#include "apphandoff.h"
+#include "store_screen.h"
 #include "db.h"
 #include "platform.h"
 #include "zyapp.h"
@@ -28,7 +31,7 @@
 /* In Apps/.store (store/store.h) */
 #define STORE_DIR       ".store"
 #define STORE_STATUS    "status"
-#define STORE_STATE     "state.txt"
+#define STORE_STATE     ZYAPP_STORE_STATE
 #define STORE_LOCK      "lock"
 
 static bool g_shot;
@@ -165,22 +168,22 @@ static bool same(const stq_job *j, stm_cmd cmd, const char *id)
 }
 
 /* What waits for the network is kept over a game, which ends the launcher:
- * "install block-drop 3 32 Books" in the handheld's settings, its command,
+ * "install block-drop 3 32 <digest> Books" in the handheld's settings, its command,
  * its id, and the consent it was started with (the words, the build, the
  * card folder where there is one) */
 static void wait_save(void)
 {
-	char v[160] = "";
+	char v[256] = "";
 
 	if (g_wait.set)
-		snprintf(v, sizeof v, "%s %s %u %ld %s", stm_cmd_word(g_wait.job.cmd), g_wait.job.id, g_wait.job.c.words,
-		         g_wait.job.c.build, g_wait.job.c.folder);
+		snprintf(v, sizeof v, "%s %s %u %ld %s %s", stm_cmd_word(g_wait.job.cmd), g_wait.job.id, g_wait.job.c.words,
+		         g_wait.job.c.build, g_wait.job.c.digest, g_wait.job.c.folder);
 	db_set_str(db_dev(), "store.waits", v);
 }
 
 static void wait_load(void)
 {
-	char v[160], cmd[16] = "", id[ZYPACK_ID_MAX + 2] = "", folder[ZYPACK_FOLDER_MAX + 2] = "";
+	char v[256], digest[66] = "", cmd[16] = "", id[ZYPACK_ID_MAX + 2] = "", folder[ZYPACK_FOLDER_MAX + 2] = "";
 	unsigned words = 0;
 	long build = 0;
 	int n;
@@ -188,9 +191,10 @@ static void wait_load(void)
 	if (g_wait.loaded) return;
 	g_wait.loaded = true;
 	db_get_str(db_dev(), "store.waits", v, sizeof v, "");
-	n = sscanf(v, "%15s %33s %u %ld %33[^\n]", cmd, id, &words, &build, folder);
-	/* A line that does not say which build it was for holds no consent */
-	if (n < 4 || !zypack_id_ok(id) || build < 1 || (folder[0] && !zypack_folder_ok(folder))) return;
+	n = sscanf(v, "%15s %33s %u %ld %65s %33[^\n]", cmd, id, &words, &build, digest, folder);
+	/* A choice saved without its pack digest needs a new question. */
+	if (n < 5 || strlen(digest) != 64 || strspn(digest, "0123456789abcdef") != 64) return;
+	if (!zypack_id_ok(id) || build < 1 || (folder[0] && !zypack_folder_ok(folder))) return;
 	g_wait.job.cmd = !strcmp(cmd, "update") ? STM_CMD_UPDATE : !strcmp(cmd, "install") ? STM_CMD_INSTALL : STM_CMD_NONE;
 	if (g_wait.job.cmd == STM_CMD_NONE) return;
 	/* an id and a card folder by their rules above: each fits, or the line holds nothing */
@@ -201,6 +205,7 @@ static void wait_load(void)
 	}
 	g_wait.job.c.words = words & (ZYAPP_RUMBLE | ZYAPP_LIGHTS | ZYAPP_INTERNET | ZYAPP_CARD | ZYAPP_FOLDER);
 	g_wait.job.c.build = build;
+	memcpy(g_wait.job.c.digest, digest, sizeof g_wait.job.c.digest);
 	g_wait.set = true;
 }
 
@@ -268,7 +273,7 @@ void stq_ask(stm_cmd cmd, const char *id, const stm_consent *consent)
 	stq_job j = { .cmd = cmd };
 	int at = g_njobs, i;
 
-	if (cmd == STM_CMD_NONE || cmd == STM_CMD_ART || g_shot) return;
+	if (cmd == STM_CMD_NONE || cmd == STM_CMD_ART || g_shot || !apps_store_has()) return;
 	if (id && !zypack_id_ok(id)) return;
 	snprintf(j.id, sizeof j.id, "%s", id ? id : "");
 	if (gets_app(cmd) && consent) j.c = *consent;
@@ -306,7 +311,7 @@ void stq_ask_art(const char *const *ids, int n, bool front)
 	bool runs = g_pid && !g_told && g_run.cmd == STM_CMD_ART;
 
 	stq_drop_art();
-	if (g_shot || n <= 0) return;
+	if (g_shot || n <= 0 || !apps_store_has()) return;
 	if (runs && front && !art_has(&g_run, ids[0])) {
 		fprintf(stderr, "store: zystore art told to stop for art %s\n", ids[0]);
 		kill((pid_t)g_pid, SIGTERM);
@@ -330,12 +335,31 @@ void stq_drop_art(void)
 	g_art_back = false;
 }
 
+/* Use the same profile as the store's tabs, on the launcher thread. */
+static bool has_stick(void)
+{
+	const char *const *has;
+	int n = store_has_words(&has);
+
+	for (int i = 0; i < n; i++)
+		if (!strcmp(has[i], "stick")) return true;
+	return false;
+}
+
 static void start(const stq_job *j)
 {
 	char prog[APPS_PATH], words[ZYPACK_MORE_MAX] = "", build[24], said[STQ_ART_APPS * (ZYPACK_ID_MAX + 1) + 160] = "";
 	char *argv[STQ_ART_APPS + 12];
+	char pin[sizeof "ZYPEROS_STORE_PIN=" + 64];
+	char restriction[sizeof "ZYPEROS_APPS_FIRST=" + APP_PAIRS_CAP];
+	const char *first = apps_first_list();
+	const char *env[] = { has_stick() ? "ZYPEROS_STORE_STICK=1" : "ZYPEROS_STORE_STICK=0", pin,
+	                      first ? restriction : "ZYPEROS_APPS_FIRST", NULL };
 	int n = 0;
 
+	if (!apps_store_has()) return;
+	if (first && !whole(snprintf(restriction, sizeof restriction, "ZYPEROS_APPS_FIRST=%s", first), sizeof restriction))
+		return;
 	snprintf(prog, sizeof prog, "%s", program());
 	argv[n++] = prog;
 	argv[n++] = (char *)stm_cmd_word(j->cmd);
@@ -372,7 +396,8 @@ static void start(const stq_job *j)
 		g_art_files = 0;
 	}
 	if (j->cmd == STM_CMD_REFRESH || j->cmd == STM_CMD_AUTO) stm_again_start(&g_again, net_lease());
-	g_pid = plat_spawn_detached_pid(argv, NULL, NULL);
+	snprintf(pin, sizeof pin, "ZYPEROS_STORE_PIN=%s", gets_app(j->cmd) ? j->c.digest : "");
+	g_pid = plat_spawn_detached_pid(argv, env, NULL);
 	if (g_pid <= 0) {
 		fprintf(stderr, "store: could not start %s\n", prog);
 		g_pid = 0;
@@ -438,6 +463,7 @@ static void other_follow(void)
 bool stq_alive(void)
 {
 	if (g_shot) return stm_working(stq_status(false)->state);
+	if (!apps_store_has()) return false;
 	if (g_pid) return true;
 	/* The status says a copy is at work, and none was started here: asked
 	 * of its lock, at most once a second */
@@ -449,12 +475,32 @@ bool stq_alive(void)
 static stm_auto g_auto;
 static bool g_auto_loaded;
 
+/* Read only at startup and when a refresh or automatic job ends.
+ * The stamp schedules work. Only zystore can verify a catalog. */
+static void auto_refresh_time(void)
+{
+	char path[APPS_PATH * 2], buf[32];
+	struct stat st;
+	int fd;
+
+	g_auto.refreshed = 0;
+	if (!store_path(path, sizeof path, "refreshed-" ZYAPP_API_TEXT)) return;
+	fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+	if (fd < 0) return;
+	if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && st.st_size < (off_t)sizeof buf &&
+	    read(fd, buf, (size_t)st.st_size) == st.st_size) {
+		buf[st.st_size] = 0;
+		g_auto.refreshed = strtoll(buf, NULL, 10);
+	}
+	close(fd);
+}
+
 static void auto_save(long long started)
 {
 	char v[32];
 
 	snprintf(v, sizeof v, "%lld", started);
-	db_set_str(db_dev(), "store.auto_at", v);
+	db_set_str(db_dev(), "store.auto_at." ZYAPP_API_TEXT, v);
 }
 
 /* The copy started here has ended: how, from the status it left */
@@ -482,6 +528,7 @@ static void ended(void)
 			g_look.st.cmd = j.cmd;
 		}
 		stm_again_end(&g_again, g_look.st.state == STM_ST_OFFLINE);
+		auto_refresh_time();
 		/* No look of the day either, for the launcher's next start */
 		if (j.cmd == STM_CMD_AUTO) auto_save(stm_auto_ended(&g_auto, g_look.st.state == STM_ST_OFFLINE));
 		g_gen_list++;
@@ -548,7 +595,7 @@ bool stq_take_look(stm_status *st)
 
 void stq_tick(void)
 {
-	if (g_shot) return;
+	if (g_shot || !apps_store_has()) return;
 	/* What waited for the network in the last run: read from the device's
 	 * settings when work that can wait may run, not in the first pass of
 	 * a start. Whoever asks about one app reads it at once (stq_waits). */
@@ -598,6 +645,8 @@ void stq_tick(void)
 			if (stm_resume_due(&g_wait.r, net, metered, plat_now_ms())) {
 				memset(&q, 0, sizeof q);
 				q.kind = STW_CONSENT;
+				q.stick = has_stick();
+				q.first = apps_first_list();
 				snprintf(q.id, sizeof q.id, "%s", g_wait.job.id);
 				q.consent = g_wait.job.c;
 				g_wait.checking = true;
@@ -618,7 +667,7 @@ void stq_tick(void)
 
 /* ---- by itself ------------------------------------------------------------------------ */
 
-static long long g_state_for;     /* the list state.txt was last asked for */
+static long long g_state_for;     /* the list state-<level>.txt was last asked for */
 
 void stq_stand_back(void)
 {
@@ -680,8 +729,9 @@ void stq_auto_tick(void)
 	if (g_pid || g_njobs || g_other) return;
 	if (!g_auto_loaded) {
 		g_auto_loaded = true;
-		db_get_str(db_dev(), "store.auto_at", v, sizeof v, "0");
+		db_get_str(db_dev(), "store.auto_at." ZYAPP_API_TEXT, v, sizeof v, "0");
 		g_auto.started = g_auto.reached = atoll(v);
+		auto_refresh_time();
 	}
 	/* By itself is work that can wait: not in the seconds after the first
 	 * frame, not around a game */
@@ -864,8 +914,13 @@ static void work_do(stw_req *q)
 		/* The kept list as the card has it now, and its record of the app */
 		stm_list l;
 
+		static const char *const has[] = { "stick" };
+		const appcat_app *rec;
+
 		stm_list_load(P_CARD, ZYAPP_API, &l);
-		q->holds = l.have && stm_consent_holds(&q->consent, appcat_find(&l.cat, q->id));
+		rec = l.have ? appcat_find(&l.cat, q->id) : NULL;
+		q->holds = stm_consent_holds(&q->consent, rec) &&
+		           appfirst_offers(q->first, rec, ZYAPP_API, has, q->stick);
 		stm_list_free(&l);
 		break;
 	}
@@ -917,6 +972,7 @@ static int work_thread(void *arg)
 
 void stw_ask(const stw_req *q)
 {
+	if (!g_shot && !apps_store_has()) return;
 	work *w = calloc(1, sizeof *w);
 
 	if (!w) return;

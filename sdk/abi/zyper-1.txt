@@ -1,8 +1,5 @@
 # SPDX-License-Identifier: MIT
-# libzyper.so.1's names of API level 1 (ZYPER_1), one a line. Level 1 is not
-# in a release yet, and grows a piece at a time until it is; from the first
-# release that carries it no line here ever goes or changes, and a later
-# level is a file of its own beside this.
+# The original level 1 interface. Keep this list unchanged.
 zy_allowed
 zy_ask
 zy_battery
@@ -102,8 +99,6 @@ zy_send
 zy_send_can
 zy_send_result_text
 zy_size_text
-zy_sheet_draw
-zy_sheet_row_box
 zy_sliding
 zy_sound
 zy_statusbar

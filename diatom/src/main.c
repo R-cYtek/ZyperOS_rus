@@ -981,6 +981,10 @@ static void crash_where(siginfo_t *si, void *uc)
 #if defined(__linux__) && defined(__aarch64__)
 	crash_hex("diatom: pc ", (uintptr_t)((ucontext_t *)uc)->uc_mcontext.pc);
 	crash_hex("diatom: lr ", (uintptr_t)((ucontext_t *)uc)->uc_mcontext.regs[30]);
+#elif defined(__linux__) && defined(__x86_64__)
+	/* The desktop port, where the checks run: 16 is REG_RIP, a name glibc
+	 * keeps for _GNU_SOURCE */
+	crash_hex("diatom: pc ", (uintptr_t)((ucontext_t *)uc)->uc_mcontext.gregs[16]);
 #else
 	(void)uc;
 #endif
@@ -1878,23 +1882,29 @@ static void rec_pill_off(void)
 /* The pill of a screen that is shared, while somebody watches it and nothing is
  * recorded (port/sharesign.h): there is one pill, and a recording's comes first */
 static int  g_rec_share;
+static sharesign g_game_sign;
 static bool g_rec_share_moved;     /* rec_moves has not shown it yet */
 
-static void rec_share_set(int share)
+static void rec_share_set(int share, int motion)
 {
-	if (share == g_rec_share) return;
+	static int last;
+	if (share == g_rec_share && last == motion) return;
+	last = motion;
 	g_rec_share = share;
 	g_rec_share_moved = true;
-	diatom_port_rec_share(share);
+	diatom_port_rec_share(share, motion);
 }
 
 static void rec_share_pill(void)
 {
-	static sharesign s;
+	sharesign s = g_game_sign;
 	bool tv;
-	const int n = sharesign_look(&s, (int64_t)(diatom_port_now_us() / 1000), &tv);
+	const int64_t now = (int64_t)(diatom_port_now_us() / 1000);
+	const int n = sharesign_look(&s, now, &tv);
+	const int motion = g_rec_pill ? 0 : sharesign_motion(&s, now, DS_MS_TURN);
 
-	rec_share_set(g_rec_pill ? 0 : n ? n : tv ? RECPILL_TV : 0);
+	g_game_sign = s;
+	rec_share_set(g_rec_pill ? 0 : n ? n : tv ? RECPILL_TV : motion < 0 ? RECPILL_EXIT : 0, motion);
 }
 
 /* The display takes no pill of a share's: nothing on the handheld says that the
@@ -1904,7 +1914,7 @@ static void rec_share_refused(void)
 {
 	static sharesign_no no;
 
-	if (!sharesign_refused(&no, g_rec_share && diatom_port_rec_refused(), (int64_t)(diatom_port_now_us() / 1000))) return;
+	if (!sharesign_refused(&no, recpill_live(g_rec_share) && diatom_port_rec_refused(), (int64_t)(diatom_port_now_us() / 1000))) return;
 	sharesign_stop();
 	printf("diatom: the display takes no sign that the screen is shared: the share ends\n");
 	fflush(stdout);
@@ -2158,7 +2168,8 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	 * invisible, which is why this handover never flashed. */
 	present_stop(DIATOM_PARK_KEEP);
 	/* A share's pill stays with its frame until the display is let go of */
-	rec_share_set(0);
+	g_game_sign = (sharesign){ 0 };
+	rec_share_set(0, 0);
 	g_paused_preview = sn->preview;
 	/* A rumble the game had going would run under the launcher's menu for as
 	 * long as the menu is up: the core is not running to stop it. */
@@ -3429,7 +3440,7 @@ static bool rec_moves(bool fresh)
 	/* A share's comes, goes and counts, and is still in between */
 	g_rec_share_moved = false;
 	/* One the display refused is put up again, over a picture that stands still too */
-	if (!g_rec_pill && !moved && !(g_rec_share && diatom_port_rec_refused())) return false;
+	if (!g_rec_pill && !moved && !(recpill_live(g_rec_share) && diatom_port_rec_refused())) return false;
 	now = diatom_port_now_us();
 	if (!fresh && !moved && now - shown < 250000) return false;
 	shown = now;
@@ -3611,8 +3622,9 @@ static void home_pill(bool home)
 }
 
 /* L2 and R2 without SELECT (RUN alone=): rewind and fast forward for as long
- * as they are held, each only where the system's games have no use for it (the
- * launcher's to know) and the player's map leaves it as it is. A press under
+ * as they are held, each where the launcher gives it to them: it knows the
+ * system's games, the player's choice and the map, and says it again with
+ * every map it sends. A press under
  * SELECT or MENU is theirs, and so is one SELECT comes to right after: that is
  * the chord's from then (chord.h, CHORD_LEAD_MS). */
 static uint32_t g_alone, g_bare, g_bare_went;
@@ -3625,8 +3637,8 @@ static uint32_t bare_poll(uint32_t pad, uint32_t was, uint32_t hid, uint32_t too
 	if (down && !g_dual && !(pad & (DIATOM_BIT(DIATOM_BTN_SELECT) | DIATOM_BIT(DIATOM_BTN_MENU)))) {
 		uint32_t b = 0;
 
-		if ((down & DIATOM_BIT(DIATOM_BTN_L2)) && diatom_input_plain(DIATOM_BTN_L2)) b |= DIATOM_BIT(DIATOM_BTN_L2);
-		if ((down & DIATOM_BIT(DIATOM_BTN_R2)) && diatom_input_plain(DIATOM_BTN_R2)) b |= DIATOM_BIT(DIATOM_BTN_R2);
+		if ((down & DIATOM_BIT(DIATOM_BTN_L2)) && !diatom_input_stick_key(DIATOM_BTN_L2)) b |= DIATOM_BIT(DIATOM_BTN_L2);
+		if ((down & DIATOM_BIT(DIATOM_BTN_R2)) && !diatom_input_stick_key(DIATOM_BTN_R2)) b |= DIATOM_BIT(DIATOM_BTN_R2);
 		g_bare |= b;
 		g_bare_went |= b;
 	}
@@ -3904,7 +3916,7 @@ static void say_plain(const tape_look *l)
 static void plain_look(tape_look *l)
 {
 	if (tapewords_on()) {
-		*l = (tape_look){ .forward = true, .plain = true, .top = l->top, .under = l->under, .foot = l->foot,
+		*l = (tape_look){ .forward = true, .plain = true, .recap = l->recap, .top = l->top, .under = l->under, .foot = l->foot,
 		                  .gone = l->gone, .foot_gone = l->foot_gone };
 		return;
 	}
@@ -4485,7 +4497,7 @@ static bool last_time(const diatom_session *sn, double fps)
 				diatom_port_present(dark, g_frame_w, g_frame_h, (size_t)g_frame_w * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
 		} else if (frame_px()) {
 			const bool over = at >= end;
-			tape_look l = { .k = g_vhs ? .7 : 0.0, .forward = true, .top = over ? "PRESS ANY" : "LAST TIME",
+			tape_look l = { .k = g_vhs ? .7 : 0.0, .forward = true, .recap = true, .top = over ? "PRESS ANY" : "LAST TIME",
 			                .under = over ? "BUTTON >" : "ON...", .foot = over ? name : "ANY BUTTON SKIPS" };
 			const uint32_t *px;
 
@@ -6854,7 +6866,8 @@ static int run_session_inner(const diatom_session *sn)
 	 * assume anyway. */
 	present_stop(DIATOM_PARK_BLANK);
 	/* Up through the saves above, and gone with the display */
-	rec_share_set(0);
+	g_game_sign = (sharesign){ 0 };
+	rec_share_set(0, 0);
 	/* The next game is one screen until it says otherwise; the planes go
 	 * now, so nothing presented between games is cut in two. */
 	g_dual = false;

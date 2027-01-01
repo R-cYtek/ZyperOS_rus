@@ -13,6 +13,7 @@
 #include "ds/hover.h"     /* what its cursor shows */
 #include "look.h"
 #include "panel.h"
+#include "quick.h"
 #include "sys_menu.h"   /* SM_NOTE_W: a choice's line, as the Display row's */
 #include "tween.h"
 #include "ui.h"
@@ -414,7 +415,7 @@ static void menu_side_call(app *a, const SDL_Rect *panel, int content_x, int con
 void menu_panel(app *a, const char *heading, const menu_row *rows,
                 int n, int sel, int fixed_w, unsigned accent,
                 const unsigned *vcolors, bool visits_all, int loop_at,
-                const char *heading_note, mm_pose pose)
+                const char *heading_note, mm_pose pose, int kind)
 {
 	const ds_theme *thm = theme();
 	bool posed = pose.scale != 1.0f || pose.alpha != 1.0f;
@@ -451,7 +452,12 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	int note_h = ui_font_line(UI_F_MENU) + pad / 3;
 	int keys_h = note_h;             /* the key line's, where a panel is not close */
 	int head_gap = pad / 2;          /* from the heading's rule to what is under it */
-	int foot_pad = pad;              /* the air at the panel's foot */
+	/* Back has its own line on the first menu. Borrow from the panel's
+	 * bottom padding, leaving six full rows on a 4:3 handheld. */
+	const bool root = kind == PANEL_MENU_ROOT || kind == PANEL_MENU_PAUSED;
+	const int room_h = root ? canvas_foot_y() - DS_FOOT_GAP - MENU_TOP : MENU_AVAIL_H;
+	const int body_pad = root ? pad / 2 : pad;
+	int foot_pad = body_pad;
 	bool close = false;
 	/* A row's height. A function under the macro, so its row is read once:
 	 * as a macro that read `r` up to four times, the scroll below wrote
@@ -626,7 +632,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			head_gap = MENU_CLOSE_GAP;
 		}
 	}
-	int avail = MENU_AVAIL_H - content_off - foot_pad - side_foot;
+	int avail = room_h - content_off - foot_pad - side_foot;
 
 	/* A tab walked by hand is as tall as the tabs whose rows fit, a whole
 	 * number of rows (`tall` below), so the panel holds still between them */
@@ -802,7 +808,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		 * A body row is not a footer. A synopsis short enough to fit without
 		 * scrolling ends in prose, which is the panel's content and wants the
 		 * same pad under it that a list does. */
-		if (!close && !scroll_h && !loop && last >= 0 && last < n && rows[last].label &&
+		if (!root && !close && !scroll_h && !loop && last >= 0 && last < n && rows[last].label &&
 		    ROW_IS_NOTE(rows[last]) && !ROW_IS_BODY(rows[last]))
 			panel.h -= pad * 5 / 12;
 	}
@@ -811,8 +817,8 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	 * with a picture beside its rows, so the picture holds still as the
 	 * pages beside it change (the Controls tab's handheld) */
 	if (g_menu_tabs || g_menu_side) {
-		int most = (MENU_AVAIL_H - content_off - pad) / row_h;
-		int tall = content_off + most * row_h + pad;
+		int most = (room_h - content_off - body_pad) / row_h;
+		int tall = content_off + most * row_h + body_pad;
 
 		/* and no taller with a footer kept under its rows: the footer
 		 * stands in the bottom pad (above) rather than the panel growing
@@ -827,7 +833,18 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	content_x = panel.x + pad;
 	content_y = panel.y + content_off;
 	g_menu_body = (SDL_Rect){ content_x, content_y, panel.w - pad * 2,
-	                          panel.y + panel.h - pad - content_y };
+	                          panel.y + panel.h - body_pad - content_y };
+
+	/* Cover the shelf or player's own keys before drawing the panel's
+	 * shadow. A paused game has no key line to cover. */
+	if (kind == PANEL_MENU_ROOT) {
+		const int y = canvas_foot_y() - DS_FOOT_GAP;
+		const SDL_Rect foot = { 0, y, canvas_w, canvas_h - y };
+		const SDL_Color bg = col_mix(ui_col(thm->ground, 255), ui_col(thm->ink, 255),
+		                             thm->scrim_menu / 255.0f);
+
+		ui_round_rect(a->r, &foot, 0, ui_fade(bg, pose.alpha));
+	}
 
 	/* DESIGN.md 11.3: **surface** in an **edge** frame, lifted off what is
 	 * behind it - a shadow on Beard, a neutral light in Salt & Pepper - the
@@ -1122,7 +1139,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	if (vis < n) {
 		SDL_Rect rc = { panel.x + UI_PANEL_BORDER, content_y,
 		                panel.w - UI_PANEL_BORDER * 2,
-		                foot_h || side_foot ? list_h : panel.y + panel.h - pad - content_y };
+		                foot_h || side_foot ? list_h : panel.y + panel.h - body_pad - content_y };
 		float cover;
 
 		SDL_RenderSetClipRect(a->r, &rc);
@@ -1693,6 +1710,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		/* and a picture that holds still, over it at its place at rest */
 		menu_side_call(a, &panel, content_x, content_y, rows, n, sel, list_h, MENU_SIDE_OVER);
 	}
+	if (root) quick_menu_hint(a, pose.alpha, kind == PANEL_MENU_PAUSED);
 }
 
 /* ---- an option row's list (src/menu_pick.h, DESIGN.md 11.3) ------------- */

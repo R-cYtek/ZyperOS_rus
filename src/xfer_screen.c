@@ -15,6 +15,7 @@
 #include "aout_route.h"
 #include "app.h"
 #include "appshelf.h"
+#include "apps_screen.h"
 #include "bgm.h"
 #include "biosfile.h"
 #include "bt.h"
@@ -30,6 +31,7 @@
 #include "keyhints.h"
 #include "logpack.h"
 #include "look.h"
+#include "localaddress.h"
 #include "mdns.h"
 #include "menu_panel.h"
 #include "menukeys_screen.h"   /* the lock over the page */
@@ -163,7 +165,7 @@ static int xs_page_head_room(void)
 #define HOT_ROWS 6
 static struct {
 	const char *title;
-	char        first[128], second[128], pin[16];
+	char        first[128], second[128], away[160], pin[16];
 	const char *note;      /* the port's line about the cable, or NULL */
 	char        url[160];  /* the address as a code to scan on that page, "" while there is none */
 	bool        page;      /* over Wi-Fi and a phone's tethering: the page with that code (net_page) */
@@ -209,16 +211,16 @@ static void xs_way_header(app *a, const SDL_Rect *q)
  * the name first, with http://, and the address under it; over Wi-Fi and a
  * phone's tethering the address first. `away`, over Wi-Fi
  * while Private Network is up, is the address the player's own devices reach
- * from any other network: it takes the name's line, which says no more than
- * the address over it. Not `there`, no link to open an address on, `addr` is
- * the words that say why, and there is no code. */
+ * from any other network. Keep it below the local name. Without a
+ * link, show only what went wrong and no address to open. */
 void xs_way_set(bool cable, bool phone, bool there, const char *name, const char *addr, const char *away, const char *pin)
 {
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	g_way.title = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
 	g_way.page = !cable;
 	g_way.phone = phone;
-	g_way.url[0] = '\0';
+	g_way.url[0] = g_way.away[0] = '\0';
+	if (!there || phone) name = NULL;
 	if (there && addr[0]) snprintf(g_way.url, sizeof g_way.url, "http://%s/", addr);
 	if (cable && name && name[0]) {
 		snprintf(g_way.first, sizeof g_way.first, "http://%s", name);
@@ -228,8 +230,9 @@ void xs_way_set(bool cable, bool phone, bool there, const char *name, const char
 	}
 	snprintf(g_way.first, sizeof g_way.first, "%s", addr);
 	/* a phone's: where to type it, as no name is shown there */
-	if (there && away && away[0]) snprintf(g_way.second, sizeof g_way.second, T(S_XFER_AWAY), away);
-	else if (name && name[0])
+	if (there && !phone && !cable && away && away[0])
+		snprintf(g_way.away, sizeof g_way.away, T(S_XFER_AWAY), away);
+	if (name && name[0])
 		snprintf(g_way.second, sizeof g_way.second, "%s", name);
 	else
 		snprintf(g_way.second, sizeof g_way.second, "%s", phone && g_way.url[0] ? T(S_XFER_PHONE_WHERE) : "");
@@ -284,7 +287,7 @@ static void net_page(app *a, const menu_row *rows, int n)
 	menu_row out[HOT_ROWS] = {
 		{ g_way.url, !here ? g_way.first : g_way.met ? pin : T(S_MESH_WAITING), here },
 		{ T(S_XFER_STEP_ADDRESS), here ? g_way.first : T(S_XFER_WAITING), false },
-		{ "", g_way.second, false },
+		{ g_way.away, g_way.second, true },
 		{ "PIN", g_way.pin, false },
 		{ here ? T(g_way.phone ? S_MESH_STEP_PHONE : S_MESH_STEP_SCAN) : g_way.phone ? "" : T(S_PANEL_NEEDS_WIFI), "", false },
 		rows[n - 1],
@@ -535,13 +538,17 @@ void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
 	bool net;
 
 	if (n < HOT_ROWS) return;
-	net = !rows[2].label || !*rows[2].label;
+	net = rows[2].live || !rows[2].label || !*rows[2].label;
 	p = (codepage){ .title = heading, .sub = rows[0].value, .qr = rows[0].label, .legend = rows[5].label };
 	p.state = rows[0].live ? CODEPAGE_WAITS : !*p.qr ? CODEPAGE_WARN : CODEPAGE_HERE;
 	p.part[p.n++] = (codepage_part){ net ? CODEPAGE_ADDRESS : CODEPAGE_NAME, rows[1].label, rows[1].value, net ? rows[2].value : NULL };
 	if (!net) p.part[p.n++] = (codepage_part){ CODEPAGE_NAME, rows[2].label, rows[2].value, NULL };
+	if (net && rows[2].live && rows[2].label && *rows[2].label)
+		p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, rows[2].label, NULL };
 	p.part[p.n++] = (codepage_part){ CODEPAGE_CELLS, rows[3].label, rows[3].value, NULL };
 	if (rows[4].label && *rows[4].label) p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, rows[4].label, NULL };
+	if (!net && rows[4].value && *rows[4].value)
+		p.part[p.n++] = (codepage_part){ CODEPAGE_WORDS, NULL, rows[4].value, NULL };
 	if (posed) posed = panel_pass_begin(a);
 	codepage_draw(a, &p, anim_now());
 	if (posed) panel_pass_end(a, &screen, pose);
@@ -575,10 +582,15 @@ static void hot_show(app *a, const char *name, const char *pin, bool starting,
                      const char *now, const char *legend)
 {
 	menu_row rows[HOT_ROWS];
-	char phones[96];
+	char phones[96], number[48], local[80];
 
 	hot_rows(rows, phones, sizeof phones, hotspot_qr_text(), hotspot_ssid(), hotspot_password(), starting,
 	         hotspot_phones(), pin, now, legend);
+	if (!starting && g_xs.way.hs == HOTSPOT_UP) {
+		webway_hot_typed(number, sizeof number, hare_port());
+		rows[4].label = number;
+		if (local_address(local, sizeof local, number)) rows[4].value = local;
+	}
 	panel_show(a, PANEL_HOT, name, rows, HOT_ROWS, -1, 0, 0u, NULL, false, 0, NULL);
 }
 
@@ -593,6 +605,7 @@ void hot_preview(app *a, const char *ssid, const char *pass, int joined, const c
 	captive_wifi_qr(qr, sizeof qr, ssid, pass);
 	hot_rows(rows, phones, sizeof phones, qr, ssid, pass, false, joined, pose_code("4071"),
 	         now ? now : T(S_XFER_WAITING), b_legend(S_KEYHINT_CLOSE));
+	rows[4] = (menu_row){ pose_name("10.42.1.1:8080"), pose_name("zyperos-2.local:8080"), false };
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
 	panel_show(a, PANEL_HOT, XFER_NAME_WIFI, rows, HOT_ROWS, -1, 0, 0u, NULL, false, 0, NULL);
@@ -1099,7 +1112,7 @@ static void xfer_app_folders(void)
 {
 	const char *names[XFER_FOLDERS_MAX];
 	app_item *v = NULL;
-	int n = apps_list(P_CARD, &v, NULL), got = 0, over = 0;
+	int n = apps_has() ? apps_list(P_CARD, &v, NULL) : 0, got = 0, over = 0;
 
 	for (int i = 0; i < n; i++) {
 		bool twice = !v[i].known || !v[i].folder[0];
@@ -1746,6 +1759,9 @@ static char *xfer_update(int op, const char *name, char *path, size_t pn,
 }
 
 /* Files on their way: uploads and downloads the server is in the middle of */
+static unsigned g_xs_session;
+unsigned xs_radio_session(void) { return g_xs_session; }
+
 bool xs_moving(void)
 {
 	return g_xs.on && hare_inflight() > 0;
@@ -1820,6 +1836,15 @@ static int read_thread(void *unused)
 	bool start = g_read.start;
 
 	(void)unused;
+#ifdef ZYPEROS_DESK
+	/* The desk walk can hold the startup scan until the player is open. */
+	const char *gate = getenv("ZYPEROS_LIBRARY_READ_GATE");
+	if (start && gate && *gate) {
+		fprintf(stderr, "library: waiting for the walk\n");
+		FILE *f = fopen(gate, "r");
+		if (f) { (void)fgetc(f); fclose(f); }
+	}
+#endif
 	if (g_read.forget) es_forget();
 	lib_check_run(c);
 	lib_check_import(c);
@@ -1834,6 +1859,8 @@ static int read_thread(void *unused)
 	SDL_AtomicAdd(&g_read.threads, -1);
 	return 0;
 }
+
+bool lib_read_pending(void) { return g_read.check != NULL; }
 
 bool lib_read_busy(void)
 {
@@ -2173,6 +2200,7 @@ static bool xs_open(app *a, int way)
 	snprintf(g_xs.pin, sizeof g_xs.pin, "%s", hare_pin());
 	/* SSH over the same cable, behind the same PIN (sshlink.h), and its
 	 * name: once the page is up and usb0 has its address (xs_tick) */
+	g_xs_session++;
 	g_xs.on = true;
 	/* Where the opening's time went: the link is asked for, never waited
 	 * on (gadget.h), so it is a few ms; the rest is the card's */
@@ -2836,10 +2864,8 @@ void xfer_screen_way(app *a, int way)
 		/* The name, with the port when the server is not on 80, while the
 		 * link is there to reach it by */
 		name[0] = '\0';
-		if (mdns_name() && !g_xs.link_lost_at) {
-			if (hare_port() == 80) snprintf(name, sizeof name, "%s", mdns_name());
-			else snprintf(name, sizeof name, "%s:%d", mdns_name(), hare_port());
-		}
+		if (!g_xs.phone && !g_xs.link_lost_at)
+			(void)local_address(name, sizeof name, g_xs.addr);
 		hare_head(head, sizeof head, xs_page_head_room(), g_xs.cable, name, g_xs.addr, g_xs.pin);
 		/* Until someone comes in, the way in, or the steps while one before
 		 * the browser stalls; after, the news, whoever leaves (DESIGN.md
@@ -3052,6 +3078,8 @@ void xfer_screen_way(app *a, int way)
 			    : view == WAY_ASK
 			    ? pace_int(pace_int(pace_rows(NULL, NULL, 0, -1, k, a->tint), ask_sel), view)
 			    : xs_move_key(pace_rows(head, rows, nrows, -1, k, a->tint));
+			if (view == WAY_IN) key = pace_str(key, g_way.away);
+			if (view == WAY_HOT) key = pace_str(pace_str(key, g_xs.addr), name);
 			/* the bar catching up draws every pass; its creep, slow, by its key */
 			bool moving = xs_moving() || webway_starting(&g_xs.way)
 			              || (view == WAY_LOAD

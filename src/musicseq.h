@@ -8,8 +8,8 @@
  * A part begins and says how many it asks about (0: it has none, and the
  * next part is tried); each step says whether it goes on, how many it has
  * asked about and found, what it asks about now, and why it stopped early
- * if it did. A part that stops for a reason ends the run there: what
- * stopped it (the network gone) would stop the next part a song at a time.
+ * if it did. A busy cover service can leave lyrics available.
+ * Shared failures still end the run.
  * The end by any road cancels the part that runs.
  *
  * Pure, the parts given: tools/musicseq-check.c holds it. */
@@ -21,6 +21,7 @@
 
 typedef struct {
 	bool going;                /* false: the part is over */
+	bool covers_busy;          /* only the cover service refused the work */
 	int  done, found;
 	char now[330];
 	unsigned wait_ms;          /* it gives a server time: what is left of it, 0 none */

@@ -28,6 +28,7 @@
 #include "uisound.h"
 #include "usbdrive_screen.h"
 #include "zyperdraw.h"
+#include "xfer_screen.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -133,8 +134,8 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 	 * page's foot names */
 	if (sheet_place() == SHEET_PORT && mpage_loaded() && !p->in_now && nh < KEYHINTS_MAX) h[nh++] = (key_hint){ "SELECT", T(S_MP4_LIB_NOW) };
 	nh = keyhints_one_row(h, nh, sf.keys.w, KEYHINTS_GAP_SPREAD, keyhints_width, NULL);
-	keyhints_draw(r, h, nh, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2, KEYHINTS_SPREAD,
-	              true, 255);
+	keyhints_draw(r, h, nh, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2,
+	              p->library_home && !p->n ? KEYHINTS_CENTER : KEYHINTS_SPREAD, true, 255);
 	corner = draw_topbar(r, theme_index(), UI_TEXT_SOFT, *wait <= 50);
 	if (corner < *wait) *wait = corner;
 	if (p->tabs && p->title) {
@@ -258,6 +259,10 @@ mp4_exit mpage_run(app *a, mpage *p)
 		mp4_screen_poll();
 		if (cover_answers()) dirty = true;
 		if (mp4thumb_landed()) dirty = true;
+		if (p->library_home && lib_read_pending()) {
+			lib_read_step(a, true);
+			if (!lib_read_pending()) dirty = true;
+		}
 		/* The library read again under the page: what it lists is gone */
 		if (gen != g_mp4_gen) { how = MP4_REBUILT; break; }
 		p->n = p->count(p);
@@ -438,8 +443,7 @@ void mpage_wide(mpage *p, const shelf_frame *sf, const gl_boxes *b)
 	p->rows = b->media.h / p->row_h;
 }
 
-/* A clip preview and a live queue resolve their order differently. Only the
- * visible rows ask the thumbnail cache for art. */
+/* A clip preview and a live queue resolve their order differently. */
 typedef struct {
 	mpage *page;
 	int (*track)(void *, int);
@@ -472,12 +476,17 @@ static void queue_row(void *ctx, SDL_Renderer *r, int i, SDL_Rect row, bool focu
 			const ms_song *s = &m->songs[song];
 			ms = s->ms;
 			SDL_strlcpy(by, s->artist, sizeof by);
-			pic = mp4thumb(p->a, s->album, MPAGE_THUMB_PX);
+			pic = mp4thumb_whole(p->a, s->album, MPAGE_THUMB_PX);
 		}
 	}
 	if (!by[0] && p->end_of) SDL_strlcpy(by, p->end_of(p->ctx, i), sizeof by);
 	if (pic) mb_image_in(r, pic, art, DS_RELATED, true);
-	else mpage_thumb_mark(r, art, p->videos ? UI_GLYPH_FILM : UI_GLYPH_NOTE, focus);
+	else if (p->videos) mpage_thumb_mark(r, art, UI_GLYPH_FILM, focus);
+	else {
+		char number[16];
+		snprintf(number, sizeof number, "%d", i + 1);
+		ui_text_tabular(r, small, number, art.x + art.w / 2, ui_cap_y(small, cy), 0, soft);
+	}
 	int end = row.x + row.w;
 	if (active) {
 		const bool playing = mp4c_playing();
@@ -523,8 +532,23 @@ void mpage_queue_body(app *a, mpage *p, const shelf_frame *sf, uint32_t *wait, i
 		.rows = p->rows, .row_h = pitch, .count = p->n, .cursor = p->cursor,
 		.accent = true, .draw_row = queue_row, .every = in_held_every(&a->in),
 	};
+	const int old_top = p->m.set ? (int)p->m.top_to : -1;
 	const uint32_t next = ds_rows_draw(&p->m, a->r, &rows, &data, plat_now_ms(), mq_phase(MQ_ROWS, p->cursor, p->n));
 	if (next < *wait) *wait = next;
+	/* Queue just beyond either edge after the visible rows. A held
+	 * direction should bring the new row in with its own album art. */
+	const int first = (int)p->m.top_to;
+	if (!p->videos && !shot_path && p->n > p->rows && old_top != first) {
+		const ms_lib *m = music_model();
+		const int edge[] = { first + p->rows, first - 1 };
+		for (int k = 0; m && k < 2; k++) {
+			if (edge[k] < 0 || edge[k] >= p->n) continue;
+			const int tr = track_of(p->ctx, edge[k]);
+			if (tr < 0 || tr >= g_mp4.ntracks) continue;
+			const int song = ms_song_at(&g_mp4, m, g_mp4.tracks[tr].path);
+			if (song >= 0) mp4thumb_whole(a, m->songs[song].album, MPAGE_THUMB_PX);
+		}
+	}
 }
 
 /* ---- the bottom menu over a page ------------------------------------------------ */

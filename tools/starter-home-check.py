@@ -10,7 +10,7 @@ the home's cursor is comes from desk's `state`:
 
 - free games alone, the tutorial not seen: START skips it, and the home is on
   the SNES, where Fetch is; Add your games is the last card, and Right from it
-  goes round to the first console;
+  goes round to MP4 and then to the first console;
 - on its page, MENU and SELECT open the home's menu and MP4, and B on them
   comes back to the page: MP4 Home on cards with a film or a song;
 - the tutorial cut off by POWER, or with no word of where it was: the SNES
@@ -34,6 +34,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -56,6 +57,8 @@ def check(ok, what):
         fails.append(what)
 
 
+# A step of the tutorial takes no press for its first moment (src/tour.c)
+DEAF = int(re.search(r'^#define DEAF_MS +(\d+)', (ROOT / 'src/tour.c').read_text(), re.M)[1]) / 1000 + 0.01
 TAGS = ('NES', 'MD', 'SFC', 'GBA')   # by name, as the home has them: GBA, MD, NES, SFC
 
 
@@ -154,6 +157,9 @@ def start(base, env, tour, walk=False, song=False, cut=None, early=False):
                     tap(sock, 'power')
                     p.wait(timeout=30)
                 return None, None
+            # Its step is on by now, and in an early start 224 to 243 ms old
+            # here (2026-12-31): START was let go by, and the tutorial went on
+            time.sleep(DEAF)
             tap(sock, 'start')
             if cut == 'ends':
                 def done():
@@ -186,6 +192,10 @@ def start(base, env, tour, walk=False, song=False, cut=None, early=False):
         settle(sock)
         tap(sock, 'right')
         settle(sock)
+        front = ask(sock, 'state').get('focus')
+        check(front == 'MP4', f'Right from Add your games wraps to MP4 ({front})')
+        tap(sock, 'right')
+        settle(sock)
         return first, ask(sock, 'state').get('focus')
     finally:
         if not cut:
@@ -213,7 +223,7 @@ def main():
         start(new, env, True, cut='kill')         # a power cut in it: no place kept
         first, right = start(new, env, True, walk=True)
         check(first == 'SFC', f'the home is on the SNES ({first})')
-        check(right == 'GBA', f'Right from Add your games goes round to the first console ({right})')
+        check(right == 'GBA', f'Right from MP4 reaches the first console ({right})')
         for cut, says in (('ends', 'as the tutorial ends'), ('home', 'on the home after it')):
             print(f'a power cut {says}:')
             cutenv = card(d / cut)
@@ -256,6 +266,12 @@ def main():
                 check((d / name / 'ZyperOS/.last').read_text().startswith('SFC\n'), 'POWER keeps the SNES as the place')
             first, _ = start(d / name, env, True)
             check(first == want, f'on {want} ({first})')
+            if name in ('hidden', 'none'):
+                film = d / (name + '-film')
+                env = card(film, **how)
+                media(film, 'Videos/A Film.mp4')
+                first, _ = start(film, env, True)
+                check(first == want, f'{name} with a film: on {want} ({first})')
     print(f'check-starter-home: {len(fails)} FAILED' if fails else 'check-starter-home: ok')
     return 1 if fails else 0
 

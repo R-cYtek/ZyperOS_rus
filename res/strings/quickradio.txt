@@ -28,6 +28,62 @@ vi = SSH
 ko = SSH
 ru = SSH
 
+[quickradio.stop_users]
+note = A paused game on hardware where only Settings changes Wi-Fi. %s lists the connections that stop.
+en = Stop %s?
+zh-Hans = 要停止%s吗？
+es = ¿Detener %s?
+pt-BR = Parar %s?
+fr = Arrêter %s ?
+de = %s beenden?
+ja = %sを停止しますか？
+it = Interrompere %s?
+vi = Dừng %s?
+ko = %s을(를) 중지할까요?
+ru = Остановить %s?
+
+[quickradio.hot_off_ask]
+note = Quick Settings confirmation before stopping the radio. Cancel is the first answer.
+en = Turn off the hotspot?
+zh-Hans = 要关闭热点吗？
+es = ¿Apagar el punto de acceso?
+pt-BR = Desligar o ponto de acesso?
+fr = Désactiver le point d’accès ?
+de = Hotspot ausschalten?
+ja = ホットスポットをオフにしますか？
+it = Disattivare l’hotspot?
+vi = Tắt điểm phát sóng?
+ko = 핫스팟을 끌까요?
+ru = Выключить точку доступа?
+
+[quickradio.wifi_off_player]
+note = Quick Settings confirmation before stopping the radio. Cancel is the first answer.
+en = Player 2 will lose the connection.
+zh-Hans = 玩家 2 将断开连接。
+es = El jugador 2 perderá la conexión.
+pt-BR = O jogador 2 perderá a conexão.
+fr = Le joueur 2 perdra la connexion.
+de = Spieler 2 verliert die Verbindung.
+ja = プレイヤー2の接続が切れます。
+it = Il giocatore 2 perderà la connessione.
+vi = Người chơi 2 sẽ mất kết nối.
+ko = 플레이어 2의 연결이 끊어집니다.
+ru = Игрок 2 потеряет соединение.
+
+[quickradio.wifi_off_link]
+note = Quick Settings confirmation before stopping the radio. Cancel is the first answer.
+en = The Link Cable game will disconnect.
+zh-Hans = 联机游戏将断开连接。
+es = Se perderá la conexión del juego por cable Link.
+pt-BR = O jogo via cabo Link perderá a conexão.
+fr = Le jeu par câble Link sera déconnecté.
+de = Das Link-Kabel-Spiel verliert die Verbindung.
+ja = 通信ケーブルのゲームの接続が切れます。
+it = La partita con cavo Link perderà la connessione.
+vi = Trò chơi qua cáp Link sẽ mất kết nối.
+ko = 통신 케이블 게임의 연결이 끊어집니다.
+ru = Игра по кабелю Link потеряет соединение.
+
 [quickradio.wifi_off_ask]
 note = Asked when Wi-Fi is switched off on its tile while something uses it, under fnswitch.wifi_off as the heading and before quickradio.wifi_off_xfer, wifi_off_ssh or wifi_off_share. Its answers are keyhint.turn_off and Cancel
 en = Turn Wi-Fi off?

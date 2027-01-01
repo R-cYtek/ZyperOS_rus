@@ -34,7 +34,10 @@ static void *writer(void *arg)
 		h->slot[s].stride = mpf_stride(W);
 		h->slot[s].serial = n;
 		h->slot[s].pts = n / 25.0;
-		mpf_publish(h, s);
+		h->turn = n % 4;
+		h->sar_num = n;
+		h->sar_den = n + 1;
+		mpf_publish_play(h, s, 1 + n / 10);
 	}
 	done = 1;
 	return NULL;
@@ -65,8 +68,12 @@ int main(void)
 
 		if (s < 0) continue;
 		serial = h->slot[s].serial;
+		const int mismatch = h->picture[s].serial != serial || h->picture[s].play != 1 + serial / 10 ||
+		                     h->picture[s].turn != serial % 4 || h->picture[s].sar_num != serial ||
+		                     h->picture[s].sar_den != serial + 1;
 		memcpy(copy, mpf_slot_data(base, s), mpf_bytes(h->slot[s].stride, h->slot[s].h));
 		if (!mpf_still_good(h, s, seq)) { retried++; continue; }
+		if (mismatch) torn++;
 		seen = serial;
 		kept++;
 		if (serial < last) backwards++;

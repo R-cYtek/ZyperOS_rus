@@ -13,6 +13,8 @@ static const uint8_t *g_rec_words;
 static int            g_rec_ww, g_rec_wh;
 static uint32_t       g_rec_again;       /* its second words, ms into it, 0 for none */
 static bool           g_rec_beside;      /* on a layer of the display's, never in the frame */
+static bool           g_rec_dirty, g_rec_drawing;  /* the GPU thread can update the sign alone */
+static int16_t        g_rec_motion;
 static uint8_t        g_rec_share;       /* it is a share's, not a recording's (recpill_look) */
 static unsigned       g_rec_gen;         /* moves when the words or the colors do */
 static ds_theme       g_rec_colors;
@@ -86,19 +88,24 @@ void diatom_port_rec_beside(uint32_t ms)
 	pthread_mutex_unlock(&g_mx);
 }
 
-void diatom_port_rec_share(int share)
+void diatom_port_rec_share(int share, int motion)
 {
 	ds_theme colors;
 
-	if (share) themefile_read_bar(THEME_FILE, &colors);
+	if (share && (!motion || motion == 1 || motion == -1)) themefile_read_bar(THEME_FILE, &colors);
 	pthread_mutex_lock(&g_mx);
 	/* A recording's stays as it is */
 	if (!g_rec_on || g_rec_share) {
-		if (share) g_rec_colors = colors;
+		if (share && (!motion || motion == 1 || motion == -1)) g_rec_colors = colors;
+		g_rec_motion = (int16_t)motion;
 		g_rec_share = (uint8_t)share;
 		g_rec_beside = share != 0;
 		g_rec_gen++;
 		__atomic_store_n(&g_rec_on, share != 0, __ATOMIC_RELAXED);
+		if (g_thread_running) {
+			g_rec_dirty = true;
+			pthread_cond_signal(&g_cv);
+		}
 	}
 	pthread_mutex_unlock(&g_mx);
 }
@@ -120,6 +127,7 @@ static bool rec_paint(rec_drawn *d, bool beside, float scale, bool *moved)
 	on = g_rec_on && g_rec_beside == beside;
 	if (on && g_rec_share) {
 		l.share = g_rec_share;
+		l.motion = g_rec_motion;
 	} else if (on) {
 		const uint32_t ms = (uint32_t)((diatom_port_now_us() - g_rec_t0) / 1000);
 

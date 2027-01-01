@@ -392,6 +392,25 @@ static pid_t parent_of(pid_t pid)
 
 enum { NOT_OURS, OURS, NOT_KNOWN, ENDED };
 
+#ifdef ZT_HOST
+/* The rights that a process, or a thread of it, may use (capabilities(7)):
+ * its status says them to everybody. None when it has gone */
+static unsigned long long rights_of(const char *dir)
+{
+	unsigned long long rights = 0;
+	char path[96], line[256];
+	FILE *f;
+
+	snprintf(path, sizeof path, "%s/status", dir);
+	f = fopen(path, "re");
+	if (!f) return 0;
+	while (fgets(line, sizeof line, f) && sscanf(line, "CapPrm: %llx", &rights) != 1)
+		;
+	fclose(f);
+	return rights;
+}
+#endif
+
 /* One look at a process, or at one thread of it, by its folder of /proc */
 static int look(const char *dir, const char *mark, int *threads)
 {
@@ -409,11 +428,15 @@ static int look(const char *dir, const char *mark, int *threads)
 	 * user who is logged in. It gives root those of a process or a thread
 	 * that has ended too. So whose they are is asked before its memory is,
 	 * below: root's here, and memory after it, is a program that is closed
-	 * and none that ended in between */
+	 * and none that ended in between.
+	 * Closed too is one with a right that this one has not, though its files
+	 * are the user's own: `systemd --user`, there beside (sd-pam), has
+	 * CAP_WAKE_ALARM since systemd 254. What a script starts has no more
+	 * rights than the script, or its files are root's */
 	bool closed;
 
 	snprintf(path, sizeof path, "%s/environ", dir);
-	closed = geteuid() && !stat(path, &st) && !st.st_uid;
+	closed = geteuid() && ((!stat(path, &st) && !st.st_uid) || (rights_of(dir) & ~rights_of("/proc/self")));
 #endif
 
 	snprintf(path, sizeof path, "%s/stat", dir);

@@ -601,8 +601,8 @@ void mp4_power(app *a)
 
 /* SELECT, from anywhere but a running game - the shelf, every menu, and the
  * in-game menu, where the game waits paused underneath: MP4, and straight to
- * Now Playing when something is playing or paused. Nothing on a card with no
- * music, which is also a card with no MP4 on its shelf.
+ * Now Playing when something is playing or paused. Only the Home card
+ * opens the empty library.
  *
  * `over` is the menu it opened over, or NULL for the shelf and the screens
  * that draw it. True when that menu's power rule ended it too. */
@@ -616,7 +616,7 @@ static bool open_front(app *a, const menu_style *over, void *ctx, bool shortcut)
 	snap_off();
 
 	/* SELECT with nothing on the card to play: a press nothing can act on. */
-	if (g_mp4.ntracks == 0) { uisound_play(DS_SOUND_DENY); return false; }
+	if (shortcut && g_mp4.ntracks == 0) { uisound_play(DS_SOUND_DENY); return false; }
 	uisound_play(DS_SOUND_ACCEPT);
 	g_mp4_over = over;
 	g_mp4_over_ctx = ctx;
@@ -913,18 +913,13 @@ bool mp4_up(void) { return g_mp4_up > 0; }
  * changed while the player was open. Quit and power close the session. */
 static void mp4_front(app *a, bool now)
 {
-	const screen_id prev_screen = a->screen;
-	const int prev_sys = a->sys_cursor;
-
+	/* Leave the underlying shelf selected. A late scan can then keep
+	 * its tag, folder and game, or return to Home if it disappeared. */
 	sheet_mp4_now();
 	g_mp4_up++;
-	for (int i = 0; i < a->sys.count; i++)
-		if (is_mp4(&a->sys.systems[i])) { a->sys_cursor = i; a->screen = SCREEN_GAMES; break; }
 	if (now) mp4idx_open();
-	if ((!now || mp4_now_screen(a) != MP4_CLOSE) && a->running && !want_quit && g_mp4.ntracks)
+	if ((!now || mp4_now_screen(a) != MP4_CLOSE) && a->running && !want_quit)
 		mp4_home(a);
-	a->screen = prev_screen;
-	a->sys_cursor = prev_sys;
 	g_mp4_up--;
 	if (a->running && plat_display_changed() && !(g_mp4_over && g_mp4_over->backdrop))
 		display_handoff(a);
@@ -1214,12 +1209,12 @@ static void album_art(app *a)
 		mp4art_status_get(&st);
 		if (st.landed >= 0) album_art_landed(a, st.landed, st.rg);
 
-		ui_fit_text(ui_font(UI_F_LABEL),
-		            working ? (st.now[0] ? st.now : T(S_MP4_ART_STARTING))
-		            : st.problem[0] ? st.problem
-		            : n == 0 ? T(S_MP4_ART_ALL_CRISP) : T(S_MP4_ART_DONE),
-		            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
-		snprintf(head, sizeof head, "%s\n%s", T(S_MP4_ART_TITLE), fit);
+		if (working)
+			ui_fit_text(ui_font(UI_F_LABEL), st.now[0] ? st.now : T(S_MP4_ART_STARTING),
+			            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
+		const char *status = working ? fit : st.problem[0] ? st.problem
+		                   : n == 0 ? T(S_MP4_ART_ALL_CRISP) : T(S_MP4_ART_DONE);
+		snprintf(head, sizeof head, "%s\n%s", T(S_MP4_ART_TITLE), status);
 		snprintf(where, sizeof where, "%d / %d", st.done, st.n);
 		if (st.failed)
 			snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS_FAILED),

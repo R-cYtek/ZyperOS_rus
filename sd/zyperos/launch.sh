@@ -500,9 +500,15 @@ diatom_running() {
 # A complete set of matching audio clients, checked at packaging time.
 # The listener belongs to this session across launcher restarts. Nothing
 # opens a device or waits for the worker here.
-unset ZYPEROS_MIX_V1 ZYPEROS_MIX_PCM
+unset ZYPEROS_MIX_V1 ZYPEROS_MIX_PCM ZYPEROS_EARLY_MIX
 if [ -f "$ZYPEROS_DIR/mix-v1" ]; then
-	export ZYPEROS_MIX_V1="zyperos-mix-$$"
+	# Keep the first launcher's session for the full life of this shell,
+	# including ports, a failed first launcher and later replacements.
+	if [ -n "$EARLY" ]; then
+		export ZYPEROS_MIX_V1="zyperos-mix-early-$EARLY"
+	else
+		export ZYPEROS_MIX_V1="zyperos-mix-$$"
+	fi
 	# A matching system image supplies the PCM for every ABI it runs.
 	# Only the resident (Java Sound) and the port process inherit a hook.
 	if [ -s /usr/lib/alsa-lib/libasound_module_pcm_zymix.so ] &&
@@ -513,7 +519,8 @@ if [ -f "$ZYPEROS_DIR/mix-v1" ]; then
 		   sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_game.conf > /tmp/zyperos_game.hook &&
 		   ZYPEROS_RELAY=1 sh "$ZYPEROS_DIR/eq-port.sh" --mix > /tmp/zyperos_port_eq.conf &&
 		   sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_port_eq.conf > /tmp/zyperos_port_eq.hook &&
-		   cp /tmp/zyperos_port_eq.hook /tmp/zyperos_port_bt.hook; then
+		   cp /tmp/zyperos_port_eq.hook /tmp/zyperos_port_bt.hook &&
+		   { [ -z "$EARLY" ] || : > /dev/early.mix-pcm; }; then
 			export ZYPEROS_MIX_PCM=1
 		else
 			echo "audio: cannot configure the shared ALSA output" >> "$LOG"
@@ -869,27 +876,39 @@ port_still() {
 		[ -f /tmp/zyperos_loading_later.raw ] && slater=/tmp/zyperos_loading_later.raw
 		[ -f /tmp/zyperos_loading_out ] && sout=/tmp/zyperos_loading_out
 		# Start the run record only after splash has finished opening
-		# DRM and dropped master. The child opens the pipe on exec, so
-		# a failed start also releases the reader, with EOF.
+		# DRM and dropped master. Both ends of the pipe are opened here,
+		# before splash: an end opened alone waits for the other, and
+		# BusyBox's shell gives such an open up (EINTR) when any job of
+		# this script ends meanwhile. From the close of 5 on, splash
+		# alone has the end that writes, so a failed start also releases
+		# the reader, with EOF. And `command`: without it a shell ends
+		# where an exec cannot open what it names, and this script with
+		# it. The port starts then, with no screen held
 		if [ "$1" = port ] && [ "$SPLASH_STILL_SYNC" = 1 ]; then
 			ready=/tmp/zyperos_still_ready
 			rm -f "$ready"
-			if ! mkfifo -m 600 "$ready"; then
+			if ! mkfifo -m 600 "$ready" || ! command exec 5<> "$ready" 6< "$ready"; then
 				echo "port: cannot make the loading screen pipe" >> "$LOG"
+				exec 5>&- 6<&-
+				rm -f "$ready"
 				return 1
 			fi
+			rm -f "$ready"
 			notify=3
+		elif ! command exec 5> "$ready"; then
+			return 1
 		fi
 		SPLASH_READY_FD=$notify SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
 		SPLASH_OUT_PAUSE=${sout:+/tmp/zyperos_menu_up} \
-			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw 3> "$ready" &
+			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw 3>&5 5>&- 6<&- &
 		still=$!
+		exec 5>&-
 		if [ -n "$notify" ]; then
-			if ! IFS= read -r answer < "$ready" || [ "$answer" != ready ]; then
+			if ! IFS= read -r answer <&6 || [ "$answer" != ready ]; then
 				echo "port: splash could not hold the loading screen" >> "$LOG"
 				still_end
 			fi
-			rm -f "$ready"
+			exec 6<&-
 		fi
 	fi
 }
@@ -1646,21 +1665,27 @@ apps_gone() {
 # the only ones that start (APPS_FIRST_ONLY, run_app), Books and Files, which
 # the store has, and Limit Test (tools/limit-test/), which a tester puts on
 # the card by hand. A folder's name and a pack's own words are anybody's to
-# write, so each is known by the SHA-256 of its one pack. With no sum here
+# write, so each build is known by its own SHA-256. With no sum here
 # nothing opens. No more than APPS_FIRST_MOST bytes of a pack are read (all
 # three are smaller).
 APPS_FIRST_PACKS="limit-test=ed8eeff1e7c5a464f5ffb334c53653cc1f4f71dec47852f0899a7e2846f5099d books=0c9816d74d90b4b01897c0526b183d4c9fba5b379ead57b145492d03328e870d files=457989f97c1f700d2352f45550e381d6a509b7a4a80dccb54335e1d4c9cf31cd"
 APPS_FIRST_MOST=16777216
 APPS_FIRST_ONLY=
-# apps_first ID   whether the card's pack of that app is the one named above
+# apps_first ID   accept any listed build of this app, in either order
 apps_first() {
-	local pack=$APPS_PATH/$1/app.zyper p want= sum
-	for p in $APPS_FIRST_PACKS; do
-		[ "${p%%=*}" != "$1" ] || want=${p#*=}
-	done
-	[ "${#want}" = 64 ] && [ ! -L "$APPS_PATH/$1" ] && [ ! -L "$pack" ] && [ -f "$pack" ] || return 1
+	local pack=$APPS_PATH/$1/app.zyper p sum bytes
+	case " $APPS_FIRST_PACKS " in *" $1="[0-9a-f]*) ;; *) return 1 ;; esac
+	[ ! -L "$APPS_PATH/$1" ] && [ ! -L "$pack" ] && [ -f "$pack" ] || return 1
+	# A permitted prefix is not a permitted pack. Keep the read limit too.
+	bytes=$(stat -c %s "$pack" 2>/dev/null || stat -f %z "$pack" 2>/dev/null) || return 1
+	[ "$bytes" -gt 0 ] && [ "$bytes" -le "$APPS_FIRST_MOST" ] || return 1
 	sum=$(head -c "$APPS_FIRST_MOST" "$pack" 2>> "$LOG" | sha256sum) || return 1
-	[ "${sum%% *}" = "$want" ]
+	sum=${sum%% *}
+	[ "${#sum}" = 64 ] || return 1
+	for p in $APPS_FIRST_PACKS; do
+		[ "$p" != "$1=$sum" ] || return 0
+	done
+	return 1
 }
 apps_open() {
 	local pre=
@@ -1752,6 +1777,9 @@ apps_probe() {
 }
 apps_ask() {
 	local closed=closed
+	APPS_SHOW=hidden
+	APPS_CAN=0
+	APPS_FIRST_ONLY=
 	# A start after USB Drive has the last start's word in its environment
 	unset ZYPEROS_SYSTEM_FILE ZYPEROS_APPS_FIRST
 	if [ "$HAS_APPS" = 1 ]; then
@@ -1759,6 +1787,9 @@ apps_ask() {
 			apps_key
 			if apps_open; then
 				[ -z "$APPS_FIRST_ONLY" ] || apps_hide first
+				[ "${ZYPEROS_SYSTEM_FILE:-}" != /dev/null ] || return 0
+				APPS_SHOW=open
+				[ -z "$APPS_FIRST_ONLY" ] || APPS_SHOW="first $APPS_FIRST_PACKS"
 				if ! apps_kept; then
 					APPS_CAN=ask
 					return 0
@@ -1776,6 +1807,22 @@ apps_ask() {
 		echo "apps: none on this start: $APPS_WHY" >> "$LOG"
 	fi
 	apps_hide "$closed"
+	APPS_SHOW=hidden
+	if [ "$closed" = closed ] && [ "${ZYPEROS_SYSTEM_FILE:-}" = "$SYSTEM_NOW" ]; then
+		APPS_SHOW=closed
+	fi
+}
+
+# The first launcher predates the exports. Only this shell knows the
+# decision. Never wait for the launcher to read it.
+apps_publish_early() {
+	local tmp
+	[ -n "$EARLY" ] && [ -z "$GONE" ] || return 0
+	tmp=$(mktemp /run/zyperos-apps.XXXXXX) || return 1
+	printf '1 %s %s %s\n' "$EARLY" "$$" "$APPS_SHOW" > "$tmp" &&
+		mv -f "$tmp" /run/zyperos-apps && return 0
+	rm -f "$tmp"
+	return 1
 }
 # The system file with no apps and no store in its "has" line, for the
 # launcher (ZYPEROS_SYSTEM_FILE), where the image's own names either; given
@@ -1913,7 +1960,7 @@ mix_workers() {
 	for p in $(grep -l -a -e '-[-]audio-mix' /proc/[0-9]*/cmdline 2> /dev/null); do
 		p=${p%/cmdline}
 		# This session's, by the name launch.sh gave it
-		grep -q -a -F "ZYPEROS_MIX_V1=$ZYPEROS_MIX_V1" "$p/environ" 2> /dev/null && echo "${p##*/}"
+		grep -q -a -F -e "ZYPEROS_MIX_V1=$ZYPEROS_MIX_V1" -e "ZYPEROS_EARLY_MIX=$ZYPEROS_MIX_V1" "$p/environ" 2> /dev/null && echo "${p##*/}"
 	done
 }
 mix_gone() {
@@ -2412,6 +2459,7 @@ start_failed() {
 # program, and nothing of the Apps folder is read, but for the one pack a
 # release candidate looks for (apps_first)
 apps_ask
+apps_publish_early || echo "apps: no decision for the first launcher" >> "$LOG"
 
 # The launcher, restarted if it exits on its own; five fast failures in a row
 # and the device powers off rather than looping on a broken build.
@@ -2588,13 +2636,19 @@ while : ; do
 			esac
 			;;
 		esac
+		# Only the port's own output since this point. Keep the offset
+		# outside its environment. No extra descriptors in the game.
+		PORT_LOG_FROM=
+		if [ -z "$GAME" ]; then
+			PORT_LOG_FROM=$(stat -c %s "$LOG" 2>/dev/null) || PORT_LOG_FROM=
+		fi
 		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP" "$PMPORTS" "$HEADSET" "$GFX"
 		# Its play time, closed now that it has ended (src/stats.h, "a
 		# program of its own"): the launcher handed the session over as it
 		# handed the program over, and this ends it, before a power-off
 		# below too, so the game is on Recents with its time however it
 		# ended. A start of the launcher with nothing on the screen.
-		"$ZYPEROS_DIR/zyperos.elf" --port-played >> "$LOG" 2>&1
+		ZYPEROS_PORT_LOG_FROM="$PORT_LOG_FROM" "$ZYPEROS_DIR/zyperos.elf" --port-played >> "$LOG" 2>&1
 		# POWER, or the battery run flat, over the port (port_power)
 		[ -f /tmp/zyperos_poweroff ] && break
 		cd "$ZYPEROS_DIR"

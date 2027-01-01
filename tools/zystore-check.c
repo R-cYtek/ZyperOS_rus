@@ -119,6 +119,18 @@ static void match(void)
 	check(manifest(&m, "block-drop", 33, 1, "native", ASKS) && store_match(rec, &m, why, sizeof why) && !why[0],
 	      "the record's own pack: taken");
 	check(store_manifest_asks(&m) == store_record_asks(rec), "and both ask for the same things");
+	{
+		appcat_app copy = *rec;
+
+		m.nneeds = 1;
+		strcpy(m.needs[0], "stick");
+		check(!store_match(&copy, &m, why, sizeof why), "a pack adds an unlisted device need: refused");
+		copy.nneeds = 1;
+		copy.needs[0] = "stick";
+		check(store_match(&copy, &m, why, sizeof why), "the same device need in both");
+		copy.needs[0] = "other";
+		check(!store_match(&copy, &m, why, sizeof why), "different device needs: refused");
+	}
 	check(manifest(&m, "block-drop", 33, 1, "native",
 	               "asks lights They count your lines\nasks rumble When a line clears\n") &&
 	      store_match(rec, &m, why, sizeof why), "its asks in another order: taken");

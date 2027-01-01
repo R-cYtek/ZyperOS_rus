@@ -312,8 +312,9 @@ struct dm_ctl_elem_value {
  * steps taken are in ZyperOS's src/device/pixel2.c. Speaker: level 20 on raw
  * 255, level 1 on raw 163, about 34 dB (172 and 31 dB until 1.0.6, too loud
  * at night for players). Headphones (Apple EarPods): level 20
- * on raw 244, level 1 on raw 76, about 63 dB. The windows below are the ones
- * that land levels 1 and 20 exactly there with the rounding both sides share.
+ * on raw 244, level 1 on raw 76, about 63 dB. The Pixel 2 speaker now uses
+ * pixel2speaker.h in both directions. Its old attenuation window below
+ * remains a reference for the other RK817 devices.
  *
  * Level 0 is raw 0, -95 dB, as the cut: the control has no switch. Whether
  * that is silent by ear is also unmeasured.
@@ -537,7 +538,7 @@ static void jack_open(void)
 	if (g_jack_fd < 0) input_scan();
 	if (g_jack_fd < 0)
 		diatom_port_log(DIATOM_LOG_WARN, RK_PORT ": no headphone jack input; "
-		                "volume uses the speaker window");
+		                "volume uses the fallback gain");
 }
 
 /* 1 a plug in, 0 none, -1 not known: the node was not found, or the read failed */
@@ -551,9 +552,10 @@ static int jack_state(void)
 	return BIT_IS_SET(bits, SW_HEADPHONE_INSERT) ? 1 : 0;
 }
 
+#if RK_LEVELS
 /* For the volume's window: a reading that fails says nothing of the plug, so
  * the last one that was read stands, and before any the speaker's */
-static int jack_present(void)
+static int gain_jack_route(void)
 {
 	static int last;
 	int now = jack_state();
@@ -561,21 +563,36 @@ static int jack_present(void)
 	if (now >= 0) last = now;
 	return last;
 }
-
-static int att_top(void) { return jack_present() ? HP_ATT_TOP    : SPK_ATT_TOP; }
-static int att_bot(void) { return jack_present() ? HP_ATT_BOTTOM : SPK_ATT_BOTTOM; }
+#else
+#include "pixel2speaker.h"
+static int gain_jack_route(void) { return jack_state(); }
+#endif
 
 /* The window is attenuation from the register's top (port/ladder.h), and
  * position 0 is then replaced by the cut. */
-static int level_to_raw(int lv)
+static int level_to_raw(int lv, int hp)
 {
 	if (lv <= 0) return 0;
-	return GAIN_RAW_MAX - ladder_window_raw(lv, GAIN_LEVELS, att_top(), att_bot());
+#if !RK_LEVELS
+	if (!hp) return pixel2_speaker_raw(lv);
+#endif
+	return GAIN_RAW_MAX - ladder_window_raw(lv, GAIN_LEVELS, hp ? HP_ATT_TOP : SPK_ATT_TOP,
+	                                        hp ? HP_ATT_BOTTOM : SPK_ATT_BOTTOM);
 }
 
 static int raw_to_level(int raw)
 {
-	return ladder_window_pos(GAIN_RAW_MAX - raw, GAIN_LEVELS, att_top(), att_bot());
+#if RK_LEVELS
+	int hp = gain_jack_route();
+#else
+	int hp = jack_state();
+	/* The last writer may have used either curve. Wait for SETLEVEL
+	 * instead of reporting a different level back to the launcher. */
+	if (hp < 0) return -1;
+	if (!hp) return pixel2_speaker_level(raw);
+#endif
+	return ladder_window_pos(GAIN_RAW_MAX - raw, GAIN_LEVELS, hp ? HP_ATT_TOP : SPK_ATT_TOP,
+	                         hp ? HP_ATT_BOTTOM : SPK_ATT_BOTTOM);
 }
 
 static int ctl_io(const char *name, long *val, int write)
@@ -605,7 +622,9 @@ static int ctl_io(const char *name, long *val, int write)
 
 static int gain_io(long *val, int write) { return ctl_io(GAIN_CTL, val, write); }
 
-static int g_jack_was = -1;         /* jack state at the last write; -1 = never */
+/* A failed jack read (-1) is a state, not the initial handover. */
+#define JACK_UNSET (-2)
+static int g_jack_was = JACK_UNSET;
 
 /* The speaker silent while a TV plays the sound (speakerquiet.h): the
  * launcher's word, and whether it cut the speaker at the last write */
@@ -625,20 +644,30 @@ static bool tv_quiet_now(void)
 	return spkquiet_cuts(true, g_tv_quiet.all, jack_state(), dac, !dac && dev[0] && strcmp(dev, "default"));
 }
 
-static void gain_apply(void)
+static void gain_apply_on(int route)
 {
 	bool cut = g_level <= 0 || g_muted;
 	bool tv  = tv_quiet_now();
-	long v   = spkquiet_cut(g_level, g_muted, tv) ? 0 : level_to_raw(g_level);
+#if RK_LEVELS
+	int hp = route != 0;
+#else
+	int hp = pixel2_headphone_gain(route);
+#endif
+	long v   = spkquiet_cut(g_level, g_muted, tv) ? 0 : level_to_raw(g_level, hp);
 	/* Never cut for a TV: the share takes this volume off again, which it
 	 * cannot at 0 (speakerquiet.h) */
 	long usb = cut ? 0 : USB_RAW_MAX - ladder_window_raw(g_level, GAIN_LEVELS,
 	                                                     USB_ATT_TOP, USB_ATT_BOTTOM);
 
-	g_jack_was = jack_present();
+	g_jack_was = route;
 	g_tv_quiet_was = tv;
 	gain_io(&v, 1);
 	ctl_io(USB_CTL, &usb, 1);
+}
+
+static void gain_apply(void)
+{
+	gain_apply_on(gain_jack_route());
 }
 
 /* A plug in or out seen here, for diatom_port_level_plugged. Atomic: this
@@ -648,17 +677,18 @@ static bool g_jack_moved;
 
 /* Re-apply when the plug goes in or out, as on the Brick: whoever pumps input
  * owns the level, and the windows differ by jack. Not the first look after a
- * handover (g_jack_was -1), which finds the plug as it was. */
+ * handover (JACK_UNSET), which finds the plug as it was. */
 static void gain_jack_poll(void)
 {
 	if (g_level < 0) return;
-	if (jack_present() == g_jack_was) {
+	int route = gain_jack_route();
+	if (route == g_jack_was) {
 		/* A TV that began to play the sound, or stopped */
-		if (tv_quiet_now() != g_tv_quiet_was) gain_apply();
+		if (tv_quiet_now() != g_tv_quiet_was) gain_apply_on(route);
 		return;
 	}
-	if (g_jack_was >= 0) __atomic_store_n(&g_jack_moved, true, __ATOMIC_RELAXED);
-	gain_apply();
+	if (g_jack_was != JACK_UNSET) __atomic_store_n(&g_jack_moved, true, __ATOMIC_RELAXED);
+	gain_apply_on(route);
 }
 
 static void osd_show(int kind, int level, int max)
@@ -1217,8 +1247,8 @@ static void rec_beside(void)
 	if (!moved && g_beside_up) return;
 	recpill_place(unit_scale(), d.w, g_surface_w, g_hud_on ? g_rec_under : 0,
 	              __atomic_load_n(&g_lowbat, __ATOMIC_RELAXED), &x, &y);
-	g_beside_up = recplane_show(&p, d.px, d.w, d.h, x, y, d.look.share != 0);
-	__atomic_store_n(&g_rec_refused, d.look.share && !g_beside_up, __ATOMIC_RELAXED);
+	g_beside_up = recplane_show(&p, d.px, d.w, d.h, x, y, recpill_live(d.look.share));
+	__atomic_store_n(&g_rec_refused, recpill_live(d.look.share) && !g_beside_up, __ATOMIC_RELAXED);
 }
 
 /* Put what was just swapped on glass, and wait until it is. */
@@ -1373,7 +1403,9 @@ static void gl_stop(void)
 #define PRESENT_SWAP()   eglSwapBuffers(g_egl_display, g_egl_surface)
 #define PORT_FN(n)       diatom_port_##n
 
+#define PRESENT_SIGN() rec_beside()
 #include "gles_present.h"
+#undef PRESENT_SIGN
 
 /* ---------- underruns, one line a burst -------------------------------------- */
 
@@ -1916,7 +1948,7 @@ void diatom_port_input_reset(void)
 void diatom_port_level_invalidate(void)
 {
 	g_level    = -1;
-	g_jack_was = -1;
+	g_jack_was = JACK_UNSET;
 }
 
 int diatom_port_level_positions(diatom_level_kind kind)

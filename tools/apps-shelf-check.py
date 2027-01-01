@@ -212,7 +212,7 @@ def card(base, has, apps=(), state='', games=True):
             app(base, a)
     if state:
         (base / 'Apps/.store').mkdir(parents=True, exist_ok=True)
-        (base / 'Apps/.store/state.txt').write_text(state)
+        (base / 'Apps/.store/state-2.txt').write_text(state)
     # Work that can wait begins ten seconds after the home's first frame
     # (src/latework.h). A check names a short wait so that it stands no ten
     # real seconds for each launcher (nothing but a check sets this name);
@@ -483,7 +483,76 @@ def tree(base):
 
 # ---- the checks -------------------------------------------------------------
 
+def home_order(tmp):
+    # Start with a real library, then read its saved listings. The systems
+    # deliberately have a different order on the two passes.
+    base = tmp / 'home-order'
+    env = card(base, 'apps', ('dice-tray',))
+    cfg = base / 'ZyperOS/systems.cfg'
+    rows = {r.split('|')[4]: r for r in (ROOT / 'config/systems.cfg').read_text().splitlines()
+            if r.startswith('sys|')}
+    cfg.write_text(''.join(rows[k] + '\n' for k in ('SFC', 'PRT', 'GB')))
+    for folder, name in (('Roms/Ports', 'Sample.sh'), ('Music', 'Song.mp3'),
+                         ('Pictures', 'Map.png'), ('Collections', 'Together.txt')):
+        path = base / folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'/Roms/SNES/Example.sfc\n' if folder == 'Collections' else b'ID3')
+    subprocess.run([str(BINARY), '--shot', str(base / 'first.png'), '--screen', 'systems'],
+                   env=dict(env, ZYPEROS_HEADLESS='1'), check=True, capture_output=True)
+    with contextlib.closing(sqlite3.connect(base / 'shared/.zyperos/library.db')) as lib, lib:
+        lib.executemany('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)',
+                        [('fav.SFC\tExample.sfc', '1'), ('fav.APPS\tdice-tray', '1'),
+                         ('sess.1763000000.900.PRT\tSample.sh', '600\tquit')])
+    for order, hidden, expected in (
+            ('az', '', ['FAV', 'APPS', 'MP4', 'SHOT', 'PRT', 'RECENT', 'COLL', 'ALL', 'GB', 'SFC']),
+            ('release', '', ['FAV', 'APPS', 'MP4', 'SHOT', 'PRT', 'RECENT', 'COLL', 'ALL', 'SFC', 'GB']),
+            ('az', 'PRT,SFC,SHOT', ['FAV', 'APPS', 'MP4', 'RECENT', 'COLL', 'ALL', 'GB'])):
+        with contextlib.closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev, dev:
+            dev.executemany('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)',
+                            [('systems.order', order), ('home.all', 'on'), ('home.hidden', hidden),
+                             ('home', 'spotlight'), ('sort.GB', 'played'), ('sort.SFC', 'added')])
+        (base / 'ZyperOS/.last').write_text('GB\nExample.gb\n\n')
+        d = Desk(base, env, 'order-' + order + ('-hidden' if hidden else ''))
+        if d.up:
+            check(d.state().get('focus') == 'GB' and d.state().get('cursor') == expected.index('GB'),
+                  f'{order}: saved Game Boy selected by tag')
+            if order == 'release':
+                check('shelves from it' in d.text(), 'release order reads the saved library')
+            check(d.to_system('FAV') and d.state().get('cursor') == 0, 'Favorites leads the row')
+            actual = d.home()
+            check(actual == expected, f'{order} hidden={hidden} Home order {actual}')
+            for key, index in (('r1', 3), ('l1', 0), ('l1', -3), ('r1', 0)):
+                d.tap(key)
+                check(d.state().get('focus') == expected[index], f'{key} goes to {expected[index]}')
+            if hidden:
+                check(d.to_system('RECENT'), 'Recents stays when Ports is hidden')
+                d.tap('a')
+                state = until(d.state, lambda s: s.get('screen') == 'games')
+                check(state.get('screen') == 'games' and 'Sample' in d.shelf(),
+                      'Recents still resolves the hidden port')
+        d.end()
+
+        with contextlib.closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev:
+            values = dict(dev.execute("SELECT key, value FROM settings"))
+            check(values['sort.GB'] == 'played' and values['sort.SFC'] == 'added' and
+                  values['home.hidden'] == hidden and values['systems.order'] == order,
+                  'the display order preserves hidden shelves and sort choices')
+
+    base = tmp / 'only-media'
+    env = card(base, 'usbdrive', games=False)
+    (base / 'Music').mkdir(exist_ok=True)
+    (base / 'Music/Light.mp3').write_bytes(b'ID3')
+    d = Desk(base, env, 'only-media')
+    if d.up:
+        check(d.home() == ['MP4'], 'only media gives just MP4')
+        for key in ('l1', 'r1', 'up', 'down'):
+            d.tap(key)
+            check(d.state().get('focus') == 'MP4', f'{key} stays on the only shelf')
+    d.end()
+
+
 def run_checks(tmp):
+    home_order(tmp)
     # 1. An image that starts no apps: no Apps, whatever the card holds
     base = tmp / 'no-apps'
     env = card(base, 'usbdrive', ('block-drop', 'dice-tray'))
@@ -615,8 +684,8 @@ def run_checks(tmp):
         shelf_at = {tag: d.state().get('cursor') for tag in ('APPS', 'MP4', 'SHOT') if d.to_system(tag)}
         check(len(shelf_at) == 3 and shelf_at['APPS'] + 1 == shelf_at['MP4'],
               f'right before MP4 ({home}, {shelf_at})')
-        check(len(shelf_at) == 3 and shelf_at['MP4'] + 1 == shelf_at['SHOT'] == len(home) - 1,
-              f'and Album right after MP4, the last ({home}, {shelf_at})')
+        check(len(shelf_at) == 3 and shelf_at['MP4'] + 1 == shelf_at['SHOT'] == 2,
+              f'and Album after MP4, before the systems ({home}, {shelf_at})')
         check(d.to_system('APPS'), 'the home reaches Apps')
         d.tap('a')
         until(d.state, lambda s: s.get('screen') == 'games')
@@ -731,7 +800,7 @@ def run_checks(tmp):
         check((base / 'Books/novel.txt').read_text() == 'the player\'s own',
               'the card folder it named stays, and the file its saves linked to')
         check((base / 'Apps/link-app').is_symlink() and (base / 'Apps/dice-tray/app.zyper').exists() and
-              (base / 'Apps' / ('a' * 200)).exists() and (base / 'Apps/.store/state.txt').exists(),
+              (base / 'Apps' / ('a' * 200)).exists() and (base / 'Apps/.store/state-2.txt').exists(),
               'the link, the app it points at, the long name and the store\'s files stay')
         check(st.get('screen') == 'games' and st.get('focus') != 'Page Turner',
               f'the shelf goes on without it, in place ({st.get("screen")}, {st.get("focus")})')
@@ -893,10 +962,10 @@ def run_checks(tmp):
         check(d.running() and not (base / 'flags/zyperos_app').exists() and
               'apps: dice-tray not started: stopped' in d.text(), 'and A on it starts nothing')
     d.end()
-    (base / 'Apps/.store/state.txt').write_bytes(b'dice-tray stopped\n' + b'x' * (64 * 1024))
+    (base / 'Apps/.store/state-2.txt').write_bytes(b'dice-tray stopped\n' + b'x' * (64 * 1024))
     d = Desk(base, env, 'unread')
     if d.up:
-        check('state.txt is there and cannot be read' in d.text(),
+        check('state-2.txt is there and cannot be read' in d.text(),
               'a state file over its size is not read, and the log says so')
     d.end()
 

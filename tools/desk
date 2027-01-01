@@ -71,6 +71,7 @@ without a window on the desktop of whoever is using the computer.
                                          spaces too; the computer's keys stay the buttons
     tools/desk lock                      the lock, as a tile of Quick Settings asks for it
     tools/desk quick                     Quick Settings over the home, with no key
+    tools/desk pin                       File Transfer's PIN, as its page shows it
     tools/desk stick l|r X Y             a stick of the handheld's where it has one
                                          (the R36S's, the Smart Pro's), at X, Y of
                                          -1800..1800: as the kernel reports it
@@ -115,7 +116,8 @@ for _d, _p in PANEL.items():
     if not _p:
         sys.exit(f'desk: src/device/{_d}_profile.c says no .panel_w, .panel_h and .turn to read its panel from')
 CLIENT = ('state', 'press', 'release', 'tap', 'latency', 'shot', 'wait-frames', 'stats',
-          'zoom', 'frame', 'bar', 'hints', 'help', 'stick', 'afresh', 'power-clock', 'type', 'lock', 'quick', 'quit')
+          'zoom', 'frame', 'bar', 'hints', 'help', 'stick', 'afresh', 'power-clock', 'type', 'lock', 'quick', 'pin',
+          'quit')
 CORES = DESK / 'cores'
 # Cores for desk mode, built here for this computer from the source the
 # handheld's own build is from (mk/fetch-vendor.sh names each one's commit):

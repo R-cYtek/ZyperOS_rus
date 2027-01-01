@@ -136,5 +136,10 @@ bool screenshare_wifi_watched(void);
 /* A share owns its route even before the first viewer arrives. */
 bool screenshare_uses_network(void);
 bool screenshare_uses_usb(void);
+bool screenshare_uses_hotspot(void);
+/* Stop the Wi-Fi routes only. A browser over USB keeps its pipe. */
+void screenshare_stop_wifi(void);
 
+/* Changes when the radio owner is replaced during a confirmation. */
+unsigned screenshare_radio_session(void);
 #endif

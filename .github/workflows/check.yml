@@ -30,8 +30,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The suite in eighteen parts at once, one Ubuntu runner each (make check with
-  # CHECK_SHARD=I/18, tools/check-run.py --shard), check-i18n-shots shooting its
+  # The suite in twenty parts at once, one Ubuntu runner each (make check with
+  # CHECK_SHARD=I/20, tools/check-run.py --shard), check-i18n-shots shooting its
   # own share of the screens in each. Every part runs to its end whatever
   # another does, so one push says every failure. It ran on
   # macOS until 2026-12-03, four macos-15 runners that often waited longer
@@ -49,7 +49,7 @@ jobs:
   # x86_64, which is what the x86_64 part below is for. A fork whose
   # repository is gone counts as a fork. No name: of its own: GitHub shows a
   # skipped job's with its ${{ }} as written, and the parts are
-  # "check-linux (1)" to "(18)" without one.
+  # "check-linux (1)" to "(20)" without one.
   check-linux:
     if: >-
       github.event.action != 'closed' &&
@@ -61,14 +61,15 @@ jobs:
     # over 45 by 2026-12-16 (docs/building.md says when to add a part). Eight
     # took 22 to 35 on 2026-12-23, by how fast a runner they got. Six of ten
     # ran past their 38 minutes on 2026-12-27, and of sixteen the first, with
-    # English of every screen, was the last to end at 37 on 2026-12-29.
+    # English of every screen, was the last to end at 37 on 2026-12-29. Of
+    # eighteen the first ran past its 38 in three runs of main (2026-12-31).
     # apt-get takes from 23 s to almost 6 minutes (over ten on some runners,
     # 2026-11-19)
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -101,10 +102,10 @@ jobs:
       # A limit of its own, under the job's: a step that runs out of time
       # fails, and the logs below are kept, where a job that does is
       # cancelled, and they were not
-      - name: make check, part ${{ matrix.shard }} of 18
+      - name: make check, part ${{ matrix.shard }} of 20
         timeout-minutes: 38
         env:
-          CHECK_SHARD: ${{ matrix.shard }}/18
+          CHECK_SHARD: ${{ matrix.shard }}/20
         run: make check
 
       - name: Keep the logs
@@ -119,11 +120,12 @@ jobs:
   # built with GCC, Diatom's own checks (its bounds, pixel and loading ones),
   # and every check built with the address or undefined behavior sanitizer,
   # which find what the size of a type, a char's sign or a read past a buffer
-  # does here and not on arm64. Two parts, one runner each: check-sync measures
+  # does here and not on arm64. Three parts, one runner each: check-sync measures
   # real time and so runs alone, once every other check of its run has ended.
   # Behind check-diatom's ten to twelve minutes that made one part of 16 minutes
   # on a fast runner, and on a slow one its 18 ran out in the second the last
-  # check passed (2026-12-29).
+  # check passed (2026-12-29). Diatom's own checks alone ran past them two days
+  # later: Rewind's and the recorder's, half of that time, have a part now.
   x86_64:
     if: >-
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
@@ -136,6 +138,8 @@ jobs:
         include:
           - part: diatom
             checks: check-diatom
+          - part: rewind
+            checks: check-diatom-rewind check-diatom-rec
           - part: sync
             checks: >-
               check-sync check-fuzz check-cableid check-clients check-keyhints

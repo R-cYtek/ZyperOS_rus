@@ -240,9 +240,12 @@ def tutorial(binary, desk, tmp, base, both):
         to('select')
         dw.ask(s.sock, 'release select+start')
         tour.acted(s.sock)
-        for key, then in (('select', 'vol'), ('volup', 'bright'), ('brightup', 'power'), ('power', 'sticks')):
+        # Quick Settings: SELECT, then in a game MENU twice and B twice
+        for key, then in (('select', 'quick'), ('menu', None), ('menu', None), ('b', None), ('b', 'vol'),
+                          ('volup', 'bright'), ('brightup', 'power'), ('power', 'sticks')):
             tap(key)
-            to(then)
+            if then:
+                to(then)
         check(step() == 'sticks', f'{name}: pressed through to the sticks step ({step()})')
         if step() != 'sticks':
             return

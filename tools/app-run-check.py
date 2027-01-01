@@ -303,7 +303,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         on_card=True, store=None, said=None, eq=False, card2=False, picker='a', keys=True, probe=None,
         image=IMAGE, fb=False, pipe=True, comm=None, left=(), group=False, kernel=KERNEL, kept=None,
         device='pixel2', asks=1, tried='124', ca=False, first=None, sums=True, books=None, files=None, gap=False,
-        worker=None):
+        worker=None, more_packs=None):
     """launch.sh with one app request; portkeys's stand-in sends
     `signal_name` (None: nothing) once the app runs. `store` is zystore's
     stand-in in the system image: None for an image with none, else gate's
@@ -324,7 +324,10 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     'huge' its pack with 16 MiB after it, 'link' a link to its folder, 'packlink' a link to its pack, 'foreign'
     another app's pack in its folder (None: not there). `sums`: launch.sh
     names the packs of the test, as a release candidate's does; `books`: Books'
-    folder is there with that pack, or with 'foreign'. `fb`: device.sh says APP_FB=1.
+    folder is there with that pack, with the next build ('new'), or with
+    'foreign'. The 'other' fixture puts the Files fixture in the Books
+    folder. `more_packs` puts the next builds before or after the first.
+    `fb`: device.sh says APP_FB=1.
     `pipe`: the pipe for the app's output can be made (False: mkfifo fails
     for it, as on a /tmp that takes none). `comm`: the name the app gives
     its own process (None: its program's). `left`: programs of the
@@ -386,10 +389,21 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         (d / 'proc').mkdir()
     launch = edit(ROOT / 'sd/zyperos/launch.sh')
     named = [l for l in launch.split('\n') if l.startswith('APPS_FIRST_PACKS=')]
-    check(len(named) == 1 and re.fullmatch('APPS_FIRST_PACKS="limit-test=([0-9a-f]{64})? books=([0-9a-f]{64})? files=([0-9a-f]{64})?"', named[0]),
-          'launch.sh names the packs of the first test in one line, each by a whole sum or by none')
-    put(zy / 'launch.sh', launch.replace(named[0], 'APPS_FIRST_PACKS="limit-test=%s books=%s files=%s"' % (
-        (sha(LIMIT_PACK), sha(BOOKS_PACK), sha(FILES_PACK)) if sums else ('', '', ''))) if named else launch, False)
+    pins = re.fullmatch(r'APPS_FIRST_PACKS="([^"]+)"', named[0]) if len(named) == 1 else None
+    pairs = pins.group(1).split(' ') if pins else []
+    ids = [pair.partition('=')[0] for pair in pairs]
+    check(set(ids) == {'limit-test', 'books', 'files'} and ids.count('limit-test') == 1 and
+          all(re.fullmatch(r'(?:books|files|limit-test)=[0-9a-f]{64}', pair) for pair in pairs),
+          'one whole hash per entry, including each supported build of Books and Files')
+    current = [('limit-test', LIMIT_PACK), ('books', BOOKS_PACK), ('files', FILES_PACK)]
+    if books in ('limit', 'over'):
+        boundary = 'x' * 16777216
+        current[1] = ('books', boundary)
+    if more_packs:
+        more = [('books', BOOKS_PACK + 'new\n'), ('files', FILES_PACK + 'new\n')]
+        current = more + current if more_packs == 'before' else current + more
+    values = ' '.join(key + '=' + (sha(data) if sums else '') for key, data in current)
+    put(zy / 'launch.sh', launch.replace(named[0], f'APPS_FIRST_PACKS="{values}"') if named else launch, False)
     put(zy / 'eq-port.sh', (ROOT / 'sd/zyperos/eq-port.sh').read_text(), False)
     if eq:
         # The plugin in the image and the launcher's bands (src/eqdsp.h's
@@ -430,7 +444,10 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     for name, its, pack in (('books', books, BOOKS_PACK), ('files', files, FILES_PACK)):
         if its:
             (card / 'Apps' / name).mkdir()
-            put(card / 'Apps' / name / 'app.zyper', 'a pack\n' if its == 'foreign' else pack, False)
+            data = {'foreign': 'a pack\n', 'new': pack + 'new\n', 'other': FILES_PACK}.get(its, pack)
+            if name == 'books' and its in ('limit', 'over'):
+                data = boundary + ('!' if its == 'over' else '')
+            put(card / 'Apps' / name / 'app.zyper', data, False)
     if not shutil.which('sha256sum'):
         # A Mac before macOS 15 has the same program under another name
         put(bin_ / 'sha256sum', '#!/bin/sh\nexec shasum -a 256 "$@"\n')
@@ -687,6 +704,30 @@ def gates(tmp, shell, name):
     check(ran(lines) and 'app: ended, 0' in log, 'a release candidate with Limit Test and Files: Files starts')
     lines, log, d = run(tmp, shell, None, mode='ends', tried='', image=rc, books='pack', request='books	aspect')
     check(ran(lines) and 'app: ended, 0' in log, 'a release candidate with Books and no Limit Test: Books starts')
+    # A valid pack must reach gate and start regardless of the order
+    # in which the system lists the builds. Keep the kernel probe as well.
+    for size_case in ('limit', 'over'):
+        lines, log, d = run(tmp, shell, None, mode='ends', image=rc, tried='', books=size_case,
+                            store=(0, ''), request='books\taspect')
+        check(bool(ran(lines)) == (size_case == 'limit') and
+              ('gate named books' in lines) == (size_case == 'limit'),
+              'the whole pack must match, including the byte after 16 MiB: ' + size_case)
+    for order in ('before', 'after'):
+        for app_id in ('books', 'files'):
+            for build in ('pack', 'new'):
+                lines, log, d = run(tmp, shell, None, mode='ends', image=rc, tried='', more_packs=order,
+                                    store=(0, ''), request=app_id + '\taspect', **{app_id: build})
+                check(ASKED in lines and f'gate named {app_id}' in lines and ran(lines) and 'app: ended, 0' in log,
+                      f'{app_id}, {build} pack with new records {order} the old ones reaches gate and starts')
+    lines, log, d = run(tmp, shell, None, mode='ends', image=rc, tried='', books='other', more_packs='after',
+                        store=(0, ''), request='books\taspect')
+    check(not ran(lines) and back(lines) and said_no(d) == 'newer\tbooks' and
+          not any(l.startswith(('zyapp', 'zystore', 'portkeys')) for l in lines),
+          'a valid Files pack in Books does not pass the Books check')
+    lines, log, d = run(tmp, shell, None, mode='ends', image=rc, tried='', books='new', more_packs='before',
+                        store=(5, 'Stopped for this test'), request='books\taspect')
+    check(not ran(lines) and 'gate named books' in lines and back(lines),
+          'a store stop still blocks a matching build')
     for req, more, what in (('block-drop	aspect', {}, 'another app'), ('books	aspect', {'books': 'foreign'}, 'another pack in Books\' folder'),
                             ('files	aspect', {'files': 'foreign'}, 'another pack in Files\' folder')):
         lines, log, d = run(tmp, shell, None, tried='', image=rc, first='pack', request=req, **more)

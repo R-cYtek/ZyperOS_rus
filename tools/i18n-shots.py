@@ -730,8 +730,13 @@ EXTRA = {
     "dev-off": ("demo", "PS1", ["--dev-page", "11"]),
     # Quick Settings' SSH turned on while something is in the USB port
     "dev-usb-later": ("demo", "PS1", ["--dev-page", "12"]),
-    "empty-ways": ("empty", "", ["--ways", "none,brick"]),
-    "empty-demand": ("empty", "", ["--ways", "usb,demand"]),
+    "mp4-empty": ("empty", "MP4", ["--music", "home"]),
+    "mp4-scanning": ("empty", "MP4", ["--music", "home-scanning"]),
+    "empty-ways": ("empty", "ADD", ["--ways", "none,brick,add"]),
+    "empty-demand": ("empty", "ADD", ["--ways", "usb,demand,add"]),
+    # ...and with MP4 off the home (MENU > Home Systems), where the two ways
+    # are the home itself (SHOT_SETTINGS below)
+    "empty-no-mp4": ("empty", "", ["--ways", "none,brick"]),
     # A new card's free games (DESIGN.md 11.97, src/starter.h): the home's
     # last card on each layout, the page behind it and the one after the
     # first game played, a game's Details with its author, and Storage's row
@@ -744,7 +749,7 @@ EXTRA = {
     "starter-info": ("starter", "GBA", ["--screen", "games", "--info"]),
     "starter-storage": ("starter", "GBA", ["--storage", "main", "free"]),
     # SSH over USB in a Wi-Fi adapter's way: the home's line and MENU's row
-    "empty-ssh-usb": ("empty", "", ["--ways", "none,kept"]),
+    "empty-ssh-usb": ("empty", "ADD", ["--ways", "none,kept,add"]),
     "wifi-ssh-usb": ("demo", "PS1", ["--menu", "Wi-Fi", "--port-kept"]),
     # MENU > Scraper's page (DESIGN.md 11.19): the plan with videos off, on
     # for three systems and for one (the plurals' one), Systems with a long
@@ -976,6 +981,13 @@ for _v in ("connected", "cable", "same", "usb"):
     for _k in range(3):
         EXTRA.setdefault("quick-player2-%s-%d" % (_v, _k + 1), ("demo", "NES", [
             "--quick", str(_k), "game", "--player2", _v]))
+# Opened over a menu with MENU: both ways back at the foot, on a page with the
+# dots beside them, over the home's menu and over a game's, and where the MENU
+# Button is Hold SELECT, whose words are the key's
+for _k in range(2):
+    EXTRA.setdefault("quick-over-menu-%d" % (_k + 1), ("demo", "PS1", ["--quick", str(_k), "over-menu"]))
+    EXTRA.setdefault("quick-over-gamemenu-%d" % (_k + 1), ("demo", "PS1", ["--quick", str(_k), "game", "over-menu"]))
+EXTRA.setdefault("quick-over-menu-hold", ("demo", "PS1", ["--quick", "0", "game", "over-menu", "--menu-button", "select"]))
 # A line too long for its tile: a network's name at rest and on its way, and cut
 # with the cursor elsewhere; and Player 2's, the cursor on its tile
 for _v, _on, _ms in (("rest", "wifi", "0"), ("moved", "wifi", "2600"), ("cut", "night", "2600")):
@@ -1006,6 +1018,9 @@ EXTRA.setdefault("quick-song-held", ("demo", "PS1", ["--quick", "0", "--nowplayi
 # Share Screen's tile, with two who watch and with the TV it is on
 EXTRA.setdefault("quick-share", ("demo", "PS1", ["--quick", "1", "--screen-share", "watching"]))
 EXTRA.setdefault("quick-share-tv", ("demo", "PS1", ["--quick", "1", "--screen-share", "tv"]))
+EXTRA.setdefault("quick-hotspot-game", ("demo", "SFC", ["--quick", "0", "game", "on=wifi", "--status", "10:08 24h wifi=hotspot batt=82"]))
+EXTRA.setdefault("quick-hotspot", ("demo", "PS1", ["--quick", "0", "on=wifi", "--status", "10:08 24h wifi=hotspot batt=82"]))
+EXTRA.setdefault("status-hotspot", ("demo", "PS1", ["--status", "10:08 24h wifi=hotspot batt=82"]))
 EXTRA.setdefault("quick-game", ("demo", "PS1", ["--quick", "0", "game"]))
 # A song over a game: Volume's row in two halves, Game Volume at Off, in the
 # middle and at the top, the cursor on each half; Volume at its boost in the
@@ -1095,8 +1110,9 @@ CONFIRM_QUESTIONS = (
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "iphone-net", "card2-ask", "game-delete-sync", "sync-stop",
     "mesh-sign-out", "coreopts-reset", "report-metered", "dl-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "wifi-stop-users", "wifi-off-player", "wifi-off-link", "hot-off-player", "hot-off-link", "hot-off-xfer", "hot-off-share",
     "boardtest-stop", "boardtest-early", "boardtest-done",
-    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "power-off", "wifi-off-xfer", "wifi-off-ssh", "wifi-off-share")
+    "coreopts-reset-shelf", "coreopts-start", "immich-disconnect", "immich-card", "immich-new-card", "immich-net", "immich-gone", "drive-ssh", "power-off", "wifi-off-xfer", "wifi-off-ssh", "wifi-off-share", "share-show-all")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Why a port closed (src/portclosed.h), over the Ports shelf it came back to
@@ -1285,6 +1301,7 @@ SHOT_SETTINGS = {**R.SHOT_SETTINGS,
                  "screens-lcd-menu": {"launcher_shader": "lcd", "launcher_strength": "50"},
                  "menu-saver-off": {"saver": "0"},
                  "downloads-music-off": {"dl.off.music": "1"},
+                 "empty-no-mp4": {"home.hidden": "MP4"},
                  "mp4-grid": {"view.MP4": "grid"},
                  "mp4-list": {"view.MP4": "list"}}
 
@@ -1696,6 +1713,7 @@ for _name, _tag, _flags in (
         ("keys", "PS1", ["--gamemenu", "13", "--gm-keys", "0"]),
         ("keys-ingame", "PS1", ["--gamemenu", "13", "--gm-keys", "1"]),
         ("n64-end", "N64", ["--gamemenu", "13"]),
+        ("n64-alone", "N64", ["--gamemenu", "10"]), ("alone", "PS1", ["--gamemenu", "9"]),
         ("dc", "DC", ["--gamemenu", "2"]), ("dc-end", "DC", ["--gamemenu", "13"]),
         ("dc-place", "DC", ["--gamemenu", "2"]), ("dc-mixed", "DC", ["--gamemenu", "2"]),
         ("stick", "PS1", ["--gamemenu", "9"]),
@@ -1794,6 +1812,7 @@ CTL_FOCUS = {"gamemenu-pak": "Mario Kart 64 (USA).z64",
              "gamemenu-rumble-list": "Mario Kart 64 (USA).z64",
              "gamemenu-rumble-own-list": "Mario Kart 64 (USA).z64",
              "gamemenu-controls-n64-end": "Mario Kart 64 (USA).z64",
+             "gamemenu-controls-n64-alone": "Mario Kart 64 (USA).z64",
              **{"gamemenu-controls-" + _n: _SONIC for _n in ("dc", "dc-end", "dc-place", "dc-mixed")}}
 # A game's details with its own buttons (Buttons, This Game), the cursor on
 # the row (below the first screenful since File, DESIGN.md 11.69), and the
@@ -1817,7 +1836,10 @@ SHOT_LIB = {"gamemenu-rumble-own-list": {"rumble.N64.Mario Kart 64 (USA).z64": "
             # Y on cross, which B gives, in Y's list: the foot's A Swap and Y
             # Both, and what each does; and Y given cross as well, the two
             # rows each with the other's glyph (issue #305)
-            "gamemenu-controls-shared": {_MGS: "1;y:b"}}
+            "gamemenu-controls-shared": {_MGS: "1;y:b"},
+            # L2 and R2 Alone on On: the button each has taken, under it
+            "gamemenu-controls-n64-alone": {"hotkeys": "2;alone:1"},
+            "gamemenu-controls-alone": {"hotkeys": "2;alone:1"}}
 # mGBA's palette row on a Game Boy Color palette, as the page keeps a pick
 for _name, _pick in (("coreopts-page-arrows", "GBC Gray \u2190B"), ("coreopts-page-arrows-up", "GBC Red \u2191A")):
     SHOT_LIB[_name] = {"coreopt.GB.mgba_gb_colors": _pick}
@@ -2208,8 +2230,8 @@ for _k in ("done", "seen", "gone", "busy", "no-wifi", "no-server", "other-card",
     SHOT_TEXT["immich-library-" + _k] = _ALBUM
 for _name, _arg, _album in (("tab", "tab-all", "immich"), ("sheet-waits", "tab-library-busy", "sheet"), ("sheet-both", "tab-library-done", "sheet"), ("sheet-seen", "tab-library-seen", "sheet"), ("sheet-gone", "tab-library-gone", "sheet"), ("viewer-waits", "tab-library-busy", "viewer"), ("tab-offline", "tab-offline", "immich"), ("all", "tab-all", "open-all"),
                             ("album", "tab-album", "open-one"), ("all-offline", "tab-offline-all", "open-all"),
-                            ("nothing", "tab-offline-nothing", "open-all"), ("all-silent", "tab-silent", "open-all"), ("all-away", "tab-away", "open-all"), ("all-mesh", "tab-mesh", "open-all"), ("viewer", "tab-all", "viewer"), ("slideshow", "tab-all", "slideshow"), ("sheet", "tab-all", "sheet"),
-                            ("video", "tab-all", "viewer-video"), ("video-wait", "tab-all", "viewer-video-wait"), ("video-waits-away", "tab-all", "viewer-video-waits-away")):
+                            ("nothing", "tab-offline-nothing", "open-all"), ("all-silent", "tab-silent", "open-all"), ("nothing-silent", "tab-silent-nothing", "open-all"), ("all-away", "tab-away", "open-all"), ("all-mesh", "tab-mesh", "open-all"), ("viewer", "tab-all", "viewer"), ("slideshow", "tab-all", "slideshow"), ("sheet", "tab-all", "sheet"),
+                            ("video", "tab-all", "viewer-video"), ("video-wait", "tab-all", "viewer-video-wait"), ("video-waits-away", "tab-all", "viewer-video-waits-away"), ("video-timeout", "tab-all", "viewer-video-timeout")):
     EXTRA.setdefault("immich-" + _name, ("demo", "PS1", ["--immich", _arg, "--album", _album]))
     SHOT_TEXT["immich-" + _name] = _IMM
 # ...its tabs and an open album's name with many icons in the top bar, whose row
@@ -2287,7 +2309,7 @@ EXTRA.setdefault("rec-bar-hidden", ("demo", "PS1", ["--recording", "1200", "--po
 # two TVs, the search, none found, and two of one name. A TV's page: asked, on,
 # with its sound on both, too slow, the sound on a headset, none at all, the
 # TV alone where headphones go silent too, and each way it ends
-for _kind in ("connections", "connections-off", "connections-wait", "hotspot", "hotspot-address", "code", "watching", "smaller", "nopin", "code-long", "starts", "no-wifi", "wifi-gone",
+for _kind in ("connections", "connections-off", "connections-wait", "privacy-on", "privacy-off", "watching-open", "hotspot", "hotspot-address", "code", "watching", "smaller", "nopin", "code-long", "starts", "no-wifi", "wifi-gone",
               "no-start", "no-picture", "stopped",
               "where", "where-looking", "where-none", "where-twins",
               "tv-asking", "tv", "tv-both", "tv-slow", "tv-headset", "tv-nosound", "tv-all",
@@ -2818,8 +2840,12 @@ for _row in (140, 141, 142, 143, 146, 147, 148, 149, 150, 151, 152, 153):
     EXTRA.setdefault("speed-guide-%d" % _row, ("demo", "SFC", ["--screen", "games", "--hk-game", "--hotkeys", str(_row)]))
 EXTRA.setdefault("speed-set", ("demo", "PS1", ["--hotkeys", "122"]))
 SHOT_LIB["speed-set"] = {"hotkeys": "2;ffspeed:max,ffmute:1,rwon:1,rwsecs:60,slow:0.25,vhs:0,alone:0"}
+# L2 and R2 Alone on On for every game, which takes the two from PS1 and N64 games
+EXTRA.setdefault("speed-alone-on", ("demo", "PS1", ["--hotkeys", "126"]))
+SHOT_LIB["speed-alone-on"] = {"hotkeys": "2;alone:1"}
 for _name, _tag, _row in (("game", "SFC", "122"), ("game-alone", "SFC", "126"), ("game-heavy", "PS1", "122"),
-                          ("game-used", "PS1", "126"), ("game-never", "N64", "122")):
+                          ("game-used", "PS1", "126"), ("game-one", "N64", "126"), ("game-spare", "DC", "126"), ("game-saves", "PS1", "128"),
+                          ("game-never", "N64", "122")):
     EXTRA.setdefault("speed-" + _name, ("demo", _tag, ["--screen", "games", "--hk-game", "--hotkeys", _row]))
 EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-capture", "2", "--hk-key", "3"]))
 # Player 2 (src/p2.h): its one page over a paused NES game in every state
@@ -2828,8 +2854,8 @@ EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-
 # connected, the cable, before A on each link, with neither plugged in,
 # after a failure, the hotspot's start, and the stop on each link; on the
 # joined Wi-Fi network its code with the game's PIN, before A, coming back
-# from the hotspot, the hotspot with Y back to the network, and a long
-# network name; a system with three players (two lines, one a friend's in).
+# from the hotspot, the hotspot with Y back to the network, a long network
+# name, and both with the address alone, the local name not up yet; a system with three players (two lines, one a friend's in).
 # Off and Same Buttons under the cursor, before A and once
 # on, each with a friend's phone on (Off stops it, Same Buttons cannot be
 # taken), Same Buttons on with the cursor on the phone, and a game with no
@@ -2843,7 +2869,7 @@ EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-
 # and an SNES game's row, which has Same Buttons alone
 for _kind in ("hotspot", "connected", "cable", "off", "off-cable", "none", "failed", "starting",
               "closing", "closing-cable", "network", "network-off", "joining", "network-own",
-              "network-long", "network-players4", "cable-connected", "players3", "pick-off", "pick-same", "same", "same-off", "same-phone", "taken",
+              "network-long", "network-address", "network-long-address", "network-players4", "cable-connected", "players3", "pick-off", "pick-same", "same", "same-off", "same-phone", "taken",
               "off-stops", "nophone", "nophone-same",
               "pick-usb", "usb", "no-usb", "usb-out", "usb-phone", "off-usb"):
     EXTRA.setdefault("player2-" + _kind, ("demo", "NES", ["--screen", "games", "--player2", _kind]))
@@ -3282,6 +3308,12 @@ for _name, _flags in (("portload-later-hold", ["--portload-later", "--portload",
     EXTRA[_name] = ("portdocs", "PRT", _flags + ["--menu-button", "select"])
 EXTRA["tour-menu-hold"] = ("demo", "PS1", ["--tour", "menu", "2000", "--menu-button", "select"])
 EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-button", "select"])
+# Quick Settings' and Leave a Game's exercises past the first press: the menu
+# in, the sheet over it with both ways back, and after B the menu again
+for _step, _at in (("quick", "menu"), ("quick", "sheet"), ("quick", "return"), ("quit", "sheet")):
+    EXTRA["tour-%s-at-%s" % (_step, _at)] = ("demo", "PS1", ["--tour", _step, "2500", "--tour-game", _at])
+    EXTRA["tour-%s-at-%s-hold" % (_step, _at)] = ("demo", "PS1", ["--tour", _step, "2500", "--tour-game", _at,
+                                                                  "--menu-button", "select"])
 # Settings left waiting five seconds: another button, for a unit with no MENU
 # key, and the lesson after it on one
 EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
@@ -3602,12 +3634,12 @@ def make_cards(top):
     (APPS_CHECK.app(cards["apps"], APPS_CHECK.BROKEN, words=False) / "zyper.manifest").write_text(
         "zyper-pack 1\nid bent-pack\nname\n")
     (cards["apps"] / "Apps/.store").mkdir()
-    (cards["apps"] / "Apps/.store/state.txt").write_text(APPS_CHECK.STATES + "dice-tray update 1.1.0\n")
+    (cards["apps"] / "Apps/.store/state-2.txt").write_text(APPS_CHECK.STATES + "dice-tray update 1.1.0\n")
     # ...and with one app, an update waiting for it: a count's one form
     R.demo_card(cards["apps1"], None, {"artwork": {}})
     APPS_CHECK.app(cards["apps1"], "dice-tray")
     (cards["apps1"] / "Apps/.store").mkdir()
-    (cards["apps1"] / "Apps/.store/state.txt").write_text("dice-tray update 1.1.0\n")
+    (cards["apps1"] / "Apps/.store/state-2.txt").write_text("dice-tray update 1.1.0\n")
     # The store's card: its kept list, its pictures, apps in every state;
     # and a card with the list and no app
     R.demo_card(cards["store"], None, {"artwork": {}})

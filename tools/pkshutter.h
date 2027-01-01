@@ -32,8 +32,11 @@ bool pkshutter_pop(const int16_t *mono, int frames, float scale);
 bool pkshutter_load(const char *dir);
 
 /* `voice`'s shutter on `device`, on the sides asked for; returns at once.
- * False when there is nothing to play, or one is still playing. */
+ * False if there is no sound, the route changed or a shutter is still playing. */
 bool pkshutter_play(int voice, const char *device, bool left, bool right);
+
+/* A full-length UI cue. The caller keeps its samples until it ends. */
+bool pkshutter_cue(const int16_t *pcm, int frames, const char *device, bool left, bool right);
 
 /* Whether one is playing, and for a check, a wait of up to `ms` for it to
  * end: true when it has */

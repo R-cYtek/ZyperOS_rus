@@ -58,12 +58,25 @@ def gpu_root():
     return r
 gpu_root()
 
+def whose(crash):
+    """The function a crash stopped in, where the computer can say it"""
+    pc = next((int(l.split()[2], 16) for l in crash if l.startswith("diatom: pc 0x")), 0)
+    for l in crash:
+        m = re.match(r"([0-9a-f]+)-([0-9a-f]+) \S+ ([0-9a-f]+) \S+ \d+ +(/.*)", l)
+        if not m or not int(m[1], 16) <= pc < int(m[2], 16): continue
+        at = pc - int(m[1], 16) + int(m[3], 16)
+        try: name = subprocess.run(["addr2line", "-f", "-i", "-e", m[4], hex(at)], capture_output=True, text=True).stdout
+        except OSError: name = ""
+        return f"stopped in {m[4]} at {at:#x}: {' '.join(name.split()) or 'no name'}\n"
+    return ""
+
 class Game:
     """One game on the test clock: `plan` is (second it starts, picture)...,
     until the game ran `secs`. `acts`: (second, lines to send)..., sent as the
     game gets there by its log. `gpu`: whether the kernel says its time."""
     def __init__(self, tag, plan, secs, start="", acts=(), gpu=True, own=False, ask=True):
         sock, self.log, out = f"{TMP}/{tag}.sock", f"{TMP}/{tag}.log", f"{TMP}/{tag}.out"
+        self.tag, self.words = tag, out
         rate = ",".join(f"{at(s)}:{k}:{d}:{u}" for s, (k, d, u) in plan)
         env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software",
                    SDL_AUDIODRIVER="dummy", DIATOM_TEST_CLOCK="0", STUBCORE_NAME="PPSSPP",
@@ -72,8 +85,8 @@ class Game:
         if own: env["STUBCORE_RATE_OWN"] = "1"
         save = f"{TMP}/{tag}"; os.makedirs(save)
         with open(out, "w") as f:
-            p = subprocess.Popen([BIN, "--socket", sock, "--save", save, "--system", save],
-                                 env=env, stdout=f, stderr=subprocess.STDOUT)
+            p = self.p = subprocess.Popen([BIN, "--socket", sock, "--save", save, "--system", save],
+                                          env=env, stdout=f, stderr=subprocess.STDOUT)
         end = time.monotonic() + 30
         while not os.path.exists(sock) and time.monotonic() < end: time.sleep(0.05)
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -104,7 +117,19 @@ class Game:
                         re.findall(r"frame rate: at (\d+) s, from (\d+) to (\d+): (.*)", self.out)]
         self.told = re.findall(r"RATE\tfps=(\d+)", self.said.decode(errors="replace"))
 
-    def send(self, line): self.s.sendall(line.encode() + b"\n")
+    def send(self, line):
+        try: self.s.sendall(line.encode() + b"\n")
+        except (BrokenPipeError, ConnectionResetError):
+            # Diatom is gone, and nobody told it to end: which game, how it
+            # ended and what it said last, as a computer elsewhere keeps no file
+            try: how = f"ended by itself with {self.p.wait(10)}"
+            except subprocess.TimeoutExpired: how = "runs on, with its socket closed"
+            with open(self.words, errors="replace") as f: last = f.readlines()
+            # A crash says where, then every library it had mapped
+            at_crash = next((i for i, l in enumerate(last) if l.startswith("diatom: crash at")), len(last))
+            last = "".join(last[max(0, at_crash - 15):at_crash + 60]) + whose(last[at_crash:])
+            sys.exit(f"  FAIL {self.tag}: Diatom {how}, at {self.period() / FPS:.0f} s of play, "
+                     f"before {line.split()[0]}. Its last words:\n{last}")
     def hear(self):
         try:
             got = self.s.recv(65536)
