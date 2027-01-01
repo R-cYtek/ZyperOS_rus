@@ -75,6 +75,7 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 | GPU consoles (N64, Dreamcast, PSP, Saturn) | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | PSP on Vulkan | Yes | Not built yet | Not built yet | Yes | Not built yet | Not tried yet | Not built yet | Not tried yet | Yes | Yes | Not built yet | Yes | Not tried yet |
 | Album | Yes | Yes | Not tried yet | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Not tried yet |
+| Album: Select Several, Sort By and slideshow music | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Recording the whole screen | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Clock screensaver | Yes | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Picture on a TV | No (hardware) | No (hardware) | No (hardware) | No (hardware) | Yes | No (hardware) | Not built yet | No (hardware) | No (hardware) | No (hardware) | Not built yet | No (hardware) | No (hardware) |
@@ -86,8 +87,11 @@ The R36S's column holds for its clone boards too, which wear its profile: R36S-V
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Music player | Yes | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Yes | Not tried yet |
 | Shows and films in MP4 | Yes | Yes | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet |
+| One video player in MP4 and Album | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Immich videos in the video player | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Fast Forward Sound | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Rewind and Slow Motion | Yes | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
+| Clips from a rewind | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet |
 | Game Volume | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Not tried yet | Yes | Not tried yet | Not tried yet |
 | Speakers | Mono | Stereo | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono | Mono | Stereo | Mono | Mono |
 | Headphones noticed when they go in | Yes | Yes | Yes | No (hardware) | Yes | Yes | Not tried yet | Not built yet | Not built yet | Not built yet | Yes | No (hardware) | Not built yet |
@@ -793,6 +797,16 @@ Yes on every handheld: shared code, with nothing of the hardware in it.
 
 </details>
 
+### Album: Select Several, Sort By and slideshow music
+
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): it is the same on every handheld, and nobody has tried these on it yet. ([Board #638](https://zyperos.com/board/638))
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: shared code, with nothing of the hardware in it. Select Several in Album's MENU, Sort By on Y, and music in the slideshow beside MP4's queue.
+
+</details>
+
 ### Recording the whole screen
 
 - **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): it is built in, and is off until a game is measured to keep its speed under it. ([Board #343](https://zyperos.com/board/343))
@@ -888,6 +902,26 @@ Yes on every handheld: the launcher's own. Videos/ as shows with their seasons, 
 
 </details>
 
+### One video player in MP4 and Album
+
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): it is the same on every handheld, and nobody has tried the shared player on it yet. ([Board #637](https://zyperos.com/board/637)) ([pull request #1690](https://github.com/tarikbc/ZyperOS/pull/1690))
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: the launcher's own. Both apps open it: rewind and fast forward on L2 and R2, and for recordings and clips one picture at a time and slow motion, a loop and the VHS Effect.
+
+</details>
+
+### Immich videos in the video player
+
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): nobody has played a video from an Immich server in the shared player on it yet. ([Board #637](https://zyperos.com/board/637))
+
+<details><summary>How the table knows</summary>
+
+Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`): Album opens a video of your Immich server in the same player.
+
+</details>
+
 ### Fast Forward Sound
 
 - **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): listening through speed changes still needs a handheld test. ([Board #14](https://zyperos.com/board/14))
@@ -916,6 +950,16 @@ Diatom plays the samples a core supplies at the speed the game reaches.
 <details><summary>How the table knows</summary>
 
 Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say which systems rewind from the start. Not for a system whose cores draw with the GPU.
+
+</details>
+
+### Clips from a rewind
+
+- **GKD Pixel 2, TrimUI Brick, TrimUI Smart Pro, R36S, Anbernic RG35XX SP, BatleXP G350, TrimUI Smart Pro S, R36S Plus, R36H, Powkiddy RGB20S, TrimUI Brick Pro, R36H Pro Max, R36 Ultra X** (Not tried yet): it is the same on every handheld, and nobody has saved and played a clip on it yet. ([Board #588](https://zyperos.com/board/588)) ([pull request #1690](https://github.com/tarikbc/ZyperOS/pull/1690))
+
+<details><summary>How the table knows</summary>
+
+Yes on every handheld: X while you hold Rewind saves the last 30 seconds, Album plays it and the game can be played on from any moment. Only with an emulator that was measured to play one back (`diatom/src/clipcores.h`).
 
 </details>
 

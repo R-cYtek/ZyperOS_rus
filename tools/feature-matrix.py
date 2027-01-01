@@ -1896,6 +1896,11 @@ ROWS = [
         "Yes on every handheld: shared code, with nothing of the hardware in it",
         everywhere, [],
         add="nothing", check="`make check-album`, `make check-album-walk`", since="1.1.3"),
+    row("Display", "Album: Select Several, Sort By and slideshow music",
+        "Yes on every handheld: shared code, with nothing of the hardware in it. Select Several in Album's MENU, "
+        "Sort By on Y, and music in the slideshow beside MP4's queue",
+        everywhere, [],
+        add="nothing", check="`make check-album-walk`, `make check-mp4aside`", since="1.1.3"),
     row("Display", "Recording the whole screen",
         "Yes where its image's build carries `DEV_HELPER_ZYCAP`: the home, the menus, heavier games and ports; and "
         "`rec_measured` says that a game was measured on that handheld to keep its speed under it",
@@ -1928,6 +1933,16 @@ ROWS = [
         everywhere, ["video_big"],
         add="nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured",
         check="`make check-video-pages`, `make check-vidwatch`", since="1.1.3"),
+    row("Sound", "One video player in MP4 and Album",
+        "Yes on every handheld: the launcher's own. Both apps open it: rewind and fast forward on L2 and R2, and for "
+        "recordings and clips one picture at a time and slow motion, a loop and the VHS Effect",
+        everywhere, add="nothing: it comes with the launcher", check="`make check-video-opens`, `make check-video-pages`",
+        since="1.1.3"),
+    row("Sound", "Immich videos in the video player",
+        "Yes where it has Wi-Fi, built in or by an adapter (the profile's `wifi`): Album opens a video of your Immich "
+        "server in the same player",
+        by_wifi, ["wifi"],
+        add="nothing of its own, where it has Wi-Fi", check="`make check-immich-walk`", since="1.1.3"),
     row("Sound", "Fast Forward Sound",
         "Diatom plays the samples a core supplies at the speed the game reaches",
         everywhere, add="nothing. Diatom and the launcher's hotkeys provide it",
@@ -1937,6 +1952,12 @@ ROWS = [
         "which systems rewind from the start. Not for a system whose cores draw with the GPU",
         everywhere, add="nothing. Diatom and the launcher's Rewind and Speed page provide it",
         check="`make -C diatom check-rewind`, `make check-hotkeys`", guide="in-a-game"),
+    row("Sound", "Clips from a rewind",
+        "Yes on every handheld: X while you hold Rewind saves the last 30 seconds, Album plays it and the game can be "
+        "played on from any moment. Only with an emulator that was measured to play one back "
+        "(`diatom/src/clipcores.h`)",
+        everywhere, add="nothing. A new or changed core is measured first (`mk/clipcores-check.sh`)",
+        check="`make check-clipcores`, `make check-clip-walk`", since="1.1.3"),
     row("Sound", "Game Volume",
         "A song and a game at once: Quick Settings has the game's level under the song when the launcher, Diatom "
         "and mp4d share one output",
@@ -2918,8 +2939,11 @@ SITE = {
     "MENU on a handheld with no MENU key": None,
     "Music player": None,
     "Shows and films in MP4": None,
+    "One video player in MP4 and Album": None,
+    "Immich videos in the video player": None,
     "Fast Forward Sound": None,
     "Rewind and Slow Motion": None,
+    "Clips from a rewind": None,
     "Game Volume": None,
     "Search page and All Games": None,
     "Free games on a new card": None,
@@ -2976,6 +3000,7 @@ SITE = {
     "Album backup to Immich": None,
     "Album on Wi-Fi File Transfer's page": None,
     "Album": None,
+    "Album: Select Several, Sort By and slideshow music": None,
     "Recording the whole screen": None,
     "Clock screensaver": None,
     "A screenshot as a game's cover": None,
