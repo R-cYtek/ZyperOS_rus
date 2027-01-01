@@ -577,7 +577,7 @@ static int near_rgb(uint32_t p, ds_rgb c)
 
 /* The pill itself: its body the theme's surface at 93% (a little more where
  * the shadow shows through it), its rim the theme's edge, and the shadow
- * under it the theme's own opacity - 40% in Salt & Pepper, 18% in Beard,
+ * under it the theme's own opacity - 40% in Dark, 18% in Light,
  * where a shadow is the only lift a light ground gives. The shadow is read
  * 1.5 units under the pill, where the body has ended and the shadow's own
  * lower edge, 4 units lower and 8 units soft, is still 81% there. */
@@ -1140,12 +1140,12 @@ int main(int argc, char **argv)
 	hold_steps();
 	hold_taps();
 
-	/* A theme that is no theme draws the default, Beard, rather than past
+	/* A theme that is no theme draws the default, Light, rather than past
 	 * the table: the index comes from a file another process writes */
 	osdbar_size(1.0f, &w, &h);
 	osdbar_render(px, w, h, w, 1.0f, DS_LIGHT, OSDBAR_VOLUME, 5, 20, 1.0f, false);
 	osdbar_render(other, w, h, w, 1.0f, 99, OSDBAR_VOLUME, 5, 20, 1.0f, false);
-	ck(!memcmp(px, other, (size_t)w * h * sizeof px[0]), "an unknown theme draws Beard");
+	ck(!memcmp(px, other, (size_t)w * h * sizeof px[0]), "an unknown theme draws Light");
 	osdbar_render(other, w, h, w, 1.0f, -1, OSDBAR_VOLUME, 5, 20, 1.0f, false);
 	ck(!memcmp(px, other, (size_t)w * h * sizeof px[0]), "and so does a negative one");
 

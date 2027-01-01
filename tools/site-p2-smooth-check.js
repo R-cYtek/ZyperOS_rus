@@ -86,7 +86,7 @@ function page(observed = null) {
 	ctx = vm.createContext(win);
 	vm.runInContext(SOURCE, ctx);
 	return new Promise((done, fail) => {
-		const wait = (n) => (win.p2fetch ? done({ game: win.p2fetch, pad: (m) => demo.onpad && demo.onpad(m),
+		const wait = (n) => (win.p2fetch ? done({ game: win.p2fetch, art: win.P2FETCH, pad: (m) => demo.onpad && demo.onpad(m),
 			night: (on) => { dark.matches = on; }, sky: () => demo.sky,
 			mute: () => { inner.mute = true; },
 			leave: () => { win.document.hasFocus = () => false; for (const fn of blurs) fn({ type: 'blur' }); return new Promise((then) => setTimeout(() => then(inner.gone), 20)); },
@@ -94,6 +94,42 @@ function page(observed = null) {
 			: n ? setTimeout(wait, 5, n - 1) : fail(new Error('the game did not load')));
 		wait(200);
 	});
+}
+
+/* The ordinary checks group numbered frames by pose. Exercise the individual
+ * frames too, including the pad's inhalation and its reverse. Draw each one
+ * to catch a missing sprite in a layer such as a sleeping Z. */
+async function motionFrames() {
+	const { game, art, pad } = await page(), log = [], out = [];
+	const advance = (mask, steps) => {
+		for (let i = 0; i < steps; i++) {
+			pad(mask);
+			game.step(STEP);
+			const name = game.state.players[1].pose;
+			if (log[log.length - 1] !== name) log.push(name);
+		}
+	};
+	advance(DOWN, 600);  // five seconds to settle, a doze, then a whole breath
+	advance(0, 5);
+	advance(RIGHT, 140);
+	advance(A, 1);
+	advance(0, 60);
+	const { nap, motion } = art;
+	const breath = nap.breaths.concat(nap.breaths.slice(0, -1).reverse())
+		.filter((n, i, a) => !i || n !== a[i - 1]).map(n => 'nap' + n);
+	const asleep = log.filter(name => name.startsWith('nap')).slice(0, breath.length);
+	if (asleep.join() !== breath.join()) out.push('Zyper skipped a pose or breathed out of order');
+	for (const key of ['nap', 'stretch', 'run', 'jump', 'squash']) {
+		const n = key === 'nap' ? nap.frames : motion[key];
+		const frames = Array.from({ length: n }, (_, i) => key + i);
+		const seen = log.filter(name => name.startsWith(key));
+		if (new Set(seen).size !== n) out.push('Zyper did not show all ' + n + ' ' + key + ' poses');
+		if (!['run', 'nap'].includes(key) && seen.join() !== frames.join())
+			out.push('Zyper skipped or repeated a ' + key + ' frame');
+		if (new Set(frames.map(name => art.s['zy-' + name][2])).size !== n)
+			out.push('Zyper has duplicate ' + key + ' drawings');
+	}
+	return out;
 }
 
 /* One game by `seed` (0: a visitor who only fetches): every step of both dogs */
@@ -348,6 +384,7 @@ async function held() {
 		bad += found.length;
 		if (why || found.length) for (const line of found.slice(0, why ? found.length : 4)) console.log('FAIL ' + line);
 	}
+	for (const line of await motionFrames()) { bad++; console.log('FAIL ' + line); }
 	for (const line of await held()) { bad++; console.log('FAIL ' + line); }
 	for (const fps of [30, 12, 5]) for (const line of await slow(fps)) { bad++; console.log('FAIL ' + line); }
 	if (!crawls) { bad++; console.log('FAIL Zyper never crawled in any game'); }

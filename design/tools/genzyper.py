@@ -12,7 +12,7 @@ Writes, from design/tools/zyperdef.py alone:
                            icons' (design/tools/site-art.sh, installer/tools/icons.sh)
   design/brand/wordmark.png  the word alone, transparent
   res/web/mark.svg         the lockup, Over The Hare's logo
-  res/web/mark-light.svg   the same with the word dark, for the page in Beard
+  res/web/mark-light.svg   the same with the word dark, for the page in Light
   res/web/icon.svg         the head on fewer cells, square, the favicon and
                            the small icons'
   res/web/zyper.svg        the head, on the PIN gate and beside the name
@@ -40,7 +40,7 @@ downsampled with LANCZOS in a PNG (PIL's rasterizer has no antialiasing of its
 own) and as stroked paths in an SVG, the same model, so the two cannot drift.
 
 Transparent PNGs, because GitHub renders the README on a light or a dark
-ground depending on the reader; the word is in the beard's white, which is
+ground depending on the reader; the word is in the ivory white, which is
 for a dark ground, and the README's header is a dark card for that reason.
 """
 import math
@@ -424,8 +424,8 @@ def main():
     png_word(320).save(os.path.join(rd, "wordmark.png"), dpi=(144, 144))
     open(os.path.join(rd, "icon.svg"), "w").write(svg_icon(HEAD_N))
     print("  design/brand/lockup.png lockup-light.png zyper.png wordmark.png icon.svg")
-    # Two lockups for Over The Hare as for the README: the page wears Beard
-    # or Salt & Pepper as the browser asks, and picks the one for its ground.
+    # Two lockups for Over The Hare as for the README: the page wears Light
+    # or Dark as the browser asks, and picks the one for its ground.
     box, heads = web_heads()
     for name, doc in [("mark.svg", svg_lockup()), ("mark-light.svg", svg_lockup(False)),
                       ("icon.svg", svg_icon(ICON_N))] + heads:

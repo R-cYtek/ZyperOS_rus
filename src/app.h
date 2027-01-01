@@ -346,9 +346,9 @@ static inline bool frames_wanted(void)
  * left, the tongue goes back in as the head straightens, and then he dims to
  * the ground.
  *
- * The theme's ground. Salt & Pepper's is the ink of his nose and eyes, which
- * this always cleared to, so there nothing moved; on Beard he fades into
- * Beard's own light ground, rather than a dark screen being cut into it.
+ * The theme's ground. Dark's is the ink of his nose and eyes, which
+ * this always cleared to, so there nothing moved; on Light he fades into
+ * Light's own light ground, rather than a dark screen being cut into it.
  *
  * Timed against the shutdown rather than chosen. Measured 2026-08-28: 1.42 s
  * from the Power off press to adbd dying, of which the old 620 ms animation

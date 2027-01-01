@@ -11,7 +11,7 @@ handheld whose panel is another size than its image's own needs:
 - its size in the image's board config, BR2_PACKAGE_SPLASH_PANELS, which
   splash.mk installs (and no size there that no handheld of the image has);
 - that folder in package/splash, beside the image's own pictures, with
-  Salt & Pepper's and Beard's frames at exactly that size ("TSPY", the
+  Dark's and Light's frames at exactly that size ("TSPY", the
   header splash.c reads: frames of another size do not animate), and the
   first start's line in every language the image's own has, each one's
   rect and bar inside the panel as splash.c's copy_start wants them;

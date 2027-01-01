@@ -107,7 +107,7 @@ def mean(im, box):
 
 def first_lines(im, y0, y1, lo=232):
     """The first near-white row of each run of near-white columns: one per
-    Grid cell holding a drawn name. On Salt & Pepper `lo` is lower: the
+    Grid cell holding a drawn name. On Dark `lo` is lower: the
     cards out of focus are drawn a fifth of the way toward its dark ground
     (Highlight's step back, DESIGN.md 11.47), the names' white 207"""
     w = im.size[0]

@@ -40,7 +40,8 @@ typedef enum { TD_FACE_FRONT, TD_FACE_LEFT, TD_FACE_RIGHT, TD_FACE_TOP, TD_FACE_
 typedef enum {
 	TD_ART_PIXEL2, TD_ART_BRICK, TD_ART_SMARTPRO, TD_ART_R36S, TD_ART_G350, TD_ART_R36SPLUS, TD_ART_R36H,
 	TD_ART_BRICKPRO, TD_ART_RGB20S, TD_ART_R46H, TD_ART_RG35XXSP,
-	TD_ART_R36HPROMAX, TD_ART_R36ULTRAX
+	TD_ART_R36HPROMAX, TD_ART_R36ULTRAX,
+	TD_ART_K36, TD_ART_R36PRO, TD_ART_R36XX, TD_ART_R36ULTRA, TD_ART_RX6H
 } td_art;
 
 /* A key: where on which face, and how big - a round key's radius, an
@@ -92,7 +93,8 @@ typedef struct {
 	float       thick;
 	/* A side key's middle and length along its edge, where the flat
 	 * drawing's are not the model's (a rocker's halves meet; a turned
-	 * key's height): len 0 for the model's */
+	 * key's height): len 0 for the model's. For shoulders, a nonzero y
+	 * positions a second row above the first. */
 	float       y, len;
 } td_flat_key;
 
@@ -217,5 +219,11 @@ extern const td_model td_model_brickpro;
 extern const td_model td_model_smartpros;
 extern const td_model td_model_rgb20s;
 extern const td_model td_model_rg35xxsp;
+/* Drawings without a bootable profile. */
+extern const td_model td_model_k36;
+extern const td_model td_model_r36pro;
+extern const td_model td_model_r36xx;
+extern const td_model td_model_r36ultra;
+extern const td_model td_model_rx6h;
 
 #endif

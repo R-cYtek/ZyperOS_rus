@@ -22,7 +22,7 @@ unsigned ui_text_work(void);
  * saying where you are in the list.
  *
  * Colors are ROLES of the theme that is on (DESIGN.md 3.2), asked for when
- * they are drawn and never kept: Auto turns Beard into Salt & Pepper at night
+ * they are drawn and never kept: Auto turns Light into Dark at night
  * under whatever is on screen, and a color copied into a static at start
  * would stay in the theme of the hour the launcher started in. So none of
  * these is a constant, and none can be used to initialize a static. */
@@ -50,7 +50,7 @@ static inline unsigned ui_rgb(ds_rgb c)
  * that the quietest step is still text rather than texture. SOFT is where an
  * ordinary unselected row sits: selection is said by the highlight behind it,
  * not by dimming everything else down to it. Each step is the theme's, so
- * "brightest" is the most contrast with the ground: charcoal on Beard. */
+ * "brightest" is the most contrast with the ground: charcoal on Light. */
 #define UI_TEXT      ui_col(theme()->text, 255)
 #define UI_TEXT_SOFT ui_col(theme()->text_soft, 255)
 #define UI_TEXT_DIM  ui_col(theme()->text_dim, 255)
@@ -387,16 +387,16 @@ int ui_scrollthrough(int cycle, unsigned phase);
  * themes, because which of the two a theme lifts with is the theme's
  * business and not the screen's:
  *
- *   Salt & Pepper: an additive radial glow in `sys_rgb`, the system's color,
+ *   Dark: an additive radial glow in `sys_rgb`, the system's color,
  *   centered on `q` and spilling past it at the kind's DS_GLOW alpha and
  *   spread - what tells you which card has focus without a frame around
  *   anything, and what the launcher has always done. Light added to a light
- *   ground is all but invisible, which is why Beard does not glow.
+ *   ground is all but invisible, which is why Light does not glow.
  *
- *   Beard: a soft shadow of **ink** under `q`, neutral and never tinted, at
+ *   Light: a soft shadow of **ink** under `q`, neutral and never tinted, at
  *   the kind's DS_SHADOW opacity, blur and drop. Except UI_LIFT_WASH, which
  *   is not under anything: it is the system's light along the bottom of the
- *   shelf, and on Beard it is `sys_rgb` laid on at DS_WASH_LIGHT_A with an
+ *   shelf, and on Light it is `sys_rgb` laid on at DS_WASH_LIGHT_A with an
  *   ordinary blend, the same shape as the glow.
  *
  * `sys_rgb` may be CFG_NO_COLOR: a system with no color, or a panel that is
@@ -424,21 +424,21 @@ void ui_lift_k(SDL_Renderer *r, const SDL_Rect *q, unsigned sys_rgb, int kind, f
 void ui_lift_focus(SDL_Renderer *r, const SDL_Rect *q, bool high, float k);
 /* The same lift as theme `theme_ix` (DS_LIGHT or DS_DARK) lifts, whichever
  * theme is on: for what is drawn straight on scrim.game, which is dark in
- * both themes, where Beard's ink shadow would fall on ink and lift nothing
+ * both themes, where Light's ink shadow would fall on ink and lift nothing
  * (a save slot's picture). */
 void ui_lift_in(SDL_Renderer *r, const SDL_Rect *q, unsigned sys_rgb,
                 int kind, int theme_ix);
 
 /* A system's color as a mark - a rail, a menu's heading rule, a slot's dot -
- * as 0xRRGGBB, DESIGN.md 3.3: as systems.cfg has it in Salt & Pepper, and a
- * quarter of the way toward **text** on Beard, so a yellow like Game Boy
+ * as 0xRRGGBB, DESIGN.md 3.3: as systems.cfg has it in Dark, and a
+ * quarter of the way toward **text** on Light, so a yellow like Game Boy
  * Color's still reads on a light ground. Every mark of a system's color goes
  * through this, so there is one copy of that rule, src/sysmark.c's.
  *
  * Two colors are not a system's own and are said by role instead:
  *   lime, the **accent**, which MP4 and Favorites wear because they are
  *   ZyperOS's, is **accent-ink**, lime's own mark (the fill's lime is 1.3:1
- *   on Beard's ground);
+ *   on Light's ground);
  *   CFG_NO_COLOR (src/config.h), a system whose line names no color, is
  *   **text-dim** in both themes, a mark that says where and not whose. */
 unsigned ui_sys_mark(unsigned rgb);
@@ -514,7 +514,7 @@ void ui_panel(SDL_Renderer *r, const SDL_Rect *q, int radius);
  * system's color across the top, DESIGN.md 11.1. Owned by the caller.
  *
  * Drawn in the theme that is on, and baked into the texture: a card made in
- * Beard is Beard's for as long as it lives. So it is marked with the theme it
+ * Light is Light's for as long as it lives. So it is marked with the theme it
  * was made for (ui_card_theme), and dropped when another comes on. */
 SDL_Texture *ui_make_card(SDL_Renderer *r, const char *title, unsigned rgb,
                           int *w, int *h);

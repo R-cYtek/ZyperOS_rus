@@ -404,8 +404,8 @@ static void boot(void)
 	   splash_zytheme_light("-", 0), "dark, light, none and - as before");
 	ck(splash_zytheme_light("auto-1260", 22 * 60) && splash_zytheme_light("auto-1260-420x", 22 * 60) &&
 	   splash_zytheme_light("auto-1440-420", 22 * 60) && splash_zytheme_light("autox", 22 * 60) &&
-	   splash_zytheme_light("auto--1-420", 22 * 60), "a word cut or gone wrong: Beard, the default");
-	ck(splash_zytheme_light("auto-1260-420", -1), "no clock: Beard");
+	   splash_zytheme_light("auto--1-420", 22 * 60), "a word cut or gone wrong: Light, the default");
+	ck(splash_zytheme_light("auto-1260-420", -1), "no clock: Light");
 }
 
 /* Rule 1: Auto writes no night.* key */

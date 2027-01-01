@@ -131,8 +131,7 @@ extension HintSide {
     }
 }
 
-/// The handheld, drawn from its device files, with its screen showing the
-/// VM's
+/// The selected handheld with its native or QEMU screen.
 struct DeviceView: View {
     @EnvironmentObject var sim: Simulator
     /// A picture for the screen instead of the live layer: for drawing the
@@ -212,8 +211,8 @@ struct DeviceView: View {
                 // and only a hint of the level otherwise, so a dim setting
                 // still leaves the picture readable on the Mac
                 Rectangle().fill(.black)
-                    .opacity(sim.power != .on || sim.state.screenLight == 0
-                             ? 1 : 0.55 * (1 - sim.state.screenLight))
+                    .opacity(sim.power != .on ? 1 : sim.target.isNative ? 0 :
+                             sim.state.screenLight == 0 ? 1 : 0.55 * (1 - sim.state.screenLight))
                     .animation(.easeOut(duration: 0.15), value: sim.state.screenLight)
                 if sim.power != .on {
                     VStack(spacing: 0.9 * g.s) {
@@ -256,18 +255,13 @@ struct DeviceView: View {
                     .position(g.point(r.x, r.y))
                     .allowsHitTesting(false)
             }
-            ForEach(0..<h.sticks.count, id: \.self) { i in
-                // A stick, sunk in its well, never pressed
-                let k = h.sticks[i]
-                Circle().fill(LinearGradient(colors: [p.recessTop, p.recess], startPoint: .top, endPoint: .bottom))
-                    .overlay(Circle().fill(LinearGradient(colors: [p.capLight, p.cap], startPoint: .top,
-                                                          endPoint: .bottom))
-                        .frame(width: g.len(2 * k.cap), height: g.len(2 * k.cap)))
-                    .frame(width: g.len(2 * k.well), height: g.len(2 * k.well))
-                    .position(g.point(k.x, k.y))
-                    .allowsHitTesting(false)
+            ForEach(h.sticks, id: \.side) { stick in
+                StickView(stick: stick, g: g, p: p)
+                    .position(g.point(stick.x, stick.y))
             }
-            ForEach(keys.filter { $0.kind == .round || $0.kind == .pill }, id: \.button) { k in
+            ForEach(keys.filter { k in
+                (k.kind == .round || k.kind == .pill) && k.button != .l3 && k.button != .r3
+            }, id: \.button) { k in
                 let n = k.label.count
                 Key(button: k.button!, label: k.label,
                     shape: k.kind == .pill ? AnyShape(Capsule()) : AnyShape(Circle()),
@@ -383,7 +377,49 @@ struct DeviceView: View {
     }
 }
 
-/// A key: pressed while the mouse holds it, shown pressed while the VM holds
+/// Drag a cap to move the analog axes. A click without a drag is L3 or R3
+/// only on profiles that have stick buttons. Dragging never sends a click.
+private struct StickView: View {
+    @EnvironmentObject var sim: Simulator
+    let stick: Handheld.Stick
+    let g: Geometry
+    let p: Palette
+    @State private var offset = CGSize.zero
+
+    var body: some View {
+        let radius = g.len(stick.well), cap = g.len(stick.cap)
+        let travel = radius - cap
+        let pressed = sim.held.contains(stick.click)
+        let clickable = sim.handheld.has(stick.click)
+        let drag = DragGesture(minimumDistance: 3)
+            .onChanged { event in
+                let pos = stick.position(x: event.translation.width / travel, y: event.translation.height / travel)
+                let scale = travel / CGFloat(Handheld.Stick.limit)
+                offset = CGSize(width: CGFloat(pos.x) * scale, height: CGFloat(pos.y) * scale)
+                sim.stick(stick.side, pos.x, pos.y)
+            }
+            .onEnded { _ in
+                offset = .zero
+                sim.stick(stick.side, 0, 0)
+            }
+        let click = TapGesture().onEnded {
+            if clickable { sim.tap([stick.click], milliseconds: 80) }
+        }
+        return Circle()
+            .fill(LinearGradient(colors: [p.recessTop, p.recess], startPoint: .top, endPoint: .bottom))
+            .overlay(Circle().fill(LinearGradient(colors: pressed ? [p.capDownTop, p.capDown] : [p.capLight, p.cap],
+                                                  startPoint: .top, endPoint: .bottom))
+                .frame(width: 2 * cap, height: 2 * cap)
+                .offset(offset))
+            .frame(width: 2 * radius, height: 2 * radius)
+            .contentShape(Circle())
+            .gesture(drag.exclusively(before: click))
+            .allowsHitTesting(sim.target.isNative && sim.power == .on)
+            .help(clickable ? "Drag to move. Click for \(stick.click.rawValue.uppercased())." : "Drag to move.")
+    }
+}
+
+/// A key: pressed while the mouse holds it, shown pressed while the backend holds
 /// it; it stands up from the shell, lit from above, and sinks when pressed
 private struct Key: View {
     @EnvironmentObject var sim: Simulator
@@ -565,7 +601,7 @@ private struct Cross: Shape {
     }
 }
 
-/// The VM's screen as a layer, its contents swapped for each frame without
+/// The active screen as a layer, its contents swapped for each frame without
 /// SwiftUI drawing anything
 struct ScreenLayer: NSViewRepresentable {
     let sim: Simulator

@@ -26,8 +26,8 @@
  * lockup and a bar that fills as the copy lands on the card, over the loop
  * (ZyperOS's DESIGN.md 11.20, first-start.bin; see copy_ask below).
  *
- * In the theme the player chose (ZyperOS's DESIGN.md 11.21): Beard's frames
- * and line (frames-light.bin, first-start-light.bin) or Salt & Pepper's.
+ * In the theme the player chose (ZyperOS's DESIGN.md 11.21): Light's frames
+ * and line (frames-light.bin, first-start-light.bin) or Dark's.
  * For the panel it finds: an image that runs more than one panel carries
  * each other one's pictures in a folder named for its mode (the R36S's card
  * on an R36S Plus, /usr/share/splash/720x720), taken when the panel comes up
@@ -118,7 +118,7 @@
  * (init.d/smartpros) writes it when the card lacks its closed files */
 #define NO_START   "/tmp/zyperos-no-start"
 #define BACKGROUND 0xff111310   /* the Brick's boot screen, if there are no frames */
-#define GROUND_LIGHT 0xffe6e4da /* Beard's ground, ZyperOS's DESIGN.md 3.1 */
+#define GROUND_LIGHT 0xffe6e4da /* Light's ground, ZyperOS's DESIGN.md 3.1 */
 
 static volatile sig_atomic_t stop;
 
@@ -457,10 +457,10 @@ static void flip_done(int fd, unsigned seq, unsigned sec, unsigned usec, void *d
 static int still(const char *path);
 
 /*
- * Beard (1) or Salt & Pepper (0), as the launcher would pick it: zytheme is
+ * Light (1) or Dark (0), as the launcher would pick it: zytheme is
  * the Appearance setting's word (ZyperOS's src/theme.h), anything else and
- * nothing at all Beard, the launcher's default, which is also what a card
- * with no choice yet starts in. Auto is Salt & Pepper in the Night Hours its
+ * nothing at all Light, the launcher's default, which is also what a card
+ * with no choice yet starts in. Auto is Dark in the Night Hours its
  * word carries (auto-1260-420: 21:00 to 7:00; a 1.0.5 launcher's plain auto,
  * 19:00 to 7:00), local time in zyzone (the clock's zone; the kernel set the
  * clock from the RTC, which keeps UTC), as theme_resolve_min has it
@@ -611,7 +611,7 @@ static void slow_tick(uint32_t *pixels, double now, int light, int copying)
 		slow_run_init(&slow, turned ? frame_h : frame_w, turned ? frame_w : frame_h, frame_w, turned,
 		              light ? 0xffe6e4da : 0xff111310, light ? 0xff3d403e : 0xffc3c3ba,
 		              light ? 0xff5a5d5a : 0xff969998);
-		/* The card's check's bar in Beard's track and accent-ink */
+		/* The card's check's bar in Light's track and accent-ink */
 		if (light) {
 			slow.track = 0xffcfcdc2;
 			slow.fill = 0xff476b00;
@@ -674,7 +674,7 @@ int main(int argc, char **argv)
 	log_to_kernel("splash: started\n");
 
 	light = light_ground = theme_light(why, sizeof why);
-	snprintf(line0, sizeof(line0), "splash: %s (%s)%s\n", light_ground ? "Beard" : "Salt & Pepper",
+	snprintf(line0, sizeof(line0), "splash: %s (%s)%s\n", light_ground ? "Light" : "Dark",
 		 why, charging ? ", a charger's start: the ground only" : "");
 	log_to_kernel(line0);
 
@@ -705,7 +705,7 @@ int main(int argc, char **argv)
 	/* This panel's pictures: the folder named for its mode where the image
 	 * runs more than one panel (the R36S's card on an R36S Plus,
 	 * /usr/share/splash/720x720), the top's otherwise; the theme's frames
-	 * there, Salt & Pepper's where it has no Beard's (src/paneldir.h) */
+	 * there, Dark's where it has no Light's (src/paneldir.h) */
 	{
 		char dir[128], at[320];
 

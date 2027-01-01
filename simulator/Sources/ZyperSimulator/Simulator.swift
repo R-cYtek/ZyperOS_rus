@@ -5,9 +5,8 @@ import ImageIO
 import SimCore
 import UniformTypeIdentifiers
 
-/// One simulated handheld: the QEMU VM behind it (tools/qemu-run.sh, by name),
-/// its screen from QEMU's D-Bus display (or VNC), and its parts over
-/// px2sim's link.
+/// One active backend: the native launcher or the Pixel 2 QEMU guest.
+/// Frames and input from retiring sessions never reach a new target.
 @MainActor
 final class Simulator: ObservableObject {
     enum Power: String { case off, starting, on }
@@ -27,7 +26,12 @@ final class Simulator: ObservableObject {
     let name: String
     /// The handheld drawn round the screen, from the device files
     /// (Handhelds.swift, `make handhelds`)
-    let handheld: Handheld
+    @Published private(set) var target: SimulatorTarget
+    var handheld: Handheld { target.handheld }
+    var canSelectTarget: Bool { power == .off || (target.isNative && power == .on) }
+    private var launcher: NativeLauncher?
+    private let nativeSessions = DispatchGroup()
+    private var session = UUID()
     let qemuRun: String
     let image: String?
     let vmDir: String
@@ -37,7 +41,7 @@ final class Simulator: ObservableObject {
     private(set) var frameCount = 0
     var frameSink: ((CGImage) -> Void)?
     /// Every frame as it came, timed on the screen client's thread
-    let frameLog = FrameLog()
+    private(set) var frameLog = FrameLog()
     /// Which way the frames come: "shared memory", "D-Bus" (pixels over
     /// its socket) or "VNC"
     @Published private(set) var screenPath = ""
@@ -55,9 +59,9 @@ final class Simulator: ObservableObject {
     private var attaching = false
     private var rumbleOff: DispatchWorkItem?
 
-    init(name: String, handheld: Handheld = .standard, qemuRun: String, image: String?) {
+    init(name: String, target: SimulatorTarget = .pixel2VM, qemuRun: String, image: String?) {
         self.name = name
-        self.handheld = handheld
+        self.target = target
         self.qemuRun = qemuRun
         self.image = image
         let home = ProcessInfo.processInfo.environment["ZYPEROS_QEMU_HOME"] ??
@@ -76,11 +80,107 @@ final class Simulator: ObservableObject {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? "?"
     }
 
+    private func beginSession() {
+        session = UUID()
+        attaching = false
+        frameLog = FrameLog()
+        frameCount = 0
+        frame = nil
+        held.removeAll()
+        hovered = nil
+        rumbleOff?.cancel()
+        rumble = Rumble()
+    }
+
+    private func currentVM(_ id: UUID) -> Bool {
+        session == id && !target.isNative
+    }
+
+    // The native launcher is a separate process for each model. A previous
+    // instance can finish draining frames after a device change.
+    func select(_ next: SimulatorTarget) {
+        guard next != target, canSelectTarget, power == .off || next.isNative else { return }
+        launcher?.stop()
+        launcher = nil
+        screenPath = ""
+        state = DeviceState()
+        power = .off
+        target = next
+        if next.isNative {
+            start()
+        } else {
+            beginSession()
+            status = "Press POWER to start the Pixel 2 virtual machine."
+        }
+    }
+
+    func startTutorial() {
+        guard target.isNative, canSelectTarget else { return }
+        launcher?.stop()
+        launchNative(tutorial: true)
+    }
+
+    func stick(_ side: String, _ x: Int, _ y: Int) {
+        if power == .on { launcher?.stick(side, x, y) }
+    }
+
+    private func launchNative(tutorial: Bool = false) {
+        beginSession()
+        power = .starting
+        status = "Starting \(handheld.name)…"
+        screenPath = "Native"
+        state.backlight = 255
+        let desk = URL(fileURLWithPath: qemuRun).deletingLastPathComponent().appendingPathComponent("desk")
+        let app = NativeLauncher(desk: desk, device: handheld, tutorial: tutorial, sessions: nativeSessions)
+        launcher = app
+        // Never block the reader on the main queue. Quit waits here for
+        // child cleanup. Multiple arrivals need just one screen update.
+        let log = frameLog
+        let repaint = DispatchSource.makeUserDataAddSource(queue: .main)
+        repaint.setEventHandler { [weak self, weak app] in
+            guard let self, let app, self.launcher === app, let (_, frame) = log.frames(after: 0).last else { return }
+            if self.power == .starting {
+                self.power = .on
+                self.status = "\(self.handheld.name) · Native launcher"
+            }
+            self.show(frame)
+        }
+        repaint.resume()
+        app.onFrame = { frame in
+            log.add(frame)
+            repaint.add(data: 1)
+        }
+        app.onError = { [weak self, weak app] message in
+            DispatchQueue.main.async {
+                guard let self, let app, self.launcher === app else { return }
+                self.status = message
+            }
+        }
+        app.onExit = { [weak self, weak app] error in
+            repaint.cancel()
+            if let error { NSLog("ZyperOS Simulator: %@", error) }
+            DispatchQueue.main.async {
+                guard let self, let app, self.launcher === app else { return }
+                self.launcher = nil
+                self.power = .off
+                self.held.removeAll()
+                self.frame = nil
+                self.status = error ?? "\(self.handheld.name) is off. Press POWER to turn it on."
+            }
+        }
+        do { try app.start() }
+        catch {
+            launcher = nil
+            power = .off
+            status = "Cannot run \(desk.path). \(error)"
+        }
+    }
+
     // ---- the VM ---------------------------------------------------------
 
     /// At launch: the VM if it runs already, else a new start
     func boot() {
-        if vmRunning { attach() } else { start() }
+        if !target.isNative && vmRunning { attach() } else { start() }
     }
 
     /// With `charger`, as a charger plugged into the Pixel 2 while it is off
@@ -89,6 +189,9 @@ final class Simulator: ObservableObject {
     /// --charger, DESIGN.md 11.25)
     func start(charger: Bool = false) {
         guard power == .off else { return }
+        if target.isNative { launchNative(); return }
+        beginSession()
+        let current = session
         power = .starting
         status = charger ? "\(name): the charger starts it…" : "Starting \(name)…"
         startedHere = true
@@ -104,10 +207,15 @@ final class Simulator: ObservableObject {
         process.terminationHandler = { [weak self] p in
             let text = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.currentVM(current) else { return }
                 if p.terminationStatus != 0 {
                     self.status = text.split(separator: "\n").last.map(String.init) ?? "qemu-run.sh failed"
-                    if !self.vmRunning { self.power = .off }
+                    if !self.vmRunning {
+                        self.session = UUID()
+                        self.attaching = false
+                        self.startedHere = false
+                        self.power = .off
+                    }
                 } else if self.power == .on {
                     self.status = "\(self.name): SSH on 127.0.0.1:\(self.sshPort)"
                 }
@@ -116,6 +224,7 @@ final class Simulator: ObservableObject {
         do {
             try process.run()
         } catch {
+            startedHere = false
             power = .off
             status = "Can't run \(qemuRun): \(error)"
             return
@@ -127,6 +236,7 @@ final class Simulator: ObservableObject {
     func shutdown() {
         guard power != .off else { return }
         status = "Shutting down…"
+        if let launcher { launcher.stop(); return }
         DispatchQueue.global().async { [qemuRun, name] in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -136,9 +246,13 @@ final class Simulator: ObservableObject {
         }
     }
 
-    /// When the app quits: a VM this window started goes with it
+    /// A model change can leave more than one native session finishing.
+    /// Wait until every child exits and removes its private sample card.
     func quitting() {
-        guard startedHere, vmRunning else { return }
+        session = UUID()
+        launcher?.stop()
+        nativeSessions.wait()
+        guard !target.isNative, startedHere, vmRunning else { return }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = [qemuRun, "stop", "-n", name]
@@ -158,7 +272,8 @@ final class Simulator: ObservableObject {
     /// from QEMU's D-Bus display, every frame, in memory shared with QEMU;
     /// from its VNC server where the VM has no D-Bus display or it fails
     private func attach() {
-        guard !attaching else { return }
+        guard !attaching && !target.isNative else { return }
+        let current = session
         attaching = true
         if power == .off { power = .starting }
         let vnc = vmDir + "/vnc.sock", sim = vmDir + "/sim.sock", qmp = vmDir + "/qmp.sock"
@@ -169,14 +284,14 @@ final class Simulator: ObservableObject {
             // it isn't even running by then (qemu-run.sh refused to start).
             // VNC's socket is the sign QEMU is up, whichever way is taken.
             while Date().timeIntervalSince(started) < 120 {
+                guard DispatchQueue.main.sync(execute: { self?.currentVM(current) == true }) else { return }
                 client = try? RFBClient(path: vnc)
                 if client != nil { break }
                 if !(self?.vmRunning ?? false), Date().timeIntervalSince(started) > 15 { break }
                 Thread.sleep(forTimeInterval: 0.2)
             }
-            DispatchQueue.main.async { self?.attaching = false }
             guard let client else {
-                DispatchQueue.main.async { self?.lost() }
+                DispatchQueue.main.async { self?.lost(current) }
                 return
             }
             var display: DBusDisplayClient?
@@ -193,43 +308,65 @@ final class Simulator: ObservableObject {
                     NSLog("ZyperOS Simulator: \(error); the screen comes over VNC")
                 }
             }
-            let log = self?.frameLog
-            let onFrame: (CGImage) -> Void = { image in
-                log?.add(image)
-                DispatchQueue.main.async { self?.show(image) }
+            let onFrame: (CGImage) -> Void = { [weak self] image in
+                // Measure at arrival. Only the owning session may store it.
+                let arrival = FrameLog.now()
+                DispatchQueue.main.async {
+                    guard let self, self.currentVM(current) else { return }
+                    self.frameLog.add(image, at: arrival)
+                    self.show(image)
+                }
             }
             display?.onFrame = onFrame
             client.onFrame = onFrame
-            DispatchQueue.main.async {
-                guard let self else { return }
+            let connected = DispatchQueue.main.sync {
+                guard let self, self.currentVM(current) else { return false }
+                self.attaching = false
                 if let display { self.display = display } else { self.rfb = client }
                 self.screenPath = display == nil ? "VNC" : "D-Bus"
                 self.power = .on
                 self.status = "\(self.name): SSH on 127.0.0.1:\(self.sshPort)\(fallback)"
-                self.connectLink(sim)
+                self.connectLink(sim, session: current)
+                return true
+            }
+            guard connected else {
+                display?.close()
+                client.close()
+                return
             }
             do {
                 if let display { try display.serve() } else { try client.run() }
             } catch {
-                DispatchQueue.main.async { self?.status = "\(error)" }
+                DispatchQueue.main.async {
+                    guard let self, self.currentVM(current) else { return }
+                    self.status = "\(error)"
+                }
             }
-            DispatchQueue.main.async { self?.lost() }
+            DispatchQueue.main.async { self?.lost(current) }
         }
     }
 
-    private func connectLink(_ path: String) {
+    private func connectLink(_ path: String, session current: UUID) {
         DispatchQueue.global().async { [weak self] in
             for _ in 0..<50 {
+                guard DispatchQueue.main.sync(execute: { self?.currentVM(current) == true }) else { return }
                 if let link = try? SimLink(path: path) {
-                    link.onLine = { line in DispatchQueue.main.async { self?.heard(line) } }
-                    DispatchQueue.main.async {
-                        guard let self else { return }
+                    link.onLine = { [weak self] line in
+                        DispatchQueue.main.async {
+                            guard let self, self.currentVM(current) else { return }
+                            self.heard(line)
+                        }
+                    }
+                    let connected = DispatchQueue.main.sync {
+                        guard let self, self.currentVM(current) else { return false }
                         self.link = link
                         if let b = self.wantBattery { link.send("battery \(b)") }
                         if let c = self.wantCable { link.send("cable \(c ? 1 : 0)") }
                         if let k = self.wantKind { link.send("kind \(k == 2 ? "computer" : "wall")") }
                         if let h = self.wantHeadphones { link.send("headphones \(h ? 1 : 0)") }
+                        return true
                     }
+                    guard connected else { link.close(); return }
                     link.run()
                     DispatchQueue.main.async { if self?.link === link { self?.link = nil } }
                     return
@@ -240,7 +377,11 @@ final class Simulator: ObservableObject {
     }
 
     /// The screen's connection ended: the VM has gone, or will come back
-    private func lost() {
+    private func lost(_ current: UUID) {
+        guard currentVM(current) else { return }
+        session = UUID()
+        attaching = false
+        rfb?.close()
         rfb = nil
         display?.close()
         display = nil
@@ -252,6 +393,7 @@ final class Simulator: ObservableObject {
             attach()
         } else {
             power = .off
+            startedHere = false
             frame = nil
             // Nothing lit with the system off: gauge went with it
             state.leds = 0
@@ -291,25 +433,31 @@ final class Simulator: ObservableObject {
             start()
             return
         }
+        if target.isNative && power != .on { return }
         guard !held.contains(button) else { return }
         held.insert(button)
+        if let launcher { launcher.button(button, down: true); return }
         link?.send("press \(button.rawValue)")
     }
 
     func release(_ button: PadButton) {
         guard held.contains(button) else { return }
         held.remove(button)
+        if let launcher { launcher.button(button, down: false); return }
         link?.send("release \(button.rawValue)")
     }
 
     func tap(_ buttons: [PadButton], milliseconds: Int) {
+        let current = session
         buttons.forEach(press)
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(milliseconds)) { [weak self] in
+            guard self?.session == current else { return }
             buttons.forEach { self?.release($0) }
         }
     }
 
     func setBattery(_ percent: Int) {
+        guard !target.isNative else { return }
         wantBattery = max(0, min(100, percent))
         link?.send("battery \(wantBattery!)")
     }
@@ -318,6 +466,7 @@ final class Simulator: ObservableObject {
     /// Pixel 2's RK817 does with a charger (measured 2026-11-06): ZyperOS's
     /// charging screen, not the home
     func setCable(_ on: Bool) {
+        guard !target.isNative else { return }
         let was = state.cable
         wantCable = on
         if power == .off {
@@ -330,6 +479,7 @@ final class Simulator: ObservableObject {
 
     /// What the cable is in: 1 a wall charger, 2 a computer's port
     func setKind(_ kind: Int) {
+        guard !target.isNative else { return }
         let k = kind == 2 ? 2 : 1
         wantKind = k
         state.kind = k
@@ -337,6 +487,7 @@ final class Simulator: ObservableObject {
     }
 
     func setHeadphones(_ on: Bool) {
+        guard !target.isNative else { return }
         wantHeadphones = on
         link?.send("headphones \(on ? 1 : 0)")
     }

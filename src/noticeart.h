@@ -36,7 +36,7 @@ SDL_Surface *noticeart_plain(int size, const ds_theme *t, bool locked);
 
 /* Zyper, cocked and panting as he rests in the menus, in his own colors, his
  * cells whole pixels: as many as fit `h` tall, the cell round him too. With
- * `shadow`, as on Beard (DESIGN.md 10), the **focus-small** shadow under
+ * `shadow`, as on Light (DESIGN.md 10), the **focus-small** shadow under
  * him in the theme's **ink**; the surface is then larger than he is, by
  * `*pad` pixels on each side (the shadow's reach), and he is at its middle. Without it `*pad` is 0 and the surface is his
  * extent. `pad` may be NULL. NULL when `h` is not positive or there is no

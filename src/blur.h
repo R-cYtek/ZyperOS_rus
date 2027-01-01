@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_BLUR_H
 #define ZYPEROS_BLUR_H
 
-/* The arithmetic under Beard's shadows (DESIGN.md 7, src/ui.c's ui_lift), in the part of it that is plain C: the box blur a shadow is
+/* The arithmetic under Light's shadows (DESIGN.md 7, src/ui.c's ui_lift), in the part of it that is plain C: the box blur a shadow is
  * made with, the size of the one texture each kind of shadow is made in, and
  * the nine pieces that texture is drawn as under a rect of any size.
  *
@@ -64,7 +64,7 @@ void blur_box3_by(float *a, int w, int h, const int rad[3], float *line);
  * half the size they are drawn, and the texture's linear filtering draws
  * them back up. A blur 48 units wide has nothing in it finer than a few
  * units, so a texel of two loses none of it, and the three textures are a
- * quarter of the texels to blur and to upload: on Beard they are made before
+ * quarter of the texels to blur and to upload: on Light they are made before
  * the first frame, at every boot and after every fallback game.
  * tools/blur-check.c draws them back up as the GPU does and holds them to
  * the shadow made a texel a unit. */

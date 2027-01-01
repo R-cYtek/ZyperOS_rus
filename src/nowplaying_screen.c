@@ -145,7 +145,7 @@ unsigned np_draw(app *a, const mu_now *mn, const char *next)
 	SDL_RenderClear(r);
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 	/* The shelf's wash along the foot, and the lift a cover in MP4 gets:
-	 * light in Salt & Pepper, and on Beard the wash laid on and a shadow
+	 * light in Dark, and on Light the wash laid on and a shadow
 	 * under the cover (DESIGN.md 7, focus-small). */
 	ui_lift(r, &(SDL_Rect){ 0, ZYPEROS_SCREEN_H - 240, ZYPEROS_SCREEN_W, 480 },
 	        rgb, UI_LIFT_WASH);

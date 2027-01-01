@@ -6,3 +6,4 @@ CHECKS += check-fetchart
 
 check-fetchart:
 	@python3 design/tools/genfetch.py --check
+	@python3 -B design/tools/gentourfetch.py --check

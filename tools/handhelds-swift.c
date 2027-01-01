@@ -181,9 +181,8 @@ static void handheld(const device_profile *p)
 
 int main(void)
 {
-	const td_model *seen[16];
 	const device_profile *p;
-	int i, j, n_seen = 0;
+	int i, written = 0;
 
 	printf("// SPDX-License-Identifier: GPL-3.0-only\n"
 	       "// The handhelds the Simulator draws, from the device files themselves\n"
@@ -194,15 +193,17 @@ int main(void)
 	       "extension Handheld {\n"
 	       "    public static let all: [Handheld] = [\n");
 	for (i = 0; (p = plat_profile_at(i)); i++) {
-		bool dup = false;
-
-		if (!p->model || p->model_borrowed || !p->model->flat) continue;
-		for (j = 0; j < n_seen; j++) dup |= seen[j] == p->model;
-		if (dup || n_seen == (int)(sizeof seen / sizeof seen[0])) continue;
-		seen[n_seen++] = p->model;
+		/* The desktop borrows an existing model. Every physical profile
+		 * gets its own row, even if two profiles share an enclosure. */
+		if (p->model_borrowed) continue;
+		if (!p->model || !p->model->flat) {
+			fail(p->id, "missing a flat drawing");
+			continue;
+		}
+		written++;
 		handheld(p);
 	}
 	printf("    ]\n}\n");
-	if (!n_seen) fail("profiles", "no handheld with a flat drawing");
+	if (!written) fail("profiles", "no handheld with a flat drawing");
 	return fails ? 1 : 0;
 }

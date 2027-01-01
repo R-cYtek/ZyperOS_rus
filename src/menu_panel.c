@@ -240,7 +240,7 @@ bool   g_snap_drawing;
  * place, his middle 94 on a panel at 33, a few units under the middle of
  * the heading's capitals and over all of them; centered on them, a hop put
  * an ear over the frame. His foot is 16 units above the rule, so he never
- * reaches a row. Drawn after the heading; his shadow first, in Beard, which
+ * reaches a row. Drawn after the heading; his shadow first, in Light, which
  * stays on the panel while he hops. The high brow follows his tilt, as
  * design/tools/zyperdef.py draws it. */
 static void menu_zyper_draw(app *a, const SDL_Rect *panel, int pad)
@@ -272,8 +272,8 @@ static void menu_zyper_draw(app *a, const SDL_Rect *panel, int pad)
  * of the VCOL_ roles above, which says what color that row is drawn in. A
  * ROLE and never a color: a color worked out before a screen's loop is the
  * theme of the moment the screen opened, and Auto turns the theme under a
- * screen that is still open - an earned value in Salt & Pepper's lime on
- * Beard's surface was 1.3:1. menu_draw_ex looks the role up in the theme on
+ * screen that is still open - an earned value in Dark's lime on
+ * Light's surface was 1.3:1. menu_draw_ex looks the role up in the theme on
  * every frame. It is not a field on menu_row because few screens have any
  * use for it, and putting it there made all 69 initializers in the launcher
  * declare that they do not care. NULL, which is what menu_draw passes, is
@@ -847,7 +847,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	}
 
 	/* DESIGN.md 11.3: **surface** in an **edge** frame, lifted off what is
-	 * behind it - a shadow on Beard, a neutral light in Salt & Pepper - the
+	 * behind it - a shadow on Light, a neutral light in Dark - the
 	 * same on every menu, a system's too: no system's color on the panel,
 	 * its frame, its rule or its light (1.0.6 rc.2, my call) */
 	/* Moving, the lift goes straight on the screen at the panel's size and
@@ -1654,7 +1654,7 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		 * be faded instead. Here the surface under the text is one flat color,
 		 * ui_panel's **surface**, so the cheap way is also the right one - as
 		 * long as it is the surface of the theme that is on: the old panel's
-		 * own color, kept here, was a dark band across a Beard panel.
+		 * own color, kept here, was a dark band across a Light panel.
 		 *
 		 * A side fades only while something is hidden on it, so a card sitting
 		 * at the top of its travel has a hard top edge and a soft bottom one,

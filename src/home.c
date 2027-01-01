@@ -1031,9 +1031,8 @@ static void sprite(home *h, SDL_Renderer *r, const home_item *item,
     }
 }
 /* A system's still lifted (Highlight, src/ds/focus.h): its own soft shadow
- * under `dst`, `lift` deep, at `k` of its strength. Beard: leaning a third
- * of the way to the accent's ink, a little under the machine; Salt &
- * Pepper: a light in the accent round it. */
+ * under `dst`, `lift` deep, at `k` of its strength. Light: leaning a third
+ * of the way to the accent's ink, a little under the machine; Dark: a light in the accent round it. */
 static void sprite_shade(const home *h, SDL_Renderer *r, const home_item *item, SDL_FRect dst,
                          int lift, float k)
 {

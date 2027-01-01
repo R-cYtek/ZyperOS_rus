@@ -726,7 +726,7 @@ static void dot_draw(SDL_Renderer *r, kb_state *k, int x, int cy, SDL_Color ink)
 
 /* Every color is a role of the theme that is on, asked for here, on every
  * frame: the loop that draws this ticks the theme (the caller's backdrop),
- * and Auto can turn Beard into Salt & Pepper under an open keyboard. */
+ * and Auto can turn Light into Dark under an open keyboard. */
 static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned now,
                      bool lift)
 {
@@ -744,8 +744,8 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 
 	private_mark();         /* whatever the field: a name is typed on the same keys as a password */
 	/* DESIGN.md 11.3's panel, as every menu over the shelf is: **surface** in
-	 * an **edge** frame, lifted by a shadow on Beard and a neutral light in
-	 * Salt & Pepper, since the keyboard is ZyperOS's and no system's. */
+	 * an **edge** frame, lifted by a shadow on Light and a neutral light in
+	 * Dark, since the keyboard is ZyperOS's and no system's. */
 	if (lift) ui_lift(r, &panel, CFG_NO_COLOR, UI_LIFT_PANEL);
 	ui_panel(r, &panel, DS_RADIUS_PANEL);
 
@@ -863,7 +863,7 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 
 		/* Caret at the measured pixel width rather than a fixed advance,
 		 * which a proportional face would not honor, in **accent-ink**: lime
-		 * as a mark, since the fill's lime is 1.3:1 on Beard's ground. It
+		 * as a mark, since the fill's lime is 1.3:1 on Light's ground. It
 		 * runs from just over the capitals to two thirds of the way down the
 		 * descenders, the lab's 44 for a 49-unit line. */
 		caret = f.x + FIELD_PAD + pre - shift;

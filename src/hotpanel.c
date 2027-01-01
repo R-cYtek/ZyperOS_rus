@@ -53,7 +53,7 @@ int hotpanel_code_modules(const char *qr)
 
 /* The tile `side` units across, framed in the theme's **edge** as every
  * surface is, and the code's `n` modules of `module` units centred on it: ink
- * on Beard's surface in both themes, since a phone's camera reads dark on
+ * on Light's surface in both themes, since a phone's camera reads dark on
  * light */
 static void draw_tile(SDL_Renderer *r, int x, int y, int side, int module, int n, const unsigned char *m)
 {

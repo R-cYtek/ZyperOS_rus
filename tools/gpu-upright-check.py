@@ -78,6 +78,13 @@ PORTS = {"brick": ("diatom/port/brick.c", "UPRIGHT_BRICK"),
          "r36hpromax": ("diatom/port/pixel2.c", "UPRIGHT_R36HPROMAX"),
          # the R36 Ultra X, on it too
          "r36ultrax": ("diatom/port/pixel2.c", "UPRIGHT_R36ULTRAX"),
+         # The four 640x480 boards and the 720x720 R36 Ultra share the
+         # R36S port. The test uses their panel and lit height below.
+         "k36": ("diatom/port/pixel2.c", "UPRIGHT_K36"),
+         "r36pro": ("diatom/port/pixel2.c", "UPRIGHT_R36PRO"),
+         "r36xx": ("diatom/port/pixel2.c", "UPRIGHT_R36XX"),
+         "rx6h": ("diatom/port/pixel2.c", "UPRIGHT_RX6H"),
+         "r36ultra": ("diatom/port/pixel2.c", "UPRIGHT_R36ULTRA"),
          # port/rg35xxsp.c is port/pixel2.c with its keys, on its 640x480
          # panel as it scans
          "rg35xxsp": ("diatom/port/pixel2.c", "UPRIGHT_RG35XXSP"),

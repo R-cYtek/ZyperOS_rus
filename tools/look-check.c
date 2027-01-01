@@ -87,7 +87,7 @@ int main(void)
 				char where[96];
 
 				snprintf(where, sizeof where, "%s, accent %s, tone %s",
-				         t == DS_LIGHT ? "Beard" : "Salt & Pepper",
+				         t == DS_LIGHT ? "Light" : "Dark",
 				         DS_ACCENT_ID[ac], DS_TONE_ID[t][tn]);
 				look_theme(t, DS_TONE[t][tn], DS_ACCENT[ac], &th);
 				n++;

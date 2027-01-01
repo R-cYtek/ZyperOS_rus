@@ -493,7 +493,7 @@ void draw_background(app *a)
 	/* A wash of the focused system's color along the bottom edge, so the
 	 * whole screen belongs to the machine you are looking at. Faint enough to
 	 * read as light rather than as a panel. DESIGN.md 7's wash: added light
-	 * in Salt & Pepper, as it always was, and in Beard, where light added to
+	 * in Dark, as it always was, and in Light, where light added to
 	 * a light ground is gone, the color laid on with an ordinary blend. */
 	if (a->screen == SCREEN_GAMES && is_mp4(&a->sys.systems[a->sys_cursor])) {
 		SDL_Rect band = { 0, ZYPEROS_SCREEN_H - 240, ZYPEROS_SCREEN_W, 480 };
@@ -2512,7 +2512,7 @@ void empty_watch(app *a, bool empty)
 	have = true;
 }
 
-/* Zyper on the empty home: still, his shadow under him on Beard */
+/* Zyper on the empty home: still, his shadow under him on Light */
 static void empty_zyper(SDL_Renderer *r, float cx, float cy, float h)
 {
 	zyper_shadow_draw(r, cx, cy, h, ZYPER_TILT_DEG, 1.0f);
@@ -2834,7 +2834,7 @@ static void zyper_toast_draw(app *a, const char *news, const char *detail, bool 
 		ui_text_marquee(a->r, f, detail, at.x, at.top, at.w, phase, ink);
 	}
 
-	/* Zyper standing in the tile's middle, his shadow first on Beard; his
+	/* Zyper standing in the tile's middle, his shadow first on Light; his
 	 * hop takes him up over its edge */
 	zr_tick(rig, now);
 	p = zr_pose_at(rig, now);
@@ -3437,7 +3437,7 @@ void anim_launch(app *a)
 }
 
 /* One frame of it, `t` ms in: the loop below draws these, and --poweroff
- * draws one for a shot. On Beard he casts his shadow (zyper_shadow_draw),
+ * draws one for a shot. On Light he casts his shadow (zyper_shadow_draw),
  * which travels in with him and goes into the ground as he dims. */
 /* Its Zyper, `t` ms in, `h` tall, standing at (cx, cy) once he is in, in
  * from `from` on the left, at `alpha`; over whatever is drawn under him. The

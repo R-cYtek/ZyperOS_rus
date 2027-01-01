@@ -103,7 +103,7 @@ static const zs_pt zs_brow[] = {
 	{ -44.0, -46.0 },
 	{ -20.0, -42.0 },
 };
-static const zs_pt zs_beard[] = {
+static const zs_pt zs_chin[] = {
 	{ 0.0, -12.0 },
 	{ 30.0, -12.0 },
 	{ 66.0, 6.0 },

@@ -1,0 +1,82 @@
+/* Scoped to the SDK example so the same markup fits a landing page or a guide. */
+.lesson {
+  --lesson-ink:var(--inkFg,var(--text));
+  --lesson-dim:var(--dim,var(--text-dim));
+  --lesson-base:var(--bg,var(--ground));
+  --lesson-panel:var(--panel,var(--surface));
+  --lesson-rule:var(--border,var(--edge));
+  --lesson-mark:var(--mark,var(--accent-ink));
+  --lesson-mono:var(--mono,ui-monospace,monospace);
+  color:var(--lesson-ink);
+  container-type:inline-size;
+  min-width:0;
+  line-height:1.5;
+  text-align:left;
+}
+.lesson [hidden] {display:none !important}
+.lesson .lesson-heading {display:flex;justify-content:space-between;align-items:baseline;gap:6px 20px;flex-wrap:wrap}
+.lesson .lesson-heading h2 {margin:0;font-size:clamp(23px,3.5cqw,30px);font-weight:600;line-height:1.25;letter-spacing:-.035em}
+.lesson a {color:var(--lesson-mark);font-size:14px;font-weight:600;text-underline-offset:4px}
+.lesson > p {color:var(--lesson-dim);max-width:68ch;font-size:15px;margin:.55em 0 1.1em}
+.lesson .lesson-grid {display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--lesson-rule);border-radius:18px;overflow:hidden;background:var(--lesson-panel)}
+.lesson button,.lesson select {font:inherit;font-size:14px;font-weight:500;color:inherit;background:transparent;border:1px solid transparent;margin:0;cursor:pointer;line-height:1.25;min-height:36px;border-radius:8px;padding:7px 10px}
+.lesson button:hover,.lesson select:hover {background:var(--lesson-base);border-color:var(--lesson-rule)}
+.lesson :is(button,canvas,a,select,pre):focus-visible {outline:3px solid var(--lesson-mark);outline-offset:-3px}
+.lesson .lesson-preview,.lesson .lesson-code {display:flex;flex-direction:column;min-width:0}
+.lesson .lesson-profile,.lesson .lesson-file,.lesson .lesson-controls,.lesson .lesson-command,.lesson .lesson-tabs,.lesson .lesson-pad {
+  display:flex;align-items:center;gap:5px;justify-content:space-between;flex-wrap:wrap;
+}
+.lesson .lesson-profile,.lesson .lesson-tabs {min-height:54px;padding:8px 14px;border-bottom:1px solid var(--lesson-rule)}
+.lesson .lesson-profile {font-size:13px}
+.lesson .lesson-profile select {max-width:100%;background-color:var(--lesson-base);border-color:var(--lesson-rule);text-overflow:ellipsis}
+.lesson .lesson-profile option {background:var(--lesson-panel);color:var(--lesson-ink)}
+.lesson .lesson-profile [data-dimensions] {font:12px var(--lesson-mono);color:var(--lesson-dim)}
+.lesson .lesson-display {
+  display:grid;place-items:center;flex:1;min-height:224px;
+  padding:clamp(16px,3cqw,28px);
+  background-color:var(--lesson-base);
+  background-image:radial-gradient(var(--lesson-rule) 1px,transparent 1px);
+  background-size:14px 14px;
+}
+.lesson .lesson-display :is(img,canvas) {
+  display:block;width:auto;height:auto;max-width:100%;max-height:clamp(236px,36cqw,355px);margin:0;
+  outline:1px solid var(--lesson-rule);border-radius:6px;
+}
+.lesson .lesson-display canvas:focus-visible {outline-offset:4px}
+.lesson .lesson-controls {justify-content:center;padding:10px 12px;border-top:1px solid var(--lesson-rule)}
+.lesson .lesson-controls button {background:var(--lesson-base);border-color:var(--lesson-rule);min-width:36px;height:38px}
+.lesson .lesson-pad button {font:600 19px/1 system-ui;padding:0}
+.lesson .lesson-controls [data-key="x"] {margin-left:auto}
+.lesson button[aria-pressed="true"],.lesson .lesson-controls button:active {
+  background:var(--lime,var(--accent));border-color:transparent;color:var(--on-accent,var(--ink,black));
+}
+.lesson .lesson-code {border-top:1px solid var(--lesson-rule)}
+.lesson .lesson-tabs {justify-content:flex-start}
+.lesson .lesson-file {padding:6px 12px 6px 16px;font-size:13px}
+.lesson .lesson-file a {font-weight:500;color:var(--lesson-dim);font-size:13px;text-decoration:none}
+.lesson .t-key {color:var(--lesson-mark);font-weight:600}
+.lesson .t-com {color:var(--lesson-dim)}
+.lesson .lesson-file a:hover {text-decoration:underline}
+.lesson .lesson-command button,.lesson .lesson-file button {font-size:13px;color:var(--lesson-mark);font-weight:600}
+.lesson .lesson-source {flex:auto;min-width:0}
+.lesson .lesson-source pre {
+  margin:0;padding:0 16px 14px;font:13px/1.55 var(--lesson-mono);tab-size:2;
+  overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;color:var(--lesson-ink);background:none;
+}
+.lesson :is(.lesson-source,.lesson-command) code {font:inherit;background:none;color:inherit;border:0;padding:0;box-shadow:none}
+.lesson .lesson-command {border-top:1px solid var(--lesson-rule);padding:10px 12px 10px 16px;min-height:59px}
+.lesson .lesson-command code {flex:1;font:13px/1.55 var(--lesson-mono);overflow-wrap:anywhere}
+.lesson .lesson-command code::before {content:'$ ';color:var(--lesson-mark)}
+.lesson .lesson-note,.lesson .lesson-status {font-size:13.5px;line-height:1.6;margin:10px 0 0;max-width:none}
+.lesson .lesson-status {color:var(--lesson-mark)}
+@container (min-width: 754px) {
+  .lesson .lesson-grid {grid-template-columns:minmax(0,1fr) minmax(0,1.04fr)}
+  .lesson .lesson-code {border-left:1px solid var(--lesson-rule);border-top:0}
+  .lesson .lesson-source pre {height:clamp(260px,30cqw,320px)}
+}
+@container (max-width: 376px) {
+  .lesson .lesson-profile,.lesson .lesson-controls {justify-content:center}
+  .lesson .lesson-pad {flex:0 0 100%;justify-content:center}
+  .lesson .lesson-controls [data-key="x"] {margin-left:0}
+  .lesson .lesson-tabs {padding-inline:8px}
+}

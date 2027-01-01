@@ -164,9 +164,9 @@ done
 mkdir -p "$P/res/speaker"
 cp "$ROOT"/res/speaker/*.tune "$P/res/speaker/"
 # Zyper's loading loop over a paused game while a resume loads (src/loadstate.h,
-# DESIGN.md 11.73): Salt & Pepper's frames, which everything over a paused
+# DESIGN.md 11.73): Dark's frames, which everything over a paused
 # game is drawn in, whatever the theme. plastron's splash has its own.
-# Beard's frames too, his shadow in them, for the store while its list is
+# Light's frames too, his shadow in them, for the store while its list is
 # fetched (DESIGN.md 11.103), which is drawn on the theme's ground.
 mkdir -p "$P/res/loading/light"
 cp "$ROOT/design/illustrations/loading/"zyper-*.png "$P/res/loading/"
@@ -183,7 +183,7 @@ cp "$ROOT/res/bgm/"*.mp3 "$P/res/bgm/"
 mkdir -p "$P/res/tour/album"
 cp "$ROOT/design/illustrations/tour/"*.png "$P/res/tour/"
 # And the pictures its Album screensaver shows on a card with none yet
-# (src/album_show.c), a moment each of three of the games a card comes with.
+# (src/album_show.c): three frames from the starter clip of Fetch.
 cp "$ROOT/design/illustrations/tour/album/"*.png "$P/res/tour/album/"
 # The Shader and Strength lists' pictures (src/shaderdemo.h), made by
 # tools/shaderdemo.c for each panel: the panels of the handhelds the image

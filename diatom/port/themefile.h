@@ -17,8 +17,8 @@
  * fact about this boot and not a setting: the setting is the launcher's, in
  * its database, and is read again at every start, which writes this again.
  *
- * Two words, `light` and `dark` and a newline, for DS_LIGHT (Beard) and
- * DS_DARK (Salt & Pepper) of src/design.h. The words and not the indices,
+ * Two words, `light` and `dark` and a newline, for DS_LIGHT (Light) and
+ * DS_DARK (Dark) of src/design.h. The words and not the indices,
  * so a person can look at the file, and edit it to try the bar in the other
  * theme, and so the order of the enum is not a promise two repositories
  * must keep.
@@ -67,7 +67,7 @@ bool themefile_write(const char *path, int theme);
  * themefile_read does and fills `bar` (when not NULL) with that theme's
  * table, its six roles from the line when there is one and it is whole;
  * anything else on it is the tokens'. A reader before this one sees two
- * lines, which are not one word, and draws Beard: they ship together. */
+ * lines, which are not one word, and draws Light: they ship together. */
 bool themefile_write_bar(const char *path, int theme, const ds_theme *bar);
 int themefile_read_bar(const char *path, ds_theme *bar);
 

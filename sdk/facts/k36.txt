@@ -1,0 +1,49 @@
+zyper-facts 1
+# K36 as an app is told it: written by tools/sdkfacts.c from
+# src/device/k36_profile.c (make sdk-facts). Do not edit; change the
+# profile and write it again.
+id k36
+name K36
+screen 640 480
+units 1024 768
+scale 0.6250
+aspect 4 3
+pad r36s_Gamepad
+button a key 305 A
+cap a round none body
+button b key 304 B
+cap b round none body
+button x key 307 X
+cap x round none body
+button y key 308 Y
+cap y round none body
+button l1 key 310 L1
+cap l1 shoulder none body
+button r1 key 311 R1
+cap r1 shoulder none body
+button l2 key 312 L2
+cap l2 shoulder none body
+button r2 key 313 R2
+cap r2 shoulder none body
+button l3 key 317 L3
+cap l3 stick none body
+button r3 key 318 R3
+cap r3 stick none body
+button start key 315 START
+cap start pill none body
+button select key 314 SELECT
+cap select pill none body
+button up key 544 UP
+cap up dpad none body
+button down key 545 DOWN
+cap down dpad none body
+button left key 546 LEFT
+cap left dpad none body
+button right key 547 RIGHT
+cap right dpad none body
+stick left 0 1 384
+stick right 3 4 384
+screen-mm 70.00 52.50
+rumble no
+lights bar low done cheer
+light-kind one

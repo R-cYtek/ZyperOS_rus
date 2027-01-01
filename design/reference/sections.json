@@ -1,0 +1,38 @@
+[
+  [
+    "",
+    {
+      "overview": "Overview",
+      "rules": "Design rules"
+    }
+  ],
+  [
+    "Foundations",
+    {
+      "colors": "Color",
+      "typography": "Typography",
+      "spacing": "Spacing & shape",
+      "motion": "Motion",
+      "sounds": "Sound"
+    }
+  ],
+  [
+    "Library",
+    {
+      "components": "Components",
+      "screens": "Screens",
+      "assets": "Assets & sprites",
+      "animations": "Animations",
+      "handhelds": "Handhelds",
+      "installer": "Installer"
+    }
+  ],
+  [
+    "Developers",
+    {
+      "pipeline": "Asset pipeline",
+      "guide": "Implementation",
+      "checklist": "Screen checklist"
+    }
+  ]
+]

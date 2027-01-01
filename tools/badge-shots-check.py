@@ -60,7 +60,7 @@ ZYPER_X = (512, 964)
 # The trophy a toast draws in a badge's place (design/pixel/color/trophy.txt)
 GOLD = (242, 196, 60)
 # The list's badge column, and the text to its right, under the first row, which
-# is the selected one: its highlight is accent, the color of Salt & Pepper's
+# is the selected one: its highlight is accent, the color of Dark's
 # trophy. Rows 2 and 3 are earned (in color), 4 and 5 are not (greyed)
 LIST_ICONS = (118, 178, 365, 650)
 LIST_TEXT = (192, 780, 365, 650)

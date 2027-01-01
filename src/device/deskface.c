@@ -73,6 +73,8 @@ static in_button key_button(td_key k)
 	case TD_R1:     return IN_R1;
 	case TD_L2:     return IN_L2;
 	case TD_R2:     return IN_R2;
+	case TD_L3:     return IN_L3;
+	case TD_R3:     return IN_R3;
 	case TD_F1:     return IN_BRIGHTDN;
 	case TD_F2:     return IN_BRIGHTUP;
 	default:        return IN_NONE;

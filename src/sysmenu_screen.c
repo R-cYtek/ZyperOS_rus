@@ -2554,7 +2554,7 @@ static void look_thumb(app *a, const ds_theme *t, const SDL_Rect *q)
 #undef BAR
 }
 
-/* Theme's picture: Beard and Salt & Pepper as the look has them, side by
+/* Theme's picture: Light and Dark as the look has them, side by
  * side, Light at the left whatever is on */
 void look_header(app *a, const SDL_Rect *q)
 {
@@ -3225,7 +3225,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	 * other programs read is rewritten by theme_init - so the next frame is
 	 * drawn from the new theme(), and the next bar over a game or a port is
 	 * drawn in it. Saved even when the theme it comes to is the one already
-	 * on: Auto at noon is Beard and so is Light, and they are still two
+	 * on: Auto at noon is Light and so is Light, and they are still two
 	 * settings. */
 	if (sel == PM_APPEARANCE && (d || key == IN_ACCEPT)) {
 		appearance k = appearance_step(theme_appearance(), d ? d : 1);

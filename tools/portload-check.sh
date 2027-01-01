@@ -7,13 +7,13 @@
 # The screen (src/portload.c, port_loading_draw) puts its words and the system's
 # band on the cover itself, blurred to fill the screen under the theme's
 # ground. The lab's scrim, 70% at the top to 90% at the foot, holds **text**
-# over any cover but not **text-dim**: a white cover under Salt & Pepper's
-# ground left the system's name at 2.4:1, a black one under Beard's at 2.5:1,
+# over any cover but not **text-dim**: a white cover under Dark's
+# ground left the system's name at 2.4:1, a black one under Light's at 2.5:1,
 # where DESIGN.md 3.2 owes text 4.5:1 and a mark 3:1 against every ground it
 # is drawn on. So the screen reads back what it drew under each line before
 # the words go on, and raises the scrim until each has its 4.5:1. The band,
 # a mark 48 by 6, does not raise it - for the band's sake the scrim took
-# Beard's backdrop away over any dark cover - but keeps its place, read back
+# Light's backdrop away over any dark cover - but keeps its place, read back
 # the same way, while its color moves toward **text** until it has its 3:1.
 # Whatever is still short it names on stderr ("port: loading screen short:
 # ..."), and --portload then fails the shot. The same shot fails when the
@@ -22,11 +22,10 @@
 # Nothing but a running launcher can show that this holds: the contrast is
 # of pixels the renderer drew, the cover's lift among them. So this shoots
 # the screen with the host build for the two covers that ask most of the
-# scrim, a white one and a black one, in both themes - white under Salt &
-# Pepper and black under Beard are the ones the lab's scrim failed - and
+# scrim, a white one and a black one, in both themes - white under Dark and black under Light are the ones the lab's scrim failed - and
 # fails on a short line, on the frame reached, and on a shot that failed or
 # was not written. And a Nintendo DS game, its cover black: Nintendo DS's
-# silver is pale on Beard, 2.19:1 as a mark on the plain ground, so no scrim
+# silver is pale on Light, 2.19:1 as a mark on the plain ground, so no scrim
 # could hold its band and only its color can. And a port whose name takes
 # three lines, after a minute: the line's two sentences in four lines under
 # it would reach Zyper's frame if the block stayed centered, so it rises.

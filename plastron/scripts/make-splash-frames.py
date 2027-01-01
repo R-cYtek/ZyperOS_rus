@@ -53,8 +53,8 @@ the image's init copies ZyperOS onto the card, and fills the bar.
 
     scripts/make-splash-frames.py --first-start [path/to/res/boot/first-start]
 
-It writes first-start.bin from the folder's Salt & Pepper pictures and
-first-start-light.bin from its light/, Beard's, each on its theme's ground:
+It writes first-start.bin from the folder's Dark pictures and
+first-start-light.bin from its light/, Light's, each on its theme's ground:
 English's. Each other language ZyperOS has (its res/strings, src/i18n.h) is
 a folder of its code beside them, setup.png and update.png, and becomes
 first-start-CODE.bin and first-start-light-CODE.bin, with the same bar.png:
@@ -73,14 +73,14 @@ the bottom of its rows up on the panel (turned counter-clockwise): bar_y1
 first.
 
 --light writes the Pixel 2's frames-light.bin instead of frames.bin, from
-ZyperOS's Beard frames (design/tools/genboot.py --light, build/boot-frames-light):
+ZyperOS's Light frames (design/tools/genboot.py --light, build/boot-frames-light):
 the splash plays the one the card's Appearance asks for (ZyperOS's DESIGN.md
 11.21).
 
     scripts/make-splash-frames.py --light path/to/build/boot-frames-light
 
 With --brick too it writes the Brick's frames-brick-light.bin, from the same
-Beard frames at their own 1024x768, for splash-fb.c:
+Light frames at their own 1024x768, for splash-fb.c:
 
     scripts/make-splash-frames.py --brick --light path/to/build/boot-frames-light
 
@@ -102,7 +102,7 @@ animation as a 1368-unit canvas would draw it. ZyperOS's genboot.py
 --smartpro draws its frames at that 960x720 already (build/boot-frames-
 smartpro), so Zyper's pixel cells stay whole: the scale does nothing to them.
 
-The Smart Pro S's (--smartpros, with --light for Beard's) is the Pixel's
+The Smart Pro S's (--smartpros, with --light for Light's) is the Pixel's
 format, for splash.c through its DRM display: the Smart Pro's picture
 (960x720 in the middle of 1280x720, on the animation's own ground) turned 90
 degrees counter-clockwise onto its 720x1280 panel as it scans, the way
@@ -115,7 +115,7 @@ to right on the turned picture.
     scripts/make-splash-frames.py --smartpros --light [build/boot-frames-light]
     scripts/make-splash-frames.py --first-start-smartpros [build/first-start-smartpros]
 
-The R36S Plus's (--r36splus, with --light for Beard's) is the Pixel's format,
+The R36S Plus's (--r36splus, with --light for Light's) is the Pixel's format,
 for splash.c, at its 720x720 panel as it scans: the animation at the
 launcher's own scale there (0.703 px a unit), 720x540 in the middle, on the
 animation's own ground above and below it, as the launcher lays a one-piece
@@ -132,7 +132,7 @@ build/first-start-r36splus: landscape, the bar filling left to right.
     scripts/make-splash-frames.py --r36splus --light [build/boot-frames-light-r36splus]
     scripts/make-splash-frames.py --first-start-r36splus [build/first-start-r36splus]
 
-The R46H's (--r46h, with --light for Beard's) is the same format at its 1024x768
+The R46H's (--r46h, with --light for Light's) is the same format at its 1024x768
 panel as it scans: the animation at the launcher's own scale there (1:1), the
 4:3 block the whole panel, no ground above or below it. ZyperOS's genboot.py
 --r46h draws those frames on cells of 8 (build/boot-frames-r46h and

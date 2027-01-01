@@ -1,7 +1,6 @@
 // The two live pictures on the project's README, drawn as an item's link
 // picture is (src/card.js: SVG, made a PNG with resvg and the launcher's
-// Lexend), in the launcher's two themes, Beard (light) and Salt & Pepper
-// (dark), transparent outside their rounded corners:
+// Lexend), in the launcher's two themes, Light and Dark, transparent outside their rounded corners:
 //
 //   /board/readme.png, /board/readme-dark.png (1280 x 700): the five
 //     ideas to vote on with the most votes, and what is on its way to a release

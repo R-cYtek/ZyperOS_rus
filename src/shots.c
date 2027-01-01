@@ -906,8 +906,7 @@ static void shot_draw_slots(app *a)
 }
 
 /* --gamemenu: the menu over a paused game, as gm_backdrop and the runner draw
- * it, on a made-up frame: the one place the status corner is drawn in Salt &
- * Pepper whatever the theme. On a games shelf, whose system and game it
+ * it, on a made-up frame: the one place the status corner is drawn in Dark whatever the theme. On a games shelf, whose system and game it
  * builds its rows for. */
 /* --gamemenu [row] port: the menu over a port instead (src/portmenu.h), as
  * port_menu shows it over OpenBOR; --backdrop PNG puts a picture of a real
@@ -3906,7 +3905,7 @@ static void shot_launch_frame(app *a)
 
 /* --flip's turn: the whole shot drawn once in the theme it started in, then
  * Auto set a minute before the edge that ends that theme - the Night Hours'
- * Until for Salt & Pepper, their From for Beard (theme_hours: 7:00 and 21:00
+ * Until for Dark, their From for Light (theme_hours: 7:00 and 21:00
  * as they ship), today, where the same theme is still on - and its clock
  * read at the edge itself. theme_tick says the theme changed and
  * theme_changed is told, which is tick_theme's body with the clock's time
@@ -3968,7 +3967,7 @@ static void shot_flip_theme(app *a)
  * reach (content_bottom), which is where cf_draw ends the lift under it and
  * starts its reflection. A card in a slot with a foot of 0 is drawn with a
  * shadow, a glow and a reflection 0 units high at its top - a thin line above
- * a card on Beard and nothing at all on Salt & Pepper - which is what every
+ * a card on Light and nothing at all on Dark - which is what every
  * system with no card file was drawn with until its generated card was given
  * one. The name of the first card without one, or NULL. */
 static const char *shot_cards_have_feet(const app *a)

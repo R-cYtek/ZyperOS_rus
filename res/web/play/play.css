@@ -212,7 +212,7 @@
 	text-align: center;
 	font-size: var(--fs-meta);
 	letter-spacing: 0.02em;
-	/* on the frame's ink in both of the page's schemes: the beard's off-white */
+	/* on the frame's ink in both of the page's schemes: the ivory color */
 	color: rgba(228, 226, 216, 0.62);
 }
 .game.picoff .nap, .game.picoff .napname { display: block; }

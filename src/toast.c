@@ -163,7 +163,7 @@ void toast_paint(uint32_t *px, int stride, const toast_box *b, const toast_want 
 	const toast_rect all = { 0, 0, b->w, b->slab_h };
 	const toast_rect in = { c, c, b->w - 2 * c, b->slab_h - 2 * c };
 	/* The drawings are made for a light ground, so the tile is one in the
-	 * dark theme too: Beard's edge */
+	 * dark theme too: Light's edge */
 	ds_rgb tile = dark ? DS_THEME[DS_LIGHT].edge : t->raised, edge = t->edge;
 	int j;
 

@@ -2,7 +2,7 @@
 """Render ZyperOS's boot animation: the name wakes Zyper up.
 
 Run from the repo root:  python3 design/tools/genboot.py   (or make boot)
-                         python3 design/tools/genboot.py --light   Beard's frames only
+                         python3 design/tools/genboot.py --light   Light's frames only
                          python3 design/tools/genboot.py --smartpro   the Smart Pro's
                          python3 design/tools/genboot.py --r36splus   the R36S Plus's, both themes
                          python3 design/tools/genboot.py --r46h   the R46H's, both themes
@@ -47,7 +47,7 @@ and the R36S take as 5 (make-splash-frames.py scales them by area, 5 of 8);
 the Smart Pro's are drawn at its own 960x720, on cells of 7 (--smartpro); the
 R36S Plus's at 720x540, the 4:3 block of its 720x720 panel at the launcher's
 0.703 px a unit, on cells of 5 (--r36splus, both themes: its splash draws
-through DRM as the R36S's does, Beard's frames too); the R46H's at 1024x768
+through DRM as the R36S's does, Light's frames too); the R46H's at 1024x768
 on cells of 8, as the Brick's (--r46h, both themes: its 4:3 panel is the
 launcher's canvas 1:1, as its splash draws through DRM).
 """
@@ -68,12 +68,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT_DIR = os.path.join(ROOT, "design", "illustrations", "boot")
 TMP_DIR = os.path.join(ROOT, "build", "boot-frames")
 # The animation in each theme (DESIGN.md 3.1): plastron's splash plays the one
-# the card's Appearance asks for (DESIGN.md 11.21). Salt & Pepper's is the
-# original, on Zyper's own ground; Beard's is on its ground, the word in the
+# the card's Appearance asks for (DESIGN.md 11.21). Dark's is the
+# original, on Zyper's own ground; Light's is on its ground, the word in the
 # cap's dark and the Z in accent-ink (tools/zyperdef.word_colors, the
 # README's light lockup), and
 # Zyper with the focus-small shadow of DESIGN.md 7 under him, as the light
-# loading loop has it (design/tools/genloading.py): on Beard's ground his beard and
+# loading loop has it (design/tools/genloading.py): on Light's ground his chin tuft and
 # brows are nearly its own color, and the shadow gives him his edge.
 THEMES = {
     "dark": dict(ground=Z.BG, on_dark=True, dir=TMP_DIR),
@@ -81,14 +81,14 @@ THEMES = {
 }
 # The sizes the frames are drawn at: (the share of 1024x768, px a cell). The
 # Pixel 2's, the R36S's and the Brick's from the first; the Smart Pro's at its
-# 960x720 (its splash pads it to 1280x720), Salt & Pepper only, as its splash
+# 960x720 (its splash pads it to 1280x720), Dark only, as its splash
 # has it; the R36S Plus's at 720x540 (its splash pads it to 720x720, the 4:3
 # block in the middle of its 1:1 canvas, as the launcher lays a one-piece
 # screen out), on whole cells of 5 as the Smart Pro's take 7 of 7.5.
 # And the R46H's at 1024x768, the 4:3 panel the launcher draws 1:1: the
 # drawing's own, on its cells of 8.
 SIZES = {"": (1.0, 8), "smartpro": (960 / 1024.0, 7), "r36splus": (720 / 1024.0, 5), "r46h": (1.0, 8)}
-# focus-small in Beard, in the launcher's units (1 px here): 8 down, 20 blur
+# focus-small in Light, in the launcher's units (1 px here): 8 down, 20 blur
 # (src/blur.h's box, as a Gaussian of the same spread), ink at 18%
 SHADOW_Y, SHADOW_A = 8.0, 0.18
 SHADOW_SIGMA = math.sqrt(3 * (21 * 21 - 1) / 12.0)
@@ -235,10 +235,10 @@ def look(pose):
 def grid_top(pose):
     """His grid's top in the 1024x768 drawing, in units, as zyper() puts it
     there: the frames the slow start's lines over him (plastron's
-    slowline.h) have their room measured on, Beard's shadow over him too.
+    slowline.h) have their room measured on, Light's shadow over him too.
     Another size's own cells can round his middle half a cell higher than
     that (the R36S Plus's cells of 5 at 0.703 put him 3.6 units up, and
-    Beard's shadow under the help's letters), so zyper() never puts him over
+    Light's shadow under the help's letters), so zyper() never puts him over
     it: its nearest whole cell there, a tie going down, away from the
     lines"""
     scale, cell = SIZES[""]
@@ -257,7 +257,7 @@ def zyper(pose, size, scale, cell, bob=None):
     k = cell * n / Z.VW                             # px a unit
     gx = Z.jround((W / 2.0 * scale + (Z.VX - Z.ZCX) * k) / cell) * cell
     # a cell lower than his middle would put him: the cell round him is on
-    # top of his ears, and his top (and Beard's shadow over it) stays under
+    # top of his ears, and his top (and Light's shadow over it) stays under
     # the slow start's lines over him (plastron's slowline.h); and never over
     # the 1024x768 drawing's place for him, on this size's nearest whole cell
     # (grid_top)
@@ -277,7 +277,7 @@ def zyper(pose, size, scale, cell, bob=None):
 
 
 def shadow(pose, alpha, size, scale, cell):
-    """Beard's focus-small shadow: his silhouette where he rests (no bob),
+    """Light's focus-small shadow: his silhouette where he rests (no bob),
     lowered and blurred, ink at its alpha; softer and lighter as a hop lifts
     him off the page, as design/tools/genloading.py's"""
     lift = max(0.0, Z.jround(pose.get("bob", 0.0) * scale / cell) * cell / scale)

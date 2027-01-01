@@ -2,7 +2,7 @@
 #ifndef ZYPEROS_ZYPERDRAW_H
 #define ZYPEROS_ZYPERDRAW_H
 
-/* Zyper and the heart as the launcher draws them, Zyper's shadow on Beard,
+/* Zyper and the heart as the launcher draws them, Zyper's shadow on Light,
  * and the battery's reading with Auto Off's question that every screen
  * asks. Each is described in src/zyperdraw.c. */
 #include "app.h"
@@ -33,7 +33,7 @@ void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
  * ds_pixel_stand). False when he has no frame at that size. */
 bool zyper_cells_box(SDL_Renderer *r, float cx, float cy, float h, float tilt, float tongue,
                      SDL_Rect *box, int *cell);
-/* His shadow, on Beard only, drawn before him */
+/* His shadow, on Light only, drawn before him */
 void zyper_shadow_draw(SDL_Renderer *r, float cx, float cy, float h,
                        float tilt, float k);
 /* His whole body from the side, Try It's hero, his feet on `ground` about

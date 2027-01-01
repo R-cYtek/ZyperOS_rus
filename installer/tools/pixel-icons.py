@@ -267,15 +267,8 @@ def verify():
 
 
 def sdcard():
-    """An SD card, slate, its corner cut, its gold contacts at the top"""
-    g = G()
-    paint(g, rect(4, 2, 15, 17) - {(15, 2), (14, 2), (13, 2), (15, 3), (14, 3), (15, 4)}, 'K', 'L', 'M')
-    for x in (6, 8, 10, 12):
-        g.rect(x, 4, x, 7, 'Q')
-        g.px(x, 4, 'P')
-    paint(g, rect(6, 10, 13, 15), 'D', 'D', 'E')
-    g.rect(7, 12, 12, 12, 'L')
-    return g.outline(), {**GOLD, **CREAM, 'K': '#a3b1cc', 'L': '#62728f', 'M': '#3d495f', '#': '#161c28'}
+    """Keep the microSD's notch, contacts and circuit on the file list too."""
+    return site.KIT['sd']
 
 
 ICONS = {'songs': songs, 'menu-music': menu_music, 'audiobook': audiobook, 'video': video, 'album': album,

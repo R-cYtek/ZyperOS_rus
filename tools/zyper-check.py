@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zyper beside the top menu's heading, and his shadow on Beard, as the
+"""Zyper beside the top menu's heading, and his shadow on Light, as the
 launcher draws them.
 
     make check-zyper
@@ -7,7 +7,7 @@ launcher draws them.
 tools/zyperrig-check.c holds his moves as numbers, and
 tools/zyperhead-check.c his cells to their definition; neither sees what src/main.c does
 with them, which is where a menu that should not have him gets him, a shadow
-falls on Salt & Pepper, a shadow outlives the light going out, or a failure
+falls on Dark, a shadow outlives the light going out, or a failure
 is answered with a hop. So this shoots the host build headless and reads the
 pixels back:
 
@@ -20,11 +20,10 @@ pixels back:
     ms in) has
     his eyes shut: fewer of his ink pixels than at 5081, the same moment of
     the breath with no blink;
-  - on Beard he casts a shadow under his chin in the menu, and on Salt &
-    Pepper the panel there is its plain surface;
-  - on the power-off screen at 560 ms Beard's ground under his chin is
-    darker and Salt & Pepper's is its ground; at 800 ms, the light nearly
-    out, Beard's shadow is a quarter of that or less, and at 900, the last
+  - on Light he casts a shadow under his chin in the menu, and on Dark the panel there is its plain surface;
+  - on the power-off screen at 560 ms Light's ground under his chin is
+    darker and Dark's is its ground; at 800 ms, the light nearly
+    out, Light's shadow is a quarter of that or less, and at 900, the last
     frame, it is gone.
 
 His colors are zyperdef's, his cells opaque squares of whole pixels, so
@@ -165,7 +164,7 @@ def main():
     open(os.path.join(D, "Roms", "Game Boy", "Tetris.gb"), "w").close()
 
     print("the top menu has him and a system's menu does not; a failure, a blink "
-          "and his shadow on Beard")
+          "and his shadow on Light")
     rows = BAND[3]
     for theme in ("light", "dark"):
         top = shot("top-" + theme, rows, "--theme", theme, "--menu", "--zyper",
@@ -195,7 +194,7 @@ def main():
         if theme == "light":
             ck(d >= 20, "light: his shadow on the panel under his chin (%d darker)" % d)
         else:
-            ck(d == 0, "dark: no shadow on Salt & Pepper's panel (%d darker)" % d)
+            ck(d == 0, "dark: no shadow on Dark's panel (%d darker)" % d)
 
     rows = OFF_CHIN[-1][1] + 1
     lit = shot("off-560-light", rows, "--theme", "light", "--poweroff", "--shot-at", "560")
@@ -207,7 +206,7 @@ def main():
         ck(d560 >= 20, "power off, light: his shadow under his chin (%d darker)" % d560)
         ck(darker(unlit, OFF_CHIN, px(unlit, 100, 100)) == 0 and
            all(px(unlit, x, y) == px(unlit, 100, 100) for x, y in OFF_CHIN),
-           "power off, dark: Salt & Pepper's ground under his chin, no shadow")
+           "power off, dark: Dark's ground under his chin, no shadow")
         d800 = darker(dimmed, OFF_CHIN, px(dimmed, 100, 100))
         ck(d800 <= d560 // 4, "power off at 800: the shadow dims with him (%d darker against "
            "%d at 560)" % (d800, d560))
@@ -218,7 +217,7 @@ def main():
         print("zyper: %d FAILED" % fails)
         return 1
     print("ok: Zyper is in the top menu and no other, answers a failure, blinks, and "
-          "casts his shadow on Beard only, going out with him")
+          "casts his shadow on Light only, going out with him")
     return 0
 
 

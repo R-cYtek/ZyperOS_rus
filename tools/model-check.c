@@ -20,6 +20,12 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include "../src/device/k36_measures.h"
+#include "../src/device/r36pro_measures.h"
+#include "../src/device/r36xx_measures.h"
+#include "../src/device/r36ultra_measures.h"
+#include "../src/device/rx6h_measures.h"
+
 #include <string.h>
 
 #include "../src/device/td_model.h"
@@ -148,6 +154,31 @@ static void brick(void)
 	   "brick: its kept boxes (--handheld-box holds them)");
 }
 
+/* Top keys sharing their horizontal span need separate hit targets. */
+static void flat_shoulders(const td_model *m, int stick_keys)
+{
+	td_flat_part parts[TD_KEYS];
+	const int count = td_flat_parts(m, parts, TD_KEYS);
+	int i, j, shoulders = 0, sticks = 0;
+
+	ck(m->flat && m->flat->n_sticks == 2, "two stick wells on the flat face");
+	for (i = 0; i < count; i++) {
+		const td_flat_part *a = &parts[i];
+
+		if (a->key == TD_L3 || a->key == TD_R3) sticks++;
+		if (a->kind != TD_FLAT_SHOULDER) continue;
+		if (a->key == TD_L1 || a->key == TD_L2 || a->key == TD_R1 || a->key == TD_R2) shoulders++;
+		for (j = 0; j < i; j++) {
+			const td_flat_part *b = &parts[j];
+
+			if (b->kind != TD_FLAT_SHOULDER) continue;
+			ck(fabsf(a->x - b->x) >= (a->w + b->w) / 2 || fabsf(a->y - b->y) >= (a->h + b->h) / 2,
+			   "separate hit targets for the top keys");
+		}
+	}
+	ck(shoulders == 4 && sticks == stick_keys, "all shoulder and stick buttons in the flat view");
+}
+
 /* The TrimUI Smart Pro's, as src/device/smartpro_model.c measures them on
  * TrimUI's manual drawing: its 188 x 80 outline, the front's keys on their
  * sides, the top edge's from left to right, its views */
@@ -160,6 +191,7 @@ static void smartpro(void)
 	int i, top = 0, front = 0, sides = 0;
 
 	keys_once(m);
+	flat_shoulders(m, 0);
 	ck(m->art == TD_ART_SMARTPRO && m->body_w == 188.0f && m->body_h == 80.0f,
 	   "smartpro: its art, its 188 x 80 body");
 	for (i = 0; i < m->n_parts; i++) {
@@ -204,6 +236,7 @@ static void smartpros(void)
 	int i, top = 0, front = 0, sides = 0, same = 1;
 
 	keys_once(m);
+	flat_shoulders(m, 2);
 	ck(m->art == sp->art && m->body_w == sp->body_w && m->body_h == sp->body_h,
 	   "smartpros: the Smart Pro's art and its 188 x 80 body");
 	for (i = 0; i < m->n_parts; i++) {
@@ -410,6 +443,7 @@ static void r36hpromax(void)
 	int i, top = 0, front = 0, sides = 0;
 
 	keys_once(m);
+	flat_shoulders(m, 2);
 	ck(m->art == TD_ART_R36HPROMAX && m->body_w == R36HPROMAX_BODY_W && m->body_h == R36HPROMAX_BODY_H &&
 	   m->body_w > 2.0f * m->body_h, "r36hpromax: its art, its landscape body from its measures");
 	for (i = 0; i < m->n_parts; i++) {
@@ -451,8 +485,8 @@ static void r36hpromax(void)
 	/* A 4:3 canvas's tutorial column: the lesson's stage starts at x 276 */
 	ck(m->front.s * m->body_w < 276.0f - 2.0f * 22.0f && m->keep_tour.l + m->keep_tour.w <= 276,
 	   "r36hpromax: as wide in the tutorial as the column a 4:3 canvas leaves it, halos too");
-	ck(!m->flat && m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
-	   "r36hpromax: not drawn flat, as the Smart Pro, its kept boxes (--handheld-box holds them)");
+	ck(m->flat && m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
+	   "r36hpromax: drawn flat, its kept boxes (--handheld-box holds them)");
 }
 
 /* The R36 Ultra X's as src/device/r36ultrax_model.c draws it from
@@ -937,6 +971,48 @@ static void pixel2(void)
 	}
 }
 
+/* The drawings and controls come from the same dimensions as the GLBs. */
+static void family_model(const td_model *m, td_art art, float width, float height, bool landscape)
+{
+	keys_once(m);
+	ck(m->art == art && near(m->body_w, width) && near(m->body_h, height), "model identity and shell dimensions");
+	ck(m->flat && m->keep_tab.w > 0 && m->keep_tour.w > 0, "desk, simulator and both launcher views");
+	ck(m->n_parts == (landscape ? 16 : 17) && (td_part_of(m, TD_MENU) != NULL) == !landscape, "physical button count and FN");
+	for (int k = 0; k < TD_KEYS; k++) {
+		const td_part *p = td_part_of(m, (td_key)k);
+		if (p && p->face == TD_FACE_FRONT)
+			ck(fabsf(p->x) + p->r <= width / 2 && fabsf(p->z) + p->r <= height / 2,
+			   "a front control fits on the handheld");
+	}
+	ck(td_part_of(m, TD_L1)->face == (landscape ? TD_FACE_TOP : TD_FACE_LEDGE), "shoulder plane");
+	ck(td_part_of(m, TD_L3)->x < 0 && td_part_of(m, TD_R3)->x > 0, "both sticks are in place");
+}
+
+static void k36(void)
+{
+	family_model(&td_model_k36, TD_ART_K36, K36_BODY_W, K36_BODY_H, false);
+}
+
+static void r36pro(void)
+{
+	family_model(&td_model_r36pro, TD_ART_R36PRO, R36PRO_BODY_W, R36PRO_BODY_H, false);
+}
+
+static void r36xx(void)
+{
+	family_model(&td_model_r36xx, TD_ART_R36XX, R36XX_BODY_W, R36XX_BODY_H, false);
+}
+
+static void r36ultra(void)
+{
+	family_model(&td_model_r36ultra, TD_ART_R36ULTRA, R36ULTRA_BODY_W, R36ULTRA_BODY_H, false);
+}
+
+static void rx6h(void)
+{
+	family_model(&td_model_rx6h, TD_ART_RX6H, RX6H_BODY_W, RX6H_BODY_H, true);
+}
+
 /* Each handheld's model as measured (docs/porting.md, step 5): a row for
  * every handheld in config/handhelds whose profile has a model of its own */
 static const struct { const char *id; const td_model *model; void (*facts)(void); } FACTS[] = {
@@ -954,6 +1030,11 @@ static const struct { const char *id; const td_model *model; void (*facts)(void)
 	{ "smartpros", &td_model_smartpros, smartpros },
 	{ "rg35xxsp", &td_model_rg35xxsp, rg35xxsp },
 	{ "r36ultrax", &td_model_r36ultrax, r36ultrax },
+	{ "k36", &td_model_k36, k36 },
+	{ "r36pro", &td_model_r36pro, r36pro },
+	{ "r36xx", &td_model_r36xx, r36xx },
+	{ "r36ultra", &td_model_r36ultra, r36ultra },
+	{ "rx6h", &td_model_rx6h, rx6h },
 };
 
 #define ZY_PROFILE(id) &device_profile_##id,

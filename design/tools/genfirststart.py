@@ -77,7 +77,7 @@ PANEL_W, PANEL_H = 640, 480
 W, H = B.W, B.H                  # the launcher's drawing space, the boot frames'
 
 # Each theme's colors (DESIGN.md 3.1), as the boot animation is in each
-# (design/tools/genboot.py): Salt & Pepper's in this folder, Beard's in light/, as
+# (design/tools/genboot.py): Dark's in this folder, Light's in light/, as
 # design/illustrations/loading has them
 def _rgb(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 COLORS = {"dark": {name: _rgb(dark) for name, _, dark in D.COLORS},
@@ -118,7 +118,7 @@ def bar_box():
 
 def draw(line, full, theme="dark", code="en"):
     """The bar fills in accent-ink on track, as DESIGN.md's progress strip:
-    lime on Salt & Pepper, the dark green on Beard, where lime is too pale"""
+    lime on Dark, the dark green on Light, where lime is too pale"""
     c = COLORS[theme]
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -151,7 +151,7 @@ def write(out):
         f.write("# Panel pixels, %dx%d landscape: the bar's box, every pixel bar.png\n" % (PANEL_W, PANEL_H))
         f.write("# draws. It fills left to right: bar.png's pixels from x to the fill,\n")
         f.write("# in its rows only; setup.png's or update.png's everywhere else.\n")
-        f.write("# Salt & Pepper's pictures here, Beard's in light/, on each theme's ground.\n")
+        f.write("# Dark's pictures here, Light's in light/, on each theme's ground.\n")
         f.write("bar %d %d %d %d\n" % (x0, y0, x1 - x0, y1 - y0))
         f.write("ground.dark %d %d %d\n" % COLORS["dark"]["ground"])
         f.write("ground.light %d %d %d\n" % COLORS["light"]["ground"])

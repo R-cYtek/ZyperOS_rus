@@ -26,6 +26,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -374,6 +375,62 @@ static void window_shot(SDL_Renderer *r)
 	g_wshot_fd = -1;
 }
 
+/* The Mac Simulator supplies a connected socket through tools/desk.
+ * Stream the panel before drawing desk decorations. A blocked reader applies
+ * backpressure, so a suspended app cannot accumulate a queue of stale frames. */
+static int sim_fd = -1;
+static Uint32 *sim_pixels;
+
+static bool sim_write(const void *bytes, size_t size)
+{
+	const char *p = bytes;
+
+	while (size) {
+		ssize_t n = write(sim_fd, p, size);
+		if (n < 0 && errno == EINTR) continue;
+		if (n <= 0) return false;
+		p += n;
+		size -= (size_t)n;
+	}
+	return true;
+}
+
+static bool sim_start(void)
+{
+	const char *value = getenv("ZYPEROS_DESK_SIM_FD");
+	Uint32 dims[] = { SDL_SwapLE32((Uint32)g_pw), SDL_SwapLE32((Uint32)g_ph) };
+
+	if (!value) return true;
+	if (sim_fd < 0) {
+		char *end;
+		long fd = strtol(value, &end, 10);
+		if (*end || fd <= STDERR_FILENO || fd > INT_MAX || fcntl((int)fd, F_SETFD, FD_CLOEXEC) < 0) return false;
+		sim_fd = (int)fd;
+#ifdef SO_NOSIGPIPE
+		int one = 1;
+		if (setsockopt(sim_fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one)) return false;
+#endif
+		if (!sim_write(dims, sizeof dims)) return false;
+	}
+	sim_pixels = malloc((size_t)g_pw * g_ph * sizeof *sim_pixels);
+	return sim_pixels != NULL;
+}
+
+static void sim_frame(SDL_Renderer *r)
+{
+	int w = 0, h = 0;
+
+	if (!sim_pixels) return;
+	if (!SDL_GetRendererOutputSize(r, &w, &h) && w == g_pw && h == g_ph &&
+	    !SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_BGRA32, sim_pixels, g_pw * 4) &&
+	    sim_write(sim_pixels, (size_t)g_pw * g_ph * 4)) return;
+	fprintf(stderr, "desk: Simulator panel disconnected or changed size (%dx%d)\n", w, h);
+	free(sim_pixels);
+	sim_pixels = NULL;
+	SDL_Event event = { .type = SDL_QUIT };
+	SDL_PushEvent(&event);
+}
+
 static void compose(SDL_Renderer *r, bool launcher)
 {
 	Uint8 cr, cg, cb, ca;
@@ -417,6 +474,7 @@ static void compose(SDL_Renderer *r, bool launcher)
 		SDL_SetTextureScaleMode(src, k - (int)(k + 0.01f) < 0.01f ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
 	}
 	SDL_RenderCopy(r, src, NULL, &d);
+	sim_frame(r);
 	if (face_on()) {
 		SDL_RenderSetViewport(r, &face_vp);
 		face_draw_over(r, g_s, ratio, g_hover, g_hints);
@@ -551,11 +609,17 @@ bool desk_video_init(SDL_Window **win, SDL_Renderer **ren)
 	        "desk: Esc or M MENU, - = volume, P power. Option shows them on the keys, F1 lists the rest.\n",
 	        p->name, g_pw, g_ph, g_zoom * g_ratio, g_hz > 0 ? "60 frames" : "the display's frames");
 	ctl_start();
+	if (!sim_start()) {
+		fprintf(stderr, "desk: cannot open Simulator panel: %s\n", strerror(errno));
+		return false;
+	}
 	return true;
 }
 
 void desk_video_quit(void)
 {
+	free(sim_pixels);
+	sim_pixels = NULL;
 	face_quit();
 	if (g_panel) { SDL_DestroyTexture(g_panel); g_panel = NULL; }
 	if (g_screen) { SDL_DestroyTexture(g_screen); g_screen = NULL; }

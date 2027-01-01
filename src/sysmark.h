@@ -7,13 +7,13 @@
  * C: the rule of DESIGN.md 3.3 that src/ui.c's ui_sys_mark and ui_sys_mark_in
  * draw every such mark through, so there is one copy of it.
  *
- * As systems.cfg has it in Salt & Pepper, and a quarter of the way toward
- * **text** on Beard, so a yellow like Game Boy Color's still reads on a light
+ * As systems.cfg has it in Dark, and a quarter of the way toward
+ * **text** on Light, so a yellow like Game Boy Color's still reads on a light
  * ground. Two colors are not a system's own and are said by role instead:
  *
  *   lime, the **accent**, which MP4 and Favorites wear because they are
  *   ZyperOS's, is **accent-ink**, lime's own mark (the fill's lime is 1.3:1
- *   on Beard's ground). Asked for by value, since a color has nothing else
+ *   on Light's ground). Asked for by value, since a color has nothing else
  *   to say whose it is; design/tools/designdef.py --check holds the accent to one
  *   value in both themes, so the value asked about is the one they wear;
  *

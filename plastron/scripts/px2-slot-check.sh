@@ -13,7 +13,7 @@ no() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 
 # The Pixel 2's real command line, as boot-slots.cmd builds it
 line() { # slot root
-	echo "root=/dev/mmcblk0p$2 rootwait ro console=ttyS2,1500000 zyperos.slot=$1 zyperos.trial=0 zytheme=beard zyzone=- zylang=en"
+	echo "root=/dev/mmcblk0p$2 rootwait ro console=ttyS2,1500000 zyperos.slot=$1 zyperos.trial=0 zytheme=light zyzone=- zylang=en"
 }
 plan() { px2_slot_plan "$@" 2> /dev/null; }
 

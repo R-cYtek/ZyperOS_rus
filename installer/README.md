@@ -6,7 +6,7 @@ and files to one: from this computer, or from another system's card. For
 macOS, Windows and Linux.
 
 Its window is in ZyperOS's design ([DESIGN.md](../design/DESIGN.md): Lexend, the
-Beard and Salt & Pepper themes, Zyper).
+Light and Dark themes, Zyper).
 
 ## Download
 

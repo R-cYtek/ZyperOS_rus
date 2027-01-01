@@ -11,7 +11,7 @@
 #include "td_model.h"
 #include "smartpro_measures.h"
 
-#include <stddef.h>
+#include "smartpro_flat.h"
 
 static const td_part smartpro_parts[] = {
 	{ TD_DPAD,   TD_FACE_FRONT, SMARTPRO_DPAD_X,   SMARTPRO_DPAD_Z,     SMARTPRO_DPAD_R },
@@ -30,6 +30,18 @@ static const td_part smartpro_parts[] = {
 	{ TD_POWER,  TD_FACE_TOP,   SMARTPRO_POWER_X,  SMARTPRO_PILL_Z,     SMARTPRO_POWER_R },
 	{ TD_VOLDN,  TD_FACE_TOP,   SMARTPRO_VOLDN_X,  SMARTPRO_PILL_Z,     SMARTPRO_VOL_R },
 	{ TD_VOLUP,  TD_FACE_TOP,   SMARTPRO_VOLUP_X,  SMARTPRO_PILL_Z,     SMARTPRO_VOL_R },
+};
+
+/* The glass and screen match LAND_SMARTPRO in src/tourdevice.c. */
+static const td_flat smartpro_flat = {
+	.corner = 27.0f, .margin_x = 6.0f, .margin_top = 8.0f, .margin_bottom = 2.5f,
+	.glass = { 0, .8f, 122.1f, 69.1f }, .glass_r = 1.0f,
+	.screen = { 0, .8f, 113.3f, 63.7f },
+	.dpad_arm = 3.5f, .shoulder_rise = .65f, .shoulder_h = 3.6f,
+	.body_hi = 0x343434, .body = 0x171717, .body_lo = 0x101010, .recess_c = 0x484848,
+	.cap = 0x0E0E0E, .cap_down = 0x080808, .marking = 0xB7B7B7, .glass_c = 0x070708,
+	.keys = smartpro_flat_keys, .n_keys = sizeof smartpro_flat_keys / sizeof smartpro_flat_keys[0],
+	.sticks = smartpro_flat_sticks, .n_sticks = sizeof smartpro_flat_sticks / sizeof smartpro_flat_sticks[0],
 };
 
 const td_model td_model_smartpro = {
@@ -64,5 +76,5 @@ const td_model td_model_smartpro = {
 	 * R2's triggers past the back reach out in the turns */
 	.keep_tour = { -151, 109, 578, 277 },
 	.keep_tab = { 145, 101, 290, 191 },
-	.flat = NULL,
+	.flat = &smartpro_flat,
 };

@@ -41,7 +41,7 @@ scripts/make-splash-frames.py writes the Brick's frames):
   quarter turn counter-clockwise), into smartpros/
 
 Each is in the theme of the boot animation before it on a card that never
-started: Beard, the default, on the Brick and the Smart Pro S; Salt & Pepper
+started: Light, the default, on the Brick and the Smart Pro S; Dark
 on the Smart Pro, whose animation has that one only.
 
 English's is closed-missing.bin, every other language's
@@ -122,7 +122,7 @@ def _rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-# DESIGN.md 3.1's roles in Salt & Pepper (dark) and Beard (light)
+# DESIGN.md 3.1's roles in Dark and Light
 DARK = {name: _rgb(dark) for name, _, dark in D.COLORS}
 LIGHT = {name: _rgb(light) for name, light, _ in D.COLORS}
 
@@ -353,7 +353,7 @@ class Screen:
         self.text("heading", lines, "title", x, y, 2 * LAYOUT["page-head-step"], self.c["text"])
 
     def zyper(self):
-        """Zyper beside the heading, glad (nothing is lost), lifted in Beard"""
+        """Zyper beside the heading, glad (nothing is lost), lifted in Light"""
         cell = max(2, self.px(ZYPER_CELL))
         tall = LAYOUT["page-zyper-h"] * self.k / cell
         rows = min((zyper_cells(n) for n in range(int(tall * 0.7), int(tall * 1.4))),

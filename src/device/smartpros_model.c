@@ -23,7 +23,7 @@
 #include "smartpro_measures.h"
 #include "smartpros_measures.h"   /* POWER and HOME, the S's own */
 
-#include <stddef.h>
+#include "smartpro_flat.h"
 
 static const td_part smartpros_parts[] = {
 	{ TD_DPAD,   TD_FACE_FRONT, SMARTPRO_DPAD_X,   SMARTPRO_DPAD_Z,     SMARTPRO_DPAD_R },
@@ -48,6 +48,25 @@ static const td_part smartpros_parts[] = {
 	{ TD_HOME,   TD_FACE_TOP,   SMARTPROS_HOME_X,  SMARTPRO_PILL_Z,     SMARTPROS_HOME_R },
 	{ TD_VOLDN,  TD_FACE_TOP,   SMARTPRO_VOLDN_X,  SMARTPRO_PILL_Z,     SMARTPRO_VOL_R },
 	{ TD_VOLUP,  TD_FACE_TOP,   SMARTPRO_VOLUP_X,  SMARTPRO_PILL_Z,     SMARTPRO_VOL_R },
+};
+
+/* HOME goes through zyhome, so only its legend appears in the flat view. */
+static const td_flat_label smartpros_flat_labels[] = {
+	{ "HOME", SMARTPROS_HOME_X, SMARTPRO_PILL_Z, false },
+};
+
+/* The glass and screen match LAND_SMARTPRO in src/tourdevice.c. */
+static const td_flat smartpros_flat = {
+	.corner = 27.0f, .margin_x = 6.0f, .margin_top = 8.0f, .margin_bottom = 2.5f,
+	.glass = { 0, .8f, 122.1f, 69.1f }, .glass_r = 1.0f,
+	.screen = { 0, .8f, 113.3f, 63.7f },
+	.dpad_arm = 3.5f, .shoulder_rise = .65f, .shoulder_h = 3.6f,
+	.body_hi = 0xFFB82A, .body = 0xF0A000, .body_lo = 0xCF8800, .recess_c = 0x775016,
+	.labels = smartpros_flat_labels, .n_labels = 1,
+	.stick_keys = true,
+	.cap = 0x0E0E0E, .cap_down = 0x080808, .marking = 0xB7B7B7, .glass_c = 0x070708,
+	.keys = smartpro_flat_keys, .n_keys = sizeof smartpro_flat_keys / sizeof smartpro_flat_keys[0],
+	.sticks = smartpro_flat_sticks, .n_sticks = sizeof smartpro_flat_sticks / sizeof smartpro_flat_sticks[0],
 };
 
 const td_model td_model_smartpros = {
@@ -77,8 +96,5 @@ const td_model td_model_smartpros = {
 	 * sticks' halos stay inside them */
 	.keep_tour = { -151, 109, 578, 277 },
 	.keep_tab = { 145, 101, 290, 191 },
-	/* None, as the Smart Pro has none: its L and R wrap round the ends'
-	 * 27 mm corners, which the flat drawing's shoulders (td_flat) do not
-	 * draw. Desk mode shows its screen alone */
-	.flat = NULL,
+	.flat = &smartpros_flat,
 };

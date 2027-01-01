@@ -943,12 +943,11 @@ bool album_saver_own_screens(void)
 	return true;
 }
 
-/* The tutorial's pictures: a moment of three of the games a card comes with,
- * each named as its game and by the folder of its system */
-static const struct { const char *folder, *name; } STAND_IN[] = {
-	{ "Genesis", "Dragon's Castle" }, { "Game Boy", "Libbet and the Magic Floor" }, { "Genesis", "Miniplanets" },
-};
-#define STAND_INS ((int)(sizeof STAND_IN / sizeof STAND_IN[0]))
+/* Three frames from the starter clip of Fetch (res/starter/games.txt).
+ * The frame number disambiguates files, not games: only "Fetch" is looked
+ * up or shown as the title, including when there is no SNES shelf. */
+static const char STAND_IN[] = "Fetch";
+#define STAND_INS 3
 
 bool album_saver_stand_in(app *a, const char *from)
 {
@@ -969,16 +968,16 @@ bool album_saver_stand_in(app *a, const char *from)
 		time_t t = time(NULL);
 		struct tm tm;
 
-		snprintf(x->path, sizeof x->path, "%s.png", STAND_IN[i].name);
+		snprintf(x->path, sizeof x->path, "%s-%d.png", STAND_IN, i + 1);
 		snprintf(path, sizeof path, "%s/%s", dir, x->path);
 		if (access(path, R_OK)) continue;
 		localtime_r(&t, &tm);
 		x->when = shot_secs(tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
 		x->kind = ALB_SHOT;
-		x->glen = (unsigned short)strlen(STAND_IN[i].name);
+		x->glen = sizeof STAND_IN - 1;
 		x->owner = -1;
 		for (int k = 0; k < sys_kept(a); k++)
-			if (!a->view[k].owner && !strcmp(a->sys.systems[k].folder, STAND_IN[i].folder)) x->owner = (short)k;
+			if (!a->view[k].owner && !strcmp(a->sys.systems[k].folder, "SNES")) x->owner = (short)k;
 		g_sv.it[n++] = x;
 	}
 	st->n = n;

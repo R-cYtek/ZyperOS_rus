@@ -1,0 +1,115 @@
+.hh section {margin-top:34px}
+.hh .hh-title,.hh .hh-choose,.hh .hh-tools,.hh .hh-tools label,.hh .hh-tabs {display:flex;align-items:center;gap:8px}
+.hh .hh-title {justify-content:space-between;flex-wrap:wrap;gap:16px}
+.hh .hh-choose {max-width:100%}
+.hh .hh-choose .icon {font-size:28px;line-height:1;padding-bottom:4px}
+.hh .hh-studio {display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,30%);margin-top:22px;overflow:hidden}
+.hh .hh-left {display:flex;flex-direction:column;min-width:0}
+.hh .hh-desk {isolation:isolate;flex:1;position:relative;min-height:clamp(350px,33vw,520px);
+ background:radial-gradient(circle,var(--pattern) .8px,transparent 1px) center / 16px 16px,radial-gradient(ellipse at 50% 45%,var(--border),var(--card) 78%)}
+.hh .hh-desk img,.hh .hh-desk canvas {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:auto}
+.hh .hh-desk img,.hh .hh-flat {padding:14px;filter:drop-shadow(0 14px 12px #0003)}
+.hh .hh-model {cursor:grab;touch-action:none}
+.hh .hh-model:active {cursor:grabbing}
+.hh .hh-model:focus-visible {outline:2px solid var(--mark);outline-offset:-4px}
+.hh .hh-tools {padding:14px 16px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px}
+.hh button {text-align:center;border-radius:8px;padding:8px 11px;font-size:13px;line-height:1.3;font-weight:500}
+.hh button:hover {background:var(--border)}
+.hh button[aria-pressed=true] {background:var(--tint);color:var(--mark)}
+.hh .hh-tools button:first-child {min-width:62px;background:var(--lime);color:#111310}
+.hh .hh-tools label {margin-left:auto;font-size:13px}
+.hh input {width:85px;accent-color:var(--mark);cursor:pointer}
+.hh output {min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+/* Native button images are shared with the Components examples. The
+   drawing can use a different theme from the surrounding documentation. */
+.hh .hh-keybank {border-top:1px solid var(--line);padding:14px 16px 16px}
+.hh .hh-keybank>div:first-child,.hh .hh-key-links {display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
+.hh .hh-keybank>div:first-child {justify-content:space-between;margin-bottom:10px}
+.hh .hh-keybank h3 {font-size:16px;margin:0}
+.hh .hh-keybank output {color:var(--mark);font-size:13px;font-weight:500}
+.hh .hh-key-links {font-size:12px;margin-top:10px}
+.hh-keygrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:4px;width:100%}
+.hh .hh-keygrid {padding:6px;border-radius:12px}
+.hh .hh-keybank[data-ink=light] .hh-keygrid {background:#e6e4da;color:#3d403e;--key-hover:#f5f4ee;--key-ring:#476b00}
+.hh .hh-keybank[data-ink=dark] .hh-keygrid {background:#111310;color:#c3c6ba;--key-hover:#1d201e;--key-ring:#bef23c}
+.hh .hh-keygrid button,.dc-stage .hh-keygrid button {
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:58px;
+ color:inherit;font-size:11px;line-height:1.2;background:transparent;padding:6px 3px;border-radius:8px
+}
+.hh-keygrid img {display:block;object-fit:contain;width:100%;height:30px}
+.hh .hh-keygrid button:hover {background:var(--key-hover)}
+.hh .hh-keygrid button:focus-visible {outline:2px solid var(--key-ring);outline-offset:0}
+.hh .hh-keygrid button[aria-pressed=true] {background:var(--lime);color:#111310}
+.hh .hh-spec {border-left:1px solid var(--line);padding:24px 22px;min-width:0}
+.hh .hh-spec h2 {margin-bottom:14px}
+.hh .hh-tabs {flex-wrap:wrap;gap:3px;background:var(--bg);padding:4px;border-radius:11px}
+.hh .hh-tabs button {flex:1}
+.hh .hh-spec p {font-size:13px;margin:14px 0;line-height:1.55}
+.hh .hh-spec label {font-size:14px;font-weight:500}
+.hh .hh-shots {margin:6px 0 12px;width:100%;font-size:13px;font-weight:400;padding:9px}
+.hh .hh-capture {display:block;line-height:0}
+.hh .hh-capture img {width:100%;height:clamp(130px,11vw,190px);object-fit:contain;background:#101210;border-radius:8px}
+.hh dl {display:grid;grid-template-columns:auto 1fr;gap:8px;margin:18px 0 0;font-size:13px}
+.hh dt {color:var(--dim)}
+.hh dd {text-align:right;margin:0}
+.hh .hh-devices,.hh .hh-artwork {display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(146px,1fr))}
+.hh .hh-devices a,.hh .hh-art {background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 10px 16px;text-align:center;font-size:13px}
+.hh .hh-devices a:hover,.hh .hh-art:hover,.hh .hh-devices a[aria-current] {border-color:var(--mark)}
+.hh .hh-devices a[aria-current] {background:var(--tint);color:var(--mark)}
+.hh .hh-devices img {display:block;width:100%;object-fit:contain;margin:3px 0 10px}
+.hh .hh-artwork {grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));margin-bottom:14px}
+.hh .hh-art {display:block;padding:16px}
+.hh .hh-art img {width:100%;height:180px;object-fit:contain}
+.hh .hh-tour {grid-template-columns:repeat(3,1fr)}
+.hh .hh-tour figure:nth-child(odd) a.hh-art {background:#dbdcd2}
+.hh .hh-tour figure:nth-child(even) a.hh-art {background:#111310}
+.hh figcaption {margin:8px 0 0;text-align:center;font-size:13px}
+.hh .source {color:var(--mark);overflow-wrap:anywhere}
+.hh .source:hover {text-decoration:underline}
+.hh section>p {font-size:14px;max-width:76ch;margin-top:8px}
+.hh [hidden] {display:none}
+@media (max-width:1100px) {
+ .hh .hh-studio {grid-template-columns:1fr}
+ .hh .hh-spec {border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+ .hh .hh-spec>* {grid-column:1}
+ .hh .hh-spec h2,.hh .hh-spec dl,.hh .hh-spec p {margin:0}
+ .hh .hh-spec .hh-capture {grid-column:2;grid-row:1/5}
+ .hh .hh-capture img {height:100%;max-height:240px}
+ .hh .hh-spec dl {grid-column:2;grid-row:5}
+ .hh .hh-tour {grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:620px) {
+ .hh .hh-keybank {padding:12px 8px}
+ .hh .hh-keygrid {grid-template-columns:repeat(auto-fit,minmax(48px,1fr))}
+ .hh .hh-spec {display:block;padding:17px}
+ .hh .hh-spec p,.hh .hh-spec h2,.hh .hh-spec dl {margin:12px 0}
+ .hh .hh-spec h2 {margin-top:0}
+ .hh .hh-desk {min-height:325px}
+ .hh .hh-tools {justify-content:center;padding:10px;gap:3px}
+ .hh .hh-tools label {flex-basis:100%;margin-top:8px}
+ .hh .hh-tools input {flex:1}
+ .hh .hh-artwork,.hh .hh-devices {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hh .hh-art img {height:126px}
+ .hh .hh-art {padding:10px}
+ .hh .hh-choose {gap:4px;width:100%}
+ .hh .hh-choose select {flex:1}
+ .hh button {padding:8px}
+}
+.hh .hh-drawing {touch-action:none;cursor:grab}
+.hh .hh-drawing:active {cursor:grabbing}
+.hh .hh-drawing:focus-visible {outline:2px solid var(--mark);outline-offset:-4px}
+.hh .hh-desk[data-ink=light] {background:radial-gradient(circle,#c6c7bd .8px,transparent 1px) center/16px 16px,#e6e4da}
+.hh .hh-desk[data-ink=dark] {background:radial-gradient(circle,#2c302b .8px,transparent 1px) center/16px 16px,#111310}
+.hh .hh-control {width:100%;margin:6px 0 14px;font-size:14px;padding:10px 12px}
+.hh .hh-angles {font-variant-numeric:tabular-nums;font-size:14px;color:var(--mark)}
+.hh .hh-drawing-colors {margin-bottom:14px}
+.hh .hh-pose button:first-child {background:transparent;color:inherit;min-width:0}
+.hh .hh-pose button:first-child:hover {background:var(--border)}
+.hh .hh-pose button {padding-inline:8px}
+.hh .hh-tabs button {padding-inline:5px;flex:1 0 auto}
+@media (min-width:621px) and (max-width:1100px) {
+ .hh .hh-spec .hh-drawing-options {grid-column:2;grid-row:1/5}
+}
+@media (max-width:420px) {
+ .hh .hh-pose button {padding-inline:6px}
+}

@@ -41,7 +41,7 @@ typedef struct {
 enum { DS_LIGHT, DS_DARK, DS_THEMES };
 
 static const ds_theme DS_THEME[DS_THEMES] = {
-	{ "Beard",
+	{ "Light",
 	  { 230, 228, 218 },   /* ground */
 	  { 245, 244, 238 },   /* surface */
 	  { 217, 215, 204 },   /* raised */
@@ -61,7 +61,7 @@ static const ds_theme DS_THEME[DS_THEMES] = {
 	  { 122,  79, 196 },   /* store-saves */
 	  {  14, 138, 134 },   /* store-art */
 	  71, 186, 46 },
-	{ "Salt & Pepper",
+	{ "Dark",
 	  {  17,  19,  16 },   /* ground */
 	  {  29,  32,  30 },   /* surface */
 	  {  48,  52,  51 },   /* raised */
@@ -183,7 +183,7 @@ static const char *const DS_TONE_ID[DS_THEMES][DS_TONES] = {
 #define DS_GLOW_PANEL_SPREAD 1.50f
 #define DS_GLOW_WASH_A 34
 #define DS_GLOW_WASH_SPREAD 1.70f
-#define DS_WASH_LIGHT_A 41   /* Beard: the system's color, normal blend */
+#define DS_WASH_LIGHT_A 41   /* Light: the system's color, normal blend */
 #define DS_SHADOW_FOCUS_Y 18
 #define DS_SHADOW_FOCUS_BLUR 48
 #define DS_SHADOW_FOCUS_A 56

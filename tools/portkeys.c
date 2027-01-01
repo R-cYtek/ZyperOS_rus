@@ -1146,7 +1146,7 @@ static void bar_show(int kind, int level, int max)
 	 * word in capitals or none at all reads as the launcher reads it. With no
 	 * database to go by, the file the launcher left, read again on every
 	 * press: it can be missing on a cold boot straight into a port, and is
-	 * then Beard, the default, and not an error. With the database, the file
+	 * then Light, the default, and not an error. With the database, the file
 	 * is not read, so a hand edit of /tmp/zyperos-theme no longer changes the
 	 * bar over a port. A change redraws a bar still on the panel too
 	 * (bar_tick compares the theme with what it drew), and the next one comes

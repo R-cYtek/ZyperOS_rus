@@ -135,8 +135,7 @@ static void draw_paused_frame(app *a, SDL_Texture *bg)
 
 /* What every screen over a paused game sits on - the in-game menu, the save
  * slots, the achievements: the frame where the game is, on **ink** where it
- * is not, under **scrim.game**, which is as heavy in Beard as in Salt &
- * Pepper because the game is content and not part of the theme (DESIGN.md
+ * is not, under **scrim.game**, which is as heavy in Light as in Dark because the game is content and not part of the theme (DESIGN.md
  * 3.4). The in-game menu had the shelf's lighter scrim, and the slots and
  * achievements beside it the heavy one, over the same paused game. The
  * scrim at `k` of its strength, which is 1 but while the in-game menu opens
@@ -144,7 +143,7 @@ static void draw_paused_frame(app *a, SDL_Texture *bg)
  *
  * And the status corner over it all, as on the shelf (DESIGN.md 11.12): this
  * process draws these screens, so it draws the corner (in the game, Diatom
- * draws its disc). In Salt & Pepper, as scrim.game is dark in both themes,
+ * draws its disc). In Dark, as scrim.game is dark in both themes,
  * with the clock in **text**, since a white frame under the scrim leaves
  * text-soft at 4.4:1. Each of these screens' loops draws every frame, so the
  * blink needs nothing more. */
@@ -188,10 +187,10 @@ void slot_when(char *out, size_t n, const struct tm *tm)
 /* Drawing only, so one frame of it can be rendered by --shot without a game
  * running or a device in hand.
  *
- * IN SALT & PEPPER'S ROLES, WHATEVER THEME IS ON. There is no panel here: the
+ * IN DARK'S ROLES, WHATEVER THEME IS ON. There is no panel here: the
  * heading, the picture, its name and time and the dots sit straight on
  * **scrim.game**, which is ink at 73% over a paused game in both themes, so
- * the ground they are read against is dark in Beard too. Beard's charcoal on
+ * the ground they are read against is dark in Light too. Light's charcoal on
  * it had nothing to stand out from. The in-game menu beside it is a panel,
  * which brings its own surface and needs none of this. */
 void slot_draw(app *a, const slot_view *sv, int sel)
@@ -239,7 +238,7 @@ void slot_draw(app *a, const slot_view *sv, int sel)
 	frame = (SDL_Rect){ img.x - bw, img.y - bw, img.w + bw * 2, img.h + bw * 2 };
 
 	/* A thumbnail's lift, DESIGN.md 7 (focus-small), in the system's color:
-	 * Salt & Pepper's, a glow, on this ground in both themes - Beard's ink
+	 * Dark's, a glow, on this ground in both themes - Light's ink
 	 * shadow on ink at 73% lifts nothing. */
 	ui_lift_in(a->r, &frame, a->tint, UI_LIFT_FOCUS_SMALL, DS_DARK);
 	SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
@@ -278,8 +277,7 @@ void slot_draw(app *a, const slot_view *sv, int sel)
 	        ui_col(dk->text_dim, 255));
 
 	/* The dot rail: where you are among the slots, without showing every
-	 * picture. The one you are on in the system's color as a mark - Salt &
-	 * Pepper's mark, on this ground - a slot you can land on in **text-dim**,
+	 * picture. The one you are on in the system's color as a mark - Dark's mark, on this ground - a slot you can land on in **text-dim**,
 	 * held back so it never matches the mark of a system with no color, and
 	 * one you cannot in faint **track**. Three steps that stay apart over a
 	 * dark game and a bright one, which the scrim leaves at ink to mid grey. */

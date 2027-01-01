@@ -702,6 +702,12 @@ int main(void)
 			{ "r36hpromax", "menu r3 l3 select" },
 			/* The R36 Ultra X: the R36S's keys, FN a pill */
 			{ "r36ultrax", "menu r3 l3 select" },
+			/* All five have both stick clicks. Only RX6H lacks FN. */
+			{ "r36ultra", "menu r3 l3 select" },
+			{ "r36pro", "menu r3 l3 select" },
+			{ "rx6h", "r3 l3 select" },
+			{ "k36", "menu r3 l3 select" },
+			{ "r36xx", "menu r3 l3 select" },
 			/* The Powkiddy RGB20S: the R36S's keys, FN a pill */
 			{ "rgb20s", "menu r3 l3 select" },
 			{ "g350", "menu r3 l3 select" },

@@ -590,7 +590,7 @@ void present_clear(app *a, ds_rgb c)
  * then (since removed) and 69 rebuilding the focused card off the SD card.
  *
  * One present of the theme's ground, because the shelf that follows is drawn
- * on it: in Beard a black frame between a game and the light shelf is a flash
+ * on it: in Light a black frame between a game and the light shelf is a flash
  * of a color the theme has nowhere else. This is not the buffer-establishing
  * that was tried and reverted: that guarded a stale back buffer, which a swap
  * cannot show. This gets a stale FRONT frame off the glass, which is
@@ -9572,7 +9572,7 @@ static bool screen_start(app *a, bool early, bool no_menu_key, const char *menu_
 		page_fonts_init(P_FONT);
 	}
 	/* ui_init on its own, between "settings" and here: the fonts, the glow
-	 * and Beard's three shadow textures, every one made before the first
+	 * and Light's three shadow textures, every one made before the first
 	 * frame (src/ui.c says why), and made again after every fallback game. */
 	t_mark("ui");
 	return true;
@@ -10218,7 +10218,7 @@ int main(int argc, char *argv[])
 		 * a device build has its own alone */
 		else if (!strcmp(argv[i], "--device") && i + 1 < argc) {
 			if (!plat_profile_select(argv[++i])) {
-				char ids[96];
+				char ids[PLAT_PROFILE_IDS_CAP];
 
 				plat_profile_ids(ids, sizeof ids);
 				fprintf(stderr, "--device: no profile \"%s\" (%s)\n", argv[i], ids);

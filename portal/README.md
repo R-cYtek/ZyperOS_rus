@@ -950,8 +950,7 @@ alone, which is how the Installer starts its titles, is not a title yet.
 ## The README's live pictures
 
 The project's README shows two pictures the Board draws (`src/readme.js`),
-in the launcher's light theme (Beard) and, with `-dark`, its dark one (Salt
-& Pepper):
+in the launcher's Light theme and, with `-dark`, its Dark theme:
 
 - `/board/readme.png` and `/board/readme-dark.png` (1280 x 700): the five
   ideas to vote on with the most votes, then up to four items in progress or ready

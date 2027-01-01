@@ -486,7 +486,7 @@ void hud_render(uint32_t *px, int w, int h, int stride, float scale, const char 
 	memset(soft, 0, sizeof(float) * (size_t)w * (size_t)h);
 	pads(sty, scale, &padx, &pady);
 
-	/* The text's color; a light one takes Salt & Pepper's pill when the
+	/* The text's color; a light one takes Dark's pill when the
 	 * theme's is light, so it always reads */
 	switch (sty->color) {
 	case HUD_WHITE:  ink = (ds_rgb){ 255, 255, 255 }; break;

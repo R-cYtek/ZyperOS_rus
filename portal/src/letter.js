@@ -3,7 +3,7 @@
 // one lime button. The colors are the design system's two themes (THEMES,
 // from design/tools/designdef.py). Made for the weakest mail programs first:
 // - tables, bgcolor and padding on cells only (Outlook on Windows, GMX)
-// - Beard written on each element; Salt & Pepper is a style sheet of its own
+// - Light written on each element; Dark is a style sheet of its own
 //   for the programs that keep one, so one they refuse takes nothing with it
 // - no picture carries meaning: with pictures off it reads the same
 import { html, raw } from "./http.js";

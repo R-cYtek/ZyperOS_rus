@@ -6,8 +6,8 @@
  * The R36S's layout, longer: the glass from the top edge down, the d-pad
  * on the left and A B X Y on the right under it (A right, B bottom, X top,
  * Y left), the speaker's grille between them, FN, then SELECT and START,
- * and the two sticks at the bottom, which are no keys of the launcher's
- * (art only). The left side: POWER, a pill, and the reset hole under it
+ * and the two sticks at the bottom, pressed as L3 and R3.
+ * The left side: POWER, a pill, and the reset hole under it
  * (art only); the right side: the volume rocker, VOL+ towards the top. The
  * body is a thin part and, below the middle, a grip behind it, as the
  * R36S's is: the four tall shoulders stand on that step (the back ledge),
@@ -92,6 +92,7 @@ static const td_flat r36splus_flat = {
 	.keys = r36splus_flat_keys, .n_keys = (int)(sizeof r36splus_flat_keys / sizeof r36splus_flat_keys[0]),
 	.labels = r36splus_flat_labels, .n_labels = (int)(sizeof r36splus_flat_labels / sizeof r36splus_flat_labels[0]),
 	.sticks = r36splus_flat_sticks, .n_sticks = (int)(sizeof r36splus_flat_sticks / sizeof r36splus_flat_sticks[0]),
+	.stick_keys = true,
 };
 
 const td_model td_model_r36splus = {

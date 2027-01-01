@@ -498,8 +498,8 @@ for (const [w, h] of SIZES.concat([[304, 500], [304, 520], [340, 560], [640, 340
 	/* A cap is its drawing's size, on the page's cells */
 	global.window = {};
 	require('../res/web/play/art.js');
-	const drawn = (n) => { const s = global.window.P2ART.s['ink-cap-' + n]; return [s[0].replace(/(\D)(\d+)/g, (m, c, k) => c.repeat(+k)).length, s.length].join('x'); };
-	for (const k of KEYS) expect('the cap ' + k.cap + ' is as large as it is drawn', drawn(k.cap), (d) => d === (CAP[k.cap] || CAP.letter).join('x'));
+	const drawn = (theme, n) => { const s = global.window.P2ART.s[theme + '-cap-' + n]; return [s[0].replace(/(\D)(\d+)/g, (m, c, k) => c.repeat(+k)).length, s.length].join('x'); };
+	for (const theme of ['light', 'dark']) for (const k of KEYS) expect(theme + ' cap ' + k.cap + ' is as large as it is drawn', drawn(theme, k.cap), (d) => d === (CAP[k.cap] || CAP.letter).join('x'));
 }
 /* A computer's keys: every button has one, no key is two buttons, each is found
  * by what it says, in capitals too; a keyboard with no Latin letters and an

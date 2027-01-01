@@ -6,7 +6,7 @@
  * R46H and its own on an R36S.
  *
  * A pretend /usr/share/splash, as a list of the files there: a 720x720 and
- * a 1024x768 folder, with and without Beard's frames; then the folder and files each
+ * a 1024x768 folder, with and without Light's frames; then the folder and files each
  * mode and theme gets. tools/splashpanel-check.py checks the files
  * themselves and the boards that carry them.
  */
@@ -50,7 +50,7 @@ static void files_are(const char *dir, int light, int light_out, const char *fra
 	int got = splash_panel_files(dir, light, frames, sizeof frames, first, sizeof first, readable);
 
 	snprintf(line, sizeof line, "%s: %s, %s (got %s, %s, %s)", what, frames_want, first_want, frames, first,
-	         got ? "Beard" : "Salt & Pepper");
+	         got ? "Light" : "Dark");
 	want(got == light_out && !strcmp(frames, frames_want) && !strcmp(first, first_want), line);
 }
 
@@ -66,7 +66,7 @@ int main(void)
 		"/usr/share/splash/1024x768/first-start.bin", "/usr/share/splash/1024x768/first-start-light.bin",
 		NULL,
 	};
-	/* A folder without Beard's frames, and one without frames at all */
+	/* A folder without Light's frames, and one without frames at all */
 	static const char *const dark_only[] = {
 		"/usr/share/splash/frames.bin", "/usr/share/splash/frames-light.bin",
 		"/usr/share/splash/720x720/frames.bin", "/usr/share/splash/720x720/first-start.bin",
@@ -81,22 +81,22 @@ int main(void)
 	dir_is(480, 640, "/usr/share/splash", "a panel turned");
 	dir_is(0, 0, "/usr/share/splash", "no mode");
 	files_are("/usr/share/splash/720x720", 1, 1, "/usr/share/splash/720x720/frames-light.bin",
-	          "/usr/share/splash/720x720/first-start-light.bin", "an R36S Plus in Beard");
+	          "/usr/share/splash/720x720/first-start-light.bin", "an R36S Plus in Light");
 	files_are("/usr/share/splash/720x720", 0, 0, "/usr/share/splash/720x720/frames.bin",
-	          "/usr/share/splash/720x720/first-start.bin", "an R36S Plus in Salt & Pepper");
+	          "/usr/share/splash/720x720/first-start.bin", "an R36S Plus in Dark");
 	files_are("/usr/share/splash/1024x768", 1, 1, "/usr/share/splash/1024x768/frames-light.bin",
-	          "/usr/share/splash/1024x768/first-start-light.bin", "an R46H in Beard");
+	          "/usr/share/splash/1024x768/first-start-light.bin", "an R46H in Light");
 	files_are("/usr/share/splash/1024x768", 0, 0, "/usr/share/splash/1024x768/frames.bin",
-	          "/usr/share/splash/1024x768/first-start.bin", "an R46H in Salt & Pepper");
+	          "/usr/share/splash/1024x768/first-start.bin", "an R46H in Dark");
 	files_are("/usr/share/splash", 1, 1, "/usr/share/splash/frames-light.bin",
-	          "/usr/share/splash/first-start-light.bin", "an R36S in Beard");
+	          "/usr/share/splash/first-start-light.bin", "an R36S in Light");
 	files_are("/usr/share/splash", 0, 0, "/usr/share/splash/frames.bin", "/usr/share/splash/first-start.bin",
-	          "an R36S in Salt & Pepper");
+	          "an R36S in Dark");
 
 	files = dark_only;
-	dir_is(720, 720, "/usr/share/splash/720x720", "a folder with Salt & Pepper's only");
+	dir_is(720, 720, "/usr/share/splash/720x720", "a folder with Dark's only");
 	files_are("/usr/share/splash/720x720", 1, 0, "/usr/share/splash/720x720/frames.bin",
-	          "/usr/share/splash/720x720/first-start.bin", "Beard asked, the folder has none");
+	          "/usr/share/splash/720x720/first-start.bin", "Light asked, the folder has none");
 	dir_is(800, 600, "/usr/share/splash", "a folder without frames");
 
 	if (fails) {

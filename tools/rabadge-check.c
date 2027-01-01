@@ -27,7 +27,7 @@
  *
  * Then the two pictures the launcher draws itself (src/noticeart.h): the
  * plain badge in both looks and both themes, and Zyper, in his own colors,
- * with his shadow on Beard and without it on Salt & Pepper.
+ * with his shadow on Light and without it on Dark.
  */
 #include <SDL.h>
 #include <SDL_image.h>
@@ -478,7 +478,7 @@ static void art(const ds_theme *light, const ds_theme *dark)
 		CHECK(count_alpha(zd, 1, 254) < zd->w * zd->h / 5, "his edge is one pixel of blend, not a halo");
 	}
 	zs = noticeart_zyper(84, true, light, &pad);
-	CHECK(zs && pad > 0, "with the shadow of Beard he has a margin for it: pad %d", pad);
+	CHECK(zs && pad > 0, "with the shadow of Light he has a margin for it: pad %d", pad);
 	if (zs && zd) {
 		CHECK(zs->w == zd->w + 2 * pad && zs->h == zd->h + 2 * pad,
 		      "the margin is the shadow's reach: %d x %d for %d x %d and %d", zs->w, zs->h, zd->w, zd->h, pad);

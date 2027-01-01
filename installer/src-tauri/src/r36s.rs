@@ -935,14 +935,24 @@ pub(crate) mod tests {
         let at = lines.iter().position(|l| *l == "if test -n \"${zy_clone}\"; then").expect("zy_clone");
         assert_eq!(lines[at + 1], "\tsetenv zy_dtb rk3326-gameconsole-r36s-clone-zyperos.dtb");
         assert_eq!(lines[at + 2], "\tsetenv zy_overlay overlays/clone-${zy_clone}.dtbo");
-        // A card's zy_handheld= is kept; with none, the Plus's panel names
-        // the handheld; a clone board, last, never keeps one; and the tail
-        // makes the kernel's word from it, whichever handheld it is
-        let at = lines.iter().position(|l| *l == "\tif test \"${zy_panel}\" = \"plus\"; then").expect("zy_panel=plus");
-        assert_eq!(lines[at - 1], "if test -z \"${zy_handheld}\"; then");
-        assert_eq!(lines[at + 1], "\t\tsetenv zy_handheld r36splus");
+        // The whole group is conditional on an absent explicit profile.
+        // The R36XX shares its panel, so it must match the board instead.
+        let at = lines.iter().position(|l| *l == "if test -z \"${zy_handheld}\"; then").expect("no explicit profile");
+        let end = at + 1 + lines[at + 1..].iter().position(|l| *l == "fi").expect("end of profile selection");
+        for (selector, value, id) in [
+            ("zy_board", "r36xx", "r36xx"),
+            ("zy_panel", "plus", "r36splus"),
+            ("zy_panel", "rgb20s", "rgb20s"),
+        ] {
+            let condition = format!("\tif test \"${{{selector}}}\" = \"{value}\"; then");
+            let assignment = format!("\t\tsetenv zy_handheld {id}");
+            assert!(lines[at + 1..end].windows(3).any(|block| {
+                block[0] == condition && block[1] == assignment && block[2] == "\tfi"
+            }), "{id} must be selected inside the empty zy_handheld guard");
+        }
+        // Clone boards reset any genuine board's handheld before choosing their own.
         let clone = lines.iter().position(|l| *l == "if test -n \"${zy_clone}\"; then").unwrap();
-        assert!(clone > at && lines[clone..].iter().take_while(|l| **l != "fi").any(|l| *l == "\tsetenv zy_handheld"));
+        assert!(clone > end && lines[clone..].iter().take_while(|l| **l != "fi").any(|l| *l == "\tsetenv zy_handheld"));
         // Nor the genuine light's colour, which the tail lays after the
         // board's overlay
         assert!(lines[clone..].iter().take_while(|l| **l != "fi").any(|l| *l == "\tsetenv zy_light"));

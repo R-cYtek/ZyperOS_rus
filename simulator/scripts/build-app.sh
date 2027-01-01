@@ -1,14 +1,23 @@
 #!/bin/sh
 # Build "simulator/build/ZyperOS Simulator.app" and sign it (ad-hoc unless
 # CODESIGN_IDENTITY names an identity). The app remembers this repository
-# (Info.plist key ZyperOSRepo) for its tools/qemu-run.sh.
+# (Info.plist key ZyperOSRepo) for tools/qemu-run.sh and tools/desk.
 set -eu
 
 cd "$(dirname "$0")/.."
 SIM="$(pwd)"
-REPO="$(cd .. && pwd)"
+REPO="$(cd .. && pwd -P)"
 APP="$SIM/build/ZyperOS Simulator.app"
 
+# Build the host launcher once. The simulator starts tools/desk with
+# --no-build --no-cores, so switching profiles never downloads an emulator.
+for tool in desk qemu-run.sh; do
+    if [ ! -x "$REPO/tools/$tool" ]; then
+        echo "Missing simulator tool: $REPO/tools/$tool" >&2
+        exit 1
+    fi
+done
+make -C "$REPO" native check-simhandhelds
 swift build -c release --product ZyperSimulator
 BIN="$(swift build -c release --show-bin-path)/ZyperSimulator"
 

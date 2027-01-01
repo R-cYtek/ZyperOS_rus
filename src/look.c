@@ -151,11 +151,11 @@ void look_theme(int base, ds_rgb ground, ds_rgb accent, ds_theme *out)
 	}
 	if (same(accent, d->accent) && same(ground, d->ground)) return;
 	out->accent = accent;
-	/* Ink on the fill, or the beard's white where ink would not read */
+	/* Ink on the fill, or the ivory white where ink would not read */
 	out->on_accent = look_ratio(ink, accent) >= 4.5f ? ink : white;
-	/* The accent as a mark: Salt & Pepper's lime is its own, and anything
+	/* The accent as a mark: Dark's lime is its own, and anything
 	 * else is walked to 4.5:1 as text and 3:1 on the track, as lime's ink
-	 * was chosen for Beard */
+	 * was chosen for Light */
 	if (!light && same(accent, d->accent) &&
 	    owed(accent, out->ground, out->surface, 4.5f) && look_ratio(accent, out->track) >= 3.0f)
 		out->accent_ink = accent;

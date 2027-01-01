@@ -2741,12 +2741,12 @@ unsigned ui_text_memo_age(void)
 
 /* The glow texture stretched over `rect` times `spread`, in `rgb`, by `mode`.
  * The blend mode is set on every draw rather than once at load because the
- * one texture is two things: light ADDED to the ground in Salt & Pepper, and
- * on Beard the shelf's wash, the same shape laid on with an ordinary blend
+ * one texture is two things: light ADDED to the ground in Dark, and
+ * on Light the shelf's wash, the same shape laid on with an ordinary blend
  * (light added to a light ground is all but nothing to see).
  *
  * CFG_NO_COLOR, a system with no color and a menu that is no system's, is
- * lit in **text-dim**: a neutral light, as the shadow Beard lifts with is a
+ * lit in **text-dim**: a neutral light, as the shadow Light lifts with is a
  * neutral dark. */
 static void glow_draw(SDL_Renderer *r, const SDL_Rect *rect, unsigned rgb,
                       int alpha, float spread, SDL_BlendMode mode,
@@ -2770,15 +2770,15 @@ static void glow_draw(SDL_Renderer *r, const SDL_Rect *rect, unsigned rgb,
 
 /* ---- lift -------------------------------------------------------------------
  *
- * DESIGN.md 7's table, one row per kind: the glow Salt & Pepper lifts with,
- * and the shadow Beard lifts with, whose blur and corner are src/blur.h's
+ * DESIGN.md 7's table, one row per kind: the glow Dark lifts with,
+ * and the shadow Light lifts with, whose blur and corner are src/blur.h's
  * BLUR_KIND (the one place they are paired, which blur-check tests). The
- * wash has no shadow: on Beard it is DS_WASH_LIGHT_A of the system's color,
+ * wash has no shadow: on Light it is DS_WASH_LIGHT_A of the system's color,
  * normal blend, in the glow's shape. */
 static const struct {
-	int   glow_a;    /* Salt & Pepper: alpha 0-255 */
+	int   glow_a;    /* Dark: alpha 0-255 */
 	float spread;    /* and how far past the rect, as a multiple of it */
-	int   y;         /* Beard: drop, units */
+	int   y;         /* Light: drop, units */
 	int   a;         /* ink opacity 0-255, or the wash's for UI_LIFT_WASH */
 	int   shadow;    /* its BLUR_KIND: the blur and the corner; -1 for none */
 } lift[UI_LIFT_KINDS] = {
@@ -2795,12 +2795,12 @@ static const struct {
 /* A shadow is one texture per kind, made by ui_init and kept until ui_quit:
  * white, its alpha a rounded rect blurred, tinted **ink** and faded to the
  * kind's opacity as it is drawn. Nothing of a theme is in its pixels, so a
- * change of theme has nothing here to drop - Auto turning to Salt & Pepper
+ * change of theme has nothing here to drop - Auto turning to Dark
  * only stops it being asked for.
  *
  * MADE AT START, NOT ON FIRST USE. The panel's is three blur passes each way
  * over 218 texels square, and made on first use it was made in the frame
- * that first opened a menu on Beard, which is the frame a press is answered
+ * that first opened a menu on Light, which is the frame a press is answered
  * in. A kind that cannot be made then - no memory, no texture - is left
  * without one, says so once on stderr and draws no shadow: it is not tried
  * again on every frame that asks for it, which is when the same failure
@@ -2900,7 +2900,7 @@ static bool shadow_make(SDL_Renderer *r, int kind)
 	return shadow[kind].tex != NULL;
 }
 
-/* Every kind that has a shadow - all but the wash, which on Beard is the
+/* Every kind that has a shadow - all but the wash, which on Light is the
  * system's color laid on and not a shadow at all - and the pressed glyphs'
  * halos, made with them. */
 static void shadows_make(SDL_Renderer *r)
@@ -2926,7 +2926,7 @@ static void shadow_draw(SDL_Renderer *r, const SDL_Rect *q, int kind,
 }
 
 /* A shadow of `kind` in any color: Highlight's lift leans toward the accent's
- * ink in Beard, and is ink black under Salt & Pepper's light */
+ * ink in Light, and is ink black under Dark's light */
 static void shadow_tint(SDL_Renderer *r, const SDL_Rect *q, int kind, ds_rgb ink, int alpha)
 {
 	const blur_shadow *size = &shadow[kind].size;
@@ -2988,9 +2988,9 @@ void ui_lift_k(SDL_Renderer *r, const SDL_Rect *q, unsigned sys_rgb, int kind, f
 }
 
 /* See ui.h. Highlight's lift (the focus lab, 2026-11-19): soft and tinted,
- * never grey haze on Beard's light ground and never gone on Salt & Pepper's
- * dark one. Beard: a short shadow of ink under the item, and for a high lift
- * a long one leaning a third of the way to the accent's ink; Salt & Pepper:
+ * never grey haze on Light's light ground and never gone on Dark's
+ * dark one. Light: a short shadow of ink under the item, and for a high lift
+ * a long one leaning a third of the way to the accent's ink; Dark:
  * a light in the accent and an ink-black shadow under it. The shadows are
  * the lift's own textures (UI_LIFT_FOCUS_SMALL's and UI_LIFT_FOCUS's),
  * tinted: nothing is made for it. */
@@ -3125,7 +3125,7 @@ static unsigned rail_hue_at(float x, int count, float blend,
 	/* Half the blend sits above the boundary and half below it, so the mix is
 	 * exactly even where two bands meet.
 	 *
-	 * The MARKS are blended, not the colors. Beard's quarter toward **text**
+	 * The MARKS are blended, not the colors. Light's quarter toward **text**
 	 * is a straight line, so for any two systems' colors it makes no
 	 * difference which is done first; for a system with no color it does,
 	 * since CFG_NO_COLOR is not a color to blend - and for MP4's lime, whose
@@ -3259,7 +3259,7 @@ void ui_rail(SDL_Renderer *r, int screen_w, int screen_h, float index, int count
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 	/* **track**, the role for the unfilled part of a bar or a rail, and
 	 * opaque: it was white at 16 over the ground, a tint that only ever
-	 * worked on a dark one - on Beard it would add white to near-white and
+	 * worked on a dark one - on Light it would add white to near-white and
 	 * the rail would have no line left to run along. */
 	rail_track(r, &track);
 	rail_seg(r, &track, (SDL_Rect){ track_x + off, y, seg_w, h },
@@ -3758,7 +3758,7 @@ void ui_button(SDL_Renderer *r, const char *label, int cx, int cy, int size,
 /* The halo: the lab's drop-shadow, 16 units of blur in **accent** at three
  * quarters, around the shape and not dropped. Three textures, one per corner
  * the glyphs have - a face's or POWER's circle, a 64 pill's ends, a d-pad
- * arm's 10 - each drawn in nine pieces as Beard's shadows are, made with
+ * arm's 10 - each drawn in nine pieces as Light's shadows are, made with
  * them at start, white, and tinted as they are drawn. */
 #define BUTTON_HALO_BLUR 16
 #define BUTTON_HALO_A    0.75f
@@ -4975,7 +4975,7 @@ static SDL_Surface *game_art_card(card_faces *k, const ui_card_order *o)
  *
  * For the order's theme, DS_LIGHT or DS_DARK, and only from it: DESIGN.md
  * 11.1 draws a card for each theme, a light **surface** slab with a charcoal
- * title in Beard and a dark one with a light title in Salt & Pepper
+ * title in Light and a dark one with a light title in Dark
  * (src/cardgen.h has both, and the check that the title reads on every row of
  * either). The order names the theme; nothing here reads theme(), so a
  * worker can draw it. In `k`'s faces (card_title_face). */
@@ -4990,7 +4990,7 @@ static SDL_Surface *game_card_surface(card_faces *k, const ui_card_order *o)
 	const ds_theme *t = theme_at(theme_ix);
 	/* The rule under the title is a mark of the system's color on the slab,
 	 * so it is drawn as every such mark is (ui_sys_mark_in): a quarter of the
-	 * way to **text** on Beard's light slab, where a yellow like Game Boy
+	 * way to **text** on Light's light slab, where a yellow like Game Boy
 	 * Color's would not read, and lime as **accent-ink**. The band across the
 	 * top stays the system's own color, as the mock kit's card has it. */
 	unsigned rule = ui_sys_mark_in(rgb, theme_ix);

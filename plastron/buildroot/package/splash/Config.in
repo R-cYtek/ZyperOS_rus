@@ -32,10 +32,10 @@ config BR2_PACKAGE_SPLASH_FRAMES
 	  480x640, frames-brick.bin the Brick's 1024x768.
 
 config BR2_PACKAGE_SPLASH_FRAMES_LIGHT
-	string "Beard's frames"
+	string "Light's frames"
 	default "frames-light.bin"
 	help
-	  The frames for a card whose Appearance asks for Beard (splash.c
+	  The frames for a card whose Appearance asks for Light (splash.c
 	  and splash-fb.c, theme_light), a file under package/splash. Empty
 	  where there are none yet at the panel's size: the animation is
 	  then the frames above whatever the choice.

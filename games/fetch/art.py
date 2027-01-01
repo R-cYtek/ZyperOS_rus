@@ -450,7 +450,7 @@ def main():
         small[f"pop{i}"] = (swap(spr[f"pop{i}"], cape, ring), 2)
     small["ring"] = (swap(gf.bubble(ix, 19), cape, ring), 2)
     for ch, text in LETTERS.items():
-        small["letter" + ch] = (letter(ix, text, 3, "shine", "beard"), 5)
+        small["letter" + ch] = (letter(ix, text, 3, "shine", "ivory"), 5)
     for i, text in enumerate(DIGITS):
         small[f"digit{i}"] = (letter(ix, text, 1, "shine", "shine"), 5)
     for n in ("heart", "spark0", "spark1", "spark2", "woof0", "woof1", "halo"):

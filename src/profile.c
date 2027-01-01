@@ -61,20 +61,26 @@ bool plat_profile_select(const char *id)
  * drives at another mode, or a new board with the same panel, would pass for
  * another handheld. No word, or a word for no linked profile: the build's own
  * stays (and the line says which, in the log). */
-bool plat_profile_from_cmdline(const char *line)
+static const char *handheld_word(const char *line)
 {
 	static const char key[] = "zyperos.handheld=";
 	const char *at;
+
+	if (!line) return NULL;
+	for (at = strstr(line, key); at; at = strstr(at + 1, key)) {
+		const char *id = at + sizeof key - 1;
+		if ((at == line || at[-1] == ' ' || at[-1] == '\t') && strcspn(id, " \t\r\n")) return id;
+	}
+	return NULL;
+}
+
+bool plat_profile_from_cmdline(const char *line)
+{
+	const char *at = handheld_word(line);
 	char id[32];
 	size_t n;
 
-	if (!line) return false;
-	/* A word of its own: at the start or after a space, so a word that ends
-	 * in it (xzyperos.handheld=) is not it */
-	for (at = strstr(line, key); at; at = strstr(at + 1, key))
-		if (at == line || at[-1] == ' ' || at[-1] == '\t') break;
 	if (!at) return false;
-	at += sizeof key - 1;
 	n = strcspn(at, " \t\r\n");
 	if (!n || n >= sizeof id) return false;
 	memcpy(id, at, n);
@@ -92,12 +98,32 @@ bool plat_profile_boot(void)
 	const char *path = getenv("ZYPEROS_CMDLINE_FILE");
 	char line[4096];
 	FILE *f = fopen(path ? path : "/proc/cmdline", "r");
-	bool worn = false;
+	if (f) {
+		bool named = fgets(line, sizeof line, f) && handheld_word(line);
+		fclose(f);
+		if (named) return plat_profile_from_cmdline(line);
+	}
 
+	/* System updates leave the boot script on the card. An older script
+	 * still applies the board overlay. Read its exact DT model here so the
+	 * early launcher and portkeys make the same choice before the shell. */
+	path = getenv("ZYPEROS_MODEL_FILE");
+	f = fopen(path ? path : "/proc/device-tree/model", "r");
 	if (!f) return false;
-	if (fgets(line, sizeof line, f)) worn = plat_profile_from_cmdline(line);
+	if (fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		for (size_t i = 0; i < sizeof linked / sizeof linked[0]; i++) {
+			const char *const *names = linked[i]->board_models;
+			for (; names && *names; names++) {
+				if (strcmp(*names, line)) continue;
+				active = linked[i];
+				fclose(f);
+				return true;
+			}
+		}
+	}
 	fclose(f);
-	return worn;
+	return false;
 }
 
 bool plat_profile_panel(int w, int h)

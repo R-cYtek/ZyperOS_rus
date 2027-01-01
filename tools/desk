@@ -15,10 +15,8 @@ config/handhelds (the Pixel 2, the default, the Brick, the Smart Pro, the
 R36S) or the host's desktop, at its panel as its profile says it (the Pixel
 2's and the R36S's 640x480, the Brick's 1024x768, the Smart Pro's 1280x720),
 one panel pixel a display pixel, which on a Retina display is about its real
-size (--zoom 2 twice that, --no-frame the screen alone). A handheld whose
-model has no flat drawing yet (td_model.h's flat: the Smart Pro's) shows its
-screen alone. Settings made in it stay on that card; --fresh
-makes a new one.
+size (--zoom 2 twice that, --no-frame the screen alone). Each handheld has its own front drawing. Settings stay on the sample card.
+Use --fresh to start with a new card.
 --roms DIR shows your own Roms folder (Roms/NES/..., as on a card) instead.
 A new card skips the tutorial; --tour starts in it.
 
@@ -318,13 +316,13 @@ def build_cores(force=False):
         print(f'desk: {name}: {out.relative_to(ROOT)}', file=sys.stderr)
 
 
-def make_card(card, device, tour):
+def make_card(card, device, tour, include_media=True):
     """The demonstration card of tools/readme-shots.py, and ZyperOS Test.nes:
     a game that runs, ZyperOS's own"""
     spec = importlib.util.spec_from_file_location('readme_shots', ROOT / 'tools/readme-shots.py')
     rs = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rs)
-    rs.systems_card(card)
+    rs.systems_card(card, include_media=include_media)
     nes = card / 'Roms/NES/ZyperOS Test.nes'
     subprocess.run([sys.executable, str(ROOT / 'tools/qemu/make-test-nes.py'), str(nes)], check=True,
                    stdout=subprocess.DEVNULL)
@@ -369,6 +367,15 @@ def card_env(card, roms):
 
 
 def run(args):
+    global DESK
+    if args.simulator:
+        # A private session never opens, deletes or controls a desk user's card.
+        DESK = Path(args.simulator).resolve()
+        DESK.mkdir(mode=0o700)
+        if not sock_fits(DESK / (args.device + '.sock')) or not sock_fits(DESK / (args.device + '-ctl/ctl.sock')):
+            die('the simulator session path is too long for its control socket')
+        args.headless = args.no_frame = args.no_cores = True
+        args.zoom = 1
     if not args.no_build:
         print('desk: make native', file=sys.stderr)
         if subprocess.run(['make', '-C', str(ROOT), '--no-print-directory', 'native'],
@@ -383,8 +390,8 @@ def run(args):
     if not (card / '.desk').exists():
         if card.exists():
             shutil.rmtree(card)
-        print(f'desk: a sample card in {card.relative_to(ROOT)}', file=sys.stderr)
-        make_card(card, args.device, args.tour)
+        print(f'desk: a sample card in {card if args.simulator else card.relative_to(ROOT)}', file=sys.stderr)
+        make_card(card, args.device, args.tour, include_media=not args.simulator)
     card_sounds(card)
     card_speaker(card)
     env = card_env(card, args.roms)
@@ -392,7 +399,7 @@ def run(args):
         # Desk mode with no window and no sound, Diatom's too: the dummy
         # drivers, desk mode on anyway (src/device/desk.c)
         env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1')
-    diatom = start_diatom(args, card, env)
+    diatom = None if args.simulator else start_diatom(args, card, env)
     sock = sock_path(args.device)
     cdir = ctl_dir(args.device)
     cdir.mkdir(parents=True, exist_ok=True)
@@ -414,6 +421,14 @@ def run(args):
                           stdout=subprocess.DEVNULL).returncode != 0:
             die(f'--lang {args.lang}: the launcher took no such language')
     cmd = [str(binary), '--device', args.device]
+    if args.simulator:
+        # Keep logs out of the frame stream. exec gives the Simulator ownership
+        # of the launcher process, including while it is starting or stopping.
+        fd = os.dup(1)
+        os.set_inheritable(fd, True)
+        os.dup2(2, 1)
+        env['ZYPEROS_DESK_SIM_FD'] = str(fd)
+        os.execve(binary, cmd, env)
     try:
         return subprocess.run(cmd, env=env).returncode
     except KeyboardInterrupt:
@@ -491,6 +506,7 @@ def main():
     ap.add_argument('--hz', type=float, default=60, help="frames a second (60, the panel's; 0 the display's)")
     ap.add_argument('--no-build', action='store_true', help='run build-native/zyperos and Diatom as they are')
     ap.add_argument('--no-cores', action='store_true', help='never build the cores (no games without them)')
+    ap.add_argument('--simulator', metavar='NEW_DIR', help='isolated launcher for the Mac Simulator, panel frames on stdout')
     ap.add_argument('--headless', action='store_true', default=bool(os.environ.get('ZYPEROS_DESK_HEADLESS')),
                     help='no window and no sound: driven from a shell alone (ZYPEROS_DESK_HEADLESS=1 too)')
     return run(ap.parse_args(argv))

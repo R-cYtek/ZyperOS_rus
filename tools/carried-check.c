@@ -102,9 +102,9 @@ int main(int argc, char **argv)
 		snprintf(line, sizeof line, "root=/dev/mmcblk0p2 xzyperos.handheld=%s", argv[i]);
 		CK(!plat_profile_from_cmdline(line) && !strcmp(plat_profile()->id, own),
 		   "%s: xzyperos.handheld=%s, not the word, wears %s", own, argv[i], plat_profile()->id);
-		snprintf(line, sizeof line, "zyperos.handheld=%sx", argv[i]);
+		snprintf(line, sizeof line, "zyperos.handheld=%s-unknown", argv[i]);
 		CK(!plat_profile_from_cmdline(line) && !strcmp(plat_profile()->id, own),
-		   "%s: zyperos.handheld=%sx wears %s", own, argv[i], plat_profile()->id);
+		   "%s: zyperos.handheld=%s-unknown wears %s", own, argv[i], plat_profile()->id);
 		/* From the kernel's line as a file (/proc/cmdline on the device) */
 		snprintf(path, sizeof path, "%s/carried-check.%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp",
 		         (int)getpid());

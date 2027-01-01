@@ -175,8 +175,8 @@ static void defaults_are_the_page(void)
 	char css[4096], want[160], got[160];
 
 	CHECK(webtheme_css(DS_THEME[DS_LIGHT].accent, false, css, sizeof css) > 0);
-	same_as_page(css, false, "Beard");
-	same_as_page(css, true, "Salt & Pepper");
+	same_as_page(css, false, "Light");
+	same_as_page(css, true, "Dark");
 	/* the corners are the page's own default, 1 */
 	CHECK(prop_in(g_css, NULL, "--corner", want, sizeof want) && !strcmp(want, "1"));
 	CHECK(file_value(css, "--corner", got, sizeof got) && !strcmp(got, "1"));
@@ -202,7 +202,7 @@ static void length_is_returned(void)
 
 /* Another accent: the accent itself on both grounds, and its ink for each
  * ground as the launcher's own rule makes it (src/look.c), so it reads on
- * Beard's ground and on Salt & Pepper's */
+ * Light's ground and on Dark's */
 static void a_custom_accent_on_both_grounds(void)
 {
 	char base[4096], css[4096], got[160], want[160];

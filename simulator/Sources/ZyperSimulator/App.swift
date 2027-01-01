@@ -3,15 +3,15 @@ import AppKit
 import SimCore
 import SwiftUI
 
-/// ZyperOS Simulator: a handheld on the Mac's screen, around ZyperOS running
-/// in QEMU, as Apple's Simulator does an iPhone. docs/simulator.md.
+/// ZyperOS Simulator: the Pixel 2 VM or a native launcher profile.
+/// See docs/simulator.md.
 ///
 ///   ZyperSimulator [--name NAME] [--device ID] [--qemu-run PATH] [--image DIR]
 ///
 /// NAME is the VM's (tools/qemu-run.sh -n), "simulator" unless told; a VM by
 /// that name already running is shown as it is, otherwise one is started.
-/// ID is the handheld drawn round it (Handhelds.swift: "pixel2", the VM's
-/// own, unless told; $ZYPEROS_SIM_DEVICE too).
+/// ID is "vm" for QEMU (the default) or a device id for the native launcher.
+/// The command line takes precedence over $ZYPEROS_SIM_DEVICE.
 @main
 struct ZyperSimulatorApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
@@ -42,18 +42,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return args[i + 1]
         }
         // The repository the app was built from (scripts/build-app.sh writes
-        // it into Info.plist), for its tools/qemu-run.sh
+        // it into Info.plist) owns both tools/qemu-run.sh and tools/desk.
+        // A plain SwiftPM build runs from the source checkout instead.
         let repo = Bundle.main.object(forInfoDictionaryKey: "ZyperOSRepo") as? String
-        let qemuRun = value("--qemu-run") ?? repo.map { $0 + "/tools/qemu-run.sh" } ?? "tools/qemu-run.sh"
-        let device = value("--device") ?? ProcessInfo.processInfo.environment["ZYPEROS_SIM_DEVICE"]
-        var handheld = Handheld.standard
-        if let device {
-            if let h = Handheld.named(device) { handheld = h } else {
-                FileHandle.standardError.write(Data(
-                    "ZyperSimulator: no handheld \(device) (\(Handheld.all.map(\.id).joined(separator: ", "))); the \(handheld.name)\n".utf8))
-            }
+        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let qemuRun = value("--qemu-run") ?? (repo ?? source.path) + "/tools/qemu-run.sh"
+        let device = value("--device") ?? ProcessInfo.processInfo.environment["ZYPEROS_SIM_DEVICE"] ?? "vm"
+        guard let target = SimulatorTarget.named(device), !args.contains("--device") || value("--device") != nil else {
+            let choices = SimulatorTarget.all.map(\.id).joined(separator: ", ")
+            FileHandle.standardError.write(Data("ZyperSimulator: use --device with one of \(choices)\n".utf8))
+            exit(EXIT_FAILURE)
         }
-        return Simulator(name: value("--name") ?? "simulator", handheld: handheld, qemuRun: qemuRun,
+        return Simulator(name: value("--name") ?? "simulator", target: target, qemuRun: qemuRun,
                          image: value("--image") ?? ProcessInfo.processInfo.environment["ZYPEROS_QEMU_IMAGE"])
     }
 
@@ -88,7 +89,7 @@ struct ContentView: View {
             // The handheld on a dark desk, lit from above, and under it a
             // line on what it is doing
             VStack(spacing: 14) {
-                DeviceView()
+                DeviceView().id(sim.target)
                 StatusBar()
             }
             .padding(.top, 14)
@@ -124,7 +125,9 @@ struct StatusBar: View {
                       : Color(white: 0.4))
                 .frame(width: 7, height: 7)
                 .shadow(color: sim.power == .on ? Color(hex: 0x5BE36A).opacity(0.7) : .clear, radius: 3)
-            Text(sim.name).font(.system(size: 12, weight: .semibold, design: .rounded)).fixedSize()
+            Text(sim.target.isNative ? sim.handheld.name : sim.name)
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .lineLimit(1).help(sim.target.name)
             if sim.power == .on {
                 Spacer(minLength: 4)
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -245,7 +248,7 @@ enum Keyboard {
         case .flagsChanged where event.keyCode == rightShift:
             if event.modifierFlags.contains(.shift) { sim.press(.select) } else { sim.release(.select) }
             return true
-        case .keyDown where event.keyCode == h:
+        case .keyDown where event.keyCode == h && !sim.target.isNative:
             if !event.isARepeat { sim.setHeadphones(!sim.state.headphones) }
             return true
         case .keyDown, .keyUp:
@@ -262,31 +265,55 @@ enum Keyboard {
     }
 }
 
+/// The guest keeps its screen and hardware until shutdown. A live native
+/// launcher can switch directly to another native profile.
+struct TargetPicker: View {
+    @ObservedObject var sim: Simulator
+
+    var body: some View {
+        Picker("Run on", selection: Binding(get: { sim.target }, set: { sim.select($0) })) {
+            ForEach(SimulatorTarget.all) { target in
+                Text(target.name).tag(target)
+                    .disabled(!target.isNative && sim.power != .off && sim.target.isNative)
+            }
+        }
+        .pickerStyle(.menu)
+        .disabled(!sim.canSelectTarget)
+    }
+}
+
 struct SimulatorCommands: Commands {
     @ObservedObject var sim: Simulator
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {}
         CommandMenu("Device") {
+            TargetPicker(sim: sim)
+            if sim.target.isNative {
+                SwiftUI.Button("Run Tutorial") { sim.startTutorial() }.disabled(sim.power == .starting)
+            }
+            Divider()
             SwiftUI.Button(sim.power == .off ? "Turn On" : "Power Button") { sim.powerButton() }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
             SwiftUI.Button("Shut Down") { sim.shutdown() }
                 .disabled(sim.power == .off)
             Divider()
-            Toggle("Charging Cable", isOn: Binding(get: { sim.state.cable }, set: { sim.setCable($0) }))
-                .keyboardShortcut("u", modifiers: [.command, .shift])
-            Picker("Cable Into", selection: Binding(get: { sim.state.kind }, set: { sim.setKind($0) })) {
-                Text("Wall Charger").tag(1)
-                Text("Computer").tag(2)
-            }
-            Menu("Battery") {
-                ForEach([100, 80, 50, 20, 15, 10, 5, 1], id: \.self) { pct in
-                    SwiftUI.Button("\(pct)%") { sim.setBattery(pct) }
+            if !sim.target.isNative {
+                Toggle("Charging Cable", isOn: Binding(get: { sim.state.cable }, set: { sim.setCable($0) }))
+                    .keyboardShortcut("u", modifiers: [.command, .shift])
+                Picker("Cable Into", selection: Binding(get: { sim.state.kind }, set: { sim.setKind($0) })) {
+                    Text("Wall Charger").tag(1)
+                    Text("Computer").tag(2)
                 }
+                Menu("Battery") {
+                    ForEach([100, 80, 50, 20, 15, 10, 5, 1], id: \.self) { pct in
+                        SwiftUI.Button("\(pct)%") { sim.setBattery(pct) }
+                    }
+                }
+                Toggle("Headphones", isOn: Binding(get: { sim.state.headphones }, set: { sim.setHeadphones($0) }))
+                    .keyboardShortcut("h", modifiers: [.command, .shift])
+                Divider()
             }
-            Toggle("Headphones", isOn: Binding(get: { sim.state.headphones }, set: { sim.setHeadphones($0) }))
-                .keyboardShortcut("h", modifiers: [.command, .shift])
-            Divider()
             SwiftUI.Button("Volume Up") { sim.tap([.volup], milliseconds: 80) }
                 .keyboardShortcut(.upArrow, modifiers: [.command])
             SwiftUI.Button("Volume Down") { sim.tap([.voldown], milliseconds: 80) }
@@ -301,7 +328,7 @@ struct SimulatorCommands: Commands {
             Toggle("Hardware Panel", isOn: $sim.showPanel)
                 .keyboardShortcut("i", modifiers: [.command])
             Divider()
-            ForEach([(1.0, "1"), (1.25, "2"), (1.5, "3"), (2.0, "4")], id: \.0) { zoom, key in
+            ForEach([(0.5, "5"), (0.75, "0"), (1.0, "1"), (1.25, "2"), (1.5, "3"), (2.0, "4")], id: \.0) { zoom, key in
                 SwiftUI.Button("Zoom \(Int(zoom * 100))%") { sim.zoom = zoom }
                     .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [.command])
             }

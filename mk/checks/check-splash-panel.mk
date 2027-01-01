@@ -5,7 +5,7 @@ CHECKS += check-splash-panel
 #| panel's frames and first start pictures in a folder named for its size (`package/splash/r36s/720x720`, `1024x768`),
 #| listed in its board's `BR2_PACKAGE_SPLASH_PANELS`, each frame that size and each first start inside
 #| it, and its slow start's lines (`package/splash/slow/720x720`, `1024x768`, in its folder's `slow/`); `src/paneldir.h`
-#| takes that folder for that mode and the top one for any other, Beard's where
+#| takes that folder for that mode and the top one for any other, Light's where
 #| the folder has them
 
 check-splash-panel: build-native/splashpanel-check

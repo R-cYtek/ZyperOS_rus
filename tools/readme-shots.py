@@ -4,8 +4,8 @@
 make native
 python3 tools/readme-shots.py
 
-Writes build/readme-shots/light (every screen, in Beard), build/readme-shots/dark
-(the few screens the README's light-and-dark section shows in Salt & Pepper)
+Writes build/readme-shots/light (every screen, in Light), build/readme-shots/dark
+(the few screens the README's light-and-dark section shows in Dark)
 and a manifest. --out changes that output directory. No device is accessed.
 Temporary demonstration cards use empty ROM and music files named after
 well-known games and freeware; the launcher itself draws every pixel.
@@ -530,7 +530,7 @@ def cheats_card(card):
     (lr/(CHEATS_GAME+' (GameShark).cht')).write_text(cht_text(CHEATS_GS))
     none=d/'.libretro/Crash Bandicoot (USA)';none.mkdir(parents=True);(none/'.none').touch()
 
-def demo_card(card,art,manifest):
+def demo_card(card,art,manifest,include_media=True):
     """The demonstration card: LIBRARY's games as empty files, and with art
     (the cache --art fills) each game's box art in its folder's .media, where
     the Scraper puts it; the BIOS its systems need, as stand-ins"""
@@ -551,7 +551,7 @@ def demo_card(card,art,manifest):
     # Stand-in badges for the achievements list and notice shots, beside the
     # (absent) set of the PlayStation folder as src/rabadge.h keeps them
     # The Cover and Video page's pictures, beside the card's files
-    media_art(card/'media-art',art,manifest)
+    if include_media: media_art(card/'media-art',art,manifest)
     badges=card/'Roms/PlayStation/.cheevos/badges';badges.mkdir(parents=True)
     for i,color in enumerate(BADGE_COLORS): stand_in_badge(badges/f'b{i+1}.png',color)
     # Curated metadata for the demonstration's focused game. This is
@@ -593,8 +593,8 @@ MORE_SYSTEMS=['Atari 2600/Pitfall!.a26','Master System/Alex Kidd in Miracle Worl
               'Neo Geo Pocket Color/SNK vs. Capcom.ngp','WonderSwan Color/Final Fantasy.wsc',
               'Nintendo DS/Mario Kart DS.nds','PSP/Patapon.iso','Arcade/sf2.zip',
               'PICO-8/Celeste.p8','Atari Lynx/California Games.lnx','Virtual Boy/Wario Land.vb']
-def systems_card(card,art=None,manifest=None):
-    demo_card(card,art,manifest if manifest is not None else {'artwork':{}})
+def systems_card(card,art=None,manifest=None,include_media=True):
+    demo_card(card,art,manifest if manifest is not None else {'artwork':{}},include_media=include_media)
     for f in MORE_SYSTEMS:
         (card/'Roms'/f).parent.mkdir(parents=True,exist_ok=True)
         (card/'Roms'/f).touch()
@@ -1065,7 +1065,7 @@ def page_shots(chrome,dest,only,manifest):
 # NES Player 2's play page on a phone held upright and on its side, as the
 # README shows it, at a phone's 390x844 and 844x390 at 3x. Light: the page
 # wears the handheld's theme, which the launcher hands p2d (src/webtheme.h);
-# with none here, it is play.css's own, which is Beard's.
+# with none here, it is play.css's own, which is Light's.
 PLAY_PAGES={
     'play-phone':dict(width=390,height=844,scale=3,phone=True),
     'play-phone-side':dict(width=844,height=390,scale=3,phone=True),

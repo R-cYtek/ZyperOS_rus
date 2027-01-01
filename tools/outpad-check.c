@@ -452,10 +452,23 @@ static void engine(void)
  * port and its kernel do it */
 static void handhelds(void)
 {
-	static const char *const YES[] = { "pixel2", "r36s", "r36splus", "r36h", "rgb20s", "r46h", "g350", "brick", "brickpro" };
+	static const char *const YES[] = {
+		"pixel2", "r36s", "r36splus", "r36h", "rgb20s", "r46h", "g350", "brick", "brickpro",
+		"r36hpromax", "r36ultrax", "r36ultra", "r36pro", "rx6h", "k36", "r36xx",
+	};
 	static const char *const NO[] = { "smartpro", "smartpros", "rg35xxsp" };
-	size_t i;
+#define PROFILE_ID(id) #id,
+	static const char *const ALL[] = { ZY_HANDHELDS(PROFILE_ID) };
+#undef PROFILE_ID
+	size_t i, j;
 
+	for (i = 0; i < sizeof ALL / sizeof *ALL; i++) {
+		int matches = 0;
+
+		for (j = 0; j < sizeof YES / sizeof *YES; j++) matches += !strcmp(ALL[i], YES[j]);
+		for (j = 0; j < sizeof NO / sizeof *NO; j++) matches += !strcmp(ALL[i], NO[j]);
+		CK(matches == 1, "%s: expected exactly one USB pad policy in YES or NO", ALL[i]);
+	}
 	for (i = 0; i < sizeof YES / sizeof *YES; i++)
 		CK(plat_profile_select(YES[i]) && plat_profile()->usb_port.pads, "%s: a pad on its port", YES[i]);
 	for (i = 0; i < sizeof NO / sizeof *NO; i++)

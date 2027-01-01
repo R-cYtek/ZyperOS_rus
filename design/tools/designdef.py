@@ -22,16 +22,15 @@ Writes, from the tables in this file alone:
                                shapes and the motion an app lays out with,
                                as constants, under the SDK's MIT license
   res/web/app.css              Wi-Fi File Transfer's colors and panel lift, between
-                               its generated:tokens marks, Beard and Salt &
-                               Pepper by the browser's prefers-color-scheme;
+                               its generated:tokens marks, Light and Dark by the browser's prefers-color-scheme;
                                --check also holds the page's text pairs
   res/web/play/frame.css       the same block, for NES player 2's play page,
                                held to the same pairs
   portal/public/board/board.css  the same block, for the ZyperOS Board on
                                zyperos.com
   android/app/src/main/res/values/design.xml, values-night/design.xml
-                               ZyperOS Installer for Android's colors, Beard
-                               and Salt & Pepper by the phone's dark theme
+                               ZyperOS Installer for Android's colors, Light
+                               and Dark by the phone's dark theme
   installer/ui/style.css       the same block as res/web/app.css's, and
                                ZyperOS Installer's own sizes and motion
                                (INSTALLER) between its generated:installer
@@ -56,14 +55,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 # ---- color ---------------------------------------------------------------------
 #
-# role: (Beard, the light theme; Salt & Pepper, the dark theme). Zyper's own
+# role: (Light, Dark). Zyper's own
 # colors, from design/tools/zyperdef.py, are where these start: the dark ground is
 # his ink (17,19,16), its surfaces lean on his cap (82,86,88), the dark
-# theme's text is his beard (228,226,216) and its dim text his coat
-# (150,153,152); the light theme is the beard as ground.
+# theme's text is his chin tuft (228,226,216) and its dim text his coat
+# (150,153,152); the light theme is the chin tuft as ground.
 
 THEMES = ("light", "dark")
-THEME_NAMES = {"light": "Beard", "dark": "Salt & Pepper"}
+THEME_NAMES = {"light": "Light", "dark": "Dark"}
 
 COLORS = [
     # role          light       dark
@@ -102,7 +101,7 @@ TEXT_ON = {
 }
 # Text at **menu** (49 units, 31 px on the Pixel 2) and larger, owed large
 # text's 3:1: the answer that loses something, in **warning** on its
-# **raised** slab (4.0:1 in Beard, 3.9:1 in Salt & Pepper)
+# **raised** slab (4.0:1 in Light, 3.9:1 in Dark)
 LARGE_TEXT_ON = {
     "warning": ("raised",),
 }
@@ -126,7 +125,7 @@ MARK_ON = {
 PAGE_TEXT_ON = {
     "text":       ("ground", "surface", "raised", "edge"),
     # rows and menu items at rest, and a row's size while the pointer is on
-    # it (text-dim misses 4.5:1 on Salt & Pepper's raised, so it steps up)
+    # it (text-dim misses 4.5:1 on Dark's raised, so it steps up)
     "text-soft":  ("ground", "surface", "raised"),
     "text-dim":   ("ground", "surface"),
     "accent-ink": ("ground", "surface"),
@@ -651,8 +650,8 @@ LAYOUT = [
 
 # ---- elevation -----------------------------------------------------------------
 #
-# Salt & Pepper lifts with an additive glow (alpha 0-255, spread x the rect);
-# Beard with a shadow (y offset, blur, opacity of ink).
+# Dark lifts with an additive glow (alpha 0-255, spread x the rect);
+# Light with a shadow (y offset, blur, opacity of ink).
 
 GLOWS = [
     ("focus",       105, 2.3, "a card on the shelf"),
@@ -666,8 +665,8 @@ SHADOWS = [
     ("panel",       24, 64, 0.18),
     ("bar",         4,  8,  0.18),
 ]
-BAR_SHADOW_DARK = 0.40      # the bar's shadow in Salt & Pepper
-WASH_LIGHT = 0.16           # Beard's wash: the system's color, normal blend
+BAR_SHADOW_DARK = 0.40      # the bar's shadow in Dark
+WASH_LIGHT = 0.16           # Light's wash: the system's color, normal blend
 
 # ---- motion ----------------------------------------------------------------------
 
@@ -1040,7 +1039,7 @@ def page_role_failures(css, name):
 
 def same_failures():
     col = {r: dict(zip(THEMES, v)) for r, *v in COLORS}
-    bad = ["%s is %s in Beard and %s in Salt & Pepper; it must be one value: %s"
+    bad = ["%s is %s in Light and %s in Dark; it must be one value: %s"
            % (role, col[role]["light"], col[role]["dark"], why)
            for role, why in SAME_IN_BOTH.items()
            if col[role]["light"] != col[role]["dark"]]
@@ -1162,7 +1161,7 @@ def design_h():
     for name, a, s, _ in GLOWS:
         L.append("#define DS_GLOW_%s_A %d" % (cname(name), a))
         L.append("#define DS_GLOW_%s_SPREAD %.2ff" % (cname(name), s))
-    L.append("#define DS_WASH_LIGHT_A %d   /* Beard: the system's color, normal blend */" % int(round(WASH_LIGHT * 255)))
+    L.append("#define DS_WASH_LIGHT_A %d   /* Light: the system's color, normal blend */" % int(round(WASH_LIGHT * 255)))
     for name, y, blur, a in SHADOWS:
         L.append("#define DS_SHADOW_%s_Y %d" % (cname(name), y))
         L.append("#define DS_SHADOW_%s_BLUR %d" % (cname(name), blur))
@@ -1282,8 +1281,8 @@ def sdk_tokens_h():
     L.append("")
     L.append("/* ---- Color ----")
     L.append(" *")
-    L.append(" * Each role in both themes as they ship, 0xRRGGBB: ZY_LIGHT_* is Beard, the")
-    L.append(" * light theme, and ZY_DARK_* is Salt & Pepper. An app draws from")
+    L.append(" * Each role in both themes as they ship, 0xRRGGBB: ZY_LIGHT_* is Light, the")
+    L.append(" * light theme, and ZY_DARK_* is Dark. An app draws from")
     L.append(" * zy_theme_of, which has the theme that is on with the player's own accent")
     L.append(" * and background; these are for a picture made ahead (an icon, a card).")
     L.append(" *")
@@ -1379,12 +1378,12 @@ def kt_name(role):
 
 def android_colors(theme):
     """ZyperOS Installer for Android's colors as resources, one theme's:
-    values/ holds Beard, values-night/ Salt & Pepper, so the window and the
+    values/ holds Light, values-night/ Dark, so the window and the
     launcher icon's tile follow the phone's dark theme before Compose draws."""
     t = THEMES.index(theme)
     L = ['<?xml version="1.0" encoding="utf-8"?>',
-         "<!-- ZyperOS's colors for the Android app, %s (the %s theme). GENERATED by"
-         % (THEME_NAMES[theme], theme),
+         "<!-- ZyperOS's colors for the Android app, %s theme. GENERATED by"
+         % THEME_NAMES[theme],
          "     design/tools/designdef.py (make design) from DESIGN.md 3's roles: edit there, never here. -->",
          "<resources>"]
     for role, *v in COLORS:
@@ -1452,7 +1451,7 @@ def android_kt():
           "    /** The font, in its two weights (res/font, from design/fonts) */",
           '    const val FONT = "%s"' % FONT, ""]
     for ti, t in enumerate(THEMES):
-        L.append("    /** %s, the %s theme */" % (THEME_NAMES[t], t))
+        L.append("    /** %s theme */" % THEME_NAMES[t])
         L.append("    val %s = DesignPalette(" % t)
         for role, *v in COLORS:
             L.append("        %s = 0xFF%s," % (kt_name(role), v[ti].upper()))
@@ -1481,9 +1480,9 @@ def android_kt():
 
 def page_panel_lift(panel_w):
     """DESIGN.md 7's **panel** lift as a CSS box-shadow for Wi-Fi File Transfer's
-    panel, `panel_w` wide, in each theme. Beard's is the shadow as it stands:
+    panel, `panel_w` wide, in each theme. Light's is the shadow as it stands:
     the launcher draws its shadows as CSS draws a box-shadow of the same
-    numbers. Salt & Pepper's is the glow, which the launcher draws as a soft
+    numbers. Dark's is the glow, which the launcher draws as a soft
     disc (alpha falling as the cube of the distance) stretched to `spread`
     times the panel, in **text-dim** for a panel that is no system's. Only
     what shows past the panel matters, so the shadow matches that: as wide as
@@ -1503,8 +1502,8 @@ def page_panel_lift(panel_w):
 def css_tokens(panel_w):
     """The colors as CSS custom properties for Wi-Fi File Transfer's page: each
     role as --role, and as --role-rgb ("r, g, b") for an rgba() at an opacity
-    of its own, and --panel-lift (page_panel_lift). Beard on :root, since a
-    browser that says nothing is a light one, and Salt & Pepper where it asks
+    of its own, and --panel-lift (page_panel_lift). Light on :root, since a
+    browser that says nothing is a light one, and Dark where it asks
     for dark."""
     lift = page_panel_lift(panel_w)
 
@@ -1516,7 +1515,7 @@ def css_tokens(panel_w):
             L.append("%s--%s-rgb: %d, %d, %d;" % ((ind, role) + rgb(h)))
         L.append("%s--panel-lift: %s;" % (ind, lift[t]))
         # focus-small for a lifted control (the upload button, a sheet's
-        # handle of the page); Salt & Pepper lifts nothing that small
+        # handle of the page); Dark lifts nothing that small
         if t == "light":
             sh = {n: (y, b, a) for n, y, b, a in SHADOWS}["focus-small"]
             L.append("%s--small-lift: 0 %dpx %dpx rgba(var(--ink-rgb), %.2f);" % ((ind,) + sh))
@@ -1564,11 +1563,11 @@ def fill_css(text, app_css, name):
 
 def md_tables():
     T = {}
-    rows = ["| Role | Beard (light) | Salt & Pepper (dark) |", "|---|---|---|"]
+    rows = ["| Role | Light | Dark |", "|---|---|---|"]
     for role, l, d in COLORS:
         rows.append("| **%s** | `#%s` | `#%s` |" % (role, l, d))
     T["colors"] = rows
-    rows = ["| Accent | Fill | Tone | Beard (light) | Salt & Pepper (dark) |", "|---|---|---|---|---|"]
+    rows = ["| Accent | Fill | Tone | Light | Dark |", "|---|---|---|---|---|"]
     for i, (aid, name, hx) in enumerate(ACCENTS):
         tone = ("| **%d** | %s `#%s` | %s `#%s` |" % (i + 1, TONES["light"][i][1], TONES["light"][i][2],
                                                        TONES["dark"][i][1], TONES["dark"][i][2])
@@ -1591,7 +1590,7 @@ def md_tables():
     for n, v, f in LAYOUT:
         rows.append("| **%s** | %d | %s |" % (n, v, f))
     T["layout"] = rows
-    rows = ["| Token | Salt & Pepper glow (alpha / spread) | Beard shadow (y / blur / opacity) | For |", "|---|---|---|---|"]
+    rows = ["| Token | Dark glow (alpha / spread) | Light shadow (y / blur / opacity) | For |", "|---|---|---|---|"]
     sh = {s[0]: s for s in SHADOWS}
     for n, a, s, f in GLOWS:
         x = sh.get(n)

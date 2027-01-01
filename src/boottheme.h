@@ -32,7 +32,7 @@
  * The hours ride in zytheme's own word, not a word of their own: boot.scr
  * imports four words by name, and System Update does not write boot.scr, so a
  * fifth would never reach a card that has an older one. A splash from before
- * 1.1.0 (a slot fallen back to) reads "auto-..." as no word it knows: Beard.
+ * 1.1.0 (a slot fallen back to) reads "auto-..." as no word it knows: Light.
  *
  * A boot.scr from before the language carries the first two only: System
  * Update does not write boot.scr, so a card that had 1.0.0 keeps one. The

@@ -127,8 +127,8 @@ copyFileSync(join(repo, "design/fonts/title.ttf"), join(here, "src/gen/fonts/lex
 for (const z of ["stand", "fly"]) copyFileSync(join(repo, `design/illustrations/zyper-side/${z}.png`), join(here, `public/board/zyper-side-${z}.png`));
 // Zyper's pixel stills, the File Transfer page's own (res/web, design/tools/genzyper.py)
 for (const z of ["zyper", "zyper-shut", "zyper-wrong", "zyper-land"]) copyFileSync(join(repo, `res/web/${z}.svg`), join(here, `public/board/${z}.svg`));
-// The README's live pictures (src/readme.js): the launcher's two themes, Beard
-// and Salt & Pepper, from the mock kit's tokens (design/tools/designdef.py writes
+// The README's live pictures (src/readme.js): the launcher's two themes, Light
+// and Dark, from the mock kit's tokens (design/tools/designdef.py writes
 // them), the blog's step art (design/tools/board-art.py) as it is drawn there, and
 // the community numbers' icons: the site's pixel icons (an SD card, Discord's
 // mark, a star, a paw; design/tools/site-pixel-icons.py)

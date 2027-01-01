@@ -1,0 +1,135 @@
+/* The surrounding catalog follows the docs. The isolated stages use the
+   launcher's own theme values, at half scale for the small examples. */
+.dc-intro,.dc-tools,.dc-families,.dc-card header,.dc-links,.dc-pick,.dc-card summary {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap
+}
+.dc-intro,.dc-card header,.dc-card summary {justify-content:space-between}
+.dc-intro>div {flex:1 1 360px}
+.dc-tools {margin:24px 0 15px}
+.dc-tools .filter {flex:1 1 200px}
+.dc-tools .dc-pick {gap:2px;background:var(--panel);padding:4px;border-radius:12px;border:1px solid var(--border)}
+.dc-pick button,.dc-families button {font-size:14px;padding:7px 12px;border-radius:8px;color:var(--soft);display:flex;align-items:center;gap:6px}
+.dc-pick button:hover,.dc-families button:hover {background:var(--panel);color:var(--ink)}
+.dc-pick button[aria-pressed=true] {background:var(--card);color:var(--ink);box-shadow:0 1px 4px #0002}
+.dc-families {gap:4px;margin-bottom:20px}
+.dc-families button[aria-pressed=true] {background:var(--tint);color:var(--mark)}
+.dc-families .fine {margin:0 0 0 auto}
+.dc-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:18px;align-items:start}
+.dc-card {min-width:0;border-radius:18px;background:var(--panel);border:1px solid var(--border);overflow:hidden}
+.dc-card.dc-selected {border-color:var(--mark)}
+.dc-card header {padding:14px 14px 0 20px;flex-wrap:nowrap}
+.dc-card h2 {margin:0;font-size:20px}
+.dc-card h2 a:hover,.dc-card summary:hover,.dc-links a {color:var(--mark)}
+.dc-card>p {padding:4px 20px 16px;font-size:14px;min-height:62px;line-height:1.48}
+.dc-card summary {padding:14px 20px;font-size:14px;color:var(--soft)}
+.dc-card summary::-webkit-details-marker {display:none}
+.dc-card summary .ico {width:16px;height:16px}
+.dc-card details[open] summary .ico {transform:rotate(90deg)}
+.dc-card pre {white-space:pre-wrap;overflow-wrap:anywhere;margin:0 18px 14px;background:var(--bg);padding:13px;border-radius:8px;font-size:13px}
+.dc-links {padding:0 18px 17px;font-size:13px;gap:9px 18px}
+.dc-links .ico {width:14px;height:14px;vertical-align:middle}
+.dc-stage,.dc-panel,.dc-line,.dc-stage button,.dc-glyph,.dc-key,.dc-toast,.dc-rec,.dc-mini {
+  display:flex;align-items:center;justify-content:center;gap:10px;min-width:0
+}
+.dc-stage {
+  --gap:calc(var(--dc-grid)*2);font:500 15px/1.36 Lexend,sans-serif;color:var(--dc-text);
+  background:var(--dc-ground);border-block:1px solid var(--border);padding:16px 14px;
+  flex-direction:column;min-height:208px;overflow:hidden;isolation:isolate;gap:14px
+}
+.dc-stage :focus-visible {outline-color:var(--dc-accent-ink);outline-offset:4px}
+.dc-stage .dc-line {flex-wrap:wrap;gap:var(--gap);width:100%}
+.dc-stage button {
+  color:var(--dc-text);padding:8px var(--dc-action-pad);border-radius:var(--dc-radius-row);background:var(--dc-raised);
+  font-weight:500;line-height:1.3;min-height:var(--dc-menu-row);transition:transform var(--dc-press),background var(--dc-quick);
+  max-width:100%;gap:var(--dc-confirm-glyph-gap)
+}
+.dc-stage button:hover {transform:translateY(-2px)}
+.dc-stage button:active {transform:scale(.94)}
+.dc-stage button:is(.dc-fill,[aria-pressed=true]) {background:var(--dc-accent);color:var(--dc-on-accent)}
+.dc-stage .dc-glyph {background:currentColor;mask:center/contain no-repeat;width:22px;height:22px;flex:none}
+.dc-stage .dc-key {height:var(--dc-confirm-glyph);max-width:92px;width:auto;object-fit:contain;flex:none}
+.dc-stage .dc-prompt .dc-key {height:34px}
+.dc-stage .hh-keygrid {grid-template-columns:repeat(auto-fit,minmax(49px,1fr));max-width:430px}
+.dc-stage .hh-keygrid button {min-height:52px;font-size:10px;color:var(--dc-text-soft)}
+.dc-stage .hh-keygrid button:hover {background:var(--dc-surface)}
+.dc-stage .hh-keygrid button[aria-pressed=true] {background:var(--dc-accent);color:var(--dc-on-accent)}
+.dc-stage .hh-keygrid img {height:26px}
+.dc-stage .dc-action {min-width:min(100%,var(--dc-action-w));font-size:17px}
+.dc-stage .dc-disc {display:grid;place-items:center;width:40px;height:40px;min-height:0;flex:none;
+  border-radius:50%;padding:0;box-shadow:0 0 0 var(--dc-badge-ring) var(--dc-edge);color:var(--dc-accent-ink);background:var(--dc-surface)}
+.dc-stage .dc-toggle[aria-pressed] {background:var(--dc-surface);color:var(--dc-text);width:min(100%,292px);gap:14px;padding:10px 16px}
+.dc-stage .dc-toggle span:nth-of-type(2) {margin-left:auto;font-size:13px;color:var(--dc-text-soft)}
+.dc-toggle .dc-disc {width:26px;height:26px;background:var(--dc-raised);color:var(--dc-text-dim)}
+.dc-toggle .dc-disc .dc-glyph {width:16px;height:16px}
+.dc-toggle[aria-pressed=true] .dc-disc {background:var(--dc-accent);color:var(--dc-on-accent)}
+.dc-stage output {font-variant-numeric:tabular-nums;min-width:3ch;text-align:center;min-height:1.36em}
+.dc-stage input[type=range] {accent-color:var(--dc-accent-ink);width:min(60%,205px);cursor:pointer;min-height:26px}
+.dc-stage input.dc-scale {appearance:none;height:var(--dc-scale-track);min-height:0;border-radius:4px;
+  background:linear-gradient(90deg,var(--dc-text-dim),var(--dc-accent));position:relative;margin:14px}
+.dc-stage .dc-scale::before {content:"";position:absolute;inset:-2px 50%;width:2px;background:var(--dc-text);pointer-events:none}
+.dc-scale::-webkit-slider-thumb {appearance:none;border-radius:50%;width:var(--dc-scale-knob);height:var(--dc-scale-knob);background:var(--dc-text);box-shadow:0 0 0 2px var(--dc-ground)}
+.dc-tabs .dc-line button {padding:9px;flex:1 1 auto;border-radius:0;background:none;border-bottom:3px solid var(--dc-edge)}
+.dc-tabs .dc-line button[aria-pressed=true] {background:none;color:var(--dc-accent-ink);border-color:currentColor}
+.dc-stage .dc-arrow {border-radius:50%;padding:6px;width:36px}
+.dc-stage .dc-line strong {min-width:78px;text-align:center}
+.dc-stage .dc-cap {padding:7px;min-width:34px;border-radius:var(--dc-radius-key)}
+.dc-stage .dc-stick {width:136px;height:136px;touch-action:none;cursor:grab;stroke:var(--dc-text-dim);stroke-width:2;fill:none}
+.dc-stage .dc-stick .dc-dot {stroke:var(--dc-surface);stroke-width:4;fill:var(--dc-accent-ink)}
+.dc-stage .dc-tile {flex:0 1 42%;min-height:84px;align-self:stretch;flex-direction:column;padding:10px}
+.dc-stage .dc-system {background:none;padding:0;opacity:.68;width:26%;transition:transform var(--dc-move)}
+.dc-stage .dc-system[aria-pressed=true] {transform:translateY(-5px) scale(1.2);opacity:1;background:none}
+.dc-stage canvas {width:100%;max-width:100px;height:78px;object-fit:contain;image-rendering:pixelated}
+.dc-rail,.dc-bar,.dc-space {width:min(90%,260px);height:var(--dc-bar);background:var(--dc-track);border-radius:8px}
+.dc-rail i,.dc-bar i,.dc-space i {display:block;border-radius:inherit;height:100%;background:var(--dc-accent-ink)}
+.dc-rail i {position:relative;width:10%;transition:left var(--dc-quick)}
+.dc-space {height:14px;overflow:hidden}
+.dc-space i {background:linear-gradient(to right,var(--dc-store-games) 60%,var(--dc-store-saves) 60% 76%,var(--dc-store-art) 76%)}
+.dc-stage .dc-panel {border:var(--dc-frame) solid var(--dc-edge);border-radius:var(--dc-radius-panel);
+  background:var(--dc-surface);flex-direction:column;width:min(88%,270px);padding:12px;gap:4px}
+.dc-panel>strong {padding:0 0 7px;width:100%;text-align:center;border-bottom:2px solid var(--dc-edge);margin-bottom:4px}
+.dc-stage .dc-row {width:100%;justify-content:space-between;text-align:left;padding-block:5px}
+.dc-panel .dc-row {min-height:30px;background:none}
+.dc-stage .dc-focus[aria-pressed=true] {background:var(--dc-surface);outline:var(--dc-ring) solid var(--dc-accent-ink);color:var(--dc-accent-ink)}
+.dc-stage .dc-mini {background:var(--dc-surface);color:var(--dc-text);border:2px solid var(--dc-edge);border-radius:10px;padding:16px}
+.dc-stage .dc-pixel {width:56px;height:52px;object-fit:contain;image-rendering:pixelated}
+.dc-stage .dc-heading {gap:18px;font-size:20px;background:transparent}
+.dc-stage .dc-heading small {display:block;text-align:left;font-size:14px;color:var(--dc-text-soft)}
+.dc-chart {display:grid;grid-template-columns:repeat(4,1fr);gap:3px;width:140px}
+.dc-chart i {height:15px}
+.dc-stage .dc-play {width:54px;height:54px}
+.dc-stage .dc-play .ico {fill:currentColor}
+.dc-dots,.dc-meter,.dc-wave {display:flex;align-items:center;gap:var(--dc-wait-dot-gap)}
+.dc-dots i {width:var(--dc-wait-dot);height:var(--dc-wait-dot);border-radius:50%;background:var(--dc-accent-ink);animation:dc-pulse .9s steps(1) infinite}
+.dc-dots i:nth-child(2){animation-delay:-.6s}
+.dc-dots i:nth-child(3){animation-delay:-.3s}
+.dc-dots.hold i {animation-play-state:paused}
+.dc-wave {gap:3px;height:30px}
+.dc-wave i {height:5px;width:5px;border-radius:3px;background:var(--dc-accent-ink)}
+.dc-wave.active i {animation:dc-level .45s ease-in-out infinite alternate}
+.dc-ring {background:conic-gradient(var(--dc-accent-ink) var(--turn),var(--dc-track) 0);border-radius:50%;width:62px;height:62px;mask:radial-gradient(circle closest-side,transparent 80%,black 82%)}
+.dc-action .dc-ring {width:24px;height:24px;background:conic-gradient(currentColor var(--turn),var(--dc-track) 0)}
+.dc-spin {animation:dc-rotate var(--dc-spin) linear infinite}
+.dc-meter {gap:3px;padding:12px 16px;border-radius:28px;background:var(--dc-surface);width:min(98%,282px)}
+.dc-meter i {height:20px;flex:1;background:var(--dc-track);border-radius:2px}
+.dc-meter .lit {background:var(--dc-accent-ink)}
+.dc-alt .dc-meter .lit {background:var(--dc-light)}
+.dc-rec,.dc-battery,.dc-toast {background:var(--dc-surface);border-radius:18px;padding:6px 12px;gap:8px}
+.dc-rec i:not(.dc-glyph) {background:var(--dc-warning);width:10px;height:10px;border-radius:50%}
+.dc-battery {border:2px solid var(--dc-text);padding:1px 7px;border-radius:6px}
+.dc-caption {text-align:center;color:#fff;background:#111a;padding:4px 10px;border-radius:5px;text-shadow:0 1px 3px #000}
+.dc-toast,.dc-rise {animation:dc-rise var(--dc-move) ease-out}
+.dc-stage .dc-device {height:143px;max-width:55%;object-fit:contain}
+@keyframes dc-pulse {0%{opacity:1}33%{opacity:.3}66%{opacity:.6}}
+@keyframes dc-level {to{height:100%}}
+@keyframes dc-rotate {to{transform:rotate(360deg)}}
+@keyframes dc-rise {from{transform:translateY(50%);opacity:0}}
+@media(prefers-reduced-motion:reduce) {
+  .dc-stage * {animation:none!important;transition:none!important}
+}
+@media(max-width:600px) {
+  .dc-card>p {min-height:0}
+  .dc-tools .filter {flex-basis:100%}
+  .dc-stage .dc-cap {min-width:28px}
+  .dc-families button {padding:7px 8px;font-size:13px}
+}
+.dc-stage select {max-width:100%;padding:6px 10px;border-radius:7px;background:var(--dc-surface);color:var(--dc-text)}

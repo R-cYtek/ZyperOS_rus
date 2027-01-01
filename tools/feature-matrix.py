@@ -611,7 +611,13 @@ class Handheld:
         if body is None:
             raise SystemExit(f"feature-matrix: no device_profile_{hid} in {rel(self.path)}")
         self.values = values
-        self.said = fields_of(expanded(body, field_macros(text)))
+        # Some boards share part of their initializer in a family header.
+        # Read those fields as well as the ones declared in the profile.
+        macros = {}
+        for header in re.findall(r'^#include "(\w+_family\.h)"', text, re.M):
+            macros.update(field_macros((self.path.parent / header).read_text()))
+        macros.update(field_macros(text))
+        self.said = fields_of(expanded(body, macros))
         self.profiles = profiles
         self.name = self.v("name") or hid
         self.short = self.v("short_name") or self.name
@@ -1032,12 +1038,28 @@ def recording(h):
     return yes()
 
 
+def board_ids(profile):
+    """Installer board IDs assigned to a profile in config/family-boards."""
+    family = ROOT / "config/family-boards"
+    if not family.is_file():
+        return set()
+    return {board for line in family.read_text().splitlines()
+            if line.split()[:1] == [profile] for board in line.split()[1:]}
+
+
 def added_motor(h):
     """Whether the installer asks on its Board step for a motor its owner
     added (`motor` in the installers' data): on its image's boards that name
     no handheld of their own and are no clone's (installer/src-tauri/src/r36s.rs,
     motor_fits)"""
     boards = json.loads(INSTALLER_DATA.read_text()).get(h.image_id, {})
+    # A family row can have a longer name than the handheld, or several
+    # boards. Use their IDs and motor_fits' three conditions. Older release
+    # trees without this table use the original name match below.
+    ids = board_ids(h.id) if boards.get("motor") else set()
+    if ids:
+        return any(b["id"] in ids and not (b.get("clone") or b.get("parts") or b.get("handheld"))
+                   for b in boards.get("boards", ()))
     clone = any(b.get("clone") and b["name"] == h.v("name") for b in boards.get("boards", ()))
     return bool(boards.get("motor")) and h.id not in boards.get("handhelds", ()) and not clone
 
@@ -2338,6 +2360,7 @@ FACTS = {
     "id": "the handheld's id: its column",
     "name": "its name, as people call it",
     "short_name": "its column's heading",
+    "board_models": "the device tree names that select its profile at startup",
     "kernel": "About's thanks for its kernel",
     "userdata": "its card's folder",
     "boot_label": "its boot partition's label",
@@ -2871,7 +2894,10 @@ def states(hs):
 
 def clone_boards():
     data = json.loads(INSTALLER_DATA.read_text())
-    names = [b["name"] for b in data.get("r36s", {}).get("boards", []) if b.get("clone")]
+    # A clone that has its own profile already has a column in the matrix.
+    ids = board_ids("r36s")
+    names = [b["name"] for b in data.get("r36s", {}).get("boards", [])
+             if b.get("clone") and (not ids or b["id"] in ids)]
     return ", ".join(names)
 
 

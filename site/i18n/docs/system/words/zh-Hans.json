@@ -109,7 +109,7 @@
  "A text the launcher shows. It has an ID, and <code class=\"nb\">res/strings/</code> holds it in every language.": "启动器显示的一段文字。它有一个 ID，<code class=\"nb\">res/strings/</code> 中保存着它的所有语言版本。",
  "A token": "Token",
  "A named value of the design: a color, a size, a time. It is typed once, in <code class=\"nb\">design/tools/designdef.py</code>, and the code uses the name.": "设计中一个有名称的值：颜色、尺寸或时间。它只在 <code class=\"nb\">design/tools/designdef.py</code> 中写一次，代码中使用它的名称。",
- "Beard, Salt &amp; Pepper": "Beard、Salt &amp; Pepper",
+ "Light, Dark": "浅色、深色",
  "The light theme and the dark theme.": "浅色主题和深色主题。",
  "Lexend": "Lexend",
  "The typeface of the whole interface.": "整个界面使用的字体。",

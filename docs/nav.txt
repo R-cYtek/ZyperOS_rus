@@ -7,6 +7,8 @@
 #                             sitemap and asks search engines not to list them
 #   group "NAME"              a heading in the book's list of pages
 #   page SLUG KIND FILE       a page: /docs/<book>/<slug>/, made from FILE
+#   widget NAME               optional interactive view for the current page.
+#                             See mk/docsite/README.md. The Markdown stays complete.
 #   fact NAME = TEXT          a row of small facts under the page's title
 #   lead "TEXT"               the line under the title, where the file's first
 #                             paragraph is not one; that paragraph then stays
@@ -34,6 +36,7 @@
 # its lead is the paragraph under that heading.
 
 home docs/index.md
+widget lantern-run
 
 # The app store's docs. This one line puts them on the site
 switch apps shown
@@ -45,14 +48,17 @@ book apps "Apps" "Make an app" if apps
 group "Start"
 page what-an-app-is guide sdk/docs/what-an-app-is.md
 page first-app tutorial sdk/docs/start.md
+widget lantern-run
 fact You need = A Mac or a Linux computer
 fact A handheld = Only for the optional step 8
 fact You write = C, about 20 lines
 page on-a-handheld guide sdk/docs/handheld.md
 page examples guide sdk/docs/examples.md
+widget example-gallery
 group "Build"
 page buttons guide sdk/docs/buttons.md
 page design guide sdk/docs/design.md
+widget design-link
 page saves guide sdk/docs/saves.md
 page art-and-sound guide sdk/docs/art-and-sound.md
 page sound guide sdk/docs/sound.md
@@ -62,6 +68,7 @@ page libraries guide sdk/docs/libraries.md
 page slow-frames guide sdk/docs/slow-frames.md
 group "Test"
 page test-without-a-handheld guide sdk/docs/test.md
+widget lantern-run
 page script guide sdk/docs/script.md
 group "Limits"
 page box guide sdk/docs/box.md
@@ -146,7 +153,7 @@ fact You need = A Mac or a Linux computer
 fact A handheld = Not needed
 group "With no handheld"
 page simulator guide docs/simulator.md
-lead "A GKD Pixel 2 in a window on your Mac: the whole of ZyperOS, from the boot to the side lights, with the mouse or the keyboard as its buttons."
+lead "Test the launcher with 19 handheld profiles on your Mac, or boot the Pixel 2 system in QEMU."
 page qemu guide docs/qemu.md
 lead "ZyperOS in a virtual machine on your Mac, driven from a shell: start one, press its buttons, take a picture, and put your own change on it."
 group "A change"
@@ -167,5 +174,6 @@ page events reference sdk/docs/events.md
 page zyper reference sdk/docs/commands.md
 page tokens reference sdk/docs/tokens.md
 page handhelds reference sdk/docs/handhelds.md
+widget device-links
 group "The system"
 page checks reference docs/reference/checks.md

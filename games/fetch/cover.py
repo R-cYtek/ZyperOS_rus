@@ -64,7 +64,7 @@ def main():
                     pic[y - 15 + j][x - 15 + i] = gf.mix(pic[y - 15 + j][x - 15 + i], deep, 0.30)
         middle(ring, x, y, recolor=gf.BLUE if k & 1 else gf.ACCENT)
     for k, (ch, y) in enumerate(zip("FETCH", (30, 21, 29, 20, 30))):
-        middle(art.letter(ix, art.LETTERS[ch], 3, "shine", "beard"), 16 + k * 22, y)
+        middle(art.letter(ix, art.LETTERS[ch], 3, "shine", "ivory"), 16 + k * 22, y)
     rows = b"".join(b"\0" + b"".join(bytes((c >> 16, c >> 8 & 255, c & 255)) * DOT for c in r) for r in pic for _ in range(DOT))
     part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     Path(sys.argv[1]).write_bytes(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", W * DOT, H * DOT, 8, 2, 0, 0, 0))

@@ -8,7 +8,7 @@ k         OUT     the outline: one cell round a thing, as round Zyper
 s         BG      ink: eyes, a screen, the launcher's ground
 d         CAP     dark grey: Zyper's cap, a laptop's lid, a bug
 g         COAT    grey: Zyper's coat, lines of text, metal
-w         BEARD   off-white: Zyper's beard, paper
+w         IVORY   off-white: Zyper's chin tuft, paper
 W         SHINE   white: a light, a page, a bone
 p         PINK    the inside of an ear
 t         TONGUE  a tongue

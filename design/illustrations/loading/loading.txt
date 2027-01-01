@@ -9,10 +9,10 @@ size 120x116
 # (src/themefile.h). A missing file, or any other word, is light,
 # as the launcher reads it. The frames of a theme are in its dir,
 # under this folder, as zyper-00.png to zyper-11.png.
-#   light  Beard          dir light  ground #e6e4da, Zyper's
+#   light  Light          dir light  ground #e6e4da, Zyper's
 #          focus-small shadow (8 down, 20 blur, ink 18%) is in
 #          the frames: composite them over the still, nothing else.
-#   dark   Salt & Pepper  dir .      ground #111310
+#   dark   Dark  dir .      ground #111310
 # The ground is the theme's, as the launcher's still has it under
 # its backdrop; it is here for a player that needs a color, and
 # the old 'ground 7 8 12' was the launcher's before the themes.

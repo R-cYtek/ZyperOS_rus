@@ -1156,7 +1156,7 @@ check-charging: build-native/charging-check
 
 # The charging screen's z's are Zyper's pixel z's (tools/charging-zees-check.py):
 # the real launcher's shot as the Brick, its panel the screen's pixels, in
-# both themes, the first z whole: the beard's white on his head's cells with
+# both themes, the first z whole: the ivory white on his head's cells with
 # his outline round it, and no letter z drawn
 check-charging-zees: native
 	@python3 tools/charging-zees-check.py
@@ -1231,7 +1231,7 @@ build-native/lastboot-check: tools/lastboot-check.c src/lastboot.c src/lastboot.
 
 # The theme file the launcher writes and Diatom and portkeys read, so that the
 # bar over a game and over a port is drawn in the theme the shelf is in: a file
-# that is missing or says nothing sensible reads as Beard, the word the writer
+# that is missing or says nothing sensible reads as Light, the word the writer
 # says reads back, and no half-written file is ever to be seen.
 check-themefile: build-native/themefile-check
 	@./build-native/themefile-check
@@ -2087,7 +2087,7 @@ build-native/menusnap-check: tools/menusnap-check.c src/menusnap.c src/menusnap.
 	      -o $@ tools/menusnap-check.c src/menusnap.c src/menu.c
 
 # The card drawn where there is no art, in each theme: its title reads on
-# every row of its slab in Beard and in Salt & Pepper, and a card made for one
+# every row of its slab in Light and in Dark, and a card made for one
 # theme is never shown in the other. No SDL.
 check-focusfx: build-native/focusfx-check
 	@./build-native/focusfx-check
@@ -2227,7 +2227,7 @@ build-native/cardgen-check: tools/cardgen-check.c src/cardgen.c src/cardgen.h \
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/cardgen-check.c src/cardgen.c src/look.c -lm
 
-# Beard's shadows: a pass of the box blur keeps its light, three passes reach
+# Light's shadows: a pass of the box blur keeps its light, three passes reach
 # exactly as far as a shadow's texture is padded, the nine pieces it is drawn
 # in under a rect of any size cover it once and, under a big one, are that
 # rect's own shadow with no seam where a corner meets an edge, and the texture
@@ -2919,8 +2919,7 @@ build-native/tour-check: tools/tour-check.c src/tour.c src/tour.h src/design.h \
 	      -o $@ tools/tour-check.c src/tour.c src/powerhold.c src/zyperrig.c src/config.c src/db.c \
 	      src/atomic.c src/menukeys.c src/hotkeys.c $(I18N_SRC) $(DEVICE_PROFILES) -lsqlite3 -lm
 
-# A system's color as a mark (DESIGN.md 3.3): as systems.cfg has it on Salt &
-# Pepper and a quarter toward text on Beard, for every shipped system; no
+# A system's color as a mark (DESIGN.md 3.3): as systems.cfg has it on Dark and a quarter toward text on Light, for every shipped system; no
 # color is text-dim and lime is accent-ink, in both themes. No SDL.
 check-sysmark: build-native/sysmark-check
 	@./build-native/sysmark-check config/systems.cfg
@@ -2956,7 +2955,7 @@ check-menushots:
 	@sh tools/menushots-check.sh
 
 # The port loading screen over a white cover and a black one, in both themes,
-# and a Nintendo DS game, whose silver is pale on Beard: every line of words
+# and a Nintendo DS game, whose silver is pale on Light: every line of words
 # at 4.5:1 over the blurred cover, the scrim raised for them, and the system's
 # band at 3:1, its color moved toward text for it, as the screen reads them
 # back; and neither the words nor the cover in Zyper's frame. The host build's
@@ -2988,8 +2987,8 @@ build-native/portout-check: tools/portout-check.c plastron/buildroot/package/spl
 
 # Zyper as the launcher draws him (src/main.c): in the top ZyperOS menu and
 # no other, his tongue in after a failure, his eyes shut in a blink, and his
-# shadow on Beard - under his chin in the menu and on the power-off screen,
-# going out with him - and never on Salt & Pepper; the host build's --menu
+# shadow on Light - under his chin in the menu and on the power-off screen,
+# going out with him - and never on Dark; the host build's --menu
 # --zyper and --poweroff shots, read back by tools/zyper-check.py with
 # Python's standard library. Needs SDL2, and skips cleanly without it.
 check-zyper:
@@ -3330,6 +3329,18 @@ QUICKART_C := $(addprefix color/,hotspot wifi-0 wifi-1 wifi-2 wifi-3 bluetooth n
               game-speaker-0 game-speaker-1 game-speaker-2 game-speaker-3 game-speaker-4)
 QUICKART_MAKE = python3 design/tools/pixelart.py c --guard ZYPEROS_QUICKART_ROWS_H $(QUICKART_C)
 
+# The local, interactive edition of the design docs. See design/reference/README.md.
+.PHONY: design-review check-design-review
+# mk/docs.py needs Python 3.12. The Python for the art alone may be older.
+PYREVIEW = $(firstword $(foreach p,$(PYART) python3.13 python3.12 python3.14 python3.15,\
+             $(shell $(p) -c 'import sys, PIL; sys.exit(sys.version_info < (3, 12))' 2>/dev/null && echo $(p))))
+design-review: native
+	@py='$(PYREVIEW)'; [ -n "$$py" ] || { echo "design-review needs Python 3.12+ with Pillow. Set PYREVIEW." >&2; exit 1; }; \
+	"$$py" -B design/reference/build.py
+
+check-design-review: design-review
+	$(PYREVIEW) -B design/reference/check.py
+
 design:
 	python3 design/tools/designdef.py
 	python3 -B design/tools/pixelart.py launcher $(PIXELART_C)
@@ -3340,6 +3351,19 @@ design:
 	$(QUICKART_MAKE) > src/quickart_rows.h
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "design: Pillow 9.1+ is required for design/export; set PYART" >&2; exit 1; }; \
 	"$$py" -B design/tools/export.py
+
+# Keep preview-only native and browser dependencies out of the default site build.
+# Pass DOCS_DESIGN to reuse a reviewed design bundle. See mk/docsite/README.md.
+.PHONY: docs-review check-docs-review docs-media
+docs-media: check-design-review
+	$(PYREVIEW) -B mk/docsite/media.py build-native/design-review/docs/system/design
+
+DOCS_DESIGN ?= build-native/design-review/docs/system/design
+docs-review:
+	@test -f "$(DOCS_DESIGN)/registry.js" || $(MAKE) design-review
+	$(PYREVIEW) -B mk/docs_preview.py --design "$(DOCS_DESIGN)"
+
+check-docs-review: docs-review
 
 installer-zyper:
 	python3 tools/installer-zyper.py
@@ -5499,7 +5523,7 @@ build-native/mp4art-check: tools/mp4art-check.c src/mp4art.c src/mp4art.h \
 
 # src/zypermark.h is Zyper's shapes, generated from design/tools/zyperdef.py
 # because C cannot import it; this proves it is current, and that the ground
-# he is drawn on is Salt & Pepper's in design/tools/designdef.py. Part of `make
+# he is drawn on is Dark's in design/tools/designdef.py. Part of `make
 # check`, for the same reason payload.sh refuses a card whose systems.cfg names
 # cores vendor/ does not have: the failure is silent otherwise, and it ships.
 checkmark:

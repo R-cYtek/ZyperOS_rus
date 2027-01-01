@@ -109,7 +109,7 @@
  "A text the launcher shows. It has an ID, and <code class=\"nb\">res/strings/</code> holds it in every language.": "Ein Text, den der Launcher anzeigt. Er hat eine ID, und <code class=\"nb\">res/strings/</code> enthält ihn in jeder Sprache.",
  "A token": "Ein Token",
  "A named value of the design: a color, a size, a time. It is typed once, in <code class=\"nb\">design/tools/designdef.py</code>, and the code uses the name.": "Ein benannter Wert des Designs: eine Farbe, eine Größe, eine Zeit. Er wird einmal eingetippt, in <code class=\"nb\">design/tools/designdef.py</code>, und der Code verwendet den Namen.",
- "Beard, Salt &amp; Pepper": "Beard, Salt &amp; Pepper",
+ "Light, Dark": "Hell, Dunkel",
  "The light theme and the dark theme.": "Das helle und das dunkle Design.",
  "Lexend": "Lexend",
  "The typeface of the whole interface.": "Die Schriftart der gesamten Oberfläche.",

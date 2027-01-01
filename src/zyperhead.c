@@ -100,11 +100,11 @@ static int head(const zy_look *o, double tongue, double mouth, shape *S)
 	mirror(&S[n + 1], ZY_CAP, 3, &S[n], 0.0);
 	mirror(&S[n + 3], ZY_PINK, 5, &S[n + 2], 0.0);
 	n += 4;
-	put(&S[n++], ZY_BEARD, 6, zs_bridge, N(zs_bridge));
-	put(&S[n++], ZY_BEARD, 9, zs_brow, N(zs_brow));
-	mirror(&S[n], ZY_BEARD, 10, &S[n - 1], lift);
+	put(&S[n++], ZY_IVORY, 6, zs_bridge, N(zs_bridge));
+	put(&S[n++], ZY_IVORY, 9, zs_brow, N(zs_brow));
+	mirror(&S[n], ZY_IVORY, 10, &S[n - 1], lift);
 	n++;
-	put(&S[n++], ZY_BEARD, 11, zs_beard, N(zs_beard));
+	put(&S[n++], ZY_IVORY, 11, zs_chin, N(zs_chin));
 	put(&S[n], ZY_INK, I_MOUTH, zs_mouth, N(zs_mouth));
 	if (shut > 0)
 		for (k = 0; k < S[n].n; k++)
@@ -268,7 +268,7 @@ static bool light(const zy_frame *f, int x, int y)
 {
 	const uint8_t c = at(f, x, y);
 
-	return c == ZY_BEARD || c == ZY_SHINE;
+	return c == ZY_IVORY || c == ZY_SHINE;
 }
 
 bool zy_head(int n, const zy_look *o, zy_frame *f)

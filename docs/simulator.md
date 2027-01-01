@@ -1,25 +1,26 @@
 # ZyperOS Simulator
 
-A GKD Pixel 2 on the Mac's screen, as Apple's Simulator shows an iPhone: the
-device drawn to its measurements, its screen showing ZyperOS running in QEMU
-([qemu.md](qemu.md)), its buttons pressed with the mouse or the keyboard, and
-the parts a player can't press - the battery, the charging cable, the
-headphones - set from a panel beside it. What the device shows of them shows
-too: the side lights, the backlight, the motor.
-
-For the launcher's menus alone, desk mode is quicker: `make desk` runs the
-launcher itself in a window as the Pixel 2, at 60 frames a second, a game and
-its in-game menu included ([building.md](building.md), "Work on the UI without
-a device"). The simulator is for the whole system: the boot, the setup, the
-battery and the charger, the side lights.
+Choose a native profile to test the menus, screen layout and controls.
+Each session uses a temporary sample card. Use [desk mode](building.md)
+for games and [QEMU](qemu.md) for system tests.
 
 ## Building and opening it
+
+Run these commands from the repository root. The native launcher needs
+the [desktop build tools](building.md), but no QEMU image.
+
+```sh
+simulator/scripts/build-app.sh
+open "simulator/build/ZyperOS Simulator.app" --args --device rx6h
+```
+
+The default target is the Pixel 2 virtual machine (VM).
+Only the VM needs the next two setup commands.
 
 ```sh
 brew install qemu
 tools/qemu-run.sh fetch
-simulator/scripts/build-app.sh
-open "simulator/build/ZyperOS Simulator.app"
+open "simulator/build/ZyperOS Simulator.app" --args --device vm
 ```
 
 It needs QEMU and a QEMU image, as `tools/qemu-run.sh` does: `fetch`
@@ -40,6 +41,12 @@ device"). An image that plastron's `make qemu` builds now shows the launcher
 too.
 
 ## Using it
+
+Choose **Device > Run on** to switch native profiles.
+Choose **Device > Run Tutorial** to restart the selected launcher in the tutorial.
+Drag a stick to move it. Click a stick that supports L3 or R3 to press it.
+
+**GKD Pixel 2 · QEMU**
 
 - **Buttons.** Click and hold any of them: the d-pad (it rolls between
   directions as the pointer moves), A B X Y, SELECT and START, the shoulder
@@ -76,6 +83,8 @@ blacks it out when ZyperOS turns the panel off. Rumble shakes the device.
 <!-- if apps -->
 ## An app from the SDK
 
+Use the Pixel 2 VM for SDK apps.
+
 An app made with the app SDK (`sdk/`, [docs/apps.md](apps.md)) goes into
 the running Simulator with one command, from the app's folder:
 
@@ -97,7 +106,28 @@ must be one whose system runs apps.
 answer, for checking ZyperOS and the window itself with no clicks:
 
 ```sh
-simulator/simctl state                        # power, battery, cable, lights, backlight...
+simulator/simctl state                        # target, backend, power and screen
+simulator/simctl keys 1                       # show the keyboard shortcuts
+simulator/simctl screenshot shot.png          # the screen
+simulator/simctl window-shot device.png       # the whole device
+```
+
+Use these commands in a native session. Wait for startup after each change.
+Stick coordinates range from −1800 to 1800. Zero centers each axis.
+
+```sh
+simulator/simctl device rx6h
+simulator/simctl wait-frames 10
+simulator/simctl tutorial
+simulator/simctl wait-frames 10
+simulator/simctl tap r3                       # MENU on the RX6H
+simulator/simctl stick l 1200 0
+simulator/simctl stick l 0 0
+```
+
+**GKD Pixel 2 · QEMU**
+
+```sh
 simulator/simctl tap start                    # 80 ms; tap a+right 500 for a chord
 simulator/simctl press menu; simulator/simctl release menu
 simulator/simctl battery 8; simulator/simctl cable 0
@@ -105,16 +135,17 @@ simulator/simctl wait-frames 10               # until ten more frames came
 simulator/simctl fps                          # frames the window got in the last second
 simulator/simctl latency down                 # a tap, and ms to the first frame it changed
 simulator/simctl latency a 80 223 40 34       # ...in a part of the screen (a game's)
-simulator/simctl keys 1                       # every button's key on it, as Option
-simulator/simctl screenshot shot.png          # the VM's screen
-simulator/simctl window-shot device.png       # the whole device, drawn
-simulator/simctl power | shutdown | quit
+simulator/simctl kind computer
+simulator/simctl headphones 1
+simulator/simctl shutdown
 ```
 
-`-n NAME` picks another window's VM. With no window open, `tools/qemu-run.sh
+`-n NAME` picks another window. With no window open, `tools/qemu-run.sh
 sim -n NAME battery 8` and the rest reach the same parts over SSH.
 
 ## How it works
+
+**GKD Pixel 2 · QEMU**
 
 The window is a SwiftUI app (`simulator/`, a Swift package: `SimCore` for the
 parts with no window, `ZyperSimulator` for the app). It runs
@@ -172,13 +203,20 @@ millimetres).
 
 ## Another handheld
 
-`--device ID` (or `$ZYPEROS_SIM_DEVICE`) draws another handheld round the
-screen, any of `Handhelds.swift`'s (`pixel2`, `brick`, `r36s`, `rg35xxsp`,
-`g350`, `r36splus`, `r36h`, `rgb20s`, `brickpro`, `r46h`):
+`--device ID` overrides `ZYPEROS_SIM_DEVICE`.
+Use `vm` for QEMU or `pixel2` for the native Pixel 2.
+The native profiles use these IDs from `config/handhelds`.
 
-```sh
-"simulator/build/ZyperOS Simulator.app/Contents/MacOS/ZyperSimulator" --device brick
+```text
+pixel2 brick smartpro r36s rg35xxsp
+g350 smartpros r36splus r36h rgb20s
+brickpro r46h r36hpromax r36ultrax r36ultra
+r36pro rx6h k36 r36xx
 ```
+
+Shut down the current target before switching to or from QEMU.
+Wait for `state` to show `off`. Select `device vm`, then send `power`.
+Only QEMU accepts `battery`, `cable`, `kind` and `headphones`.
 
 Its keys, their keyboard keys, the panel's lights and its keyboard list
 follow the handheld: the Brick has F1 and F2 (`[` and `]`, `brightdown` and
@@ -186,13 +224,6 @@ follow the handheld: the Brick has F1 and F2 (`[` and `]`, `brightdown` and
 refused (`simctl press` says so). [Building](building.md), "A handheld drawn
 on the computer", says how a new handheld gets there: its model file, then
 `make handhelds`.
-
-The VM is still the Pixel 2's: plastron's `qemu_defconfig` builds the Pixel
-2's system, and px2sim simulates the Pixel 2's parts. So today `--device
-brick` is the Brick's drawing round a Pixel 2's screen, for seeing the
-drawing; its picture is scaled to the Brick's glass. A VM for another
-handheld is plastron's: a QEMU image of that handheld's system, and px2sim
-taught its buttons and parts. Nothing in the window changes for it.
 
 `swift test` in `simulator/` checks the line protocol and the control
 commands.

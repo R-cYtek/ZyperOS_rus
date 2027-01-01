@@ -2,7 +2,7 @@
 
 Zyper was a miniature schnauzer. Drawn from his photo, what made him him: a
 dark cap over the forehead and around the eyes, a white muzzle bridge that
-runs down between the eyes into the beard, long white brows that droop
+runs down between the eyes into the chin tuft, long white brows that droop
 outward past the eyes, soft natural ears folded forward with a sliver of pink
 showing, a short mid-grey coat, the head tilted the way he listened, and the
 tongue out to one side. Flat shapes, put on a grid of square cells wherever
@@ -11,7 +11,7 @@ browser tab and at 300 px on the boot screen.
 
 The lettering is the system's own, not a font: seven letters as round-capped,
 round-joined strokes on a cap height of 100, with the Z in the accent and the
-rest in the beard's white. Nothing here is borrowed from ZyperOS's mark, and
+rest in the ivory white. Nothing here is borrowed from ZyperOS's mark, and
 the accent is new - lime, well clear of every card accent in
 config/systems.cfg and of the launcher's cyan, which the menus keep.
 
@@ -32,14 +32,14 @@ BG     = (17, 19, 16)         # the ground, the launcher's own
 INK    = BG                   # eyes, nose, the open mouth: knocked out
 CAP    = (82, 86, 88)         # the dark cap, and the ears
 COAT   = (150, 153, 152)      # the short grey coat
-BEARD  = (228, 226, 216)      # brows, muzzle bridge, beard; and the word
+IVORY  = (228, 226, 216)      # brows, muzzle bridge, chin tuft; and the word
 PINK   = (222, 146, 158)      # the ear insides
 TONGUE = (214, 118, 146)
 OUT    = (43, 45, 44)         # the pixel head's outline, a cell round him
 SHINE  = (245, 244, 238)      # the light in a big pixel eye
 LIME   = (190, 242, 60)       # the accent: the Z
 LIME_INK = (71, 107, 0)       # the Z on a light ground: DESIGN.md's accent-ink
-                              # in Beard, 4.9:1 there, where lime is 1.03:1
+                              # in Light, 4.9:1 there, where lime is 1.03:1
 
 TILT = 10.0                   # degrees, clockwise, the way he cocked his head
 WRONG_TILT = -8.0             # the other way, less, with his tongue in: at a
@@ -111,8 +111,8 @@ def head(tilt=TILT, tongue=1.0, brow_lift=None, ear_swing=0.0, blink=0.0,
         pink = _swing(pink, ear_swing, (-50, -100))
     S.append((CAP, ear)); S.append((CAP, _mirror(ear)))
     S.append((PINK, pink)); S.append((PINK, _mirror(pink)))
-    # the white muzzle bridge, narrow, between the eyes, running into the beard
-    S.append((BEARD, [(-9, -48), (9, -48), (18, -10), (-18, -10)]))
+    # the white muzzle bridge, narrow, between the eyes, running into the chin tuft
+    S.append((IVORY, [(-9, -48), (9, -48), (18, -10), (-18, -10)]))
     # eyes, on the coat under the brows
     eye = _circ(-32, -22, 10)
     if blink:
@@ -122,12 +122,12 @@ def head(tilt=TILT, tongue=1.0, brow_lift=None, ear_swing=0.0, blink=0.0,
     # the eye; the one on the high side of the tilt lifts
     brow = [(-10, -50), (-22, -62), (-54, -66), (-78, -56), (-90, -36), (-82, -34),
             (-66, -46), (-44, -46), (-20, -42)]
-    S.append((BEARD, brow))
-    S.append((BEARD, [(-x, y - brow_lift) for x, y in reversed(brow)]))
-    # the beard: wide, soft, hanging well below the chin
+    S.append((IVORY, brow))
+    S.append((IVORY, [(-x, y - brow_lift) for x, y in reversed(brow)]))
+    # the chin tuft: wide, soft, hanging well below the chin
     br = [(0, -12), (30, -12), (66, 6), (90, 40), (90, 76), (76, 108), (54, 122),
           (38, 112), (20, 130), (0, 122)]
-    S.append((BEARD, br + [(-x, y) for x, y in reversed(br[1:-1])]))
+    S.append((IVORY, br + [(-x, y) for x, y in reversed(br[1:-1])]))
     # the open mouth, and the nose
     mo = [(-40, 44), (40, 44)] + _arc(0, 44, 40, 0, 180, 14, ry=MOUTH_DEPTH)[1:-1]
     shut = max(min(1.0, mouth), 1.0 - tongue)
@@ -191,11 +191,11 @@ def word(text=WORD):
 
 
 def word_colors(on_dark=True):
-    """On a dark ground the Z in lime and the rest in the beard's white; on a
+    """On a dark ground the Z in lime and the rest in the ivory white; on a
     light one the Z in accent-ink, lime's dark green, and the rest in the
     cap's dark, since lime itself all but vanishes on a light ground."""
     if on_dark:
-        return [LIME if ch == "Z" else BEARD for ch in WORD]
+        return [LIME if ch == "Z" else IVORY for ch in WORD]
     return [LIME_INK if ch == "Z" else CAP for ch in WORD]
 
 
@@ -231,7 +231,7 @@ def c_header():
     still and the mouth open, and the numbers that pose them."""
     S = head(tilt=0.0, tongue=1.0, brow_lift=0.0)
     names = ["coat", "cap", "ear", None, "pink", None, "bridge", None, None,
-             "brow", None, "beard", "mouth", "nose", None]
+             "brow", None, "chin", "mouth", "nose", None]
     tongue = [(-16.0, TONGUE_Y0), (16.0, TONGUE_Y0)] + [
         (16 * math.cos(math.radians(0 + (180 - 0) * i / 10)),
          94 + 16 * math.sin(math.radians(0 + (180 - 0) * i / 10))) for i in range(11)]
@@ -327,12 +327,12 @@ CHIN = ZCY + ZH / 2
 SQUASH = 0.94                  # the one squashed frame, a hop's landing
 
 # The cells' colors, by name and in src/zyper.h's order (0 is no cell)
-PIXEL = ("coat", "cap", "pink", "beard", "ink", "tongue", "out", "shine")
-PIXEL_RGB = {"coat": COAT, "cap": CAP, "pink": PINK, "beard": BEARD, "ink": INK,
+PIXEL = ("coat", "cap", "pink", "ivory", "ink", "tongue", "out", "shine")
+PIXEL_RGB = {"coat": COAT, "cap": CAP, "pink": PINK, "ivory": IVORY, "ink": INK,
              "tongue": TONGUE, "out": OUT, "shine": SHINE}
 # head()'s shapes, by color name; and which are the eyes, the mouth, the tongue
-KINDS = ("coat", "cap", "cap", "cap", "pink", "pink", "beard", "ink", "ink",
-         "beard", "beard", "beard", "ink", "ink", "tongue")
+KINDS = ("coat", "cap", "cap", "cap", "pink", "pink", "ivory", "ink", "ink",
+         "ivory", "ivory", "ivory", "ink", "ink", "tongue")
 S_EYES, S_MOUTH, S_TONGUE = (7, 8), 12, 14
 
 
@@ -522,7 +522,7 @@ def cells(n, tilt=TILT, tongue=1.0, tdx=0.0, ears=0.0, mouth=0.0, squash=1.0,
                 put(x, y, "ink")
 
         def light(x, y):
-            return at(x, y) and g[y][x] in ("beard", "shine")
+            return at(x, y) and g[y][x] in ("ivory", "shine")
 
         if big and not light(x0, y0 - 1) and not light(x0 - 1, y0):
             put(x0, y0, "shine")

@@ -409,7 +409,7 @@ ko = 은색
 ru = Серебряный
 
 [look.tone_warm]
-note = The light background as it ships, Beard: a warm grey
+note = The light background as it ships, Light: a warm grey
 en = Warm
 zh-Hans = 暖色
 es = Cálido
@@ -451,7 +451,7 @@ ko = 차갑게
 ru = Холодный
 
 [look.tone_black]
-note = The dark background as it ships, Salt & Pepper: black
+note = The dark background as it ships, Dark: black
 en = Black
 zh-Hans = 黑色
 es = Negro

@@ -3,7 +3,7 @@
 window.ZYPER_TOKENS = {
   "themes": {
     "light": {
-      "name": "Beard",
+      "name": "Light",
       "color": {
         "ground": "#e6e4da",
         "surface": "#f5f4ee",
@@ -30,7 +30,7 @@ window.ZYPER_TOKENS = {
       }
     },
     "dark": {
-      "name": "Salt & Pepper",
+      "name": "Dark",
       "color": {
         "ground": "#111310",
         "surface": "#1d201e",

@@ -39,10 +39,10 @@
  * an edge rim, or a shadow around the text alone), the opacity of the whole,
  * the text's color (the theme's text, white, or the design's green or
  * yellow, which read on bright games), and its size (the support type, or
- * the chrome type). A light text color takes Salt & Pepper's pill whatever
+ * the chrome type). A light text color takes Dark's pill whatever
  * the theme, so it always reads. No background at all and the look's accent
  * were tried and left out: white text vanished on a bright game, and lime
- * on Beard's pill read weakly.
+ * on Light's pill read weakly.
  *
  * It never lands under the level bar or the low-battery disc: in a top
  * corner, a line that would meet the bar's span drops below it, and in the
@@ -138,7 +138,7 @@ void hud_place(const hud_style *st, float scale, int w, int h, int sw, int sh, i
 
 /* Draws it into px, w x h from hud_size, `stride` pixels a row, clearing
  * what is there. `t` is the theme's colors (the player's look); NULL is
- * Beard's tokens. Pixels are 0xAARRGGBB, straight alpha, or premultiplied
+ * Light's tokens. Pixels are 0xAARRGGBB, straight alpha, or premultiplied
  * with `premul`, as osdbar_render's. */
 void hud_render(uint32_t *px, int w, int h, int stride, float scale, const char *text,
                 const hud_style *st, const ds_theme *t, bool premul);

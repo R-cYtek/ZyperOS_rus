@@ -3,8 +3,7 @@
  * 2's play page (res/web/play), and any other that links this file and
  * frame.js. In the File Transfer page's clothes (res/web/app.css, DESIGN.md
  * 11.15): the same token block, which design/tools/designdef.py writes from
- * the same tables, so the colors are DESIGN.md 3's roles, Beard or Salt &
- * Pepper by the browser's prefers-color-scheme, and the radii, the type and
+ * the same tables, so the colors are DESIGN.md 3's roles, Light or Dark by the browser's prefers-color-scheme, and the radii, the type and
  * the motion are the launcher's. The faces are the card's menu.ttf and
  * title.ttf, Lexend, beside this file by a relative address, and nothing
  * here names a folder: a page's server may serve this file from anywhere.
@@ -389,7 +388,7 @@ button {
 	transform-origin: 50% 100%;
 	animation: breathe var(--t-zyper-breathe) var(--ease-turn) infinite;
 }
-/* Over the gate's heading he stands as on File Transfer's, and casts its shadow on Beard's ground */
+/* Over the gate's heading he stands as on File Transfer's, and casts its shadow on Light's ground */
 .gate .zy { display: block; margin: 0 auto 4px; }
 @media (prefers-color-scheme: light) { .gate .zy { filter: drop-shadow(0 8px 10px rgba(var(--ink-rgb), .18)); } }
 @keyframes breathe { 50% { transform: scale(1.03, 0.97); } }

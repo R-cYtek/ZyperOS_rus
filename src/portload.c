@@ -508,8 +508,8 @@ static float load_read_out(app *a, const load_layout *L)
  * `mark`, moved toward **text** a step of LOAD_BAND_STEPS at a time until it
  * has a mark's 3:1 against every pixel under the band, read back from the
  * frame, and at the most all the way to **text**. Toward text in both themes,
- * since text is what reads on each one's ground: the dark of Beard, the light
- * of Salt & Pepper. Its contrast into `worst` and the steps it took into
+ * since text is what reads on each one's ground: the dark of Light, the light
+ * of Dark. Its contrast into `worst` and the steps it took into
  * `moved`; `mark` as it is, and a `worst` of 0, when the frame cannot be
  * read. A mark that reads already does not move. */
 static unsigned load_band_fit(app *a, const load_layout *L, unsigned mark, float *worst,
@@ -540,20 +540,20 @@ static unsigned load_band_fit(app *a, const load_layout *L, unsigned mark, float
  * color as its band is.
  *
  * The words keep 4.5:1 and the band 3:1 over any cover. The lab's scrim does
- * that for **text**, but at its 70% a white cover under Salt & Pepper's
- * ground leaves **text-dim** at 2.4:1 and a black one under Beard's at 2.5:1;
+ * that for **text**, but at its 70% a white cover under Dark's
+ * ground leaves **text-dim** at 2.4:1 and a black one under Light's at 2.5:1;
  * held to 4.5:1 there it needs 87% and 93%, which over most covers hides the
  * backdrop it is for. So the scrim keeps the lab's gradient and is raised
  * only as far as this cover's words need: the frame is drawn and read back
  * under each line before the words go on - the backdrop, its scrim, and the
  * cover's lift where it reaches them - and while any is short the scrim's
  * floor comes up a step and the frame is drawn again. Most covers need no
- * step; a white one under Salt & Pepper or a dark one under Beard about ten.
+ * step; a white one under Dark or a dark one under Light about ten.
  * A frame that cannot be read back is drawn with the scrim whole, on the
  * plain ground. The band does not raise the scrim: where it is short its
  * color moves toward **text** until it reads (load_band_fit), which also
  * holds a system's color that is pale on the plain ground itself, as
- * Nintendo DS's silver is on Beard.
+ * Nintendo DS's silver is on Light.
  *
  * True when it held: every one of them at what it is owed, read back and
  * not assumed, and neither the words nor the cover in Zyper's frame, which

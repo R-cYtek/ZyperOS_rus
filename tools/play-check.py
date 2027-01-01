@@ -1219,7 +1219,7 @@ def picture_off(tab, rig, fixture, say):
     check(tab.center('#nap') == was[0], f"in the picture's own place: {tab.center('#nap')}, the picture {was[0]}")
     now = parts()
     check(now == was, f'and the picture and the pad stay where they were: {was}, now {now}')
-    # He is drawn: his coat, his beard, his cap and his ear on the frame's
+    # He is drawn: his coat, his chin tuft, his cap and his ear on the frame's
     # ink, in a canvas of the picture's own pixels; and he breathes
     look = """(() => { const c = document.getElementById('nap'), s = document.getElementById('screen');
         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = {};

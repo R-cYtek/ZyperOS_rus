@@ -549,6 +549,10 @@ int main(void)
 			{ &device_profile_r36h, 8, 5 }, { &device_profile_rgb20s, 8, 5 }, { &device_profile_brickpro, 0, 0 },
 			{ &device_profile_r46h, 0, 0 }, { &device_profile_smartpros, 0, 0 },
 			{ &device_profile_r36hpromax, 0, 0 }, { &device_profile_r36ultrax, 0, 0 },
+			/* 720 / 1056 gives no whole cell at 8 or 16 units.
+			 * The four 640 x 480 panels give 5 pixels at 8 units. */
+			{ &device_profile_r36ultra, 0, 0 }, { &device_profile_r36pro, 8, 5 },
+			{ &device_profile_rx6h, 8, 5 }, { &device_profile_k36, 8, 5 }, { &device_profile_r36xx, 8, 5 },
 		};
 		unsigned k;
 

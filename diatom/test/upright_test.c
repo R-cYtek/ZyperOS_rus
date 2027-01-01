@@ -95,6 +95,26 @@
 #include "themefile.h"
 #include "ovplace.h"
 
+/* These profiles use the same R36S port and the same panel geometry,
+ * including lit height. Reuse the fixture, keeping the profile's own
+ * name on its test results and captures. */
+#if defined(UPRIGHT_K36)
+#define PORT_NAME "k36"
+#define UPRIGHT_R36S
+#elif defined(UPRIGHT_R36PRO)
+#define PORT_NAME "r36pro"
+#define UPRIGHT_R36S
+#elif defined(UPRIGHT_R36XX)
+#define PORT_NAME "r36xx"
+#define UPRIGHT_R36S
+#elif defined(UPRIGHT_RX6H)
+#define PORT_NAME "rx6h"
+#define UPRIGHT_R36S
+#elif defined(UPRIGHT_R36ULTRA)
+#define PORT_NAME "r36ultra"
+#define UPRIGHT_R36SPLUS
+#endif
+
 /* The Smart Pro runs the Brick's port (port/brick.c): its hooks, its
  * panel, and the Brick Pro the Brick's; the R36S the Pixel 2's (port/r36s.c
  * includes port/pixel2.c), and the R36S Plus, the R36H and the RGB20S the
@@ -109,7 +129,7 @@
 #endif
 
 #if defined(UPRIGHT_BRICK) == defined(UPRIGHT_PIXEL2)
-#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_RG35XXSP, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_RGB20S, -DUPRIGHT_R46H, -DUPRIGHT_R36HPROMAX, -DUPRIGHT_R36ULTRAX, -DUPRIGHT_BRICKPRO or -DUPRIGHT_SMARTPROS"
+#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_RG35XXSP, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_RGB20S, -DUPRIGHT_R46H, -DUPRIGHT_R36HPROMAX, -DUPRIGHT_R36ULTRAX, -DUPRIGHT_K36, -DUPRIGHT_R36PRO, -DUPRIGHT_R36XX, -DUPRIGHT_RX6H, -DUPRIGHT_R36ULTRA, -DUPRIGHT_BRICKPRO or -DUPRIGHT_SMARTPROS"
 #endif
 
 /* Each one's panel and surface, its glass's lit height in micrometres as
@@ -143,7 +163,9 @@
 #define LIT_UM  48800
 #define UNIT_S  1.0f
 #elif defined(UPRIGHT_R36S)
+#ifndef PORT_NAME
 #define PORT_NAME "r36s"
+#endif
 #define PANEL_W 640
 #define PANEL_H 480
 #define SURF_W  640
@@ -167,7 +189,9 @@
 #define LIT_UM  52500
 #define UNIT_S  (480.0f / 768.0f)
 #elif defined(UPRIGHT_R36SPLUS)
+#ifndef PORT_NAME
 #define PORT_NAME "r36splus"
+#endif
 #define PANEL_W 720
 #define PANEL_H 720
 #define SURF_W  720

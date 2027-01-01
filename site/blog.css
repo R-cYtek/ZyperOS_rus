@@ -1,6 +1,5 @@
 /* The blog's look, for every page mk/blog.py writes under /blog/. It is the
- * landing page's (site/index.html): Beard for a visitor in light mode, Salt &
- * Pepper in dark mode, Lexend, and DESIGN.md's corners (card 22, panel 28,
+ * landing page's (site/index.html): Light for a visitor in light mode, Dark in dark mode, Lexend, and DESIGN.md's corners (card 22, panel 28,
  * row 14, chip 8) and motion (80 ms presses on the quintic ease-out). The two
  * token blocks below are the landing page's, value for value: mk/blog.py
  * --check fails if one drifts. I picked the layout on 2026-11-07, as he
@@ -8,7 +7,7 @@
  * a post a side column (On this page and a small ZyperOS card) on a computer,
  * a ZyperOS box after the first paragraph, and one column on a phone. */
 
-/* Beard */
+/* Light */
 :root {
   --ground: #e6e4da; --surface: #f5f4ee; --raised: #d9d7cc; --edge: #c9c7bc; --track: #cfcdc2;
   --text: #1a1c1a; --text-soft: #3d403e; --text-dim: #5a5d5a;
@@ -19,7 +18,7 @@
   --font: Lexend, "Lexend Fallback", "Avenir Next", system-ui, -apple-system, sans-serif;
   color-scheme: light;
 }
-/* Salt & Pepper */
+/* Dark */
 @media (prefers-color-scheme: dark) {
   :root {
     --ground: #111310; --surface: #1d201e; --raised: #303433; --edge: #3a3e3c; --track: #3f4341;

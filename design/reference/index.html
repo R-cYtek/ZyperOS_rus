@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Explore ZyperOS design rules, components, sprites, animation frames and interface sounds.">
+  <title>Design system · ZyperOS</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="reference.css">
+  <link rel="stylesheet" href="handhelds.css">
+  <link rel="stylesheet" href="components.css">
+</head>
+<body>
+  <noscript><style>body> :not(noscript){display:none}</style><article class="prose"><h1>Design system</h1><!--GUIDE--></article></noscript>
+  <a href="#content" id="skip">Skip to content</a>
+  <aside id="sidebar">
+    <a href="#overview" class="brand"><img alt="ZyperOS" src="lockup.png" width="148" height="42"></a>
+    <button class="searchButton" data-action="search"><span data-icon="search"></span>Search docs<kbd>/</kbd></button>
+    <nav id="nav" aria-label="Design system"></nav>
+    <a class="foot" href="https://zyperos.com/docs/"><span data-icon="back"></span>Developer docs</a>
+  </aside>
+  <button class="shade" data-action="menu" aria-label="Close navigation"></button>
+  <div id="page">
+    <header class="top">
+      <button class="icon mobile" aria-expanded="false" aria-controls="sidebar" data-action="menu" aria-label="Navigation" data-icon="menu"></button>
+      <a href="#overview" class="crumb">Design system</a><span data-icon="next"></span>
+      <span id="current"></span>
+      <button class="icon mobile" data-action="search" aria-label="Search docs" data-icon="search"></button>
+      <button class="icon" id="theme" data-action="theme" aria-label="Use light theme" data-icon="sun"></button>
+      <a class="sourceTop" href="https://github.com/tarikbc/ZyperOS/tree/main/design" target="_blank" rel="noopener" aria-label="View design source on GitHub">
+        <span data-icon="github"></span><span>GitHub</span><span data-icon="external"></span>
+      </a>
+    </header>
+    <main id="content" tabindex="-1"></main>
+  </div>
+  <dialog id="viewer" aria-labelledby="viewTitle"></dialog>
+  <dialog id="finder" aria-label="Search design system">
+    <form method="dialog"><span data-icon="search"></span><input type="search" placeholder="Search rules, tokens, assets and animations" aria-label="Search" autofocus><button>Esc</button></form>
+    <div id="results"></div>
+  </dialog>
+  <div id="status" role="status"></div>
+  <script src="tokens.js"></script>
+  <script src="library.js"></script>
+  <script src="registry.js"></script>
+  <script src="clock.js"></script>
+  <script src="installer/data.js"></script>
+  <script src="installer.js"></script>
+  <script src="motion.js"></script>
+  <script src="sleep.js"></script>
+  <script src="player.js"></script>
+  <script src="handhelds.js"></script>
+  <script src="components.js"></script>
+  <script src="reference.js"></script>
+</body>
+</html>
