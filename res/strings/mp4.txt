@@ -2285,3 +2285,115 @@ it = Copia i file in %s, %s o %s sulla scheda di sistema.
 vi = Chép tệp vào %s, %s hoặc %s trên thẻ hệ thống.
 ko = 시스템 카드의 %s, %s 또는 %s 폴더에 파일을 복사하세요.
 ru = Скопируйте файлы в папки %s, %s или %s на системной карте.
+
+[mp4.hint_slow]
+note = Y's word on a clip's player: it plays at half speed. As short as it can be
+en = Slow
+zh-Hans = 慢放
+es = Lento
+pt-BR = Lento
+fr = Ralenti
+de = Langsam
+ja = スロー
+it = Lento
+vi = Chậm
+ko = 느리게
+ru = Медленно
+
+[mp4.hint_normal]
+note = Y's word on a clip that plays slowly: it plays at its own speed again. As short as it can be
+en = Normal
+zh-Hans = 正常
+es = Normal
+pt-BR = Normal
+fr = Normal
+de = Normal
+ja = 標準
+it = Normale
+vi = Thường
+ko = 보통
+ru = Обычно
+
+[mp4.whole_video]
+note = A value of a video's Loop row (album.clip_loop): all of the video plays again when it ends
+en = Whole Video
+zh-Hans = 整个视频
+es = Todo el video
+pt-BR = Vídeo inteiro
+fr = Toute la vidéo
+de = Ganzes Video
+ja = 動画全体
+it = Tutto il video
+vi = Cả video
+ko = 전체 동영상
+ru = Всё видео
+
+[mp4.set_start]
+note = A's word as the part of a video that loops is chosen, and the title over it: the part starts at this second
+en = Set Start
+zh-Hans = 设为起点
+es = Fijar inicio
+pt-BR = Marcar início
+fr = Placer le début
+de = Anfang setzen
+ja = 始まりを決定
+it = Imposta inizio
+vi = Đặt điểm đầu
+ko = 시작 지정
+ru = Начало
+
+[mp4.set_end]
+note = The same for where the part ends
+en = Set End
+zh-Hans = 设为终点
+es = Fijar fin
+pt-BR = Marcar fim
+fr = Placer la fin
+de = Ende setzen
+ja = 終わりを決定
+it = Imposta fine
+vi = Đặt điểm cuối
+ko = 끝 지정
+ru = Конец
+
+[mp4.part_short]
+note = Said when the end of the section that loops is less than a second after its start
+en = The loop must be at least 1 second long.
+zh-Hans = 循环选段至少要有 1 秒。
+es = El bucle debe durar al menos 1 segundo.
+pt-BR = O trecho deve ter pelo menos 1 segundo.
+fr = Le passage doit durer au moins 1 seconde.
+de = Der Abschnitt muss mindestens 1 Sekunde lang sein.
+ja = 区間は 1 秒以上にしてください。
+it = La sezione deve durare almeno 1 secondo.
+vi = Đoạn lặp phải dài ít nhất 1 giây.
+ko = 구간은 1초 이상이어야 해요.
+ru = Фрагмент должен длиться не меньше 1 секунды.
+
+[mp4.hint_clip]
+note = The word by L1/R1 on a game clip's player: the clip before, or the next. As short as it can be; album.tab_clips is the same word for several
+en = Clip
+zh-Hans = 片段
+es = Clip
+pt-BR = Clipe
+fr = Clip
+de = Clip
+ja = クリップ
+it = Clip
+vi = Clip
+ko = 클립
+ru = Клип
+
+[mp4.trim_short]
+note = Said when the end set for Trim is less than a second after its start; as mp4.part_short
+en = The new clip must be at least 1 second long.
+zh-Hans = 新片段至少要有 1 秒。
+es = El clip nuevo debe durar al menos 1 segundo.
+pt-BR = O novo clipe deve ter pelo menos 1 segundo.
+fr = Le nouveau clip doit durer au moins 1 seconde.
+de = Der neue Clip muss mindestens 1 Sekunde lang sein.
+ja = 新しいクリップは 1 秒以上にしてください。
+it = La nuova clip deve durare almeno 1 secondo.
+vi = Clip mới phải dài ít nhất 1 giây.
+ko = 새 클립은 1초 이상이어야 해요.
+ru = Новый клип должен длиться не меньше 1 секунды.

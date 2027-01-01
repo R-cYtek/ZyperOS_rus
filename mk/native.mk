@@ -28,7 +28,7 @@ SRC += src/zycast/castfind.c
 SRC += src/device/desk.c src/device/deskface.c src/device/deskcable.c
 # src/main.c and the files split from it, which call into one another: the
 # checks that link the rest of src/ leave them all out.
-MAIN_SRC := src/saver_choice.c src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c src/albumshow.c src/clockscene.c src/clockplace.c src/clockzyper.c src/clockmore.c src/clockfriend.c src/hemisphere.c src/clock_saver.c src/saver_pick.c src/pixelbox.c src/album_show.c src/album_read.c src/album_share.c src/border_page.c src/album_screen.c src/album_view.c src/aout_route.c src/apps_screen.c src/bgm_screen.c src/card2_shelf.c src/album_immich.c src/immich_screen.c \
+MAIN_SRC := src/saver_choice.c src/main.c src/about_screen.c src/albumkeys.c src/albumkeys_screen.c src/albumshow.c src/clockscene.c src/clockplace.c src/clockzyper.c src/clockmore.c src/clockfriend.c src/hemisphere.c src/clock_saver.c src/saver_pick.c src/pixelbox.c src/album_show.c src/album_read.c src/album_share.c src/border_page.c src/album_screen.c src/album_view.c src/clip_screen.c src/aout_route.c src/apps_screen.c src/bgm_screen.c src/card2_shelf.c src/album_immich.c src/immich_screen.c \
             src/capjoin.c src/boardtest_screen.c src/boardtest_script.c src/bt_screen.c src/bt_run.c src/quick_radio.c src/quick.c src/quick_draw.c src/quickart.c src/quickart_tex.c src/quick_tiles.c src/cheats_screen.c src/clock_screen.c src/ctl_channel.c src/ctltab_screen.c \
             src/devmode_screen.c src/devtools_buttons.c src/devtools_clocks.c src/devtools_design.c src/devtools_display.c \
             src/devtools_glyphs.c src/devtools_gpio.c src/devtools_hwcheck.c src/devtools_logs.c src/devtools_memory.c \
@@ -36,7 +36,7 @@ MAIN_SRC := src/saver_choice.c src/main.c src/about_screen.c src/albumkeys.c src
             src/devtools_text.c src/dl_screen.c src/dlcount.c src/gamedel_screen.c src/gameinfo_screen.c \
             src/gamern_screen.c src/hometoast.c src/hotkeys_screen.c src/hover_sweep.c src/hudmenu_screen.c src/ingame_screen.c src/coreopts_page.c src/launch_screen.c \
             src/lights_screen.c src/media_screen.c src/menu_panel.c src/menu_runner.c src/menukeys_screen.c src/morelist.c \
-            src/mp4_screen.c src/mp4home_screen.c src/mp4browse.c src/music_screen.c src/musicdl.c src/mp4idx.c src/mp4thumb.c src/mpage.c src/video_screen.c src/video_player.c \
+            src/mp4_screen.c src/mp4home_screen.c src/mp4browse.c src/music_screen.c src/musicdl.c src/mp4idx.c src/mp4thumb.c src/mpage.c src/video_screen.c src/video_player.c src/vidtape.c \
              src/vidstate.c src/pathrows.c src/vidsubs.c src/nowplaying_looks.c src/nowplaying_screen.c src/pixtape_small_tex.c src/place.c src/player2_screen.c src/p2panel.c src/link_screen.c \
             src/portload.c src/loadstate.c src/tapewords.c src/powerask.c src/powerscreens.c src/premap_home.c src/radl_screen.c src/raplaying.c src/raqueue.c \
             src/reccard.c src/offpanel.c src/record.c src/record_begin.c src/corner.c src/recsign.c src/report_screen.c src/reportsend.c src/reportcard.c src/saver_card.c src/saver_screen.c src/putdown.c src/putdown_home.c src/putdown_page.c src/testbuild_screen.c \

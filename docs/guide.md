@@ -655,11 +655,12 @@ keyboard. There **B** deletes, and with nothing left to delete it closes the
 search, as in every search. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
-**MENU > Controls** lists the buttons in six tabs, each drawn as your
+**MENU > Controls** lists the buttons in eight tabs, each drawn as your
 handheld prints it (the Pixel 2's round SE and ST keys, the Brick's square and
 play keys), with "+" for buttons held together and "," for one press after the
 other.
-**L1** and **R1**, or Left and Right, change the tab. The tabs cover movement, the shelf, games, hotkeys, MP4, and common controls.
+**L1** and **R1**, or Left and Right, change the tab. The tabs cover movement, the shelf, games, hotkeys, MP4, Album, a clip, and common controls.
+**Controls** in MP4's MENU and in Album's opens their own tab.
 The shelf always runs horizontally.
 
 **Changing a button.** The in-game menu's **Controls** tab (MENU in a game, then
@@ -1524,14 +1525,14 @@ goes a system at a time.
 When the card has a picture, Home shows **Album** after **MP4** and before **Ports**.
 Album keeps this position even when the media library is empty.
 It holds every screenshot you take (MENU+L1, under
-Hotkeys above), every recording of a game, and every picture you put in the card's **`Pictures`**
+Hotkeys above), every recording of a game, every clip you save from a rewind, and every picture you put in the card's **`Pictures`**
 folder, PNG or JPEG, in folders of your own if you like. **A** opens it.
 
 - **Library** is every picture, the newest first, under a heading for each
   day: Today, Yesterday, the weekday, then the date, then the month and the
   year for older ones.
 - **Albums** (L1 and R1 change the tab) sorts them: **Favorites**,
-  **Pictures** (your own), **Videos** (your recordings, once you have one),
+  **Pictures** (your own), **Videos** (your recordings and clips, once you have one),
   one album for each game, and **Recently Deleted**. A opens an album and B
   goes back.
 
@@ -1543,11 +1544,29 @@ Systems can hide Album.
 row and every day has its heading. Zoomed out, the pictures are grouped by
 month, then by year. Album remembers the zoom.
 
-**START** with a picture open plays a slideshow from there: each picture for
-six seconds, then a fade into the next, until you press a button.
+**Y** sorts the Library: `Newest First`, `Oldest First`, `Game Name`, `System` or
+`Largest First`.
 
-**MENU** in Album has **Play Slideshow**, **Sort By** (`Newest First` to start with, or `Oldest
-First`), **Zoom**, and **Shortcuts**: which button zooms, and which
+**Select Several**, in MENU, is for many pictures at once. **A** picks one,
+**START** picks all, and **X** has what you can do with them: add them to your favorites,
+delete them, bring them back from Recently Deleted, or save your Immich photos to
+the handheld. **B** leaves it.
+
+**START** with a picture open plays a slideshow from there, with music from your card.
+A song that already plays goes on. With none, your favorite songs play.
+
+| Button | What it does |
+|---|---|
+| **A** | pauses the pictures and the music, and plays on |
+| **Left** and **Right** | the picture before and the next one |
+| **L1** and **R1** | the song before and the next one |
+| **X** | **Music** (your favorites, all songs, a playlist, an album or `Off`), **Each Picture** (3, 6 or 10 seconds), **Order** and **Song Names** |
+| **B** | ends it |
+
+MP4 keeps its own place: after the slideshow, its song is where it was.
+
+**MENU** in Album also has **Play Slideshow**, **Sort By**, **Zoom**, **Controls**
+(every button of Album), and **Shortcuts**: which button zooms, and which
 changes the tab or the day. Press A on one, then the button you
 want for it: L1, R1, L2, R2 or START. If another shortcut has that
 button, Album asks to swap them. **Reset Shortcuts** puts them all back.
@@ -1562,6 +1581,32 @@ A recording has a play mark: there **A** plays it and pauses it, and the bar
 at the foot shows where it is. The name and the strip go away while it plays,
 and any button brings them back, or only **A** if you hid them. Music that was playing in MP4 waits, and goes
 on when you leave the recording. A recording does not zoom.
+
+A **clip** has a play mark too. It is the last 30 seconds of a game, saved
+with X while you hold Rewind (Rewind, below). It is not a video: the game
+itself plays it, so it is sharp and small. **A** plays it, and then:
+
+| Button | What it does |
+|---|---|
+| **A** | pauses, and plays on |
+| **L2** and **R2**, held | rewind and fast forward, with sound |
+| **Left** and **Right** | a tap goes 5 seconds back or ahead, or one picture while it is paused. Held, they run through the whole clip in about 2 seconds, with no sound |
+| **Y** | slow motion |
+| **L1** and **R1** | the clip before and the clip after |
+| **X** | the clip's menu |
+| **B** | back to Album |
+
+The menu has **Play from Here**, which lets you play the game from that
+moment. It is a practice run: nothing you do there is saved. MENU there has
+**Continue** and **Back to Clip**. The menu also has **Loop** (`Off`, `Whole
+Clip` or `Section`); **Save This Frame**, a screenshot of it; **Trim**, which
+saves a part as a new clip; **Name**; and **Export as Video**, which makes an
+MP4 to share and keeps the clip. Your save, your resume point and your play
+time are never touched. A clip needs its game on the card, and the emulator it
+was made with: after an update that changes that emulator, Album says so and
+the clip shows only its picture. Clips do not go to [Immich](#immich); export
+one as a video for that.
+
 **X** opens **Details**, here and on the page:
 
 | Row | What it does |
@@ -1852,13 +1897,19 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   Advance, the six-button switch on TurboGrafx-16, and keypad 3 and 1 on Atari
   5200 (L1 still shows the whole keypad).
 - **While you hold Rewind:** Left and Right step one picture at a time, Up and
-  Down jump to a save or a mark, A sets a mark, B goes back to it and times
-  each try, and X saves the tape so far as a video. A mark lasts as long as the
+  Down jump to a save or a mark, A sets a mark, and B goes back to it and
+  times each try. A mark lasts as long as the
   tape does (**Rewind Length**). B keeps the game as it was first, for **Undo
   Load** in the menu, and does not go back past a save the game made since.
   There are no marks where the emulator keeps the save to itself, as ZyperOS
   cannot see it there: Neo Geo Pocket, Atari Lynx, Pokémon Mini, arcade, MAME,
   Neo Geo, MSX2, 3DO and PICO-8.
+- **Save a clip:** press X while you hold Rewind. It saves the last 30
+  seconds of play, wherever on the tape you are, and
+  [Album](#album) plays it. NO CLIP / IN THIS GAME means that the game's
+  emulator cannot play one back as you played it, or that nobody has
+  measured it yet: Doom, Vectrex, Nintendo DS, Arcade, Neo Geo,
+  Neo Geo CD, J2ME and emulators you added yourself.
 - **After a Load or a Reset:** rewind to before it, and it is undone.
 
 **Rewind and Speed > Button Guide** lists all of these with your own buttons.
@@ -3761,8 +3812,8 @@ folders' names, as before.
 MENU, anywhere in MP4, opens MP4's menu, with the rows that fit where you
 are. **Player Look** and **Tape Style** come first wherever there are songs,
 then **Sleep Timer**, **Equalizer** and **Lock Screen**, then **Album Art**
-and **Get Lyrics** (below) and **Rescan Folder** for music copied on while
-the handheld was running, and **Quit** last. Video pages also have **Repeat**.
+and **Get Lyrics** (below), **Rescan Folder** for music copied on while
+the handheld was running, **Controls** for MP4's buttons, and **Quit** last. Video pages also have **Repeat**.
 
 **Shuffle All**, the Library's last row, plays every song on the card in a
 random order.

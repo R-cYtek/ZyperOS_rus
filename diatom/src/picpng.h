@@ -31,17 +31,24 @@ static inline uint8_t *png_chunk(uint8_t *out, const char *type, const uint8_t *
 	return out + 12 + n;
 }
 
+/* A chunk beside the picture's own, as a clip has its game and its tape in
+ * one: `early` right after the header, or last */
+typedef struct { const char *type; const uint8_t *p; uint32_t n; int early; } png_more;
+
 /* `w` x `h` pixels, the top row first, `pitch` bytes a row, `bpp` bytes a
- * pixel (2: RGB565, 4: XRGB8888); malloc'd, NULL when it could not be */
-static inline uint8_t *pic_png(const void *px, int w, int h, size_t pitch, int bpp, size_t *len)
+ * pixel (2: RGB565, 4: XRGB8888), and `nmore` chunks more; malloc'd, NULL
+ * when it could not be */
+static inline uint8_t *pic_png_more(const void *px, int w, int h, size_t pitch, int bpp, const png_more *more, int nmore, size_t *len)
 {
 	static const uint8_t SIG[8] = { 137, 'P', 'N', 'G', 13, 10, 26, 10 };
 	const size_t row = (size_t)w * 3 + 1, raw_n = row * (size_t)h;
 	uint8_t *raw, *out, *o, ihdr[13];
+	size_t extra = 0;
 	uLongf zn;
-	int x, y;
+	int x, y, i;
 
 	*len = 0;
+	for (i = 0; i < nmore; i++) extra += 12 + (size_t)more[i].n;
 	if (!px || w <= 0 || h <= 0 || !(raw = malloc(raw_n))) return NULL;
 	for (y = 0; y < h; y++) {
 		uint8_t *r = raw + (size_t)y * row;
@@ -65,21 +72,29 @@ static inline uint8_t *pic_png(const void *px, int w, int h, size_t pitch, int b
 		}
 	}
 	zn = compressBound((uLong)raw_n);
-	if (!(out = malloc(8 + 25 + 12 + zn + 12))) { free(raw); return NULL; }
+	if (!(out = malloc(8 + 25 + 12 + zn + 12 + extra))) { free(raw); return NULL; }
 	memcpy(out, SIG, 8);
 	png_u32(ihdr, (uint32_t)w);
 	png_u32(ihdr + 4, (uint32_t)h);
 	ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;   /* 8-bit RGB */
 	o = png_chunk(out + 8, "IHDR", ihdr, 13);
+	for (i = 0; i < nmore; i++) if (more[i].early) o = png_chunk(o, more[i].type, more[i].p, more[i].n);
 	if (compress2(o + 8, &zn, raw, (uLong)raw_n, 6) != Z_OK) { free(raw); free(out); return NULL; }
 	free(raw);
 	/* the IDAT written in place: its data is already at o + 8 */
 	png_u32(o, (uint32_t)zn);
 	memcpy(o + 4, "IDAT", 4);
 	png_u32(o + 8 + zn, (uint32_t)crc32(0L, o + 4, (uInt)(4 + zn)));
-	o = png_chunk(o + 12 + zn, "IEND", NULL, 0);
+	o += 12 + zn;
+	for (i = 0; i < nmore; i++) if (!more[i].early) o = png_chunk(o, more[i].type, more[i].p, more[i].n);
+	o = png_chunk(o, "IEND", NULL, 0);
 	*len = (size_t)(o - out);
 	return out;
+}
+
+static inline uint8_t *pic_png(const void *px, int w, int h, size_t pitch, int bpp, size_t *len)
+{
+	return pic_png_more(px, w, h, pitch, bpp, NULL, 0, len);
 }
 
 #endif

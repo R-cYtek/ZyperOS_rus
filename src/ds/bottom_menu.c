@@ -3,6 +3,7 @@
 #include "ds/bottom_menu.h"
 
 #include "ds/focus.h"
+#include "ds/glyph.h"
 #include "ds/layout.h"
 #include "ds/mark.h"
 #include "ds/panel.h"
@@ -76,6 +77,12 @@ void ds_bottom_menu_draw(SDL_Renderer *r, const ds_bottom_menu *m, unsigned now)
 		if (on)
 			ui_round_rect(r, &(SDL_Rect){ x + DS_BOTTOM_FILL_IN, ry, w - 2 * DS_BOTTOM_FILL_IN, DS_BOTTOM_ROW },
 			              DS_RADIUS_ROW, ui_col(theme()->accent, 255));
+		if (first + k + 1 == m->check) {
+			const int side = ui_cap_height(rowf) * 6 / 5;
+
+			ui_glyph_draw(r, UI_GLYPH_CHECK, x + w - DS_BOTTOM_PAD - side / 2, ry + DS_BOTTOM_ROW / 2, side, on ? over : UI_TEXT);
+			room -= side + DS_BOTTOM_VALUE_GAP;
+		}
 		if (q->value) {
 			ui_text(r, rowf, q->value, x + w - DS_BOTTOM_PAD, cy, 1, on ? over : UI_TEXT_DIM);
 			room -= ui_text_width(rowf, q->value) + DS_BOTTOM_VALUE_GAP;

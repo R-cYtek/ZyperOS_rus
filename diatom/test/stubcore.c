@@ -73,6 +73,15 @@
  * state, written to the file as the game is left, and never shown as SAVE_RAM
  * (test/rewindkept.py).
  *
+ * STUBCORE_KEEPS=file, card or folder: it asks for the save folder and writes
+ * there itself as the game is left, a file named after the game, a memory card
+ * with no SAVE_RAM shown, or a folder with two files, and each has one more
+ * than it read as the game loaded. STUBCORE_ASKS=open, init or load: when it
+ * asks. It copies the answer, so one from before a game's load is its folder
+ * for as long as the library is open, as Beetle NeoPop's and Snes9x's is
+ * (test/clipsaves.py). STUBCORE_KEEPS=late: it keeps the answer's pointer, and
+ * writes its game's file there only as it is put down.
+ *
  * And a rumble, STUBCORE_RUMBLE=30:on,60:off: the motor on and off on those
  * frames, as an N64 Rumble Pak game under ParallelN64 asks for it (see
  * rumble_configure below; test/rumble.py).
@@ -161,6 +170,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -203,6 +213,63 @@ static uint8_t  save_val;
 static bool     save_apart;
 /* STUBCORE_SAVE_OWN: the file the core itself keeps the battery RAM in */
 static const char *save_own(void) { return getenv("STUBCORE_SAVE_OWN"); }
+/* STUBCORE_KEEPS and STUBCORE_ASKS: what it writes by itself, where the
+ * frontend said when it asked */
+static char     keeps_dir[1024], keeps_path[2048], keeps_info[2048];
+static int      keeps_n;
+static const char *keeps_told;         /* the answer itself, not copied */
+static char     keeps_late[256];       /* "late": its file's name, until the core is put down */
+
+static void keeps_ask(const char *when)
+{
+	const char *asks = getenv("STUBCORE_ASKS"), *dir = NULL;
+
+	if (!getenv("STUBCORE_KEEPS") || !asks || strcmp(asks, when) || !env) return;
+	if (env(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &dir) && dir) snprintf(keeps_dir, sizeof keeps_dir, "%s", keeps_told = dir);
+	fprintf(stderr, "stubcore: %s: the save folder is %s\n", when, keeps_dir);
+}
+
+static void keeps_load(const char *rom)
+{
+	const char *kind = getenv("STUBCORE_KEEPS"), *base = rom ? strrchr(rom, '/') : NULL;
+	char at[1200];
+	FILE *f;
+
+	keeps_path[0] = keeps_info[0] = '\0';
+	keeps_n = 0;
+	if (!kind || !keeps_dir[0]) return;
+	if (!strcmp(kind, "late")) { snprintf(keeps_late, sizeof keeps_late, "%s.late", base ? base + 1 : "game"); return; }
+	base = base ? base + 1 : rom ? rom : "game";
+	if (!strcmp(kind, "folder")) {
+		snprintf(at, sizeof at, "%s/STUB", keeps_dir);
+		mkdir(at, 0755);
+		snprintf(at, sizeof at, "%s/STUB/%s", keeps_dir, base);
+		mkdir(at, 0755);
+		snprintf(keeps_path, sizeof keeps_path, "%s/DATA.BIN", at);
+		snprintf(keeps_info, sizeof keeps_info, "%s/INFO.BIN", at);
+	} else {
+		snprintf(keeps_path, sizeof keeps_path, "%s/%s.%s", keeps_dir, base, strcmp(kind, "card") ? "own" : "card");
+	}
+	if ((f = fopen(keeps_path, "r"))) {
+		if (fscanf(f, "%d", &keeps_n) != 1) keeps_n = 0;
+		fclose(f);
+	}
+}
+
+static void keeps_write(void)
+{
+	FILE *f;
+
+	if (keeps_path[0] && (f = fopen(keeps_path, "w"))) {
+		fprintf(f, "%d\n", keeps_n + 1);
+		fclose(f);
+	}
+	if (keeps_info[0] && (f = fopen(keeps_info, "w"))) {
+		fprintf(f, "left at frame %u\n", frame);
+		fclose(f);
+	}
+}
+
 static uint8_t  late_sram[512];
 static long     late_at = -1;          /* STUBCORE_LATE_SRAM, or -1 */
 static void     mbc3_load(void);          /* STUBCORE_MBC3, below */
@@ -304,6 +371,7 @@ void retro_set_environment(retro_environment_t cb)
 	const char *np = getenv("STUBCORE_PORTS");
 
 	env = cb;
+	keeps_ask("open");
 	cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
 	/* As real cores declare theirs, from inside this call */
 	cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, getenv("STUBCORE_MGBA") ? &mgba_opts : getenv("STUBCORE_LINK") ? &link_opts : &probe_opts);
@@ -482,11 +550,24 @@ void retro_init(void)
 {
 	core_renames_thread();
 	frame = 0;
+	keeps_ask("init");
 	/* From retro_init and from nowhere else, as pcsx_rearmed does it: a
 	 * resident core never says this again, which is the case worth testing. */
 	tray_hand_over(false);
 }
-void retro_deinit(void) { }
+void retro_deinit(void)
+{
+	char path[1400];
+	FILE *f;
+
+	if (!keeps_late[0] || !keeps_told) return;
+	snprintf(path, sizeof path, "%s/%s", keeps_told, keeps_late);
+	if ((f = fopen(path, "w"))) {
+		fprintf(f, "1 put down after frame %u\n", frame);
+		fclose(f);
+	}
+	keeps_late[0] = '\0';
+}
 unsigned retro_api_version(void) { return RETRO_API_VERSION; }
 
 void retro_get_system_info(struct retro_system_info *info)
@@ -916,6 +997,8 @@ bool retro_load_game(const struct retro_game_info *game)
 	}
 	crash_configure();
 	heap_take();
+	keeps_ask("load");
+	keeps_load(game ? game->path : NULL);
 	{
 		const char *e = getenv("STUBCORE_LOAD_MS");
 		long ms = e && *e ? strtol(e, NULL, 10) : 0;
@@ -1110,6 +1193,7 @@ void retro_unload_game(void)
 			fclose(f);
 		}
 	}
+	keeps_write();
 	mic_unload();
 	heap_give();
 	if (shown_log) fclose(shown_log);
@@ -1122,13 +1206,22 @@ unsigned retro_get_region(void) { return RETRO_REGION_PAL; }
  * out as a core's memory often is - mostly zeros, a stretch of something
  * every 4 KB - so a state is big enough to be packed (test/states.py). A
  * state handed back with any of them changed, or fewer of them, is refused,
- * as a core refuses a broken state: what the core is given is what it gave. */
+ * as a core refuses a broken state: what the core is given is what it gave.
+ * "n noise": all of them of a kind that does not pack. */
 static size_t state_pad(void)
 {
 	const char *e = getenv("STUBCORE_STATE_PAD");
 	return e && *e ? (size_t)strtoul(e, NULL, 10) : 0;
 }
-static uint8_t pad_byte(size_t i) { return (i % 4096) < 512 ? (uint8_t)(i * 31 >> 3) : 0; }
+static uint8_t pad_byte(size_t i)
+{
+	static int noise = -1;
+	uint32_t x = (uint32_t)i * 2654435761u;
+
+	if (noise < 0) noise = strstr(getenv("STUBCORE_STATE_PAD") ? getenv("STUBCORE_STATE_PAD") : "", "noise") != NULL;
+	x = (x ^ x >> 15) * 2246822507u;
+	return noise ? (uint8_t)(x >> 24) : (i % 4096) < 512 ? (uint8_t)(i * 31 >> 3) : 0;
+}
 
 size_t retro_serialize_size(void) { return getenv("STUBCORE_NO_STATE") ? 0 : sizeof frame + state_pad() + save_n; }
 bool retro_serialize(void *d, size_t n)
@@ -1424,7 +1517,7 @@ void *retro_get_memory_data(unsigned id)
 	if (mbc3_mode() && id == RETRO_MEMORY_RTC)
 		return mbc3_mode() == 1 ? (void *)(mbc3_save + 0x8000) : (void *)&mbc3_base;
 	if (id == RETRO_MEMORY_RTC) return rtc_here() ? rtc_mem : NULL;
-	if (save_own() && id == RETRO_MEMORY_SAVE_RAM) return NULL;
+	if ((save_own() || getenv("STUBCORE_KEEPS")) && id == RETRO_MEMORY_SAVE_RAM) return NULL;
 	if (save_n && id == RETRO_MEMORY_SAVE_RAM) return save_ram;
 	if (id == RETRO_MEMORY_SAVE_RAM) return late_here() ? late_sram : NULL;
 	return id == RETRO_MEMORY_SYSTEM_RAM ? sysram : NULL;
@@ -1435,7 +1528,7 @@ size_t retro_get_memory_size(unsigned id)
 	if (mbc3_mode() && id == RETRO_MEMORY_SAVE_RAM) return 0x8000;
 	if (mbc3_mode() && id == RETRO_MEMORY_RTC) return mbc3_mode() == 1 ? 48 : sizeof mbc3_base;
 	if (id == RETRO_MEMORY_RTC) return rtc_here() ? sizeof rtc_mem : 0;
-	if (save_own() && id == RETRO_MEMORY_SAVE_RAM) return 0;
+	if ((save_own() || getenv("STUBCORE_KEEPS")) && id == RETRO_MEMORY_SAVE_RAM) return 0;
 	if (save_n && id == RETRO_MEMORY_SAVE_RAM) return save_n;
 	if (id == RETRO_MEMORY_SAVE_RAM) return late_here() ? sizeof late_sram : 0;
 	return id == RETRO_MEMORY_SYSTEM_RAM ? sizeof sysram : 0;

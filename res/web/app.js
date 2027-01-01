@@ -1051,6 +1051,12 @@ function albumDraw() {
 		b.setAttribute('aria-label', b.title);
 		b.setAttribute('aria-pressed', 'false');
 		const type = movieType(e.p);
+		if (/\.clip$/i.test(e.p)) {
+			const s = document.createElement('span');
+			s.className = 'len';
+			s.textContent = '▶';
+			b.append(s);
+		}
 		if (!type) {
 			const i = document.createElement('img');
 			i.alt = '';

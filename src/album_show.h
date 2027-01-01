@@ -13,8 +13,9 @@
 /* The art workers' place for its pictures; idx the picture's in its list */
 #define ALBUM_SHOW_SYS (-213)
 
-/* From place `at` of the list in sight until a button is pressed; the place
- * it was on then, for the focus */
+/* From place `at` of the list in sight until B; the place it was on then,
+ * for the focus. A holds it, Left and Right turn the picture, L1 and R1 the
+ * song, and X opens its Details: the music, how long each stays, the order. */
 int album_show(album_state *st, int at);
 
 /* A picture read for it (src/album_screen.c's album_put) */
@@ -45,8 +46,9 @@ bool album_saver_own_screens(void);
 bool album_saver_stand_in(app *a, const char *from);
 void album_saver_end(void);
 
-/* One frame for a host shot, half way from the first picture to the next
- * with `fade` */
-void album_show_shot(album_state *st, bool fade);
+/* One frame for a host shot: "" the first picture, "-fade" half way to the
+ * next, "-keys" with its controls, "-song" as a song begins with the
+ * picture, "-details" and "-music" its menus */
+void album_show_shot(album_state *st, const char *what);
 
 #endif

@@ -1190,7 +1190,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **GPU shaders.** Add the profile's `gpu_shaders`; its row in `tools/gpu-upright-check.py`'s `PORTS`. Check: `make check-gpu-upright`. Say it in [the guide](guide.md#shaders).
 - **GPU consoles (N64, Dreamcast, PSP, Saturn).** Add the profile's `gpu_frames`. Check: `make check-gpuframes`.
 - **PSP on Vulkan.** Add `BR2_PACKAGE_MESA3D_PX2_PANVK` in its image (Mali-G31 with Panfrost), and `coreopt.PSP.ppsspp_backend` in its core options (`src/device/pixel2_coreopts.c`). Check: `make check-diatom`.
-- **Album.** Add nothing. Check: `make check-album`, `make check-album-walk`.
+- **Album.** Add nothing. Check: `make check-album`, `make check-album-walk`, `make check-clip-walk`.
 - **Recording the whole screen.** Add `DEV_HELPER_ZYCAP` in its build, where its display is a DRM panel or the A133's framebuffer, and `REC_SCREEN` in `rec_measured` once it passed what `src/recsys.h` asks. Check: `make check-zycap`, `make check-sysrec`.
 - **Clock screensaver.** Add nothing. Check: `make check-saver`.
 - **Picture on a TV.** Add the kernel's driver of its video output, and `plat_display_changed` in its platform layer.
@@ -1198,7 +1198,7 @@ For every handheld, whatever it has: its column comes by itself once it is in `c
 - **Music player.** Add nothing: it comes with the launcher. Check: `make check-music-pages`, `make check-mp4index`.
 - **Shows and films in MP4.** Add nothing: it comes with the launcher; `video_big` once the videos it cannot keep up with are measured. Check: `make check-video-pages`, `make check-vidwatch`.
 - **Fast Forward Sound.** Add nothing. Diatom and the launcher's hotkeys provide it. Check: `make -C diatom check-fastforward`, `make check-hotkeys`. Say it in [the guide](guide.md#in-a-game).
-- **Rewind and Slow Motion.** Add nothing. Diatom and the launcher's Rewind and Speed page provide it. Check: `make -C diatom check-rewind`, `make check-hotkeys`. Say it in [the guide](guide.md#in-a-game).
+- **Rewind and Slow Motion.** Add nothing. Diatom and the launcher's Rewind and Speed page provide it. A core of its own build gets its row with `mk/clipcores-check.sh`. Check: `make -C diatom check-rewind`, `make check-hotkeys`, `make check-clipcores`. Say it in [the guide](guide.md#in-a-game).
 - **Game Volume.** Add nothing to the profile. Build the launcher, Diatom and mp4d together so `mk/payload.sh` includes `mix-v1`. Check: `make check-pcmmix` on Linux, `make check-audioout`. Say it in [the guide](guide.md#mp4).
 - **Speakers.** Add the profile's `speaker_mono`. Check: `make check-audioout`.
 - **Headphones noticed when they go in.** Add the jack's line in its tree, and `RK_JACK` or `plat_headphones_present` in its platform layer. Check: `make check-audioout`.

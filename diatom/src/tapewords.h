@@ -5,7 +5,7 @@
  * has no file: its words are the recorder's own letters (tapefont.h).
  *
  * A line is found by its English words, so what says them is the same in every
- * language. REW, FF, SLOW, INDEX and STILL are a recorder's marks and stay.
+ * language. REW, FF, SLOW, INDEX, STILL and JOG are a recorder's marks and stay.
  *
  * The file, little-endian, written whole and renamed into place:
  *

@@ -52,8 +52,8 @@ enum { HKR_FF_SPEED = 120, HKR_FF_SOUND, HKR_REWIND, HKR_LENGTH, HKR_SLOW, HKR_V
 /* The Button Guide's rows: what every button does as a game is played, and
  * then with Rewind held */
 enum { HKR_G_REWIND = 140, HKR_G_SLOW, HKR_G_FF, HKR_G_FF_ON, HKR_G_RULE, HKR_G_WHILE,
-       HKR_G_FORWARD, HKR_G_PICTURE, HKR_G_MARK, HKR_G_RETRY, HKR_G_JUMP, HKR_G_UNDO,
-       HKR_G_CUT, HKR_G_VIDEO, HKR_G_END };
+       HKR_G_FORWARD, HKR_G_PICTURE, HKR_G_MARK, HKR_G_RETRY, HKR_G_JUMP, HKR_G_CLIP, HKR_G_UNDO,
+       HKR_G_CUT, HKR_G_END };
 #define GUIDE_ROWS (HKR_G_END - HKR_G_REWIND)
 
 typedef struct {
@@ -275,9 +275,9 @@ static str_id speed_foot_id(const hk_page *p, int id)
 	case HKR_G_MARK:   return S_SPEED_G_MARK_NOTE;
 	case HKR_G_RETRY:  return S_SPEED_G_RETRY_NOTE;
 	case HKR_G_JUMP:   return S_SPEED_G_JUMP_NOTE;
+	case HKR_G_CLIP:   return S_SPEED_G_CLIP_NOTE;
 	case HKR_G_UNDO:   return S_SPEED_G_UNDO_NOTE;
 	case HKR_G_CUT:    return S_SPEED_G_CUT_NOTE;
-	case HKR_G_VIDEO:  return S_SPEED_G_VIDEO_NOTE;
 	case HKR_SAVES:    return (p->s ? p->s->rewind_on : t.saves != HK_RW_ON) ? S_SPEED_SAVES_NOTE : S_SPEED_SAVES_BIG_NOTE;
 	default:           return S_COUNT;
 	}
@@ -499,8 +499,8 @@ static int guide_build(void *ctx, menu_row *rows, int max, const char **heading)
 	static const struct { int id; str_id name; const char *keys; } HELD[] = {
 		{ HKR_G_FORWARD, S_SPEED_G_FORWARD, "R2" }, { HKR_G_PICTURE, S_SPEED_G_PICTURE, "< >" },
 		{ HKR_G_MARK, S_SPEED_G_MARK, "A" }, { HKR_G_RETRY, S_SPEED_G_RETRY, "B" },
-		{ HKR_G_JUMP, S_SPEED_G_JUMP, "^ v" }, { HKR_G_UNDO, S_SPEED_G_UNDO, "Y" },
-		{ HKR_G_VIDEO, S_SPEED_G_VIDEO, "X" }
+		{ HKR_G_JUMP, S_SPEED_G_JUMP, "^ v" }, { HKR_G_CLIP, S_SPEED_G_CLIP, "X" },
+		{ HKR_G_UNDO, S_SPEED_G_UNDO, "Y" }
 	};
 	hk_page *p = ctx;
 	const bool gpu = p->s && p->s->needs_gpu_frames;

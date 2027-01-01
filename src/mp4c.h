@@ -44,6 +44,8 @@ typedef struct {
 void mp4c_init(const char *mp4_bin, const char *root);
 
 void mp4c_poll(void);
+/* `fn` at the end of each, under every screen that polls: NULL for none */
+void mp4c_polled_by(void (*fn)(void));
 
 /* Queue `n` tracks - paths relative to the root - and play from `start`,
  * `at` seconds into it. The launcher's copies; the caller's array may go away.
@@ -109,16 +111,31 @@ void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, co
  * middle of a song too, and mp4c_aside_end puts it back: playing where it
  * was if it was playing, paused if it was paused. While one is on, every
  * call here is about it (mp4c_toggle, mp4c_now), it plays through once
- * whatever Repeat says, and nothing keeps its place or MP4's (book_keep). A
- * second one takes the first one's place. */
-void mp4c_aside(const char *path);
+ * whatever Repeat says (but for mp4c_aside_loop), and nothing keeps its
+ * place or MP4's (book_keep). A second one takes the first one's place. It
+ * plays from second `at`. */
+void mp4c_aside(const char *path, double at);
+/* Round again at its end, this one alone: MP4's Repeat stays as it is */
+void mp4c_aside_loop(bool on);
+bool mp4c_aside_loops(void);
+/* The same, standing there */
+void mp4c_aside_held(const char *path, double at);
+/* The same for the slideshow's music: a list of songs, round and round, or
+ * `shuffled`. A second list takes the place of the first. */
+void mp4c_aside_songs(const char *const *paths, int n, bool shuffled);
+/* ...and for silence in place of what played */
+void mp4c_aside_quiet(void);
 void mp4c_aside_end(void);
+/* MP4 was asked for a queue of its own meanwhile (Quick Settings opens it
+ * over a slideshow too): that one stays, and the songs beside it are over */
+void mp4c_aside_over(void);
 bool mp4c_aside_on(void);
-/* Which PLAY owns Album's frames, or zero until the command goes out. */
-unsigned mp4c_aside_play(void);
 /* A PLAY or a RESUME on its way: asked for, and MP4 has not said yet what
  * came of it (it may still be starting) */
 bool mp4c_waiting(void);
+/* A video's PLAY on its way: mp4c_toggle holds it as it opens, and lets it go
+ * again, before anything of it is heard */
+bool mp4c_opening(void);
 
 /* Whether the file playing has a picture: MP4's video. */
 bool mp4c_video(void);
@@ -251,6 +268,13 @@ void mp4c_go_on(void);
 void mp4c_next(void);
 void mp4c_prev(void);
 void mp4c_seek_by(double delta);
+/* A video rewound (below 0) or run forward at `x` of its seconds a second,
+ * silent, until 0: it plays, or stands, on from the picture that is out.
+ * Asked every pass, sent as it changes. And, paused, the picture after the
+ * one shown (1) or before it (-1). */
+void mp4c_wind(double x);
+double mp4c_winding(void);
+void mp4c_step(int by);
 void mp4c_stop(void);
 /* A change of folder type invalidates any video queue containing files
  * under it. Check every member, including files after the current one. */

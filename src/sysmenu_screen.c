@@ -17,6 +17,7 @@
 #include "ds/colorref.h"
 #include "ds/scale.h"
 
+#include "about_screen.h"
 #include "aout_route.h"
 #include "eq.h"
 #include "mp4lib.h"
@@ -89,6 +90,7 @@
 #include "strength.h"
 #include "tour_screen.h"
 #include "ui.h"
+#include "video_screen.h"
 #include "uisound.h"
 #include "update_screen.h"
 #include "usblink.h"
@@ -2875,8 +2877,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				if (d) {
 					int i = (repeat_at() + d + 3) % 3;
 
-					mp4c_set_video_mode(REPEAT_MODE[i]);
-					db_set_str(db_dev(), "video.mode", MP4_MODES[REPEAT_MODE[i]].key);
+					video_repeat_set(REPEAT_MODE[i]);
 				}
 				return MENU_STAY;
 			} else if (id == SMM_SLEEP) {
@@ -2902,6 +2903,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				if (key != IN_ACCEPT) return MENU_STAY;
 				if (id == SMM_ART) { album_art_screen(a); return MENU_STAY; }
 				if (id == SMM_LYRICS) { music_lyrics_get(a); return MENU_STAY; }
+				if (id == SMM_CONTROLS) { controls_screen_at(a, CTL_MP4); return MENU_STAY; }
 				if (id != SMM_RESCAN) return MENU_STAY;
 				wait_panel(a, "MP4", T(S_LIBRARY_SCANNING));
 				rescan_all(a);

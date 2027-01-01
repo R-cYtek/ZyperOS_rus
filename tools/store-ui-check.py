@@ -1506,9 +1506,9 @@ def part_wiring(tmp):
     back = back[:back.index('\n}\n')]
     launch = (ROOT / 'src/launch_screen.c').read_text()
     check('STM_CMD_AUTO' in back and 'STM_CMD_ART' in back and 'SIGTERM' in back and
-          launch.count('stq_stand_back();') == 3 and
+          launch.count('stq_stand_back();') == 4 and
           launch.index('stq_stand_back();\n\tlate_work_game_open();') > 0,
-          'and what the store does by itself is told to stop where a game, a port or an app starts')
+          'and what the store does by itself is told to stop where a game, a clip, a port or an app starts')
     apps = (ROOT / 'src/apps_screen.c').read_text()
     built = apps[apps.index('int apps_shelf_entries('):]
     built = built[:built.index('\n}\n')]

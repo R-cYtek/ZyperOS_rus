@@ -221,6 +221,8 @@ KNOWN = {
     # typed, and then the player's own titles, shown as a game's name is
     "gamern_screen.c:rename_shown": "no: a game's name",
     "gamern_screen.c:game_rename": "no: a game's name",
+    "clip_screen.c:rename_clip": "no: a clip's name",
+    "clip_screen.c:video_of": "see nowplaying_screen.c:np_draw_video",
     "collect_screen.c:ask_name": "no: a collection's name",
     "music_screen.c:new_playlist": "no: a playlist's name",
     "music_screen.c:lists_x": "no: a playlist's name",
@@ -260,6 +262,8 @@ KNOWN = {
     "hometoast.c:px_make": "g_first.secret = it->secret || names(it->head) || names(it->body);",
     "hometoast.c:put": "if (m->secret) private_mark();",
     # The lock never captures the previous page. Clear it even on a failed texture upload.
+    # A video of Immich's by its name, in the player and under its Details
+    "nowplaying_screen.c:np_draw_video": "if (vplay_side_secret()) private_mark();",
     "nowplaying_screen.c:lock_panel": "lock_clock(a, l, mn, seconds, power ? &off : NULL);",
     "nowplaying_screen.c:lock_clock": "clock_lock_draw(a, l->now, !off && (!kind || kind == OSDBAR_UNLOCK), &ink);",
     "clock_saver.c:clock_lock_draw": "clock_draw(a, now, true, date);",
@@ -338,6 +342,7 @@ KNOWN = {
     "album_show.c:draw_slide": "if (alb_from_immich(it)) private_mark();",
     "album_show.c:draw_words": "if (alb_from_immich(w->it[d->i])) private_mark();",
     "album_show.c:slide_want": "see album_show.c:draw_slide",
+    "album_show.c:draw_keys": "if (d->i >= 0 && alb_from_immich(w->it[d->i])) private_mark();",
     # Share Screen: its code, and the names of TVs
     "sharepanel.c:code_draw": "private_mark();",
     "shareview_screen.c:screenshare_show": "see sharepanel.c:code_draw",
@@ -647,7 +652,7 @@ Clear the second stage without losing a life. | Reach the fortress above the clo
 Beat the Koma Faction's general in the arena on Hard, with no  | continues, no items and no help from a second player, and do it
 before the timer reaches thirty seconds.\\n\\nYour score must be  | higher than the arena's own for the stage, or it does not count.
 firmware.bin | Celeste | my-game.zip | Retro Racer X | Fixture (Japan) | Midgarsormr | Castlevania - Symphony of the Night | Tobu Tobu Girl | Tobu Tobu Girl.gb
-Rainy Night.mp3 | Stardew Valley | Super Metroid | Super Metroid (USA) | Hagane: The Final Conflict
+Rainy Night.mp3 | Stardew Valley | Super Metroid | Super Metroid (USA) | /SNES/Super Metroid (USA) 2026-11-20 21.39.02.mp4 | Hagane: The Final Conflict
 Contra (USA).zip | receiving Contra (USA).zip | PICO-8 | pico-8_0.2.7_windows.zip | pico-8_0.2.7_raspi.zip | DTOV
 Mega Man 3 | Mega Man 2 | Tetris | Metal Gear | Castlevania | Tekken | Crash | Tony Hawk | Spyro
 Neon Harbor | The Lowlights | Paper Satellites | Mira Vale | Slow Static | Coastline Radio | Juno Park | Afterglow Sessions
@@ -712,6 +717,8 @@ To post your best score | To copy your files | To fetch a cover for a book you n
     "why a picture of the store is not read, in the log": """
 no plain file | over a picture's size | no PNG | no memory | it does not read | IHDR | a size no picture of an app has
 not the size its header says""",
+    "an order of Album's Library, and a song its slideshow plays, by the word the code has for it": "newest | oldest | game | system | largest | fav",
+    "where a video of a server's is while it plays, which no screen shows": ".far/1",
     "a tab of the store and what it stands at, by the word the code has for it": """
 games | apps | tools | installed | loading | offline | nostore | needs-system | failed | none-yet | closed""",
     "a file, a folder or a card of the launcher's own": """

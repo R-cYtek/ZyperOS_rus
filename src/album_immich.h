@@ -77,6 +77,11 @@ void album_imm_video_mark(SDL_Renderer *r, const SDL_Rect *q, int ms);
 
 /* Save to Handheld: a copy into Pictures/, under its date, over nothing */
 bool album_imm_save(album_state *st, int i);
+/* The same for all that Select Several picked: each as it comes, a pass of the
+ * page at a time (never under the viewer), and said once at the end. Left
+ * before that, those that came stay. */
+bool album_imm_save_all(album_state *st);
+void album_imm_save_pass(album_state *st);
 
 /* ---- the backup's marks on the card's pictures ----------------------------- */
 

@@ -89,11 +89,7 @@ void record_run_keys(const system_cfg *s, const char *shots, char *keys, size_t 
 		snprintf(add, sizeof add, "recwhole=%d\trecms=%ld", g_told, sysrec_ms());
 		key_on(keys, n, add);
 	}
-	if (!encoder(bin, sizeof bin)) return;
-	/* And a video off a rewind's tape, which asks no system */
-	snprintf(add, sizeof add, "clip=%s", bin);
-	key_on(keys, n, add);
-	if (on == RECSYS_NONE) return;
+	if (on == RECSYS_NONE || !encoder(bin, sizeof bin)) return;
 	if (on == RECSYS_OFF) snprintf(add, sizeof add, "rec=off");
 	else snprintf(add, sizeof add, "rec=%s%s", bin, on == RECSYS_ALL ? "\trecgpu=1" : "");
 	g_own_can = on != RECSYS_OFF;

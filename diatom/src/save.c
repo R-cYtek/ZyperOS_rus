@@ -1848,6 +1848,21 @@ static bool state_by_console(const char *core)
 	return strcmp(core, "Genesis Plus GX") == 0;
 }
 
+/* Whether a state of core `name` `version` is one for the core there is now:
+ * the same rule for a file's and for a clip's (clipfile.h) */
+bool diatom_state_fits(diatom_core *c, const char *name, const char *version, bool shelf)
+{
+	struct retro_system_info si;
+	const char *n, *v;
+
+	memset(&si, 0, sizeof si);
+	c->get_system_info(&si);
+	n = si.library_name ? si.library_name : "?";
+	v = si.library_version ? si.library_version : "?";
+	return !strcmp(name, n) && (version_twins(version, v) || state_reads(n, version, v)) &&
+	       !(state_by_console(n) && shelf != diatom_core_kind_from_shelf());
+}
+
 /* A state read back (sf_unpack), handed to the core: on the frame thread, as a
  * load always was. False, said, when the file was no state for it. */
 static bool state_apply(diatom_core *c, const char *path, sf_error e, const sf_state *st,

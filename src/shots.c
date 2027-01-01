@@ -1890,8 +1890,11 @@ static void controls_fit_report(app *a)
 		ctl_set_chords(&pd->chords);
 		for (p = 0; home && p < CTL_PAGES; p++) {
 			char keys[CTL_MAX_ROWS][CTL_KEYS_MAX];
-			int n = ctl_rows((ctl_page)p, rows);
+			int n;
 
+			/* Album's with the widest pair its Shortcuts can give it, and every row */
+			ctl_set_album((const char *const[]){ "START", "R2" }, (const char *const[]){ "L1", "R1" }, true);
+			n = ctl_rows((ctl_page)p, rows);
 			/* measured as drawn, the buttons as glyphs */
 			ctl_glyph_rows(rows, n, keys);
 
@@ -2546,6 +2549,7 @@ static void shot_compose_once(app *a)
 		return;
 	}
 	if (shot_album) {
+		quick_shot_song();                       /* --nowplaying's, in the slideshow */
 		album_shot(a);
 		if (shot_popup) pill_popup(a);
 		return;

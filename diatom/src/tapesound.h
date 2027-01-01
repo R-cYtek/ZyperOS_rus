@@ -47,9 +47,6 @@ double ts_behind(void);
  * mean of the last ones (a core may hand two frames' over at once) */
 double ts_frames_of(double n);
 double ts_frame_samples(void);
-/* The newest `frames` frames' samples, one after another, and how many each
- * has; the rate they are at. False without a tape or the memory. */
-bool ts_copy(long frames, int16_t (**out)[2], uint32_t **len, double *rate);
 /* The newest `n` pairs, silence before the first */
 void ts_last(int16_t (*out)[2], size_t n);
 /* `n` pairs at `rate`, at `speed` times the game's own, under 0 backwards:

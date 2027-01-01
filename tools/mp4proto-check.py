@@ -25,6 +25,7 @@ MEANS = [
     (9, 'SOUND and SUBS', 'SOUND'),
     (10, 'play=', 'play'),
     (11, 'GAME_HOLD', 'GAME_HOLD'),
+    (12, 'WIND and STEP', 'WIND'),
 ]
 
 
@@ -44,8 +45,10 @@ def read(daemon, client):
     text = ' '.join(re.sub(r'^ \*', '', line).strip() for line in m[2].split('\n'))
     listed = [(int(n), what) for n, what in re.findall(r'(?:^|, )(\d+) (?:added )?(.+?)(?=, \d+ |$)', text)]
     for i, (n, what) in enumerate(listed):
-        if n != 3 + i:
-            bad.append(f'src/mp4d/mp4d.c: {n} is {what}, where {3 + i} comes next')
+        # One left out is a number given to a message that is not read here,
+        # which the look at what is read, below, says of each
+        if n < 3 + i or (i and n <= listed[i - 1][0]):
+            bad.append(f'src/mp4d/mp4d.c: {n} is {what}, where {listed[i - 1][0] + 1 if i else 3} or a later one comes next')
         if n not in means:
             bad.append(f'src/mp4d/mp4d.c: {n} is {what}, and tools/mp4proto-check.py does not have it')
         elif means[n][0] not in what:

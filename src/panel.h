@@ -823,6 +823,8 @@ void prime_home(app *a);
 void draw_home_ahead(app *a);
 void pause_preview_path(char *out, size_t n);
 void quick_bind(app *a, int s, const game_entry *g);
+/* None: what runs is no game of the player's but a clip of one (launch_clip) */
+void quick_none(void);
 void persist_dir_ensure(app *a, int s, const game_entry *g);
 bool has_box_art(const char *roms, const char *folder, const char *name);
 void prime_window(app *a, int s);

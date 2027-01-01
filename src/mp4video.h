@@ -34,11 +34,6 @@ SDL_Texture *mp4v_texture(SDL_Rect *src);
  * taken as this one's. */
 SDL_Texture *mp4v_texture_of(SDL_Rect *src, unsigned play);
 
-/* Take a new picture only from this Album PLAY. Pass the last serial
- * drawn for this item, zero on entry. Keep the returned serial only
- * when the copy succeeds. */
-SDL_Texture *mp4v_album_texture(SDL_Renderer *r, SDL_Rect *src, bool ready, unsigned play, unsigned *shown);
-
 /* The largest rectangle inside `box` with the picture's shape - its pixels'
  * own shape counted, for the anamorphic DVD rips that store 720x480 for a
  * 16:9 picture - centered in it. `box` itself when there is no picture. */
@@ -48,6 +43,12 @@ SDL_Rect mp4v_fit(SDL_Rect box);
  * nothing of it left black: the picture's middle, its sides cut, or its top
  * and foot where it is the taller. The whole of it in a box of its shape. */
 void mp4v_cut(const SDL_Rect *box, SDL_Rect *src);
+
+/* The same picture as pixels, XRGB8888, `w` x `h` of them: its `src` part in
+ * `box`, black around it, and nothing else with an empty `src`, which is a
+ * video whose first picture is not here. For what is drawn on by the CPU
+ * (vidtape.h). */
+void mp4v_pixels(uint32_t *px, int w, int h, const SDL_Rect *box, const SDL_Rect *src);
 
 /* What the daemon says became of the picture of the file playing
  * (src/mp4frame.h's trouble): MPF_FINE, MPF_TOO_BIG while this CPU drops

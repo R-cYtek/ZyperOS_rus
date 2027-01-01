@@ -17,8 +17,9 @@
 #define ALB_PICTURES_DIR "Pictures"
 
 /* A screenshot, a recording of a game (the same folder and the same name,
- * .mp4), and a file of the player's own */
-typedef enum { ALB_SHOT, ALB_PIC, ALB_VIDEO } alb_kind;
+ * .mp4), a file of the player's own, and a clip of a rewind (.clip: a picture
+ * with the play in it, which Diatom plays, src/clip_screen.c) */
+typedef enum { ALB_SHOT, ALB_PIC, ALB_VIDEO, ALB_CLIP } alb_kind;
 
 /* A recording cut short by a power-off or a crash: given up, or still to be
  * made whole (src/albummend.h) */
@@ -33,13 +34,15 @@ typedef struct {
 	unsigned char kind, fav;
 	unsigned char lost;    /* a recording cut short, an alb_lost: its path is the file as it was left */
 	short days;            /* in Recently Deleted: the days it has left; else 0 */
-	/* A recording's: how long it is, and the size it is shown at, its
-	 * pixels' shape counted (src/vidstill.h); 0 for one that is no video */
+	/* A recording's or a clip's: how long it is; and a recording's size as it
+	 * is shown, its pixels' shape counted (src/vidstill.h); 0 for any other */
 	unsigned ms;
 	unsigned short vw, vh;
+	unsigned char pick;    /* Select Several has it (src/album_screen.c) */
+	long long bytes;       /* its size, read for Largest First alone; 0 until then */
 } alb_item;
 
-/* Whether it is of a game, by its name: a screenshot or a recording */
+/* Whether it is of a game, by its name: a screenshot, a recording or a clip */
 static inline bool alb_of_game(const alb_item *it)
 {
 	return it->kind != ALB_PIC;
@@ -132,6 +135,8 @@ bool alb_one(const char *card, const char *rel, int owner, alb_item *out);
 /* A picture into a list alb_scan made, at its place in the order (Restore):
  * that place, or -1 with no memory and the list as it was */
 int alb_put_in(alb_item **it, int *n, const alb_item *x);
+/* `m` of them at once; false with no memory and the list as it was */
+bool alb_put_all(alb_item **it, int *n, const alb_item *x, int m);
 
 /* The Albums tab: Favorites, Pictures, Videos once there is one, a game each
  * (the game with the newest picture first; one game on two systems is two),
@@ -151,6 +156,18 @@ typedef struct {
  * How many albums, `cap` at most. */
 int alb_albums(const alb_item *it, int n, const alb_item *del, int ndel, alb_album *out, int cap);
 bool alb_in_album(const alb_album *a, const alb_item *it);
+
+/* Sort By. The first two go by when each was taken; Largest First has no
+ * headings; the other two are under a heading each, by its name, the newest
+ * first in each. The number is what the handheld keeps (album.sort). */
+typedef enum { ALB_S_NEWEST, ALB_S_OLDEST, ALB_S_GAME, ALB_S_SYSTEM, ALB_S_LARGEST, ALB_SORTS } alb_sort;
+/* `n` places in `it` (the newest first), put in order. word[k] is the heading
+ * place[k] goes under, or bytes[k] its size, for the sorts that ask; both move
+ * with it. False with no memory, and all as it was. */
+bool alb_order(alb_sort s, int *place, const char **word, long long *bytes, int n);
+/* The sizes of `it`'s files that were not read yet, for Largest First; `stop`
+ * as alb_scan's */
+void alb_sizes(const char *card, alb_item *it, int n, const atomic_bool *stop);
 /* The name of `it`'s file, after its folders */
 const char *alb_base(const alb_item *it);
 
@@ -187,6 +204,15 @@ bool alb_remove(db *lib, const char *card, const alb_item *it);
 bool alb_restore(const char *card, alb_item *it);
 /* Off the card now */
 bool alb_forever(const char *card, const alb_item *it);
+/* The three above for several, in their order: how many were done, the first
+ * ones, `n` when all were; errno says why the next was not. The list is
+ * written once for all of them, so many take little longer than one: before
+ * the first file moves away, and after the last is back or gone. `step` (NULL
+ * for none) is told after each how many there are. */
+typedef void (*alb_step)(void *ctx, int done);
+int alb_delete_all(db *lib, const char *card, const alb_item *const *it, int n, long today, alb_step step, void *ctx);
+int alb_restore_all(const char *card, alb_item *const *it, int n, alb_step step, void *ctx);
+int alb_forever_all(const char *card, const alb_item *const *it, int n, alb_step step, void *ctx);
 /* The deleted pictures, the one deleted last first, into *out (the
  * caller's to free): each under the path it had, with the days it has left
  * (1 to ALB_KEEP_DAYS), its system not known (-1). A line with no file, one

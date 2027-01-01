@@ -2109,7 +2109,9 @@ from the screen's foot, over the thing itself. It is one drawer,
   **text-dim** and the cursor still stops on it. A row that is set to
   something says what at its right end, **text-dim**, on **bottom-pad**, and
   **on-accent** under the cursor; its words stop **bottom-value-gap** short of
-  it. Left and Right turn it with the menu still up.
+  it. Left and Right turn it with the menu still up. In a list to choose from,
+  as Album's Sort By, the choice that is on has a check at that end
+  (`ds_bottom_menu`'s `check`) and the cursor as it opens.
 - **More rows** than **bottom-rows** (6) are gone through in a window of six,
   so the panel never reaches a page's top line; the more marks (as a menu's)
   say where there are others: under the rule, and under the last row.
@@ -2214,7 +2216,11 @@ A row added to MENU goes into `pm_row` where its tab's rows are and into
 
 **About ZyperOS's and MENU > Controls' pages are tabs**: MENU's tab row in the
 heading's place, L1 and R1 round it, and Left and Right too, as no row there
-has a use for them. The panel is as tall on every page.
+has a use for them. The panel is as tall on every page. Controls has eight: Moving, On
+the shelf, In a game, Hotkeys, In MP4, In Album, In a clip and Anywhere. Album's
+MENU and MP4's have a **Controls** row that opens it on their own tab
+(`controls_screen_at`), and B is back there; Album's tab says the buttons as
+Album's Shortcuts have them.
 
 **A panel of pages** (Left/Right turns them: a game's Controls) says which page it shows at the heading's right, in
 **meta** **text-dim**, "2 / 5", with the same room kept free on the
@@ -2312,7 +2318,7 @@ It is another thing only where its reason stands:
 | Cover and Video (11.31) | SELECT plays **deny** | its search and the video it gets go on only while the page steps them, on the network MP4's Album Art and Lyrics use: the sheet, and MP4 from it, would stop them |
 | Developer Tools, Calibrate Sticks, and a hotkey or a button of the Album being set | SELECT is one of the buttons they show or take | the pad is what the screen is about |
 | A recording open in the Album | SELECT plays **deny**; over a picture it opens as anywhere | the recording plays on MP4's own player, which the sheet's song would take from it |
-| The Album's slideshow | SELECT ends it, as any press does | nobody is at the buttons |
+| The menus over a clip of a rewind, and over a game played on from one (11.68) | SELECT opens nothing | Diatom holds the clip, which is no game being played: what the sheet does to a paused game is not for it, and the home is not what is on the screen |
 | Achievements and Controls opened over a game | SELECT opens nothing; on the home the same achievements open the sheet | POWER there ends the game from the page itself, which a sheet over it could not do |
 | The lock, charging, an empty battery | SELECT opens nothing | nobody is in the menus |
 
@@ -3967,7 +3973,8 @@ keyed by the file, not the tag, and keep their names.
   song's Now Playing, where the two say their keys after their values (START; L2 R2 while the look is
   Cassette); **Sleep Timer** (songs), **Repeat** (the Videos pages and a
   video playing), **Equalizer** and **Lock Screen**; **Album Art** and
-  **Get Lyrics** (songs, on a network) and **Rescan Folder**; and **Quit**
+  **Get Lyrics** (songs, on a network), **Rescan Folder** and **Controls**
+  (MENU > Controls on MP4's tab); and **Quit**
   last, under its own rule. It has no count, no Show and no Shuffle All:
   the Library has each kind's count on its row, a row for each kind and
   Shuffle All as its last row.
@@ -11560,8 +11567,8 @@ It is a list and not a read-only page (11.28) because each row needs its line.
 
 **While Rewind is held:** R2 goes forward again, Left and Right step a
 picture at a time, A sets a mark and B goes back to it and times the try, Up
-and Down jump to a save or a mark, X keeps the tape so far as a video and Y
-puts the game back where it was. A Load or a Reset is on the tape too, so a
+and Down jump to a save or a mark, Y puts the game back where it was, and X saves the
+last 30 seconds as a clip (11.68). A Load or a Reset is on the tape too, so a
 rewind right after one undoes it. A mark is a place on the tape and goes with
 it, so B only goes where a rewind shows. It writes Undo Load's state first, as
 each load does, and stays where it is when the game's battery save changed
@@ -13106,7 +13113,7 @@ with the time left on, the icons stood on "Immich" on a 4:3 screen)*.
   A recording has a pill at its tile's lower right, a play mark and how long
   it is ("0:34"), the mark alone on the smallest tiles.
 - **Albums**: **Favorites**, **Pictures** (the card's `Pictures/`),
-  **Videos** once there is a recording, an
+  **Videos** once there is a recording or a clip, an
   album a game, the game with the newest picture first, and **Recently
   Deleted** last, always. Four a row on a 1024 canvas (`album-card-w` 206 by
   `album-card-h` 154, the Grid view's cell). An album shows its newest
@@ -13150,8 +13157,35 @@ headings to group.
 The keys on a picture: **A** View, **X** Details, **B** Systems (Back in an
 album), MENU the page's menu. X is a picture's details here as it is a game's
 on a shelf (11.1) *(2026-12-23; until then X deleted and Y made a favorite,
-which no other page does)*, and Y does nothing. X opens the picture with its
+which no other page does)*. X opens the picture with its
 sheet up, and is back on the page once the sheet closes or a row of it is done.
+**Y** on the Library and in an album is **Sort**, the bottom menu (11.3) over the page with the orders
+below *(2027-01-01)*. Where a language's words do not fit the keys' row, Zoom's hint leaves it.
+
+**Sort By** *(2027-01-01; Newest First and Oldest First alone before, in the page's menu)*:
+**Newest First** as it ships, **Oldest First**, **Game Name** (A to Z, a heading a
+game, the newest of each first), **System** (a heading a system, in its games'
+order) and **Largest First** (no headings, its size beside its day). Kept on the handheld
+(`album.sort`; with none yet, what `album.oldest` said before it). A list has only the orders
+that say something there: a game's album and Pictures have no Game Name and no System,
+Immich's photos the two by date, Recently Deleted none; the order kept stays for where
+it is one. The files' sizes are read once, the first time Largest First is chosen, and the orders are
+sorted in memory (src/album.h's `alb_order`).
+
+**Select Several** *(2027-01-01)*, a row of the page's menu with pictures in
+sight: the tabs make way for how many are picked ("2 selected") and each tile has an empty
+circle at its upper left, filled with a check once its picture is picked, the one new
+mark. **A** picks the focused one or lets it go, **START** picks all in the list, or
+none where all are; the directions, the headings and the zoom are as ever. **X** is the
+bottom menu for all of them, dead with none: **Add to Favorites**, or Remove from
+Favorites where all are favorites, and **Delete**; in Recently Deleted **Restore** and **Delete
+Forever**, which asks once with how many; on Immich's photos **Save to Handheld**. **B** leaves it.
+What is done takes their place in one go, with "3 / 12" in the keys' row while it runs,
+and is said once. Delete writes every line of `.album/deleted.txt` before it moves the
+first file, so a cut at any step leaves each picture whole in one place, and a line
+with no file is dropped as above (`alb_delete_all`). On a card with no room for the lines it asks once for
+all of them. A card that will not let a file move stops it there: those before it are
+done, the rest stay where they are, still picked, and it says so.
 
 **The viewer.** A on a picture opens it from its tile, in **move**: the
 picture whole on ink, as large as the screen holds it, a screenshot at a
@@ -13202,36 +13236,78 @@ read from the file's first bytes, so such a file is never decoded.
   Recently Deleted the rows are **Restore** and **Delete Forever**.
 
 **A recording in the viewer** *(2026-12-22)* is its still, at the shape the
-game was shown at, with a play mark in the middle. **A** plays it with its
-sound and holds it, and from the start again once it played through. A bar
-along the band's top says where it is, its times at the strip's ends. While it
-plays the card and the band go **hold-controls** after the last press, and any
-press brings them back and does what it does. The zoom's keys play **edge**.
-Left, Right, L1, R1, Delete, B and the slideshow stop it; MENU holds it under
-its sheet, which has no Use as Cover. It plays through MP4's player
-(`mp4c_aside`, src/mp4c.h): what MP4 was playing makes way, and is back at its
-second as the recording stops, playing if it played, paused if it was paused.
-A file that will not play says "This video cannot be played". The screensaver
-and Auto Off wait while it plays. The still and the length are read from the
-file's own boxes on the art worker and as the card is read
-(src/vidstill.h), some twenty reads of a few bytes and one of the picture, so
-there is no cache of them; and a still is decoded only when it is a PNG or a
+game was shown at, with a play mark in the middle, and its length at the
+strip's end. **A** plays it on the player MP4's videos have (11.93,
+`vplay_side` in src/video_player.h) *(2027-01-01; it played in the viewer
+before)*: a game's recording with a clip's keys below, and B is the viewer
+again, on the one last shown. L1 and R1 go to the video before and after, of
+those in sight. What MP4 was playing makes way, and is back at its second as
+the recording stops, playing if it played, paused if it was paused. A file that
+will not play closes the player and says "Cannot play" and its name. Details
+has only what can be done with this one: Save This Frame, Trim and Name are for
+a recording on the card, and not for one in Recently Deleted. The still and the
+length are read from the file's own boxes on the art worker and as the card is
+read (src/vidstill.h), some twenty reads of a few bytes and one of the picture,
+so there is no cache of them; and a still is decoded only when it is a PNG or a
 JPEG no larger than a video's frame. The slideshow passes recordings by.
 
-**A video of Immich's in the viewer** *(2026-12-27)* has the same mark, keys,
-bar and end as a recording. Its bytes come from the server in parts as it
+**A video of Immich's** *(2026-12-27)* has the same mark, and the same player
+with a film's keys, but for L2 and R2: it does not wind, since only a part of it
+is here, and they jump 10 seconds *(2027-01-01)*. Its still stays until its
+first picture comes. Its bytes come from the server in parts as it
 plays, 32 MB of them in memory at most and none on the card: the launcher asks
 (src/farvid.h, src/immichvid.h: the address, the key and the network's rules
 are its own), MP4's player reads what is there (src/farwin.h,
 src/mp4d/far.h), and one request goes on from where it plays, waiting while the
 window is full. The player is held as what is here runs out, and goes on by
-itself with three seconds of it. While it waits, after **400 ms**, eight dots
+itself with three seconds of it (src/farplay.h), under Details and under the
+lock too. While it waits, after **hold-load**, eight dots
 turn once in **1200 ms** on the mark's disc; with no answer from the server
-"Waiting for Immich" stands under it. A while it waits holds it, or before it
-opened puts it off; B, Left and Right leave at once. A video the handheld is
-too slow for, or has no picture of, says what MP4 says of one (11.14). The key
+"Waiting for Immich" stands under it. A while it waits holds it, and one that
+has not opened yet opens held. Where nothing comes at all the player asks: Back,
+or Try Again, which plays the same video on from its place. A no of the server's
+is "Cannot play", as a file's is. The key
 goes to the server alone, never with a redirect, and a request ends as the
 network changes.
+
+**A clip of a rewind** *(2026-12-30)* is X while Rewind is held (11.61): the
+last 30 seconds of the tape, up to the live point wherever X is pressed, less
+where less was played, in one file beside the game's screenshots,
+`<Game> 2026-12-30 21.40.05.clip`. It is a PNG of its last picture with the
+tape's piece in chunks of its own (diatom/src/clipfile.h), so it is a picture
+wherever pictures are read, and no video: Diatom plays it with the game's own
+core, from its states and its pad. People read "clip", never "rewind". Its tile
+has a recording's pill, and it is in the Library, its game's album and
+Videos, where it is looked for *(2027-01-01)*; the slideshow and Immich's backup pass it by, and in Recently Deleted it
+is its picture alone. **A** in the viewer plays it (src/clip_screen.h):
+
+| Key | In the clip |
+|---|---|
+| A | holds it, and plays on; STILL while held |
+| L2, R2 held | back and ahead at about 4x, with sound |
+| Left, Right | 5 seconds, or a picture while held still; kept down, end to end in 2 seconds, silent |
+| Y | slow motion |
+| L1, R1 | the clip before and after |
+| X | its menu |
+| B | the viewer, on the clip last shown |
+
+The time bar is there with a key and goes while it plays. The menu is the bottom
+menu (11.3): **Play from Here**, the game played on from that moment; **Loop**, Off, Whole Clip or Part; **Save This Frame**;
+**Trim**, A at its start and A at its end, a new clip; **Name**, kept in the
+file and not in its name; **Export as Video**, an MP4 beside it. What it saves
+is in the list as Album comes back. MENU in a game played on from a clip is a
+bottom menu of two rows *(2027-01-01)*: **Continue** and **Back to Clip**. It is a
+practice run and nothing of it is kept: there is no Save, the quick slot's keys
+are off, and Diatom writes no state while a clip is open. A clip runs with a save folder of its own
+that is emptied after it: the game's save, its states, its tape, its time played,
+Recents and its achievements are as they were. A clip whose game is not on the
+card, one of another version of its core, and one cut short are not played, and
+a message says which. No clip is made while cheats are on, as a clip could not
+play them back. Nor is one made in an emulator that does not play it back as the
+game was played: X says **NO CLIP / IN THIS GAME** *(2027-01-01)*, in the place
+of NO CLIP / WITH CHEATS. Which do is measured on the emulator's own file
+(diatom/src/clipcores.h, `mk/clipcores-check.sh`), and one nobody measured, a new
+build of one or one added by hand, has none.
 
 A still picture does not hold the screensaver.
 
@@ -13292,23 +13368,46 @@ edges as Sharp keeps a game's. One stays **hold-show** (6 s) and fades into the 
 system and day are in the screensaver's box at the lower left and the time at
 the top left, coming in with each picture and going after **hold-tell** (11.37). The next is read while one stays,
 and one that cannot be read is passed over. No slow zoom: pixel art flickers
-as it scales. Any button ends it, the volume and brightness keys aside, on
-the picture that was on. It holds Auto Off for its first 30 minutes, as a
+as it scales. It holds Auto Off for 30 minutes from the last press, as a
 video that plays does; a still picture is one drawn frame, and one a second
 while the time is over it.
 
-**Its menu** (MENU on the page) has four rows under its name: **Play
-Slideshow**, dead with no picture in sight; **Sort By**,
-**Newest First** as it ships or **Oldest First**, kept on the handheld
-(`album.oldest`); **Zoom**, the four above by name; and **Shortcuts**. No
-View: the page has one.
+*Its buttons* *(2027-01-01; until then any of them ended it)*: **A** holds the picture
+and the song, and lets both go on; **Left** and **Right** turn the picture, round the list;
+**L1** and **R1** the song; **X**, or MENU, is its Details; **B**, **Stop** in the keys' row,
+ends it, on the picture that was on; SELECT is Quick Settings. A press brings them in
+over the picture, on **surface** at 92%: the picture's name between the d-pad's arrows in
+the top bar's row, and at the foot the song beside L1 and R1, the picture's day and
+"3 / 12", and the keys' row. They go 3 s after the last press and stay while it is held.
+
+*Its music* *(2027-01-01)*. A song or a book of MP4's that plays goes on. With none, the
+slideshow plays what it had last, the favorites the first time, every song where
+there is no favorite; a card with no music plays none, and its Details say so with the
+Music row dead. Its songs play beside MP4's queue
+(`mp4c_aside_songs`, src/mp4c.h), round and round or shuffled, so MP4's own queue,
+its place, its mode and what it goes on with at the next start stay as they were: as the
+slideshow ends, a song that made way is back at its second, and one the slideshow
+started stops. A queue that MP4 is asked for meanwhile, over Quick Settings, is MP4's,
+and stays.
+
+*Its Details*, the bottom menu: **Music** (Now Playing, where something played as it began,
+Favorites, Shuffle All, Playlists, Albums, Off), **Each Picture** (3, 6 or 10 seconds),
+**Order** (As Shown, Shuffled) and **Song Names**, a song's name over its artist for
+**hold-tell** as it begins, in a box as the clock's (11.37), across from it at the top
+right: the foot is the picture's card. Each is kept on the handheld (`album.show_music`,
+`album.show_each`, `album.show_shuffled`, `album.show_names`).
+
+**Its menu** (MENU on the page) has six rows under its name: **Play
+Slideshow** and **Select Several**, dead with no picture in sight; **Sort By** and
+**Zoom**, the orders and the zooms above by name; **Shortcuts**; and **Controls**, MENU >
+Controls on Album's tab. No View: the page has one.
 
 **Shortcuts** *(2026-12-22)* is a row an action with its button at the right,
 as the Hotkeys list is (11.61): Zoom Out **L2**, Zoom In **R2**, Previous Tab or Day **L1**, Next Tab or Day **R1**
 (src/albumkeys.h). A on a row waits for a button, L1, R1, L2, R2 or
 START, and puts the action on it; one that another action has asks to trade
 the two, the cursor on Cancel. **Reset Shortcuts** puts them back at once.
-Each is said on the page and in the viewer by the button it is on. A, B, X, Y,
+Each is said on the page, in the viewer and on Album's tab of Controls by the button it is on. A, B, X, Y,
 MENU, SELECT (Quick Settings') and the d-pad are the same everywhere and never one of
 them. Kept on the handheld (`album.keys`).
 
@@ -13579,7 +13678,7 @@ Host shots: `home-album` (and `home-album-one`), `album-library`,
 `album-viewer-zoom`, `album-viewer-photo`, `album-viewer-broken`, `album-sheet`,
 `album-sheet-deleted`, `album-slideshow`, `album-slideshow-fade`,
 `album-videos-library`, `album-videos-years`, `album-videos-albums`,
-`album-videos`, `album-video`, `album-video-playing`, `album-video-broken`, `album-video-sheet` and
+`album-videos`, `album-video`, `album-video-playing`, `album-video-details`, `album-video-sheet` and
 `homesys-page-shots` (tools/i18n-shots.py, the
 pictures made up as PNGs and the recordings as MP4s with no frame in them), by `--album <place>`. `check-album` holds the
 model on real folders: what is listed, the headings, the albums, favorites,

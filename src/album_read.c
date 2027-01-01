@@ -27,7 +27,7 @@ struct album_reader {
 	alb_sys *sys;
 	char (*folder)[256];
 	int nsys, openbor;
-	bool clock_ok;
+	bool clock_ok, sizes;
 	long today;
 	/* What it read */
 	alb_item *it, *del;
@@ -98,11 +98,12 @@ static int run(void *ctx)
 	alb_purge(P_CARD, r->today, r->clock_ok);
 	r->n = alb_scan(P_CARD, r->sys, r->nsys, r->openbor, &r->stop, &r->it);
 	if (!atomic_load(&r->stop)) r->ndel = alb_deleted(P_CARD, r->today, &r->del);
+	if (r->sizes) alb_sizes(P_CARD, r->it, r->n, &r->stop);
 	SDL_SemPost(r->done);
 	return 0;
 }
 
-album_reader *album_read_start(app *a)
+album_reader *album_read_start(app *a, bool sizes)
 {
 	album_reader *r = calloc(1, sizeof *r);
 
@@ -110,6 +111,7 @@ album_reader *album_read_start(app *a)
 	atomic_init(&r->stop, false);
 	r->today = album_now() / 86400;
 	r->clock_ok = clock_is_set(time(NULL));
+	r->sizes = sizes;
 	if (!systems(a, r) || !(r->done = SDL_CreateSemaphore(0))) {
 		reader_free(r);
 		return NULL;

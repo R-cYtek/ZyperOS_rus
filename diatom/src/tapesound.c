@@ -181,27 +181,6 @@ void ts_last(int16_t (*out)[2], size_t n)
 	}
 }
 
-bool ts_copy(long frames, int16_t (**out)[2], uint32_t **len, double *rate)
-{
-	size_t all = 0, at = 0;
-	long f;
-	uint32_t i;
-
-	*out = NULL;
-	if (!S.pcm || frames <= 0 || !(*len = calloc((size_t)frames, sizeof **len))) return false;
-	for (f = 0; f < frames; f++) all += (*len)[f] = count(S.now - frames + f);
-	if (!(*out = malloc((all ? all : 1) * sizeof **out))) {
-		free(*len);
-		*len = NULL;
-		return false;
-	}
-	for (f = 0; f < frames; f++)
-		for (i = 0; i < (*len)[f]; i++)
-			memcpy((*out)[at++], S.pcm[(S.at[(S.now - frames + f) % S.frames].from + i) % S.cap], sizeof **out);
-	*rate = S.rate;
-	return true;
-}
-
 /* The head `by` samples on, over the frames; false at an end, where it stays */
 static bool move(double by)
 {
