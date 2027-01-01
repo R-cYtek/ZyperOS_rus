@@ -102,6 +102,10 @@ void vid_close(void) {}
 void vid_clock(double at, bool playing, double speed) { (void)at; (void)playing; (void)speed; }
 void vid_show(bool on) { (void)on; }
 bool vid_ready(void) { return true; }
+void vid_wind(double rate, double at, double len) { (void)rate; (void)at; (void)len; }
+double vid_wind_at(void) { return 0; }
+void vid_step(int by) { (void)by; }
+bool vid_stepped(double *at) { (void)at; return false; }
 bool far_is(const char *path) { (void)path; return false; }
 bool far_waits(void) { return false; }
 bool (*dec_stop)(void *ctx);
