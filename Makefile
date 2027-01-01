@@ -3088,7 +3088,7 @@ check-board:
 # models: the head by tools/zyperdef.py, the body by src/zyperbody.c. The
 # check holds the committed pictures to what they draw now.
 check-installer-zyper:
-	@python3 tools/installer-zyper.py --check
+	@'$(PYIMG)' tools/installer-zyper.py --check
 
 # Every string a player reads, in English, 简体中文, Español, Português
 # (Brasil) and Français: res/strings/*.txt, the source, and tools/i18n.py,
