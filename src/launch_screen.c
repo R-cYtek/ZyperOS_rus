@@ -1709,6 +1709,14 @@ static files_state own_files(const system_cfg *s)
 	return r;
 }
 
+/* System `o`'s display mode, its shader and the shader's strength, as Diatom
+ * takes them: on RUN and on the SETDISPLAY behind it, in the same words. */
+static void display_keys(const app *a, int o, char *out, size_t n)
+{
+	snprintf(out, n, "mode=%s\tfilter=%s\tstrength=%d", DMODES[a->view[o].dmode].name,
+	         SHADERS[a->view[o].shader].name, strength_clamp(a->view[o].strength));
+}
+
 /* What a game's start hands Diatom of the player's, for the RUN that follows:
  * RUN's keys beyond the usual, the button map and the one option of the
  * game's own. The only place that says so: each start calls it, a second one
@@ -1724,14 +1732,20 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	 * screens, the system's clock ceiling, controller type and d-pad
 	 * stick, and its button map (config.h: power, controller, stick,
 	 * map) */
-	char keys[1536] = "", stick[24], shots[CFG_STR * 4];
+	char keys[1600] = "", stick[24], shots[CFG_STR * 4];
 	rm_table sent;
 	char map[320];
 	bool stick_on = rms_stick_get(s, romfile);
 
-	/* Its battery save's folder (saves=), where it is not Saves/ itself: the
-	 * first of them, as a line that is full leaves out what comes last */
-	if (strcmp(saves_dir, save)) snprintf(keys, sizeof keys, "saves=%s\t", saves_dir);
+	/* Its display mode and shader, so that its first frame has them however
+	 * late the lines behind RUN are read. An older Diatom ignores them here
+	 * and has them from the SETDISPLAY behind it. They and its battery save's
+	 * folder (saves=, where it is not Saves/ itself) are the first keys, as a
+	 * line that is full leaves out what comes last */
+	display_keys(a, (int)(s - a->sys.systems), keys, sizeof keys);
+	snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "\t");
+	if (strcmp(saves_dir, save))
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "saves=%s\t", saves_dir);
 	/* The motor at the player's Rumble level (the game's own, its
 	 * system's or MENU's) times the system's share (src/rumble.h) */
 	cfg_run_keys_at(s, g_game_dual, pacing_id(pacing_load(s)),
@@ -2480,16 +2494,16 @@ static void launch_on_run(app *a)
 			if (!first_play && chv_count() > 0)
 				ra_playing_game(chv_game(), chv_game_hash(), chv_game_title());
 
-			/* Straight after RUN and the levels, and for the same reason: the
-			 * mode is Diatom's own global and survives from the last game, so
-			 * a system that has never been set would otherwise inherit
-			 * whatever the previous one chose. Ordered on the same socket, so
-			 * it lands before the first frame. The shader with it, Diatom's
-			 * global as well. */
-			plat_resident_line("SETDISPLAY\tmode=%s\tfilter=%s\tstrength=%d",
-			                   DMODES[a->view[o].dmode].name,
-			                   SHADERS[a->view[o].shader].name,
-			                   strength_clamp(a->view[o].strength));
+			/* Straight after RUN and the levels: the mode and the shader
+			 * again, for a Diatom from before RUN's were read
+			 * (game_hand_over). It starts each game in its own default, and
+			 * reads this line some frames into the game. */
+			{
+				char look[80];
+
+				display_keys(a, o, look, sizeof look);
+				plat_resident_line("SETDISPLAY\t%s", look);
+			}
 			/* Its Border (src/border.h), the system's, after the mode it
 			 * fills around: Diatom drops it at each RUN, so a system with
 			 * none is black around as before. Off sends nothing more. */

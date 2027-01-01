@@ -202,6 +202,17 @@ check-startpaused: all stub
 	@python3 test/startpaused.py $(BIN) $(STUB)
 .PHONY: check-startpaused
 
+# The lines that wait behind a RUN (test/startlines.py): the display's mode,
+# filter and strength in force before RUNNING, from a SETDISPLAY in the same
+# write and from RUN itself; a later achievement set over RUN's own; a
+# notice put up once the game goes, not in the warmup; STOP among them, out
+# in the first frame, none shown; and a launcher that goes away behind them,
+# the game going on. Counted and read, never timed.
+check: check-startlines
+check-startlines: all stub
+	@python3 test/startlines.py $(BIN) $(STUB)
+.PHONY: check-startlines
+
 # The state a game leaves as it ends (RUN exit_state=), on a card that takes
 # it and on one that does not: the one from before whole, with its own
 # picture, and ERROR code=state_failed before EXIT (test/endstate.py)
