@@ -17,6 +17,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "textadd.h"
+
 enum { APPNEEDS_STICK, APPNEEDS_VIDEO, APPNEEDS };
 #define APPNEEDS_ENV "ZYPEROS_STORE_HAS"
 #define APPNEEDS_TEXT 64
@@ -44,8 +46,8 @@ static inline void appneeds_text(const appneeds *h, char out[APPNEEDS_TEXT])
 	size_t at = 0;
 
 	out[0] = '\0';
-	for (int i = 0; i < h->n && at < APPNEEDS_TEXT; i++)
-		at += (size_t)snprintf(out + at, APPNEEDS_TEXT - at, "%s%s", i ? " " : "", h->word[i]);
+	for (int i = 0; i < h->n; i++)
+		if (!text_addf(out, APPNEEDS_TEXT, &at, "%s%s", i ? " " : "", h->word[i])) break;
 }
 
 /* And read again: each of them whole, and nothing else. NULL has none. */
