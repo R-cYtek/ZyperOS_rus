@@ -15,7 +15,7 @@ ja = 画面を共有
 it = Condividi schermo
 vi = Chia sẻ màn hình
 ko = 화면 공유
-ru = Показ экрана
+ru = Трансляция экрана
 
 [screenshare.value_on]
 note = The row's value while the screen is shared and nobody watches yet. Starts with a capital.
@@ -78,7 +78,7 @@ ja = スキャンして視聴。共有し直すと新しいコードに。
 it = Scansiona. Per un nuovo codice, ricondividi.
 vi = Quét để xem. Chia sẻ lại để có mã mới.
 ko = 스캔해서 보세요. 다시 공유하면 새 코드가 나옵니다.
-ru = Отсканируйте код. Новый будет при новом запуске.
+ru = Отсканируйте QR-код. Для нового кода включите трансляцию заново.
 
 [screenshare.address]
 note = The name over the address a viewer types into a browser
@@ -134,7 +134,7 @@ ja = 画面の共有を開始できませんでした。
 it = Impossibile avviare Condividi schermo.
 vi = Không thể bắt đầu Chia sẻ màn hình.
 ko = 화면 공유를 시작할 수 없습니다.
-ru = Не удалось начать показ экрана.
+ru = Не удалось начать трансляцию экрана.
 
 [screenshare.news_joined]
 note = A pop-up when a browser starts to watch, with no name; its heading is screenshare.row. Short.
@@ -176,7 +176,7 @@ ja = 共有が停止しました。
 it = Condivisione interrotta.
 vi = Đã dừng chia sẻ.
 ko = 공유가 중지되었습니다.
-ru = Показ остановлен.
+ru = Трансляция остановлена.
 
 [screenshare.news_smaller]
 note = A pop-up when ZyperOS made the shared picture smaller by itself, because whole ones were not ready in time. "it" is the shared picture. Short.
@@ -190,7 +190,7 @@ ja = 快適に保つため、画面を小さくしました。
 it = Immagine più piccola, per mantenerla fluida.
 vi = Đã thu nhỏ hình cho mượt.
 ko = 부드럽도록 화면을 줄였습니다.
-ru = Картинка уменьшена ради плавности.
+ru = Разрешение снижено для плавности.
 
 [screenshare.news_new_code]
 note = A pop-up after five wrong codes: the screen shows a new code. Short.
@@ -204,7 +204,7 @@ ja = コードを 5 回間違えました。新しいコードです。
 it = 5 codici errati. Ecco un nuovo codice.
 vi = Sai mã 5 lần. Đây là mã mới.
 ko = 코드를 5번 틀렸습니다. 새 코드입니다.
-ru = 5 неверных кодов. Это новый код.
+ru = 5 неверных кодов. Сгенерирован новый код.
 
 [screenshare.news_pin_off]
 note = A pop-up after that happened three times: no code is taken for this share any more, the QR code still works. Short.
@@ -218,7 +218,7 @@ ja = コードの誤りが多すぎます。QR コードのみ使えます。
 it = Troppi codici errati. Ora funziona solo il codice QR.
 vi = Sai mã quá nhiều lần. Giờ chỉ dùng được mã QR.
 ko = 코드를 너무 많이 틀렸습니다. 이제 QR 코드만 됩니다.
-ru = Много неверных кодов. Работает только QR-код.
+ru = Слишком много неверных кодов. Теперь работает только QR-код.
 
 [screenshare.where_sub]
 note = The line under the title "Share Screen" on the page that lists where the handheld's screen can be shown: a phone or computer, and each TV found on the Wi-Fi. A question to the player.
@@ -260,7 +260,7 @@ ja = スキャン、またはアドレスを入力
 it = Scansiona o digita l'indirizzo
 vi = Quét mã, hoặc nhập địa chỉ
 ko = 코드를 스캔하거나 주소 입력
-ru = Сканируйте код или введите адрес
+ru = Отсканируйте код или введите адрес
 
 [screenshare.tv_line]
 note = The line under a TV's name in that list. Short, no full stop.
@@ -316,7 +316,7 @@ ja = Google Cast 対応のテレビの電源を入れて、本体と同じ Wi-Fi
 it = La TV deve essere accesa, sullo stesso Wi-Fi di questa console e avere Google Cast.
 vi = TV phải đang bật, dùng cùng mạng Wi-Fi với máy này và có Google Cast.
 ko = TV가 켜져 있고, 이 기기와 같은 Wi-Fi에 있으며, Google Cast를 지원해야 합니다.
-ru = Он должен быть включён, в этой сети Wi-Fi и с Google Cast.
+ru = Он должен быть включён, подключён к той же сети Wi-Fi и поддерживать Google Cast.
 
 [screenshare.tv_asking]
 note = The line under the title while the handheld asks the TV to show its screen, beside a spinner. %s is the TV's name. No full stop.
@@ -400,7 +400,7 @@ ja = テレビ、本体は無音
 it = TV, console muta
 vi = TV, máy tắt tiếng
 ko = TV, 기기 음소거
-ru = ТВ, консоль молчит
+ru = ТВ, консоль без звука
 
 [screenshare.tv_sound_both]
 note = That row's second value: the sound plays on the TV and on the handheld's speaker. Short, Title Case in English.
@@ -470,7 +470,7 @@ ja = 別のテレビを試すか、スマホやパソコンに共有してくだ
 it = Prova un'altra TV, o condividi con un telefono o un computer.
 vi = Hãy thử TV khác, hoặc chia sẻ với điện thoại hay máy tính.
 ko = 다른 TV를 사용하거나 휴대폰이나 컴퓨터에 공유하세요.
-ru = Выберите другой телевизор, телефон или компьютер.
+ru = Попробуйте другой телевизор или транслируйте на телефон или компьютер.
 
 [screenshare.wifi_gone]
 note = The line under the title when the Wi-Fi went away while the screen was shared. No full stop.
@@ -498,7 +498,7 @@ ja = 共有が停止しました。Wi-Fi に接続し直して、もう一度開
 it = Condivisione interrotta. Ricollegati al Wi-Fi e riavviala.
 vi = Đã dừng chia sẻ. Hãy kết nối lại Wi-Fi rồi bắt đầu lại.
 ko = 공유가 중지되었습니다. Wi-Fi에 다시 연결한 뒤 새로 시작하세요.
-ru = Показ остановлен. Подключитесь к Wi-Fi и начните снова.
+ru = Трансляция остановлена. Подключитесь к Wi-Fi и начните снова.
 
 [screenshare.tv_taken]
 note = The line under the title when somebody started something else on the TV (with its remote, or from another device). %s is the TV's name. No full stop.
@@ -540,7 +540,7 @@ ja = 共有が停止しました。テレビの電源を確認してください
 it = Condivisione interrotta. Controlla che la TV sia accesa.
 vi = Đã dừng chia sẻ. Hãy kiểm tra xem TV đã bật chưa.
 ko = 공유가 중지되었습니다. TV가 켜져 있는지 확인하세요.
-ru = Показ остановлен. Проверьте, что телевизор включён.
+ru = Трансляция остановлена. Проверьте, что телевизор включён.
 
 [screenshare.news_tv_on]
 note = A pop-up when a TV starts to show the handheld, with no name of the TV in it (a name is private); its heading is screenshare.row. A sentence, short.
@@ -554,7 +554,7 @@ ja = 画面がテレビに映っています。
 it = Il tuo schermo è sulla TV.
 vi = Màn hình đang hiện trên TV.
 ko = 화면이 TV에 나오고 있어요.
-ru = Ваш экран на телевизоре.
+ru = Экран транслируется на телевизор.
 
 [screenshare.news_tv_stopped]
 note = A pop-up when a share to a TV ended by itself while the player was in a game. A sentence.
@@ -568,7 +568,7 @@ ja = テレビへの共有が停止しました。
 it = Condivisione con la TV interrotta.
 vi = Đã dừng chia sẻ với TV.
 ko = TV 공유가 중지되었습니다.
-ru = Показ на телевизоре остановлен.
+ru = Трансляция на телевизор остановлена.
 
 [screenshare.news_wifi_gone]
 note = A pop-up when the Wi-Fi went away and the share ended, while the player was in a game. Two short sentences.
@@ -582,7 +582,7 @@ ja = Wi-Fi が切れました。共有が停止しました。
 it = Il Wi-Fi non c'è più. Condivisione interrotta.
 vi = Mất Wi-Fi rồi. Đã dừng chia sẻ.
 ko = Wi-Fi가 끊겼습니다. 공유가 중지되었습니다.
-ru = Wi-Fi пропал. Показ остановлен.
+ru = Wi-Fi пропал. Трансляция остановлена.
 
 [screenshare.key_share]
 note = The key legend's word for A on the list of places: starts sharing to the picked one. One word, Title Case.
@@ -596,7 +596,7 @@ ja = 共有
 it = Condividi
 vi = Chia sẻ
 ko = 공유
-ru = Показать
+ru = Транслировать
 
 [screenshare.tv_headset]
 note = Replaces the line under the title, in the warning color, while a TV shows the handheld and a Bluetooth headset has the handheld's sound: the TV then plays no sound. Two short sentences.
@@ -624,7 +624,7 @@ ja = テレビから音が出ません。本体で聞いてください。
 it = La TV non ha audio. Ascolta sulla console.
 vi = TV không phát tiếng. Hãy nghe trên máy.
 ko = TV에서 소리가 나지 않습니다. 기기에서 들으세요.
-ru = Телевизор без звука. Слушайте на консоли.
+ru = Телевизор не воспроизводит звук. Слушайте на консоли.
 
 [screenshare.news_no_picture]
 note = A pop-up on the handheld when Share Screen was started, a viewer came, and the handheld could not give its own picture: the share ends. A fault of the handheld's side, not of the viewer's. Two short sentences.
@@ -638,7 +638,7 @@ ja = 本体の画面を読み取れませんでした。共有が停止しまし
 it = Schermo di questa console illeggibile. Condivisione interrotta.
 vi = Không đọc được màn hình máy này. Đã dừng chia sẻ.
 ko = 이 기기 화면을 읽지 못했습니다. 공유가 중지되었습니다.
-ru = Не удалось считать экран консоли. Показ остановлен.
+ru = Не удалось захватить экран консоли. Трансляция остановлена.
 
 [screenshare.news_port]
 note = A pop-up as a port starts while the screen is shared, on a handheld where a share cannot go on over a port: the share ends first, because nothing could show there that the screen is shared. "Ports" is the shelf's name. Two short sentences.
@@ -652,7 +652,7 @@ ja = 共有が停止しました。移植ゲームはまだ共有できません
 it = Condivisione interrotta. I port non si possono ancora condividere.
 vi = Đã dừng chia sẻ. Chưa thể chia sẻ các bản port.
 ko = 공유가 중지되었습니다. 포트는 아직 공유할 수 없습니다.
-ru = Показ остановлен. Порты пока нельзя показывать.
+ru = Трансляция остановлена. Транслировать порты пока нельзя.
 
 [screenshare.card_port]
 note = On a card that whoever watches the screen live sees in their browser, under hotkeys.rec_card_head and Zyper, and alone where Zyper is off: the player opened a port ("Ports" is the shelf's name) whose picture the handheld cannot share. screenshare.card_port_back stands below it, on a line of its own. Calm, not an error. One line, at most 34 letters (17 in Chinese, Japanese and Korean).
@@ -666,7 +666,7 @@ ja = この移植ゲームは映せません。
 it = Questo port non si può mostrare.
 vi = Không hiển thị được bản port này.
 ko = 이 포트는 표시할 수 없습니다.
-ru = Этот порт показать нельзя.
+ru = Этот порт нельзя транслировать.
 
 [screenshare.card_port_back]
 note = The second line of that card, below screenshare.card_port: after the port the live picture comes back by itself. One line, at most 34 letters (17 in Chinese, Japanese and Korean).
@@ -694,7 +694,7 @@ ja = 録画中です。もう一度 A を押すと停止して共有します。
 it = Stai registrando. Premi ancora A per fermare e condividere.
 vi = Đang ghi. Nhấn A lần nữa để dừng ghi và chia sẻ màn hình.
 ko = 녹화 중이에요. A를 다시 누르면 중지하고 공유해요.
-ru = Идёт запись. Нажмите A ещё раз, чтобы остановить её и начать показ.
+ru = Идёт запись. Нажмите A ещё раз, чтобы остановить её и начать трансляцию.
 
 [screenshare.way_usb]
 note = USB Cable under Share Screen, when the cable is available. One short line.
@@ -764,7 +764,7 @@ ja = 今回の共有ではオン
 it = Sì, per questa sessione
 vi = Bật cho lần chia sẻ này
 ko = 이번 공유에서 켜짐
-ru = Вкл. для этого показа
+ru = Вкл. для этой трансляции
 
 [screenshare.hide_off]
 note = The switch is off. Everyone watching sees private screens. Short.
@@ -792,7 +792,7 @@ ja = 今見ている人にも後から参加する人にも、パスワード、
 it = Chi guarda ora o si unisce dopo può vedere password, PIN e codici di accesso.
 vi = Người đang xem hoặc tham gia sau đều có thể thấy mật khẩu, mã PIN và mã đăng nhập.
 ko = 지금 보는 사람과 나중에 참여하는 사람 모두 비밀번호, PIN, 로그인 코드를 볼 수 있습니다.
-ru = Все зрители, даже те, кто подключится позже, смогут видеть пароли, ПИН-коды и коды входа.
+ru = Все зрители, даже те, кто подключится позже, смогут видеть пароли, PIN-коды и коды входа.
 
 [screenshare.show_record]
 note = Last sentence of the warning. The viewer can make a copy.

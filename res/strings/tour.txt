@@ -64,7 +64,7 @@ ja = 移動
 it = Muoviti
 vi = Di chuyển
 ko = 이동하기
-ru = Двигаться
+ru = Навигация
 
 [tour.move.line]
 note = The shelf is the row of systems or games, which goes left and right: LEFT and RIGHT are the d-pad's (or the left stick's), in capitals, as the choices' lines write them. tight: one line beside the handheld, no longer than English's.
@@ -78,7 +78,7 @@ ja = 左か右で一覧を移動します。
 it = SINISTRA/DESTRA per scorrere l'elenco.
 vi = TRÁI hoặc PHẢI để lướt danh sách.
 ko = 왼쪽·오른쪽으로 목록을 이동해요.
-ru = ВЛЕВО или ВПРАВО двигают по полке.
+ru = ВЛЕВО или ВПРАВО перемещают по полке.
 
 [tour.move.note]
 note = L1/R1 jump 3 systems at a time on the home.
@@ -92,7 +92,7 @@ ja = L1/R1 で 3 システムずつ移動。
 it = L1/R1 saltano 3 sistemi.
 vi = L1/R1 nhảy 3 hệ máy.
 ko = L1/R1은 시스템 3개씩 이동해요.
-ru = L1/R1 прыгают на 3 системы.
+ru = L1/R1 перелистывают по 3 системы.
 
 [tour.a.title]
 en = Open a Game
@@ -119,7 +119,7 @@ ja = A で、選んでいるゲームを開きます。
 it = Premi A per aprire il gioco selezionato.
 vi = Nhấn A để mở trò chơi đang chọn.
 ko = A를 누르면 선택한 게임이 열려요.
-ru = Нажмите A, чтобы открыть выбранную игру.
+ru = Нажмите A, чтобы запустить выбранную игру.
 
 [tour.b.title]
 en = Go Back
@@ -239,7 +239,7 @@ ja = %s 長押しでどこでも設定を開けます。
 it = Tieni %s per le impostazioni, ovunque.
 vi = Giữ %s để mở cài đặt, ở bất cứ đâu.
 ko = 어디서든 %s를 길게 누르면 설정이 열려요.
-ru = Держите %s, чтобы открыть настройки.
+ru = Удерживайте %s: настройки на любом экране.
 
 [tour.menu.other]
 note = The MENU lesson's note after five seconds with no MENU pressed, or a wrong press, for a handheld that has no MENU key although others like it do. The first %s is that key as printed (FN), the second a stick's press (R3 or L3); SELECT is as printed. Keep it about as long as English's.
@@ -267,7 +267,7 @@ ja = %s がない？ SELECT 長押し。
 it = Nessun tasto %s? Tieni SELECT.
 vi = Không có nút %s? Giữ SELECT.
 ko = %s 버튼이 없나요? SELECT 길게.
-ru = Нет %s? Удерживайте SELECT.
+ru = Нет кнопки %s? Удерживайте SELECT.
 
 [tour.menu.or_hold]
 note = The MENU lesson's note on a handheld known to have no MENU key, under "Press R3 for settings, anywhere." (tour.menu.line): SELECT held is the other way. SELECT is as printed.
@@ -393,7 +393,7 @@ ja = スクショを撮る
 it = Fai uno screenshot
 vi = Chụp màn hình
 ko = 스크린샷 찍기
-ru = Снимок экрана
+ru = Сделать скриншот
 
 [tour.shot.line]
 note = Under the title: the first %s is the MENU key as it is printed (MENU, or FN on the R36S), the second the button with it (L1, or the one MENU > System > Hotkeys gives Screenshot). Keep both as they are, in Latin letters. As tour.lock.line.
@@ -407,7 +407,7 @@ ja = %s を押しながら %s でスクショ。
 it = Tieni %s, poi premi %s per lo screenshot.
 vi = Giữ %s, rồi nhấn %s để chụp.
 ko = %s를 누른 채 %s를 누르면 찍혀요.
-ru = Удерживайте %s, затем %s: снимок.
+ru = Удерживайте %s, затем %s: скриншот.
 
 [tour.record.title]
 note = The lesson after Take a Screenshot, on a handheld that records: the same two buttons held start a recording of the game, and held again end it. Short, as the other lessons' titles.
@@ -477,7 +477,7 @@ ja = %s を押しながら %s でロック。
 it = Tieni %s, poi premi %s per bloccare.
 vi = Giữ %s, rồi nhấn %s để khóa.
 ko = %s를 누른 채 %s를 누르면 잠겨요.
-ru = Удерживайте %s, затем %s: блокировка.
+ru = Удерживайте %s, затем %s для блокировки.
 
 [tour.lock.note]
 note = The second line of two lessons, Take a Screenshot and Lock the Screen: MENU held with its button works on every screen of the launcher, and in a game too. Keep it about as long as English's.
@@ -519,7 +519,7 @@ ja = SELECT と START を %s 秒押して解除。
 it = Tieni SELECT e START %s s per sbloccare.
 vi = Giữ SELECT và START %s giây để mở khóa.
 ko = SELECT와 START를 %s초 누르면 풀려요.
-ru = Удерживайте SELECT+START %s с — разблокировка.
+ru = Держите SELECT и START %s с для разблокировки.
 
 [tour.select.line]
 note = Quick Settings is the sheet SELECT opens, named as quick.name names it. Keep it about as long as English's.
@@ -739,7 +739,7 @@ ja = 今回は電源は切れません。
 it = Questa volta resta acceso.
 vi = Lần này máy vẫn bật.
 ko = 지금은 연습이라 꺼지지 않아요.
-ru = На этот раз он останется включённым.
+ru = На этот раз консоль останется включённой.
 
 [tour.power.note_done]
 note = Once POWER is pressed: a frozen handheld turns off with POWER held 10 seconds. A note beside Zyper's corner: keep it about as long as English's.
@@ -828,7 +828,7 @@ ja = あとで MENU > 外観 で変更できます。
 it = Puoi cambiarlo in MENU > Aspetto.
 vi = Có thể đổi sau trong MENU > Giao diện.
 ko = 나중에 MENU > 꾸미기에서 바꿀 수 있어요.
-ru = Позже это можно изменить в MENU > Оформление.
+ru = Изменить позже: MENU > Оформление.
 
 [tour.home.title]
 en = Your home screen
@@ -855,7 +855,7 @@ ja = あとで MENU > ホーム画面 で変更できます。
 it = Puoi cambiarla in MENU > Schermata Home.
 vi = Có thể đổi sau trong MENU > Màn hình chính.
 ko = 나중에 MENU > 홈 화면에서 바꿀 수 있어요.
-ru = Потом можно сменить в MENU > Главный экран.
+ru = Изменить позже: MENU > Главный экран.
 
 [tour.saver.title]
 en = Your screensaver
@@ -882,7 +882,7 @@ ja = あとで MENU > スクリーンセーバー で変更できます。
 it = Puoi cambiarlo in MENU > Salvaschermo.
 vi = Có thể đổi sau trong MENU > Bảo vệ màn hình.
 ko = 나중에 MENU > 화면 보호기에서 바꿀 수 있어요.
-ru = Изменить позже: MENU > Заставка.
+ru = Позже это можно изменить в MENU > Заставка.
 
 [tour.sounds.title]
 en = Button sounds
@@ -964,7 +964,7 @@ ja = あとで MENU > メニュー音楽 で変更できます。
 it = Puoi cambiarla in MENU > Musica del menu.
 vi = Có thể đổi sau trong MENU > Nhạc menu.
 ko = 나중에 MENU > 메뉴 음악에서 바꿀 수 있어요.
-ru = Позже это можно изменить в MENU > Музыка меню.
+ru = Изменить позже: MENU > Музыка меню.
 
 [tour.choice.light]
 note = The choices' names, under each, as MENU's row values name them: the theme.

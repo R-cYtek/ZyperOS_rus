@@ -126,7 +126,7 @@ ja = USBメモリはカードをパソコンに渡すため、取り出すまで
 it = Chiavetta USB dà la scheda al computer: SSH si ferma finché non la espelli.
 vi = Ổ USB trao thẻ cho máy tính, nên SSH dừng cho đến khi bạn tháo ra.
 ko = USB 저장 장치는 카드를 컴퓨터에 넘기므로 꺼낼 때까지 SSH가 멈춥니다.
-ru = Флешка отдаёт карту компьютеру, поэтому SSH не работает, пока вы её не извлечёте.
+ru = «Флешка» отдаёт карту компьютеру, поэтому SSH не работает, пока вы её не извлечёте.
 
 [devmode.wifi_said]
 note = A message when SSH over Wi-Fi is turned on: only a key signs in over Wi-Fi, and how to get the first key on. Up to four balanced lines

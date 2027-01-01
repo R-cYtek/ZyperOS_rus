@@ -56,17 +56,14 @@ for (const l of files) {
 // name for both. The two sentences on its board step that send people to such a name have it too
 const ANDROID = { zy_install_zyperos: "Install ZyperOS", zy_update_zyperos: "Update ZyperOS", zy_update_card: "Update Card", zy_erase_install: "Erase and install",
 	zy_board_group_clone: "Clone boards", zy_board_not_sure: "Not sure", zy_motor_title: "Has a rumble motor" }, IN = { zy_need_board: "Not sure", zy_board_sub: "Clone boards" };
-// Russian's own are changed with the Russian texts being proofread now; then this line goes
-const LATER = { ru: ["zy_board_not_sure", "zy_motor_title", "zy_need_board"] };
 const low = (s) => s.toLowerCase(), RES = new URL("../../android/app/src/main/res/", import.meta.url);
 for (const l of ["en", ...files]) {
 	const dir = { en: "values", "pt-BR": "values-pt-rBR", "zh-Hans": "values-zh-rCN" }[l] || "values-" + l;
 	const app = Object.fromEntries([...readFileSync(new URL(dir + "/zyper_strings.xml", RES), "utf8").matchAll(/<string name="(\w+)">([^<]*)</g)].map((m) => [m[1], m[2].replace(/\\(.)/g, "$1")]));
 	const own = l === "en" ? (k) => k : (k) => JSON.parse((new RegExp("^\\t" + JSON.stringify(k) + ": (\".*\"),?$", "m").exec(readFileSync(new URL("lang/" + l + ".js", UI), "utf8")) || [, '""'])[1]);
 	for (const [id, k] of [...Object.entries(ANDROID), ...Object.entries(IN)]) {
-		const want = own(k), has = app[id] || "", same = id in IN ? low(has).includes(low(want)) : low(has) === low(want), later = (LATER[l] || []).includes(id);
-		if (want && !same && !later) bad.push(l + ": the Android app's " + id + " is not the installer's " + JSON.stringify(want) + ": " + JSON.stringify(has));
-		if (same && later && !(id in IN)) bad.push("check-lang.mjs: LATER has " + id + " of " + l + ", and it is the installer's now: take it out");
+		const want = own(k), has = app[id] || "", same = id in IN ? low(has).includes(low(want)) : low(has) === low(want);
+		if (want && !same) bad.push(l + ": the Android app's " + id + " is not the installer's " + JSON.stringify(want) + ": " + JSON.stringify(has));
 	}
 }
 if (bad.length) { console.error(bad.slice(0, 60).join("\n") + (bad.length > 60 ? "\n… " + (bad.length - 60) + " more" : "")); process.exit(1); }

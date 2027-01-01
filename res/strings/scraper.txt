@@ -28,7 +28,7 @@ ja = 取得済み
 it = Completo
 vi = Đã đủ
 ko = 완료
-ru = Полностью
+ru = Завершено
 
 [scraper.on]
 note = The Videos row of the Scraper page's Settings: on (they play on the shelf), then the room the snaps take ("on · 1.2 GB"). A value, begun with a capital.
@@ -146,8 +146,8 @@ it.one = Oggi ne resta %d
 it.other = Oggi ne restano %d
 vi = Còn %d hôm nay
 ko = 오늘 %d회 남음
-ru.one = Осталось на сегодня: %d
-ru.other = Осталось на сегодня: %d
+ru.one = %d осталось на сегодня
+ru.other = %d осталось на сегодня
 
 [scraper.ss_linked]
 note = ScreenScraper's page: the account's status when the count is not known. A value, begun with a capital; the account is feminine in es/pt-BR (cuenta, conta).
@@ -161,7 +161,7 @@ ja = 連携済み
 it = Collegato
 vi = Đã liên kết
 ko = 연결됨
-ru = Привязано
+ru = Привязан
 
 [scraper.unlink_account_ask]
 note = A yes/no question when A is pressed on MENU > Connections' ScreenScraper row with an account linked (and on ScreenScraper's page), under scraper.unlink_account_heading.
@@ -273,7 +273,7 @@ ja = 未確認
 it = Non verificata
 vi = Chưa kiểm tra
 ko = 미확인
-ru = Не проверялся
+ru = Не проверен
 
 [scraper.unlink_key_ask]
 note = A yes/no question on SteamGridDB's page, under scraper.unlink_key_heading.
@@ -301,12 +301,12 @@ ja = キーの連携を解除
 it = Scollega chiave
 vi = Hủy liên kết khóa
 ko = 키 연결 해제
+ru = Отвязать ключ
 
 # ---- MENU > Scraper's page (exploration, 2026-11-13): the plan before a
 # run, the Systems grid with a cover mark and a video mark a system, and
 # which games get videos. Short: a tile's name sits beside its mark, a line
 # under a big number, a hint at the foot.
-ru = Отвязать ключ
 
 [scraper.page_covers]
 note = The page's tile for covers, beside its mark, over the number of games with no cover; and the Systems grid's A hint (switches a system's covers)
@@ -354,8 +354,8 @@ it.one = su %d sistema
 it.other = su %d sistemi
 vi = trên %d hệ máy
 ko = 시스템 %d개
-ru.one = систем: %d
-ru.other = систем: %d
+ru.one = в %d системе
+ru.other = в %d системах
 
 [scraper.names_details]
 note = A row of the Scraper's Settings list: whether a run looks up the names, years and synopses of games that have a cover but no name; its value On or Off, and A switches it. Short.
@@ -389,7 +389,7 @@ it.one = %d nome
 it.other = %d nomi
 vi = %d tên
 ko = 이름 %d개
-ru.one = Названий: %d
+ru.one = %d название
 ru.other = Названий: %d
 
 [scraper.videos_off_all]
@@ -438,7 +438,7 @@ it.one = Video: %d sistema, %s sulla scheda
 it.other = Video: %d sistemi, %s sulla scheda
 vi = Video: %d hệ máy, %s trên thẻ nhớ
 ko = 영상: 시스템 %d개 · 카드에 %s
-ru.one = Видео: систем — %d, на карте — %s
+ru.one = Видео: %d система, %s на карте
 ru.other = Видео: систем — %d, на карте — %s
 
 [scraper.key_fetch]
@@ -453,7 +453,7 @@ ja = 取得
 it = Cerca
 vi = Tải
 ko = 받기
-ru = Загрузить
+ru = Скачать
 
 [scraper.videos_for]
 note = A row of Downloads' Settings, its value the choice, and the heading of the question it opens: which games get videos. Title Case
@@ -537,7 +537,7 @@ ja = プレイ済み
 it = Giocati
 vi = Đã chơi
 ko = 플레이한 게임
-ru = Игранные
+ru = Начатые
 
 [scraper.to_fetch]
 note = A size still to download, not on the card yet: %s is a size ("525 MB"). The Systems foot for the system in focus, the Videos for choices, and the plan's line over the keys. Lowercase, short
@@ -551,7 +551,7 @@ ja = 取得予定 %s
 it = %s da scaricare
 vi = %s cần tải
 ko = 다운로드 %s
-ru = %s скачать
+ru = скачать %s
 
 [scraper.videos_for_systems]
 note = Under the Videos for question's heading: the choice is for every system with videos on, and its sizes add them up. Short
@@ -571,7 +571,7 @@ it.one = Per %d sistema con i video attivi
 it.other = Per %d sistemi con i video attivi
 vi = Cho %d hệ máy đang bật video
 ko = 영상이 켜진 시스템 %d개
-ru.one = Для систем с видео: %d
+ru.one = Для %d системы с видео
 ru.other = Для систем с видео: %d
 
 [scraper.no_room]
@@ -586,7 +586,7 @@ ja = カードの空き容量が足りません
 it = Spazio insufficiente sulla scheda
 vi = Thẻ nhớ không đủ chỗ
 ko = 카드 공간 부족
-ru = На карте не хватает места
+ru = Не хватает места на карте
 
 [scraper.about_time]
 note = The plan's second line under its heading, beside a clock: how long the run will take, roughly; %s is a time ("40 min", "1 h 20 min"). Lowercase, short

@@ -337,7 +337,7 @@ ja = オフ、十字キーに戻る
 it = No, croce normale
 vi = Tắt, D-pad là D-pad
 ko = 꺼짐·방향 패드 원래대로
-ru = Выкл: обычная крестовина
+ru = Выкл.: обычная крестовина
 
 [popup.disk_side]
 note = The pop-up as L1 turns a Famicom Disk System game's disk to its next side (the disk out of the drive), first line: what L1 does, as the Controls page's controls.disk_side names it. Under it popup.disk_which, or popup.disk_eject_first when the disk is in.
@@ -407,7 +407,7 @@ ja = 先に R1 で取り出してください
 it = Prima espellilo con R1
 vi = Hãy lấy đĩa ra trước bằng R1
 ko = 먼저 R1으로 꺼내세요
-ru = Сначала извлеките диск (R1).
+ru = Сначала извлеките кнопкой R1
 
 [popup.alone]
 note = Heading of a pop-up over a running game that nobody has touched: the handheld turns off in this many seconds, counted down from 20 to 1. Under it is popup.alone_body. Short, for the pop-up.

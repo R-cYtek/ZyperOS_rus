@@ -13,7 +13,7 @@ ja = %s の設定を削除しますか？今つながっているネットワー
 it = Dimenticare %s? Sei connesso a questa rete e la perderai.
 vi = Xóa %s? Bạn đang kết nối với mạng này và sẽ mất kết nối.
 ko = %s 저장 정보를 지울까요? 현재 연결이 끊깁니다.
-ru = Забыть %s? Вы подключены к ней и потеряете сеть.
+ru = Забыть %s? Вы подключены к этой сети и соединение будет разорвано.
 
 [wifi.forget_ask]
 note = A yes/no question, Forget in Details (X) on a saved network; %s is the network's name.
@@ -97,7 +97,7 @@ ja = Wi-Fi をオンにしています…
 it = Attivazione del Wi-Fi...
 vi = Đang bật Wi-Fi...
 ko = Wi-Fi 켜는 중...
-ru = Включение Wi-Fi...
+ru = Включение Wi-Fi…
 
 [wifi.did_not_come_up]
 note = The toast when the radio did not come up.
@@ -111,7 +111,7 @@ ja = Wi-Fi を起動できませんでした
 it = Il Wi-Fi non si è attivato
 vi = Wi-Fi không bật được
 ko = Wi-Fi를 켜지 못했습니다
-ru = Wi-Fi не запустился
+ru = Не удалось включить Wi-Fi
 
 [wifi.not_off]
 note = On Quick Settings' Wi-Fi tile when Wi-Fi was switched off and it did not go off. As wifi.did_not_come_up
@@ -125,7 +125,7 @@ ja = Wi-Fi をオフにできませんでした
 it = Il Wi-Fi non si è disattivato
 vi = Wi-Fi không tắt được
 ko = Wi-Fi를 끄지 못했습니다
-ru = Wi-Fi не выключился
+ru = Не удалось выключить Wi-Fi
 
 [wifi.connecting]
 note = The toast while the handheld joins a network, and one line on a panel.
@@ -139,7 +139,7 @@ ja = 接続中…
 it = Connessione...
 vi = Đang kết nối...
 ko = 연결 중...
-ru = Подключение...
+ru = Подключение…
 
 [wifi.connected_to]
 note = The toast after joining; %s is the network's name.

@@ -111,7 +111,7 @@ ja = カードは本体に残ります。少しして、もう一度お試しく
 it = Resta sulla console. Riprova tra un momento.
 vi = Thẻ vẫn ở trên máy. Hãy thử lại sau giây lát.
 ko = 카드가 기기에 연결된 상태입니다. 잠시 후 다시 시도하세요.
-ru = Она остаётся в консоли. Попробуйте через мгновение.
+ru = Она остаётся в консоли. Попробуйте чуть позже.
 
 [usbdrive.held]
 note = The heading when the drive would not let the card go after the computer: it is not used here, so the two never write it at once, and the handheld must be turned off. Sentence case, one line best.
@@ -251,7 +251,7 @@ ja = ダウンロード
 it = Download
 vi = Tải về
 ko = 다운로드
-ru = Загрузка
+ru = Скачивание
 
 [usbdrive.from_card]
 note = The right tile's label, beside an arrow up out of a tray: data going out of the card (the computer reads it). The everyday word for upload; one word.
@@ -265,7 +265,7 @@ ja = アップロード
 it = Upload
 vi = Tải lên
 ko = 업로드
-ru = Выгрузка
+ru = Загрузка
 
 [usbdrive.eject_key]
 note = B's button hint at the foot while the card is the computer's, and A's on the question: eject the card from the handheld. One word.
@@ -321,7 +321,7 @@ ja = パソコンがまだカードにコピー中かもしれません。
 it = Il computer potrebbe ancora copiare sulla scheda.
 vi = Máy tính có thể vẫn đang chép vào thẻ.
 ko = 컴퓨터에서 카드로 복사 중일 수 있습니다.
-ru = Компьютер может ещё копировать данные на карту.
+ru = Возможно, компьютер всё ещё копирует данные на карту.
 
 [usbdrive.installer]
 note = Under the eject line on Flash Drive, quieter: ZyperOS Installer on the computer puts an update on the card over this mode (docs/updates.md, "Over Flash Drive"). Up to two balanced lines.

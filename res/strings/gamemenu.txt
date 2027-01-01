@@ -198,7 +198,7 @@ ja = 削除しましたが、一部のファイルがカードに残っていま
 it = Eliminato, ma alcuni suoi file sono ancora sulla scheda.
 vi = Đã xóa, nhưng một số tệp của nó vẫn còn trên thẻ nhớ.
 ko = 삭제했지만 일부 파일이 카드에 남아 있습니다.
-ru = Удалено, но часть файлов ещё на карте.
+ru = Удалено, но часть файлов осталась на карте.
 
 [gamemenu.delete_failed]
 note = The message when the game's own files would not go, so nothing else was touched.
@@ -296,7 +296,7 @@ ja = この名前は使えません。空の名前、ピリオドで始まる名
 it = Questo nome non si può usare. Non può essere vuoto, iniziare o finire con un punto, né contenere / \\ : * ? " < > |
 vi = Không dùng được tên này. Tên không được để trống, bắt đầu hay kết thúc bằng dấu chấm, hoặc chứa / \\ : * ? " < > |
 ko = 빈 이름, 처음이나 끝의 점, / \\ : * ? " < > | 문자는 사용할 수 없습니다.
-ru = Такое имя нельзя использовать. Имя не может быть пустым, начинаться или заканчиваться точкой или содержать / \\ : * ? " < > |
+ru = "Такое имя нельзя использовать. Имя не может быть пустым, начинаться или заканчиваться точкой или содержать / \\ : * ? "" < > |"
 
 [gamemenu.rename_taken]
 note = The message when another game on the shelf, or one of the files the rename would make, already has the name typed. Nothing was renamed.
@@ -310,7 +310,7 @@ ja = カードには同じ名前のゲームまたはファイルがすでにあ
 it = Un altro gioco o file sulla scheda ha già questo nome.
 vi = Trên thẻ nhớ đã có trò chơi hoặc tệp khác mang tên này.
 ko = 카드에 같은 이름의 게임이나 파일이 있습니다.
-ru = Другая игра или файл на карте уже носит это имя.
+ru = Другая игра или файл на карте уже имеет такое имя.
 
 [gamemenu.rename_waits]
 note = The message when Sync still waits for one of the game's files (its save, a save state) from another device, so the game keeps its name. Nothing was renamed. "They" are the files.
@@ -394,9 +394,9 @@ ja = ファイル不変
 it = file invariato
 vi = tệp giữ nguyên tên
 ko = 파일 이름은 유지됨
+ru = файл как был
 
 # ---- the in-game menu -------------------------------------------------------
-ru = файл как был
 
 [gamemenu.continue]
 note = The in-game menu's first row: back to the game
@@ -592,11 +592,11 @@ ja = 操作方法
 it = Comandi
 vi = Điều khiển
 ko = 조작
+ru = Управление
 
 # ---- the in-game menu's Controls tab (src/ctltab.c, src/ctltab_screen.c) ------
 # Its rows sit beside the handheld, in a column 580 units wide: a row's label
 # and its value share that, so keep each short.
-ru = Управление
 
 [gamemenu.applies_to]
 note = The Controls tab's first row: whose buttons the rows under it change, this game's (gamemenu.this_game) or every game of its system's (the system's name as its value, PlayStation, or its home label where the name does not fit beside this). A row's label in the 580-unit column beside the handheld: 246 units at most, so the widest home label still fits beside it (Neo Geo CD, 293, and the 36-unit gap, of 575).
@@ -834,9 +834,9 @@ ja = 1 画面
 it = Singolo
 vi = Từng màn hình
 ko = 한 화면
+ru = Один
 
 # ---- display modes (MENU > Display Mode, the in-game Display) ---------------
-ru = Один
 
 [gamemenu.dmode_stretch]
 note = a display mode: the picture fills the screen, its shape changed. Was Stretch until 1.0.6.
@@ -1060,12 +1060,12 @@ ja = ゲームの1ピクセルを画面の1ピクセルに。
 it = Un pixel del gioco per un pixel dello schermo.
 vi = Một pixel trò chơi bằng một pixel màn hình.
 ko = 게임 픽셀과 화면 픽셀을 1:1로 표시합니다.
+ru = Один пиксель игры — один пиксель экрана.
 
 # ---- the shader -------------------------------------------------------------
 # How the game's picture is drawn onto the screen at its last step (src/app.h
 # SHADERS): Off, or a shader by its name. The in-game menu's row after
 # Display, the system menu's after Display Mode, and MENU's for every system.
-ru = Один пиксель игры — один пиксель экрана.
 
 [gamemenu.border]
 note = A row in a game's Display tab and the system menu, under Display: what fills the screen around the game's picture where the display mode leaves room (black, the game's picture blurred, or a picture of your own); its value is Off, gamemenu.border_blur or gamemenu.border_own. Short
@@ -1527,7 +1527,7 @@ ja = ホームとメニュー用です。
 it = Per la Home e i menu. Ogni sistema sceglie il suo.
 vi = Cho màn hình chính và menu. Mỗi hệ máy có riêng.
 ko = 홈과 메뉴에 적용합니다. 게임 시스템은 따로 설정합니다.
-ru = Для главного экрана и меню. У каждой системы своя.
+ru = Для главного экрана и меню. У каждой системы свой.
 
 [gamemenu.strength_note]
 note = Under the Strength list's picture, the same for every step: what the percentage sets. One short line.
@@ -1701,8 +1701,8 @@ it.one = %d elemento
 it.other = %d elementi
 vi = %d mục
 ko = %d개 항목
-ru.one = Пунктов: %d
-ru.other = Пунктов: %d
+ru.one = %d элемент
+ru.other = Элементов: %d
 
 [gamemenu.hud_corner]
 note = A row of the On-Screen Stats page: which corner of the screen the stats line is in

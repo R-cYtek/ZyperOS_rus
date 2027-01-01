@@ -155,7 +155,7 @@ ja = 確認せずに給電しますか？
 it = Alimentare senza chiedere?
 vi = Cấp điện mà không hỏi?
 ko = 묻지 않고 전원을 공급할까요?
-ru = Питание без вопроса?
+ru = Подавать питание без запроса?
 
 [xfer.usb_offer_said]
 note = The words after xfer.usb_offer: what Automatic does and its one risk, as sysmenu.usb_auto_said says them, plainly. "Automatic" is sysmenu.usb_auto, an answer under them. Wrapped to the panel.
@@ -169,7 +169,7 @@ ja = 「自動」では、接続して 2 秒後に給電します。まだ接続
 it = Automatico dà corrente a ciò che colleghi dopo 2 secondi. Un computer non ancora collegato riceve circa 2 secondi di corrente.
 vi = Tự động sẽ cấp điện cho thứ bạn cắm vào sau 2 giây. Máy tính chưa kết nối sẽ được cấp điện khoảng 2 giây.
 ko = 자동 설정은 연결 2초 후 전원을 공급합니다. 아직 인식되지 않은 PC도 약 2초간 전원을 받을 수 있습니다.
-ru = Автоматически подаёт питание на подключённое устройство через 2 секунды. Ещё не подключённый компьютер получит около 2 секунд питания.
+ru = Режим «Автоматически» подаёт питание на подключённое устройство через 2 секунды. Ещё не подключённый компьютер получит около 2 секунд питания.
 
 [xfer.usb_offer_keep]
 note = The safe answer of xfer.usb_offer, where the cursor starts: the handheld goes on asking What did you plug in? each time, as MENU > USB Accessories' Ask. A choice in a row, sentence case outside English.
@@ -211,7 +211,7 @@ ja = ケーブルのスマートフォンがネットを共有しています。
 it = Il telefono sul cavo condivide la sua rete. Andare online tramite il telefono?
 vi = Điện thoại trên cáp đang chia sẻ internet. Kết nối mạng qua điện thoại?
 ko = 연결된 휴대폰이 인터넷을 공유하고 있습니다. 사용할까요?
-ru = Телефон на кабеле делится интернетом. Выйти в сеть через него?
+ru = Подключённый по кабелю телефон раздаёт интернет. Использовать его подключение?
 
 [xfer.iphone_net_ask]
 note = The question under xfer.phone_net_heading when an iPhone is plugged into a handheld whose USB port powers whatever is on it with no question (the R36S), DESIGN.md 11.36: whether to go online through it, and what to do on the iPhone after Go Online (xfer.phone_net_yes). iOS's own words for Trust and Personal Hotspot, as in xfer.iphone_net_said. Wrapped to the panel.
@@ -225,7 +225,7 @@ ja = ケーブルに iPhone があります。この iPhone 経由で接続し�
 it = C'è un iPhone sul cavo. Andare online tramite l'iPhone? Sull'iPhone, tocca «Autorizza» e attiva «Hotspot personale». Lo richiede a ogni avvio della console.
 vi = Có iPhone trên cáp. Kết nối mạng qua iPhone? Trên iPhone, hãy chạm vào “Tin cậy” và bật Điểm truy cập cá nhân. Mỗi lần máy khởi động, iPhone sẽ hỏi lại.
 ko = iPhone이 연결되어 있습니다. 사용할까요? iPhone에서 “신뢰”를 탭하고 개인용 핫스팟을 켜세요. 기기를 켤 때마다 다시 묻습니다.
-ru = На кабеле iPhone. Выйти в сеть через него? На iPhone нажмите «Доверять» и включите «Режим модема». iPhone спросит снова при каждом запуске консоли.
+ru = Подключён iPhone. Выйти в интернет через него? На iPhone нажмите «Доверять» и включите «Режим модема». При каждом запуске консоли iPhone будет спрашивать снова.
 
 [xfer.phone_net_yes]
 note = The answer on the right of xfer.phone_net_ask, which takes the phone's internet: the handheld goes online through the phone. Beside Cancel on one line, so short. An action in a button, sentence case outside English.
@@ -253,7 +253,7 @@ ja = 自動で給電
 it = Alimentazione automatica
 vi = Tự động cấp điện
 ko = 자동 전원 공급
-ru = Питание автоматически
+ru = Автоматическое питание
 
 [xfer.replug_computer]
 note = A computer on the USB cable has not connected (its port took the side that waits for power, which the handheld never gives a computer). Which side a port takes is a coin toss at each plug, so it can take a few tries: say so, without blaming the player or the cable. Over any screen but a game, after the player answers Computer, or when a computer showed up on the port during the plug, until the cable comes out; and under USB File Transfer's Cable step. A replug at once is a new plug, so no wait is asked. Never say "power" here. Up to three balanced lines.
@@ -295,7 +295,7 @@ ja = ケーブルを挿し直すか、USB-A - USB-C ケーブルを使って�
 it = Ricollega il cavo, oppure usa un cavo da USB-A a USB-C: si collega sempre.
 vi = Hãy rút cáp ra rồi cắm lại, hoặc dùng cáp USB-A sang USB-C: lần nào cũng kết nối được.
 ko = 케이블을 뺐다 꽂거나 USB-A–USB-C 케이블을 사용하세요.
-ru = Отсоедините кабель и вставьте снова или возьмите USB-A — USB-C: он подключается всегда.
+ru = Переподключите кабель или используйте USB-A — USB-C: он подключается всегда.
 
 [xfer.phone_said]
 note = After the player answers Phone: the handheld now powers the phone and is its USB host (a phone takes the side of a USB-C to USB-C cable that waits for power, so the handheld gives it, 2026-11-13), and what the phone must do: turn on its USB tethering, which shares the phone's network over the cable. Then the handheld goes online through the phone (the top bar's link mark shows it); USB File Transfer no longer opens by itself (#481, 2026-11-30). Android's own names: Settings > Network & internet > Hotspot & tethering > USB tethering (Samsung: Connections > Mobile Hotspot and Tethering); use each language's Android word for tethering. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out or the phone's network has its address. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
@@ -323,7 +323,7 @@ ja = USB テザリングがない場合は、Wi-Fi ファイル転送を使う�
 it = Niente tethering USB? Usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sul telefono per Chiavetta USB.
 vi = Không có chia sẻ qua USB? Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên điện thoại để dùng Ổ USB.
 ko = USB 테더링이 없다면 Wi-Fi 파일 전송이나 휴대폰의 USB-C–USB-A 어댑터로 USB 저장 장치 기능을 사용하세요.
-ru = Нет USB-модема? Используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на телефоне для режима флешки.
+ru = Нет USB-модема? Используйте «Передачу файлов по Wi-Fi» или адаптер USB-C — USB-A на телефоне для режима «Флешка».
 
 [xfer.iphone_net_said]
 note = After the player answers Phone, when the phone on the cable is an iPhone and the handheld can share its internet (DESIGN.md 11.36): what to do on the iPhone. "Trust" is the button of iOS's "Trust This Computer?" alert and "Personal Hotspot" its setting: use iOS's own words in each language. Under it, smaller, stands xfer.iphone_net_tip, the way to the files. Over any screen but a game, under the heading xfer.tile_phone, until the iPhone's network has its address or the cable comes out. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
@@ -337,7 +337,7 @@ ja = iPhone で「信頼」をタップし、「設定」で「インターネ�
 it = Sull'iPhone, tocca «Autorizza», poi attiva «Hotspot personale» in Impostazioni. Poi la console va online tramite l'iPhone. L'iPhone lo richiede a ogni avvio della console.
 vi = Trên iPhone, hãy chạm vào “Tin cậy”, rồi bật Điểm truy cập cá nhân trong Cài đặt. Máy sẽ vào mạng qua iPhone. Mỗi lần máy khởi động, iPhone sẽ hỏi lại.
 ko = iPhone에서 “신뢰”를 탭한 다음 설정에서 개인용 핫스팟을 켜세요. iPhone을 통해 인터넷에 연결됩니다. 기기를 켤 때마다 iPhone에서 다시 묻습니다.
-ru = На iPhone нажмите «Доверять», затем включите «Режим модема» в Настройках. После этого консоль выйдет в сеть через него. iPhone спрашивает снова при каждом запуске консоли.
+ru = На iPhone нажмите «Доверять», затем включите «Режим модема» в Настройках — после этого консоль выйдет через него в сеть. При каждом запуске консоли iPhone спрашивает снова.
 
 [xfer.iphone_net_tip]
 note = Under xfer.iphone_net_said, smaller and dimmer: the way to the files, as xfer.phone_tip says it for a phone: Wi-Fi File Transfer, or a USB-C to USB-A adapter (an OTG adapter) on the iPhone, which makes it the side that gives power and opens Flash Drive. Never say "power" here. Up to three balanced lines at the smaller size.
@@ -365,7 +365,7 @@ ja = USB-C - USB-C ケーブルでは、iPhone から本体のファイルを開
 it = Un iPhone non può aprire i file della console con un cavo da USB-C a USB-C. Usa Trasferisci Wi-Fi, oppure un adattatore da USB-C a USB-A sull'iPhone e un cavo da USB-A a USB-C.
 vi = iPhone không mở được tệp của máy qua cáp USB-C sang USB-C. Hãy dùng Truyền tệp qua Wi-Fi, hoặc bộ chuyển USB-C sang USB-A trên iPhone và cáp USB-A sang USB-C.
 ko = iPhone은 USB-C–USB-C 케이블로 기기 파일을 열 수 없습니다. Wi-Fi 파일 전송이나 USB-C–USB-A 어댑터와 USB-A–USB-C 케이블을 사용하세요.
-ru = iPhone не может открыть файлы консоли по кабелю USB-C — USB-C. Используйте передачу файлов по Wi-Fi или адаптер USB-C — USB-A на iPhone и кабель USB-A — USB-C.
+ru = iPhone не может открыть файлы консоли по кабелю USB-C — USB-C. Используйте «Передачу файлов по Wi-Fi» или адаптер USB-C — USB-A на iPhone и кабель USB-A — USB-C.
 
 [xfer.away]
 note = Wi-Fi File Transfer while Private Network is up: under the address for this Wi-Fi, the one for a computer or a phone on any other. %s is an address like 100.64.0.7, up to 100.127.255.255. One line in the panel's inner width (784 units): at the menu's size, or a step down where it needs more.
@@ -407,7 +407,7 @@ ja = スマホ経由で接続中
 it = Online tramite il telefono
 vi = Vào mạng qua điện thoại
 ko = 휴대폰 인터넷 사용 중
-ru = В сети через ваш телефон
+ru = В сети через телефон
 
 [xfer.phone_on]
 note = The value of MENU's USB File Transfer row while a phone on the USB cable gives the handheld its internet: online through this link, not "the transfer is on". xfer.phone_online says it whole on the Wi-Fi page. One or two words, beside the row's name.
@@ -449,7 +449,7 @@ ja = ホットスポットを起動中…
 it = Avvio dell'hotspot...
 vi = Đang bật điểm phát sóng...
 ko = 핫스폿 시작 중...
-ru = Запуск точки доступа...
+ru = Запуск точки доступа…
 
 [xfer.connecting]
 note = The line over the bar while USB File Transfer waits for the computer to take the handheld, open its network and take an address, before the address and the PIN can work (DESIGN.md 11.35). One line in label size, about 750 units at most.
@@ -491,7 +491,7 @@ ja = 起動できませんでした
 it = Impossibile avviare
 vi = Không khởi động được
 ko = 시작하지 못했습니다
-ru = Не запустилось
+ru = Не удалось запустить
 
 [xfer.browsers]
 note = File Transfer's screen: a row label; its value is how many browsers are signed in, xfer.connected. review: zh-Hans says 客户端 (clients) because the font cut lacks 浏 of 浏览器; cut the font again (make cjk-font) to say 浏览器.
@@ -568,7 +568,7 @@ ja = %s の後に終了
 it = Chiusura dopo %s
 vi = Đóng sau %s
 ko = %s 전송 후 닫기
-ru = Закрытие через %s
+ru = Закрытие после %s
 
 [xfer.closing_after_this_file]
 note = The same with no file name known.
@@ -680,7 +680,7 @@ ja = 未接続
 it = Scollegato
 vi = Chưa cắm
 ko = 분리됨
-ru = Отключено
+ru = Отключён
 
 [xfer.hint_no_computer]
 note = Under File Transfer's steps when the Cable step has waited 5 s with no computer found on the cable: some USB cables only charge. Up to three balanced lines in the panel's inner width at menu size; say it short.
@@ -750,7 +750,7 @@ ja = アドレスがありません。Windows ではデバイス マネージャ
 it = Il computer non ha un indirizzo. Su Windows: Gestione dispositivi, Schede di rete.
 vi = Máy tính không nhận địa chỉ. Trên Windows, hãy kiểm tra Network adapters trong Device Manager.
 ko = PC가 주소를 받지 못했습니다. Windows 장치 관리자의 네트워크 어댑터를 확인하세요.
-ru = ПК без адреса. В Windows проверьте «Сетевые адаптеры» в Диспетчере устройств.
+ru = Компьютер без адреса. В Windows проверьте «Сетевые адаптеры» в «Диспетчере устройств».
 
 [xfer.row_on]
 note = MENU's File Transfer row's value while it runs behind the shelf with nothing moving. A value, begun with a capital.
@@ -834,7 +834,7 @@ ja = %s を受信中
 it = Ricezione di %s
 vi = Đang nhận %s
 ko = 받는 중: %s
-ru = Получение: %s
+ru = Получение %s
 
 [xfer.receiving_a_file]
 note = The same with no name known.
@@ -862,7 +862,7 @@ ja = %s を送信中
 it = Invio di %s
 vi = Đang gửi %s
 ko = 보내는 중: %s
-ru = Отправка: %s
+ru = Отправка %s
 
 [xfer.sending_a_file]
 note = The same with no name known.
@@ -904,7 +904,7 @@ ja = ファイルはバックグラウンドで転送されます。
 it = Il trasferimento continua in sottofondo.
 vi = Tệp vẫn được chuyển phía sau danh sách.
 ko = 게임 목록으로 돌아가도 전송합니다.
-ru = Файлы продолжат передаваться за пределами экрана.
+ru = Файлы продолжат передаваться в фоне.
 
 [xfer.tile_stop_after]
 note = A tile, two lines: stop File Transfer once the file on its way is in. tight.
@@ -918,7 +918,7 @@ ja = この転送の\n後に停止
 it = Ferma dopo\nquesto file
 vi = Dừng sau\ntệp này
 ko = 이 파일 후\n중단
-ru = Стоп после\nэтого файла
+ru = Остановить\nпосле этого
 
 [xfer.stop_after_says]
 note = Under the tiles while Stop After This File is focused: then File Transfer closes.
@@ -960,7 +960,7 @@ ja = 書きかけのファイルは削除されます。
 it = Il file scritto a metà viene eliminato.
 vi = Tệp đang ghi dở sẽ bị xóa.
 ko = 전송 중이던 불완전한 파일은 삭제됩니다.
-ru = Недописанный файл удаляется.
+ru = Недописанный файл будет удалён.
 
 [xfer.the_file]
 note = Kept for a line above that names the file ("%s"); none does now.
@@ -1002,7 +1002,7 @@ ja = ゲーム一覧に戻ります。ファイルの転送は続きます。
 it = Torni all'elenco. Il trasferimento continua.
 vi = Về danh sách. Tệp vẫn được chuyển.
 ko = 게임 목록으로 돌아가며 전송은 계속됩니다.
-ru = Назад к полкам. Файлы продолжат передаваться.
+ru = Назад к полке. Файлы продолжат передаваться.
 
 [xfer.tile_play_after]
 note = A tile, two lines: start the game once the file on its way is in. tight.
@@ -1058,7 +1058,7 @@ ja = %s の転送を完了中…
 it = Completamento di %s...
 vi = Đang hoàn tất %s...
 ko = %s 마무리 중...
-ru = Завершение %s...
+ru = Завершение %s…
 
 [xfer.finishing_the_file]
 note = The same with no name known.
@@ -1072,7 +1072,7 @@ ja = ファイルの転送を完了中…
 it = Completamento del file...
 vi = Đang hoàn tất tệp...
 ko = 파일 전송 마무리 중...
-ru = Завершение файла...
+ru = Завершение файла…
 
 [xfer.closed_for_game]
 note = The message when a game starts and File Transfer closes for it.
@@ -1086,7 +1086,7 @@ ja = ゲームのためにファイル転送を終了しました。
 it = Trasferimento file chiuso per avviare il gioco.
 vi = Truyền tệp đã đóng để chơi.
 ko = 게임 실행을 위해 파일 전송을 닫았습니다.
-ru = Передача файлов закрыта для игры.
+ru = «Передача файлов» закрыта на время игры.
 
 [xfer.hotspot_stopped]
 note = The message when the handheld's own network (the hotspot) stopped.
@@ -1114,7 +1114,7 @@ ja = ホットスポットを終了中…
 it = Chiusura dell'hotspot...
 vi = Đang tắt điểm phát sóng...
 ko = 핫스폿 닫는 중...
-ru = Закрытие точки доступа...
+ru = Закрытие точки доступа…
 
 [xfer.key_removed]
 note = Shown on the File Transfer web page after its SteamGridDB key is removed.
@@ -1212,7 +1212,7 @@ ja = ブラウザでファイル転送（PIN を入力）
 it = file in un browser, con il PIN
 vi = tệp trong trình duyệt, với mã PIN
 ko = PIN을 입력하고 브라우저에서 파일을 관리해요
-ru = файлы в браузере, с PIN
+ru = файлы в браузере по PIN
 
 [xfer.mode_drive_line]
 note = The small line under Flash Drive in that list: the card becomes the computer's USB drive, in each language's everyday word for a USB stick, word for word as the end of xfer.tile_computer_sub. Lowercase. One line at meta size, two at most.

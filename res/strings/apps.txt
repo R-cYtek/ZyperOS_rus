@@ -183,7 +183,7 @@ ja = ZyperOS がこのアプリを停止したため、起動しません。セ�
 it = ZyperOS ha fermato questa app, quindi non si avvia. I tuoi salvataggi restano.
 vi = ZyperOS đã dừng ứng dụng này nên không mở được. Các bản lưu của bạn vẫn còn.
 ko = ZyperOS가 이 앱을 중지해서 실행되지 않습니다. 저장 데이터는 그대로 남습니다.
-ru = ZyperOS остановил это приложение, оно не запустится. Сохранения останутся.
+ru = ZyperOS остановил это приложение, оно не запускается. Сохранения останутся.
 
 [apps.key_why]
 note = The hint by A on a stopped or a broken app on the shelf: A starts nothing there, it says why the app does not start. Two short words at most, Title Case: it stands beside A's glyph where Open stands, and has a word's room.
@@ -295,7 +295,7 @@ ja = ゲーム、セーブデータ、その他のファイルを見たり、変
 it = Può vedere, modificare ed eliminare i tuoi giochi, salvataggi e altri file. Le cartelle di ZyperOS restano nascoste.
 vi = Nó có thể xem, sửa và xóa trò chơi, bản lưu và các tệp khác của bạn. Các thư mục riêng của ZyperOS vẫn được ẩn.
 ko = 게임, 저장 데이터, 그 밖의 파일을 보고, 바꾸고, 삭제할 수 있습니다. ZyperOS 자체 폴더는 숨겨진 채로 있습니다.
-ru = Оно может видеть, менять и удалять ваши игры, сохранения и другие файлы. Папки самого ZyperOS остаются скрыты.
+ru = Оно может видеть, изменять и удалять ваши игры, сохранения и другие файлы. Папки самого ZyperOS остаются скрытыми.
 
 [apps.ask_folder]
 note = A row of an app's details: a thing it asks to use, a folder at the top of the card that holds the player's own files; %s is the folder's name ("Books").
@@ -463,4 +463,4 @@ ja = ストアページ
 it = Pagina dello store
 vi = Trang cửa hàng
 ko = 스토어 페이지
-ru = В магазине
+ru = Страница в магазине

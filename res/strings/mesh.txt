@@ -44,7 +44,7 @@ ja = ほかの機器で使っている %s アカウントでサインインし�
 it = Accedi con l'account %s usato dai tuoi altri dispositivi.
 vi = Đăng nhập tài khoản %s mà các thiết bị khác của bạn dùng.
 ko = 다른 기기에서 쓰는 %s 계정으로 로그인하세요.
-ru = Войдите в тот же аккаунт %s, что и на других устройствах.
+ru = Войдите в аккаунт %s, используемый на других ваших устройствах.
 
 [mesh.removed]
 note = Under the heading, after the player took this handheld off the account's list on another device: why it is signed out, and what brings it back. %s is Tailscale or Nord. Two lines at most.
@@ -58,7 +58,7 @@ ja = この本体は %s アカウントから削除されました。追加し�
 it = Questa console è stata rimossa dal tuo account %s. Accedi per aggiungerla di nuovo.
 vi = Máy này đã bị gỡ khỏi tài khoản %s của bạn. Hãy đăng nhập để thêm lại.
 ko = 이 기기가 내 %s 계정에서 제거됐어요. 다시 추가하려면 로그인하세요.
-ru = Эту консоль убрали из аккаунта %s. Войдите, чтобы добавить её снова.
+ru = Эта консоль была удалена из вашего аккаунта %s. Войдите, чтобы добавить её снова.
 
 [mesh.nonet_heading]
 note = The heading when A is pressed with no network.
@@ -86,7 +86,7 @@ ja = そのあと、ここでサインインします。
 it = Poi accedi qui.
 vi = Sau đó đăng nhập tại đây.
 ko = 그런 다음 여기서 로그인하세요.
-ru = Потом войдите здесь.
+ru = Затем войдите здесь.
 
 [mesh.open_wifi]
 note = A button hint's word: A opens MENU > Wi-Fi. Short.
@@ -142,7 +142,7 @@ ja = 同じ Wi-Fi でコードを読み取ります。
 it = Scansiona il codice sullo stesso Wi-Fi.
 vi = Quét mã trên cùng Wi-Fi.
 ko = 같은 Wi-Fi에서 코드를 스캔하세요.
-ru = Сканируйте код в той же сети Wi-Fi.
+ru = Отсканируйте код в той же сети Wi-Fi.
 
 [mesh.step_paste]
 note = The second step: the page the code opens says how to get a token, and takes it. A token is a long line of letters and numbers. Two lines at most.
@@ -156,7 +156,7 @@ ja = ページでトークンを取り、そこに貼ります。
 it = La pagina ti aiuta col token. Incollalo lì.
 vi = Trang giúp bạn lấy token. Dán vào đó.
 ko = 페이지에서 토큰을 받아 거기에 붙여넣으세요.
-ru = Страница даст токен. Вставьте его там.
+ru = Страница поможет получить токен. Вставьте его туда.
 
 [mesh.step_on]
 note = The third step: the next page comes with no press. Two lines at most.
@@ -170,7 +170,7 @@ ja = この画面は自動で進みます。
 it = Questa schermata avanza da sola.
 vi = Màn hình này sẽ tự chuyển tiếp.
 ko = 이 화면은 자동으로 넘어가요.
-ru = Экран перейдёт дальше сам.
+ru = Этот экран переключится автоматически.
 
 [mesh.computer]
 note = Under the code: the same page typed on a computer. The first %s is an address (192.168.1.42/mesh), the second a four-digit PIN. One line.
@@ -226,7 +226,7 @@ ja = これはトークンではありません。トークンは 64 文字の�
 it = Questo non è un token. Un token ha 64 lettere e numeri.
 vi = Đây không phải là token. Token có 64 chữ cái và chữ số.
 ko = 토큰이 아닙니다. 토큰은 영문자와 숫자 64자입니다.
-ru = Это не токен. В токене 64 буквы и цифры.
+ru = Это не токен. Токен состоит из 64 букв и цифр.
 
 [mesh.token_old]
 note = The phone's page sends a token that belongs to another code: the page was left open from an earlier time, or this code was already scanned by another phone. Two short sentences at most.
@@ -240,7 +240,7 @@ ja = このページは無効になりました。本体のコードをもう一
 it = Questa pagina non è più valida. Scansiona di nuovo il codice della console.
 vi = Trang này đã hết hạn. Hãy quét lại mã trên máy.
 ko = 이 페이지는 더 이상 쓸 수 없습니다. 기기의 코드를 다시 스캔하세요.
-ru = Эта страница устарела. Снова отсканируйте код на консоли.
+ru = Эта страница устарела. Отсканируйте код на консоли заново.
 
 [mesh.token_refused]
 note = After the service said no to the token. %s is Nord.
@@ -310,7 +310,7 @@ ja = ほかの機器には %s と表示されます。
 it = Gli altri dispositivi la vedono come %s.
 vi = Thiết bị khác thấy máy này là %s.
 ko = 다른 기기에 보이는 이름: %s
-ru = Другие ваши устройства видят её как %s.
+ru = Другие устройства видят её как %s.
 
 [mesh.joined_next]
 note = Under it: they are the other devices of the line above, and it is this handheld. %s is Tailscale or Meshnet, the app that has to be on there. No one use as the next step: a private network has many. Two lines at most.
@@ -324,7 +324,7 @@ ja = その機器で %s をオンにすれば、どこからでもこの本体�
 it = Con %s attivo, possono raggiungerla da ovunque.
 vi = Khi bật %s, chúng có thể kết nối tới máy này từ mọi nơi.
 ko = 거기서 %s 앱을 켜면 어디서나 연결할 수 있어요.
-ru = Они видят её отовсюду, пока включён %s.
+ru = Они могут подключаться к ней откуда угодно, пока включён %s.
 
 [mesh.clash]
 note = Under the heading while this Wi-Fi's own network addresses are the ones the private network uses, which the guide explains. Private Network is the feature's name (mesh.row). Two lines at most.
@@ -338,7 +338,7 @@ ja = この Wi-Fi では専用ネットワークを使えません。別の Wi-F
 it = La Rete privata non funziona con questo Wi-Fi. Usane un altro.
 vi = Mạng riêng không dùng được trên Wi-Fi này. Hãy dùng Wi-Fi khác.
 ko = 이 Wi-Fi에서는 사설 네트워크를 쓸 수 없어요. 다른 Wi-Fi를 쓰세요.
-ru = «Частная сеть» не работает в этой сети Wi-Fi. Выберите другую.
+ru = «Частная сеть» не работает в этой сети Wi-Fi. Используйте другую.
 
 [mesh.again]
 note = Under the heading after the token ended: the devices it knows still connect.
@@ -352,7 +352,7 @@ ja = 新しい機器を見るには、もう一度サインインしてくださ
 it = Accedi di nuovo per vedere i nuovi dispositivi.
 vi = Đăng nhập lại để thấy thiết bị mới.
 ko = 새 기기를 보려면 다시 로그인하세요.
-ru = Войдите снова, чтобы видеть новые устройства.
+ru = Войдите снова, чтобы увидеть новые устройства.
 
 [mesh.failed_heading]
 note = The heading when it could not join; the line under it says why.
@@ -380,7 +380,7 @@ ja = %s アカウントに機器を追加できません。1 台削除して、�
 it = Il tuo account %s non accetta altri dispositivi. Rimuovine uno da lì, poi riprova.
 vi = Tài khoản %s của bạn không thêm được thiết bị nữa. Hãy gỡ một thiết bị ở đó, rồi thử lại.
 ko = %s 계정에 기기를 더 추가할 수 없습니다. 계정에서 기기 하나를 제거한 뒤 다시 시도하세요.
-ru = В аккаунте %s нет места для нового устройства. Удалите там одно и повторите.
+ru = В вашем аккаунте %s нет места. Удалите там одно устройство и повторите.
 
 [mesh.tunnel]
 note = Why it could not join: the handheld's system could not open the private network. A restart helps where the one before did not end well, or the memory was full.
@@ -422,7 +422,7 @@ ja = %s で問題が発生しました。あとでもう一度お試しくださ
 it = %s ha avuto un problema. Riprova più tardi.
 vi = %s gặp sự cố. Hãy thử lại sau.
 ko = %s에 문제가 생겼습니다. 나중에 다시 시도하세요.
-ru = Сбой на стороне %s. Попробуйте позже.
+ru = Сбой в работе %s. Попробуйте позже.
 
 [mesh.ended]
 note = Why it could not join: the program that keeps the private network stopped.
@@ -436,7 +436,7 @@ ja = 専用ネットワークが停止しました。もう一度お試しくだ
 it = La Rete privata si è fermata. Riprova.
 vi = Mạng riêng đã dừng. Hãy thử lại.
 ko = 사설 네트워크가 중지됐습니다. 다시 시도하세요.
-ru = Частная сеть остановилась. Попробуйте снова.
+ru = Частная сеть остановлена. Попробуйте снова.
 
 [mesh.this_one]
 note = Under this handheld's own picture among the network's devices. tight: 208 units
@@ -604,7 +604,7 @@ ja = どのアプリを使っていますか？
 it = Quale app usi?
 vi = Bạn dùng ứng dụng nào?
 ko = 어떤 앱을 쓰나요?
-ru = Каким приложением вы пользуетесь?
+ru = Какое приложение вы используете?
 
 [mesh.for]
 note = Under those pictures: what a private network is for here, whatever it is used for, in both directions; the devices can be on different Wi-Fi. Two lines at most.
@@ -632,7 +632,7 @@ ja = どちらも使わない
 it = Non uso nessuna
 vi = Không dùng cái nào
 ko = 둘 다 안 써요
-ru = Никаким
+ru = Никакое
 
 [mesh.need_heading]
 note = The heading of the page it opens: what it takes before a sign-in here.
@@ -688,7 +688,7 @@ ja = スマホのアプリ（NordVPN は Meshnet オン）。
 it = La sua app sul telefono. NordVPN: attiva Meshnet.
 vi = App đó trên điện thoại (NordVPN: bật Meshnet).
 ko = 휴대폰에 설치한 해당 앱 (NordVPN은 Meshnet 켜기).
-ru = Приложение в телефоне (NordVPN: вкл. Meshnet).
+ru = Его приложение на телефоне (в NordVPN включите Meshnet).
 
 [mesh.need_then]
 note = The third step, back on this handheld. Two lines at most.
@@ -898,7 +898,7 @@ ja = これは認証キーではありません。確認してもう一度お試
 it = Questa non è una auth key. Controllala e riprova.
 vi = Đây không phải là khóa xác thực. Hãy kiểm tra và thử lại.
 ko = 인증 키가 아닙니다. 확인하고 다시 시도하세요.
-ru = Это не auth key. Проверьте и попробуйте снова.
+ru = Это не Auth Key. Проверьте и попробуйте снова.
 
 [mesh.key_refused]
 note = After the service said no to the auth key. %s is Tailscale, or the address of the player's own server. "A new one" is a new key. Two lines at most.
@@ -926,7 +926,7 @@ ja = %s で、あなたかネットワーク所有者が承認するのを待っ
 it = Questa console aspetta un sì in %s, da te o dal proprietario della rete.
 vi = Máy đang chờ bạn hoặc chủ mạng đồng ý trong %s.
 ko = %s에서 본인이나 네트워크 주인의 승인을 기다리고 있어요.
-ru = Консоль ждёт разрешения в %s: от вас или от владельца сети.
+ru = Консоль ждёт разрешения в %s от вас или владельца сети.
 
 [mesh.ended_heading]
 note = The heading once the sign-in ran out: nothing connects until a new one.

@@ -70,7 +70,7 @@ ja = 曲名ポップアップ
 it = Avviso brano
 vi = Thông báo bài hát
 ko = 곡 알림
-ru = Окно песни
+ru = Уведомление о треке
 
 [music.playing]
 note = Menu Music's row: what plays now; A on it is the next track

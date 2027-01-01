@@ -33,7 +33,7 @@ ja = スティックで十字
 it = Croce
 vi = Cần trái làm D-pad
 ko = 왼쪽 스틱 방향키
-ru = Стик: крест
+ru = Стик-крестовина
 
 [sticks.calibrated]
 note = The Sticks row's value once the sticks are calibrated (else controls.default, Default); and Try It's Y hint back to the calibration from sticks.key_before. Begins with a capital, as every value does; the plural where the language agrees it with the sticks.
@@ -47,7 +47,7 @@ ja = 調整済み
 it = Calibrati
 vi = Đã chỉnh
 ko = 보정됨
-ru = Откалибровано
+ru = Откалиброваны
 
 [sticks.heading]
 note = The calibration panel's heading: what it does. Title Case in English, sentence case where the language writes headings so.
@@ -145,7 +145,7 @@ ja = すべての方向に届きました。
 it = Tutte le direzioni raggiunte.
 vi = Đã đủ mọi hướng.
 ko = 모든 방향 확인됨.
-ru = Все направления достигнуты.
+ru = Достигнуты все края.
 
 [sticks.hold_next]
 note = Under sticks.hold for the left stick: when its ring is full the right stick is asked for.
@@ -215,7 +215,7 @@ ja = スティックを最初の状態に戻しますか？
 it = Riportare gli stick come all'inizio?
 vi = Đưa cần analog về như lúc mới?
 ko = 스틱을 출고 설정으로 돌릴까요?
-ru = Вернуть стики как было?
+ru = Вернуть заводские настройки стиков?
 
 [sticks.reset_lost]
 note = After sticks.reset_ask: what is lost. A calibration once gone takes a new one.
@@ -229,7 +229,7 @@ ja = 調整した内容は消えます。
 it = La tua calibrazione verrà cancellata.
 vi = Hiệu chỉnh của bạn sẽ mất.
 ko = 보정값이 지워집니다.
-ru = Ваша калибровка пропадёт.
+ru = Ваша калибровка будет сброшена.
 
 [sticks.try_heading]
 note = The panel after a calibration is saved, where the sticks are tried in a stand-in game: Zyper, a dog, walks under 90% of a push and runs past it; up and down he looks, jumps and lies down. Title Case in English.
@@ -285,7 +285,7 @@ ja = 停止
 it = Fermo
 vi = Đứng yên
 ko = 멈춤
-ru = Стоять
+ru = На месте
 
 [sticks.walk]
 note = As sticks.still: walking (a push left or right under 90%).
@@ -299,7 +299,7 @@ ja = 歩く
 it = Cammina
 vi = Đi bộ
 ko = 걷기
-ru = Идти
+ru = Ходьба
 
 [sticks.run]
 note = As sticks.still: running (a push left or right past 90%), in accent-ink.
@@ -313,7 +313,7 @@ ja = 走る
 it = Corre
 vi = Chạy
 ko = 달리기
-ru = Бежать
+ru = Бег
 
 [sticks.look_up]
 note = As sticks.still: his head turned up, his legs still (a push up under 90%). Title Case in English.
@@ -327,7 +327,7 @@ ja = 上を見る
 it = Guarda su
 vi = Nhìn lên
 ko = 위 보기
-ru = Смотреть вверх
+ru = Взгляд вверх
 
 [sticks.look_down]
 note = As sticks.look_up: his head turned down (a push down under 90%).
@@ -341,7 +341,7 @@ ja = 下を見る
 it = Guarda giù
 vi = Nhìn xuống
 ko = 아래 보기
-ru = Смотреть вниз
+ru = Взгляд вниз
 
 [sticks.jump]
 note = As sticks.still: jumping (a push up past 90%), in accent-ink.
@@ -355,7 +355,7 @@ ja = 跳ぶ
 it = Salta
 vi = Nhảy
 ko = 점프
-ru = Прыгать
+ru = Прыжок
 
 [sticks.lie_down]
 note = As sticks.still: lying down on the ground (a push down past 90%), in accent-ink. Title Case in English.
@@ -383,7 +383,7 @@ ja = 這う
 it = Striscia
 vi = Bò
 ko = 아주 느리게
-ru = Ползти
+ru = Ползком
 
 [sticks.left_pct]
 note = Try It's big number: the push's way and its share of a full push, %d its percent (100 is the end). In the title size, beside the stick's glyph (L3 or R3).

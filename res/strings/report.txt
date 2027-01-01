@@ -314,7 +314,7 @@ ja = Wi-Fiがオフです。オンにすると、ログも報告といっしょ�
 it = Il Wi-Fi è spento. Accendilo e i log partono con la segnalazione.
 vi = Wi-Fi đang tắt. Hãy bật lên để gửi nhật ký cùng báo cáo.
 ko = Wi-Fi가 꺼져 있어요. 켜면 로그가 신고와 함께 보내져요.
-ru = Wi-Fi выключен. Включите его, и логи уйдут с сообщением.
+ru = Wi-Fi выключен. Включите его, и логи уйдут вместе с отчётом.
 
 [report.wifi_on]
 note = The question's right answer, and the hint by Y on the screen while Wi-Fi is off: turn Wi-Fi on and join the saved network (with none saved, MENU > Wi-Fi's list opens). As pico8.wifi_on. tight
@@ -328,7 +328,7 @@ ja = Wi-Fi をオン
 it = Attiva il Wi-Fi
 vi = Bật Wi-Fi
 ko = Wi-Fi 켜기
-ru = Отправить логи
+ru = Включить Wi-Fi
 
 # MENU > Help > Test This Build (src/testbuild_screen.c, DESIGN.md 11.85): on
 # a test build only (a release candidate, a test card), a screen with a QR code
@@ -377,7 +377,7 @@ ja = スキャン：テストが開きます
 it = Inquadra: si aprono i tuoi test
 vi = Quét: bài thử của bạn mở ra
 ko = 스캔: 테스트가 열립니다
-ru = Сканируйте: ваши тесты откроются
+ru = Сканируйте: откроются тесты
 
 [report.test_test]
 note = Step 2: play the build on the handheld and answer each test on the phone as you go. Short, one or two lines. No full stop.
@@ -391,7 +391,7 @@ ja = テストしてスマホで回答
 it = Prova e rispondi sul telefono
 vi = Thử, trả lời trên điện thoại
 ko = 테스트하고 휴대폰에서 답하기
-ru = Проверьте и ответьте на телефоне
+ru = Проверяйте и отвечайте на телефоне
 
 [report.test_back]
 note = Step 3: come back to this screen and press A, I'm Done (report.test_key_done's word). Short, one or two lines. No full stop.
@@ -405,7 +405,7 @@ ja = ここに戻って：完了
 it = Di nuovo qui: Ho finito
 vi = Quay lại đây: Tôi xong rồi
 ko = 여기로 돌아와: 완료
-ru = Вернитесь сюда: я закончил
+ru = Вернитесь сюда: «Я закончил»
 
 [report.test_again]
 note = Step 3 once the logs are sent: scan the new code to send the report with its logs. Short, one or two lines. No full stop.
@@ -419,7 +419,7 @@ ja = もう一度スキャンして送信
 it = Inquadra di nuovo per inviare
 vi = Quét lại để gửi
 ko = 다시 스캔해서 보내기
-ru = Сканируйте снова, чтобы отправить
+ru = Сканируйте снова для отправки
 
 [report.test_sending]
 note = The line under the title while the logs go to the Board, three dots drawn after it and a bar on the code: how far, in percent (%d). Short, one line.
@@ -475,7 +475,7 @@ ja = %s のテストにご協力ありがとうございます！テストは ME
 it = Grazie di provare %s! I tuoi test sono in MENU > Aiuto > Prova questa versione.
 vi = Cảm ơn bạn đã thử %s! Các bài thử ở MENU > Trợ giúp > Thử bản này.
 ko = %s 테스트에 감사드립니다! 테스트는 MENU > 도움말 > 이 빌드 테스트에 있습니다.
-ru = Спасибо за проверку %s! Ваши тесты находятся в MENU > Справка > Проверить сборку.
+ru = Спасибо за тестирование %s! Ваши тесты находятся в MENU > Справка > Проверить сборку.
 
 [report.test_start]
 note = The question's right answer: opens Test This Build now. An action in a button, Title Case in English. tight
@@ -531,7 +531,7 @@ ja = ログはレポートと一緒に送られます。何をテストしたか
 it = I tuoi log vanno con il resoconto. Mostrano cosa hai provato.
 vi = Nhật ký được gửi kèm báo cáo. Chúng cho thấy bạn đã thử những gì.
 ko = 로그가 보고서와 함께 전송됩니다. 무엇을 테스트했는지 보여 줍니다.
-ru = Логи пойдут с вашим сообщением. Они покажут, что вы проверили.
+ru = Логи уйдут вместе с отчётом. Они покажут, что именно вы проверили.
 
 [report.test_not_yet]
 note = The question's left answer: still testing, nothing sent. tight
@@ -559,7 +559,7 @@ ja = Wi-Fi がオフです。レポートはログなしで送られ、確認を
 it = Il Wi-Fi è spento: il resoconto va senza log e attende una verifica.
 vi = Wi-Fi đang tắt: báo cáo được gửi không kèm nhật ký và chờ kiểm tra.
 ko = Wi-Fi가 꺼져 있습니다. 보고서는 로그 없이 전송되며 확인을 기다립니다.
-ru = Wi-Fi выключен: сообщение уйдёт без логов и будет ждать проверки.
+ru = Wi-Fi выключен: отчёт уйдёт без логов и будет ждать проверки.
 
 [report.test_send_without]
 note = That question's right answer: the Last Step's code, with no logs. An action in a button, Title Case in English. tight
@@ -601,4 +601,4 @@ ja = 読み取ると Board のアイデア画面が開きます。
 it = Inquadralo: il Board si apre su un'idea.
 vi = Quét: Board mở ở mục ý tưởng.
 ko = 스캔하면 Board가 아이디어 화면으로 열립니다.
-ru = Отсканируйте: на доске откроется идея.
+ru = Отсканируйте: на Board откроется идея.

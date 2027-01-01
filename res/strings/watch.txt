@@ -17,7 +17,7 @@ ja = 画面を共有
 it = Condividi schermo
 vi = Chia sẻ màn hình
 ko = 화면 공유
-ru = Показ экрана
+ru = Трансляция экрана
 
 [watch.state.connecting]
 note = The status at the top while the page reaches the handheld
@@ -45,7 +45,7 @@ ja = 共有が終了しました
 it = La condivisione è finita
 vi = Đã ngừng chia sẻ
 ko = 공유가 끝났습니다
-ru = Показ завершён
+ru = Трансляция завершена
 
 [watch.ended_line]
 note = Under watch.state.ended, one line: nothing to do, the page comes back alone
@@ -59,7 +59,7 @@ ja = 共有がまた始まると、このページは自動で戻ります。
 it = Questa pagina torna da sola quando la condivisione riprende.
 vi = Trang này sẽ tự trở lại khi chia sẻ bắt đầu lại.
 ko = 공유가 다시 시작되면 이 페이지가 자동으로 돌아옵니다.
-ru = Страница вернётся сама, когда он начнётся снова.
+ru = Страница вернётся сама, когда она начнётся снова.
 
 [watch.state.full]
 note = The status when four browsers watch already, the most at once: the page keeps asking and comes in when one leaves

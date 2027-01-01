@@ -27,7 +27,7 @@ ja = %d 個すべて解除済み
 it = tutti i %d già ottenuti
 vi = đã đạt đủ cả %d
 ko = %d개 모두 달성
-ru = уже получено: %d
+ru = все %d уже получены
 
 [cheevos.unlocked_points]
 note = The pop-up as an achievement unlocks, first line; its name is under it. %d is what it was worth.
@@ -132,7 +132,7 @@ ja = 未確認
 it = Non ancora verificati
 vi = Chưa kiểm tra
 ko = 아직 확인 안 됨
-ru = Ещё не проверялось
+ru = Ещё не проверялись
 
 [cheevos.unchecked_said]
 note = The message when A is pressed on that row: how the game gets its achievements - its first play with Wi-Fi, or MENU > Downloads' Download (radl.key_download) for every game at once - and that they then work offline. One sentence or two, balanced onto up to four lines.
@@ -146,7 +146,7 @@ ja = このゲームの実績は、Wi-Fi に接続して初めて遊んだとき
 it = Gli obiettivi di questo gioco arrivano la prima volta che ci giochi con il Wi-Fi, o con Scarica in MENU > Download. Poi funzionano anche offline.
 vi = Thành tích của trò chơi này sẽ có khi bạn chơi lần đầu với Wi-Fi, hoặc khi dùng Tải về trong MENU > Tải xuống. Sau đó chúng dùng được cả khi không có mạng.
 ko = Wi-Fi에 연결해 처음 실행하거나 MENU > 다운로드에서 받으면 도전 과제를 오프라인에서도 사용할 수 있습니다.
-ru = Достижения этой игры появятся при первом запуске с Wi-Fi или через «Загрузить» в MENU > Загрузки. После этого они работают и без сети.
+ru = Достижения этой игры появятся при первом запуске с Wi-Fi или через «Скачать» в MENU > Загрузки. После этого они работают и без сети.
 
 [cheevos.not_system]
 note = The game info screen and the in-game menu: the Achievements row's value for a game of a system whose games ZyperOS cannot identify for RetroAchievements (the Sega CD, the Saturn: discs of systems with no reader here). It stays so whatever the network, and A on it does nothing. A value, begun with a capital; it stands for the achievements (plural).
@@ -209,4 +209,4 @@ ja = オフラインの実績を RetroAchievements に送りました
 it = Ottenuti offline, ora su RetroAchievements
 vi = Đạt khi không có mạng, giờ đã lên RetroAchievements
 ko = 오프라인 달성 기록을 RetroAchievements에 전송함
-ru = Получено без сети, теперь в RetroAchievements
+ru = Получены без сети, теперь в RetroAchievements

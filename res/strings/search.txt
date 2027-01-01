@@ -76,7 +76,7 @@ ja = 文字数を減らすか、名前の一語だけで試してください。
 it = Prova con meno lettere o con una sola parola del nome.
 vi = Thử ít chữ hơn, hoặc chỉ một từ trong tên.
 ko = 글자 수를 줄이거나 이름의 한 단어만 입력해 보세요.
-ru = Введите меньше букв или одно слово из названия.
+ru = Попробуйте ввести меньше букв или одно слово из названия.
 
 [search.keyboard]
 note = The hint by B on the results page: back to the keyboard, with what was typed still in it
@@ -104,7 +104,7 @@ ja = 未プレイ
 it = Non ancora giocato
 vi = Chưa chơi
 ko = 아직 플레이하지 않음
-ru = Ещё не играли
+ru = Ещё не запускалась
 
 [search.in]
 note = In the open row of a game found: the player's collections it is in, by name, with commas (In Pinball, Play Next)
@@ -118,4 +118,4 @@ ja = コレクション：%s
 it = In %s
 vi = Trong %s
 ko = 모음: %s
-ru = Коллекции: %s
+ru = В коллекциях: %s

@@ -82,7 +82,7 @@ it.one = %d gioco in %s/
 it.other = %d giochi in %s/
 vi = %d trò chơi trong %s/
 ko = %d개 게임 (%s/ 폴더)
-ru.one = Игр в %2$s/: %1$d
+ru.one = %d игра в %s/
 ru.other = Игр в %2$s/: %1$d
 
 [card2.ask_games_top]
@@ -103,7 +103,7 @@ it.one = %d gioco
 it.other = %d giochi
 vi = %d trò chơi
 ko = 게임 %d개
-ru.one = Игр: %d
+ru.one = %d игра
 ru.other = Игр: %d
 
 [card2.ask_add]
@@ -168,7 +168,7 @@ it.one = %d gioco aggiunto dalla seconda scheda
 it.other = %d giochi aggiunti dalla seconda scheda
 vi = Đã thêm %d trò chơi từ thẻ thứ hai
 ko = 두 번째 카드에서 게임 %d개를 추가했어요
-ru.one = Со второй карты добавлено игр: %d
+ru.one = Добавлена %d игра со второй карты
 ru.other = Со второй карты добавлено игр: %d
 
 [card2.pop_unread]
@@ -189,7 +189,7 @@ it.one = %d cartella della scheda non si può leggere: %s
 it.other = %d cartelle della scheda non si possono leggere: %s
 vi = Không đọc được %d thư mục trong thẻ: %s
 ko = 읽을 수 없는 폴더 %d개: %s
-ru.one = Папок на ней не читается: %d — %s
+ru.one = Не читается %d папка на ней: %s
 ru.other = Папок на ней не читается: %d — %s
 
 [card2.pop_unread_some]
@@ -294,7 +294,7 @@ it.one = Seconda scheda pronta: %d gioco aggiunto
 it.other = Seconda scheda pronta: %d giochi aggiunti
 vi = Thẻ thứ hai sẵn sàng: đã thêm %d trò chơi
 ko = 두 번째 카드 준비 완료: 게임 %d개 추가
-ru.one = Вторая карта готова: добавлено игр — %d
+ru.one = Вторая карта готова: добавлена %d игра
 ru.other = Вторая карта готова: добавлено игр — %d
 
 # ---- a game on the second card -----------------------------------------------

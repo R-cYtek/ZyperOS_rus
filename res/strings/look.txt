@@ -210,7 +210,7 @@ ja = 選択中の項目をアクセントの色の枠が囲みます。
 it = Un bordo del colore d'accento circonda l'elemento selezionato.
 vi = Một vòng màu nhấn bao quanh mục đang chọn.
 ko = 선택 항목 둘레를 강조색으로 표시합니다.
-ru = Вокруг элемента в фокусе — кольцо акцентного цвета.
+ru = Элемент в фокусе окружается рамкой акцентного цвета.
 
 [look.focus_lift_note]
 note = Under Highlight's list, beside its picture, for Lift: what it does, one sentence
@@ -224,7 +224,7 @@ ja = 選択中の項目がやわらかい影の上に浮き上がります。
 it = L'elemento selezionato si solleva su un'ombra morbida.
 vi = Mục đang chọn nổi lên trên bóng mờ nhẹ.
 ko = 선택 항목이 부드러운 그림자 위로 떠오릅니다.
-ru = Элемент в фокусе встаёт на мягкой тени.
+ru = Элемент в фокусе приподнят на мягкой тени.
 
 [look.focus_none_note]
 note = Under Highlight's list, beside its picture, for None: what it does, one sentence
@@ -238,7 +238,7 @@ ja = 印なし：選択中の項目が大きくなり、ほかの項目は控え
 it = Nessun segno: l'elemento selezionato si ingrandisce e gli altri si attenuano.
 vi = Không đánh dấu: mục đang chọn to lên, các mục khác lùi lại.
 ko = 표시 없이 선택 항목을 키우고 나머지는 뒤로 보냅니다.
-ru = Без метки: элемент в фокусе увеличивается, остальные отступают.
+ru = Без выделения: элемент в фокусе увеличивается, а остальные отступают.
 
 [look.zyper]
 note = A row of the Theme page: Zyper in the menus' corner, the song pop-up and the achievement notice, On or Off

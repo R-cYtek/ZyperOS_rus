@@ -59,7 +59,7 @@ ja = 巻き戻しの長さ
 it = Durata riavvolgi
 vi = Độ dài tua lại
 ko = 되감기 길이
-ru = Длина перемотки
+ru = Глубина перемотки
 
 [speed.seconds]
 note = A value of speed.length: %d is 10, 30 or 60.
@@ -157,7 +157,7 @@ ja = 自動：軽いシステムでオン。
 it = Auto: sui sistemi più semplici.
 vi = Tự động: hệ máy đơn giản.
 ko = 자동: 가벼운 시스템만 켜짐
-ru = Авто: для простых систем.
+ru = Авто: вкл. для простых систем.
 
 [speed.rewind_heavy_note]
 note = The line under the list on speed.rewind for a system it is off for from the start (PlayStation, arcade games).
@@ -339,7 +339,7 @@ ja = 巻き戻しを保存
 it = Salva riavvolgimento
 vi = Lưu tua lại
 ko = 되감기 저장
-ru = Сохранять перемотку
+ru = Перемотка для сохранений
 
 [speed.last_note]
 note = The line under the list on speed.last.
@@ -451,7 +451,7 @@ ja = 早送り
 it = Avanti veloce
 vi = Tua nhanh
 ko = 빨리 감기
-ru = Перемотка вперед
+ru = Перемотка вперёд
 
 [speed.g_ff_on]
 note = Button Guide: fast forward that stays on with nothing held.
@@ -465,7 +465,7 @@ ja = 早送りを続ける
 it = Avanti veloce fisso
 vi = Giữ tua nhanh
 ko = 빨리 감기 유지
-ru = Вперед без удержания
+ru = Вперёд без удержания
 
 [speed.g_while]
 note = Button Guide: over the rows for the buttons pressed with rewind held.
@@ -493,7 +493,7 @@ ja = 先へ戻る
 it = Torna avanti
 vi = Tiến lại
 ko = 다시 앞으로
-ru = Снова вперед
+ru = Снова вперёд
 
 [speed.g_picture]
 note = Button Guide: one picture back or ahead.
@@ -633,7 +633,7 @@ ja = 押し続けると速くなる。
 it = Tieni premuto, accelera.
 vi = Giữ để nhanh dần.
 ko = 누르고 있으면 빨라집니다.
-ru = Держите, скорость растет.
+ru = Держите, скорость растёт.
 
 [speed.g_forward_note]
 note = The line under speed.g_forward.
@@ -703,7 +703,7 @@ ja = 上で戻り、下で進む。
 it = Su indietro, giù avanti.
 vi = Lên là lùi, xuống là tiến.
 ko = 위는 뒤로, 아래는 앞으로
-ru = Вверх - назад, вниз - вперед.
+ru = Вверх — назад, вниз — вперёд.
 
 [speed.g_clip_note]
 note = The line under speed.g_clip. Album is the home's, as album.txt names it.
@@ -731,7 +731,7 @@ ja = 元の場所に戻る。
 it = Torna dov'eri.
 vi = Về chỗ cũ.
 ko = 있던 곳으로 돌아갑니다.
-ru = Возвращает, где вы были.
+ru = Возвращает на прежнее место.
 
 [speed.g_cut_note]
 note = The line under speed.g_cut.
@@ -745,7 +745,7 @@ ja = その前まで戻して離す。
 it = Riavvolgi a prima e lascia.
 vi = Tua về trước đó rồi thả.
 ko = 그 전까지 되감고 놓기
-ru = Перемотайте до нее.
+ru = Отмотайте до события и отпустите.
 
 [speed.needs_saves]
 note = The value of speed.last while speed.saves is off: a quiet row.

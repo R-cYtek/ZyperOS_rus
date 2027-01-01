@@ -27,7 +27,7 @@ ja = 最終プレイ日
 it = Ultima partita
 vi = Chơi gần nhất
 ko = 최근 플레이
-ru = Последние игры
+ru = Недавно запущенные
 
 [sort.recently_added]
 note = Sort By's value: the game put on the card last first
@@ -41,7 +41,7 @@ ja = 追加日
 it = Aggiunti di recente
 vi = Mới thêm
 ko = 최근 추가
-ru = Новые
+ru = Недавно добавленные
 
 
 [sort.added]
@@ -56,7 +56,7 @@ ja = 追加順
 it = Ordine di aggiunta
 vi = Thứ tự thêm
 ko = 추가일
-ru = По добавлению
+ru = По дате добавления
 
 [sort.system]
 note = Sort By's value on the Collections shelf: the games by their system, in the home's order of the systems, A to Z in each
@@ -70,4 +70,4 @@ ja = システム
 it = Sistema
 vi = Hệ máy
 ko = 시스템
-ru = Система
+ru = По системам

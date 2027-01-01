@@ -76,7 +76,7 @@ it.one = %d screenshot
 it.other = %d screenshot
 vi = %d ảnh chụp
 ko = 스크린샷 %d장
-ru.one = Скриншотов: %d
+ru.one = %d скриншот
 ru.other = Скриншотов: %d
 
 [media.now]
@@ -525,7 +525,7 @@ ja = 不明なゲーム
 it = gioco sconosciuto
 vi = không rõ trò chơi
 ko = 알 수 없는 게임
-ru = игра неизвестна
+ru = неизвестная игра
 
 [media.src_no_match]
 note = A source's line: it had no picture for this game. Lowercase, a status.
@@ -581,7 +581,7 @@ ja = 画像を探すには、MENU > %s で SteamGridDB を連携してくださ�
 it = Per le copertine, collega SteamGridDB in MENU > %s.
 vi = Để tìm ảnh bìa, hãy liên kết SteamGridDB trong MENU > %s.
 ko = 표지를 찾으려면 MENU > %s에서 SteamGridDB를 연결하세요.
-ru = Чтобы найти обложки, привяжите SteamGridDB в MENU > %s.
+ru = Чтобы находить обложки, привяжите SteamGridDB в MENU > %s.
 
 [media.src_no_answer]
 note = A source's line: it did not answer. Lowercase, a status.
@@ -609,7 +609,7 @@ ja = このゲームの動画を削除しますか？あとでもう一度取得
 it = Eliminare il video di questo gioco? Si può scaricare di nuovo.
 vi = Xóa video của trò chơi này? Có thể tải lại sau.
 ko = 이 게임의 영상을 삭제할까요? 나중에 다시 받을 수 있습니다.
-ru = Удалить видео этой игры? Загрузка может вернуть его.
+ru = Удалить видео этой игры? Его можно будет скачать снова.
 
 [media.delete_heading]
 note = The heading of the question the Delete video row asks. A heading, the action.
@@ -637,7 +637,7 @@ ja = ダウンロードできませんでした。もう一度お試しくださ
 it = Download non riuscito. Riprova.
 vi = Tải về thất bại. Hãy thử lại.
 ko = 받지 못했습니다. 다시 시도하세요.
-ru = Не скачалось. Попробуйте снова.
+ru = Не удалось скачать. Попробуйте снова.
 
 [media.kept]
 note = The pop-up when a cover of the player's own had no place left beside its game and went to Album: they find it there, in the album named Pictures (the card's folder, never translated). "Album" as album.name has it. One line of a pop-up.
@@ -651,7 +651,7 @@ ja = もう1枚のカバーはアルバムの Pictures に
 it = L'altra copertina è in Album, in Pictures
 vi = Bìa kia của bạn ở Album, mục Pictures
 ko = 다른 표지는 앨범의 Pictures에 있어요
-ru = Ваша прежняя обложка в «Альбоме», в Pictures
+ru = Ваша прежняя обложка находится в «Альбоме», в папке Pictures
 
 [media.unchanged]
 note = The message when Use as Cover or Put Back could not write the game's cover (the card is full, read-only, or failing). Wrapped to the panel.
@@ -679,7 +679,7 @@ ja = このゲームは名前が長すぎるため、カバーを変えられま
 it = Il nome di questo gioco è troppo lungo per cambiare la copertina. Prima rinomina il gioco.
 vi = Tên trò chơi này quá dài nên không đổi bìa được. Hãy đổi tên trò chơi trước.
 ko = 이 게임은 이름이 너무 길어서 표지를 바꿀 수 없어요. 먼저 게임 이름을 변경하세요.
-ru = Имя игры слишком длинное, чтобы менять обложку. Сначала переименуйте игру.
+ru = Имя игры слишком длинное, чтобы изменить обложку. Сначала переименуйте игру.
 
 [media.not_picture]
 note = The message in Album when Use as Cover is asked for a file in Pictures that is not a picture (a damaged file). The game's cover stays as it is. Wrapped to the panel.
@@ -693,7 +693,7 @@ ja = このファイルは画像ではないため、カバーにできません
 it = Questo file non è un'immagine, quindi non può essere una copertina.
 vi = Tệp này không phải là ảnh nên không làm bìa được.
 ko = 이 파일은 이미지가 아니라서 표지로 쓸 수 없어요.
-ru = Этот файл не картинка и не может быть обложкой.
+ru = Этот файл не является изображением и не может быть обложкой.
 
 [media.vnote_offline]
 note = Where the video's rows would be, when there is no video and no Wi-Fi: why nothing can be downloaded. Wrapped to three lines of about 600 units.
@@ -707,7 +707,7 @@ ja = Wi-Fi に接続すると、このゲームの動画を探せます。
 it = Connettiti al Wi-Fi per cercare un video di questo gioco.
 vi = Hãy kết nối Wi-Fi để tìm video cho trò chơi này.
 ko = 이 게임의 영상을 검색하려면 Wi-Fi에 연결하세요.
-ru = Подключитесь к Wi-Fi, чтобы поискать видео этой игры.
+ru = Подключитесь к Wi-Fi, чтобы найти видео для этой игры.
 
 [media.vnote_link]
 note = Where the video's rows would be, when ScreenScraper, the only source of videos, has no account linked; %s is the name of MENU's Connections tab. Wrapped to three lines of about 600 units.

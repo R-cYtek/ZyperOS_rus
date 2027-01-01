@@ -44,7 +44,7 @@ ja = すべて取得済み
 it = Niente da scaricare
 vi = Không có gì để tải
 ko = 받을 항목 없음
-ru = Нечего загружать
+ru = Нечего скачивать
 
 [downloads.to_fetch_n]
 note = The Videos and Achievements rows' value: how many video snaps, or how many games' achievements, a download would get. %d is the count. Short: it shares the row.
@@ -64,8 +64,8 @@ it.one = %d da scaricare
 it.other = %d da scaricare
 vi = %d cần tải
 ko = 받을 항목 %d개
-ru.one = К загрузке: %d
-ru.other = К загрузке: %d
+ru.one = К скачиванию: %d
+ru.other = К скачиванию: %d
 
 [downloads.ready]
 note = The Achievements row's value when every game's achievements are on the card already, so they work with no network. A value, begun with a capital.
@@ -183,8 +183,8 @@ it.one = %d da scaricare
 it.other = %d da scaricare
 vi = %d cần tải
 ko = 받을 항목 %d개
-ru.one = К загрузке: %d
-ru.other = К загрузке: %d
+ru.one = К скачиванию: %d
+ru.other = К скачиванию: %d
 
 [downloads.sign_in_first]
 note = The Achievements row's value when nobody is signed in to RetroAchievements: A on the row opens the Connections sign-in. A value, begun with a capital.
@@ -975,7 +975,7 @@ ja = 次のダウンロードは足りない分から始まります
 it = Il prossimo download parte da ciò che manca
 vi = Lần tải sau sẽ bắt đầu từ phần còn thiếu
 ko = 다음에는 없는 항목부터 받습니다
-ru = Следующая загрузка начнётся с недостающего
+ru = Следующее скачивание начнётся с недостающего
 
 [downloads.done_news]
 note = Zyper's bubble on the shelf, its first line, when a download that went on behind the screens has ended well.
@@ -1087,7 +1087,7 @@ ja = 足りないものを取得
 it = Prendi ciò che manca
 vi = Tải phần còn thiếu
 ko = 없는 항목 받기
-ru = Загрузить недостающее
+ru = Скачать недостающее
 
 [downloads.metered_ask]
 note = The question under downloads.heading before a run of MENU > Downloads, or a game's Get What's Missing: the handheld is online through a phone, whose mobile data the pictures and videos would use. As report.metered_ask. Its answers are report.not_now and radl.key_download. Wrapped to the panel.
@@ -1101,7 +1101,7 @@ ja = スマホのモバイルデータ通信でダウンロードしますか？
 it = Scaricare con i dati mobili del telefono?
 vi = Tải về bằng dữ liệu di động của điện thoại?
 ko = 휴대폰의 모바일 데이터로 다운로드할까요?
-ru = Загрузить через мобильный интернет телефона?
+ru = Скачать через мобильный интернет телефона?
 
 [downloads.getting]
 note = A game's panel's value while its file is on the way. A value, begun with a capital.
@@ -1220,7 +1220,7 @@ ja = ダウンロードしたチートを削除しますか？
 it = Eliminare i trucchi scaricati?
 vi = Xóa mã gian lận đã tải?
 ko = 받은 치트를 삭제할까요?
-ru = Удалить загруженные читы?
+ru = Удалить скачанные читы?
 
 [downloads.delete_sys_cheats_ask]
 note = The question on X on a Cheats cell of Systems: %s is the system's name. Under downloads.delete_cheats_heading; downloads.delete_cheats_body follows it (panel.join).

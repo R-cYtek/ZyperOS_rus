@@ -74,7 +74,7 @@ ja = Lexaloffle の製品なので、ZyperOS からは入れられません。
 it = È di Lexaloffle: ZyperOS non può portarlo.
 vi = PICO-8 thuộc về Lexaloffle: ZyperOS không thể kèm theo.
 ko = Lexaloffle의 제품으로 ZyperOS에 포함할 수 없습니다.
-ru = Он принадлежит Lexaloffle: ZyperOS не может его принести.
+ru = Он принадлежит Lexaloffle — ZyperOS не поставляется с ним.
 
 [pico8.point_how]
 note = The page's third point: the two ways to add it. "The Raspberry Pi zip" is the PICO-8 for Raspberry Pi download (a .zip file) the player bought; ZyperOS Installer is the computer app; Bios/PICO-8 the folder on the card
@@ -88,7 +88,7 @@ ja = 購入した Raspberry Pi 版の zip を ZyperOS Installer で追加する�
 it = Aggiungi lo zip per Raspberry Pi che hai comprato con ZyperOS Installer, o copialo in Bios/PICO-8.
 vi = Thêm tệp zip cho Raspberry Pi bạn đã mua bằng ZyperOS Installer, hoặc chép vào Bios/PICO-8.
 ko = 구매한 Raspberry Pi용 ZIP을 ZyperOS Installer로 추가하거나 Bios/PICO-8에 복사하세요.
-ru = Добавьте zip для Raspberry Pi, купленный вместе с ZyperOS Installer, или скопируйте его в Bios/PICO-8.
+ru = Добавьте купленный zip-архив для Raspberry Pi через ZyperOS Installer или скопируйте его в Bios/PICO-8.
 
 [pico8.wifi_body]
 note = The question's sentence: with no network, Splore opens with the carts it downloaded on earlier visits only
@@ -102,7 +102,7 @@ ja = Wi-Fi がオフです。オフラインの Splore では、前にダウン�
 it = Il Wi-Fi è spento. Offline, Splore ha solo le cartucce scaricate prima.
 vi = Wi-Fi đang tắt. Khi không có mạng, Splore chỉ có các cart đã tải trước đó.
 ko = Wi-Fi가 꺼져 있습니다. 오프라인 Splore에서는 이전에 받은 카트리지만 사용할 수 있습니다.
-ru = Wi-Fi выключен. Без сети в Splore есть только карты, скачанные раньше.
+ru = Wi-Fi выключен. Без сети в Splore доступны только карты, скачанные ранее.
 
 [pico8.wifi_on]
 note = The question's first button: turn Wi-Fi on, join the saved network, then open Splore
@@ -158,7 +158,7 @@ ja = Wi-Fi ネットワークに接続できませんでした。Splore はオ�
 it = Nessuna rete Wi-Fi collegata. Splore si può comunque aprire offline.
 vi = Chưa vào được mạng Wi-Fi nào. Splore vẫn mở được khi không có mạng.
 ko = Wi-Fi에 연결하지 않았습니다. Splore를 오프라인으로 열 수 있습니다.
-ru = Ни одна сеть Wi-Fi не подключена. Splore всё равно может открыться офлайн.
+ru = Подключение к Wi-Fi не установлено. Splore всё равно может открыться офлайн.
 
 [pico8.ready]
 note = A message after the launcher took the player's PICO-8 out of a zip they copied into Bios/PICO-8: %s is its version ("0.2.7")
@@ -200,7 +200,7 @@ ja = %s は Raspberry Pi 版 PICO-8 の zip ではありません。
 it = %s non è lo zip di PICO-8 per Raspberry Pi.
 vi = %s không phải tệp zip PICO-8 cho Raspberry Pi.
 ko = %s 파일은 Raspberry Pi용 PICO-8 ZIP이 아닙니다.
-ru = %s — это не zip PICO-8 для Raspberry Pi.
+ru = %s — это не zip-архив PICO-8 для Raspberry Pi.
 
 [pico8.take_failed]
 note = A message when the launcher could not take PICO-8's files out of the zip in Bios/PICO-8 (the card refused a write, or the zip is damaged): %s is the zip's file name
@@ -256,7 +256,7 @@ ja = PICO-8 は「%s」で再起動します。カートの最後のセーブ以
 it = PICO-8 si riavvia in %s. Si perde quanto giocato dall'ultimo salvataggio della cartuccia.
 vi = PICO-8 sẽ chạy lại ở chế độ %s. Tiến trình từ lần cart lưu cuối sẽ mất.
 ko = %s 설정으로 PICO-8을 다시 시작합니다. 마지막 저장 이후 진행은 사라집니다.
-ru = PICO-8 запустится заново в режиме %s. Прогресс с последнего сохранения карта пропадёт.
+ru = PICO-8 запустится заново в режиме %s. Прогресс с последнего сохранения в карте будет утерян.
 
 [pico8.restart_buttons]
 note = After pico8.restart_ask, as the menu closes after the player changed a button in the Controls list over their own PICO-8: PICO-8 reads its buttons only as it starts, so the new ones need a start again, which loses play since the cart's own last save (PICO-8 has no save states). pico8.restart_later and pico8.restart_yes under it; Later keeps the new buttons for PICO-8's next start, B goes back to the menu. Wrapped to the panel
@@ -270,7 +270,7 @@ ja = PICO-8 は再起動すると新しいボタンを使います。カート�
 it = PICO-8 usa i nuovi tasti al riavvio. Si perde quanto giocato dall'ultimo salvataggio della cartuccia.
 vi = PICO-8 nhận nút mới khi chạy lại. Tiến trình từ lần cart lưu cuối sẽ mất.
 ko = 다시 시작하면 새 버튼 설정이 적용됩니다. 마지막 저장 이후 진행은 사라집니다.
-ru = PICO-8 примет новые кнопки при перезапуске. Прогресс с последнего сохранения карта пропадёт.
+ru = PICO-8 применит новые кнопки при перезапуске. Прогресс с последнего сохранения в карте будет утерян.
 
 [pico8.restart_yes]
 note = The yes of pico8.restart_ask: PICO-8 ends and starts again, the cart with it. A button, short
