@@ -877,7 +877,7 @@ static unsigned long long unused_art(const char *roms, const char *folder,
 	return sum;
 }
 
-/* "<base>.<slot>.state", ".bmp", ".rew" (its saved rewind) or ".lang" (the language a DS game's Auto was
+/* "<base>.<slot>.state", ".png" or ".bmp" (src/picname.h), ".rew" (its saved rewind) or ".lang" (the language a DS game's Auto was
  * left in, src/dsresume.h): its base's length, 0 when it is not one. What a
  * port's states have beside them (src/portkeep.h) is none here: counted in
  * the port's size (gd_plan_make) and its system's, but never an old state,
@@ -888,7 +888,7 @@ static size_t state_base_len(const char *name)
 	size_t n = strlen(name), i;
 
 	if (ends_ci(name, n, ".state")) n -= 6;
-	else if (ends_ci(name, n, ".bmp") || ends_ci(name, n, ".rew")) n -= 4;
+	else if (ends_ci(name, n, ".png") || ends_ci(name, n, ".bmp") || ends_ci(name, n, ".rew")) n -= 4;
 	else if (ends_ci(name, n, ".lang")) n -= 5;
 	else return 0;
 	for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {

@@ -1405,17 +1405,16 @@ static void shelf_focusfx(app *a, sysview *v, const game_entry *g, int owner, bo
 	/* Whether the card shows a frame of play, read once a focus */
 	if (s != g_fx_seen_sys || i != g_fx_seen_idx) {
 		char p[LIB_PATH * 2];
-		struct stat st;
 
 		g_fx_seen_sys = s;
 		g_fx_seen_idx = i;
 		g_fx_played = false;
 		if (g) {
 			card_frame_path(a, owner, g, p, sizeof p);
-			g_fx_played = stat(p, &st) == 0 && st.st_size > 0;
+			g_fx_played = pic_there(p, sizeof p);
 			if (!g_fx_played) {
 				preview_path(a, owner, g, p, sizeof p);
-				g_fx_played = stat(p, &st) == 0 && st.st_size > 0;
+				g_fx_played = pic_there(p, sizeof p);
 			}
 		}
 	}

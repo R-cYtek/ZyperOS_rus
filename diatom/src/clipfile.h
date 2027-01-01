@@ -17,7 +17,7 @@
 
 #define CLIP_META_MOST 4096
 
-/* The two chunks' bytes for png_encode: the tape packed, malloc'd */
+/* The two chunks' bytes for pic_png_more: the tape packed, malloc'd */
 uint8_t *clip_packed(const uint8_t *tape, size_t n, size_t *out);
 
 /* What a clip says of itself, without its tape: cheap. False for a file that

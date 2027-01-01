@@ -25,10 +25,11 @@
 
 #include "pixrow.h"
 #include "clipfile.h"
-#include "png.h"
 #include "rewsave.h"
 #include "rewind.h"
 #include "textadd.h"
+#include "picname.h"
+#include "picpng.h"
 #include "tapelook.h"
 #include "tapewords.h"
 #include "autorate.h"
@@ -139,7 +140,7 @@ static void present_stop(diatom_park park)
 typedef struct diatom_session {
 	const char   *core, *rom, *shot, *state_load, *state_exit;
 	const char   *preview;    /* BMP of the frame, written on pause and exit */
-	const char   *card;       /* BMP for the game's card: one frame, a minute
+	const char   *card;       /* picture for the game's card: one frame, a minute
 	                           * into play, if there is none there yet */
 	const char   *firmware;   /* what the launcher says this content needs */
 	const char   *cheevos;    /* an achievement set to watch */
@@ -413,9 +414,9 @@ static bool gpu_snapshot(void)
 	return true;
 }
 
-/* The frame as a preview's BMP, in memory: what write_preview writes, for a
- * quick save to carry to its thread (diatom_state_save_bg). malloc'd, or NULL
- * when there is no picture. */
+/* The frame as a preview's BMP, in memory: what write_preview writes, and a
+ * quick save's picture whose name is a .bmp. malloc'd, or NULL when there is
+ * no picture. */
 static uint8_t *preview_encode(size_t *len)
 {
 	*len = 0;
@@ -433,6 +434,53 @@ static uint8_t *preview_encode(size_t *len)
 	return bmp_encode(frame_px(), g_frame_w, g_frame_h, g_frame_pitch, len);
 }
 
+/* The same picture's pixels, copied between frames for a thread that makes a
+ * PNG of them: packing them is the slow half, and never the frame loop's.
+ * False when there is no picture; `p->px` is the caller's to free. */
+static bool frame_copy(diatom_pic *p)
+{
+	const void *src;
+	void *pic = NULL;
+	size_t pitch, row;
+	int y;
+
+	memset(p, 0, sizeof *p);
+	if (diatom_hw_active() && !gpu_snapshot()) return false;
+	src = frame_px();
+	pitch = g_frame_pitch;
+	p->w = g_frame_w;
+	p->h = g_frame_h;
+	p->bpp = g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4;
+	if (!src || p->w <= 0 || p->h <= 0) return false;
+	/* Two screens laid out: the picture the player sees */
+	if (g_dual && g_nplanes > 0 &&
+	    (pic = scr_compose(src, g_frame_pitch, p->bpp, g_planes, g_nplanes, &p->w, &p->h))) {
+		src = pic;
+		pitch = (size_t)p->w * (size_t)p->bpp;
+	}
+	row = (size_t)p->w * (size_t)p->bpp;
+	if ((p->px = malloc(row * (size_t)p->h)))
+		for (y = 0; y < p->h; y++) memcpy(p->px + (size_t)y * row, (const uint8_t *)src + (size_t)y * pitch, row);
+	free(pic);
+	return p->px != NULL;
+}
+
+static bool is_png(const char *path)
+{
+	const size_t n = strlen(path);
+
+	return n > 4 && !strcmp(path + n - 4, ".png");
+}
+
+/* The frame for a picture at `path`, made there by diatom_pic_write: a PNG's
+ * pixels, or a .bmp already encoded, which costs no more than the copy */
+static bool pic_take(const char *path, diatom_pic *p)
+{
+	if (is_png(path)) return frame_copy(p);
+	memset(p, 0, sizeof *p);
+	return (p->px = preview_encode(&p->n)) != NULL;
+}
+
 /* ---- the card's frame ----
  *
  * The launcher's card for a game with no box art shows a frame of its play
@@ -440,9 +488,9 @@ static uint8_t *preview_encode(size_t *len)
  * changes every session and is often a death or a black fade; this one is
  * taken once, CARD_FRAME_US of unpaused play into the game (the in-game
  * menu stops that clock), when the game is well under way, and is never
- * written again: the card keeps its look. Encoded here, between frames, as a
- * quick save's picture is; written on a thread of its own, so the frame loop
- * never waits on the card. A GPU core's frame is on the GPU, and reading it
+ * written again: the card keeps its look. Copied here, between frames, as a
+ * quick save's picture is; packed and written on a thread of its own, so the
+ * frame loop never waits on either. A GPU core's frame is on the GPU, and reading it
  * back mid-game would cost a frame, so a GPU game's is taken at the next
  * pause or at the quit instead, where its frame is read back anyway. */
 #define CARD_FRAME_US (60ull * 1000000ull)
@@ -455,15 +503,14 @@ static uint64_t card_frame_after(void)
 	return e && *e ? (uint64_t)strtoull(e, NULL, 10) * 1000ull : CARD_FRAME_US;
 }
 
-typedef struct { char path[1024]; uint8_t *bmp; size_t n; } card_job;
+typedef struct { char path[1024]; diatom_pic pic; } card_job;
 
 static void *card_write(void *arg)
 {
 	card_job *j = arg;
+	const size_t n = diatom_pic_write(j->path, &j->pic);
 
-	if (diatom_write_atomic(j->path, j->bmp, j->n))
-		printf("diatom: card frame %s (%zu bytes)\n", j->path, j->n);
-	free(j->bmp);
+	if (n) printf("diatom: card frame %s (%zu bytes)\n", j->path, n);
 	free(j);
 	return NULL;
 }
@@ -478,7 +525,7 @@ static void card_frame(const char *path, bool now)
 	if (!path || access(path, F_OK) == 0) return;   /* never over one already there */
 	if (!(j = calloc(1, sizeof *j))) return;
 	snprintf(j->path, sizeof j->path, "%s", path);
-	if (!(j->bmp = preview_encode(&j->n))) { free(j); return; }
+	if (!pic_take(path, &j->pic)) { free(j); return; }
 	if (now || pthread_create(&th, NULL, card_write, j) != 0) {
 		/* no thread: on this one, once */
 		card_write(j);
@@ -547,7 +594,7 @@ static void *shot_write(void *arg)
 {
 	shot_job *j = arg;
 	size_t n = 0;
-	uint8_t *png = png_encode(j->px, j->w, j->h, j->bpp, NULL, 0, &n);
+	uint8_t *png = pic_png(j->px, j->w, j->h, (size_t)j->w * (size_t)j->bpp, j->bpp, &n);
 	bool ok;
 
 	make_dirs(j->path);
@@ -603,6 +650,7 @@ static bool shot_pixels(shot_job *j, const void *src, int w, int h, size_t pitch
 static shot_job *shot_copy(void)
 {
 	shot_job *j;
+	diatom_pic p;
 
 	if (!g_shots[0] || g_shot_state == 1) {
 		printf("diatom: screenshot: %s\n", g_shots[0] ? "one is being written" : "no folder (RUN shots=)");
@@ -611,12 +659,15 @@ static shot_job *shot_copy(void)
 	}
 	/* A GPU game's frame is on the GPU: read back once, here, between
 	 * frames, as a pause's preview is */
-	if (diatom_hw_active() && !gpu_snapshot()) return NULL;
-	if (!frame_px() || g_frame_w <= 0 || g_frame_h <= 0 || !(j = calloc(1, sizeof *j))) return NULL;
-	if (!shot_pixels(j, frame_px(), g_frame_w, g_frame_h, g_frame_pitch, g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4)) {
-		free(j);
+	if (!frame_copy(&p)) return NULL;
+	if (!(j = calloc(1, sizeof *j))) {
+		free(p.px);
 		return NULL;
 	}
+	j->px = p.px;
+	j->w = p.w;
+	j->h = p.h;
+	j->bpp = p.bpp;
 	shot_name(j->path, sizeof j->path, ".png");
 	return j;
 }
@@ -1357,7 +1408,7 @@ static void usage(void)
 		"              [--firmware <name>]  required in --system, checked first\n"
 		"              [--frames <n>] [--shot <file.bmp>] [--preview-on-exit <file.bmp>]\n"
 		"              [--border <file.dtov>|blur] [--border-rect WxH+X+Y]\n"
-		"              [--card-frame <file.bmp>]\n"
+		"              [--card-frame <file.png>]\n"
 		"              [--socket <path>]   launcher protocol\n"
 		"              [--cores <dir>]     where the cores PREMAP names are\n"
 		"              [--core-option key=value] ...   repeatable\n"
@@ -3325,15 +3376,17 @@ static bool game_msg(const diatom_msg *m)
 		tape_saved(m->path);
 		rewsave_take(m->path);
 		if (!g_paused) {
-			size_t n = 0;
-			uint8_t *pic = m->preview[0] ? preview_encode(&n) : NULL;
+			diatom_pic pic = { 0 };
 
-			if (!diatom_state_save_bg(g_core, m->path, m->preview, pic, n))
+			if (m->preview[0]) pic_take(m->preview, &pic);
+			if (!diatom_state_save_bg(g_core, m->path, m->preview, &pic))
 				say_saved(m->path, false);
 			return true;
 		}
 		if (diatom_state_save(g_core, m->path)) {
-			if (m->preview[0]) write_preview(m->preview);
+			diatom_pic pic;
+
+			if (m->preview[0] && pic_take(m->preview, &pic)) diatom_pic_write(m->preview, &pic);
 			say_saved(m->path, true);
 		} else {
 			say_saved(m->path, false);
@@ -4369,7 +4422,7 @@ static bool mark_ready(const char *exit_state)
 		return true;
 	bg_report(true, true);
 	diatom_save_put_back();
-	if (rw_began() && diatom_state_save_bg(g_core, path, "", NULL, 0)) bg_report(true, true);
+	if (rw_began() && diatom_state_save_bg(g_core, path, "", NULL)) bg_report(true, true);
 	else say_saved(path, false);
 	if (!g_undo_lost) return true;
 	/* The card has not taken it: the game stays, and so does the file */
@@ -4427,7 +4480,7 @@ static void *clip_write(void *arg)
 			{ "zyRw", packed, (uint32_t)packed_n, 0 }
 		};
 
-		png = png_encode(j->pic.px, j->pic.w, j->pic.h, j->pic.bpp, more, 2, &n);
+		png = pic_png_more(j->pic.px, j->pic.w, j->pic.h, (size_t)j->pic.w * (size_t)j->pic.bpp, j->pic.bpp, more, 2, &n);
 	}
 	free(packed);
 	make_dirs(j->pic.path);

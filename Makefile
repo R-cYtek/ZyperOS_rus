@@ -643,11 +643,11 @@ check-album: build-native/album-check
 
 build-native/album-check: tools/album-check.c tools/mp4make.h src/album.c src/album.h src/albumgrid.c src/albumgrid.h \
                           src/albumkeys.c src/albumkeys.h src/albumshow.c src/albumshow.h src/inbutton.h src/design.h \
-                          src/vidstill.c src/vidstill.h src/recproto.h src/clip.c diatom/src/clipfile.c diatom/src/clipfile.h diatom/src/png.c \
+                          src/vidstill.c src/vidstill.h src/recproto.h src/clip.c diatom/src/clipfile.c diatom/src/clipfile.h src/picpng.h \
                           src/shotname.c src/shotname.h src/db.c src/db.h src/atomic.c src/atomic.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/album-check.c src/album.c src/albumgrid.c src/albumkeys.c src/albumshow.c \
-	      src/shotname.c src/vidstill.c src/atomic.c src/db.c src/clip.c diatom/src/png.c -lsqlite3 -lz -lm
+	      src/shotname.c src/vidstill.c src/atomic.c src/db.c src/clip.c -lsqlite3 -lz -lm
 
 # A cut recording made whole beside the screen (src/albummend.h)
 check-albummend: build-native/albummend-check
@@ -1729,13 +1729,13 @@ check-portstates: build-native/portstates-check
 check-portkeep: build-native/portkeep-check
 	@./build-native/portkeep-check
 
-build-native/portkeep-check: tools/portkeep-check.c src/portkeep.h src/leftover.h src/safemove.h FORCE
+build-native/portkeep-check: tools/portkeep-check.c src/portkeep.h src/picname.h src/leftover.h src/safemove.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portkeep-check.c
 
-build-native/portstates-check: tools/portstates-check.c src/portstates.h src/portkeep.h src/leftover.h src/safemove.h FORCE
+build-native/portstates-check: tools/portstates-check.c src/portstates.h src/portkeep.h src/picname.h src/picpng.h src/picwrite.h src/leftover.h src/safemove.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portstates-check.c
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc -o $@ tools/portstates-check.c -lz
 
 # The display taken back after a game, a crashed one too (src/displayback.h):
 # master asked for until a dying Diatom lets go, and a CRTC left with nothing

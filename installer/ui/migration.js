@@ -345,7 +345,8 @@
 		// (a save that is a folder, a PSP one, counted once: migplan.rs, Item.whole)
 		// (a clock (.rtc) and a state's picture go with theirs, uncounted)
 		// (a Dreamcast or PlayStation memory card, by the saves it holds: migplan.rs, Item.holds)
-		const count = (k, is) => { const l = (by[k] || []).filter((it) => is(it) && !/\.(rtc|bmp|cfg)$/i.test(it.to)); return l.filter((it) => !it.whole).reduce((t, it) => t + (it.holds || 1), 0) + new Set(l.filter((it) => it.whole).map((it) => it.whole)).size; };
+		const beside = (it) => (it.kind === "state" ? /\.(png|bmp)$/i : /\.(rtc|cfg)$/i).test(it.to);
+		const count = (k, is) => { const l = (by[k] || []).filter((it) => is(it) && !beside(it)); return l.filter((it) => !it.whole).reduce((t, it) => t + (it.holds || 1), 0) + new Set(l.filter((it) => it.whole).map((it) => it.whole)).size; };
 		const size = (k) => (by[k] || []).filter(isNew).reduce((t, it) => t + it.bytes, 0);
 		const where = (k) => {
 			const f = [...new Set((by[k] || []).map((it) => it.from.split("/").slice(0, -1).join("/") || "/"))].slice(0, 2);

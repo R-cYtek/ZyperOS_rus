@@ -392,11 +392,13 @@ static void add_states(gd_plan *p, const gd_card *card, const gd_game *g, const 
 	if (shares_state(others, nothers, g->folder, base)) { p->kept++; return; }
 	for (i = 0; i < sizeof SLOTS / sizeof SLOTS[0]; i++) {
 		plan_add(p, kind, "%s/%s/%s.%s.state", card->states, g->folder, base, SLOTS[i]);
-		plan_add(p, kind, "%s/%s/%s.%s.bmp", card->states, g->folder, base, SLOTS[i]);
+		plan_add(p, kind, "%s/%s/%s.%s.png", card->states, g->folder, base, SLOTS[i]);
+		plan_add(p, kind, "%s/%s/%s.%s.bmp", card->states, g->folder, base, SLOTS[i]);   /* of before: src/picname.h */
 		plan_add(p, kind, "%s/%s/%s.%s.rew", card->states, g->folder, base, SLOTS[i]);
 		/* and what a cut in the writing of either left */
 		if (!port) continue;
 		plan_add(p, kind, "%s/%s/%s.%s.state.tmp", card->states, g->folder, base, SLOTS[i]);
+		plan_add(p, kind, "%s/%s/%s.%s.png.tmp", card->states, g->folder, base, SLOTS[i]);
 		plan_add(p, kind, "%s/%s/%s.%s.bmp.tmp", card->states, g->folder, base, SLOTS[i]);
 	}
 	for (i = 0; port && i < sizeof PORT_ENDS / sizeof PORT_ENDS[0]; i++)

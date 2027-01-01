@@ -14,7 +14,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "../diatom/src/png.h"
 #include "../src/album.h"
 #include "../src/vidstill.h"
 #include "../src/albumgrid.h"
@@ -22,6 +21,7 @@
 #include "../src/albumshow.h"
 #include "../src/design.h"
 #include "../src/db.h"
+#include "../src/picpng.h"
 #include "../src/recproto.h"
 #include "../src/shotname.h"
 #include "mp4make.h"
@@ -1068,7 +1068,7 @@ static void recordings(void)
 		static const uint8_t px[4 * 4 * 4];
 		const png_more more = { "zyMt", (const uint8_t *)SAID, sizeof SAID - 1, 1 };
 		size_t n = 0;
-		uint8_t *whole = png_encode(px, 4, 4, 4, &more, 1, &n);
+		uint8_t *whole = pic_png_more(px, 4, 4, 4 * 4, 4, &more, 1, &n);
 
 		put_bytes(CLIP, whole, n);
 		free(whole);

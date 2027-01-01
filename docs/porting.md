@@ -209,6 +209,14 @@ OpenGL with `PM_DESKTOP_GL=1` in its `sd/<id>/portmaster.txt`. A port goes
 on the list once it was played both ways on a handheld; `make check-pmlibgl`
 runs the file for each handheld.
 
+What ZyperOS brings for one of those ports goes in a file with the name of the
+port's folder, which `libgl_ZyperOS.txt` reads after the port's script has set
+its own words (`ZyperOS/portmaster/ports/` on the card). Stardew Valley has one,
+`res/portmaster/stardew-light/`: it draws the game's light and rain in one step
+with the way to the panel, on a Mali-G31 with a 640 x 480 panel. Another GPU or
+a larger panel gets it once it was measured there, by its name in
+`StardewLight.cs`.
+
 gl4es tries the GPU as it is loaded, on EGL's default display. A driver that
 has none, ARM's on the Smart Pro S, leaves every frame black, and the port's
 log says `(eglInitialize: EGL_BAD_DISPLAY), default to none`. Such a handheld

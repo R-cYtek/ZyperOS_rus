@@ -1,4 +1,4 @@
-/* A clip's file (src/clipfile.h) with the picture's writer (src/png.h): what
+/* A clip's file (src/clipfile.h) with the picture's writer (src/picpng.h): what
  * is put in comes out, the picture is a whole PNG, and a file cut short or
  * spoilt anywhere is refused, with nothing read past it (address sanitizer).
  * With a path, one is left there for a program that reads pictures. */
@@ -7,7 +7,7 @@
 #include <string.h>
 
 #include "clipfile.h"
-#include "png.h"
+#include "picpng.h"
 
 static int g_fail, g_pass;
 
@@ -56,7 +56,7 @@ int main(int argc, char **argv)
 			{ "zyMt", (const uint8_t *)meta, (uint32_t)strlen(meta), 1 }, { "zyRw", packed, (uint32_t)packed_n, 0 }
 		};
 
-		file = png_encode((const uint8_t *)px, W, H, 2, more, 2, &n);
+		file = pic_png_more(px, W, H, W * 2, 2, more, 2, &n);
 	}
 	ck(file && n > packed_n && !memcmp(file, "\x89PNG\r\n\x1a\n", 8), "it is a PNG");
 	put(path, file, n);
@@ -100,7 +100,7 @@ int main(int argc, char **argv)
 	}
 	ck(!bad, "spoilt, no other tape comes out of it");
 	{
-		uint8_t *plain = png_encode((const uint8_t *)px, W, H, 2, NULL, 0, &back_n);
+		uint8_t *plain = pic_png(px, W, H, W * 2, 2, &back_n);
 
 		put(path, plain, back_n);
 		ck(!clip_meta(path, got, sizeof got) && !clip_tape(path, got, sizeof got, &back_n), "a screenshot is no clip");

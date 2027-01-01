@@ -7,7 +7,7 @@
  * card's lower left corner.
  *
  * The picture is the one Diatom writes beside the resume state as the game
- * ends (<rom>.auto.bmp, the core's own frame, 256 x 224 for a SNES game), so
+ * ends (<rom>.auto.png, the core's own frame, 256 x 224 for a SNES game), so
  * nothing new is saved and nothing runs while a game plays. It is made on
  * the art workers (src/texload.h, texload_want_screen), never on the frame:
  * the picture scaled up whole, by the nearest pixel, to about SC_HEIGHT

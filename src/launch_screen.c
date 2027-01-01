@@ -1537,7 +1537,7 @@ static bool lid_save(void *ctx)
 	state = plat_resident_save(lg->state, LID_STATE_MS);
 	if (state) {
 		preview_path(lg->a, lg->sys, lg->g, card, sizeof card);
-		copy_file(plat_resident_last_preview(), card);
+		pause_picture_keep(card);
 		/* As the game's end does: a state with no language beside it is
 		 * judged by an older one's */
 		ds_resume_record(lg->state, lg->lang, NULL, false);
@@ -1609,7 +1609,8 @@ void launch(app *a)
  * running game this thread is away from its loop until it is written. */
 void keep_refused_resume(const char *st)
 {
-	char dir[1024], vdir[1200], bmp[600];
+	static const char *const WITH[] = { "png", "bmp", "rew" };   /* its picture, and its saved rewind */
+	char dir[1024], vdir[1200], with[600];
 	const char *slash = strrchr(st, '/'), *z = strstr(st, "/.zyperos/");
 	size_t sl;
 
@@ -1627,11 +1628,10 @@ void keep_refused_resume(const char *st)
 	fprintf(stderr, "resume: %s kept in %s, not written over\n", slash + 1, vdir);
 	sl = strlen(slash + 1);
 	if (sl > 6 && !strcmp(slash + 1 + sl - 6, ".state")) {
-		snprintf(bmp, sizeof bmp, "%.*s.bmp", (int)(sl - 6), slash + 1);
-		syncconfl_set_aside(dir, vdir, bmp);
-		/* and its saved rewind */
-		snprintf(bmp, sizeof bmp, "%.*s.rew", (int)(sl - 6), slash + 1);
-		syncconfl_set_aside(dir, vdir, bmp);
+		for (size_t i = 0; i < sizeof WITH / sizeof *WITH; i++) {
+			snprintf(with, sizeof with, "%.*s.%s", (int)(sl - 6), slash + 1, WITH[i]);
+			syncconfl_set_aside(dir, vdir, with);
+		}
 	}
 	wdog_release();
 }
@@ -2271,6 +2271,7 @@ static void launch_on_run(app *a)
 	pause_preview_path(pv, sizeof pv);
 	/* and the frame its card will show once played (src/cardart.h) */
 	card_frame_path(a, o, sv_game(v, v->cursor), cf, sizeof cf);
+	pic_there(cf, sizeof cf);   /* one of before is not written again */
 	persist_dir_ensure(a, o, sv_game(v, v->cursor));
 
 	/* Achievements, if this game has any. Most of a library does not, and that
@@ -2685,7 +2686,7 @@ static void launch_on_run(app *a)
 
 				preview_path(a, o, sv_game(v, v->cursor),
 				             ap, sizeof ap);
-				copy_file(plat_resident_last_preview(), ap);
+				pause_picture_keep(ap);
 			}
 			/* Its last reader; the memory is the shelf's again */
 			unlink(pv);
