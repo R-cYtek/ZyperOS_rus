@@ -1887,7 +1887,9 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   Neo Geo, MSX2, 3DO and PICO-8.
 - **Save a clip:** press X while you hold Rewind. It saves the last 30
   seconds of play, wherever on the tape you are, and
-  [Album](#album) plays it.
+  [Album](#album) plays it. NO CLIP / IN THIS GAME means that the game's
+  emulator cannot play one back as you played it: Doom, Vectrex,
+  MSX2 and emulators you added yourself.
 - **After a Load or a Reset:** rewind to before it, and it is undone.
 
 **Rewind and Speed > Button Guide** lists all of these with your own buttons.

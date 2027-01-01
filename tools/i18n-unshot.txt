@@ -773,6 +773,7 @@ tape.last_try  # drawn by Diatom over a game, from the file the launcher draws (
 tape.clip_saved  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.clip_failed  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.no_clip  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.no_clip_game  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.no_clip_cheats  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.one_at  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.no_more_clips  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)

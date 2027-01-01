@@ -412,6 +412,20 @@ vi = KHÔNG CÓ\nĐOẠN Ở ĐÂY
 ko = 여기서는\n클립 없음
 ru = ЗДЕСЬ\nНЕТ КЛИПА
 
+[tape.no_clip_game]
+note = A clip is the last seconds of the game, saved from its rewind. This game's emulator does not play one back as it was played, so none can be made.
+en = NO CLIP\nIN THIS GAME
+zh-Hans = 本游戏\n没有片段
+es = SIN CLIP\nEN ESTE JUEGO
+pt-BR = SEM CLIPE\nNESTE JOGO
+fr = PAS DE CLIP\nDANS CE JEU
+de = KEIN CLIP\nIN DIESEM SPIEL
+ja = このゲームは\n作れない
+it = QUESTO GIOCO\nNON HA CLIP
+vi = TRÒ CHƠI NÀY\nKHÔNG CÓ ĐOẠN
+ko = 이 게임은\n클립 없음
+ru = В ЭТОЙ ИГРЕ\nНЕТ КЛИПА
+
 [tape.no_clip_cheats]
 note = A clip is the last seconds of the game, saved from its rewind. None can be made while cheats are on.
 en = NO CLIP\nWITH CHEATS

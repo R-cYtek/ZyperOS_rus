@@ -13266,7 +13266,11 @@ that is emptied after it: the game's save, its states, its tape, its time played
 Recents and its achievements are as they were. A clip whose game is not on the
 card, one of another version of its core, and one cut short are not played, and
 a message says which. No clip is made while cheats are on, as a clip could not
-play them back.
+play them back. Nor is one made in an emulator that does not play it back as the
+game was played: X says **NO CLIP / IN THIS GAME** *(2027-01-01)*, in the place
+of NO CLIP / WITH CHEATS. Which do is measured on the emulator's own file
+(diatom/src/clipcores.h, `mk/clipcores-check.sh`), and one nobody measured, a new
+build of one or one added by hand, has none.
 
 A still picture does not hold the screensaver.
 

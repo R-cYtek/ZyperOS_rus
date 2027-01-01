@@ -950,7 +950,7 @@ Diatom plays the samples a core supplies at the speed the game reaches.
 
 <details><summary>How the table knows</summary>
 
-Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say which systems rewind from the start. Not for a system whose cores draw with the GPU.
+Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say which systems rewind from the start. Not for a system whose cores draw with the GPU. X in a rewind keeps the last half minute as a clip, which Album plays in the same core, for each core that was measured to play it as it was (`diatom/src/clipcores.h`).
 
 </details>
 

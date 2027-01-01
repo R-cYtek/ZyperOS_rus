@@ -5,9 +5,9 @@ tape are as they were after all of it.
 
     python3 test/clips.py
 """
-import glob, os, struct, subprocess, zlib
+import glob, os, re, shutil, struct, subprocess, zlib
 
-from rewindplay import NOW, OLD, ROOT, Play, TMP, check, ended, older
+from rewindplay import NOW, OLD, ROOT, STUB, Play, TMP, check, ended, older
 
 H = "select+l2"
 def chunks(path):
@@ -128,6 +128,24 @@ open(bad, "wb").write(open(CLIP, "rb").read()[:-3000])
 p = Play("a", -1, "", SHOTS, clip=bad, most=12, then=[(says(b"clip_refused"), b"")])
 check("and one cut short", "why=broken" in p.said, p.said[-300:])
 check("the game's own save, state and tape are as they were", own("a") == MINE)
+
+# A core whose clips do not play as the game was played, or that nobody
+# measured, has none: its file's sum says which it is (src/clipcores.h), as the
+# card's index has it. The stub has each name below, and the sum beside it
+rows = re.findall(r'\{ "(\w+)", +"([0-9a-f]{64})", (true|false) +\}', open(f"{ROOT}/src/clipcores.h").read())
+plays, not_so = (next((r for r in rows if r[2] == k), ("none", "", k)) for k in ("true", "false"))
+check("there are cores of both kinds", plays[1] and not_so[1], rows)
+for name, sum_, want, what in ((plays[0], plays[1], 1, "a core that was measured has clips"), (not_so[0], not_so[1], 0, "one that plays them otherwise has none, and says so"),
+                               (plays[0], "0" * 64, 0, "nor has another build of the first"), ("added", None, 0, "nor one that was added by hand")):
+    z = f"{TMP}/b{want}{sum_ and sum_[:4]}/ZyperOS"
+    os.makedirs(f"{z}/cores", exist_ok=True)
+    so = shutil.copy(STUB, f"{z}/cores/{name}_libretro.so")
+    with open(f"{z}/.files", "w") as f:
+        f.write(f"{'1' * 64} 456 res/web/index.html\n" + (f"{sum_} {os.path.getsize(so)} cores/{name}_libretro.so\n" if sum_ else ""))
+    folder = os.path.relpath(os.path.dirname(z), TMP)
+    p = Play(folder, 400, f"200:select;203:{H};215:{H}+x;218:{H};230:;", f"shots={TMP}/{folder}/shots/Game\tclipof=GB/game.gb", core=so)
+    got = files(folder, "clip")
+    check(what, len(got) == want and ("no clip: this core" in p.text) == (not want) and (f"CLIP\tpath=" in p.said) == bool(want), (name, got, p.text[-400:]))
 
 # The game resumed after all that, as if nothing had been
 p = Play("a", 60, words=f"resume={TMP}/a/game.auto.state")

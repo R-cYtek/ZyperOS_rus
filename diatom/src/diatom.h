@@ -76,6 +76,8 @@ typedef struct {
 	 * once, when the core is opened. A core that is not shipped is closed
 	 * after each game. */
 	bool          shipped;
+#define CORE_SUM 65
+	char          sum[CORE_SUM];   /* its sha256 as the card's index has it, "" for none */
 	/* It has asked for the save folder since it was opened. What it was told
 	 * it may keep for as long as it is open: Beetle NeoPop, Snes9x and
 	 * Gearcoleco ask in retro_init alone (run_session, for a clip) */
@@ -154,6 +156,8 @@ void diatom_core_stop(diatom_core *c);
 /* Whether its game's own save is one Diatom cannot see, written by the core
  * from what it holds (core.c) */
 bool diatom_core_hides_save(const diatom_core *c);
+/* Whether a clip of its game plays as it was played (clipcores.h) */
+bool diatom_core_replays(const diatom_core *c);
 /* The core of `path`, its game over, put down and closed if it has asked for
  * the save folder since it was opened: the next game opens it anew. Before the
  * folder changes, as it may write to the one it heard of until it is closed */

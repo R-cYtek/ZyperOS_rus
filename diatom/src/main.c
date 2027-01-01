@@ -4427,6 +4427,11 @@ static void clip_take(const char *of, const char *core, double fps)
 	if (g_clip_state) { pop_up("ONE AT", "A TIME", "", 0); return; }
 	/* What a cheat writes is in no state and no answer: it would not play */
 	if (diatom_cheats_count() > 0) { pop_up("NO CLIP", "WITH CHEATS", "", 0); return; }
+	if (!diatom_core_replays(g_core)) {
+		printf("diatom: no clip: this core was not measured to play one as it was played\n");
+		pop_up("NO CLIP", "IN THIS GAME", "", 0);
+		return;
+	}
 	raw = rw_pack_clip(CLIP_SECONDS, &n);
 	frames = raw ? rw_piece(raw, n) : 0;
 	/* What it begins with is its picture in Album */

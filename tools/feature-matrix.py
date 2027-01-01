@@ -1934,9 +1934,12 @@ ROWS = [
         check="`make -C diatom check-fastforward`, `make check-hotkeys`", guide="in-a-game"),
     row("Sound", "Rewind and Slow Motion",
         "Yes on every handheld: Diatom keeps the game's last moments in memory, and systems.cfg's `rewind|` lines say "
-        "which systems rewind from the start. Not for a system whose cores draw with the GPU",
-        everywhere, add="nothing. Diatom and the launcher's Rewind and Speed page provide it",
-        check="`make -C diatom check-rewind`, `make check-hotkeys`", guide="in-a-game"),
+        "which systems rewind from the start. Not for a system whose cores draw with the GPU. X in a rewind keeps the last "
+        "half minute as a clip, which Album plays in the same core, for each core that was measured to play it as it was "
+        "(`diatom/src/clipcores.h`)",
+        everywhere, add="nothing. Diatom and the launcher's Rewind and Speed page provide it. A core of its own build gets its row with "
+                        "`mk/clipcores-check.sh`",
+        check="`make -C diatom check-rewind`, `make check-hotkeys`, `make check-clipcores`", guide="in-a-game"),
     row("Sound", "Game Volume",
         "A song and a game at once: Quick Settings has the game's level under the song when the launcher, Diatom "
         "and mp4d share one output",
