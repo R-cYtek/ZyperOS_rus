@@ -10218,9 +10218,7 @@ int main(int argc, char *argv[])
 		 * a device build has its own alone */
 		else if (!strcmp(argv[i], "--device") && i + 1 < argc) {
 			if (!plat_profile_select(argv[++i])) {
-#define ZY_PROFILE_WORD(id) #id ", "
-				char ids[sizeof(ZY_HANDHELDS(ZY_PROFILE_WORD) "desktop")];
-#undef ZY_PROFILE_WORD
+				char ids[PLAT_PROFILE_IDS_CAP];
 
 				plat_profile_ids(ids, sizeof ids);
 				fprintf(stderr, "--device: no profile \"%s\" (%s)\n", argv[i], ids);

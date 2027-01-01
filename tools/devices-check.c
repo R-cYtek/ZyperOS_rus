@@ -2137,7 +2137,7 @@ static void choosing(void)
 #define ZY_ID(id) #id ", "
 		static const char want[] = ZY_HANDHELDS(ZY_ID) "desktop";
 #undef ZY_ID
-		char ids[sizeof want + 16];
+		char ids[PLAT_PROFILE_IDS_CAP];
 
 		plat_profile_ids(ids, sizeof ids);
 		ck(!strcmp(ids, want), "the linked ids, for --device's error");

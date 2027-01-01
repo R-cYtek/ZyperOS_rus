@@ -429,6 +429,11 @@ bool plat_profile_panel(int w, int h);
 /* The `i`th linked profile, from 0, or NULL past the last: every handheld on
  * the host, the device's own and the ones its image carries on a device */
 const device_profile *plat_profile_at(int i);
+/* Enough space for every profile and the host, including the terminator. */
+#define ZY_PROFILE_WORD(id) #id ", "
+enum { PLAT_PROFILE_IDS_CAP = sizeof(ZY_HANDHELDS(ZY_PROFILE_WORD) "desktop") };
+#undef ZY_PROFILE_WORD
+
 /* The linked profiles' ids, ", " between them, into `out` (for --device's
  * error: "pixel2, brick, r36s, desktop" on the host, the device's own on a device) */
 void plat_profile_ids(char *out, size_t n);

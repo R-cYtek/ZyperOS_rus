@@ -1653,13 +1653,14 @@ static const float R36ULTRA_SLOTS[][3] = {
 };
 #undef R36ULTRA_SLOT
 
-/* The two-block drawing takes the lower shell at the battery door's depth.
- * The back keys stand proud of it to the triggers' full depth. */
+/* The lower block has the battery door's depth. Its ledge meets the
+ * trigger crest, 5.6 mm above the foot (tools/build-r36ultra-model.py,
+ * trigger). CREST_Z is the lower peak of the curved shell at the side. */
 static const slab SLAB_R36ULTRA = {
 	.w = R36ULTRA_BODY_W, .top = R36ULTRA_BODY_H / 2.0f,
 	.rt = R36ULTRA_CORNER_TOP, .rb = R36ULTRA_CORNER_BOT,
 	.front = -R36ULTRA_LOW_D / 2.0f, .thin = R36ULTRA_THIN_D - R36ULTRA_LOW_D / 2.0f,
-	.back = R36ULTRA_LOW_D / 2.0f, .ledge = R36ULTRA_CREST_Z,
+	.back = R36ULTRA_LOW_D / 2.0f, .ledge = R36ULTRA_TRIG_FOOT + 5.6f,
 	.glass_w = R36ULTRA_GLASS_W, .glass_h = R36ULTRA_GLASS_H, .glass_z = R36ULTRA_GLASS_Z,
 	.glass_r = R36ULTRA_GLASS_R, .screen_z = R36ULTRA_SCREEN_Z,
 	.screen_w = R36ULTRA_SCREEN_W, .screen_h = R36ULTRA_SCREEN_H,
