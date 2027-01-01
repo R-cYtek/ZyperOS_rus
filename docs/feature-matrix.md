@@ -1473,7 +1473,7 @@ Yes where it runs ports and its image carries libglvnd, which gives a port Mesa'
 
 - **GKD Pixel 2** (Not tried yet): it drew two games with the part put in by hand, and nobody has picked it from the menu yet.
 - **TrimUI Brick, TrimUI Smart Pro, TrimUI Brick Pro** (Not built yet): the graphics driver of its chip's maker has no Vulkan. ([Board #95](https://zyperos.com/board/95))
-- **R36S** (Not tried yet): it drew two games with the parts put in by hand, and nobody has picked it from the menu yet.
+- **R36S** (Not tried yet): it drew three games with the parts put in by hand, and nobody has picked it from the menu yet.
 - **Anbernic RG35XX SP, TrimUI Smart Pro S** (Not built yet): its image does not have the parts that these ports draw with.
 - **BatleXP G350** (Not tried yet): nobody has started a port with it on a G350 yet.
 - **R36S Plus** (Not tried yet): nobody has started a port with it on an R36S Plus yet.

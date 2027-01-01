@@ -2754,7 +2754,7 @@ If PortMaster closes with an error, ZyperOS says so when it comes back, with the
 
 A port that has Vulkan of its own, such as Grand Theft Auto: San Andreas, draws with it. An FNA game, such as Celeste or TMNT: Shredder's Revenge, draws with Vulkan through ZyperOS's FNA3D. Every other port keeps its OpenGL, and ZyperOS turns that into Vulkan. This can be slower than OpenGL. Try it when a port has wrong pictures or runs slowly, and keep what works best.
 
-Celeste starts with Vulkan on the GKD Pixel 2. Its title screen ran at 38 frames per second with Vulkan and 28 with OpenGL. On the R36S, OpenGL was faster at 44 frames per second, compared with 30 for Vulkan. Every other port with this choice starts with OpenGL unless you change it. Vulkan gave no speed increase in TMNT: Shredder's Revenge. It used about 100 to 170 MB more memory in these two games.
+Celeste starts with Vulkan on the GKD Pixel 2. Its title screen ran at 38 frames per second with Vulkan and 28 with OpenGL. On the R36S, OpenGL was faster at 44 frames per second, compared with 30 for Vulkan. Every other port with this choice starts with OpenGL unless you change it. Vulkan gave no speed increase in TMNT: Shredder's Revenge. It used about 100 to 170 MB more memory in these two games. On the R36S, Grand Theft Auto: San Andreas ran faster with Vulkan than with OpenGL.
 
 If Vulkan shows no picture, ZyperOS switches the port back to OpenGL. If the port closes before its first picture, ZyperOS starts it again immediately with OpenGL. If you leave a black screen, the port uses OpenGL the next time. A message on the shelf says "Starts with OpenGL now". The **Graphics** row also shows **OpenGL**.
 
