@@ -163,7 +163,7 @@ int main(void) {
                           "proof", "proof.tar.gz", error, sizeof error);
 }
 ''')
-    subprocess.run([*cc, '-std=gnu11', '-I', root / 'src', 'pack.c', root / 'src/logpack.c',
+    subprocess.run([*cc, '-std=gnu11', '-D_GNU_SOURCE', '-I', root / 'src', 'pack.c', root / 'src/logpack.c',
                     root / 'src/logsaved.c', '-lz', '-o', 'pack'], cwd=d, check=True)
     subprocess.run(['./pack'], cwd=d, check=True)
     with tarfile.open(tmp / 'proof.tar.gz') as archive:
