@@ -79,10 +79,11 @@ static size_t      g_frame_pitch;
 static bool        g_frame_fresh;
 static bool        g_frame_gpu;     /* the last frame handed over was the GPU's (hw.c) */
 /* The frame's pixels once the port took them (diatom_port_present_swap):
- * read there, never written, until the next present. NULL while they are in
- * g_frame_buf. Otherwise g_frame_buf is a spare that holds an old frame: so
- * whatever wants the picture asks frame_px, and whatever writes into it, or
- * keeps it over a stop of the presents, calls frame_own first. */
+ * read there, never written, until the next present of any pixels. NULL while
+ * they are in g_frame_buf. Otherwise g_frame_buf is a spare that holds an old
+ * frame: so whatever wants the picture asks frame_px, and whatever writes into
+ * it, or keeps it over a stop of the presents or over other pixels put on the
+ * panel (present_copy), calls frame_own first. */
 static const void *g_frame_lent;
 /* This core frame will not be put on the panel (frameskip): its pixels are
  * left where they are (diatom_on_video) */
@@ -3463,6 +3464,17 @@ static bool rec_moves(bool fresh)
 	return true;
 }
 
+/* Other pixels than the frame's to the panel (a speed's words drawn over it,
+ * the tape), the frame ours again first: the port writes one of its buffers
+ * for them, and the next time that may be the one that holds the frame, moved
+ * if it has to grow. A game whose picture stands still hands over no new frame
+ * to take its place. */
+static void present_copy(const void *px, int w, int h, size_t pitch, diatom_pixfmt fmt)
+{
+	frame_own();
+	diatom_port_present(px, w, h, pitch, fmt, g_dst, g_filter);
+}
+
 /* One present, with the stylus cursor in it while it is on. Stamped into the
  * kept frame and taken out again straight after, because every port copies
  * the frame inside present (diatom_port.h): the cursor reaches the panel and
@@ -3494,7 +3506,7 @@ static void present_frame(bool fresh)
 		                               diatom_port_now_us() / 1000, &w, &h);
 
 		if (px) {
-			diatom_port_present(px, w, h, (size_t)w * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
+			present_copy(px, w, h, (size_t)w * 4, DIATOM_PIX_XRGB8888);
 			was_look = true;
 			if (fresh) border_tick();
 			return;
@@ -3502,9 +3514,8 @@ static void present_frame(bool fresh)
 	}
 	if (was_look) {
 		was_look = false;
-		if (!cur && !fresh && frame_px()) {
-			diatom_port_present(frame_px(), g_frame_w, g_frame_h, g_frame_pitch,
-			                    g_policy.pixfmt, g_dst, g_filter);
+		if (!cur && !fresh && frame_own()) {
+			present_copy(g_frame_buf, g_frame_w, g_frame_h, g_frame_pitch, g_policy.pixfmt);
 			return;
 		}
 	}
@@ -4510,7 +4521,7 @@ static bool last_time(const diatom_session *sn, double fps)
 		diatom_audio_tape_play(ran ? LAST_SPEED * (1.0 + lead) : 0.0, frame_us);
 		if (black) {
 			if (dark && frame_px())
-				diatom_port_present(dark, g_frame_w, g_frame_h, (size_t)g_frame_w * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
+				present_copy(dark, g_frame_w, g_frame_h, (size_t)g_frame_w * 4, DIATOM_PIX_XRGB8888);
 		} else if (frame_px()) {
 			const bool over = at >= end;
 			tape_look l = { .k = g_vhs ? .7 : 0.0, .forward = true, .recap = true, .top = over ? "PRESS ANY" : "LAST TIME",
@@ -4522,7 +4533,7 @@ static bool last_time(const diatom_session *sn, double fps)
 			}
 			px = tape_draw(frame_px(), g_frame_w, g_frame_h, g_frame_pitch,
 			               g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4, &l, ms, &cw, &ch);
-			if (px) diatom_port_present(px, cw, ch, (size_t)cw * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
+			if (px) present_copy(px, cw, ch, (size_t)cw * 4, DIATOM_PIX_XRGB8888);
 		}
 		diatom_levels_frame();
 		levels_tick();
@@ -4814,8 +4825,7 @@ static bool rewind_held(const diatom_session *sn, double fps, bool bare, bool *t
 			}
 			if (exact) px = tape_draw(frame_px(), w, h, g_frame_pitch, g_policy.pixfmt == DIATOM_PIX_RGB565 ? 2 : 4, &l, ms, &cw, &ch);
 			else px = tape_draw(pic.px, w, h, (size_t)w * (size_t)pic.bpp, pic.bpp, &l, ms, &cw, &ch);
-			if (px)
-				diatom_port_present(px, cw, ch, (size_t)cw * 4, DIATOM_PIX_XRGB8888, g_dst, g_filter);
+			if (px) present_copy(px, cw, ch, (size_t)cw * 4, DIATOM_PIX_XRGB8888);
 		}
 
 		if (diatom_proto_active()) {

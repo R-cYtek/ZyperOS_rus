@@ -152,7 +152,7 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
  * to be shown.
  *
  * Returns the buffer it took, which the host may read, never write, until
- * its next present of any kind or present_stop: the port reads it too. NULL
+ * its next present of any pixels or present_stop: the port reads it too. NULL
  * when it took none: the frame was copied, or dropped, as present does, and
  * `*pixels` is still the host's, untouched (the Brick, painting a frame on its
  * CPU).

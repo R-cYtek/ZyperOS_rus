@@ -95,7 +95,8 @@
  * And a core that draws less often than it runs, the two ways real cores do
  * (test/hudspeed.py): STUBCORE_DUPE=N hands over a new picture on every Nth
  * retro_run and a repeat (a NULL frame) on the rest, as a core that runs 60
- * frames a second and draws 30 does; STUBCORE_SPAN=N makes each retro_run N
+ * frames a second and draws 30 does (STUBCORE_STILL=N: none at all from frame N
+ * on, a screen that stands still); STUBCORE_SPAN=N makes each retro_run N
  * frames long - N frames of sound and one picture - as PPSSPP's, Flycast's
  * and ParallelN64's do when a game shows a new picture every Nth vblank. The
  * time such a call takes is STUBCORE_FRAME_US's, so a span of 2 at 33500 is a
@@ -698,6 +699,7 @@ static long overshoot_us;         /* STUBCORE_OVERSHOOT_US: up to this much late
 static bool precise_cost;         /* STUBCORE_PRECISE: the cost to the microsecond */
 #define PRECISE_SPIN_US 6000      /* spun, not slept, for the last of it */
 static unsigned dupe_every = 1;   /* STUBCORE_DUPE: a new picture on every Nth run */
+static long still_from = -1;       /* STUBCORE_STILL: no new picture from this frame on */
 static unsigned span = 1;         /* STUBCORE_SPAN: frames in one retro_run */
 static FILE *shown_log;
 static void frame_status(bool active, unsigned occupancy, bool underrun_likely)
@@ -1023,6 +1025,8 @@ bool retro_load_game(const struct retro_game_info *game)
 		e = getenv("STUBCORE_DUPE");
 		dupe_every = e && *e ? (unsigned)strtoul(e, NULL, 10) : 1;
 		if (dupe_every < 1) dupe_every = 1;
+		e = getenv("STUBCORE_STILL");
+		still_from = e && *e ? strtol(e, NULL, 10) : -1;
 		e = getenv("STUBCORE_SPAN");
 		span = e && *e ? (unsigned)strtoul(e, NULL, 10) : 1;
 		if (span < 1) span = 1;
@@ -1618,7 +1622,7 @@ void retro_run(void)
 
 	if (image_on) memcpy(fb, image, sizeof image);
 	/* A repeat is a NULL frame, as libretro has a core say it drew nothing new */
-	video_cb(frame % dupe_every ? NULL : fb, gb ? 160 : (unsigned)cur_w,
+	video_cb(frame % dupe_every || (still_from >= 0 && (long)frame >= still_from) ? NULL : fb, gb ? 160 : (unsigned)cur_w,
 	         gb ? 144 : (unsigned)cur_h, (size_t)cur_w * sizeof(uint16_t));
 
 	for (i = 0; i < n; i++) {

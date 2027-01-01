@@ -636,6 +636,16 @@ static void count_missed(void)
 	if (after >= 0 && ++g_presents > (unsigned long)after) g_refreshes_missed++;
 }
 
+/* A buffer kept here and the host's exchanged, as a handheld's port does, so
+ * what the host does with a frame it gave away is the same in a check. The
+ * one given back is filled with 0xA5 under DIATOM_TEST_SWAP=1: read as a
+ * frame, it shows (test/frameswap.py); so is the one taken last, once other
+ * pixels are presented or the presents stop, when a handheld's port may have
+ * written the next frame over it or let it go. */
+static void  *g_swap_kept;
+static size_t g_swap_cap;
+static bool   g_swap_test;
+
 void diatom_port_present(const void *src, int w, int h, size_t pitch,
                          diatom_pixfmt fmt, diatom_rect dst,
                          diatom_filter filter)
@@ -666,16 +676,8 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 	deskfb_frame();
 	SDL_RenderPresent(g_renderer);
 	g_on_glass = true;
+	if (src && g_swap_test && g_swap_kept) memset(g_swap_kept, 0xA5, g_swap_cap);
 }
-
-/* A buffer kept here and the host's exchanged, as a handheld's port does, so
- * what the host does with a frame it gave away is the same in a check. The
- * one given back is filled with 0xA5 under DIATOM_TEST_SWAP=1: read as a
- * frame, it shows (test/frameswap.py); so is the one taken last once the
- * presents stop, when a handheld's port may let it go. */
-static void  *g_swap_kept;
-static size_t g_swap_cap;
-static bool   g_swap_test;
 
 const void *diatom_port_present_swap(void **pixels, size_t *cap, int w, int h, size_t pitch,
                                      diatom_pixfmt fmt, diatom_rect dst, diatom_filter filter)
@@ -1307,7 +1309,7 @@ void diatom_port_present_stop(diatom_park park)
 {
 	(void)park;
 	g_on_glass = false;
-	/* The buffer taken last is no one's to read from here on (below) */
+	/* The buffer taken last is no one's to read from here on (g_swap_kept) */
 	if (g_swap_test && g_swap_kept) memset(g_swap_kept, 0xA5, g_swap_cap);
 }
 bool diatom_port_on_glass(void) { return g_on_glass; }
