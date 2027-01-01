@@ -1277,7 +1277,7 @@ static unsigned np_video_ring(SDL_Renderer *r, const SDL_Rect *box, bool plays, 
 		g_np_wait_ms = 0;
 		return (unsigned)-1;
 	}
-	if (tex) g_np_wait_ms = now - waited;
+	if (waited && (tex || !g_np_wait_ms)) g_np_wait_ms = now - waited;
 	else if (!g_np_wait_ms) g_np_wait_ms = now | 1;
 	waited = now - g_np_wait_ms;
 	if ((int)waited < DS_MS_HOLD_LOAD) return DS_MS_HOLD_LOAD - ((int)waited > 0 ? waited : 0);
@@ -1486,7 +1486,7 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 		ui_glyph_draw(r, (ui_glyph)mark[i], L.mark[i].x + L.mark[i].w / 2, L.mark[i].y + L.mark[i].h / 2, L.mark[i].w,
 		              ui_col(theme()->accent_ink, al));
 	if (mp4c_winding() != 0) vplay_wind_said(r, L.pic.y);
-	else if (!vplay_card() && !vplay_choosing() && !vplay_clip()) vplay_ways(r, L.pic.y, al, video_is_episode(mp4c_track(mn->index)));
+	else if (!vplay_card() && !vplay_choosing() && !vplay_clip() && !vplay_side_on()) vplay_ways(r, L.pic.y, al, video_is_episode(mp4c_track(mn->index)));
 	if (vplay_card()) keyhints_draw(r, h, n, NPV_X, ZYPEROS_SCREEN_W - NPV_X, L.keys_cy, KEYHINTS_SPREAD, true, al);
 	else footline_draw(r, h, n, L.keys_cy, al);
 	/* The next card over the band, or lower as the band goes */

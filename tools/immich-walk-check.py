@@ -271,7 +271,7 @@ def server_video(binary, desk, rs, dw, aw, fake, tmp):
         w.press('a')
         check(waits(lambda: verbs() == ['PLAY']) and '/.far/' in d.got[0], f'A plays it: {d.got}')
         check(waits(lambda: w.at('Now Playing')), "on MP4's player")
-        check(foot('Pause') and 'Seek' in w.drawn_afresh() and 'Rewind' not in w.drawn_afresh(), f'whose foot has Pause, and L2 and R2 that jump: {w.drawn_afresh()}')
+        check(foot('Pause') and 'Seek' in w.drawn_afresh() and not {'Rewind', 'Subtitles'} & set(w.drawn_afresh()), f'whose foot has Pause, and L2 and R2 that jump, with no word of subtitles: {w.drawn_afresh()}')
         # No buffer of Python's: it would give the same few bytes again
         with open(far, 'r+b', buffering=0) as f:
             check(waits(lambda: head(f)[2] == len(W.video)) and str(head(f)[0]) == d.got[0].rsplit('/', 1)[1], 'its window has its size, and the number of the PLAY')

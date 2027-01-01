@@ -1131,6 +1131,7 @@ void vplay_side_shot(app *a, const vplay_side *s, const char *what)
 	g_side.s = s;
 	g_side.away = !strcmp(what, "waits-away");
 	mp4c_shot_videos(&path, 1, 0, &mn);
+	mp4c_video_show(true);
 	if (waits) farplay_shot(DS_MS_HOLD_LOAD);
 	else mp4v_test_picture(a->r, mn.vw, mn.vh);
 	np_draw_video(a, mp4c_now(), strcmp(what, "playing") ? 1 : 0, 1);
