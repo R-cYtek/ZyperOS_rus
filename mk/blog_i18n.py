@@ -25,7 +25,8 @@ block's words with their marks (a, strong, code...), a loose run of words, an
 alt, aria-label or title. A <pre> stays as it is. A translation keeps the
 English text's marks and links as they are (it may move them in its
 sentence, never cross two), its [yes:], [no:] and [unk] in the same order,
-and a page word's {places}. A text with no translation shows
+and a page word's {places}. A word with a context (its key is "context|text")
+has the words alone as its value, with no context and no |. A text with no translation shows
 in English, and make check-blog fails on it, and on a translation no text
 uses any more: a change to an English post brings its translations with it.
 
@@ -65,6 +66,8 @@ ARTICLE_SKIP = I18N.SKIP | {"pre"}
 # Every table asked during a build: (path, language code) -> the texts asked,
 # in the order the page has them
 ASKED = {}
+# The keys of the words with a context ("ctx|text"): their values are the words alone
+CONTEXT = set()
 
 
 def read(path):
@@ -85,6 +88,8 @@ class Lang:
         """A word or sentence mk/blog.py writes, in this language. ctx tells
         two uses of one English text apart (its key is "ctx|text")."""
         k = "%s|%s" % (ctx, text) if ctx else text
+        if ctx:
+            CONTEXT.add(k)
         self.asked[k] = None
         said = text if self.english else (self.words.get(k) or text)
         return said.format(**values) if values else said
@@ -198,6 +203,9 @@ def problems():
         changed = sorted(t for t in asked if words.get(t) and (
             tags(t) != tags(words[t]) or marks(t) != marks(words[t]) or (nested(t) and not nested(words[t]))
             or (page_words and not places_kept(t.rpartition("|")[2], words[t]))))
+        keeps = sorted(t for t in asked if t in CONTEXT and "|" in words.get(t, ""))
+        if keeps:
+            out.append("%s has the context and its | in the value of %d: %s" % (rel, len(keeps), " | ".join(t[:60] for t in keeps[:4])))
         if lacks:
             out.append("%s lacks %d: %s" % (rel, len(lacks), " | ".join(t[:60] for t in lacks[:4])))
         if unused:
