@@ -207,14 +207,18 @@ WIND, PLAY, PAUSE = 'Rewind', 'Play', 'Pause'
 
 def play_disc(path):
     """A paused video's mark (ds_play_disc) in a picture of the 640x480
-    screen: its rim one bright color, the triangle in its middle dark"""
+    screen, wherever the picture's box has its middle: down the screen's
+    middle, under the title and over the band, one bright color as far as the
+    disc is wide, with the triangle's dark line in it twice"""
     bpp, img = png.load(str(path), 480)
-
-    def at(x, y):
-        return tuple(img[240 + y][(320 + x) * bpp:(320 + x) * bpp + 3])
-
-    rim = {at(x, y) for x, y in ((-50, 0), (50, 0), (0, -50), (0, 50), (-35, 35), (35, -35))}
-    return len(rim) == 1 and max(rim.pop()) > 150 and max(at(0, 0)) < 90
+    col = [tuple(img[y][320 * bpp:320 * bpp + 3]) for y in range(64, 392)]
+    bright = [c for c in col if max(c) > 150]
+    if not bright:
+        return False
+    disc = max(set(bright), key=bright.count)
+    first, last = col.index(disc), len(col) - 1 - col[::-1].index(disc)
+    dark = ''.join('x' if max(c) < 90 else ' ' for c in col[first:last + 1])
+    return 60 < last - first < 90 and len(dark.split()) == 2
 
 
 def until(ok, ceiling=None):
