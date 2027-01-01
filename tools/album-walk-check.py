@@ -480,6 +480,15 @@ class Daemon:
         self.say(f'END\tpath={self.file}')
         self.state('stopped')
 
+    def heard(self):
+        """What the launcher says until it is gone. It may go with our last
+        words unread, which Linux gives the reader as a reset; the next
+        launcher connects all the same"""
+        try:
+            yield from self.conn.makefile()
+        except ConnectionError:
+            pass
+
     def serve(self):
         while True:
             try:
@@ -489,7 +498,7 @@ class Daemon:
             self.say('READY\tproto=12')
             self.state('stopped')
             self.say('SINK\tdevice=default')
-            for line in self.conn.makefile():
+            for line in self.heard():
                 verb, *rest = line.rstrip('\n').split('\t')
                 arg = dict(x.split('=', 1) for x in rest if '=' in x)
                 if verb == 'PLAY':
