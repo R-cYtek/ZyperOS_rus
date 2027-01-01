@@ -64,7 +64,7 @@ class Handheld:
         self.proc = subprocess.Popen([BIN, "--socket", sock, "--save", self.card, "--system", self.dir], stdout=open(self.out, "w"), stderr=subprocess.STDOUT,
                                      env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
                                               DIATOM_TEST_CLOCK="0", STUBCORE_SAVE="64", STUBCORE_INPUT_LOG=self.log) | env,
-                                     preexec_fn=most and (lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (most, most))))
+                                     preexec_fn=(lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (most, most))) if most else None)
         self.until(lambda: os.path.exists(sock))
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.s.connect(sock)
@@ -214,33 +214,45 @@ def whole(path):
         kinds.append(kind)
         at += 12 + n
     return at == len(b) and b[:8] == b"\x89PNG\r\n\x1a\n" and kinds[-1:] == [b"IEND"] and b"zyRw" in kinds and b"zyMt" in kinds
-def cut(name, most=None, after=0.0):
-    """What is there of a clip whose Diatom ended `after` seconds from its first name there, or whose card had room for `most` bytes of it; and its text"""
+def writing(name, most=None):
+    """A Diatom that writes a clip, its card with room for `most` bytes of it, and what is there of the clip whenever it is asked"""
     shots = f"{TMP}/{name}/shots"
     d = Handheld(name, most, DIATOM_INPUT_SCRIPT=f"300:select;303:{H};315:{H}+x;318:{H};330:;", STUBCORE_STATE_PAD="4000000 noise",
                  STUBCORE_INPUT_LOG="/dev/null")      # its log of every frame would be at that byte first
     d.say(f"RUN\tcore={STUB}\trom={d.rom}\tsaves={d.card}\trewind=30\thotkeys=rewind:l2\tshots={shots}/Game\tclipof=GB/game.gb")
-    names = lambda: os.listdir(shots) if os.path.isdir(shots) else []
-    if most: d.until(lambda: "clip failed" in d.text() or "clip written" in d.text())
-    else:
-        end = time.time() + 30
-        while time.time() < end and not names(): pass
-        time.sleep(after)
-    d.cut()
-    return [f"{shots}/{n}" for n in names()], d.text()
-# The power goes at any moment of it: a clip is there whole, or under no clip's
-# name. Until it has gone as the file was there and had not got its name yet
-halves, done, part, i = [], [], [], 0
-while i < 4 or (i < 24 and not (part and done)):
-    there, _ = cut(f"cut{i}", after=i % 4 * 0.002)
-    done += [n for n in there if n.endswith(".clip")]
-    part += [n for n in there if not n.endswith(".clip")]
-    halves += [n for n in there if n.endswith(".clip") and not whole(n)]
-    i += 1
-check(f"the power gone {i} times as it was written, {len(part)} before it had its name: a clip is there whole, or is not there", not halves and done and part, (halves, done, part))
+    return d, lambda: [f"{shots}/{n}" for n in os.listdir(shots)] if os.path.isdir(shots) else []
+def first(there, end=""):
+    """When a file with that `end` of its name is there"""
+    until = time.monotonic() + 30
+    while time.monotonic() < until and not any(n.endswith(end) for n in there()): pass
+    return time.monotonic()
+# One written to its end: how long it is, and how long it goes without its name,
+# which is a moment on one computer and much more on another
+d, there = writing("whole")
+at = first(there)
+unnamed = first(there, ".clip") - at
+d.until(lambda: "clip written" in d.text())
+d.cut()
+done = there()
+check("a clip is written to its end, and is there whole", len(done) == 1 and done[0].endswith(".clip") and whole(done[0]), (done, d.text()[-600:]))
 size = os.path.getsize(done[0]) if done else 0
+if not size: ended("clipsaves")          # no length to cut one at
+# The power goes at any moment of that: a clip is there whole, or under no
+# clip's name. Until it has gone as the file was there and had not got its name
+halves, part, i = [], [], 0
+while i < 5 or (i < 24 and not part):
+    d, there = writing(f"cut{i}")
+    first(there)
+    time.sleep(unnamed * (i % 5) / 4)
+    d.cut()
+    part += [n for n in there() if not n.endswith(".clip")]
+    halves += [n for n in there() if n.endswith(".clip") and not whole(n)]
+    i += 1
+check(f"the power gone {i} times in the {unnamed * 1000:.1f} ms it has no name, {len(part)} before it had it: a clip is there whole, or is not there", not halves and part, (halves, part))
 for share in (3, 6, 9):
-    there, said = cut(f"full{share}", most=size * share // 10)
-    check(f"  a card with room for {share} tenths of it: nothing of it is there, and it says so", size and not there and "clip failed" in said, (there, said[-600:]))
+    d, there = writing(f"full{share}", size * share // 10)
+    d.until(lambda: "clip failed" in d.text() or "clip written" in d.text())
+    d.cut()
+    check(f"  a card with room for {share} tenths of it: nothing of it is there, and it says so", not there() and "clip failed" in d.text(), (there(), d.text()[-600:]))
 
 ended("clipsaves")
