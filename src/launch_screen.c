@@ -1711,6 +1711,14 @@ static files_state own_files(const system_cfg *s)
 	return r;
 }
 
+/* System `o`'s display mode, its shader and the shader's strength, as Diatom
+ * takes them: on RUN and on the SETDISPLAY behind it, in the same words. */
+static void display_keys(const app *a, int o, char *out, size_t n)
+{
+	snprintf(out, n, "mode=%s\tfilter=%s\tstrength=%d", DMODES[a->view[o].dmode].name,
+	         SHADERS[a->view[o].shader].name, strength_clamp(a->view[o].strength));
+}
+
 /* What a game's start hands Diatom of the player's, for the RUN that follows:
  * RUN's keys beyond the usual, the button map and the one option of the
  * game's own. The only place that says so: each start calls it, a second one
@@ -1719,8 +1727,9 @@ static files_state own_files(const system_cfg *s)
  * `gba_use`: the BIOS a Game Boy Advance resume needs, "" for the player's;
  * `first_disc`: on the first of its discs, not on the one it was left on;
  * `clip`: a clip's own keys (launch_clip), NULL for a game to play, which has
- * its cheats, its recordings and the clips made of it. */
-static void game_hand_over(app *a, const system_cfg *s, const char *romfile, const game_entry *g,
+ * its cheats, its recordings and the clips made of it. `o`: the system's place
+ * on the shelf, as a clip's `s` is a copy with the core it was made with. */
+static void game_hand_over(app *a, int o, const system_cfg *s, const char *romfile, const game_entry *g,
                            const char *save, const char *saves_dir, const char *gba_use,
                            bool paused, bool cheats_without, bool first_disc, const char *clip)
 {
@@ -1728,14 +1737,20 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 	 * screens, the system's clock ceiling, controller type and d-pad
 	 * stick, and its button map (config.h: power, controller, stick,
 	 * map) */
-	char keys[1536] = "", stick[24], shots[CFG_STR * 4];
+	char keys[1600] = "", stick[24], shots[CFG_STR * 4];
 	rm_table sent;
 	char map[320];
 	bool stick_on = rms_stick_get(s, romfile);
 
-	/* Its battery save's folder (saves=), where it is not Saves/ itself: the
-	 * first of them, as a line that is full leaves out what comes last */
-	if (strcmp(saves_dir, save)) snprintf(keys, sizeof keys, "saves=%s\t", saves_dir);
+	/* Its display mode and shader, so that its first frame has them however
+	 * late the lines behind RUN are read. An older Diatom ignores them here
+	 * and has them from the SETDISPLAY behind it. They, its battery save's
+	 * folder (saves=, where it is not Saves/ itself) and a clip's own are the
+	 * first keys, as a line that is full leaves out what comes last */
+	display_keys(a, o, keys, sizeof keys);
+	snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "\t");
+	if (strcmp(saves_dir, save))
+		snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "saves=%s\t", saves_dir);
 	if (clip) snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s\t", clip);
 	/* The motor at the player's Rumble level (the game's own, its
 	 * system's or MENU's) times the system's share (src/rumble.h) */
@@ -2442,7 +2457,7 @@ static void launch_on_run(app *a)
 		 * emulator that died as it loaded, in case it was the disc the game
 		 * was left on that did it. Not one that died on Vulkan, or with a
 		 * file that has been written again since. */
-		game_hand_over(a, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,
+		game_hand_over(a, o, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,
 		               want_menu || link_open, cheats_without,
 		               g_ctl_fresh || (tries && died && !vk_died && files != FILES_REPAIRED), NULL);
 		if (plat_resident_send(&(plat_game_run){
@@ -2489,16 +2504,16 @@ static void launch_on_run(app *a)
 			if (!first_play && chv_count() > 0)
 				ra_playing_game(chv_game(), chv_game_hash(), chv_game_title());
 
-			/* Straight after RUN and the levels, and for the same reason: the
-			 * mode is Diatom's own global and survives from the last game, so
-			 * a system that has never been set would otherwise inherit
-			 * whatever the previous one chose. Ordered on the same socket, so
-			 * it lands before the first frame. The shader with it, Diatom's
-			 * global as well. */
-			plat_resident_line("SETDISPLAY\tmode=%s\tfilter=%s\tstrength=%d",
-			                   DMODES[a->view[o].dmode].name,
-			                   SHADERS[a->view[o].shader].name,
-			                   strength_clamp(a->view[o].strength));
+			/* Straight after RUN and the levels: the mode and the shader
+			 * again, for a Diatom from before RUN's were read
+			 * (game_hand_over). It starts each game in its own default, and
+			 * reads this line some frames into the game. */
+			{
+				char look[80];
+
+				display_keys(a, o, look, sizeof look);
+				plat_resident_line("SETDISPLAY\t%s", look);
+			}
 			/* Its Border (src/border.h), the system's, after the mode it
 			 * fills around: Diatom drops it at each RUN, so a system with
 			 * none is black around as before. Off sends nothing more. */
@@ -2949,7 +2964,7 @@ static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char
 	system_cfg sys = a->sys.systems[own];
 	const system_cfg *s = &sys;
 	char core[CFG_STR * 2], rom[LIB_PATH * 2], pv[LIB_PATH * 2], save[CFG_STR * 2], bios[CFG_STR * 2], bin[CFG_STR * 2];
-	char keys[1400];
+	char keys[1000];
 	const char *tmp = plat_flag(CLIP_SAVES);
 	clip_end end = CLIP_END_NOT;
 	unsigned long long have;
@@ -3002,17 +3017,18 @@ static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char
 		sync_game_begin(a);
 		immichd_game_begin();
 		meshd_game_begin();
-		game_hand_over(a, s, g->file, g, save, tmp, "", false, false, false, keys);
+		game_hand_over(a, own, s, g->file, g, save, tmp, "", false, false, false, keys);
 		sent = plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom, .option_key = N64_FRAMERATE,
 		        .option_value = n64_framerate(db_lib(), s->tag, s->core, g->file), .preview = pv });
 	}
 	if (sent) {
 		hm_state hs;
+		char look[80];
 
 		screen_shader_apply();
-		plat_resident_line("SETDISPLAY\tmode=%s\tfilter=%s\tstrength=%d", DMODES[a->view[own].dmode].name,
-		                   SHADERS[a->view[own].shader].name, strength_clamp(a->view[own].strength));
+		display_keys(a, own, look, sizeof look);
+		plat_resident_line("SETDISPLAY\t%s", look);
 		if (border_load(a, own) != BORDER_OFF) border_send(a, own);
 		hm_load(&hs);
 		hm_send(&hs);

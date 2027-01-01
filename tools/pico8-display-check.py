@@ -123,7 +123,7 @@ def launch_sh(tmp):
                 .replace('/usr/lib/zyperos/portroot', str(d / 'sys/portroot'))
                 .replace('/usr/lib/fna3d/libFNA3D.so.0', str(d / 'sys/libFNA3D.so.0'))
                 .replace('/usr/lib/zyperos/vulkan', str(d / 'sys/vulkan'))
-                .replace('/usr/lib/zyperos/splash', str(d / 'sys/splash'))
+                .replace('/usr/lib/zyperos/splash', str(d / 'sys/still'))
                 .replace('/usr/lib/zyperos/portstate', str(d / 'sys/portstate')).replace('/run/zyperos', str(d / 'run')))
 
     def put(path, text, run=True):
@@ -152,10 +152,12 @@ def launch_sh(tmp):
         if 'turned' in system:
             put(d / 'sys/class/drm/card0-DSI-1/modes', '480x640\n', False)
         # the loading screen's picture, and splash, which holds it: each start
-        # of it says where its note of a port that something else drew goes
+        # of it says where its note of a port that something else drew goes.
+        # It has a name of its own: a launcher of another check on the same
+        # computer ends whatever is called splash (signal_named, src/device)
         if 'screen' in system:
             put(d / 'tmp/zyperos_loading.raw', 'x', False)
-            put(d / 'sys/splash', f'''#!/bin/sh
+            put(d / 'sys/still', f'''#!/bin/sh
 echo "splash note=$SPLASH_DREW" >> "{calls}"
 trap 'exit 0' TERM
 [ -z "$SPLASH_READY_FD" ] || echo ready >&3
@@ -238,10 +240,15 @@ while [ $i -lt 600 ] && ! grep -q '^program 1 ' "{calls}"; do sleep 0.05; i=$((i
 while :; do sleep 0.05; done
 ''')
         # The program: its start's number and its Display; the first one
-        # runs until it is ended (TERM), the second ends by itself
+        # runs until it is ended (TERM), the second ends by itself. With a
+        # loading screen each start goes on once splash's stand-in has said
+        # its line: launch.sh ends that as the program ends, and one that
+        # crashes at once had ended it before the line, on a busy computer.
+        # A line that never comes is ended by launch.sh's own limit below
         put(zy / 'pico8/PICO-8.sh', f'''#!/bin/bash
 n=$(cat "{d}/pruns" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/pruns"
 echo "graphics $n ${{FNA3D_SYSTEM_DRIVER:-none}} ${{PAN_I_WANT_A_BROKEN_VULKAN_DRIVER:-0}}" >> "{calls}"
+while [ {int('screen' in system)} = 1 ] && [ "$(grep -c '^splash note=' "{calls}")" -lt $n ]; do sleep 0.05; done
 env | grep -v '^_=' | LC_ALL=C sort > "{d}/env$n"
 # as the second Mesa does at the first picture, and splash after a minute of another's
 if [ -n "${{ZYPEROS_VULKAN_SHOWN:-}}" ] && [ -f "{d}/draws" ]; then : > "$ZYPEROS_VULKAN_SHOWN"; fi
@@ -263,7 +270,12 @@ exit 0
         if stale:
             (d / 'tmp/zyperos_port_restart').write_text(stale + '\n')
         env = dict(os.environ, PATH=f'{bin_}:{os.environ["PATH"]}')
-        sh = subprocess.Popen(['sh', str(zy / 'launch.sh')], env=env, stdin=subprocess.DEVNULL,
+        # The Mac's own sh is bash 3.2, which forgets a function's arguments
+        # after a `command exec` in a function it calls: run_port after
+        # port_still, and the port was never started. A later bash, as in
+        # check-kernelfb; the images' BusyBox and Linux's sh keep them
+        sh = subprocess.Popen(['bash' if sys.platform == 'darwin' else 'sh', str(zy / 'launch.sh')],
+                              env=env, stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             sh.wait(timeout=40)

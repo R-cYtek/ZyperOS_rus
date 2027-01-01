@@ -23,6 +23,9 @@ network the launcher is on; this computer's own Wi-Fi is never touched.
     its system ("PlayStation BIOS") and never by its file's name, the ones
     already here counted in one line, the card's free room; how much is in of
     how much over the rows while they move, and how many came at the end;
+  - the launcher sends a port: Send To says that its saves and a login go with
+    it, as it looks for a handheld and under the list, and they do, byte for
+    byte; of a game it says nothing of the kind;
   - a port with a game: the offer says "Paper Boats is a program." and, alone,
     "This is a program.", it lands with every file of it; PortMaster, by any
     name a card takes for it, and a file that is no port's are never taken;
@@ -79,6 +82,7 @@ import scratch  # noqa: E402
 
 GBA = 'Game Boy Advance'
 FILES = ('Moss Knight.gba', '.media/Moss Knight.png', '.media/Moss Knight.mp4')
+PORT_GOES = 'A port goes with its saves and any login.'      # share.port_whole
 fails = []
 
 
@@ -177,6 +181,8 @@ def sends(binary, tmp, rs, desk, sc, shots):
         check(w.to('down', 'Send to a Handheld', 'Moss Knight', most=16) and
               w.step('a', 'Send To', 'Brick 0C11'), 'A: Send To lists the other one by its name')
         shot(w, shots, 'send-to')
+        dw.ask(w.sock, 'wait-frames 2')
+        check(PORT_GOES not in w.drawn(), 'and says nothing of saves: none of a game goes')
         details(w, serve, [('Moss Knight', '394 KB')])
         w.press('a')
         block = serve.until(lambda l, blk: l is None and any(x.startswith('stage\tasking') for x in blk), 30)
@@ -195,6 +201,62 @@ def sends(binary, tmp, rs, desk, sc, shots):
     finally:
         stop(w, sock)
         serve.stop()
+
+
+def sends_port(binary, tmp, rs, desk, sc, shots):
+    """Most ports keep their saves, and some a login, in their own folder,
+    which goes whole: Send To says so before anything is asked"""
+    print('the launcher sends a port to another handheld:')
+    a, b = tmp / 'send-port-here', tmp / 'send-port-there'
+    launcher_card(a, rs, desk)
+    sc.put(a / 'Roms' / GBA / 'Coral Bay.gba', 100_000)
+    ports, there = a / 'Roms/Ports', b / 'Roms/Ports'
+    own = ('Paper Boats.sh', 'paperboats/boats', 'paperboats/saves/one.sav', 'paperboats/.config/login.ini')
+    for f in own[1:]:
+        sc.put(ports / f, 5_000)
+    (ports / own[0]).write_text('#!/bin/bash\nGAMEDIR="/$directory/ports/paperboats"\n')
+    sc.card_b(b)
+    net = {'ZYPEROS_SHARE_PORT': str(sc.free_port())}
+    w, sock = start(binary, dict(desk.card_env(a, None), ZYPEROS_DESK_SHARE='127.0.0.1', **net), tmp, 'sends-port')
+    serve = None
+
+    def send_to(tag, title):
+        """A game's or a port's details, and Send to a Handheld in them"""
+        return w.to('right', tag, 'systems', most=40) and w.step('a', 'games') and \
+            w.to('right', title, 'games', most=6) and w.step('x', title) and \
+            w.to('down', 'Send to a Handheld', title, most=16) and w.step('a', 'Send To')
+
+    try:
+        check(w.up('systems') and send_to('GBA', 'Coral Bay'), 'Send To for a game, with nobody near')
+        said(w, lambda d: d == 'Looking for a handheld', 'it looks')
+        dw.ask(sock, 'wait-frames 2')
+        check(PORT_GOES not in w.drawn(), 'and says nothing of saves')
+        check(w.step('b', 'Coral Bay') and w.step('b', 'games') and w.step('b', 'systems') and send_to('PRT', 'Paper Boats'),
+              'B to the home, and Send To for a port')
+        said(w, lambda d: d == PORT_GOES, f'as it looks: {PORT_GOES}')
+        shot(w, shots, 'looking-port')
+        serve = sc.Proc([str(sc.SERVE), str(b), str(a / 'web'), 'Brick 0C11'], dict(os.environ, **net))
+        check(dw.until(lambda: w.at('Send To', 'Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              'the other one comes: it is on the list')
+        # From here on, or the looking page's own line is the one found
+        w.afresh()
+        dw.ask(sock, 'wait-frames 2')
+        there_now = w.drawn_afresh()
+        check('Looking for a handheld' not in there_now and 'Looking for more' in there_now and PORT_GOES in there_now,
+              'and the same line is under the list')
+        shot(w, shots, 'send-to-port')
+        w.press('a')
+        block = serve.until(lambda l, blk: l is None and any(x.startswith('stage\tasking') for x in blk), 30)
+        check('Paper Boats' in sc.rows_of(block or []), 'A: the other one is asked')
+        serve.say('take')
+        check(dw.until(lambda: w.at('Sent to Brick 0C11') or w.proc.poll() is not None) and w.proc.poll() is None,
+              f"its Take Them: the page ends on Sent to Brick 0C11 ({w.state().get('screen')})")
+        gone = [f for f in own if not (there / f).is_file() or sc.sha(ports / f) != sc.sha(there / f)]
+        check(not gone, f'the port is there with its save and its login, byte for byte ({gone or "all of it"})')
+    finally:
+        stop(w, sock)
+        if serve:
+            serve.stop()
 
 
 def comes_in(w, card, title, still=60):
@@ -828,6 +890,7 @@ def main():
         shots.mkdir(parents=True, exist_ok=True)
     tmp = Path(scratch.folder('zyperos-share-screens-'))
     sends(binary, tmp, rs, desk, sc, shots)
+    sends_port(binary, tmp, rs, desk, sc, shots)
     receives(binary, tmp, rs, desk, sc, shots)
     receives_many(binary, tmp, rs, desk, sc, shots)
     receives_port(binary, tmp, rs, desk, sc, shots)

@@ -239,9 +239,13 @@ const char *P_FONT = "/mnt/SDCARD/ZyperOS/menu.ttf";
 SDL_Renderer *plat_renderer(void) { return ren; }
 
 /* `sig` to every process whose name is `name` ("splash", "gauge"): by name,
- * as nothing here knows their pids; none running is nothing to tell */
+ * as nothing here knows their pids; none running is nothing to tell. Never in
+ * the host build: a Linux computer's programs of that name are not the
+ * Brick's. Its first frame ended the splash stand-ins of the checks that ran
+ * beside it (2027-01-01) */
 static void signal_named(const char *name, int sig)
 {
+#ifdef BRICK_HW
 	DIR *proc = opendir("/proc");
 	struct dirent *e;
 	char want[32];
@@ -259,6 +263,9 @@ static void signal_named(const char *name, int sig)
 		close(fd);
 	}
 	if (proc) closedir(proc);
+#else
+	(void)name; (void)sig;
+#endif
 }
 
 /* The boot animation is plastron's splash, drawing into the framebuffer's

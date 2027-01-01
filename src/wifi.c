@@ -26,6 +26,7 @@
 
 #include "spawn.h"
 #include "spawnread.h"
+#include "textadd.h"
 #include "wifi.h"
 #include "wifinow.h"
 
@@ -139,9 +140,9 @@ const char *wifi_ssid_said(const char *ssid, char out[WIFI_SSID_SAID])
 		const unsigned char c = (unsigned char)*ssid;
 		const char *is = strchr(SAID_IS, c);
 
-		if (is) at += (size_t)snprintf(out + at, WIFI_SSID_SAID - at, "\\%c", SAID_AS[is - SAID_IS]);
+		if (is) text_addf(out, WIFI_SSID_SAID, &at, "\\%c", SAID_AS[is - SAID_IS]);
 		else if (c >= 32 && c <= 126) out[at++] = (char)c;
-		else at += (size_t)snprintf(out + at, WIFI_SSID_SAID - at, "\\x%02x", c);
+		else text_addf(out, WIFI_SSID_SAID, &at, "\\x%02x", c);
 	}
 	out[at] = '\0';
 	return out;

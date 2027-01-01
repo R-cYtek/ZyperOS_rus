@@ -749,11 +749,11 @@ typedef struct {
 	 * straight through: the host's business is which, the port's is how,
 	 * and nothing in between reads it. Empty means the default. */
 	char device[128];
-	char dmode[32];        /* SETDISPLAY: a name from diatom_modes[].
+	char dmode[32];        /* SETDISPLAY and RUN: a name from diatom_modes[].
 	                        * SETCHANNELS: one from diatom_channels_names[].
 	                        * Both arrive as `mode=`, so one slot. */
-	char dfilter[16];      /* SETDISPLAY: a name from diatom_filters[] */
-	char dstrength[8];     /* SETDISPLAY: an old screen's strength, 0 to 100
+	char dfilter[16];      /* SETDISPLAY and RUN: a name from diatom_filters[] */
+	char dstrength[8];     /* SETDISPLAY and RUN: an old screen's strength, 0 to 100
 	                        * percent (diatom_port_strength); empty leaves it */
 	int  index, count;     /* SETLEVEL: `count` is POSITIONS, not a max index.
 	                        * OVERLAY: `count` is the duration in ms, sent as

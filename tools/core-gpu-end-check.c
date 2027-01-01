@@ -51,6 +51,8 @@ void diatom_env_pixfmt_settle(diatom_core *c) { (void)c; }
 void diatom_env_rotation_begin(void) {}
 void diatom_env_set_game_info_ext(const struct retro_game_info_ext *ext) { (void)ext; }
 void diatom_gbclock_note(const unsigned char *rom, size_t size) { (void)rom; (void)size; }
+void diatom_lastdisc_name(diatom_core *c) { (void)c; }
+bool diatom_lastdisc_refused(bool closing) { (void)closing; return false; }   /* never told another disc */
 void diatom_loading_progress(double frac) { (void)frac; }
 void diatom_loading_stage(loadpic_stage stage) { (void)stage; }
 void diatom_mic_reset(void) {}

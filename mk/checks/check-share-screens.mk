@@ -3,7 +3,9 @@ CHECKS += check-share-screens
 #| mode's dummy window as the Pixel 2, on loopback (`ZYPEROS_DESK_SHARE`), against the stand-ins of
 #| check-share. As the one that sends: a game's details, Send to a Handheld, Send To listing the
 #| other one by its name, A, the other one's Take Them, the page to "Sent to Brick 0C11", and the
-#| game, its cover and its video on the other card byte for byte. As the one that receives: the
+#| game, its cover and its video on the other card byte for byte. A port the same way: Send To says
+#| "A port goes with its saves and any login.", which it does of no game, and they are on the other
+#| card. As the one that receives: the
 #| offer over the home ("Games from Pixel 2 7F2A", the cursor on Not Now), Take Them, the page to
 #| "1 game is in", the files on its card byte for byte, and the game on its shelf. An offer of games of
 #| every kind: the way and what would come under the heading, a row for each that comes, the BIOS file

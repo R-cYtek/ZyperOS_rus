@@ -2679,43 +2679,45 @@ static void hud_set(const diatom_msg *m)
 	diatom_port_hud_style(&m->hud);
 }
 
-static void display_set(const diatom_msg *m)
+/* mode=, filter= and strength=, SETDISPLAY's and RUN's: each into its place,
+ * one left out as it was there. NULL, or the word that is none of ours, and
+ * then nothing is changed: every field is validated before any is applied,
+ * for the same reason SETMAP is all-or-nothing: a half-applied setting is one
+ * nobody asked for and neither side believes in. */
+static const char *display_read(const diatom_msg *m, int *mode, diatom_filter *filter, int *strength)
 {
-	int mode = g_mode, i, strength = g_strength;
-	diatom_filter filter = g_filter;
+	int i = -1, k = -1;
+	long v = -1;
 
 	if (m->dmode[0]) {
 		for (i = 0; i < diatom_mode_count; i++)
 			if (!strcmp(diatom_modes[i].name, m->dmode)) break;
-		if (i == diatom_mode_count) {
-			diatom_proto_send("ERROR\tcode=bad_display\tmsg=%s", m->dmode);
-			return;
-		}
-		mode = i;
+		if (i == diatom_mode_count) return m->dmode;
 	}
-	if (m->dfilter[0]) {
-		int k = diatom_filter_index(m->dfilter);
-
-		if (k >= 0) filter = diatom_filters[k].filter;
-		else {
-			diatom_proto_send("ERROR\tcode=bad_display\tmsg=%s", m->dfilter);
-			return;
-		}
-	}
+	if (m->dfilter[0] && (k = diatom_filter_index(m->dfilter)) < 0) return m->dfilter;
 	/* A whole number of percent, 0 to 100, and nothing after it */
 	if (m->dstrength[0]) {
 		char *end;
-		long v = strtol(m->dstrength, &end, 10);
 
-		if (*end || end == m->dstrength || v < 0 || v > 100) {
-			diatom_proto_send("ERROR\tcode=bad_display\tmsg=%s", m->dstrength);
-			return;
-		}
-		strength = (int)v;
+		v = strtol(m->dstrength, &end, 10);
+		if (*end || end == m->dstrength || v < 0 || v > 100) return m->dstrength;
 	}
-	/* Every field validated before any is applied, for the same reason
-	 * SETMAP is all-or-nothing: a half-applied setting is one nobody asked
-	 * for and neither side believes in. */
+	if (i >= 0) *mode = i;
+	if (k >= 0) *filter = diatom_filters[k].filter;
+	if (v >= 0) *strength = (int)v;
+	return NULL;
+}
+
+static void display_set(const diatom_msg *m)
+{
+	int mode = g_mode, strength = g_strength;
+	diatom_filter filter = g_filter;
+	const char *bad = display_read(m, &mode, &filter, &strength);
+
+	if (bad) {
+		diatom_proto_send("ERROR\tcode=bad_display\tmsg=%s", bad);
+		return;
+	}
 	set_strength(strength);
 	apply_display(mode, filter);
 }
@@ -3401,6 +3403,65 @@ static bool game_msg(const diatom_msg *m)
 	default:
 		return state_plane_msg(m);
 	}
+}
+
+/* Poll once for a launcher message: 0 for empty or disconnect, -1 when stop or
+ * pause stops draining further messages this turn, 1 otherwise. An OVERLAY is
+ * kept in `notice`, when there is one, and not put up. */
+static int step_proto_msg(bool *stop, diatom_msg *notice)
+{
+	diatom_msg m;
+
+	if (!diatom_proto_active()) return 0;
+	switch (diatom_proto_poll(&m, 0, true)) {
+	case DIATOM_MSG_NONE:
+	/* HANGUP is deliberately not a stop. Diatom is a separate process
+	 * so a launcher that died cannot take a running game with it. */
+	case DIATOM_MSG_HANGUP:
+		return 0;
+	case DIATOM_MSG_STOP:
+		*stop = true;
+		return -1;
+	case DIATOM_MSG_QUIT:
+		*stop = true;
+		g_quit_requested = true;
+		return -1;
+	/* Consumed at the top of the next frame beside the MENU press it stands in
+	 * for, not mid-frame after a frame was already presented. */
+	case DIATOM_MSG_PAUSE:
+		g_pause_requested = true;
+		return -1;
+	/* The lid's sleep: battery save flushed first so the launcher can sleep. */
+	case DIATOM_MSG_FLUSH:
+		diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
+		return 1;
+	case DIATOM_MSG_OVERLAY:
+		if (notice) {
+			*notice = m;
+			return 1;
+		}
+		/* fall through */
+	default:
+		game_msg(&m);
+		return 1;
+	}
+}
+
+/* The launcher's lines that wait already, before the first warmup frame and
+ * not one a frame behind it: the button map, the levels, the mute, the border,
+ * a DS game's layout. Never a wait for one: the display's mode, which the
+ * first frame must have, is RUN's own, and a line that comes later is the
+ * frame loop's. An OVERLAY ("2 cheats on") is kept in `notice` for the frame
+ * loop's start: its time runs from when it is put up, and a Vulkan core's
+ * boot is longer than that. The cheats and the second player are not for
+ * here: RUN's cheats go in after this, and SETPLAYER2 is refused before
+ * RUNNING; the launcher sends both from the menu over a game. */
+static void take_waiting_lines(bool *stop, diatom_msg *notice)
+{
+	int n;
+
+	for (n = 0; n < 64; n++)
+		if (step_proto_msg(stop, notice) <= 0) break;
 }
 
 /* A recording's pill moves over a picture that does not: whether the same
@@ -6006,6 +6067,7 @@ static int run_session_inner(const diatom_session *sn)
 	bool rewinds_bare = false;  /* and it was L2 alone */
 	bool tapped_back = false, tapped_slow = false;   /* Rewind's chord was tapped */
 	bool left_in_boot = false;  /* ended before a Vulkan core drew its first frame */
+	diatom_msg notice = { .kind = DIATOM_MSG_NONE };   /* take_waiting_lines' */
 
 	/* Per-game state that must not carry over from the previous session. */
 	g_speed_ix = 0;
@@ -6340,14 +6402,19 @@ static int run_session_inner(const diatom_session *sn)
 	/* The loading picture, if the load came to one, stops here: the warmup's
 	 * frames are the game's */
 	diatom_loading_end();
+	/* A set sent with RUN is watched from the first frame. A launcher that is
+	 * still fetching one sends SETCHEEVOS when it arrives; both paths run the
+	 * same loader. RUN's before the lines that wait: a set sent while the
+	 * game loaded is the newer one, and stands. */
+	if (sn->cheevos && !g_clip_game) diatom_cheevos_load(sn->cheevos);
+	/* Not before the loading picture's end: its thread draws until then, and
+	 * a border or a layout goes to the same display. A game that starts
+	 * paused takes its lines up to its PAUSE (start_paused). */
+	if (!sn->paused) take_waiting_lines(&stop, &notice);
 	diatom_proto_send("RUNNING");
 	g_shown_owed = true;
 	g_phase = PHASE_RUNNING;   /* a crash from here on is EXIT, not ERROR */
 
-	/* A set sent with RUN is watched from the first frame. A launcher that is
-	 * still fetching one sends SETCHEEVOS when it arrives; both paths run the
-	 * same loader. */
-	if (sn->cheevos && !g_clip_game) diatom_cheevos_load(sn->cheevos);
 	/* The cheats that are on, handed to the core now the game and its state
 	 * are in (a GPU core's state comes after the warmup, and they are handed
 	 * again then). A core that holds the last game's is reset, and while one
@@ -6428,6 +6495,9 @@ static int run_session_inner(const diatom_session *sn)
 			diatom_env_frame_begin();
 			g_core->run();
 			if (diatom_env_core_quit() || g_terminate) break;
+			/* Ended among the lines taken before the first frame: that
+			 * STOP is off the socket, where the look below is for one */
+			if (stop) break;
 			/* A slow boot is left when the launcher asks, not at its end */
 			if (diatom_vk_booting() && diatom_proto_stop_waiting()) break;
 			/* None of them on the panel for a game that starts paused: its
@@ -6537,6 +6607,7 @@ static int run_session_inner(const diatom_session *sn)
 	g_link_held_us = 0;
 	g_link_hold_stop = false;
 	diatom_env_link_hold(link_hold);
+	if (notice.kind == DIATOM_MSG_OVERLAY && !stop) game_msg(&notice);
 	while (!diatom_port_should_quit() && !g_terminate && !stop && !diatom_env_core_quit() &&
 	       (sn->limit <= 0 || frames < sn->limit)) {
 		uint64_t now;
@@ -6934,26 +7005,7 @@ static int run_session_inner(const diatom_session *sn)
 		 * thread: said, and a load handed to the core, between two frames */
 		bg_report(false, true);
 
-		if (diatom_proto_active()) {
-			diatom_msg m;
-			switch (diatom_proto_poll(&m, 0, true)) {
-			case DIATOM_MSG_STOP: stop = true; break;
-			case DIATOM_MSG_QUIT: stop = true; g_quit_requested = true; break;
-			/* Consumed at the top of the next frame, beside the MENU press it
-			 * stands in for - not here, because the menu takes the display and
-			 * this is the middle of a frame that has already been presented. */
-			case DIATOM_MSG_PAUSE: g_pause_requested = true; break;
-			/* The lid's sleep: the battery save on the card now, and the
-			 * answer only once it is there. The launcher waits for it
-			 * before it writes /sys/power/state. */
-			case DIATOM_MSG_FLUSH:
-				diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
-				break;
-			/* HANGUP is deliberately not a stop. Diatom is a separate process
-			 * so a launcher that died cannot take a running game with it. */
-			default: game_msg(&m); break;
-			}
-		}
+		step_proto_msg(&stop, NULL);
 
 keys:
 		/* The level keys, stepped here from what the port reports, before the
@@ -8252,9 +8304,19 @@ int main(int argc, char **argv)
 			sn.paused = m.paused != 0;
 			sn.no_vulkan = m.novulkan != 0;
 			sn.first_disc = m.firstdisc != 0;
+			/* The display mode, the shader and its strength, with RUN so
+			 * that the game's first frame has them however late the next
+			 * line comes. A RUN without them, an older launcher's, starts
+			 * as this Diatom does, and so does one with a word it does
+			 * not know: the SETDISPLAY behind RUN has the ERROR. */
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;
+			{
+				const char *bad = display_read(&m, &sn.mode, &sn.filter, &sn.strength);
+
+				if (bad) printf("diatom: RUN's display is left out, no \"%s\" here\n", bad);
+			}
 			run_session(&sn);   /* its own ERROR/EXIT is the report */
 			load_refused();     /* a return this did not see: nothing, normally */
 

@@ -3437,8 +3437,9 @@ of the player's own goes on from wherever the loop was.
     in Dark, both, with the screen around them in the focused one; Home
     Screen shows Spotlight, Gallery and Grid in the theme that is on. They
     are the launcher's own frames of a card holding the little shelf's five
-    systems (Grid's eleven and MP4, so it reads as a grid) - stand-ins, as on the
-    stage, never the player's library -
+    systems, or eleven for Grid, and MP4 with them, which is on every home:
+    six places in Spotlight and Gallery, and twelve in Grid, so it reads as a
+    grid - stand-ins, as on the stage, never the player's library -
     shipped as `design/illustrations/tour/home-LAYOUT-THEME.png` (380 x 285) and made by
     `make tour-previews`; a 3-unit **edge** frame at **radius.row**.
     Screensaver's are MENU's list's (11.37): the clock, telling the time, and
