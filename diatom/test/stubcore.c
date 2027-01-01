@@ -1206,13 +1206,22 @@ unsigned retro_get_region(void) { return RETRO_REGION_PAL; }
  * out as a core's memory often is - mostly zeros, a stretch of something
  * every 4 KB - so a state is big enough to be packed (test/states.py). A
  * state handed back with any of them changed, or fewer of them, is refused,
- * as a core refuses a broken state: what the core is given is what it gave. */
+ * as a core refuses a broken state: what the core is given is what it gave.
+ * "n noise": all of them of a kind that does not pack. */
 static size_t state_pad(void)
 {
 	const char *e = getenv("STUBCORE_STATE_PAD");
 	return e && *e ? (size_t)strtoul(e, NULL, 10) : 0;
 }
-static uint8_t pad_byte(size_t i) { return (i % 4096) < 512 ? (uint8_t)(i * 31 >> 3) : 0; }
+static uint8_t pad_byte(size_t i)
+{
+	static int noise = -1;
+	uint32_t x = (uint32_t)i * 2654435761u;
+
+	if (noise < 0) noise = strstr(getenv("STUBCORE_STATE_PAD") ? getenv("STUBCORE_STATE_PAD") : "", "noise") != NULL;
+	x = (x ^ x >> 15) * 2246822507u;
+	return noise ? (uint8_t)(x >> 24) : (i % 4096) < 512 ? (uint8_t)(i * 31 >> 3) : 0;
+}
 
 size_t retro_serialize_size(void) { return getenv("STUBCORE_NO_STATE") ? 0 : sizeof frame + state_pad() + save_n; }
 bool retro_serialize(void *d, size_t n)

@@ -26,7 +26,7 @@ And a clip whose write is cut by an empty battery is never half there.
 
     python3 test/clipsaves.py
 """
-import hashlib, os, shutil, signal, socket, struct, subprocess, time, zlib
+import hashlib, os, resource, shutil, signal, socket, struct, subprocess, time, zlib
 
 from rewindplay import BIN, NOW, Play, STUB, TMP, check, ended, older
 
@@ -49,7 +49,8 @@ def changed(a, b): return sorted(k for k in a.keys() | b.keys() if a.get(k) != b
 
 class Handheld:
     """One Diatom for all its games, `card` with one game on it"""
-    def __init__(self, name, **env):
+    def __init__(self, name, most=None, **env):
+        """`most`: the bytes it can write to one file before its power is gone"""
         self.dir, self.card, self.apart = f"{TMP}/{name}", f"{TMP}/{name}/card", f"{TMP}/{name}/apart"
         os.makedirs(self.card, exist_ok=True)
         self.rom = f"{self.card}/game.gb"
@@ -62,7 +63,8 @@ class Handheld:
             if os.path.exists(f): os.remove(f)
         self.proc = subprocess.Popen([BIN, "--socket", sock, "--save", self.card, "--system", self.dir], stdout=open(self.out, "w"), stderr=subprocess.STDOUT,
                                      env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
-                                              DIATOM_TEST_CLOCK="0", STUBCORE_SAVE="64", STUBCORE_INPUT_LOG=self.log, **env))
+                                              DIATOM_TEST_CLOCK="0", STUBCORE_SAVE="64", STUBCORE_INPUT_LOG=self.log, **env),
+                                     preexec_fn=most and (lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (most, most))))
         self.until(lambda: os.path.exists(sock))
         self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.s.connect(sock)
@@ -212,21 +214,29 @@ def whole(path):
         kinds.append(kind)
         at += 12 + n
     return at == len(b) and b[:8] == b"\x89PNG\r\n\x1a\n" and kinds[-1:] == [b"IEND"] and b"zyRw" in kinds and b"zyMt" in kinds
-halves, parts, done = [], 0, 0
-for i in range(12):
-    shots = f"{TMP}/cut{i}/shots"
-    d = Handheld(f"cut{i}", DIATOM_INPUT_SCRIPT=f"300:select;303:{H};315:{H}+x;318:{H};330:;", STUBCORE_STATE_PAD="400000")
+def cut(name, most=None, after=None):
+    """What is there of a clip whose Diatom ended as it wrote it, `after` seconds from its first name there or at byte `most`; and how it ended"""
+    shots = f"{TMP}/{name}/shots"
+    d = Handheld(name, most, DIATOM_INPUT_SCRIPT=f"300:select;303:{H};315:{H}+x;318:{H};330:;", STUBCORE_STATE_PAD="400000 noise")
     d.say(f"RUN\tcore={STUB}\trom={d.rom}\tsaves={d.card}\trewind=30\thotkeys=rewind:l2\tshots={shots}/Game\tclipof=GB/game.gb")
     names = lambda: os.listdir(shots) if os.path.isdir(shots) else []
-    end = time.time() + 30
-    while time.time() < end and not names(): pass
-    time.sleep(i % 4 * 0.001)
+    if most: d.until(lambda: False)
+    else:
+        end = time.time() + 30
+        while time.time() < end and not names(): pass
+        time.sleep(after)
     d.proc.send_signal(signal.SIGKILL)
-    d.proc.wait()
-    there = names()
-    done += any(n.endswith(".clip") for n in there)
-    parts += any(not n.endswith(".clip") for n in there)
-    halves += [n for n in there if n.endswith(".clip") and not whole(f"{shots}/{n}")]
-check(f"cut {done + parts} times as it was written ({parts} in the middle): a clip is there whole, or is not there", not halves and done + parts == 12 and parts, (halves, done, parts))
+    return [f"{shots}/{n}" for n in names()], d.proc.wait()
+halves, done = [], []
+for i in range(8):
+    there, _ = cut(f"cut{i}", after=i % 4 * 0.001)
+    done += [n for n in there if n.endswith(".clip")]
+    halves += [n for n in there if n.endswith(".clip") and not whole(n)]
+check(f"ended 8 times as it was written ({len(done)} had it done): a clip is there whole, or is not there", not halves and done, (halves, done))
+size = os.path.getsize(done[0]) if done else 0
+for share in (3, 6, 9):
+    there, how = cut(f"part{share}", most=size * share // 10)
+    check(f"  cut at {share} tenths of it, no clip is there", how == -signal.SIGXFSZ and there and not [n for n in there if n.endswith(".clip")]
+          and os.path.getsize(there[0]) == size * share // 10, (how, there))
 
 ended("clipsaves")
