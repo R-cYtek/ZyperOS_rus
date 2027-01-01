@@ -1665,6 +1665,13 @@ void tour_pose_held(tour *t, uint32_t now, int ms)
 	}
 }
 
+void tour_pose_game(tour *t, tour_game_stage at, uint32_t now)
+{
+	if (t->step != TOUR_QUIT && t->step != TOUR_QUICK) return;
+	t->game = at;
+	t->moved_at = now - TOUR_QUIT_WAIT_MS / 2;
+}
+
 void tour_pose_short(tour *t, uint32_t now, int ms)
 {
 	const uint32_t at = now - (uint32_t)ms;

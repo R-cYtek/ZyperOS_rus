@@ -1137,7 +1137,8 @@ this too.
 STEP is `lang` (the language step: its cursor steps a language a second,
 and `--tour-pick N` puts it on language N), `welcome`, `move`, `a`, `b`, `y`, `x`, `menu`, `quit`, `lock`,
 `unlock` (`--tour-held MS`: in `quit` MENU pressed MS ago, its check on and
-the menu open; in `unlock` SELECT and START held MS), `select`, `vol`,
+the menu open; in `unlock` SELECT and START held MS; `--tour-game
+menu|sheet|return`: `quick` or `quit` at rest at that stage), `select`, `vol`,
 `bright`, `power`, `finish`, or `skip` for the message a skip leaves over the
 shelf; MS into it (2000), its press landed DONE ms ago (none), at a fixed
 clock, so the same arguments draw the same picture. The finish includes the

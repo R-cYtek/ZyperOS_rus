@@ -734,6 +734,9 @@ EXTRA = {
     "mp4-scanning": ("empty", "MP4", ["--music", "home-scanning"]),
     "empty-ways": ("empty", "ADD", ["--ways", "none,brick,add"]),
     "empty-demand": ("empty", "ADD", ["--ways", "usb,demand,add"]),
+    # ...and with MP4 off the home (MENU > Home Systems), where the two ways
+    # are the home itself (SHOT_SETTINGS below)
+    "empty-no-mp4": ("empty", "", ["--ways", "none,brick"]),
     # A new card's free games (DESIGN.md 11.97, src/starter.h): the home's
     # last card on each layout, the page behind it and the one after the
     # first game played, a game's Details with its author, and Storage's row
@@ -978,6 +981,13 @@ for _v in ("connected", "cable", "same", "usb"):
     for _k in range(3):
         EXTRA.setdefault("quick-player2-%s-%d" % (_v, _k + 1), ("demo", "NES", [
             "--quick", str(_k), "game", "--player2", _v]))
+# Opened over a menu with MENU: both ways back at the foot, on a page with the
+# dots beside them, over the home's menu and over a game's, and where the MENU
+# Button is Hold SELECT, whose words are the key's
+for _k in range(2):
+    EXTRA.setdefault("quick-over-menu-%d" % (_k + 1), ("demo", "PS1", ["--quick", str(_k), "over-menu"]))
+    EXTRA.setdefault("quick-over-gamemenu-%d" % (_k + 1), ("demo", "PS1", ["--quick", str(_k), "game", "over-menu"]))
+EXTRA.setdefault("quick-over-menu-hold", ("demo", "PS1", ["--quick", "0", "game", "over-menu", "--menu-button", "select"]))
 # A line too long for its tile: a network's name at rest and on its way, and cut
 # with the cursor elsewhere; and Player 2's, the cursor on its tile
 for _v, _on, _ms in (("rest", "wifi", "0"), ("moved", "wifi", "2600"), ("cut", "night", "2600")):
@@ -1291,6 +1301,7 @@ SHOT_SETTINGS = {**R.SHOT_SETTINGS,
                  "screens-lcd-menu": {"launcher_shader": "lcd", "launcher_strength": "50"},
                  "menu-saver-off": {"saver": "0"},
                  "downloads-music-off": {"dl.off.music": "1"},
+                 "empty-no-mp4": {"home.hidden": "MP4"},
                  "mp4-grid": {"view.MP4": "grid"},
                  "mp4-list": {"view.MP4": "list"}}
 
@@ -2219,8 +2230,8 @@ for _k in ("done", "seen", "gone", "busy", "no-wifi", "no-server", "other-card",
     SHOT_TEXT["immich-library-" + _k] = _ALBUM
 for _name, _arg, _album in (("tab", "tab-all", "immich"), ("sheet-waits", "tab-library-busy", "sheet"), ("sheet-both", "tab-library-done", "sheet"), ("sheet-seen", "tab-library-seen", "sheet"), ("sheet-gone", "tab-library-gone", "sheet"), ("viewer-waits", "tab-library-busy", "viewer"), ("tab-offline", "tab-offline", "immich"), ("all", "tab-all", "open-all"),
                             ("album", "tab-album", "open-one"), ("all-offline", "tab-offline-all", "open-all"),
-                            ("nothing", "tab-offline-nothing", "open-all"), ("all-silent", "tab-silent", "open-all"), ("all-away", "tab-away", "open-all"), ("all-mesh", "tab-mesh", "open-all"), ("viewer", "tab-all", "viewer"), ("slideshow", "tab-all", "slideshow"), ("sheet", "tab-all", "sheet"),
-                            ("video", "tab-all", "viewer-video"), ("video-wait", "tab-all", "viewer-video-wait"), ("video-waits-away", "tab-all", "viewer-video-waits-away")):
+                            ("nothing", "tab-offline-nothing", "open-all"), ("all-silent", "tab-silent", "open-all"), ("nothing-silent", "tab-silent-nothing", "open-all"), ("all-away", "tab-away", "open-all"), ("all-mesh", "tab-mesh", "open-all"), ("viewer", "tab-all", "viewer"), ("slideshow", "tab-all", "slideshow"), ("sheet", "tab-all", "sheet"),
+                            ("video", "tab-all", "viewer-video"), ("video-wait", "tab-all", "viewer-video-wait"), ("video-waits-away", "tab-all", "viewer-video-waits-away"), ("video-timeout", "tab-all", "viewer-video-timeout")):
     EXTRA.setdefault("immich-" + _name, ("demo", "PS1", ["--immich", _arg, "--album", _album]))
     SHOT_TEXT["immich-" + _name] = _IMM
 # ...its tabs and an open album's name with many icons in the top bar, whose row
@@ -2843,8 +2854,8 @@ EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-
 # connected, the cable, before A on each link, with neither plugged in,
 # after a failure, the hotspot's start, and the stop on each link; on the
 # joined Wi-Fi network its code with the game's PIN, before A, coming back
-# from the hotspot, the hotspot with Y back to the network, and a long
-# network name; a system with three players (two lines, one a friend's in).
+# from the hotspot, the hotspot with Y back to the network, a long network
+# name, and both with the address alone, the local name not up yet; a system with three players (two lines, one a friend's in).
 # Off and Same Buttons under the cursor, before A and once
 # on, each with a friend's phone on (Off stops it, Same Buttons cannot be
 # taken), Same Buttons on with the cursor on the phone, and a game with no
@@ -2858,7 +2869,7 @@ EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-
 # and an SNES game's row, which has Same Buttons alone
 for _kind in ("hotspot", "connected", "cable", "off", "off-cable", "none", "failed", "starting",
               "closing", "closing-cable", "network", "network-off", "joining", "network-own",
-              "network-long", "network-players4", "cable-connected", "players3", "pick-off", "pick-same", "same", "same-off", "same-phone", "taken",
+              "network-long", "network-address", "network-long-address", "network-players4", "cable-connected", "players3", "pick-off", "pick-same", "same", "same-off", "same-phone", "taken",
               "off-stops", "nophone", "nophone-same",
               "pick-usb", "usb", "no-usb", "usb-out", "usb-phone", "off-usb"):
     EXTRA.setdefault("player2-" + _kind, ("demo", "NES", ["--screen", "games", "--player2", _kind]))
@@ -3297,6 +3308,12 @@ for _name, _flags in (("portload-later-hold", ["--portload-later", "--portload",
     EXTRA[_name] = ("portdocs", "PRT", _flags + ["--menu-button", "select"])
 EXTRA["tour-menu-hold"] = ("demo", "PS1", ["--tour", "menu", "2000", "--menu-button", "select"])
 EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-button", "select"])
+# Quick Settings' and Leave a Game's exercises past the first press: the menu
+# in, the sheet over it with both ways back, and after B the menu again
+for _step, _at in (("quick", "menu"), ("quick", "sheet"), ("quick", "return"), ("quit", "sheet")):
+    EXTRA["tour-%s-at-%s" % (_step, _at)] = ("demo", "PS1", ["--tour", _step, "2500", "--tour-game", _at])
+    EXTRA["tour-%s-at-%s-hold" % (_step, _at)] = ("demo", "PS1", ["--tour", _step, "2500", "--tour-game", _at,
+                                                                  "--menu-button", "select"])
 # Settings left waiting five seconds: another button, for a unit with no MENU
 # key, and the lesson after it on one
 EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
