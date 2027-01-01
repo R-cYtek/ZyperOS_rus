@@ -6,5 +6,5 @@ CHECKS += check-battcell
 #| time to full on the cable, nothing before a time; Both; Battery Icon's four values, Percentage
 #| on a new card; and what stands left of the battery gliding to its place in move, frame by frame,
 #| nothing meeting on the way; and while the screen is recorded or shared the frame, which is
-#| the video's, pixel for pixel as with neither, where the panel has the pill over the battery's
-#| place and nothing else changed (builds the host launcher)
+#| the video's, pixel for pixel as with neither, where the panel has the corner box at its
+#| top right edge and nothing else changed (builds the host launcher)
