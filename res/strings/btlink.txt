@@ -42,7 +42,7 @@ ja = 近くにあります
 it = Disponibile
 vi = Ở gần
 ko = 연결 범위 내
-ru = В зоне связи
+ru = В зоне действия
 
 [btlink.pair_refused]
 en = the headset refused the pairing
@@ -55,7 +55,7 @@ ja = ヘッドセットに拒否されました
 it = l'auricolare ha rifiutato l'associazione
 vi = tai nghe từ chối ghép nối
 ko = 헤드셋이 페어링을 거부함
-ru = гарнитура отказала в сопряжении
+ru = гарнитура отклонила сопряжение
 
 [btlink.pair_failed]
 en = pairing did not complete
@@ -68,7 +68,7 @@ ja = ペアリングが完了しませんでした
 it = associazione non completata
 vi = ghép nối chưa hoàn tất
 ko = 페어링 미완료
-ru = сопряжение не завершилось
+ru = сопряжение не завершено
 
 [btlink.pair_not_saved]
 note = It paired, but the key that lets it reconnect after a restart was not written
@@ -95,7 +95,7 @@ ja = 接続できませんでした
 it = connessione non riuscita
 vi = không kết nối được
 ko = 연결 실패
-ru = подключиться не удалось
+ru = не удалось подключиться
 
 [btlink.not_address]
 note = What was asked about is not a Bluetooth address; only a bug reaches it

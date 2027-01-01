@@ -102,9 +102,9 @@ ja = 共通
 it = Ovunque
 vi = Mọi nơi
 ko = 공통
+ru = Везде
 
 # Moving
-ru = Везде
 
 [controls.key.left_right]
 note = The button column: the d-pad's left and right, as a pair with a slash and no spaces. tight: MP4's row beside it is long. review: pt-BR "Esq./Dir."
@@ -132,7 +132,7 @@ ja = 移動
 it = Sposta
 vi = Di chuyển
 ko = 이동
-ru = Движение
+ru = Перемещение
 
 [controls.key.up_down]
 note = The button column: the d-pad's up and down.
@@ -188,9 +188,9 @@ ja = 前/次の曲
 it = Cambia brano
 vi = Bài trước/sau
 ko = 이전/다음 곡
+ru = Пред./след. трек
 
 # On the shelf
-ru = Сменить песню
 
 [controls.open_play]
 note = What A does on the home and a shelf: open a system, play a game.
@@ -204,7 +204,7 @@ ja = 開く/プレイ
 it = Apri o gioca
 vi = Mở hoặc chơi
 ko = 열기·재생
-ru = Открыть или играть
+ru = Открыть или запустить
 
 [controls.back]
 note = What B does.
@@ -288,9 +288,9 @@ ja = バッテリー残量
 it = Livello batteria
 vi = Mức pin
 ko = 배터리 잔량
+ru = Заряд батареи
 
 # In a game
-ru = Заряд батареи
 
 [controls.ingame_menu]
 note = What MENU does in a game: it opens the in-game menu (Continue, Save, Load...). tight
@@ -346,7 +346,7 @@ ja = 長押し：セーブ・電源オフ
 it = Tieni: salva e spegni
 vi = Giữ: lưu và tắt máy
 ko = 길게: 저장 후 전원 끄기
-ru = Удерж.: сохранить и выкл.
+ru = Удерж.: сохранить и выключить
 
 [controls.note_some]
 note = The footnote under the turbo row, the width of the panel: cut after about 30 characters.
@@ -360,9 +360,9 @@ ja = * 一部のシステムのみ
 it = * per alcuni sistemi
 vi = * với một số hệ máy
 ko = * 일부 시스템만 지원
+ru = * для некоторых систем
 
 # Hotkeys: SELECT held and a shoulder, in a game
-ru = * для некоторых систем
 
 [controls.quick_save]
 note = What SELECT+R1 does in a game: saves a state to the quick slot (the in-game menu's Quick Slot row). As gamemenu.save's word.
@@ -432,9 +432,9 @@ ja = SELECT だけならゲームの操作
 it = SELECT da solo resta al gioco
 vi = SELECT riêng vẫn dành cho trò chơi
 ko = SELECT만 누르면 게임 입력
+ru = Один SELECT остаётся за игрой
 
 # In MP4
-ru = Один SELECT остаётся за игрой
 
 [controls.play_pause]
 note = What A does in MP4.
@@ -448,7 +448,7 @@ ja = 再生/一時停止
 it = Riproduci o pausa
 vi = Phát hoặc tạm dừng
 ko = 재생·일시 정지
-ru = Играть или пауза
+ru = Воспроизведение/пауза
 
 [controls.track]
 note = What L1/R1 do in MP4: the previous or next track, or a book's chapter.
@@ -504,9 +504,9 @@ ja = SELECT+START までロック
 it = Blocca fino a SELECT+START
 vi = Khóa đến SELECT+START
 ko = 잠금·SELECT+START로 해제
+ru = Блокировка до SELECT+START
 
 # Anywhere
-ru = Блокировка до SELECT+START
 
 [controls.settings]
 note = What MENU does outside a game.
@@ -576,11 +576,11 @@ ja = 電源オフ
 it = Spegni
 vi = Tắt máy
 ko = 전원 끄기
+ru = Выключить
 
 # In a game: a system's buttons as its core names them. A name printed on
 # the system's own pad (Start, Select, Mode, C, II) is not here and is never
 # translated; these are the words. A value is at most about 22 characters.
-ru = Выключить
 
 [controls.turn_off_hold]
 note = What POWER does outside a game when MENU > Power Button is Hold: held for 1 second, it turns the handheld off.
@@ -594,7 +594,7 @@ ja = 長押し：電源オフ
 it = Tieni: spegni
 vi = Giữ: tắt máy
 ko = 길게: 전원 끄기
-ru = Удерживать: выключить
+ru = Удерж.: выключить
 
 [controls.turbo]
 note = A button that repeats while held: %s is the button the game sees (A, Button 1). Two such rows are said as one when they share a word: "Turbo A/B".
@@ -1182,7 +1182,7 @@ ja = 長押し：強制終了
 it = Tieni: uscita forzata
 vi = Giữ: buộc thoát
 ko = 길게: 강제 종료
-ru = Удерж.: выход силой
+ru = Удерж.: принудительный выход
 
 [controls.power]
 note = Pokémon mini: its power button.
@@ -1224,9 +1224,9 @@ ja = ポーズメニュー
 it = Menu di pausa
 vi = Menu tạm dừng
 ko = 일시 정지 메뉴
+ru = Меню паузы
 
 # In a game: the page a system adds
-ru = Меню паузы
 
 [controls.attack]
 note = OpenBOR, a beat-'em-up engine: the button that attacks.
@@ -1282,7 +1282,7 @@ ja = 必殺技
 it = Speciale
 vi = Chiêu đặc biệt
 ko = 특수 동작
-ru = Особое
+ru = Спецатака
 
 [controls.pause]
 note = OpenBOR: START pauses the game and opens OpenBOR's own menu.
@@ -1310,7 +1310,7 @@ ja = スクショ
 it = Screenshot
 vi = Chụp màn hình
 ko = 스크린샷
-ru = Снимок экрана
+ru = Скриншот
 
 [controls.menu_port]
 note = What MENU does in OpenBOR or a port, each a program of its own: the in-game menu, with no hotkeys. Also what START does in Doom: Doom's own menu.
@@ -1517,10 +1517,10 @@ ja = タッチ（ペンオン時）
 it = Tocca, stilo attivo
 vi = Chạm, khi bật bút
 ko = 터치·터치펜 켜짐
+ru = Касание, стилус включён
 
 # A port from the Ports shelf (src/portdoc.h): its README's controls, the
 # keys its gptokeyb keymap types, PortMaster's own buttons, and its About.
-ru = Касание, стилус включён
 
 [controls.keys_heading]
 note = The heading of a port's page of keys: the keyboard key each button types for it (its PortMaster keymap). %s is the port's name (Stardew Valley). Title size, beside the page count "2 / 4": keep it short.
@@ -1548,7 +1548,7 @@ ja = 概要：%s
 it = Info: %s
 vi = Giới thiệu: %s
 ko = 정보: %s
-ru = О системе: %s
+ru = О программе: %s
 
 [controls.quit_game]
 note = What SELECT+START does in a port that types keys with gptokeyb: PortMaster's own way to end the game, after which the shelf comes back. tight
@@ -1982,11 +1982,11 @@ ja = 十字キーをスティックに
 it = Croce come levetta
 vi = D-pad thành cần
 ko = 방향 패드를 스틱으로
+ru = Крестовина: стик
 
 # ---- the in-game menu's Controls tab (src/ctltab.c, src/ctltab_screen.c) ------
 # Its rows sit beside the handheld, in a column 580 units wide: a row's label
 # and its value share that, so keep each short.
-ru = Крестовина: стик
 
 [controls.stick_toggle]
 note = A choice for a button on the Controls tab, on the four systems with D-pad as Stick (the N64, the Dreamcast, the PlayStation, the PSP): each press of the button turns the d-pad into the game's left stick, and the next press turns it back. The PSP's R2 has it from the start. A value beside the button (181 units of the 575, so 358 at most) and a row of the button's list of choices. The stick as controls.dpad_stick_title says it.

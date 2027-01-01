@@ -154,7 +154,7 @@ ja = 接続しました。もう一方はペアリング済みです
 it = Connesso. L'altro auricolare ora è solo associato
 vi = Đã kết nối. Tai nghe kia trở về trạng thái đã ghép nối
 ko = 연결됨. 다른 헤드셋도 등록되었습니다
-ru = Подключено. Вторые наушники сопряжены
+ru = Подключено. Другая гарнитура теперь сопряжена
 
 [bt.connected]
 note = The note under the list after a headset is connected
@@ -210,7 +210,7 @@ ja = %s の登録を解除しますか？使うにはもう一度ペアリング
 it = Dissociare %s? Associalo di nuovo per usarlo.
 vi = Hủy ghép nối %s? Muốn dùng lại thì phải ghép nối lại.
 ko = %s 등록을 해제할까요? 다시 쓰려면 페어링해야 합니다.
-ru = Удалить %s? Чтобы пользоваться ей снова, сопрягите её заново.
+ru = Удалить %s? Для повторного использования потребуется сопряжение.
 
 [bt.forget]
 note = The row in Details (X) on a paired headset, and the yes of bt.forget_ask: the headset is unpaired, as bt.forgetting says it. A button, short.

@@ -34,7 +34,7 @@ it.one = %s · %d avvio
 it.other = %s · %d avvii
 vi = %s · %d lần chơi
 ko = %s · 실행 %d회
-ru.one = %s · запусков: %d
+ru.one = %s · %d запуск
 ru.other = %s · запусков: %d
 
 [playtime.nothing]
@@ -69,7 +69,7 @@ it.one = %d avvio · la più lunga %s · %s
 it.other = %d avvii · la più lunga %s · %s
 vi = %d lần chơi · lâu nhất %s · %s
 ko = 실행 %d회 · 최장 %s · %s
-ru.one = Запусков: %d · дольше всего %s · %s
+ru.one = %d запуск · дольше всего %s · %s
 ru.other = Запусков: %d · дольше всего %s · %s
 
 [playtime.lost]

@@ -16,7 +16,7 @@ ja = 移動
 it = Sposta
 vi = Di chuyển
 ko = 이동
-ru = Движение
+ru = Перемещение
 
 [keyhint.choose]
 note = Beside A: it chooses the tile in focus, or the choice under the cursor at the top of the Player 2 page (Off, Same Buttons). In the tutorial, at the foot beside START's Skip, it keeps the choice in focus (Theme, Home Screen, Sounds).
@@ -241,7 +241,7 @@ ja = 期間
 it = Periodo
 vi = Khoảng thời gian
 ko = 창
-ru = Окно
+ru = Период
 
 [keyhint.by_system]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Play Time: Y lists by system. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).

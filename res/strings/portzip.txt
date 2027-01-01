@@ -41,7 +41,7 @@ ja = %1$s の容量が足りません\nカードに %2$s の空きが必要で�
 it = Manca spazio per %1$s\nServono %2$s liberi sulla scheda.
 vi = Không đủ chỗ cho %1$s\nCần %2$s trống trên thẻ nhớ.
 ko = %1$s 설치 공간 부족\n카드에 %2$s 공간이 필요합니다.
-ru = Нет места для %1$s\nНужно %2$s свободных на карте.
+ru = Не хватает места для %1$s\nНа карте нужно %2$s свободно.
 
 [portzip.not_port]
 note = Toast. %s is the zip's file name (my-game.zip). It is no port, or is damaged; it stays where it is.
@@ -69,7 +69,7 @@ ja = %s はインストール済みです\nzip は使いませんでした。
 it = %s è già installato\nIl suo zip non è stato usato.
 vi = %s đã cài rồi\nKhông dùng tệp zip của nó.
 ko = %s 이미 설치됨\nzip 파일은 사용하지 않았습니다.
-ru = %s уже установлен\nЕго zip не использован.
+ru = %s уже установлен\nЕго zip-архив не использовался.
 
 [portzip.need_pm]
 note = Toast. %s is the port's name. PortMaster, first on the Ports shelf, is not on the card yet.

@@ -207,8 +207,8 @@ it.one = %d riga
 it.other = %d righe
 vi = %d dòng
 ko = %d줄
-ru.one = Строк: %d
-ru.other = Строк: %d
+ru.one = %d строка
+ru.other = %d строк
 
 [boardtest.script]
 note = The heading over the test's script. Title Case in English.
@@ -250,7 +250,7 @@ ja = このテストのログ
 it = Il log di questo test
 vi = Nhật ký của bài thử này
 ko = 이 테스트의 로그
-ru = Лог этого теста
+ru = Журнал этого теста
 
 [boardtest.privacy]
 note = What It Sends, under its rows: what is never in it, and that nothing is kept unseen. Two short sentences.
@@ -264,7 +264,7 @@ ja = 名前、Wi-Fi、ゲームは含まれません。回答は保存する前�
 it = Niente nome, Wi-Fi o giochi. Vedi le risposte prima di conservarle.
 vi = Không có tên, Wi-Fi hay trò chơi. Bạn xem câu trả lời trước khi giữ lại.
 ko = 이름, Wi-Fi, 게임은 포함되지 않아요. 답변은 보관하기 전에 볼 수 있어요.
-ru = Ни имени, ни Wi-Fi, ни игр. Вы увидите ответы до их сохранения.
+ru = Никаких имён, Wi-Fi и игр. Вы увидите ответы до сохранения.
 
 # ---- while a test runs ---------------------------------------------------------
 
@@ -308,7 +308,7 @@ ja = わからない
 it = Non so
 vi = Không chắc
 ko = 잘 모르겠어요
-ru = Не знаю
+ru = Не уверен
 
 [boardtest.again]
 note = Y's hint on a question: do it again (light the light again), then ask again. One word, a capital first.
@@ -422,7 +422,7 @@ ja = 未実行
 it = Non eseguito
 vi = Chưa chạy
 ko = 실행 안 됨
-ru = Не задан
+ru = Не запускался
 
 [boardtest.no_answers]
 note = Your Answers for a test with no answer: it asked nothing, or it ended before the first one. A sentence.
@@ -478,7 +478,7 @@ ja = 本体を再起動すると、すべて元に戻ります。
 it = Riavvia la console per far tornare tutto com'era.
 vi = Hãy khởi động lại máy để mọi thứ trở lại như cũ.
 ko = 기기를 다시 시작하면 모두 원래대로 돌아가요.
-ru = Перезапустите консоль, чтобы всё стало как было.
+ru = Перезагрузите консоль, чтобы вернуть всё как было.
 
 [boardtest.report]
 note = Under the answers: how they get to us. Report a Bug is the row of that name in MENU's Help tab (report.row). A sentence; "them" is the answers.
@@ -492,7 +492,7 @@ ja = 「不具合を報告」でログと一緒に送られます。
 it = Segnala un bug le invia con i tuoi log.
 vi = Báo lỗi sẽ gửi chúng cùng nhật ký của bạn.
 ko = 버그 신고를 하면 로그와 함께 보내져요.
-ru = «Сообщить об ошибке» отправит их вместе с логами.
+ru = «Сообщить об ошибке» отправит их вместе с журналами.
 
 [boardtest.keep]
 note = A's hint on Your Answers, and the right answer of the question after a test that stopped early: the answers go on the card. An action, Title Case in English. tight
@@ -604,7 +604,7 @@ ja = テストはステップ %d で止まりました。すべて元に戻っ�
 it = Il test si è interrotto al passo %d. Tutto è tornato com'era. Conservare le risposte?
 vi = Bài thử dừng ở bước %d. Mọi thứ đã trở lại như cũ. Giữ lại câu trả lời?
 ko = 테스트가 %d단계에서 멈췄어요. 모두 원래대로 돌아왔어요. 답변을 보관할까요?
-ru = Тест остановился на шаге %d. Всё стало как было. Сохранить ответы?
+ru = Тест прервался на шаге %d. Всё возвращено как было. Сохранить ответы?
 
 [boardtest.early_first]
 note = The same words for a test that stopped before its first step.
@@ -618,7 +618,7 @@ ja = テストは最初のステップの前に止まりました。すべて元
 it = Il test si è interrotto prima del primo passo. Tutto è tornato com'era. Conservare le risposte?
 vi = Bài thử dừng trước bước đầu tiên. Mọi thứ đã trở lại như cũ. Giữ lại câu trả lời?
 ko = 첫 단계 전에 테스트가 멈췄어요. 모두 원래대로 돌아왔어요. 답변을 보관할까요?
-ru = Тест остановился до первого шага. Всё стало как было. Сохранить ответы?
+ru = Тест прервался до первого шага. Всё возвращено как было. Сохранить ответы?
 
 [boardtest.early_ask_restart]
 note = The same question where the test could not put back everything it changed, and a restart does: the step it was at (%d), what to do, and whether the answers so far are kept. Three short sentences.
@@ -632,7 +632,7 @@ ja = テストはステップ %d で止まりました。本体を再起動す�
 it = Il test si è interrotto al passo %d. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
 vi = Bài thử dừng ở bước %d. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
 ko = 테스트가 %d단계에서 멈췄어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
-ru = Тест остановился на шаге %d. Перезапустите консоль, чтобы всё стало как было. Сохранить ответы?
+ru = Тест прервался на шаге %d. Перезагрузите консоль, чтобы вернуть всё как было. Сохранить ответы?
 
 [boardtest.early_first_restart]
 note = The same words for a test that stopped before its first step.
@@ -646,7 +646,7 @@ ja = テストは最初のステップの前に止まりました。本体を再
 it = Il test si è interrotto prima del primo passo. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
 vi = Bài thử dừng trước bước đầu tiên. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
 ko = 첫 단계 전에 테스트가 멈췄어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
-ru = Тест остановился до первого шага. Перезапустите консоль, чтобы всё стало как было. Сохранить ответы?
+ru = Тест прервался до первого шага. Перезагрузите консоль, чтобы вернуть всё как было. Сохранить ответы?
 
 [boardtest.done_ask]
 note = The question at the next start when the test was done and the handheld went off before its answers were kept or not. Its heading is Your Answers. Two short sentences.
@@ -674,7 +674,7 @@ ja = テストは終わりました。本体を再起動すると、すべて元
 it = Il test è finito. Riavvia la console per far tornare tutto com'era. Conservare le risposte?
 vi = Bài thử đã xong. Hãy khởi động lại máy để mọi thứ trở lại như cũ. Giữ lại câu trả lời?
 ko = 테스트가 끝났어요. 기기를 다시 시작하면 모두 원래대로 돌아가요. 답변을 보관할까요?
-ru = Тест завершён. Перезапустите консоль, чтобы всё стало как было. Сохранить ответы?
+ru = Тест завершён. Перезагрузите консоль, чтобы вернуть всё как было. Сохранить ответы?
 
 # ---- why a test cannot start now: each one short sentence --------------------
 
