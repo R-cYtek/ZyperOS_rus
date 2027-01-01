@@ -8,10 +8,12 @@
 
 #include "ds/bottom_menu.h"
 
-/* Whether it is on, for a clip of a game (on until turned off) or for a film
- * (off until turned on), kept; and turned */
-bool vidtape_on(bool clip);
-void vidtape_turn(bool clip);
+/* Whether it is on, kept for each of the three: on for a clip of a rewind until
+ * turned off, off for a film and for a recording of a game until turned on; and
+ * turned */
+typedef enum { VT_OF_FILM, VT_OF_CLIP, VT_OF_RECORDING, VT_OF } vt_of;
+bool vidtape_on(vt_of what);
+void vidtape_turn(vt_of what);
 
 typedef enum { VT_PLAY, VT_STILL, VT_JOG, VT_REW, VT_FF, VT_SLOW, VT_SET_START, VT_SET_END } vt_kind;
 

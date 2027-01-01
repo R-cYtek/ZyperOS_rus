@@ -36,23 +36,22 @@ const tape_word *tapewords_find(const char *key, size_t len, int line, bool plai
 
 /* ---- on and off ------------------------------------------------------------------ */
 
-static struct { bool read, on[2]; } g_set;
-static const char *const KEY[2] = { "videovhs", "clipvhs" };
+static struct { bool read, on[VT_OF]; } g_set;
+static const char *const KEY[VT_OF] = { "videovhs", "clipvhs", "recordingvhs" };
 
-bool vidtape_on(bool clip)
+bool vidtape_on(vt_of what)
 {
 	if (!g_set.read) {
 		g_set.read = true;
-		g_set.on[0] = db_get_int(db_dev(), KEY[0], 0) != 0;
-		g_set.on[1] = db_get_int(db_dev(), KEY[1], 1) != 0;
+		for (int i = 0; i < VT_OF; i++) g_set.on[i] = db_get_int(db_dev(), KEY[i], i == VT_OF_CLIP) != 0;
 	}
-	return g_set.on[clip];
+	return g_set.on[what];
 }
 
-void vidtape_turn(bool clip)
+void vidtape_turn(vt_of what)
 {
-	g_set.on[clip] = !vidtape_on(clip);
-	db_set_int(db_dev(), KEY[clip], g_set.on[clip]);
+	g_set.on[what] = !vidtape_on(what);
+	db_set_int(db_dev(), KEY[what], g_set.on[what]);
 }
 
 /* ---- a line of words -------------------------------------------------------------- */

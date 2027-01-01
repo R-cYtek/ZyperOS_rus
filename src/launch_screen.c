@@ -2992,7 +2992,7 @@ static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char
 		fprintf(stderr, "clip: no folder for its save: %s: %s\n", tmp, strerror(errno));
 		return end;
 	}
-	if (snprintf(keys, sizeof keys, "clip=%s\tclipnav=%d\tclipvhs=%d%s%s", path, nav, vidtape_on(true), access(bin, X_OK) == 0 ? "\tclipenc=" : "",
+	if (snprintf(keys, sizeof keys, "clip=%s\tclipnav=%d\tclipvhs=%d%s%s", path, nav, vidtape_on(VT_OF_CLIP), access(bin, X_OK) == 0 ? "\tclipenc=" : "",
 	             access(bin, X_OK) == 0 ? bin : "") >= (int)sizeof keys) {
 		fprintf(stderr, "clip: %s is too long a path\n", path);
 		return end;

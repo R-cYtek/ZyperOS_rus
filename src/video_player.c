@@ -165,6 +165,8 @@ bool vplay_clip(void)
 	return g_side.s ? g_side.s->clip : t && !strncmp(t, SHOT_DIR "/", sizeof SHOT_DIR);
 }
 
+static vt_of tape_of(void) { return vplay_clip() ? VT_OF_RECORDING : VT_OF_FILM; }
+
 bool vplay_plays(void) { return far_one() ? farplay_moves() : mp4c_to_play(); }
 
 /* A key of the player's, or what else stops it for a moment */
@@ -288,7 +290,7 @@ bool vplay_tape(SDL_Renderer *r, const mu_now *mn, float k, const SDL_Rect *pic,
 	const double x = mp4c_winding(), at = mp4c_at_live();
 	vt_view v = { .ctl = k, .at = at, .len = mn->len, .rate = mp4c_speed(), .title = vplay_title(mn), .pic = *pic };
 
-	if (!vidtape_on(clip)) return false;
+	if (!vidtape_on(tape_of())) return false;
 	if (src) v.src = *src;
 	v.kind = x < 0 ? VT_REW : x > 0 ? VT_FF : g_way.choosing == 1 ? VT_SET_START : g_way.choosing == 2 ? VT_SET_END
 	       : !plays ? (g_way.stepped ? VT_JOG : VT_STILL) : clip && v.rate < 0.99 ? VT_SLOW : VT_PLAY;
@@ -830,7 +832,7 @@ static void vmore_rows(bottom_run *b)
 
 		c->row[VM_LOOP] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_LOOP), .value = T(LOOP[loop_now()]) };
 	}
-	c->row[VM_VHS] = (ds_bottom_row){ .word = T(S_SPEED_VHS), .value = T(vidtape_on(vplay_clip()) ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE) };
+	c->row[VM_VHS] = (ds_bottom_row){ .word = T(S_SPEED_VHS), .value = T(vidtape_on(tape_of()) ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE) };
 	c->row[VM_PICTURE] = (ds_bottom_row){ .word = T(S_MP4_PICTURE), .value = T(vplay_filled() ? S_MP4_FILL : S_MP4_FIT) };
 	c->row[VM_SLEEP] = (ds_bottom_row){ .word = T(S_MP4_SLEEP), .value = music_sleep_text() };
 	c->row[VM_LOCK] = (ds_bottom_row){ .word = T(S_SYSMENU_MP4_LOCK) };
@@ -858,7 +860,7 @@ static bool vmore_turn(bottom_run *b, int row, int d)
 	case VM_AUDIO:   vidsubs_sound_turn(d); return true;
 	case VM_SPEED:   speed_turn(d); return true;
 	case VM_LOOP:    loop_turn(d, &b->take); return true;
-	case VM_VHS:     vidtape_turn(vplay_clip()); return true;
+	case VM_VHS:     vidtape_turn(tape_of()); return true;
 	case VM_PICTURE: vplay_fill_turn(plat_now_ms()); return true;
 	case VM_SLEEP:   music_sleep_turn(d); if (vplay_side_on() && music_sleep_at_end()) music_sleep_turn(d); return true;
 	default:         return false;
@@ -868,7 +870,7 @@ static bool vmore_turn(bottom_run *b, int row, int d)
 /* On the tape with the picture, or, with VHS Effect off, over it */
 static bool vmore_draw(bottom_run *b)
 {
-	const bool tape = vidtape_on(vplay_clip());
+	const bool tape = vidtape_on(tape_of());
 
 	vidtape_menu(tape ? &b->m : NULL);
 	return tape;
@@ -1067,7 +1069,7 @@ void vplay_shot(app *a, int al, int ep, int what)
 	}
 	if (what >= 19) {
 		vidtape_reset(true);
-		if ((what <= 23 || what == 33) != vidtape_on(what >= 32)) vidtape_turn(what >= 32);
+		if ((what <= 23 || what == 33) != vidtape_on(tape_of())) vidtape_turn(tape_of());
 		if (what == 21 || what == 24) mp4c_wind(what == 21 ? -8 : 16);
 		if (what == 23 || what == 25 || what == 31) part_choose(false);
 		if (what == 31) g_way.choosing = 2;

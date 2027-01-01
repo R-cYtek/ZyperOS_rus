@@ -24,14 +24,18 @@ standing in for the NES's:
     played on from it: both go on, SELECT opens nothing over them or over
     their menus, so there is no way to Flash Drive with a clip on, and the
     computer is told of once the player is back at the home;
-  - and a clip whose game is not on the card, one of another version of its
-    core, and one cut short are not shown, and Album says which.
+  - a clip whose game is not on the card, one of another version of its
+    core, and one cut short are not shown, and Album says which;
+  - and VHS Effect as nobody has set it: on for a clip, off for a recording of
+    a game and for a film, which a stand-in for MP4's daemon plays; turned on
+    for the recording, the film has none still.
 
 Every wait is for an event (tools/deskwalk.py)."""
 import hashlib
 import importlib.machinery
 import importlib.util
 import os
+import re
 import shutil
 import sqlite3
 import struct
@@ -272,7 +276,7 @@ def main():
         check(v.to('down', 'VHS Effect', 'Clip'), 'and VHS Effect')
         v.press('a')
         v.press('b')
-        check(until(lambda: 'diatom: clip: at 1.25x' in text() and 'diatom: clip: plain' in text()), 'it goes on at 1.25x, and as the game drew it')
+        check(until(lambda: 'diatom: clip: at 1.25x' in text() and 'diatom: clip: plain' in text()), 'it goes on at 1.25x, and as the game drew it: nobody set the tape, and it was on')
         check(menu('VHS Effect'), 'X again: the tape')
         v.press('a')
         check(v.to('up', 'Speed', 'Clip'), 'and its own speed')
@@ -394,6 +398,48 @@ def main():
         dw.ask(v.sock, 'quit')
         v.proc.wait(30)
         check(diatom.poll() is None, 'and Diatom is the one there was')
+
+        # A recording of a game, and a film: as they are until VHS Effect is
+        # turned on. On a tape the time left is in the recorder's letters, and
+        # the launcher never says it drew it; the keys' words it says in both
+        recs = module('album_walk_check', ROOT / 'tools/album-walk-check.py')
+        d = recs.Daemon(place / 'mp4')
+        rel = str((clip.parent / 'Recorded 2099-01-01 10.00.00.mp4').relative_to(card))
+        (card / rel).write_bytes(recs.mp4(34200, recs.PNG))
+
+        def taped():
+            """Whether what plays now is on a tape; None when no page of a video came"""
+            v.afresh()
+            if not until(lambda: 'Pause' in v.drawn_afresh()):
+                return None
+            for _ in range(3):
+                v.state()
+            return not any(re.fullmatch(r'-\d+:\d\d', s) for s in v.drawn_afresh())
+        v = launcher('recording', ZYPEROS_MP4_SOCKET=str(place / 'mp4'))
+        if not check(to_album(v) and v.step('a', 'Album Viewer', rel), 'a recording in the viewer'):
+            return 1
+        v.press('a')
+        check(until(lambda: d.got == [f'PLAY {card / rel}'] and v.at('Now Playing')), 'A plays it')
+        check(taped() is False, 'with no tape over it')
+        v.press('x')
+        check(until(lambda: v.state().get('focus') == 'Speed') and v.to('down', 'VHS Effect', v.state().get('screen')), 'X, VHS Effect')
+        v.press('a')
+        v.press('b')
+        check(until(lambda: v.at('Now Playing')) and taped() is True, 'turned on, it is on one')
+        dw.ask(v.sock, 'quit')
+        v.proc.wait(30)
+        film = 'Videos/Lighthouse.mp4'
+        (card / film).parent.mkdir(exist_ok=True)
+        (card / film).write_bytes(recs.mp4(34200, recs.PNG))
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
+            db.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)', ('mp4.resume', f'playing\talbum\t0.0\t{film}'))
+        n = len(d.got)
+        v = launcher('film', ZYPEROS_MP4_SOCKET=str(place / 'mp4'))
+        check(until(lambda: any(film in g for g in d.got[n:]) and v.at('Now Playing')), 'a film')
+        v.press('a')
+        check(taped() is False, 'has none, though the recording was given one')
+        dw.ask(v.sock, 'quit')
+        v.proc.wait(30)
     finally:
         if '--keep' in sys.argv:
             shutil.copytree(tmp, sys.argv[sys.argv.index('--keep') + 1], dirs_exist_ok=True, symlinks=True,

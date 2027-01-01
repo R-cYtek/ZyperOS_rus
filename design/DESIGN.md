@@ -13245,7 +13245,9 @@ those in sight. What MP4 was playing makes way, and is back at its second as
 the recording stops, playing if it played, paused if it was paused. A file that
 will not play closes the player and says "Cannot play" and its name. Details
 has only what can be done with this one: Save This Frame, Trim and Name are for
-a recording on the card, and not for one in Recently Deleted. The still and the
+a recording on the card, and not for one in Recently Deleted. VHS Effect is off
+for a recording until it is turned on, as for a film, and on for a clip of a
+rewind until it is turned off; each of the three keeps its own. The still and the
 length are read from the file's own boxes on the art worker and as the card is
 read (src/vidstill.h), some twenty reads of a few bytes and one of the picture,
 so there is no cache of them; and a still is decoded only when it is a PNG or a
