@@ -17,6 +17,7 @@
 #include "ds/colorref.h"
 #include "ds/scale.h"
 
+#include "about_screen.h"
 #include "aout_route.h"
 #include "eq.h"
 #include "mp4lib.h"
@@ -2902,6 +2903,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				if (key != IN_ACCEPT) return MENU_STAY;
 				if (id == SMM_ART) { album_art_screen(a); return MENU_STAY; }
 				if (id == SMM_LYRICS) { music_lyrics_get(a); return MENU_STAY; }
+				if (id == SMM_CONTROLS) { controls_screen_at(a, CTL_MP4); return MENU_STAY; }
 				if (id != SMM_RESCAN) return MENU_STAY;
 				wait_panel(a, "MP4", T(S_LIBRARY_SCANNING));
 				rescan_all(a);

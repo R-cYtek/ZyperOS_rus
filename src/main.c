@@ -2404,6 +2404,7 @@ void mp4_play(const char *const *paths, int n, int start, double at,
                bool book, double speed, const char *artist, const char *album)
 {
 	book_keep(true);
+	mp4c_aside_over();
 	g_bk.al = -1;
 	g_vk.track[0] = '\0';
 	/* A new queue: kept at once (resume_keep). One that names no album is
@@ -2427,6 +2428,7 @@ void mp4_play(const char *const *paths, int n, int start, double at,
 static void videos_new(void)
 {
 	book_keep(true);
+	mp4c_aside_over();
 	g_bk.al = -1;
 	g_vk.track[0] = '\0';
 	g_rs = (mp4resume_seen){ 0 };

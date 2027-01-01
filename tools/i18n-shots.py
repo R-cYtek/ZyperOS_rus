@@ -902,7 +902,7 @@ for _kind in ("unplugged", "off", "pending", "soon"):
     EXTRA.setdefault("charging-" + _kind, ("demo", "PS1", ["--charging", "4000", _kind]))
 for _layer in (1, 2):
     EXTRA.setdefault("keyboard-%d" % _layer, ("demo", "PS1", ["--keyboard", str(_layer)]))
-for _page in (3, 4, 5):
+for _page in range(3, 8):
     EXTRA.setdefault("controls-%d" % _page, ("demo", "PS1", ["--controls", str(_page)]))
 for _scroll in ("0.5", "1"):
     EXTRA.setdefault("about-2-scroll-" + _scroll, ("demo", "PS1", ["--about", "2", "--about-scroll", _scroll]))
@@ -2202,9 +2202,22 @@ for _name, _arg in (("album-library", "library"), ("album-library-scrolled", "li
                     ("album-zoom-in", "zoom-0"), ("album-zoom-months", "zoom-2"), ("album-zoom-years", "zoom-3"),
                     ("album-reading", "reading"), ("album-shortcuts", "shortcuts"),
                     ("album-shortcut-wait", "shortcut-wait"), ("album-slideshow", "slideshow"),
-                    ("album-slideshow-fade", "slideshow-fade")):
+                    ("album-slideshow-fade", "slideshow-fade"),
+                    ("album-sort-by", "sort-by"), ("album-by-oldest", "by-oldest"), ("album-by-game", "by-game"),
+                    ("album-by-system", "by-system"), ("album-by-largest", "by-largest"),
+                    ("album-several", "several"), ("album-several-all", "several-all"),
+                    ("album-several-details", "several-details"), ("album-several-ask", "several-ask"),
+                    ("album-several-full-ask", "several-full-ask"),
+                    ("album-slideshow-silent", "slideshow-keys"), ("album-slideshow-details", "slideshow-details"),
+                    ("album-slideshow-music", "slideshow-music")):
     EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
     SHOT_TEXT[_name] = _ALBUM
+# ...the slideshow's buttons with a song on
+EXTRA.setdefault("album-slideshow-keys", ("demo", "MP4", ["--album", "slideshow-keys", "--nowplaying", "0", "0", "83"]))
+SHOT_TEXT["album-slideshow-keys"] = _ALBUM
+# ...and one that begins with the picture: its name across from the clock, the card at the foot
+EXTRA.setdefault("album-slideshow-song", ("demo", "MP4", ["--album", "slideshow-song", "--nowplaying", "0", "0", "83"]))
+SHOT_TEXT["album-slideshow-song"] = _ALBUM
 # A game's details with Change Cover, and its page on the game's own
 # screenshots: as it opens, with one made the cover, and on Before then
 for _name, _args in (("info-cover", ["--info-cover"]), ("cover-own", ["--media", "own"]), ("cover-own-used", ["--media", "own-used"]),
@@ -2290,12 +2303,12 @@ _ALBUM_VIDEOS["Screenshots/SNES/Super Metroid (USA) %s 21.39.02.mp4" % _today] =
 _ALBUM_VIDEOS["Screenshots/PlayStation/Metal Gear Solid (USA) %s 18.10.00.mp4" % _before] = \
     rec_mp4(scene_png(320, 240, (50, 70, 90), (60, 70, 60), (200, 220, 230)), 300000, 320, 240)
 for _name, _arg in (("album-videos-library", "library"), ("album-videos-years", "zoom-3"), ("album-videos-albums", "albums"),
-                    ("album-videos", "videos"), ("album-video", "viewer-video"),
+                    ("album-video", "viewer-video"),
                     ("album-video-playing", "viewer-video-playing"), ("album-video-broken", "viewer-video-broken"), ("album-video-sheet", "sheet-video")):
     EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
     SHOT_TEXT[_name] = _ALBUM_VIDEOS
 # A clip of a rewind among them (diatom/src/clipfile.h: a PNG with two chunks
-# of its own): its tile, the viewer, its Details and the menu over it paused
+# of its own): its tile, Videos with it, the viewer, its Details and the menu over it paused
 def clip_png(png, ms, **more):
     """A clip as the launcher reads one: a picture and what it says of itself"""
     import struct, zlib
@@ -2308,7 +2321,7 @@ def clip_png(png, ms, **more):
 _ALBUM_CLIPS = dict(_ALBUM_VIDEOS)
 _ALBUM_CLIPS["Screenshots/SNES/Super Metroid (USA) %s 21.41.10.clip" % _today] = \
     clip_png(scene_png(256, 224, (60, 40, 80), (40, 80, 70), (240, 200, 90)), 30000)
-for _name, _arg in (("album-clips-library", "library"), ("album-clip", "viewer-clip"), ("album-clip-sheet", "sheet-clip"),
+for _name, _arg in (("album-clips-library", "library"), ("album-videos", "videos"), ("album-clip", "viewer-clip"), ("album-clip-sheet", "sheet-clip"),
                     ("album-clip-menu", "viewer-clip-menu"), ("album-clip-menu-part", "viewer-clip-menu-part"),
                     ("album-clip-played", "viewer-clip-played"),
                     *(("album-clip-said-%d" % _k, "viewer-clip-said-%d" % _k) for _k in range(4))):
@@ -2452,6 +2465,8 @@ EXTRA.setdefault("saver-clock-south", ("demo", "PS1", ["--saver", "clock", "16:2
 EXTRA.setdefault("saver-clock-egg", ("demo", "PS1", ["--saver", "clock", "10:08", "--saver-south", "--saver-at", "20000"]))
 # ...and the tutorial's step that picks it
 EXTRA.setdefault("tour-saver", ("demo", "PS1", ["--tour", "saver", "2000", "--tour-music"]))
+# ...and its Album, whole: the slideshow's own picture, card and clock
+EXTRA.setdefault("tour-saver-album", ("demo", "PS1", ["--tour", "saver", "2000", "--tour-pick", "2", "--tour-demo", "3080"]))
 # Game Names' two (DESIGN.md 11.71), each with its note and its example name
 # under the list, in every language: Short and File Name
 for _k in range(2):

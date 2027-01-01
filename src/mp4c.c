@@ -64,6 +64,7 @@ static unsigned g_qleft;            /* mp4c_queue_left */
 static int     g_qn;
 static muq     g_order;             /* which of them plays when: the mode */
 static muq_mode g_mode = MUQ_IN_ORDER;
+static int      g_aside_mode = -1;     /* the mode of the songs beside the queue as they start, -1 none */
 static muq_mode g_video_mode = MUQ_IN_ORDER;   /* videos' own: no shuffle */
 static int     g_pending;           /* a PLAY waiting for the connection */
 static bool    g_advanced;          /* the next track is asked for; see event() */
@@ -987,7 +988,7 @@ void mp4c_play(const char *const *paths, int n, int start, double at, bool book,
 	if (!g_videos_call) g_videos = false;
 	g_speed = speed >= 0.5 && speed <= 2.0 ? speed : 1.0;
 	muq_init(&g_order, k, start >= 0 && start < k ? start : 0,
-	         book ? MUQ_IN_ORDER : g_videos ? g_video_mode : g_mode, plat_now_ms() * 2654435761u + 1);
+	         book ? MUQ_IN_ORDER : g_videos ? g_video_mode : g_aside_mode >= 0 ? (muq_mode)g_aside_mode : g_mode, plat_now_ms() * 2654435761u + 1);
 	g_lost.live = false;
 	g_skips = 0;
 	g_start_at = at > 0 ? at : 0;
@@ -1114,13 +1115,20 @@ void mp4c_hand_in(const mp4hand *h)
 	if (h->state != MH_STOPPED) g_adopt = g_now.state;
 }
 
-/* The queue put by for a video beside it (mp4c_aside) */
-static bool    g_aside, g_aside_had;
+/* The queue put by for a video beside it (mp4c_aside), or for songs */
+static bool    g_aside, g_aside_had, g_aside_song;
 static mp4hand g_aside_queue;
 
 bool mp4c_aside_on(void) { return g_aside; }
 unsigned mp4c_aside_play(void) { return g_aside && !g_pending ? g_play_id : 0; }
 bool mp4c_waiting(void) { return g_pending || g_asked; }
+
+static void aside_begin(bool song)
+{
+	if (!g_aside) g_aside_had = mp4c_hand_out(&g_aside_queue);
+	g_aside = true;
+	g_aside_song = song;
+}
 
 static void aside(const char *path, double at, bool held)
 {
@@ -1129,8 +1137,7 @@ static void aside(const char *path, double at, bool held)
 	/* The same one again, held at its end: its last picture stays up until
 	 * the new one is out (mp4c_round_of) */
 	g_again = g_aside && held;
-	if (!g_aside) g_aside_had = mp4c_hand_out(&g_aside_queue);
-	g_aside = true;
+	aside_begin(false);
 	g_video_mode = MUQ_IN_ORDER;
 	g_start_held = held;
 	mp4c_play_videos(&path, 1, 0, at, 1.0, "", "");
@@ -1140,9 +1147,31 @@ static void aside(const char *path, double at, bool held)
 void mp4c_aside(const char *path) { aside(path, 0, false); }
 void mp4c_aside_held(const char *path, double at) { aside(path, at, true); }
 
-/* Until another is opened: aside() begins each in order */
-void mp4c_aside_loop(bool on) { if (g_aside) muq_set_mode(&g_order, on ? MUQ_REPEAT_ONE : MUQ_IN_ORDER); }
-bool mp4c_aside_loops(void) { return g_aside && g_order.mode == MUQ_REPEAT_ONE; }
+/* Until another is opened: aside() begins each in order. A video's alone:
+ * songs beside it have their own way round. */
+void mp4c_aside_loop(bool on) { if (g_aside && !g_aside_song) muq_set_mode(&g_order, on ? MUQ_REPEAT_ONE : MUQ_IN_ORDER); }
+bool mp4c_aside_loops(void) { return g_aside && !g_aside_song && g_order.mode == MUQ_REPEAT_ONE; }
+
+void mp4c_aside_songs(const char *const *paths, int n, bool shuffled)
+{
+	aside_begin(true);
+	g_aside_mode = shuffled ? MUQ_SHUFFLE : MUQ_REPEAT_ALL;
+	mp4c_play(paths, n, shuffled && n > 0 ? (int)((plat_now_ms() * 2654435761u >> 7) % (unsigned)n) : 0, 0, false, 1.0, NULL, NULL);
+	g_aside_mode = -1;
+}
+
+void mp4c_aside_quiet(void)
+{
+	aside_begin(true);
+	mp4c_stop();
+}
+
+void mp4c_aside_over(void)
+{
+	if (!g_aside || !g_aside_song) return;
+	g_aside = false;
+	mp4hand_free(&g_aside_queue);
+}
 
 void mp4c_aside_end(void)
 {

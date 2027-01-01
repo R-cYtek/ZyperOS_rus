@@ -10,6 +10,7 @@
 #include "about.h"
 #include "about_thanks.h"
 #include "app.h"
+#include "controls.h"
 #include "devmode.h"
 #include "panel.h"
 
@@ -76,5 +77,7 @@ ds_tabs about_tabs(int page);
  * panel with the tab that is on */
 ds_tabs controls_tabs(int page);
 void controls_draw(app *a, const ds_tabs *tabs);
+/* controls_screen (panel.h) opened on `page`: from Album's menu, and MP4's */
+void controls_screen_at(app *a, ctl_page page);
 
 #endif

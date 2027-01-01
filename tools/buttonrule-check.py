@@ -65,7 +65,9 @@ EXCEPT = {
 READS = {
     "src/apps_screen.c:apps_keys": {"X": "details", "Y": "nothing"},          # an app has nothing to start over from
     "src/apps_screen.c:details_key": {"X": "close", "Y": "favorite"},
-    "src/album_screen.c:album_keys": {"X": "nothing", "Y": "nothing"},        # X: with no picture under it
+    "src/album_screen.c:album_keys": {"X": "nothing", "Y": "second"},         # X: with no picture under it; Sort
+    "src/album_screen.c:several_keys": {"X": "details", "Y": "nothing"},      # what can be done to them all
+    "src/album_show.c:album_show": {"X": "details"},                          # its music, its time, its order
     "src/album_screen.c:picture_keys": {"X": "details"},
     "src/album_view.c:view_keys": {"X": "details", "Y": "nothing"},
     "src/lidrun.c:lid_covered_key": {"X": "nothing", "Y": "nothing"},         # any press under a shut lid
@@ -186,8 +188,6 @@ STAYS = {
     },
     # A clip that Diatom holds paused: no game of the sheet's, and not the home
     "clip": {"src/clip_screen.c:menu_over", "src/clip_screen.c:played_over"},
-    # A slideshow: any press ends it
-    "show": {"src/album_show.c:album_show"},
     # A lesson takes the button it teaches
     "lesson": {"src/tour_screen.c:tour_run"},
     # Quick Settings itself: SELECT closes it

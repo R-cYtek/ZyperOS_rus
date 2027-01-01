@@ -6,7 +6,7 @@
  * and in its viewer, which MENU > Shortcuts there changes. Four actions, a
  * button each, one of L1, R1, L2, R2 and START. The rest are the same
  * everywhere and are never one of these: A opens, B goes back, X is Details,
- * MENU, SELECT is Quick Settings', and the d-pad; Y does nothing here.
+ * MENU, SELECT is Quick Settings', and the d-pad; Y is Sort By on the page.
  *
  * Kept in the handheld's database as the four names in the actions' order,
  * "L2 R2 L1 R1". No SDL and no file: tools/album-check.c holds it. */

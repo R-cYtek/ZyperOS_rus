@@ -11,6 +11,7 @@
 #include <string.h>
 #include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -165,6 +166,13 @@ static void slideshow(void)
 	ck(ashow_step(&s, t0 + DS_MS_HOLD_SHOW + 5000 + DS_MS_SHOW_FADE, true, false) && s.at == 0 && s.next == 1 && !s.fading, "and the next is on");
 	ck(ashow_step(&s, t0 + 20000, false, true) && s.at == 0 && s.next == 2, "one that cannot be read is passed over");
 	ck(ashow_step(&s, t0 + 20001, false, true) && s.next == 0 && !ashow_step(&s, t0 + 90000, true, false), "with none that reads, the one on stays");
+	ashow_begin(&s, 4, 0, t0);
+	ashow_go(&s, 3, t0 + 100);
+	ck(!ashow_step(&s, t0 + 200, false, false) && !s.fading && !ashow_step(&s, t0 + 300, true, false) && s.fading && s.next == 3, "one asked for comes as it is read");
+	ck(ashow_step(&s, t0 + 300 + DS_MS_SHOW_FADE, true, false) && s.at == 3 && s.next == 0 && !ashow_step(&s, t0 + 400 + DS_MS_SHOW_FADE, true, false) && !s.fading, "and has a whole time of its own");
+	ashow_begin(&s, 3, 0, t0);
+	ashow_wait(&s, 60000);
+	ck(!ashow_step(&s, t0 + 60000 + DS_MS_HOLD_SHOW - 1, true, false) && !s.fading && !ashow_step(&s, t0 + 60000 + DS_MS_HOLD_SHOW, true, false) && s.fading, "paused, its time waits");
 	ashow_begin(&s, 1, 0, t0);
 	ck(s.next == 0 && !ashow_step(&s, t0 + 60000, true, false), "one picture alone stays");
 }
@@ -839,6 +847,171 @@ static void grid(void)
 	ck(w == 0 && h == 0, "and a picture of no size is nothing");
 }
 
+static void sorts(void)
+{
+	int p[5] = { 0, 1, 2, 3, 4 };
+	const char *w[5] = { "Zelda", "asteroids", "Zelda", "Metroid", "asteroids" };
+	long long b[5] = { 10, 30, 20, 30, 5 };
+
+	ck(alb_order(ALB_S_NEWEST, p, NULL, NULL, 5) && p[0] == 0 && p[4] == 4, "Newest First is as the card was read");
+	ck(alb_order(ALB_S_OLDEST, p, NULL, NULL, 5) && p[0] == 4 && p[4] == 0, "Oldest First turns it round");
+	for (int i = 0; i < 5; i++) p[i] = i;
+	ck(alb_order(ALB_S_GAME, p, w, NULL, 5) && p[0] == 1 && p[1] == 4 && p[2] == 3 && p[3] == 0 && p[4] == 2 &&
+	   !strcmp(w[0], "asteroids") && !strcmp(w[2], "Metroid") && !strcmp(w[4], "Zelda"),
+	   "Game Name: by the name whatever its capitals, the newest first in each, its heading with it");
+	for (int i = 0; i < 5; i++) p[i] = i;
+	ck(alb_order(ALB_S_LARGEST, p, NULL, b, 5) && p[0] == 1 && p[1] == 3 && p[2] == 2 && p[3] == 0 && p[4] == 4 && b[0] == 30 && b[4] == 5,
+	   "Largest First, the newer of two as large first");
+	ck(alb_order(ALB_S_SYSTEM, p, w, NULL, 0) && alb_order(ALB_S_LARGEST, p, NULL, b, 1), "none and one are no error");
+}
+
+/* ---- several at once (Select Several) ---- */
+
+#define SEV 6
+static const char *const SEVERAL[SEV] = {
+	"Screenshots/SNES/Sev 2026-12-06 10.00.00.png", "Pictures/sev/5.png", "Screenshots/GBA/Sev 2026-12-04 10.00.00.mp4",
+	"Pictures/sev/3.png", "Screenshots/SNES/Sev 2026-12-02 10.00.00.clip", "Pictures/sev/1.png",
+};
+static alb_item g_sev[SEV];
+static int g_steps, g_stop_at;
+
+static void sev_step(void *ctx, int done)
+{
+	(void)ctx;
+	g_steps++;
+	ck(done == g_steps, "each one is told as it is done");
+	/* The power goes here: nothing after this is written */
+	if (g_stop_at && done == g_stop_at) _exit(0);
+}
+
+static void sev_make(void)
+{
+	for (int i = 0; i < SEV; i++) {
+		memset(&g_sev[i], 0, sizeof g_sev[i]);
+		snprintf(g_sev[i].path, sizeof g_sev[i].path, "%s", SEVERAL[i]);
+		g_sev[i].owner = -1;
+		g_sev[i].when = 1000 - i;
+		put(SEVERAL[i], 2026, 12, 6 - i);
+	}
+	g_steps = 0;
+}
+
+/* Each one in one place, and the list with those that are deleted alone */
+static bool sev_whole(int *deleted)
+{
+	alb_item *del = NULL;
+	char p[512];
+	int nd = alb_deleted(g_card, 10000, &del);
+	bool ok = true;
+
+	*deleted = 0;
+	for (int i = 0; i < SEV; i++) {
+		bool here = on_card(SEVERAL[i]), there, listed = false;
+
+		snprintf(p, sizeof p, ".album/deleted/%s", SEVERAL[i]);
+		there = on_card(p);
+		for (int k = 0; k < nd; k++) listed = listed || !strcmp(del[k].path, SEVERAL[i]);
+		if (here == there || listed != there) ok = false;
+		*deleted += there;
+	}
+	free(del);
+	return ok;
+}
+
+enum { SEV_DELETE, SEV_RESTORE, SEV_FOREVER };
+
+/* `what` for all six, the power gone after `stop` of them */
+static void sev_cut(int what, int stop)
+{
+	const alb_item *c[SEV];
+	alb_item *m[SEV];
+	pid_t kid;
+	int st;
+
+	for (int i = 0; i < SEV; i++) c[i] = m[i] = &g_sev[i];
+	fflush(NULL);
+	if ((kid = fork()) == 0) {
+		g_stop_at = stop;
+		if (what == SEV_DELETE) alb_delete_all(NULL, g_card, c, SEV, 10000, sev_step, NULL);
+		else if (what == SEV_RESTORE) alb_restore_all(g_card, m, SEV, sev_step, NULL);
+		else alb_forever_all(g_card, c, SEV, sev_step, NULL);
+		_exit(1);
+	}
+	ck(kid > 0 && waitpid(kid, &st, 0) == kid && WIFEXITED(st) && WEXITSTATUS(st) == 0, "the power went where the check said");
+}
+
+static void several(void)
+{
+	const alb_item *c[SEV];
+	alb_item *m[SEV], *del = NULL, *it = NULL;
+	char p[1200];
+	int n, gone;
+	db *lib;
+
+	card_rm();
+	mkdir(g_card, 0755);
+	for (int i = 0; i < SEV; i++) c[i] = m[i] = &g_sev[i];
+	snprintf(p, sizeof p, "%s/library.db", g_card);
+	lib = db_open(p, DB_LIBRARY);
+	sev_make();
+	alb_fav_set(lib, &g_sev[1], true);
+	alb_fav_set(lib, &g_sev[4], true);
+	ck(alb_delete_all(lib, g_card, c, SEV, 10000, sev_step, NULL) == SEV && g_steps == SEV, "Delete of several moves them all");
+	ck(sev_whole(&gone) && gone == SEV, "each one whole in Recently Deleted, and in its list");
+	snprintf(p, sizeof p, "album.fav:%s", SEVERAL[1]);
+	ck(!db_has(lib, p), "and a favorite no more");
+	n = alb_deleted(g_card, 10000, &del);
+	gone = n == SEV;
+	for (int i = 0; gone && i < SEV; i++) gone = !strcmp(del[i].path, SEVERAL[i]) && del[i].days == 30;
+	ck(gone, "in the order they had, with 30 days each");
+	free(del);
+	ck(alb_restore_all(g_card, m, SEV, NULL, NULL) == SEV && sev_whole(&gone) && !gone && alb_deleted_count(g_card) == 0, "Restore puts them all back");
+	/* The three in between go into a list of the others, each at its place */
+	{
+		alb_item some[SEV / 2];
+
+		for (int i = 0; i < SEV / 2; i++) some[i] = g_sev[2 * i + 1];
+		n = 0;
+		for (int i = 0; i < SEV; i += 2) alb_put_in(&it, &n, &g_sev[i]);
+		ck(alb_put_all(&it, &n, some, SEV / 2) && n == SEV, "a list takes several at once");
+		gone = 1;
+		for (int i = 0; gone && i < SEV; i++) gone = !strcmp(it[i].path, SEVERAL[i]);
+		ck(gone, "each at its place");
+		free(it);
+	}
+
+	/* One that will not go, in the middle: the ones before it are deleted,
+	 * the rest are where they were, and the list says so */
+	if (geteuid() != 0) {
+		snprintf(p, sizeof p, "%s/Pictures/sev", g_card);
+		chmod(p, 0555);
+		errno = 0;
+		ck(alb_delete_all(lib, g_card, c, SEV, 10000, NULL, NULL) == 1 && errno == EACCES && sev_whole(&gone) && gone == 1,
+		   "one that cannot move stops it, and every one is in one place");
+		chmod(p, 0755);
+		ck(alb_restore(g_card, &g_sev[0]), "the one that went comes back");
+	}
+
+	/* The power goes in the middle of each of the three */
+	for (int stop = 1; stop < SEV; stop++) {
+		sev_make();
+		sev_cut(SEV_DELETE, stop);
+		ck(sev_whole(&gone) && gone == stop, "the power gone in a Delete: each one in one place, and listed where it is");
+		ck(alb_delete_all(lib, g_card, c + stop, SEV - stop, 10000, NULL, NULL) == SEV - stop && sev_whole(&gone) && gone == SEV, "and the rest go after it");
+		sev_cut(SEV_RESTORE, stop);
+		ck(sev_whole(&gone) && gone == SEV - stop, "...in a Restore");
+		ck(alb_restore_all(g_card, m + stop, SEV - stop, NULL, NULL) == SEV - stop && sev_whole(&gone) && !gone, "and the rest come back after it");
+		ck(alb_delete_all(lib, g_card, c, SEV, 10000, NULL, NULL) == SEV, "deleted again");
+		sev_cut(SEV_FOREVER, stop);
+		n = alb_deleted(g_card, 10000, &del);
+		free(del);
+		ck(n == SEV - stop && alb_deleted_count(g_card) == n, "...and in a Delete Forever, the list has those that are left");
+		ck(alb_forever_all(g_card, c + stop, SEV - stop, NULL, NULL) == SEV - stop && alb_deleted_count(g_card) == 0, "which go after it");
+	}
+	db_close(lib);
+	card_rm();
+}
+
 static void many(void)
 {
 	char rel[256];
@@ -860,6 +1033,36 @@ static void many(void)
 	fprintf(stderr, "album: %d pictures read in %.0f ms\n", n,
 	        (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6);
 	ck((t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6 < 2000, "in under two seconds here");
+	/* Every order of them, and their sizes read once */
+	{
+		int *place = malloc((size_t)n * sizeof *place);
+		long long *bytes = malloc((size_t)n * sizeof *bytes);
+		const char **word = malloc((size_t)n * sizeof *word);
+		double ms;
+
+		clock_gettime(CLOCK_MONOTONIC, &t0);
+		alb_sizes(g_card, it, n, NULL);
+		clock_gettime(CLOCK_MONOTONIC, &t1);
+		ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+		fprintf(stderr, "album: their sizes in %.0f ms\n", ms);
+		ck(ms < 2000, "their sizes in under two seconds here");
+		for (int s = 0; s < ALB_SORTS; s++) {
+			for (int i = 0; i < n; i++) {
+				place[i] = i;
+				bytes[i] = (i * 7919) % 100003;
+				word[i] = alb_base(&it[i]);
+			}
+			clock_gettime(CLOCK_MONOTONIC, &t0);
+			ck(alb_order((alb_sort)s, place, word, bytes, n), "an order of them all");
+			clock_gettime(CLOCK_MONOTONIC, &t1);
+			ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+			fprintf(stderr, "album: order %d in %.1f ms\n", s, ms);
+			ck(ms < 100, "in no time");
+		}
+		free(place);
+		free(bytes);
+		free(word);
+	}
 	free(it);
 }
 
@@ -1080,7 +1283,8 @@ static void recordings(void)
 		ck(v && v == &it[0] && v->when == shot_secs(2026, 12, 22, 10, 0, 0), "the newest, by the time in its name");
 		ck(c == 2 && alb_count(g_card, SYS, 3, 2) == c, "counted with the pictures, and a file of another name is not");
 		na = alb_albums(it, c, NULL, 0, al, 8);
-		ck(na == 4 && al[2].kind == ALB_A_GAME && al[2].count == 2 && !strcmp(al[2].game, "Super Metroid"), "in its game's album, and no video");
+		ck(na == 5 && al[2].kind == ALB_A_VIDEOS && al[2].count == 1 && al[2].first == 0, "in Videos, which is there for a clip alone");
+		ck(na == 5 && al[3].kind == ALB_A_GAME && al[3].count == 2 && !strcmp(al[3].game, "Super Metroid"), "and in its game's album");
 		ck(v && alb_delete(NULL, g_card, v, 10000) && !on_card(CLIP), "it is deleted as a picture is");
 		d = alb_deleted(g_card, 10004, &del);
 		ck(d == 1 && del[0].kind == ALB_CLIP && del[0].ms == 30000, "a clip still in Recently Deleted");
@@ -1108,6 +1312,8 @@ int main(void)
 	grid();
 	tabs_room();
 	recordings();
+	sorts();
+	several();
 	many();
 	printf("album: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
