@@ -24,6 +24,7 @@ static const struct { const char *core, *sum; bool plays; } CLIP_CORES[] = {
 	{ "a5200",                       "7998a4b8c9592efd29502da9f9739e4cbcc58e3ffd6ca2495ca46fe78f630c11", true },
 	{ "bluemsx",                     "cb6a7d33d93a23e4089f5cf3d44406b6e45dadc2d0ba429fa7157012d2ac301b", true },
 	{ "fake08",                      "8b869f85618d2a77fa6f534e802afee92c05afe545ae36351acea7c43b6f40e0", true },
+	{ "fbneo",                       "f3140935e6c5396675b542b3396a9d107f5453d22df658f067ac1866f94e7616", true }, /* the Neo Geo (tools/clipcore-neogeo.py) and an older board */
 	{ "fceumm",                      "94203b0be9c3a28acb32f2086415a01f20ab0e3b035a8fce5f079e64048d7123", true },
 	{ "gambatte",                    "5ccc7507884f5521bafa9178362ca72ec05108a94ec517f0904983db161da1b8", true }, /* a picture early or late where the game turns the screen off */
 	{ "gearcoleco",                  "4028827a2c9160fbbc5589badc3e4a1acd95dbe60b61a9802a410072b23b5699", true },

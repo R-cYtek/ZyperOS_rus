@@ -257,6 +257,7 @@
 #include "portzip_run.h"
 #include "portload.h"
 #include "loadstate.h"
+#include "clipcontrols.h"
 #include "tapewords.h"
 #include "powerscreens.h"
 #include "raplaying.h"
@@ -9989,6 +9990,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
 		else if (!strcmp(argv[i], "--tapewords") && i + 1 < argc) shot_tapewords = argv[++i];
+		else if (!strcmp(argv[i], "--clipcontrols") && i + 2 < argc) { shot_clipcontrols[0] = argv[++i]; shot_clipcontrols[1] = argv[++i]; }
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {
 			i++;
 			if (!strcmp(argv[i], "light")) shot_theme = APPEAR_LIGHT;
@@ -11896,6 +11898,8 @@ int main(int argc, char *argv[])
 
 	/* The words a game's rewind is given, for its check (make check-tapewords) */
 	if (shot_path && shot_tapewords) return tapewords_write(shot_tapewords) ? 0 : 1;
+	/* ...and a clip's controls (make check-clipcontrols) */
+	if (shot_path && shot_clipcontrols[0]) return clipcontrols_write(a.r, shot_clipcontrols[1], shot_clipcontrols[0]) ? 0 : 1;
 	if (shot_path) {
 		capjoin_behind();        /* a pose with a capture at its door (tools/private-pictures.py) */
 		if (shot_screen >= 0) a.screen = (screen_id)shot_screen;

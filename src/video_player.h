@@ -72,6 +72,7 @@ bool vplay_choose_key(in_button key);
 bool vplay_tape(SDL_Renderer *r, const mu_now *mn, float k, const SDL_Rect *pic, const SDL_Rect *src);
 /* How fast it winds, in a pill at the picture's top, without the effect */
 void vplay_wind_said(SDL_Renderer *r, int top);
+void vplay_wind_pill(SDL_Renderer *r, double x, int top);   /* the same, `x` times, back below 0 */
 
 /* ---- one video, from Album ----
  * It plays beside MP4's queue (mp4c_aside), on the player films have: a game's
@@ -140,7 +141,12 @@ bool vplay_more(app *a, void (*under)(app *a, void *ctx));
  * and Russian, 15 with no subtitles, 16 the season's episodes, 17 and 18 the
  * picture filling the screen at 1.5x, with the controls and without; with VHS
  * Effect, 19 playing, 20 its Details, 21 rewound, 22 held, 23 the start of a
- * part chosen; and without it 24 run forward, 25 that start */
+ * part chosen; and without it 24 run forward, 25 that start; from VSHOT_REC a
+ * game's recording, which has a clip's keys: playing, held, slow, slow and
+ * held, a part's start and its end being set, wound back and on, and with VHS
+ * Effect playing and held; and a film in the same two, without it and with it,
+ * and wound back and on */
+#define VSHOT_REC 40
 void vplay_shot(app *a, int al, int ep, int what);
 
 /* One of Album's on it, for a shot: "playing" without the controls,

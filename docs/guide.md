@@ -1577,10 +1577,12 @@ pictures so nothing covers the picture. They stay hidden while you step
 through the others, until you press A again.
 **R2** zooms in, up to four times, and the d-pad then moves the picture;
 **L2** zooms out, and B shows the whole picture again. B goes back.
-A recording has a play mark: there **A** plays it and pauses it, and the bar
-at the foot shows where it is. The name and the strip go away while it plays,
-and any button brings them back, or only **A** if you hid them. Music that was playing in MP4 waits, and goes
-on when you leave the recording. A recording does not zoom.
+A recording has a play mark: there **A** plays it over the whole screen, as
+MP4 plays a video. The buttons are a clip's (below), but **Left** and
+**Right** go ten seconds back or ahead a tap, further the longer you hold
+them, and one picture while it is paused. The controls go away while it
+plays, and any button brings them back. Music that was playing in MP4 waits,
+and goes on when you leave the recording. A recording does not zoom.
 
 A **clip** has a play mark too. It is the last 30 seconds of a game, saved
 with X while you hold Rewind (Rewind, below). It is not a video: the game
@@ -1906,10 +1908,14 @@ emulator's own turbo; on gpSP, which has none, they do nothing.
   Neo Geo, MSX2, 3DO and PICO-8.
 - **Save a clip:** press X while you hold Rewind. It saves the last 30
   seconds of play, wherever on the tape you are, and
-  [Album](#album) plays it. NO CLIP / IN THIS GAME means that the game's
-  emulator cannot play one back as you played it, or that nobody has
-  measured it yet: Doom, Vectrex, Nintendo DS, Arcade, Neo Geo,
-  Neo Geo CD, J2ME and emulators you added yourself.
+  [Album](#album) plays it. Clips work for NES, SNES, Game Boy, Game Boy
+  Color, Game Boy Advance, Genesis, Sega CD, 32X, Master System, Game
+  Gear, SG-1000, TurboGrafx-16, Neo Geo Pocket, WonderSwan, Atari 2600,
+  5200, 7800 and Lynx, ColecoVision, Virtual Boy, Pokémon Mini,
+  PlayStation, 3DO, MSX2, Arcade, MAME, Neo Geo and PICO-8 games. They
+  are not ready yet for Doom, Vectrex, Nintendo DS, Neo Geo CD and J2ME
+  games, nor for emulators you added yourself: X says NO CLIP / IN THIS
+  GAME there.
 - **After a Load or a Reset:** rewind to before it, and it is undone.
 
 **Rewind and Speed > Button Guide** lists all of these with your own buttons.
@@ -3924,7 +3930,7 @@ Choose **Automatic** to remove your choice. The files stay in place.
 films and clips. A row says how long a video is, how much is left of one you started, or has a tick when you have watched it. A video is watched when it has played into its last minute. **Y** marks it watched, or not watched, by hand, and **X** has **Play from Start** and **Mark Season as Watched**. `Too big` means that your handheld could not keep up with a video like it.
 
 **A show's page** shows its poster and episodes. **L1** and **R1** switch
-seasons. On narrow screens the current season can appear on its own. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. So does one that comes by itself after another. A video that cannot be played stops there and says which, instead of going on to the next. **Down** on a playing episode lists its season's episodes, and **A** plays one. **Y** changes between **Fit** (the whole picture) and **Fill** (no black bars, the sides cut). **X** has **Subtitles**, **Audio** (the video's other sound tracks), **Speed** (0.75x to 2x, kept for the show or the film), **Picture** (the same Fit and Fill), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**. **MENU** has **Repeat** and the **Equalizer**. A faster speed is more work: on a large video some pictures may be skipped, and the sound goes on.
+seasons. On narrow screens the current season can appear on its own. **A** plays that episode, and the next ones follow it, from one season into the next. In an episode's last 20 seconds a card names the next one: **A** plays it at once, **B** hides the card and the video stops at its end, and if you press nothing the next one starts. A video you started goes on where you left it, and says so (`From 18:20`); **L1** plays it from the start. So does one that comes by itself after another. A video that cannot be played stops there and says which, instead of going on to the next. **Down** on a playing episode lists its season's episodes, and **A** plays one. **Y** changes between **Fit** (the whole picture) and **Fill** (no black bars, the sides cut). **X** has **Subtitles**, **Audio** (the video's other sound tracks), **Speed** (0.75x to 2x, kept for the show or the film), **Loop** (`Off`, `Whole Video` or `Section`, a part you choose), **Picture** (the same Fit and Fill), **VHS Effect** (the look of a video tape, off until you turn it on), the **Sleep Timer** (15, 30 or 60 minutes, or the end of the episode) and **Lock Screen**. **MENU** has **Repeat** and the **Equalizer**. A faster speed is more work: on a large video some pictures may be skipped, and the sound goes on.
 
 **Subtitles** come from a `.srt` file beside the video with the same name (`My Show - S01E01.srt`, or with a language before the end, `My Show - S01E01.en.srt`), and from the text tracks inside an MKV or MP4. **Up** on a playing video opens them: **Off**, the languages, **Size** (Small, Medium or Large) and **Delay**, which moves them a quarter of a second at a time when they do not match the sound. Your language is kept for the next videos. Subtitles that are pictures (PGS and VobSub, from Blu-rays and DVDs) are not shown, nor are the styles of `.ass` tracks, only their words. Arabic, Greek, Hebrew, Hindi, Persian, Thai and Traditional Chinese have no font on the handheld yet.
 
@@ -3965,12 +3971,12 @@ sound.
 |---|---|
 | **A** | pause, or play |
 | **L1/R1** | previous / next track, or chapter in a book that has them; the next episode of a show, or the next film of the list you opened it from. More than three seconds in, L1 starts the track or chapter over |
-| **L2/R2** | for a song on the Cassette look, the tape's style: R2 the next, L2 the one before, its name shown for a moment. On the other looks, a book and a video they do nothing, and say so with a sound |
+| **L2/R2** | held, for a video: rewind and fast forward, faster the longer you hold. For a song on the Cassette look, the tape's style: R2 the next, L2 the one before, its name shown for a moment. On the other looks and a book they do nothing, and say so with a sound |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
 | **Y** | the play mode, for a song: In Order, Repeat All, Repeat One, Shuffle; Fit or Fill, for a video; the speed for a book, 1x to 2x and 0.75x, kept for each book |
 | **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down or B goes back. Subtitles, for a video |
 | **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its Details, where **Remove from Up Next** takes it out, and Up on the first row, or B, goes back |
-| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a video: Subtitles, Audio, Speed, Picture, the Sleep Timer and Lock Screen; A, Left and Right turn the ones with a value. For a book: Lock Screen |
+| **X** | Details. For a song: Add to Playlist, Favorite, Go to Artist, Go to Album, Mode and Sleep Timer. For a video: Subtitles, Audio, Speed, Loop, Picture, VHS Effect, the Sleep Timer and Lock Screen; A, Left and Right turn the ones with a value. For a book: Lock Screen |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |
 | **SELECT + START** | lock the screen |

@@ -46,7 +46,7 @@ void launch(app *a);
  * CLIP_END_NOT with why in `msg`; CLIP_END_AWAY for a power-off, a TV or the
  * launcher's own end, which it has dealt with. */
 typedef enum { CLIP_END_BACK, CLIP_END_PREV, CLIP_END_NEXT, CLIP_END_NOT, CLIP_END_AWAY } clip_end;
-clip_end launch_clip(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,
+clip_end launch_clip(app *a, int own, const game_entry *g, const char *path, const char *name, const char *file, int nav,
                      void (*menu)(app *a, void *ctx), void *ctx, char *msg, size_t n);
 /* A port's Graphics (src/portgfx.h): the word it starts with, "opengl" or
  * "vulkan", for the port `file` of the shelf `s` in `root`/`folder`; ""

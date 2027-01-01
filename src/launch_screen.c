@@ -10,6 +10,7 @@
 #include "syncd.h"
 #include "immichd.h"
 #include "loadstate.h"
+#include "clipcontrols.h"
 #include "tapewords.h"
 #include "gamerate.h"
 #include "gridcovers.h"
@@ -2957,7 +2958,7 @@ static void launch_on_run(app *a)
 /* The folder a clip's core writes its save in, emptied for each: nobody's */
 #define CLIP_SAVES "/tmp/zyperos-clip"
 
-static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,
+static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char *path, const char *name, const char *file, int nav,
                                 void (*menu)(app *a, void *ctx), void *ctx, char *msg, size_t n)
 {
 	/* In the core it was made with, which can be another than the one the
@@ -2992,11 +2993,12 @@ static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char
 		fprintf(stderr, "clip: no folder for its save: %s: %s\n", tmp, strerror(errno));
 		return end;
 	}
-	if (snprintf(keys, sizeof keys, "clip=%s\tclipnav=%d\tclipvhs=%d%s%s", path, nav, vidtape_on(true), access(bin, X_OK) == 0 ? "\tclipenc=" : "",
+	if (snprintf(keys, sizeof keys, "clip=%s\tclipnav=%d\tclipvhs=%d%s%s", path, nav, vidtape_on(VT_OF_CLIP), access(bin, X_OK) == 0 ? "\tclipenc=" : "",
 	             access(bin, X_OK) == 0 ? bin : "") >= (int)sizeof keys) {
 		fprintf(stderr, "clip: %s is too long a path\n", path);
 		return end;
 	}
+	clipcontrols_run_key(a->r, name, keys, sizeof keys);
 	fprintf(stderr, "clip: %s, of %s/%s on %s\n", path, game_system_folder(s, g), g->file, s->core);
 	/* Nothing is earned in one: a game's set that is still being fetched, and
 	 * an account's answer, would be handed to it as they land (on_game_tick) */
@@ -3099,14 +3101,14 @@ static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char
 	return end;
 }
 
-clip_end launch_clip(app *a, int own, const game_entry *g, const char *path, const char *file, int nav,
+clip_end launch_clip(app *a, int own, const game_entry *g, const char *path, const char *name, const char *file, int nav,
                      void (*menu)(app *a, void *ctx), void *ctx, char *msg, size_t n)
 {
 	clip_end end;
 
 	stq_stand_back();
 	late_work_game_open();
-	end = launch_clip_run(a, own, g, path, file, nav, menu, ctx, msg, n);
+	end = launch_clip_run(a, own, g, path, name, file, nav, menu, ctx, msg, n);
 	late_work_game_close();
 	return end;
 }

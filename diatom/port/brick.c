@@ -61,7 +61,7 @@
 #include "panelunits.h"
 #include "hud.h"
 #include "osdbar.h"
-#include "toastplace.h"
+#include "ovplace.h"
 #include "panelgamma.h"
 #include "panelgamma_sunxi.h"
 #include "cpuborder.h"
@@ -899,11 +899,11 @@ static uint32_t *g_ov_under;
 static size_t    g_ov_under_cap;     /* in pixels */
 static bool      g_ov_live;          /* drawn this frame: decided once, in present */
 
-static int ov_x0(void) { return ((int)g_vinfo.xres - g_ov_w) / 2; }
+static int ov_x0(void) { return ov_place_x((int)g_vinfo.xres, g_ov_w); }
 static bool g_bar_live;              /* the level bar's, below: bar_frame decides it before the blit */
 static int ov_y0(void)
 {
-	return toast_place_y(panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres), g_bar_live);
+	return ov_place_y(panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres), g_bar_live);
 }
 
 static void cpu_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
@@ -2720,6 +2720,16 @@ void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 {
 	cpu_overlay(bgra, w, h, ms);
 	if (g_thread_running) gl_overlay(bgra, w, h, ms);
+	g_ov_controls = false;
+}
+void diatom_port_controls(const uint8_t *bgra, int x, int y, int w, int h)
+{
+	if (!bgra && !g_ov_controls) return;
+	cpu_overlay(bgra, w, h, OV_STAYS);
+	if (g_thread_running) gl_controls(bgra, x, y, w, h);
+	g_ov_controls = bgra != NULL;
+	g_ov_x = x;
+	g_ov_y = y;
 }
 
 /* The Border to both: the CPU path keeps the picture and makes its

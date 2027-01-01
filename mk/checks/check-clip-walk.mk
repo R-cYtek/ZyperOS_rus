@@ -4,7 +4,8 @@ CHECKS += check-clip-walk
 #| game is rewound saves one; Album has it, the newest, and A plays it; its menu's Name, Save This
 #| Frame, Trim, Loop and Play from Here; B is Album again, with what was saved in it. The game's save,
 #| its state, its time played and Recents are as they were, with a computer plugged in over it too; and a clip whose game is gone, one of
-#| another version of the core and one cut short each say so (builds the host launcher)
+#| another version of the core and one cut short each say so; and VHS Effect until it is turned, on for a
+#| clip, off for a recording of a game and for a film, each with its own (builds the host launcher)
 
 # A clip saved, opened from Album and played (tools/clip-walk-check.py): Diatom
 # and its stub built first. Skipped without SDL2.

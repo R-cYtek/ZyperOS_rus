@@ -69,6 +69,21 @@ p = show("", -1, "power=medium", then=[(lambda p, ran, out: len(ran) >= 400, b"S
 del os.environ["STUBCORE_FRAME_US"]
 check("a clip that is late gets more power", "power up to full after a late frame" in p.text, p.text[-500:])
 
+# A film's controls, from the launcher's parts: up as the clip starts, off some
+# seconds after the last key, there again at the next, and none with VHS Effect
+# on, whose controls are in the picture. No game has them, nor asks for any
+PARTS, UP = f"{TMP}/a/parts.dtcf", "desktop: a clip's controls "
+subprocess.run([f"{ROOT}/build/desktop/clipfoot-test", "--sample", PARTS, "1024", "768"], check=True)
+over = lambda p: re.findall(re.escape(UP) + r"(\w+)", p.text)
+p = show("300:a;304:;", -1, f"clipvhs=0\tclipfoot={PARTS}", then=[(lambda p, ran, out: open(out).read().count(UP) == 3, b"STOP\n"), (says(b"EXIT"), b"")])
+check("a film's controls are up, go, and are back at a key", over(p)[:3] == ["on", "off", "on"], (over(p), p.text[-500:]))
+p = show("", -1, f"clipvhs=1\tclipfoot={PARTS}", then=[(lambda p, ran, out: len(ran) >= 250, b"STOP\n"), (says(b"EXIT"), b"")])
+check("none of them with VHS Effect on", not over(p), over(p))
+p = Play("foot", 400, f"100:select;103:{H};200:;", f"{SHOTS}\tclipfoot={PARTS}")
+check("and none over a game", not over(p), over(p))
+src = {f: open(f).read() for f in glob.glob(f"{ROOT}/src/*.c")}
+check("nor can it have: only a clip's loop has them", [os.path.basename(f) for f, s in src.items() if "diatom_port_controls(" in s] == ["clipfoot.c"], list(src)[:3])
+
 # The menu, and what it asks for
 def menu(first, *rest, script="100:x;104:;", frames=-1, words="", **k):
     """X pressed; `first` said to it, then each of `rest`, (when, line)"""

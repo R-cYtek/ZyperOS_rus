@@ -1698,12 +1698,12 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 		/* a list that goes round carries on both ways, always */
 		if (first > 0 || loop)
 			ds_more(a->r, (float)cx, (float)(content_y - up - DS_MORE_H), true, dim);
-		/* Under the window's rows as drawn: over a pinned footer, its
-		 * window's height (shorter than its slots when a note is among
-		 * them), so the mark never lands on the footer's first row */
+		/* Under the window's rows as drawn, by the heights the panel is
+		 * made of: a rule or a note among them is lower than a row, and a
+		 * mark that counted it as one stood under the panel, or on a pinned
+		 * footer's first row */
 		if (first + vis < n || loop)
-			ds_more(a->r, (float)cx, (float)(content_y + (foot_h ? list_h : vis * row_h) + off),
-			        false, dim);
+			ds_more(a->r, (float)cx, (float)(content_y + list_h + off), false, dim);
 	}
 	if (posed) {
 		panel_pass_end(a, &panel, pose);

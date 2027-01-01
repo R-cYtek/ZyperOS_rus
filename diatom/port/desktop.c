@@ -24,7 +24,7 @@
 #include "diatom_port.h"
 #include "port_clock.h"
 #include "port_power.h"
-#include "toastplace.h"
+#include "ovplace.h"
 
 #define WINDOW_W 960
 #define WINDOW_H 720
@@ -538,6 +538,7 @@ void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 	if (g_ov_tex) { SDL_DestroyTexture(g_ov_tex); g_ov_tex = NULL; }
 	g_ov = NULL;
 	g_ov_until = 0;
+	g_ov_controls = false;
 	if (!bgra || ms == 0 || w <= 0 || h <= 0) return;
 
 	SDL_GetRendererOutputSize(g_renderer, &sw, &sh);
@@ -556,6 +557,16 @@ void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 	g_ov_w = w;
 	g_ov_h = h;
 	g_ov_until = diatom_port_now_us() + (uint64_t)ms * 1000ull;
+}
+
+void diatom_port_controls(const uint8_t *bgra, int x, int y, int w, int h)
+{
+	if (!bgra && !g_ov_controls) return;
+	if (!bgra || !g_ov_controls) printf("desktop: a clip's controls %s\n", bgra ? "on" : "off");   /* test/clips.py */
+	diatom_port_overlay(bgra, w, h, OV_STAYS);
+	g_ov_controls = bgra != NULL;
+	g_ov_x = x;
+	g_ov_y = y;
 }
 
 /* The Border (diatom_port_border): a texture made once a call, from a copy
@@ -592,8 +603,8 @@ static void draw_overlay(void)
 	SDL_GetRendererOutputSize(g_renderer, &sw, &sh);
 	r.w = g_ov_w;
 	r.h = g_ov_h;
-	r.x = (sw - g_ov_w) / 2;
-	r.y = toast_place_y(sw / 1024.0f, false);   /* no level bar here to stand under */
+	r.x = ov_place_x(sw, g_ov_w);
+	r.y = ov_place_y(sw / 1024.0f, false);      /* no level bar here to stand under */
 	SDL_RenderCopy(g_renderer, g_ov_tex, NULL, &r);
 }
 

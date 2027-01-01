@@ -540,47 +540,6 @@ static void slowed(int w, int h, const tape_look *l, uint64_t ms)
 	}
 }
 
-/* The buttons: three rows of three, or two of more where the picture is wide,
- * small, on a dark bed over the time bar */
-#define KEY_COL (14 * LETTER)
-#define KEY_ROW 24
-static void buttons(const tape_look *l, int s, int w, int h, uint64_t ms)
-{
-	static const char SPACE[] = "                                                        ";
-	const int across = (w - 28) / KEY_COL < 3 ? 3 : (w - 28) / KEY_COL, rows = (l->nkeys + across - 1) / across;
-	const int foot = h - (l->lit ? 34 : 16 * s), y0 = foot - rows * KEY_ROW - 4;
-	int i, y, x;
-
-	if (l->keys_on < .01 || y0 < 8) return;
-	for (y = y0 - 8; y < h; y++) {
-		const int in = y - (y0 - 8);
-		const uint32_t left = 256u - (uint32_t)(.72 * 256 * clamp(l->keys_on, 0, 1) * fmin(1.0, in / 10.0));
-
-		for (x = 0; x < w; x++) {
-			const uint32_t c = T.raw[y * w + x];
-
-			T.raw[y * w + x] = ((c & 0xff00ffu) * left >> 8 & 0xff00ffu) | ((c & 0xff00u) * left >> 8 & 0xff00u);
-		}
-	}
-	for (i = 0; i < l->nkeys; i += across) {
-		run r[4 * TAPE_KEYS];
-		int n = 0, at = 0, k;
-
-		for (k = i; k < i + across && k < l->nkeys; k++) {
-			const int to = (k - i) * KEY_COL, pad = to > at ? (to - at) / LETTER : at ? 1 : 0;
-
-			if (!l->keys[k][0] || !l->keys[k][1]) continue;
-			if (pad) r[n++] = (run){ SPACE, pad, NULL };
-			r[n++] = (run){ l->keys[k][0], (int)strlen(l->keys[k][0]), NULL };
-			r[n++] = (run){ SPACE, 1, NULL };
-			n += runs_of(l->keys[k][1], NULL, 0, false, r + n);
-			at = runs_w(r, n, 1, 14.0);
-		}
-		/* Small letters lose most of their light in the smear: put twice */
-		if (n) for (k = 0; k < 2; k++) words(r, n, false, y0 + i / across * KEY_ROW, 1, w, h, ms, 1.0 - l->keys_on, false);
-	}
-}
-
 /* The time bar: straight whatever the tape does, and lit as the words are
  * (words): smeared sideways, red and blue to each side, a ghost,
  * grain, and their flicker at the same moment */
@@ -638,34 +597,25 @@ static void lit_bar(uint32_t *px, int w, int Y, int x0, int x1, double a0, doubl
 #undef B
 }
 
-/* A clip's time bar: dark, the part set and what is played lighter, and a
- * mark where it is */
-static void timebar(uint32_t *px, int w, int h, int s, const tape_look *l, uint64_t ms)
+/* A time bar: dark, what is played lighter, and a mark where it is */
+static void timebar(uint32_t *px, int w, int h, int s, const tape_look *l)
 {
 	const int x0 = 14 * s, x1 = w - 14 * s, tall = 3 * s, y0 = h - 10 * s, len = x1 - x0;
 	const double on = clamp(l->bar, 0.0, 1.0);
 	const int at = x0 + (int)lrint(clamp(l->at, 0.0, 1.0) * len);
-	const int from = x0 + (int)lrint(clamp(l->from, 0.0, 1.0) * len), to = x0 + (int)lrint(clamp(l->to, 0.0, 1.0) * len);
 	int x, y;
 
 	if (on <= 0.0 || len < 20 || y0 < tall + 3 * s) return;
-	if (l->lit && w > 80 && h > 60) {
-		lit_bar(px, w, h - 30, 28, w - 28, l->at, l->from, l->to, on, ms);
-		return;
-	}
 	for (y = y0 - 3 * s; y < y0 + tall + 3 * s; y++)
 		for (x = x0 - 2 * s; x < x1 + 2 * s; x++) {
 			const bool mark = x >= at - s && x <= at + s, track = y >= y0 && y < y0 + tall && x >= x0 && x < x1;
-			const bool edge = l->to > 0.0 && (x == from || x == to) && y >= y0 - 2 * s && y < y0 + tall + 2 * s;
 			const bool rim = y >= y0 - s && y < y0 + tall + s && x >= x0 - s && x < x1 + s;
-			const bool part = l->to > 0.0 && x >= from && x <= to;
 			double to_v, much;
 			uint32_t c, o = 0;
 			int ch;
 
 			if (mark) { to_v = 255.0; much = 1.0; }
-			else if (edge) { to_v = 240.0; much = .95; }
-			else if (track) { to_v = x < at ? 225.0 : part ? 150.0 : 90.0; much = .85; }
+			else if (track) { to_v = x < at ? 225.0 : 90.0; much = .85; }
 			else if (rim) { to_v = 0.0; much = .55; }
 			else continue;
 			c = px[y * w + x];
@@ -678,8 +628,7 @@ static void timebar(uint32_t *px, int w, int h, int s, const tape_look *l, uint6
 const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, const tape_look *l,
                           uint64_t ms, int *ow, int *oh)
 {
-	const int least = 500, wide = l->nkeys > 0 ? (least + w - 1) / w : 1, tall = h >= 200 ? 1 : (200 + h - 1) / h;
-	const int up = wide > tall ? wide : tall, W = w * up, H = h * up;
+	const int up = h >= 200 ? 1 : (200 + h - 1) / h, W = w * up, H = h * up;
 	const size_t need = (size_t)W * (size_t)H;
 	const int s = H >= 400 ? 2 : 1;
 	int x, y, i;
@@ -729,22 +678,363 @@ const uint32_t *tape_draw(const void *px, int w, int h, size_t pitch, int bpp, c
 		if (l->under && *l->under) words(r, runs_of(l->under, l->top, 1, false, r), true, 36 * s, s, W, H, ms, l->gone, l->recap);
 		if (l->foot && *l->foot) words(r, runs_of(l->foot, NULL, 0, false, r), false, H - 34 * s, s, W, H, ms, l->foot_gone, l->recap);
 	}
-	if (l->nkeys > 0) buttons(l, s, W, H, ms);
 	*ow = W;
 	*oh = H;
 	if (l->k < .01) {
-		timebar(T.raw, W, H, s, l, ms);
+		timebar(T.raw, W, H, s, l);
 		return T.raw;
 	}
 	if (l->slow) {
 		slowed(W, H, l, ms);
-		timebar(T.out, W, H, s, l, ms);
+		timebar(T.out, W, H, s, l);
 		return T.out;
 	}
 	/* Within the hour, so the waves' sines keep their precision */
 	lines(W, H, l, (double)(ms % 3600000u) / 1000.0);
-	timebar(T.out, W, H, s, l, ms);
+	timebar(T.out, W, H, s, l);
 	return T.out;
+}
+
+/* ---- the video player's controls ---- */
+
+/* The look is settled for 320 x 240. It is run on every second dot of the
+ * page, four times, and is itself with twice the detail: a video is seen on a
+ * whole screen, not in a game's picture. */
+#define HALF_W      (DECK_W / 2)
+#define HALF_H      (DECK_H / 2)
+#define DECK_STOOD  1000         /* how long a still picture's noise goes on */
+#define DECK_FADE   400
+#define DECK_WORD   96
+#define DECK_COL    (14 * LETTER)
+#define DECK_ROW    28           /* dots of the page, no place on the screen */
+
+const char *const DECK_KEY[DECK_KEYS] = { "B", "A", "Y", "X", "< / >", "L1/R1", "L2/R2", NULL };
+
+static uint32_t *g_page, *g_hi, *g_sub, *g_done;  /* the picture with its words, in halves, and done */
+
+static struct {
+	deck_kind   kind;
+	bool        begun, still;
+	uint64_t    since, at;           /* the kind began; the last picture */
+	double      worn, show;          /* eased */
+	const char *cut;
+	bool        en;                  /* the view's */
+	const tape_word *(*word)(const char *s);
+} D;
+
+/* `s` in the interface's own face, for what the recorder's letters have not */
+static const tape_word *deck_drawn(const char *s) { return D.word ? D.word(s) : NULL; }
+
+/* The first of `s` that the recorder's letters have not. The middle dot is one */
+#define MID_DOT "\xc2\xb7"
+static const char *foreign(const char *s)
+{
+	for (; *s; s++)
+		if (!strncmp(s, MID_DOT, 2)) s++;
+		else if ((unsigned char)*s >= 128) return s;
+	return NULL;
+}
+
+/* `s` as a run: the recorder's capitals, kept in `up`, or drawn. A letter
+ * that differs only by its case is the same recorder's letter. */
+static run line_of(const char *s, char up[DECK_WORD], int most)
+{
+	run r = { up, 0, NULL };
+	char *dot;
+
+	snprintf(up, DECK_WORD, "%s", s ? s : "");
+	if (foreign(up) && (r.m = deck_drawn(up))) { r.n = (int)strlen(up); return r; }
+	while ((dot = strstr(up, MID_DOT))) { *dot = 1; memmove(dot + 1, dot + 2, strlen(dot + 1)); }
+	for (r.n = 0; up[r.n]; r.n++) up[r.n] = (unsigned char)up[r.n] < 128 ? (char)toupper((unsigned char)up[r.n]) : ' ';
+	if (most > 3 && r.n > most) { memcpy(up + most - 3, "...", 4); r.n = most; }
+	return r;
+}
+
+/* In the interface's face where the recorder's letters have not all of it: a
+ * language's whole page, so that its lines are alike */
+static bool recorders(const char *s) { return D.en && !foreign(s); }
+
+/* The same for a line with a word in it: a number alone is the recorder's */
+static run words_of(const char *s, char up[DECK_WORD], int most)
+{
+	const char *p = s ? s : "";
+
+	while (*p && !isalpha((unsigned char)*p)) p++;
+	if (*p && !recorders(s)) {
+		const tape_word *m = deck_drawn(s);
+
+		if (m) return (run){ s, (int)strlen(s), m };
+	}
+	return line_of(s, up, most);
+}
+
+/* Small letters lose most of their light in the smear: put twice */
+static void small(run *r, int n, bool right, int y, uint64_t ms, double gone)
+{
+	if (n < 1 || (n == 1 && !r[0].n)) return;
+	words(r, n, right, y, 1, DECK_W, DECK_H, ms, gone, false);
+	words(r, n, right, y, 1, DECK_W, DECK_H, ms, gone, false);
+}
+static void small_line(const char *s, bool right, int y, int most, uint64_t ms, double gone)
+{
+	char up[DECK_WORD];
+	run r = words_of(s, up, most);
+
+	small(&r, 1, right, y, ms, gone);
+}
+
+/* `px` of nothing in a line */
+static run space_of(int px, tape_word *w)
+{
+	static const char SPACE[] = "                                                    ";
+	static const uint8_t none[DECK_W];
+
+	if (px % LETTER == 0) return (run){ SPACE, px / LETTER, NULL };
+	*w = (tape_word){ px, 1, 0, 14, none };
+	return (run){ SPACE, 0, w };
+}
+
+/* Four keys and their words in a row, and in a second one under it in the
+ * same four places: a fourth of the line each, moved only as far as a longer
+ * word needs. Where a language's words are too long for that too, all of them
+ * are smaller, as little as it takes. */
+static void small_keys(const char *const *key, const char *const *say, int rows, int y, uint64_t ms, double gone)
+{
+	const int room = DECK_W - 28, gap = 8;
+	const tape_word *m[8] = { NULL };
+	int x[4], wide[4], i, k;
+	double cap = 14.5;
+
+	for (i = 0; i < 4 * rows; i++)
+		if (key[i] && say[i] && say[i][0] && !recorders(say[i])) m[i] = deck_drawn(say[i]);
+	do {
+		cap -= .5;
+		for (k = 0; k < 4; k++) {
+			for (wide[k] = 0, i = k; i < 4 * rows; i += 4) {
+				int w;
+
+				if (!key[i] || !say[i] || !say[i][0]) continue;
+				w = (int)strlen(key[i]) * LETTER + (m[i] ? gap + drawn_w(m[i], cap) : (int)(1 + strlen(say[i])) * LETTER);
+				if (w > wide[k]) wide[k] = w;
+			}
+			x[k] = k * DECK_COL;
+			if (k && wide[k] && x[k] < x[k - 1] + wide[k - 1] + gap) x[k] = x[k - 1] + wide[k - 1] + gap;
+		}
+		for (k = 3, i = room; k >= 0; k--) {
+			if (!wide[k]) continue;
+			if (x[k] > i - wide[k]) x[k] = i - wide[k];
+			i = x[k] - gap;
+		}
+	} while (x[0] < 0 && cap > 9);
+	if (x[0] < 0) {
+		D.cut = say[0];
+		x[0] = 0;
+	}
+
+	for (int row = 0; row < rows; row++) {
+		char up[8][DECK_WORD];
+		tape_word w[4], pad[8];
+		run r[16];
+		int n = 0, at = 0;
+
+		for (k = 0; k < 4; k++) {
+			i = 4 * row + k;
+			if (!key[i] || !say[i] || !say[i][0]) continue;
+			if (x[k] > at) { r[n++] = space_of(x[k] - at, &pad[2 * k]); at = x[k]; }
+			r[n] = line_of(key[i], up[2 * k], 0);
+			at += r[n++].n * LETTER;
+			if (m[i]) {
+				/* words() puts every drawn one at capitals of 14 */
+				w[k] = *m[i];
+				w[k].cap_h = (int)lround(m[i]->cap_h * 14.0 / cap);
+				w[k].cap_y = m[i]->cap_y - (w[k].cap_h - m[i]->cap_h) / 2;
+				r[n++] = space_of(gap, &pad[2 * k + 1]);
+				r[n] = (run){ say[i], 0, &w[k] };
+				at += gap + drawn_w(r[n++].m, 14.0);
+			} else {
+				r[n++] = space_of(LETTER, &pad[2 * k + 1]);
+				r[n] = line_of(say[i], up[2 * k + 1], 0);
+				at += (1 + r[n].n) * LETTER;
+				n++;
+			}
+		}
+		small(r, n, false, y + row * DECK_ROW, ms, gone);
+	}
+}
+
+static void box(int x0, int x1, int y0, int y1, int r, int g, int b, double a)
+{
+	const int k = (int)(a * 256.0);
+	int x, y;
+
+	for (y = y0 < 0 ? 0 : y0; y < y1 && y < DECK_H; y++)
+		for (x = x0; x < x1; x++) {
+			uint32_t *p = g_page + (size_t)y * DECK_W + x, c = *p;
+
+			*p = ((c >> 16 & 255) * (uint32_t)(256 - k) + (uint32_t)(r * k)) >> 8 << 16 |
+			     ((c >> 8 & 255) * (uint32_t)(256 - k) + (uint32_t)(g * k)) >> 8 << 8 |
+			     ((c & 255) * (uint32_t)(256 - k) + (uint32_t)(b * k)) >> 8;
+		}
+}
+
+uint32_t *deck_page(void)
+{
+	if (!g_page) g_page = calloc(DECK_W * DECK_H, sizeof *g_page);
+	if (!g_hi) g_hi = malloc(DECK_W * DECK_H * sizeof *g_hi);
+	if (!g_sub) g_sub = malloc(HALF_W * HALF_H * sizeof *g_sub);
+	if (!g_done) g_done = malloc(DECK_W * DECK_H * sizeof *g_done);
+	return g_hi && g_sub && g_done ? g_page : NULL;
+}
+
+void deck_reset(bool still, uint64_t now)
+{
+	const bool begun = D.begun;
+
+	memset(&D, 0, sizeof D);
+	D.begun = begun;
+	D.still = still;
+	D.since = D.at = now;
+	tape_begin();
+}
+
+const char *deck_cut(void)
+{
+	const char *cut = D.cut;
+
+	D.cut = NULL;
+	return cut;
+}
+
+double deck_shown(void) { return D.show; }
+
+double deck_ctl(double ctl, bool up, double dt)
+{
+	return up ? fmin(1, ctl + dt / DECK_IN_MS) : fmax(0, ctl - dt / DECK_OUT_MS);
+}
+
+/* Towards `to` over about `ms`, whatever the frame rate */
+static double nearer(double v, double to, double dt, double ms)
+{
+	v += (to - v) * (1.0 - exp(-dt * 3.0 / ms));
+	return fabs(v - to) < .004 ? to : v;
+}
+
+const uint32_t *deck_draw(const deck_view *v, uint64_t now)
+{
+	static const char *const TOP[] = { "PLAY >", "STILL", "JOG", "REW <<", "FF >>", "SLOW >", "SET START", "SET END" };
+	const uint64_t ms = now % 3600000u;
+	const double dt = now - D.at < 100 ? (double)(now - D.at) : 100;
+	const bool winds = v->kind == DECK_REW || v->kind == DECK_FF, sets = v->kind >= DECK_SET_START;
+	const bool stands = v->kind == DECK_STILL || v->kind == DECK_JOG || sets, other = v->top && !sets;
+	double gone, ui_gone, k, passed;
+	char under[16], top[DECK_WORD], name[40];
+	tape_look l;
+	uint32_t *raw;
+	int i, j, x, y, ow, oh;
+
+	if (!deck_page()) return NULL;
+	D.en = v->en;
+	D.word = v->word;
+	if (v->kind != D.kind || !D.begun) {
+		if (winds && D.kind != DECK_REW && D.kind != DECK_FF) tape_begin();
+		D.kind = v->kind;
+		D.since = D.still ? now - DECK_STOOD - DECK_FADE : now;
+	}
+	D.at = now;
+	passed = (double)(now - D.since);
+	if (D.still) {
+		D.worn = v->kind == DECK_REW ? .6 : 0;
+		D.show = 1;
+	} else {
+		D.worn = nearer(D.worn, v->kind == DECK_REW ? tape_worn(tape_speed((uint64_t)passed)) : 0, dt, 600);
+		D.show = nearer(D.show, winds || v->kind == DECK_SLOW ? 1 : v->ctl, dt, DECK_IN_MS);
+	}
+
+	/* Every other line a little darker */
+	if (!winds)
+		for (y = 2; y < DECK_H; y += 4)
+			for (i = 0; i < DECK_W * 2; i++) {
+				uint32_t *p = &g_page[y * DECK_W + i];
+
+				*p -= *p >> 3 & 0x1f1f1f;
+			}
+
+	if (!D.begun) {
+		/* The noise and the memory of the look, made at its first picture */
+		const tape_look none = { 0 };
+
+		if (!tape_draw(g_page, HALF_W, HALF_H, DECK_W * 4, 4, &none, 0, &ow, &oh)) return NULL;
+		D.begun = true;
+	}
+	/* words() puts them in T.raw, which is of the look's own size */
+	if (T.cap < DECK_W * DECK_H) {
+		float *t = realloc(T.text, DECK_W * DECK_H * sizeof *t);
+		uint32_t *a = realloc(T.raw, DECK_W * DECK_H * sizeof *a), *b = realloc(T.out, DECK_W * DECK_H * sizeof *b);
+
+		if (t) T.text = t;
+		if (a) T.raw = a;
+		if (b) T.out = b;
+		if (!t || !a || !b) return NULL;
+		T.cap = DECK_W * DECK_H;
+	}
+	raw = T.raw;
+	T.raw = g_page;
+
+	gone = winds || v->kind == DECK_SLOW || sets ? 0 : v->kind == DECK_JOG ? clamp((passed - DECK_STOOD) / DECK_FADE, 0, 1) : 1 - D.show;
+	if (other) gone = v->top_gone;
+	ui_gone = winds || (v->kind == DECK_JOG && v->ctl <= 0) ? 1 : fmax(1 - D.show, v->rise);
+	small_line(v->title, false, 30, 36, ms, ui_gone);
+	if (ui_gone < 1 && v->say[DECK_B]) {
+		for (y = 0; y < 74; y++)
+			box(0, DECK_W, 380 + y, 381 + y, 0, 0, 0, .72 * (1 - ui_gone) * (y < 10 ? y / 10. : y > 64 ? (74 - y) / 10. : 1));
+		small_keys(DECK_KEY, v->say, DECK_KEYS / 4, 394, ms, ui_gone);
+	}
+	if (v->over) v->over(ms);
+	memcpy(g_hi, g_page, DECK_W * DECK_H * sizeof *g_hi);
+	T.raw = raw;
+
+	if (other) snprintf(under, sizeof under, "%s", v->under ? v->under : "");
+	else if (v->kind != DECK_SLOW && (v->kind != DECK_PLAY || fabs(v->rate - 1) <= .01)) snprintf(under, sizeof under, "%s", v->time ? v->time : "");
+	else if (fabs(v->rate - .5) < .01) snprintf(under, sizeof under, "1/2X");
+	else snprintf(under, sizeof under, "%gX", v->rate);
+	k = winds ? .7 : v->kind == DECK_STILL || v->kind == DECK_JOG || v->kind == DECK_SLOW ? 1 : 0;
+	tape_name(v->title ? v->title : "", name, sizeof name, 24);
+	{
+		char up[DECK_WORD];
+		run said = line_of(v->top ? v->top : TOP[v->kind], up, 0);
+
+		snprintf(top, sizeof top, "%s", up);
+		if (said.m) {
+			/* Drawn words, larger, on the page all four are taken from */
+			T.raw = g_hi;
+			words(&said, 1, true, 28, 2, DECK_W, DECK_H, ms, gone, false);
+			T.raw = raw;
+			top[0] = 0;
+		}
+	}
+	l = (tape_look){ .k = k, .worn = D.worn, .forward = v->kind != DECK_REW, .top = top, .under = under,
+	                 .foot = winds ? name : v->foot, .slow = !winds, .slow_ms = (uint64_t)passed, .gone = gone,
+	                 .foot_gone = winds || v->foot ? 0 : 1, .still = stands ? DECK_STOOD : 0, .still_y = .5 };
+	for (j = 0; j < 2; j++)
+		for (i = 0; i < 2; i++) {
+			const uint32_t *o;
+
+			for (y = 0; y < HALF_H; y++) {
+				const uint32_t *from = &g_hi[(2 * y + j) * DECK_W + i];
+
+				for (x = 0; x < HALF_W; x++) g_sub[y * HALF_W + x] = from[2 * x];
+			}
+			if (!(o = tape_draw(g_sub, HALF_W, HALF_H, HALF_W * 4, 4, &l, ms, &ow, &oh))) return NULL;
+			for (y = 0; y < HALF_H; y++) {
+				uint32_t *to = &g_done[(2 * y + j) * DECK_W + i];
+
+				for (x = 0; x < HALF_W; x++) to[2 * x] = o[y * HALF_W + x] | 0xff000000u;
+			}
+		}
+	lit_bar(g_done, DECK_W, 450, 28, DECK_W - 28, v->len > 0 ? v->at / v->len : 0, v->len > 0 ? v->from / v->len : 0,
+	        v->len > 0 ? v->to / v->len : 0, v->len > 0 ? fmax(0, 1 - v->rise * 3) * (winds || stands ? 1 : D.show) : 0, ms);
+	for (i = 0; i < DECK_W * DECK_H; i++) g_done[i] |= 0xff000000u;
+	return g_done;
 }
 
 void tape_free(void)
@@ -755,6 +1045,11 @@ void tape_free(void)
 	T.raw = T.out = NULL;
 	T.text = NULL;
 	T.cap = 0;
+	free(g_page);
+	free(g_hi);
+	free(g_sub);
+	free(g_done);
+	g_page = g_hi = g_sub = g_done = NULL;
 }
 
 void tape_name(const char *path, char *out, size_t cap, int most)

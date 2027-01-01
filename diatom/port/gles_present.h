@@ -507,9 +507,8 @@ void PORT_FN(border)(const uint8_t *bgra, int w, int h)
 	free(copy);
 }
 
-void PORT_FN(overlay)(const uint8_t *bgra, int w, int h, unsigned ms)
+static void overlay_set(const uint8_t *bgra, int w, int h, unsigned ms)
 {
-	pthread_mutex_lock(&g_mx);
 	if (!bgra || ms == 0 || w <= 0 || h <= 0) {
 		g_ov = NULL;
 		g_ov_until = 0;
@@ -522,6 +521,25 @@ void PORT_FN(overlay)(const uint8_t *bgra, int w, int h, unsigned ms)
 		g_ov_h = h;
 		g_ov_until = diatom_port_now_us() + (uint64_t)ms * 1000ull;
 		g_ov_dirty = true;
+	}
+}
+
+void PORT_FN(overlay)(const uint8_t *bgra, int w, int h, unsigned ms)
+{
+	pthread_mutex_lock(&g_mx);
+	overlay_set(bgra, w, h, ms);
+	g_ov_controls = false;
+	pthread_mutex_unlock(&g_mx);
+}
+
+void PORT_FN(controls)(const uint8_t *bgra, int x, int y, int w, int h)
+{
+	pthread_mutex_lock(&g_mx);
+	if (bgra || g_ov_controls) {
+		overlay_set(bgra, w, h, OV_STAYS);
+		g_ov_controls = bgra != NULL;
+		g_ov_x = x;
+		g_ov_y = y;
 	}
 	pthread_mutex_unlock(&g_mx);
 }

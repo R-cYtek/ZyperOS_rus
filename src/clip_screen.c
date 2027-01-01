@@ -108,7 +108,7 @@ static void clip_menu_draw(clip_menu *m, unsigned now)
 		row[k] = (ds_bottom_row){ .word = row_word(k), .dead = k == ROW_VIDEO && !m->video };
 	row[ROW_SPEED].value = speed;
 	row[ROW_LOOP].value = T(loops[m->loop]);
-	row[ROW_VHS].value = T(vidtape_on(true) ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE);
+	row[ROW_VHS].value = T(vidtape_on(VT_OF_CLIP) ? S_MENU_ON_TITLE : S_MENU_OFF_TITLE);
 	row[ROW_SLEEP].value = music_sleep_text();
 	ds_bottom_menu_draw(m->a->r, &b, now);
 }
@@ -308,7 +308,7 @@ static void menu_over(app *a, void *ctx)
 			switch (m->sel) {
 			case ROW_SPEED: m->speed = vplay_speed_after(m->speed, d); break;
 			case ROW_LOOP:  m->loop = (m->loop + d + 3) % 3; loop_set = true; break;
-			case ROW_VHS:   vidtape_turn(true); break;
+			case ROW_VHS:   vidtape_turn(VT_OF_CLIP); break;
 			case ROW_SLEEP:
 				music_sleep_turn(d);
 				/* The end of a clip is seconds away */
@@ -355,7 +355,7 @@ static void menu_over(app *a, void *ctx)
 		/* A loop first: a part of it is asked for as the clip goes on, and
 		 * what else was picked is done in its place */
 		plat_resident_line("SETCLIP\tdo=speed\tclipto=%d", (int)lround(m->speed * 100));
-		plat_resident_line("SETCLIP\tdo=vhs\tclipto=%d", vidtape_on(true));
+		plat_resident_line("SETCLIP\tdo=vhs\tclipto=%d", vidtape_on(VT_OF_CLIP));
 		if (loop_set) plat_resident_line("SETCLIP\tdo=loop\tloop=%d", ask && m->loop == 2 ? 0 : m->loop);
 		if (ask) plat_resident_line("SETCLIP\tdo=%s", ask);
 		game_go_on(a, m->bg);
@@ -540,7 +540,7 @@ int clip_open(album_state *st, int at)
 			end = CLIP_END_NOT;
 		} else {
 			music_sleep_for(stand);
-			end = launch_clip(a, shelf, &sys_games(&a->view[shelf])->items[game], m.path, file,
+			end = launch_clip(a, shelf, &sys_games(&a->view[shelf])->items[game], m.path, m.name, file,
 			                  (prev >= 0 ? 1 : 0) | (next >= 0 ? 2 : 0), menu_over, &m, why, sizeof why);
 			music_sleep_for(NULL);
 		}
@@ -563,10 +563,12 @@ int clip_open(album_state *st, int at)
 	return at;
 }
 
-void clip_menu_shot(album_state *st, int at, bool played, int loop)
+void clip_menu_shot(album_state *st, int at, bool played, int loop, bool end)
 {
 	const alb_item *it = album_at(st, at);
-	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = loop, .speed = 1.0 };
+	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = loop, .speed = 1.0, .sel = end ? ROW_LOCK : 0 };
+
+	m.first = ds_bottom_menu_first(0, m.sel, ROWS);
 
 	album_words(st, it, m.name, sizeof m.name, m.facts, sizeof m.facts);
 	if (played) played_draw(&m, anim_now());

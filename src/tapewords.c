@@ -80,14 +80,8 @@ bool tapewords_write(const char *path)
 	static const struct { const char *key; str_id said; } PLAIN[] = {
 		{ "REW <<", S_HOTKEYS_REWIND }, { "FF >>", S_HOTKEYS_FFWD }, { "SLOW >", S_SPEED_G_SLOW }
 	};
-	/* A clip's buttons, in the words the films' player has for them */
-	static const struct { const char *key; str_id said; } KEYS[] = {
-		{ "BACK", S_CONTROLS_BACK }, { "PAUSE", S_MP4_HINT_PAUSE }, { "PLAY", S_MP4_HINT_PLAY }, { "SLOW", S_MP4_HINT_SLOW },
-		{ "NORMAL", S_MP4_HINT_NORMAL }, { "DETAILS", S_GAMES_DETAILS }, { "SEEK", S_MP4_HINT_SEEK }, { "CLIP", S_MP4_HINT_CLIP },
-		{ "REWIND", S_HOTKEYS_REWIND }
-	};
 	static const char ONE[] = "0123456789:.-/+ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-	const int n = (int)(sizeof SAID / sizeof *SAID + sizeof PLAIN / sizeof *PLAIN + sizeof KEYS / sizeof *KEYS + sizeof ONE - 1 + 1);
+	const int n = (int)(sizeof SAID / sizeof *SAID + sizeof PLAIN / sizeof *PLAIN + sizeof ONE - 1 + 1);
 	TTF_Font *f = ui_face_at(PT, true);
 	char tmp[256];
 	out o;
@@ -101,7 +95,6 @@ bool tapewords_write(const char *path)
 	put16(&o, (unsigned)n);
 	for (i = 0; i < sizeof SAID / sizeof *SAID; i++) entry(&o, f, false, T_en(SAID[i]), T(SAID[i]));
 	for (i = 0; i < sizeof PLAIN / sizeof *PLAIN; i++) entry(&o, f, true, PLAIN[i].key, T(PLAIN[i].said));
-	for (i = 0; i < sizeof KEYS / sizeof *KEYS; i++) entry(&o, f, false, KEYS[i].key, T(KEYS[i].said));
 	for (i = 0; ONE[i]; i++) entry(&o, f, true, (char[]){ ONE[i], 0 }, (char[]){ ONE[i], 0 });
 	entry(&o, f, true, "|", " \xc2\xb7 ");
 	if (fclose(o.f)) o.ok = false;

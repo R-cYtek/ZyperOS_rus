@@ -30,9 +30,10 @@ void clip_saved(const char *path);
 void clip_trimmed(void);
 void clip_trimmed_in(album_state *st);
 
-/* --album viewer-clip-menu, viewer-clip-played: its menu over picture `at`, or
- * the one while its game is played on from it, for a shot */
-void clip_menu_shot(album_state *st, int at, bool played, int loop);
+/* --album viewer-clip-menu, viewer-clip-menu-end, viewer-clip-played: its menu
+ * over picture `at`, on its last row, or the one while its game is played on
+ * from it, for a shot */
+void clip_menu_shot(album_state *st, int at, bool played, int loop, bool end);
 /* The video at `at` on MP4's player, as vplay_side_shot has it */
 void clip_video_shot(album_state *st, int at, const char *what);
 /* Why the clip at `at` is not played, the `k`-th of the messages, for a shot */

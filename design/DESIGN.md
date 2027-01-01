@@ -13245,7 +13245,9 @@ those in sight. What MP4 was playing makes way, and is back at its second as
 the recording stops, playing if it played, paused if it was paused. A file that
 will not play closes the player and says "Cannot play" and its name. Details
 has only what can be done with this one: Save This Frame, Trim and Name are for
-a recording on the card, and not for one in Recently Deleted. The still and the
+a recording on the card, and not for one in Recently Deleted. VHS Effect is off
+for a recording until it is turned on, as for a film, and on for a clip of a
+rewind until it is turned off; each of the three keeps its own. The still and the
 length are read from the file's own boxes on the art worker and as the card is
 read (src/vidstill.h), some twenty reads of a few bytes and one of the picture,
 so there is no cache of them; and a still is decoded only when it is a PNG or a
@@ -13283,15 +13285,25 @@ is its picture alone. **A** in the viewer plays it (src/clip_screen.h):
 
 | Key | In the clip |
 |---|---|
-| A | holds it, and plays on; STILL while held |
-| L2, R2 held | back and ahead at about 4x, with sound |
+| A | holds it, and plays on |
+| L2, R2 held | back and ahead at 4x, with sound |
 | Left, Right | 5 seconds, or a picture while held still; kept down, end to end in 2 seconds, silent |
 | Y | slow motion |
 | L1, R1 | the clip before and after |
 | X | its menu |
 | B | the viewer, on the clip last shown |
 
-The time bar is there with a key and goes while it plays. The menu is the bottom
+Its controls are a film's (11.93) *(2027-01-01)*: the line at the top, the play
+disc on one that stands, the foot with its bar, its two times and its keys, and
+the pill of a held L2 or R2, with the same height, place, colors and letters, and
+they come and go as a film's do. Only a word for another key is its own: Slow in
+Fill's place, Clip in Episode's. Diatom plays the clip and has no font and no
+theme, so there is one source: the launcher draws each part with the code that
+draws it over a film, as the clip starts, in the theme, the language and the size
+of the screen that are on (src/clipcontrols.c), and Diatom puts the parts
+together (diatom/src/clipfoot.c). With VHS Effect on one code draws them for both
+(diatom/src/tapelook.c, `deck_draw`). `make check-clipcontrols` holds the two
+beside each other, dot for dot. The menu is the bottom
 menu (11.3): **Play from Here**, the game played on from that moment; **Loop**, Off, Whole Clip or Part; **Save This Frame**;
 **Trim**, A at its start and A at its end, a new clip; **Name**, kept in the
 file and not in its name; **Export as Video**, an MP4 beside it. What it saves
@@ -17371,8 +17383,10 @@ goes on, and nothing is said of the file: only at 1x or slower does it say Too
 big. The next card counts the seconds that pass, not the video's.
 
 **MENU on a video** is the video's, over its picture: **Repeat**,
-**Equalizer**, **Lock Screen**, **Rescan Folder** and **Quit**. On a Videos page
-it has the same rows, Repeat first, and none of the songs' (11.14).
+**Equalizer**, **Lock Screen**, **Rescan Folder**, **Controls** (MENU > Controls
+on MP4's page, and B is the video's menu again) and **Quit**. Quit is under the
+panel's edge on a 480-line screen, as on a song, and X does it from any row. On
+a Videos page it has the same rows, Repeat first, and none of the songs' (11.14).
 
 **Search**, the Videos page's last row, finds shows and films by name, and an
 episode by its title or with its show's name and number ("night ferry s1 e3"),
