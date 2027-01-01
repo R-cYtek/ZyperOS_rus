@@ -229,6 +229,6 @@
  "Desktop OpenGL": "Настольный OpenGL",
  "Some ports need it": "Нужен некоторым портам",
  "Not known yet": "Пока неизвестно",
- "driver|open": "driver|открытый",
- "driver|the maker's": "driver|от производителя"
+ "driver|open": "открытый",
+ "driver|the maker's": "от производителя"
 }
