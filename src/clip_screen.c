@@ -563,10 +563,12 @@ int clip_open(album_state *st, int at)
 	return at;
 }
 
-void clip_menu_shot(album_state *st, int at, bool played, int loop)
+void clip_menu_shot(album_state *st, int at, bool played, int loop, bool end)
 {
 	const alb_item *it = album_at(st, at);
-	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = loop, .speed = 1.0 };
+	clip_menu m = { .a = st->a, .st = st, .it = it, .video = true, .loop = loop, .speed = 1.0, .sel = end ? ROW_LOCK : 0 };
+
+	m.first = ds_bottom_menu_first(0, m.sel, ROWS);
 
 	album_words(st, it, m.name, sizeof m.name, m.facts, sizeof m.facts);
 	if (played) played_draw(&m, anim_now());

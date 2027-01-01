@@ -1091,7 +1091,9 @@ void vplay_shot(app *a, int al, int ep, int what)
 		if (what == 20) {
 			static vmore_ctx c;
 			bottom_run b = { .ctx = &c };
+			bool take;
 
+			loop_turn(1, &take);
 			b.m.sel = VM_VHS;
 			vmore_rows(&b);
 			vidtape_menu(&b.m);

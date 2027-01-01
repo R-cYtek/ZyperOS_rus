@@ -2324,6 +2324,7 @@ _ALBUM_CLIPS["Screenshots/SNES/Super Metroid (USA) %s 21.41.10.clip" % _today] =
     clip_png(scene_png(256, 224, (60, 40, 80), (40, 80, 70), (240, 200, 90)), 30000)
 for _name, _arg in (("album-clips-library", "library"), ("album-videos", "videos"), ("album-clip", "viewer-clip"), ("album-clip-sheet", "sheet-clip"),
                     ("album-clip-menu", "viewer-clip-menu"), ("album-clip-menu-part", "viewer-clip-menu-part"),
+                    ("album-clip-menu-end", "viewer-clip-menu-end"),
                     ("album-clip-played", "viewer-clip-played"),
                     *(("album-clip-said-%d" % _k, "viewer-clip-said-%d" % _k) for _k in range(4))):
     EXTRA.setdefault(_name, ("demo", "PS1", ["--album", _arg]))
@@ -3406,7 +3407,7 @@ for _script, _pages in (("Star Farm.sh", 5), ("Lone Key.sh", 3), ("Odd Keys.sh",
 # the Controls pages that then say a hold (In a game, Anywhere, a port's In a
 # game) and the tutorial's POWER step, the setting on for each shot alone
 for _name, _shot in (("controls-2-hold", ("demo", "PS1", ["--controls", "2"])),
-                     ("controls-5-hold", ("demo", "PS1", ["--controls", "5"])),
+                     ("controls-7-hold", ("demo", "PS1", ["--controls", "7"])),
                      ("tour-power-hold", ("demo", "PS1", ["--tour", "power", "1800"])),
                      ("port-plain-0-hold", ("portdocs", "PRT", ["--screen", "games", "--gamecontrols", "0",
                                                                 "PRT"]))):

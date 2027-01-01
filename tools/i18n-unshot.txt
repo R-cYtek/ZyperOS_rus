@@ -798,3 +798,4 @@ tape.saving_video  # drawn by Diatom over a game, from the file the launcher dra
 tape.b_cancels  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.practice  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
 tape.menu_save  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
+tape.menu_back  # drawn by Diatom over a game, from the file the launcher draws (src/tapewords.c, make check-tapewords)
