@@ -906,7 +906,7 @@ void vplay_shot(app *a, int al, int ep, int what)
 	if (ep >= b->n) ep = b->n - 1;
 	video_title(paths[ep], mn.title, sizeof mn.title);
 	/* A game's recording by itself, slow or not, in place of the show */
-	if (what == 32) {
+	if (what >= 32) {
 		paths[0] = SHOT_DIR "/SNES/Super Metroid (USA) 2026-11-20 21.39.02.mp4";
 		mp4c_shot_videos(paths, 1, ep = 0, &mn);
 	} else mp4c_shot_videos(paths, b->n, ep, &mn);
@@ -941,7 +941,7 @@ void vplay_shot(app *a, int al, int ep, int what)
 	}
 	if (what >= 19) {
 		vidtape_reset(true);
-		if ((what <= 23) != vidtape_on(what == 32)) vidtape_turn(what == 32);
+		if ((what <= 23 || what == 33) != vidtape_on(what >= 32)) vidtape_turn(what >= 32);
 		if (what == 21 || what == 24) mp4c_wind(what == 21 ? -8 : 16);
 		if (what == 23 || what == 25 || what == 31) part_choose(false);
 		if (what == 31) g_way.choosing = 2;

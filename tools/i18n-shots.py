@@ -1467,6 +1467,7 @@ for _name, _args, _files, _set in (
         ("video-part", ["--music", "video-player", "25", "4"], _ALL, _SEEN),
         ("video-part-end", ["--music", "video-player", "31", "4"], _ALL, _SEEN),
         ("video-clip", ["--music", "video-player", "32", "4"], _ALL, _SEEN),
+        ("video-tape-clip", ["--music", "video-player", "33", "4"], _ALL, _SEEN),
         ("video-player-more", ["--music", "video-player", "2", "4"], _ALL, _SEEN),
         ("video-player-more-end", ["--music", "video-player", "3", "4"], _ALL, _SEEN),
         ("video-from", ["--music", "video-player", "4", "4"], _ALL, _SEEN),
