@@ -3,10 +3,13 @@
 #include "video_player.h"
 #include "cliptrim.h"
 
+#include "albumgrid.h"
 #include "cheevos.h"
 #include "db.h"
 #include "ds/caption.h"
 #include "ds/mark.h"
+#include "farplay.h"
+#include "farvid.h"
 #include "hometoast.h"
 #include "menu_runner.h"
 #include "mp4_screen.h"
@@ -141,20 +144,40 @@ static struct {
 	int      index;         /* the queue's place it is a part of */
 } g_way = { .index = -1 };
 
-/* A game's recording that is open (vplay_side_open) */
+/* The one of Album's that is open (vplay_side_open) */
 static struct {
 	const vplay_side *s;
 	vplay_side_end how;
 	bool ended;
+	double at;              /* where it last was: a server that went quiet ends it there */
+	bool away;              /* a shot's: no answer */
+	char path[320];
 } g_side;
 
-/* A game's own video, by where the hotkey puts it. A music video is MP4's
- * "clip" (vidstate_clip) and plays as a film does. */
+static const vplay_far *far_one(void) { return g_side.s ? g_side.s->far : NULL; }
+
+/* A game's own video, as Album says, or by where the hotkey puts it. A music
+ * video is MP4's "clip" (vidstate_clip) and plays as a film does. */
 bool vplay_clip(void)
 {
 	const char *t = mp4c_track(mp4c_now()->index);
 
-	return t && !strncmp(t, SHOT_DIR "/", sizeof SHOT_DIR);
+	return g_side.s ? g_side.s->clip : t && !strncmp(t, SHOT_DIR "/", sizeof SHOT_DIR);
+}
+
+bool vplay_plays(void) { return far_one() ? farplay_moves() : mp4c_to_play(); }
+
+/* A key of the player's, or what else stops it for a moment */
+static void hold(void)
+{
+	if (far_one()) farplay_hold();
+	else if (mp4c_to_play()) mp4c_toggle();
+}
+
+static void go_on(void)
+{
+	if (far_one()) farplay_go();
+	else if (!mp4c_to_play()) mp4c_toggle();
 }
 
 void vplay_slow_turn(void) { mp4c_set_speed(fabs(mp4c_speed() - 0.5) < 0.01 ? 1.0 : 0.5); }
@@ -165,11 +188,14 @@ double vplay_wind(int d, unsigned now)
 
 	if (d != g_way.wind_d) { g_way.wind_d = d; g_way.wind_t0 = now; g_way.wind_of = mp4c_now()->index; }
 	/* A video that ran out under it: the next plays until it is held anew */
-	if (!d || g_way.wind_of != mp4c_now()->index) return 0;
+	if (!d || g_way.wind_of != mp4c_now()->index || far_one()) return 0;
 	g_way.stepped = false;
 	k = vplay_clip() ? 0 : (int)((now - g_way.wind_t0) / WIND_STEP_MS);
 	return d * (double)(4 << (k > 3 ? 3 : k));
 }
+
+bool vplay_jumps(void) { return far_one() != NULL; }
+const char *vplay_way_word(void) { return T(far_one() ? S_MP4_HINT_SEEK : S_HOTKEYS_REWIND); }
 
 void vplay_stepped(bool on) { g_way.stepped = on; }
 bool vplay_is_stepped(void) { return g_way.stepped; }
@@ -182,7 +208,7 @@ static void part_choose(bool trim)
 	g_way.trim = trim;
 	g_way.to = 0;
 	g_way.index = mp4c_now()->index;
-	if (mp4c_to_play()) mp4c_toggle();
+	hold();
 }
 
 bool vplay_choosing(void) { return g_way.choosing && g_way.index == mp4c_now()->index; }
@@ -221,14 +247,14 @@ bool vplay_choose_key(in_button key)
 	g_way.choosing = 0;
 	if (g_way.trim) {
 		g_side.s->trim(g_side.s->ctx, g_way.from, mn->at);
-		if (mn->state == MU_PAUSED) mp4c_toggle();
+		go_on();
 		return true;
 	}
 	g_way.to = mn->at;
 	/* A part goes round, so the whole of it does not */
 	if (mp4c_video_mode() == MUQ_REPEAT_ONE) video_repeat_set(MUQ_IN_ORDER);
 	mp4c_seek_by(g_way.from - mn->at);
-	if (mn->state == MU_PAUSED) mp4c_toggle();
+	go_on();
 	return true;
 }
 
@@ -258,7 +284,7 @@ static void loop_turn(int d, bool *take)
 
 bool vplay_tape(SDL_Renderer *r, const mu_now *mn, float k, const SDL_Rect *pic, const SDL_Rect *src)
 {
-	const bool clip = vplay_clip(), on = part_on(), plays = mp4c_to_play();
+	const bool clip = vplay_clip(), on = part_on(), plays = vplay_plays();
 	const double x = mp4c_winding(), at = mp4c_at_live();
 	vt_view v = { .ctl = k, .at = at, .len = mn->len, .rate = mp4c_speed(), .title = vplay_title(mn), .pic = *pic };
 
@@ -271,7 +297,7 @@ bool vplay_tape(SDL_Renderer *r, const mu_now *mn, float k, const SDL_Rect *pic,
 	v.key[0][0] = "B";     v.key[0][1] = T(S_CONTROLS_BACK);
 	v.key[1][0] = "A";
 	v.key[4][0] = "< / >"; v.key[4][1] = T(S_MP4_HINT_SEEK);
-	v.key[6][0] = "L2/R2"; v.key[6][1] = T(S_HOTKEYS_REWIND);
+	v.key[6][0] = "L2/R2"; v.key[6][1] = vplay_way_word();
 	if (vplay_choosing()) {
 		v.key[1][1] = T(g_way.choosing == 1 ? S_MP4_SET_START : S_MP4_SET_END);
 		return vidtape_draw(r, &v);
@@ -303,26 +329,53 @@ void vplay_wind_said(SDL_Renderer *r, int top)
 	ui_text(r, f, said, box.x + box.w - pad, ui_cap_y(f, box.y + h / 2), 1, UI_TEXT);
 }
 
-/* ---- a game's recording --------------------------------------------------------- */
+/* ---- one video, from Album ------------------------------------------------------- */
 
 bool vplay_side_on(void) { return g_side.s != NULL; }
+bool vplay_side_secret(void) { return g_side.s && g_side.s->secret; }
 const char *vplay_title(const mu_now *mn) { return g_side.s ? g_side.s->name : mn->title; }
+
+/* One that failed, said by the name the player has for it. A log is sent to
+ * others, and what a server's is called is not for them. */
+static void failed_say(const char *title)
+{
+	char said[256];
+
+	snprintf(said, sizeof said, T(S_MP4_VID_FAILED), title);
+	fprintf(stderr, "mp4: Cannot play %s\n", vplay_side_secret() ? g_side.path : title);
+	say(TOAST_FAILED, said);
+}
+
+/* It is asked for and played, a server's from second `at` */
+static bool side_play(double at)
+{
+	const vplay_far *far = far_one();
+
+	if (!far) snprintf(g_side.path, sizeof g_side.path, "%s", g_side.s->path);
+	else if (!far->open(g_side.s->ctx, g_side.path, sizeof g_side.path)) { failed_say(g_side.s->name); return false; }
+	g_side.ended = false;
+	g_side.at = at;
+	if (far) farplay_begin(far->len);
+	/* Before it plays: its sound waits for a picture that is looked at */
+	mp4c_video_show(true);
+	mp4c_aside(g_side.path, at);
+	return true;
+}
 
 vplay_side_end vplay_side_open(app *a, const vplay_side *s)
 {
-	mp4_exit how;
+	mp4_exit how = MP4_BACK;
 
 	/* The place MP4 is at is written before its queue makes way */
 	book_keep(true);
 	g_side.s = s;
 	g_side.how = VSIDE_BACK;
-	g_side.ended = false;
-	/* Before it plays: its sound waits for a picture that is looked at */
-	mp4c_video_show(true);
-	mp4c_aside(s->path);
-	how = mp4_now_screen(a);
+	if (side_play(0)) how = mp4_now_screen(a);
+	farplay_end();
 	g_side.s = NULL;
 	mp4c_aside_end();
+	/* After the player has its next word: its reads of this one end by that */
+	if (s->far) s->far->close();
 	return how == MP4_BACK ? g_side.how : VSIDE_AWAY;
 }
 
@@ -341,24 +394,17 @@ bool vplay_side_step(int d)
 	return true;
 }
 
-/* One that failed, said by the name the player has for it */
-static void failed_say(const char *title)
-{
-	char said[256];
-
-	snprintf(said, sizeof said, T(S_MP4_VID_FAILED), title);
-	fprintf(stderr, "mp4: %s\n", said);
-	say(TOAST_FAILED, said);
-}
-
 bool vplay_side_ended(void)
 {
 	const double len = mp4c_now()->len;
 
-	/* Opened again it would fail again, and again after that */
-	if (mp4c_take_failed()) { failed_say(g_side.s->name); return false; }
+	/* The question is next (vplay_side_stalled) */
+	if (far_one() && farvid_now() == FARVID_TIMEOUT) return true;
+	/* Opened again it would fail again, and again after that; or what was
+	 * here of it played, and its server gives no more */
+	if (mp4c_take_failed() || (far_one() && farvid_now() == FARVID_NO)) { failed_say(g_side.s->name); return false; }
 	g_side.ended = true;
-	mp4c_aside_held(g_side.s->path, len > 0.1 ? len - 0.1 : 0);
+	mp4c_aside_held(g_side.path, len > 0.1 ? len - 0.1 : 0);
 	return true;
 }
 
@@ -366,7 +412,82 @@ void vplay_side_press(void)
 {
 	if (g_side.ended) mp4c_seek_by(-mp4c_now()->at);
 	g_side.ended = false;
-	mp4c_toggle();
+	if (vplay_plays()) hold();
+	else go_on();
+}
+
+void vplay_side_still(SDL_Renderer *r, const SDL_Rect *box)
+{
+	int w = 0, h = 0, fw, fh;
+
+	if (!g_side.s || !g_side.s->still || SDL_QueryTexture(g_side.s->still, NULL, NULL, &w, &h) != 0) return;
+	alb_fit(w, h, box->w, box->h, false, &fw, &fh);
+	SDL_SetTextureScaleMode(g_side.s->still, SDL_ScaleModeLinear);
+	SDL_RenderCopy(r, g_side.s->still, NULL, &(SDL_Rect){ box->x + (box->w - fw) / 2, box->y + (box->h - fh) / 2, fw, fh });
+}
+
+void vplay_side_waits(SDL_Renderer *r, int cx, int cy)
+{
+	TTF_Font *f = ui_font(UI_F_META);
+	char who[96];
+	int w;
+
+	if (!far_one() || (farvid_now() != FARVID_AWAY && !g_side.away)) return;
+	snprintf(who, sizeof who, T(S_SHARE_WAITING_FOR), far_one()->who);
+	w = ui_text_width(f, who) + 56;
+	ui_round_rect(r, &(SDL_Rect){ cx - w / 2, cy + 72, w, 68 }, 18, ui_col(theme()->surface, 237));
+	ui_text(r, f, who, cx, ui_cap_y(f, cy + 72 + 34), 0, UI_TEXT);
+}
+
+typedef struct {
+	void (*under)(app *a, void *ctx);
+	char heading[320];
+	menu_style st;
+	bool again;
+} stalled_ctx;
+
+static int stalled_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	(void)max;
+	*heading = ((stalled_ctx *)ctx)->heading;
+	rows[0] = (menu_row){ T(S_GAMES_BACK), NULL, true };
+	rows[1] = (menu_row){ T(S_UPDATE_TRY_AGAIN), NULL, true };
+	return 2;
+}
+
+static menu_result stalled_key(app *a, void *ctx, in_button key, int sel)
+{
+	(void)a;
+	if (key != IN_ACCEPT) return MENU_STAY;
+	((stalled_ctx *)ctx)->again = sel == 1;
+	return MENU_DONE;
+}
+
+static void stalled_backdrop(app *a, void *ctx, float scrim)
+{
+	((stalled_ctx *)ctx)->under(a, NULL);
+	ui_scrim_k(a->r, 0, scrim);
+}
+
+static void stalled_words(stalled_ctx *c)
+{
+	snprintf(c->heading, sizeof c->heading, "%s\n%s", far_one()->stalled(), T(S_IMMICH_VIDEO_STALLED));
+}
+
+int vplay_side_stalled(app *a, void (*under)(app *a, void *ctx))
+{
+	const bool round = mp4c_aside_loops();
+	stalled_ctx c = { .under = under };
+
+	if (!far_one() || farvid_now() != FARVID_TIMEOUT) return 0;
+	stalled_words(&c);
+	c.st = (menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a), .backdrop = stalled_backdrop };
+	mp4_panel_run(a, &c.st, stalled_build, stalled_key, &c);
+	(void)mp4c_take_failed();
+	if (!c.again || !a->running || want_quit || g_mp4_gone) return -1;
+	if (!side_play(g_side.at)) return -1;
+	mp4c_aside_loop(round);
+	return 1;
 }
 
 /* ---- the next card, and the pill --------------------------------------------- */
@@ -427,6 +548,7 @@ bool vplay_step(unsigned now)
 	bool draw = said || g_vp.said;
 
 	if (heard) part_step();
+	if (heard && g_side.s && mp4c_named()) g_side.at = mn->at;
 	if (heard && vidsubs_step()) draw = true;
 	if (fill_moves(now)) draw = true;
 	g_vp.said = said;
@@ -680,7 +802,7 @@ static void vmore_rows(bottom_run *b)
 	vmore_ctx *c = b->ctx;
 	const mu_now *mn = mp4c_now();
 	const int track = video_index(mp4c_track(mn->index)), n = vidsubs_n(), on = vidsubs_on(), sound = vidsubs_sound_on();
-	const bool clip = vplay_side_on();
+	const vplay_side *side = g_side.s;
 	char left[48];
 	bool file;
 
@@ -690,7 +812,7 @@ static void vmore_rows(bottom_run *b)
 	/* What is left of it now, not where it was last kept */
 	c->words.facts[0] = '\0';
 	mpage_length((long long)((mn->len - mn->at) * 1000), left, sizeof left);
-	if (clip) snprintf(c->words.facts, sizeof c->words.facts, "%s", g_side.s->facts);
+	if (side) snprintf(c->words.facts, sizeof c->words.facts, "%s", side->facts);
 	else if (left[0]) snprintf(c->words.facts, sizeof c->words.facts, T(S_MP4_LEFT), left);
 	video_about_head(&b->m, &c->words);
 
@@ -704,7 +826,7 @@ static void vmore_rows(bottom_run *b)
 	snprintf(c->speed, sizeof c->speed, "%gx", SPEEDS[speed_at(mp4c_speed())]);
 	c->row[VM_SPEED] = (ds_bottom_row){ .word = T(S_MP4_SPEED), .value = c->speed };
 	{
-		const str_id LOOP[3] = { S_MENU_OFF_TITLE, clip ? S_ALBUM_CLIP_WHOLE : S_MP4_WHOLE_VIDEO, S_ALBUM_CLIP_PART };
+		const str_id LOOP[3] = { S_MENU_OFF_TITLE, vplay_clip() ? S_ALBUM_CLIP_WHOLE : S_MP4_WHOLE_VIDEO, S_ALBUM_CLIP_PART };
 
 		c->row[VM_LOOP] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_LOOP), .value = T(LOOP[loop_now()]) };
 	}
@@ -713,12 +835,16 @@ static void vmore_rows(bottom_run *b)
 	c->row[VM_SLEEP] = (ds_bottom_row){ .word = T(S_MP4_SLEEP), .value = music_sleep_text() };
 	c->row[VM_LOCK] = (ds_bottom_row){ .word = T(S_SYSMENU_MP4_LOCK) };
 	c->row[VM_FRAME] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_FRAME) };
-	c->row[VM_TRIM] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_TRIM), .dead = !clip || !g_side.s->trim || clip_trim_busy() };
+	c->row[VM_TRIM] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_TRIM), .dead = !side || !side->trim || clip_trim_busy() };
 	c->row[VM_NAME] = (ds_bottom_row){ .word = T(S_ALBUM_CLIP_NAME) };
 	c->n = 0;
 	for (int k = 0; k < VM_ROWS; k++) {
-		/* A clip has one sound and no words, and shows whole */
-		if (clip ? k == VM_SUBS || k == VM_AUDIO || k == VM_PICTURE : k == VM_FRAME || k == VM_TRIM || k == VM_NAME) continue;
+		/* One of Album's has one sound and no words; a clip shows whole;
+		 * and what cannot be done with this one is not said */
+		if (side && (k == VM_SUBS || k == VM_AUDIO)) continue;
+		if (k == VM_PICTURE && vplay_clip()) continue;
+		if ((k == VM_FRAME || k == VM_TRIM) && !(side && side->frame)) continue;
+		if (k == VM_NAME && !(side && side->rename)) continue;
 		c->id[c->n] = k;
 		c->row[c->n++] = c->row[k];
 	}
@@ -993,4 +1119,39 @@ void vplay_shot(app *a, int al, int ep, int what)
 		vmore_rows(&b);
 		ds_bottom_menu_draw(a->r, &b.m, anim_now());
 	}
+}
+
+void vplay_side_shot(app *a, const vplay_side *s, const char *what)
+{
+	const double len = s->far && s->far->len > 0 ? s->far->len : 34.2;
+	const char *path = s->far ? ".far/1" : s->path;
+	const bool waits = !strncmp(what, "wait", 4), stalled = !strcmp(what, "timeout");
+	mu_now mn = { .state = MU_PLAYING, .at = waits ? 0 : len * 0.35, .len = len, .vw = 256, .vh = 224 };
+
+	g_side.s = s;
+	g_side.away = !strcmp(what, "waits-away");
+	mp4c_shot_videos(&path, 1, 0, &mn);
+	if (waits) farplay_shot(DS_MS_HOLD_LOAD);
+	else mp4v_test_picture(a->r, mn.vw, mn.vh);
+	np_draw_video(a, mp4c_now(), strcmp(what, "playing") ? 1 : 0, 1);
+	if (stalled) {
+		stalled_ctx c = { 0 };
+		menu_row rows[2];
+		const char *heading;
+
+		stalled_words(&c);
+		stalled_build(&c, rows, 2, &heading);
+		ui_scrim(a->r, 0);
+		menu_draw(a, heading, rows, 2, 0, menu_std_width(a), ZYPEROS_ACCENT);
+	}
+	if (!strcmp(what, "details")) {
+		static vmore_ctx c;
+		bottom_run b = { .ctx = &c };
+
+		vmore_rows(&b);
+		ds_bottom_menu_draw(a->r, &b.m, anim_now());
+	}
+	g_side.s = NULL;
+	g_side.away = false;
+	farplay_end();
 }

@@ -56,7 +56,7 @@ static bool mapped(void)
 	return true;
 }
 
-static bool update_texture(SDL_Renderer *r, unsigned play)
+bool mp4v_update(SDL_Renderer *r)
 {
 	const mpf_slot *sl;
 	const uint8_t *y;
@@ -74,7 +74,6 @@ static bool update_texture(SDL_Renderer *r, unsigned play)
 	const bool tagged = g_head->picture[s].serial == serial;
 	const unsigned owner = tagged ? g_head->picture[s].play : 0;
 
-	if (play && owner != play) return false;
 	turn = tagged ? g_head->picture[s].turn : g_head->turn;
 	num = tagged ? g_head->picture[s].sar_num : g_head->sar_num;
 	den = tagged ? g_head->picture[s].sar_den : g_head->sar_den;
@@ -134,14 +133,11 @@ static bool update_texture(SDL_Renderer *r, unsigned play)
 	return true;
 }
 
-bool mp4v_update(SDL_Renderer *r) { return update_texture(r, 0); }
-
-static SDL_Texture *texture(SDL_Rect *src, unsigned held)
+SDL_Texture *mp4v_texture(SDL_Rect *src)
 {
 	if (src) *src = (SDL_Rect){ 0, 0, g_tw, g_th };
 	if (g_test) return g_tex;
-	if (!g_tex || !g_head || !g_verified) return NULL;
-	if (g_file != g_head->file && (!held || held != g_seen)) return NULL;
+	if (!g_tex || !g_head || !g_verified || g_file != g_head->file) return NULL;
 	/* The matrix the GPU's YUV shader uses, which SDL reads as it draws:
 	 * set for this picture each time it is asked for. */
 	SDL_SetYUVConversionMode(g_color == MPF_FULL  ? SDL_YUV_CONVERSION_JPEG
@@ -150,27 +146,11 @@ static SDL_Texture *texture(SDL_Rect *src, unsigned held)
 	return g_tex;
 }
 
-SDL_Texture *mp4v_texture(SDL_Rect *src) { return texture(src, 0); }
-
 SDL_Texture *mp4v_texture_of(SDL_Rect *src, unsigned play)
 {
-	SDL_Texture *t = texture(src, 0);
+	SDL_Texture *t = mp4v_texture(src);
 
 	return t && !g_test && play && g_play && g_play != play ? NULL : t;
-}
-
-SDL_Texture *mp4v_album_texture(SDL_Renderer *r, SDL_Rect *src, bool ready, unsigned play, unsigned *shown)
-{
-	/* On replay the player can say PLAYING before or after opening the
-	 * file. Only this viewer's own verified frame bridges that interval.
-	 * No extra texture, sleep or wait for a command acknowledgement. */
-	if (!ready && !*shown) return NULL;
-	if (play) update_texture(r, play);
-	if ((!play || g_play != play) && (!*shown || *shown != g_seen)) return NULL;
-	SDL_Texture *frame = texture(src, *shown);
-
-	if (frame) *shown = g_seen;
-	return frame;
 }
 
 static inline uint32_t to_byte(int v) { return v < 0 ? 0 : v > 255 * 65536 ? 255 : (uint32_t)v >> 16; }

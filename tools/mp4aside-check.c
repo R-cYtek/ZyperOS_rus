@@ -160,29 +160,29 @@ int main(int argc, char **argv)
 	mp4c_set_video_mode(MUQ_REPEAT_ONE);
 
 	/* Nothing before it */
-	mp4c_aside("Screenshots/SNES/a.mp4");
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
 	ck(mp4c_aside_on() && (mp4c_waiting() || mp4c_playing()), "a video is asked for");
 	turn();
 	ck(asked("PLAY\tpath=/card/Screenshots/SNES/a.mp4"), "and plays");
 	ck(mp4c_playing() && !mp4c_waiting() && mp4c_is_videos(), "as a video");
 	mp4c_toggle();
 	turn();
-	ck(g_play && mp4c_aside_play() == g_play, "pause keeps the Album PLAY number");
+	ck(g_play && mp4c_play_id() == g_play, "pause keeps the PLAY's number");
 	ck(asked("PAUSE") && mp4c_now()->state == MU_PAUSED, "held");
 	mp4c_toggle();
 	turn();
-	ck(mp4c_aside_play() == g_play, "resume keeps the Album PLAY number");
+	ck(mp4c_play_id() == g_play, "resume keeps the PLAY's number");
 	ck(asked("RESUME") && mp4c_playing(), "and on");
 	ends();
 	ck(!mp4c_playing() && !mp4c_waiting() && mp4c_now()->state == MU_STOPPED && !strstr(g_said, "PLAY"),
 	   "at its end it stops, whatever Repeat says");
 	mp4c_aside_end();
 	turn();
-	ck(!mp4c_aside_play(), "leaving Album clears the picture owner");
+	ck(!mp4c_play_id(), "leaving it, no picture is its");
 	ck(!mp4c_aside_on() && !mp4c_heard() && !mp4c_track(0) && !strstr(g_said, "PLAY"), "nothing was playing, and nothing is");
 	ck(asked("STOP") && !strcmp(g_state, "stopped"), "the daemon is told to stop");
 	/* Left in its middle, the same: never a video heard with no screen */
-	mp4c_aside("Screenshots/SNES/a.mp4");
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
 	turn();
 	mp4c_aside_end();
 	turn();
@@ -192,16 +192,16 @@ int main(int argc, char **argv)
 	 * another PLAY replaces it, including a replay of the very same file. */
 	for (int same = 0; same <= 1; same++) {
 		char late[512];
-		mp4c_aside("Screenshots/SNES/a.mp4");
+		mp4c_aside("Screenshots/SNES/a.mp4", 0);
 		turn();
 		unsigned old = g_play;
-		mp4c_aside(same ? "Screenshots/SNES/a.mp4" : "Screenshots/SNES/b.mp4");
+		mp4c_aside(same ? "Screenshots/SNES/a.mp4" : "Screenshots/SNES/b.mp4", 0);
 		snprintf(late, sizeof late, "ERROR\twhy=old\tpath=%s\tplay=%u\nSTATE\tstate=stopped\tpath=%s\tplay=%u\n",
 		         "/card/Screenshots/SNES/a.mp4", old, "/card/Screenshots/SNES/a.mp4", old);
 		g_said[0] = '\0';
 		say(late);
 		turn();
-		ck(g_play && g_play != old && mp4c_aside_play() == g_play, "replacement has its own PLAY number");
+		ck(g_play && g_play != old && mp4c_play_id() == g_play, "replacement has its own PLAY number");
 		ck(mp4c_playing() && !mp4c_take_failed() && !strstr(g_said, "STOP"),
 		   same ? "a late error cannot stop a replay" : "a late error cannot stop the next video");
 		say(late);
@@ -212,7 +212,7 @@ int main(int argc, char **argv)
 	turn();
 	/* A video can fail before the decoder identifies a picture. Only the
 	 * launcher knows it is a video, and will not ask for a next track. */
-	mp4c_aside("Screenshots/SNES/broken.mp4");
+	mp4c_aside("Screenshots/SNES/broken.mp4", 0);
 	turn();
 	g_said[0] = '\0';
 	say("ERROR\twhy=no picture\n");
@@ -229,11 +229,11 @@ int main(int argc, char **argv)
 	state();
 	turn();
 	g_said[0] = '\0';
-	mp4c_aside("Screenshots/SNES/a.mp4");
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
 	turn();
 	ck(asked("PLAY\tpath=/card/Screenshots/SNES/a.mp4\tat=0.0") && !strcmp(mp4c_track(0), "Screenshots/SNES/a.mp4") && !mp4c_track(1),
 	   "over music, the video alone");
-	mp4c_aside("Screenshots/SNES/b.mp4");
+	mp4c_aside("Screenshots/SNES/b.mp4", 0);
 	turn();
 	ck(asked("PLAY\tpath=/card/Screenshots/SNES/b.mp4"), "another in its place");
 	mp4c_aside_end();
@@ -280,7 +280,7 @@ int main(int argc, char **argv)
 	mp4c_toggle();
 	turn();
 	g_said[0] = '\0';
-	mp4c_aside("Screenshots/SNES/a.mp4");
+	mp4c_aside("Screenshots/SNES/a.mp4", 0);
 	turn();
 	mp4c_aside_end();
 	turn();

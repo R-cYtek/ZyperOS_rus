@@ -51,8 +51,13 @@ bool vplay_clip(void);
 /* Y on a clip: half its speed, or its own again */
 void vplay_slow_turn(void);
 /* L2 or R2 held (`d` below 0 back), 0 for neither: how fast it winds at `now`.
- * 4x, and on a film twice that every second and a half, to 32x. */
+ * 4x, and on a film twice that every second and a half, to 32x. Never one of a
+ * server's, of which only a part is here: vplay_jumps, and the word of the two. */
 double vplay_wind(int d, unsigned now);
+bool vplay_jumps(void);
+const char *vplay_way_word(void);
+/* It plays, or goes on by itself as soon as it can (mp4c_to_play, farplay.h) */
+bool vplay_plays(void);
 /* A picture was stepped to: until the next key, or it plays */
 void vplay_stepped(bool on);
 bool vplay_is_stepped(void);
@@ -68,29 +73,55 @@ bool vplay_tape(SDL_Renderer *r, const mu_now *mn, float k, const SDL_Rect *pic,
 /* How fast it winds, in a pill at the picture's top, without the effect */
 void vplay_wind_said(SDL_Renderer *r, int top);
 
-/* ---- a game's recording, from Captures ----
- * It plays beside MP4's queue (mp4c_aside), on the player films have, with a
- * clip's keys: L1 and R1 are the clips beside it, and it stays at its end. */
+/* ---- one video, from Album ----
+ * It plays beside MP4's queue (mp4c_aside), on the player films have: a game's
+ * recording with a clip's keys, and it stays at its end. L1 and R1 are the
+ * ones beside it. */
 typedef enum { VSIDE_BACK, VSIDE_PREV, VSIDE_NEXT, VSIDE_AWAY } vplay_side_end;
+/* One that its server gives as it plays (farplay.h), and the card never has */
 typedef struct {
-	const char *path;           /* from the card's root */
-	const char *name, *facts;   /* its words in Captures */
-	bool prev, next;            /* clips there are before it and after */
-	void (*frame)(void *ctx);   /* Save This Frame */
-	void (*trim)(void *ctx, double from, double to);   /* Trim; NULL where there can be none */
-	void (*rename)(void *ctx);  /* Name: `name` is the new one after it */
+	const char *who;            /* the server, as the screen calls it */
+	double len;                 /* as the server says, 0 where it does not */
+	/* Asks for it from the start, a second time too: what MP4 plays it by.
+	 * False for none. And the end of that, after the player has let go of it. */
+	bool (*open)(void *ctx, char *path, size_t n);
+	void (*close)(void);
+	const char *(*stalled)(void);    /* over "Video stalled": whose, or why there is no network */
+} vplay_far;
+typedef struct {
+	const char *path;           /* from the card's root; NULL for a server's */
+	const char *name, *facts;   /* its words in Album */
+	const vplay_far *far;       /* NULL for one of the card's */
+	bool clip;                  /* a game's recording, not a film */
+	bool secret;                /* its picture is for nobody's copy of the screen (private.h) */
+	SDL_Texture *still;         /* its own picture, up until the video's first; NULL for none */
+	bool prev, next;            /* there are some before it and after */
+	/* What can be done with it: Save This Frame and Trim, both NULL for one
+	 * that is no recording on the card and Trim alone where this handheld
+	 * makes no videos; and Name, after which `name` is the new one */
+	void (*frame)(void *ctx);
+	void (*trim)(void *ctx, double from, double to);
+	void (*rename)(void *ctx);
 	void *ctx;
 } vplay_side;
 vplay_side_end vplay_side_open(app *a, const vplay_side *s);
-/* One is open */
+/* One is open; and it is secret */
 bool vplay_side_on(void);
+bool vplay_side_secret(void);
 /* L1 or R1 on it: true when the player closes for another */
 bool vplay_side_step(int d);
-/* It played out, and stands at its end; false when it would not open or the
- * card stopped giving it, which is said, and the player closes */
+/* It played out, and stands at its end; false when it would not open, or the
+ * card or the server stopped giving it, which is said, and the player closes */
 bool vplay_side_ended(void);
+/* Its server went quiet: asked over `under` whether to try it again, from
+ * where it was. 0 where it did not, 1 where it plays again, -1 to close. */
+int vplay_side_stalled(app *a, void (*under)(app *a, void *ctx));
 /* A: from the start again when it stands at its end */
 void vplay_side_press(void);
+/* Until its first picture is here: its own in `box`, and, under the ring whose
+ * middle is (cx, cy), whom it waits for */
+void vplay_side_still(SDL_Renderer *r, const SDL_Rect *box);
+void vplay_side_waits(SDL_Renderer *r, int cx, int cy);
 /* What the player calls the video */
 const char *vplay_title(const mu_now *mn);
 
@@ -111,5 +142,10 @@ bool vplay_more(app *a, void (*under)(app *a, void *ctx));
  * Effect, 19 playing, 20 its Details, 21 rewound, 22 held, 23 the start of a
  * part chosen; and without it 24 run forward, 25 that start */
 void vplay_shot(app *a, int al, int ep, int what);
+
+/* One of Album's on it, for a shot: "playing" without the controls,
+ * "controls", "details"; and a server's that is on its way ("wait"), has no
+ * answer ("waits-away") or went quiet ("timeout") */
+void vplay_side_shot(app *a, const vplay_side *s, const char *what);
 
 #endif

@@ -4,11 +4,15 @@
 
 #include "../diatom/src/clipfile.h"
 #include "album_screen.h"
+#include "album_immich.h"
 #include "atomic.h"
 #include "aout_route.h"
 #include "device/desk.h"
 #include "ds/bottom_menu.h"
+#include "farvid.h"
 #include "i18n.h"
+#include "immichd.h"
+#include "immichvid.h"
 #include "ingame_screen.h"
 #include "keyboard.h"
 #include "launch_screen.h"
@@ -362,11 +366,20 @@ static void menu_over(app *a, void *ctx)
 
 /* ---- opened from Album --------------------------------------------------- */
 
-/* The clip beside place `at`, on the side `d`; -1 for none */
+bool clip_plays(const album_state *st, int i)
+{
+	const alb_item *it;
+
+	if (st->list_imm) return album_imm_ms(st, i) > 0;
+	it = album_at(st, i);
+	return it->kind == ALB_CLIP ? !st->list_del : it->kind == ALB_VIDEO && !it->lost;
+}
+
+/* The one that plays beside place `at`, on the side `d`; -1 for none */
 static int beside(const album_state *st, int at, int d)
 {
 	for (int i = at + d; i >= 0 && i < st->nlist; i += d)
-		if (album_at(st, i)->kind == ALB_CLIP || (album_at(st, i)->kind == ALB_VIDEO && !album_at(st, i)->lost)) return i;
+		if (clip_plays(st, i)) return i;
 	return -1;
 }
 
@@ -461,6 +474,36 @@ void clip_trimmed_in(album_state *st)
 	g_trimmed.n = 0;
 }
 
+/* A video of the Immich server's, whose transfer begins anew at each call */
+static bool immich_open(void *ctx, char *path, size_t n)
+{
+	return immvid_open(((const clip_menu *)ctx)->it->path + strlen(ALB_IMMICH_PATH), path, n);
+}
+
+static const char *immich_stalled(void) { return immichd_network() ? "Immich" : album_imm_reason(); }
+
+/* A recording of the card's, a deleted one's too, or a video of the server's,
+ * as MP4's player has it. Deleted, or not the card's, it is only looked at.
+ * `far` and `m` are its own for as long as it is open. */
+static vplay_side video_of(clip_menu *m, vplay_far *far, int at, bool prev, bool next)
+{
+	const album_state *st = m->st;
+	const bool card = !st->list_imm && !st->list_del;
+
+	*far = (vplay_far){ .who = "Immich", .len = m->it->ms / 1000.0, .open = immich_open,
+	                    .close = farvid_close, .stalled = immich_stalled };
+	return (vplay_side){
+		.path = m->path + strlen(P_CARD) + 1, .name = m->name, .facts = m->facts,
+		.far = st->list_imm ? far : NULL,
+		.clip = !strncmp(m->it->path, SHOT_DIR "/", sizeof SHOT_DIR),
+		.secret = alb_from_immich(m->it),
+		.still = st->view.t && st->view_for == at ? st->view.t : at < st->ntex ? st->tex[at].t : NULL,
+		.prev = prev, .next = next,
+		.frame = card ? frame_saved : NULL, .trim = card && m->video ? trimmed : NULL,
+		.rename = card ? renamed : NULL, .ctx = m,
+	};
+}
+
 int clip_open(album_state *st, int at)
 {
 	app *a = st->a;
@@ -480,11 +523,10 @@ int clip_open(album_state *st, int at)
 		album_path(&one, m.path, sizeof m.path);
 		album_words(st, &one, m.name, sizeof m.name, m.facts, sizeof m.facts);
 		if (one.kind == ALB_VIDEO) {
-			const vplay_side s = { .path = one.path, .name = m.name, .facts = m.facts, .prev = prev >= 0,
-			                       .next = next >= 0, .frame = frame_saved,
-			                       .trim = m.video ? trimmed : NULL, .rename = renamed, .ctx = &m };
 			static const clip_end ENDS[] = { [VSIDE_BACK] = CLIP_END_BACK, [VSIDE_PREV] = CLIP_END_PREV,
 			                                 [VSIDE_NEXT] = CLIP_END_NEXT, [VSIDE_AWAY] = CLIP_END_AWAY };
+			vplay_far far;
+			const vplay_side s = video_of(&m, &far, at, prev >= 0, next >= 0);
 
 			end = ENDS[vplay_side_open(a, &s)];
 		/* As a game's start: File Transfer and Share Games' games first */
@@ -529,6 +571,19 @@ void clip_menu_shot(album_state *st, int at, bool played, int loop)
 	album_words(st, it, m.name, sizeof m.name, m.facts, sizeof m.facts);
 	if (played) played_draw(&m, anim_now());
 	else clip_menu_draw(&m, anim_now());
+}
+
+void clip_video_shot(album_state *st, int at, const char *what)
+{
+	const alb_item one = *album_at(st, at);
+	clip_menu m = { .a = st->a, .st = st, .it = &one, .video = true };
+	vplay_far far;
+	vplay_side s;
+
+	album_path(&one, m.path, sizeof m.path);
+	album_words(st, &one, m.name, sizeof m.name, m.facts, sizeof m.facts);
+	s = video_of(&m, &far, at, beside(st, at, -1) >= 0, beside(st, at, 1) >= 0);
+	vplay_side_shot(st->a, &s, what);
 }
 
 void clip_said_shot(album_state *st, int at, int k)

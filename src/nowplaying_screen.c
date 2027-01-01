@@ -17,6 +17,7 @@
 #include "blur.h"
 #include "i18n.h"
 #include "keyhints.h"
+#include "farplay.h"
 #include "footline.h"
 #include "keyhints_draw.h"
 #include "keyrepeat.h"   /* repeat_stage: a second, three */
@@ -24,6 +25,7 @@
 #include "mp4video.h"
 #include "nowplaying_looks.h"
 #include "panel.h"
+#include "private.h"
 #include "sheetdoor.h"
 #include "topbar.h"
 #include "ui.h"
@@ -887,7 +889,7 @@ static void live_hold(bool locked)
 static bool live_poll(void)
 {
 	mp4_screen_poll();
-	return mp4c_video_page() && mp4c_to_play();
+	return mp4c_video_page() && vplay_plays();
 }
 
 /* Pictures are decoded only while somebody looks at them: none while the
@@ -1086,11 +1088,11 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 		h[n].key = "B"; h[n++].label = T(S_CONTROLS_BACK);
 		if (vplay_choosing()) {
 			h[n].key = "A"; h[n++].label = T(vplay_choosing_end() ? S_MP4_SET_END : S_MP4_SET_START);
-			h[n].key = "L2/R2"; h[n++].label = T(S_HOTKEYS_REWIND);
+			h[n].key = "L2/R2"; h[n++].label = vplay_way_word();
 			return n;
 		}
 		h[n].key = "A"; h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
-		h[n].key = "L2/R2"; h[n++].label = T(S_HOTKEYS_REWIND);
+		h[n].key = "L2/R2"; h[n++].label = vplay_way_word();
 		/* What Y makes of the picture; nothing where it is the screen's
 		 * shape already */
 		if (clip) { h[n].key = "Y"; h[n++].label = T(mp4c_speed() < 0.99 ? S_MP4_HINT_NORMAL : S_MP4_HINT_SLOW); }
@@ -1261,24 +1263,26 @@ static unsigned g_np_wait_ms;
 
 #define NPV_RING_MS 50           /* the ring's next step (ds_wait_ring) */
 
-/* The first picture on its way, as `tex` says it is not here: the ring that
- * Album's viewer has for it too, once it has taken **hold-load**, so one
- * that comes soon is never announced. None for a video that is paused, that
- * nothing here decodes, or whose pictures a panel over it has stopped. In
+/* The first picture on its way, as `tex` says it is not here, or a server's
+ * video with no more of it here: the ring, once it has taken **hold-load**, so
+ * one that comes soon is never announced. None for a video that is paused,
+ * that nothing here decodes, or whose pictures a panel over it has stopped. In
  * the middle of `box`; when it moves on. */
 static unsigned np_video_ring(SDL_Renderer *r, const SDL_Rect *box, bool plays, const SDL_Texture *tex)
 {
 	const unsigned now = plat_now_ms();
-	unsigned waited;
+	unsigned waited = farplay_waits();
 
-	if (tex || !plays || !mp4c_video_asked() || (mp4c_named() && mp4v_trouble(NULL, 0, NULL) == MPF_NO_PICTURE)) {
+	if ((tex && !waited) || !plays || !mp4c_video_asked() || (mp4c_named() && mp4v_trouble(NULL, 0, NULL) == MPF_NO_PICTURE)) {
 		g_np_wait_ms = 0;
 		return (unsigned)-1;
 	}
-	if (!g_np_wait_ms) g_np_wait_ms = now | 1;
+	if (tex) g_np_wait_ms = now - waited;
+	else if (!g_np_wait_ms) g_np_wait_ms = now | 1;
 	waited = now - g_np_wait_ms;
 	if ((int)waited < DS_MS_HOLD_LOAD) return DS_MS_HOLD_LOAD - ((int)waited > 0 ? waited : 0);
 	ds_wait_ring(r, box->x + box->w / 2, box->y + box->h / 2, now);
+	vplay_side_waits(r, box->x + box->w / 2, box->y + box->h / 2);
 	return NPV_RING_MS;
 }
 
@@ -1385,10 +1389,11 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	SDL_Rect pic, box;
 	unsigned wait = (unsigned)-1, ring;
 	int n, i, mark[NPV_MARKS], marks = 0;
-	const bool plays = mp4c_to_play();
+	const bool plays = vplay_plays();
 	const float fill = np_video_fills() ? vplay_fill() : 0;
 	Uint8 al;
 
+	if (vplay_side_secret()) private_mark();
 	k = k < 0 ? 0 : k > 1 ? 1 : k;
 	al = (Uint8)(255 * k + 0.5f);
 	/* The ground: the theme's with the controls, and pure black without, the
@@ -1434,8 +1439,12 @@ unsigned np_draw_video(app *a, const mu_now *mn, float k, float grow)
 	plat_video_under(tex, &src, &pic, bg);
 	ui_fit_frame();   /* the picture covers what was drawn (the host's fit check) */
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-	/* Before the first picture: its box, empty, so nothing jumps. */
-	if (!tex) ui_round_rect(r, &box, 0, (SDL_Color){ 0, 0, 0, 255 });
+	/* Before the first picture: its box, empty, so nothing jumps, or with
+	 * the still that Album has of it. */
+	if (!tex) {
+		ui_round_rect(r, &box, 0, (SDL_Color){ 0, 0, 0, 255 });
+		vplay_side_still(r, &box);
+	}
 
 	/* The home's header, as on every MP4 screen (2026-11-09): the clock at
 	 * the left, the marks at the right, and the title between them. It goes
@@ -1528,6 +1537,8 @@ static void np_seek_key(app *a, in_button b, mp4l_wind *wind)
 	mp4l_disc_seek(wind, play, plat_now_ms(), dir, before, mp4c_now()->at);
 }
 
+#define JUMP_S 10                /* L2 and R2 where a video does not wind */
+
 static mp4_exit mp4_now_screen_run(app *a)
 {
 	mp4l_wind previous = { 0 };
@@ -1584,6 +1595,16 @@ static mp4_exit mp4_now_screen_run(app *a)
 		if (mp4c_take_over()) {
 			if (!vplay_side_on()) { vplay_ended(); break; }
 			if (!vplay_side_ended()) break;
+		}
+		if ((b = vplay_side_stalled(a, np_video_under))) {
+			if (g_mp4_gone || !a->running) how = MP4_CLOSE;
+			if (b < 0) break;
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			memset(&drawn, 0, sizeof drawn);
+			ctl_until = plat_now_ms() + DS_MS_HOLD_CONTROLS;
+			continue;
 		}
 		over = video && vplay_step(plat_now_ms());
 		/* Pictures are decoded only while somebody looks at them. A video
@@ -1784,6 +1805,10 @@ static mp4_exit mp4_now_screen_run(app *a)
 			if (in_repeat(&a->in, IN_LEFT)) np_seek_key(a, IN_LEFT, &wind);
 			if (in_repeat(&a->in, IN_RIGHT)) np_seek_key(a, IN_RIGHT, &wind);
 		}
+		if (video && vplay_jumps() && !a->in.held[IN_MENU]) {
+			if (in_repeat(&a->in, IN_L2)) { moved_sound(a, IN_L2); mp4c_seek_by(-JUMP_S); }
+			if (in_repeat(&a->in, IN_R2)) { moved_sound(a, IN_R2); mp4c_seek_by(JUMP_S); }
+		}
 		/* X: a song's and a video's Details above; a book's here, with the
 		 * lock in it */
 		if (lock || (music || video ? mp4_keys_chord(a) : keys_more(a, np_under))) {
@@ -1841,7 +1866,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 			for (b = 0; b < IN_COUNT; b++)
 				if (a->in.pressed[b] && b != IN_VOLUP && b != IN_VOLDN &&
 				    b != IN_BRIGHTUP && b != IN_BRIGHTDN) { ctl_until = now + DS_MS_HOLD_CONTROLS; break; }
-			plays = mp4c_to_play();
+			plays = vplay_plays();
 			way = plays | mp4c_named() << 1;
 			want = !plays || (int)(ctl_until - now) > 0;
 			grows = np_video_grows();
