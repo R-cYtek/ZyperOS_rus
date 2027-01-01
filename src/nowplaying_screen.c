@@ -1309,8 +1309,8 @@ bool np_video_grows(void)
 {
 	SDL_Rect a, b, boxed = np_video_boxed();
 
-	/* Over the whole screen already */
-	if (np_video_fills() && vplay_filled()) return false;
+	/* Over the whole screen already; a recording is never filled */
+	if (np_video_fills() && vplay_filled() && !vplay_clip()) return false;
 	np_video_box(&boxed, 0, &a);
 	np_video_box(&boxed, 1, &b);
 	return !SDL_RectEquals(&a, &b);
