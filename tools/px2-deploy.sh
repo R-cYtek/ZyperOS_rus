@@ -81,10 +81,11 @@
 #    one before the launcher). mp4d, p2d: that program, which the launcher
 #    starts again when it needs it. gauge: gauge, which init starts again.
 #    /etc/asound.conf: what plays sound.
-#  - eq-port.sh, portstates.txt, portkeys, pico8/, openbor/, portmaster/, zyperos-update,
-#    zyperos-tests, zystream, zycast, the ports' equalizer: nothing; they are read at the
-#    next port (or System Update, or the next Share Screen: a share that
-#    runs ends when the player stops it, not in a deploy).
+#  - eq-port.sh, portstates.txt, portvulkan.txt, portkeys, pico8/, openbor/,
+#    portmaster/, zyperos-update, zyperos-tests, zystream, zycast, the ports'
+#    equalizer: nothing; they are read at the next port (or System Update, or
+#    the next Share Screen: a share that runs ends when the player stops it,
+#    not in a deploy).
 # After a restart the deploy waits for SSH and says which build each
 # restarted program runs.
 set -eu
@@ -401,7 +402,7 @@ plan() {
 		diatom | cores/*) diatom=1 launcher=1 ;;
 		mp4d) mp4d=1 ;;
 		p2d) p2d=1 ;;
-		eq-port.sh | portstates.txt | portkeys | zyperos-update | zyperos-tests | zyrec | zycap | zystream | zycast | bt-alsa.sh | pico8/* | openbor/* | portmaster/* | .files) later="$later $p" ;;
+		eq-port.sh | portstates.txt | portvulkan.txt | portkeys | zyperos-update | zyperos-tests | zyrec | zycap | zystream | zycast | bt-alsa.sh | pico8/* | openbor/* | portmaster/* | .files) later="$later $p" ;;
 		/etc/asound.conf) diatom=1 mp4d=1 launcher=1 ;;
 		/usr/sbin/gauge) gauge=1 ;;
 		/*) later="$later $p" ;;

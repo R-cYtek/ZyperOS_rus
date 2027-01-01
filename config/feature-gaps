@@ -501,7 +501,7 @@ smartpros | Save states in ports | unbuilt | the closed driver of its graphics c
 rg35xxsp | Save states in ports | unbuilt | its image has no SDL2 that can save a port yet // `package/sdl2-states` | board/80
 * | Save states in ports | unbuilt | its graphics driver does not let go of a port yet, and its kernel stops the clock of a saved one // `package/sdl2-states` and the clock library in `tools/portstate.c` | board/80
 pixel2 | Vulkan for ports | untried | it drew two games with the part put in by hand, and nobody has picked it from the menu yet // FNA3D (`BR2_PACKAGE_FNA3D=y`) and the second Mesa (`BR2_PACKAGE_MESA3D_VULKAN=y`) are in its image, and a start with no picture goes back to OpenGL
-r36s | Vulkan for ports | untried | it drew two games with the parts put in by hand, and nobody has picked it from the menu yet // `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its image's defconfig
+r36s | Vulkan for ports | untried | it drew three games with the parts put in by hand, and nobody has picked it from the menu yet // `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its image's defconfig
 g350 | Vulkan for ports | untried | nobody has started a port with it on a G350 yet // `BR2_PACKAGE_FNA3D=y` and `BR2_PACKAGE_MESA3D_VULKAN=y` in its image's defconfig
 r36splus | Vulkan for ports | untried | nobody has started a port with it on an R36S Plus yet // both parts are in the R36S's image, which it runs
 r36h | Vulkan for ports | untried | nobody has started a port with it on an R36H yet // both parts are in the R36S's image, which it runs

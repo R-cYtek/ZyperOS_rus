@@ -1425,6 +1425,16 @@ run_port() {
 			echo "port: Vulkan asked for, and no $PORT_FNA3D or no $8; OpenGL" >> "$LOG"
 		fi
 	fi
+	# A program on portvulkan.txt, which says why: where that Mesa looks for
+	# the vertices of a draw
+	local early= name
+	if [ "$vk" = vulkan ] && [ -s "$ZYPEROS_DIR/portvulkan.txt" ]; then
+		while read -r name; do
+			case $name in '' | '#'*) continue ;; esac
+			if grep -qwF -e "$name" -- "$1"; then early=$name; fi
+		done < "$ZYPEROS_DIR/portvulkan.txt"
+		[ -z "$early" ] || echo "port: $early writes its indices before it draws" >> "$LOG"
+	fi
 	# The port's own libraries that cannot load here: the system's over them,
 	# as with FNA3D above. Only in mounts of the port's own (PORT_ROOT):
 	# port_unmount looks at the first card alone, and a port can be on the
@@ -1483,6 +1493,7 @@ run_port() {
 				export __EGL_VENDOR_LIBRARY_FILENAMES=$PORT_VK_SET/egl.json GBM_BACKENDS_PATH=$PORT_VK_SET/gbm
 			fi
 			if [ -n "$turn" ]; then export ZYPEROS_VK_ROTATION=$turn; fi
+			if [ -n "$early" ]; then export PANVK_INDEX_RANGE_CPU=1; fi
 		  elif [ -n "$vk" ]; then
 			# PanVK on this GPU is not a conformant driver and starts only
 			# when told so; PANVK_INDEX_RANGE_CPU is ZyperOS's Mesa patch for
