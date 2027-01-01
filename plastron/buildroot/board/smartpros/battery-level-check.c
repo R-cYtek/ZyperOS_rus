@@ -23,7 +23,11 @@ typedef struct { int counter; } atomic_t;
 #define PMIC_DEBUG(...)             ((void)0)
 #define PMIC_INFO(...)              ((void)0)
 #define AXP2202_SOC_MAX             (100)
-#define AXP2202_SOC_MIN             (0)
+/* (0) in the kernel's header. A variable here, for one line of the driver's,
+ * `data < AXP2202_SOC_MIN` on an unsigned `data`: with the constant cc says
+ * that it is never true, and every other line keeps that warning */
+static u32 axp2202_soc_min;
+#define AXP2202_SOC_MIN             axp2202_soc_min
 #define AXP2202_MASK_VBUS_STAT      BIT(5)
 #define AXP2202_CHARGING_TRI        (0)
 #define AXP2202_CHARGING_PRE        (1)
@@ -46,9 +50,10 @@ union power_supply_propval { int intval; };
 /* The chip's registers the driver's part reads, by their addresses */
 enum { AXP2202_COMM_STAT0 = 0x00, AXP2202_COMM_STAT1 = 0x01, AXP2202_CURVE_CHECK = 0x0b, AXP2202_GAUGE_SOC = 0xa4 };
 struct regmap { unsigned int regs[256]; int error; };
+/* 0, or an error under it, as the kernel's: the driver looks for no other */
 static int regmap_read(struct regmap *map, unsigned int reg, unsigned int *val)
 {
-	if (map->error) return map->error;
+	if (map->error < 0) return map->error;
 	*val = map->regs[reg];
 	return 0;
 }
