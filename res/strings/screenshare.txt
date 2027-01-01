@@ -764,7 +764,7 @@ ja = 今回の共有ではオン
 it = Sì, per questa sessione
 vi = Bật cho lần chia sẻ này
 ko = 이번 공유에서 켜짐
-ru = Вкл. для этого показа
+ru = Вкл. для этой трансляции
 
 [screenshare.hide_off]
 note = The switch is off. Everyone watching sees private screens. Short.
