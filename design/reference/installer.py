@@ -351,12 +351,23 @@ def inline(path):
     return f"data:{mime};base64," + b64encode(path.read_bytes()).decode()
 
 
+def stage_words(ui):
+    """Use the installer's English fallback without starting its locale loader."""
+    source = (ui / "i18n.js").read_text()
+    # play.js, howto.js and sizes.js call tr, trn and trHas. The installer
+    # also reads saved settings and loads a language script. Keep only the
+    # formatters in the inert, offline example shared by all editions.
+    return (section(source, "const I18N = ", "// The languages there are")
+            + section(source, "const trHas = ", "\n"))
+
+
 def make_stage(ui, dest, devices, play):
     visits = (ui / "visits.js").read_text()
     # Attach the demo to the renderer scope, where the job and idle clock live.
     if not play.rstrip().endswith("})();"):
         raise ValueError("The installer changed its play.js scope. Check the preview fixture.")
-    parts = [FIXTURE, (ui / "zyper/guide-data.js").read_text(), (ui / "ending.js").read_text(), (ui / "zybody.js").read_text(),
+    parts = [FIXTURE, stage_words(ui), (ui / "zyper/guide-data.js").read_text(),
+             (ui / "ending.js").read_text(), (ui / "zybody.js").read_text(),
              visits, play.rstrip()[:-5], START]
     # The sandbox has an opaque origin. Embed resources so that the offline
     # file preview needs neither network access nor origin permissions.

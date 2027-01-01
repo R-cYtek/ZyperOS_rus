@@ -2817,9 +2817,20 @@ function darkOffered(card) {
 // default's (a clone board without one in its name has its own tree)
 function boardParts(b) {
 	if (b.id === "not-sure" || b.group === "panel") return { name: b.group === "panel" && b.panel ? panelName(b.panel) : trSaid(b.name), panel: "" };
+	// A board that uses another model's screen, e.g. the XiFan R36 Pro
+	// (K36 · Panel 4 screen). Keep the donor's name with the panel.
+	const shared = /^(.*?) \(([^()]+) · Panel ([^()]+) screen\)$/.exec(b.name);
+	if (shared) return { name: shared[1], panel: shared[2] + " · " + panelName(shared[3]) };
 	const m = /^(.*?)\s*(?:·\s*|\()[Pp]anel ([^)]*)\)?$/.exec(b.name);
 	if (m) return { name: m[1], panel: tr("Panel {m}", { m: m[2] }) };
 	return { name: b.name, panel: b.clone ? "" : panelName(b.panel || DEFAULT_PANEL) };
+}
+
+// A single board without a separate panel (RX6H) still needs a button
+// label when the row heading has taken the entire name.
+function boardChipText(part, prefix, byPanel) {
+	const rest = byPanel ? part.name.replace(panelName(""), "") : part.name.slice(prefix.length).trim();
+	return [rest, part.panel].filter(Boolean).join(" · ") || part.name;
 }
 
 // The R36S's boards (agreed 2026-12-18): "Not sure" on its own on top, then
@@ -2916,8 +2927,7 @@ function renderBoards() {
 				let pre = names.reduce((a, n) => { let i = 0; while (i < a.length && a[i] === n[i]) i++; return a.slice(0, i); });
 				if (names.some((n) => n.length > pre.length && !/[\s-]/.test(n[pre.length]))) pre = pre.slice(0, Math.max(pre.lastIndexOf(" "), pre.lastIndexOf("-")) + 1);
 				for (const { b, part } of l.boards) {
-					const rest = title === tr("By panel") ? part.name.replace(panelName(""), "") : part.name.slice(pre.length).trim();
-					const c = mk("button", "board-chip", [rest, part.panel].filter(Boolean).join(" · "));
+					const c = mk("button", "board-chip", boardChipText(part, pre, title === tr("By panel")));
 					c.type = "button";
 					c.dataset.value = b.id;
 					c.setAttribute("role", "radio");

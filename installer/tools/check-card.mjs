@@ -10,7 +10,7 @@ const page = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
 const words = readFileSync(new URL("../ui/i18n.js", import.meta.url), "utf8");
 const names = ["selected", "inPlace", "another", "isStock", "stockAgreed", "eraseKey", "choosable", "left", "looked",
 	"cardChanged", "endReview", "refresh", "readStock", "answerStock", "problem", "stockText", "holdCard", "wroteCard", "zyper", "stockNames",
-	"stockBoards", "boardNeeded", "boardKept", "boardFor", "boardParts", "panelName", "setBoard", "installTarget",
+	"stockBoards", "boardNeeded", "boardKept", "boardFor", "boardParts", "boardChipText", "panelName", "setBoard", "installTarget",
 	"defaultAction", "refreshAction", "chooseWant", "pickedBoard", "pickSaid", "planFor", "boardValue", "gamesFirst"];
 const source = names.map((n) => {
 	const m = page.match(new RegExp(`^(?:async )?function ${n}\\(.*?^}`, "ms"));
@@ -44,6 +44,18 @@ const { state, ...f } = new Function(`${words}; const state = {}; ${constants}; 
 
 const card = (key, more = {}) => ({ id: "disk4", key, size_bytes: 64, ...more });
 const mine = card("mine"), stock = card("stock");
+
+// The board list removes each row's common name from its buttons.
+// Keep the RX6H selectable by name and the donor panel in a single label.
+{
+	const rx6h = f.boardParts({ id: "rx6h", name: "RX6H", clone: "rx6h" });
+	assert.strictEqual(f.boardChipText(rx6h, rx6h.name, false), "RX6H");
+	const pro = f.boardParts({ id: "r36prop4", name: "XiFan R36 Pro (K36 · Panel 4 screen)", clone: "r36prop4" });
+	assert.deepStrictEqual(pro, { name: "XiFan R36 Pro", panel: "K36 · Panel 4" });
+	assert.strictEqual(f.boardChipText(pro, pro.name, false), "K36 · Panel 4");
+	const k36 = f.boardParts({ id: "k36p4", name: "K36 · Panel 4", clone: "k36p4" });
+	assert.strictEqual(f.boardChipText(k36, k36.name, false), "Panel 4");
+}
 
 // A window just opened, on the Card step
 function start(more = {}) {
