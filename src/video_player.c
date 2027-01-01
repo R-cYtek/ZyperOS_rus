@@ -1071,10 +1071,10 @@ void vplay_shot(app *a, int al, int ep, int what)
 		if (!vplay_filled()) vplay_fill_turn(plat_now_ms() - DS_MS_TURN);
 		while (speed_at(mp4c_speed()) != (rec < 0 ? 2 : speed_at(REC[rec].speed))) speed_turn(1);
 	}
-	if (what == 3) {
+	if (what == 2 || what == 3) {
 		bool take;
 
-		while (!music_sleep_at_end()) music_sleep_turn(1);
+		while (what == 3 && !music_sleep_at_end()) music_sleep_turn(1);
 		loop_turn(1, &take);
 	}
 	if (what >= 19) {
