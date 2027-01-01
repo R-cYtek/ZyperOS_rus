@@ -9,7 +9,11 @@ CHECKS += check-kernelfb
 #| saved only where the frame buffer takes the panel's rows as they are; and a frame buffer of another
 #| size, depth, row or pan is given no picture. Then launch.sh's `run_port` with stand-ins: the loading
 #| screen there before splash holds it, the shelf before splash ends and still as the launcher comes
-#| back, black at a power-off, and nothing written on a handheld with no DRM splash. An app's is in
+#| back, black at a power-off, and nothing written on a handheld with no DRM splash. By bash and by
+#| BusyBox's shell, an image's, where the computer has it: the loading screen held whichever of launch.sh's
+#| jobs ends while it waits for splash's word, the pipe of that word in splash's hands alone, and the port
+#| started where splash is missing, killed, no program at all or gone with no word, and where that pipe
+#| cannot be made or opened. An app's is in
 #| `check-app-run`. The first half is skipped without SDL2
 
 KFB_DIR := build-native/kernelfb
