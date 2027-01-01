@@ -175,18 +175,28 @@ def shelf_games(w):
     return seen
 
 
-def marks_at(w, shot, pixels):
-    """The first column of the top bar's marks, the row at its right (src/topbar.h's
-    TOPBAR_TOP, 30 units high on a canvas of 768): a mark more moves it to the left"""
-    if not dw.ask(w.sock, f'shot {shot}').get('ok'):
-        raise OSError('no picture of the panel')
-    wide, high, rows = pixels(shot)
+def marks_in(wide, high, rows):
+    """The first column of the top bar's marks in a picture, the row at its right
+    (src/topbar.h's TOPBAR_TOP, 30 units high on a canvas of 1024 by 768), or the
+    picture's width with no mark up: a mark more moves it to the left. The row
+    ends at STATUS_RIGHT. What else can stand at this height ends before it and is
+    no mark: the menu's "again for Quick Settings" as it fades, a toast"""
     band = rows[49 * high // 768:79 * high // 768]
-    for x in range(wide // 2, wide):
+    at = None
+    for x in range(960 * wide // 1024 + 2, wide // 2, -1):
         lit = [sum(row[x]) // 3 for row in band]
         if max(lit) - min(lit) > 12:
-            return x
-    return wide
+            at = x
+        elif (at or 960 * wide // 1024) - x > 32 * wide // 1024:
+            break
+    return at or wide
+
+
+def marks_at(w, shot, pixels):
+    """marks_in the panel as it is now"""
+    if not dw.ask(w.sock, f'shot {shot}').get('ok'):
+        raise OSError('no picture of the panel')
+    return marks_in(*pixels(shot))
 
 
 def played(card):
