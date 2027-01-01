@@ -438,7 +438,11 @@ static void gl_stop(void)
 
 static void give_display(void) { }
 
+/* The recording sign beside the picture, which each port draws on a layer of
+ * its own: no frame here has one */
+#define PRESENT_SIGN() do { } while (0)
 #include "gles_present.h"
+#undef PRESENT_SIGN
 
 /* ==================== the checks ============================================ */
 
