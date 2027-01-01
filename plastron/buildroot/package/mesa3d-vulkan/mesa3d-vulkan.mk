@@ -11,8 +11,9 @@ MESA3D_VULKAN_LICENSE = MIT, SGI, Khronos
 MESA3D_VULKAN_LICENSE_FILES = docs/license.rst
 
 # Where it lies, and where its parts look for each other: its libEGL and its
-# GBM backend need its libgallium, whose name has the version in it
-MESA3D_VULKAN_DIR = /usr/lib/zyperos/vulkan
+# GBM backend need its libgallium, whose name has the version in it. Not named
+# _DIR: that one is Buildroot's own, the folder the package is built in
+MESA3D_VULKAN_PLACE = /usr/lib/zyperos/vulkan
 
 MESA3D_VULKAN_DEPENDENCIES = \
 	host-bison \
@@ -62,7 +63,7 @@ MESA3D_VULKAN_CONF_OPTS = \
 
 # The C++ library linked in, for a port that brings an old one of its own
 # (package/mesa3d-px2)
-MESA3D_VULKAN_LDFLAGS = $(TARGET_LDFLAGS) -static-libstdc++ -Wl,-rpath,$(MESA3D_VULKAN_DIR)
+MESA3D_VULKAN_LDFLAGS = $(TARGET_LDFLAGS) -static-libstdc++ -Wl,-rpath,$(MESA3D_VULKAN_PLACE)
 
 # Mesa's three programs for the build machine (package/mesa3d-px2 says what
 # for), from this Mesa and in a folder of their own: with the other Mesa's a
@@ -93,22 +94,22 @@ MESA3D_VULKAN_POST_CONFIGURE_HOOKS += MESA3D_VULKAN_CHECK_TOOLS
 # The parts a port is led to, and the two files that name them to libglvnd
 # and to the Vulkan loader. No libgbm.so.1: the system's loads this backend
 define MESA3D_VULKAN_INSTALL_TARGET_CMDS
-	rm -rf $(@D)/image $(TARGET_DIR)$(MESA3D_VULKAN_DIR)
+	rm -rf $(@D)/image $(TARGET_DIR)$(MESA3D_VULKAN_PLACE)
 	$(TARGET_MAKE_ENV) DESTDIR=$(@D)/image $(NINJA) $(NINJA_OPTS) -C $(@D)/buildroot-build install
 	$(INSTALL) -D -m 0755 $(@D)/image/usr/lib/libgallium-$(MESA3D_VULKAN_VERSION).so \
-		$(TARGET_DIR)$(MESA3D_VULKAN_DIR)/libgallium-$(MESA3D_VULKAN_VERSION).so
+		$(TARGET_DIR)$(MESA3D_VULKAN_PLACE)/libgallium-$(MESA3D_VULKAN_VERSION).so
 	$(INSTALL) -D -m 0755 $(@D)/image/usr/lib/libEGL_mesa.so.0.0.0 \
-		$(TARGET_DIR)$(MESA3D_VULKAN_DIR)/libEGL_mesa.so.0
+		$(TARGET_DIR)$(MESA3D_VULKAN_PLACE)/libEGL_mesa.so.0
 	$(INSTALL) -D -m 0755 $(@D)/image/usr/lib/gbm/dri_gbm.so \
-		$(TARGET_DIR)$(MESA3D_VULKAN_DIR)/gbm/dri_gbm.so
+		$(TARGET_DIR)$(MESA3D_VULKAN_PLACE)/gbm/dri_gbm.so
 	$(INSTALL) -D -m 0755 $(@D)/image/usr/lib/libvulkan_panfrost.so \
-		$(TARGET_DIR)$(MESA3D_VULKAN_DIR)/libvulkan_panfrost.so
+		$(TARGET_DIR)$(MESA3D_VULKAN_PLACE)/libvulkan_panfrost.so
 	printf '{ "file_format_version": "1.0.0", "ICD": { "library_path": "%s" } }\n' \
-		$(MESA3D_VULKAN_DIR)/libEGL_mesa.so.0 > $(TARGET_DIR)$(MESA3D_VULKAN_DIR)/egl.json
-	sed 's,"library_path": *"[^"]*","library_path": "$(MESA3D_VULKAN_DIR)/libvulkan_panfrost.so",' \
+		$(MESA3D_VULKAN_PLACE)/libEGL_mesa.so.0 > $(TARGET_DIR)$(MESA3D_VULKAN_PLACE)/egl.json
+	sed 's,"library_path": *"[^"]*","library_path": "$(MESA3D_VULKAN_PLACE)/libvulkan_panfrost.so",' \
 		$(@D)/image/usr/share/vulkan/icd.d/panfrost_icd.*.json \
-		> $(TARGET_DIR)$(MESA3D_VULKAN_DIR)/vulkan.json
-	grep -Fq '"$(MESA3D_VULKAN_DIR)/libvulkan_panfrost.so"' $(TARGET_DIR)$(MESA3D_VULKAN_DIR)/vulkan.json
+		> $(TARGET_DIR)$(MESA3D_VULKAN_PLACE)/vulkan.json
+	grep -Fq '"$(MESA3D_VULKAN_PLACE)/libvulkan_panfrost.so"' $(TARGET_DIR)$(MESA3D_VULKAN_PLACE)/vulkan.json
 endef
 
 $(eval $(meson-package))

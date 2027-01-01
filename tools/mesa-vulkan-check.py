@@ -44,6 +44,15 @@ def main():
     mk = (PKG / "mesa3d-vulkan.mk").read_text()
     version = re.search(r"^MESA3D_VULKAN_VERSION = (\S+)$", mk, re.M).group(1)
     check(f"mesa-{version}.tar.xz" in (PKG / "mesa3d-vulkan.hash").read_text(), f"Mesa {version}: its archive has its sum")
+    # A package's name with one of these ends is Buildroot's to set: what the
+    # package says there is lost, and its files go into the wrong folder
+    own = re.findall(r"^MESA3D_VULKAN_((?:SRC|BUILD|PKG|DL_)?DIR|NAME|RAWNAME|TYPE|STAMP_\w+|TARGET_\w+)\s*[:?]?=", mk, re.M)
+    check(not own, f"none of its variables has a name that Buildroot sets itself {own or ''}")
+    place = re.search(r"^MESA3D_VULKAN_PLACE = (\S+)$", mk, re.M).group(1)
+    named = {"launch.sh": re.search(r"^PORT_VK_SET=(\S+)$", (ROOT / "sd/zyperos/launch.sh").read_text(), re.M),
+             "src/portvk.c": re.search(r'^#define VULKAN_SYSTEM "([^"]+)"$', (ROOT / "src/portvk.c").read_text(), re.M)}
+    for who, m in named.items():
+        check(m and m.group(1) == place, f"{who} looks for it where the package puts it, {place}")
     with tempfile.TemporaryDirectory() as folder:
         tmp = Path(folder)
         (tmp / "stub/util").mkdir(parents=True)
