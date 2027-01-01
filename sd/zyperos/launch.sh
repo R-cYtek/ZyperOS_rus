@@ -2251,9 +2251,16 @@ run_app() {
 		# equalizer's hook after alsa.conf where it has one. zyapp becomes
 		# zyrun and zyrun the app, the same process: PORT_PID is the app, and
 		# its group the app and what it started.
+		#
+		# The headsets' file, which ALSA_CONFIG_PATH names for the system's
+		# programs, is left out: it is not in the box, and alsa-lib says so in
+		# the app's log each time it reads its settings. Put in the box it
+		# would open no headset: that goes over the system bus, whose socket
+		# the box refuses.
 		( if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
+		  unset ALSA_CONFIG_PATH &&
 		  if [ -n "$eq" ]; then
-			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$APP_EQ_IN_BOX
+			export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$APP_EQ_IN_BOX
 		  fi &&
 		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 \
 			exec setsid "$ZYAPP" "$@" ) >> "$out" 2>&1 &

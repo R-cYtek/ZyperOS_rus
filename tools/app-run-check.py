@@ -96,6 +96,11 @@ needs none, and a handheld whose image has no bash starts apps too.
   alsa.conf in the app's ALSA_CONFIG_PATH, and both gone after it; with no
   plugin, no --eq and no ALSA_CONFIG_PATH. On a handheld with a second card
   slot, cardslot's state file goes to zyapp too (--card2).
+- The sound settings of the system's programs name the headsets' file too
+  (a USB adapter's in /run/usb-bt, the Brick's in .userdata), which no box
+  has: with and without a headset in it the app's name only files its box
+  has, so alsa-lib says of none that it cannot be read; zyapp is not given
+  it, and the launcher has it as before.
 - The motor's pipe (src/zyrun.h, "The motor"): a folder for this run with
   the pipe in it, made before portkeys and the app are started, given to
   portkeys (--rumble, the pipe) and to zyapp (--rumble, the folder), there
@@ -225,6 +230,12 @@ say('program leads' if os.getpgrp() == os.getpid() else 'program follows')
 say('program env %s|%s|%s' % (os.environ.get('SDL_RENDER_DRIVER'), os.environ.get('ZYPEROS_DISPLAY'),
                                os.environ.get('SDL_KMSDRM_ROTATION')))
 say('program alsa %s' % os.environ.get('ALSA_CONFIG_PATH', '-'))
+# What alsa-lib writes each time it reads its settings (conf.c), for each file
+# of them that is not in the box: the system's /usr is, and the hook that
+# zyrun puts there (src/zyrun.h, ZYRUN_EQ_HOOK)
+for f in os.environ.get('ALSA_CONFIG_PATH', '').split(':'):
+    if f and f not in ('/usr/share/alsa/alsa.conf', os.path.join(os.path.dirname(calls), 'tmp/zyperos_port_eq.hook')):
+        print('ALSA lib conf.c: Cannot access file ' + f, flush=True)
 again = os.path.join(os.path.dirname(calls), 'again')
 asks = {'pick': 1, 'pick2': 2, 'pickall': 99, 'request': 1, 'fake86': 1}.get(mode, 0)
 if asks:
@@ -314,7 +325,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         on_card=True, store=None, said=None, eq=False, card2=False, picker='a', keys=True, probe=None,
         image=IMAGE, fb=False, pipe=True, comm=None, left=(), group=False, kernel=KERNEL, kept=None,
         device='pixel2', asks=1, opened='1', ca=False, first=None, sums=True, books=None, files=None, gap=False,
-        worker=None, more_packs=None, ports=True, box=2):
+        worker=None, more_packs=None, ports=True, box=2, usb_bt=None):
     """launch.sh with one app request; portkeys's stand-in sends
     `signal_name` (None: nothing) once the app runs. `store` is zystore's
     stand-in in the system image: None for an image with none, else gate's
@@ -356,6 +367,8 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
     ends, held by MP4's connection ('ends': it goes 0.4 s after MP4 has;
     'stays': it does not). `ports`: what the RG35XX SP's device.sh is told of
     its ports' files, whole or not, where a real one reads its own.
+    `usb_bt`: the image has a USB Bluetooth adapter's service, and this is
+    in its file of the headset's sound (None: an image with none).
     The stand-ins' lines, the launcher's log, and the scratch folder"""
     # A handheld's image names it: one device.sh can be two handhelds'
     image = image.replace('device pixel2\n', f'device {device}\n')
@@ -392,6 +405,7 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
                 .replace('/usr/share/zyperos/card', str(d / 'seed')).replace('/dev/kmsg', str(d / 'kmsg'))
                 .replace('/usr/lib/zyperos/', f'{lib}/').replace('/usr/lib/ladspa/', f'{d}/ladspa/')
                 .replace('/etc/zyperos/', f'{d}/etc/')
+                .replace('/run/usb-bt', f'{d}/usb-bt')
                 .replace('/run/zyperos/', f'{d}/run/').replace('/run/cardslot/', f'{d}/cardslot/')
                 .replace('/sys/fs/cgroup/', f'{d}/cgroup/'))
 
@@ -423,6 +437,10 @@ def run(tmp, shell, signal_name, mode='runs', has_apps=True, zyapp=True, request
         # eq_share: "ZEQ1" and what follows)
         put(d / 'ladspa/zyperos_eq.so', 'the plugin\n', False)
         (d / 'run/eq').write_bytes(b'ZEQ1' + bytes(12))
+    if usb_bt is not None:
+        put(lib / 'usb-bt', '#!/bin/sh\nexit 0\n')
+        put(d / 'usb-bt/alsa.conf', usb_bt, False)
+    put(zy / 'bt-alsa.sh', edit(ROOT / 'sd/zyperos/bt-alsa.sh'), False)
     if card2:
         put(d / 'cardslot/state', 'seq 1\nstate absent\n', False)
     if ca:
@@ -559,6 +577,7 @@ n=$(cat "{d}/runs" 2> /dev/null || echo 0); n=$((n + 1)); echo $n > "{d}/runs"
 echo "launcher $n" >> "{calls}"
 [ ! -f "{d}/fb0" ] || echo "over $(tr '\\0' 0 < "{d}/fb0")" >> "{calls}"
 echo "system file ${{ZYPEROS_SYSTEM_FILE:-image}}" >> "{calls}"
+echo "launcher alsa ${{ALSA_CONFIG_PATH:--}}" >> "{calls}"
 [ -z "$ZYPEROS_APPS_FIRST" ] || echo "first packs $ZYPEROS_APPS_FIRST" >> "{calls}"
 if [ $n = 1 ]; then
 	{said_line}
@@ -899,6 +918,24 @@ def one_shell(tmp, shell, name):
           'files [ "/tmp/zyperos_port_eq.conf" ]' in hook.read_text(),
           'the two files are a port\'s own: its PCMs into the mix, and a hook that names them where the '
           'box has them')
+
+    print(f'launch.sh run by {name}, an app where the system has a file of the headsets\' sound:')
+    headset = 'pcm.bt_AA_BB_CC_DD_EE_FF {\n type bluealsa\n device "AA:BB:CC:DD:EE:FF"\n profile "a2dp"\n}\n'
+    for more, its, what in (
+            (dict(usb_bt='', eq=True), f'{d}/usb-bt/alsa.conf', 'a USB adapter\'s, no headset in it'),
+            (dict(usb_bt=headset, eq=True), f'{d}/usb-bt/alsa.conf', 'a USB adapter\'s, with a headset'),
+            (dict(usb_bt=headset), f'{d}/usb-bt/alsa.conf', 'the same, and no equalizer'),
+            (dict(device='brick'), f'{card}/.userdata/brick/.asoundrc', 'the Brick\'s')):
+        lines, log, d = run(tmp, shell, None, mode='ends', **more)
+        own = (card / 'Apps/block-drop/log.txt').read_text()
+        check('block-drop says hello' in own and 'Cannot access file' not in own,
+              what + ': no line in the app\'s log of a file that its box lacks')
+        alsa = f'/usr/share/alsa/alsa.conf:{d}/tmp/zyperos_port_eq.hook' if 'eq' in more else '-'
+        check(any(l.startswith(f'program alsa {alsa} ') for l in lines) and
+              not any(w in l for l in lines if l.startswith('zyapp') for w in ('usb-bt', 'asoundrc', 'AA:BB')),
+              what + ': the app has ' + ('the equalizer\'s hook and no other file' if 'eq' in more else 'no ALSA_CONFIG_PATH') +
+              ', and zyapp is given none')
+        check(f'launcher alsa /usr/share/alsa/alsa.conf:{its}' in lines, what + ': the launcher has it as before')
 
     print(f'launch.sh run by {name}, an app that asks for the folder picker:')
     lines, log, d = run(tmp, shell, None, mode='pick', said='ZY_THEME dark')

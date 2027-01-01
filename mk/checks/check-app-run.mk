@@ -48,12 +48,13 @@ CHECKS += check-app-run
 #| `/tmp/zyperos_app_running` from before the question until the app has ended; and no bash run
 #| for any of it; what the launcher left of the player's settings given to zyapp (`--env`) and gone
 #| after, the equalizer's files written as a port's and given with the bands' file (`--eq`) where
-#| the image has the plugin, the hook after alsa.conf in the app's `ALSA_CONFIG_PATH`, cardslot's
-#| state file given where there is one (`--card2`), and none of them where there is none; the
-#| motor's pipe (`src/zyrun.h`, "The motor") made in a folder of the run before portkeys and the
-#| app are started, given to portkeys (`--rumble`, the pipe) and to zyapp (`--rumble`, the
-#| folder), there again for a start after the folder picker and gone after the app, and none made
-#| or given on a handheld with no portkeys; and the
+#| the image has the plugin, the hook after alsa.conf in the app's `ALSA_CONFIG_PATH`, which names
+#| no file that its box lacks (the headsets', with and without one in it: no "Cannot access file" in
+#| the app's log), cardslot's state file given where there is one (`--card2`), and none of them
+#| where there is none; the motor's pipe (`src/zyrun.h`, "The motor") made in a folder of the run
+#| before portkeys and the app are started, given to portkeys (`--rumble`, the pipe) and to zyapp
+#| (`--rumble`, the folder), there again for a start after the folder picker and gone after the app,
+#| and none made or given on a handheld with no portkeys; and the
 #| folder picker: an app that ends with its status (86) and its request has portkeys ended, the
 #| launcher started for the list alone (`--pick-folder`) and the app started again with the same
 #| words, its play time closed once, where the status with no request, or the request with another
