@@ -125,6 +125,18 @@ def run(desk, tmp, card):
             return any(seen[-1]) and len(seen) > 1 and seen[-2] == seen[-1]
         return ok
 
+    def more_in_panel(tag):
+        """The small triangle under a long menu's rows, between its last row and the panel's edge. A rule among
+        the rows is not as high as a row: counted as one, it put the triangle under the panel"""
+        bpp, img = quit_check.png.load(str(shot(tag)), 480)
+
+        def at(x, y):
+            return bytes(img[y][x * bpp:x * bpp + 3])
+        # The panel's own color, in the pad left of its rows, and its edge below; a row's own focus fill ends 14 over it
+        ground = at(42, 240)
+        foot = next((y for y in range(241, 480) if at(42, y) != ground), 480)
+        return foot < 480 and any(at(320, y) != ground for y in range(foot - 12, foot - 2))
+
     def waited(ok, what):
         if walk.until(ok):
             return True
@@ -430,6 +442,8 @@ def run(desk, tmp, card):
             if ok:
                 key('menu')
                 ok = waited(lambda: view.at('MP4', 'Repeat') and drawn('Equalizer'), 'MENU: the video\'s')
+                check(ok and walk.until(lambda: more_in_panel('menu')),
+                      'the mark that says there are more rows is under them, inside the panel')
                 keep('menu')
                 key('right')
                 ok = ok and waited(lambda: seen('video.mode') == 'repeat one', 'Right on Repeat: One')
