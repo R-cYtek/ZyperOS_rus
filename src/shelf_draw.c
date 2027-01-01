@@ -192,7 +192,7 @@ static void tick_update_trial(void)
 {
 	static bool done, word;
 	static int died = -1;
-	char p[512], cmd[1024] = "";
+	char cmd[1024] = "";
 	FILE *f;
 
 	if ((done && word) || plat_now_ms() - t_boot0 < 10000) return;
@@ -210,15 +210,13 @@ static void tick_update_trial(void)
 		if (!fgets(cmd, sizeof cmd, f)) cmd[0] = 0;
 		fclose(f);
 	}
-	/* Not from a system that runs for one time only: the folder's trial is on
-	 * the system that starts next (update/apply.sh) */
-	snprintf(p, sizeof p, "%s/.trial", P_ROOT);
-	if (!su_start_once(cmd) && unlink(p) == 0) fprintf(stderr, "update: this version started: off trial\n");
+	/* The folder's word, but not for a folder that came with another system
+	 * than this one (src/sysupdate.h) */
+	g_off_trial = su_trial_word(P_ROOT, "/etc/zyperos/system", cmd);
 	/* And on a card with two system slots (docs/updates.md, layer 2), the
 	 * system's word too: zyperos-update confirm keeps a new system U-Boot
 	 * is counting starts of, and says when U-Boot went back */
 	if (strstr(cmd, "zyperos.slot=")) up_spawn("confirm");
-	g_off_trial = !su_start_once(cmd);
 }
 
 /* Report a Bug's logs, where a version or an update before this one left

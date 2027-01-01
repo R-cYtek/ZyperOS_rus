@@ -1808,6 +1808,15 @@ check-full-card:
 check-seed-version:
 	@sh tools/seed-version-check.sh
 
+# Whose ZyperOS folder a card ends with when a new system does not start: the
+# launcher's word (src/sysupdate.c, su_trial_word), on starts from U-Boot on
+check-trialword: build-native/trialword
+	@sh tools/trialword-check.sh
+
+build-native/trialword: tools/trialword.c src/sysupdate.c src/sysupdate.h src/menu.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/trialword.c src/sysupdate.c $(I18N_SRC)
+
 # System Update's program on the host. check-update and check-checksync both
 # read it, so it is built by its sources rather than FORCE, and in check-prep,
 # as p2d is: two makes writing it at once broke one of them.
