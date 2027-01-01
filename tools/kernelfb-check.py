@@ -13,13 +13,15 @@ buffer holds at the moments it is on the panel: splash as it is ended, and
 the launcher as it comes back.
 """
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import scratch  # noqa: E402
+
 fails = []
 
 
@@ -39,7 +41,9 @@ def put(path, text, run=True):
 def run(tmp, device, script, gfx=False, sync=True, broken=False):
     """One port, `script` its body, then the launcher, then a power-off.
     What the stand-ins said, in order. `gfx`: it asks for Vulkan"""
-    d = tmp / 'sh'
+    # A folder for each: launch.sh's jobs outlive it here (the card's sweep, 8 s after a start), where a
+    # handheld's power-off ends them, and in one folder they wrote on the next start's card
+    d = Path(tempfile.mkdtemp(dir=tmp))
     card, bin_, lib, calls = d / 'card', d / 'bin', d / 'lib', d / 'calls'
     zy, fb = card / 'ZyperOS', d / 'fb0'
 
@@ -53,7 +57,6 @@ def run(tmp, device, script, gfx=False, sync=True, broken=False):
                 .replace('/dev/kmsg', str(d / 'kmsg')).replace('/usr/lib/zyperos/', f'{lib}/')
                 .replace('/usr/lib/fna3d/', f'{lib}/fna3d/'))
 
-    shutil.rmtree(d, ignore_errors=True)
     for p in (d / 'tmp', card / '.userdata' / device):
         p.mkdir(parents=True)
     put(zy / 'launch.sh', edit(ROOT / 'sd/zyperos/launch.sh'), False)
@@ -120,24 +123,24 @@ def main():
     print('check-kernelfb, launch.sh\'s part:')
     first, last = 'launcher over HOME', ['gap SHELF', 'launcher over SHELF']
     held = ['held LOADING over LOADING', 'port']
-    with tempfile.TemporaryDirectory() as t:
-        got, left = run(Path(t), 'pixel2', 'exit 0')
-        check(got == [first] + held + last,
-              f'a port: the loading screen until it draws, the shelf from its end until the launcher draws ({got})')
-        check(left == [], f'and no picture left for the next program ({left})')
-        got, _ = run(Path(t), 'pixel2', 'exit 1', gfx=True)
-        check(got == [first] + held + ['gap LOADING', held[0], 'restart', 'port'] + last,
-              f'started again without Vulkan: the loading screen between the two starts ({got})')
-        got, _ = run(Path(t), 'pixel2', 'exit 4', broken=True)
-        check(got == [first, 'port', last[-1]], f'a splash that fails before it is ready releases the port ({got})')
-        got, _ = run(Path(t), 'pixel2', 'exit 0', sync=False)
-        check('port' in got and got[-1] == last[-1], f'an older image needs no ready signal ({got})')
-        got, _ = run(Path(t), 'pixel2', ': > TMP/zyperos_poweroff')
-        check(got == [first] + held + ['gap 00000'], f'POWER over it: black, no home and no shelf ({got})')
-        for dev in sorted(p.parent.name for p in (ROOT / 'sd').glob('*/device.sh')
-                          if 'HAS_PORT_STILL=0' in p.read_text() and 'HAS_PORTS=1' in p.read_text()):
-            got, _ = run(Path(t), dev, 'exit 0')
-            check(got == [first, 'port', first], f'{dev}, with no DRM splash: its frame buffer is never written ({got})')
+    t = scratch.folder('zyperos-kernelfb-')
+    got, left = run(Path(t), 'pixel2', 'exit 0')
+    check(got == [first] + held + last,
+          f'a port: the loading screen until it draws, the shelf from its end until the launcher draws ({got})')
+    check(left == [], f'and no picture left for the next program ({left})')
+    got, _ = run(Path(t), 'pixel2', 'exit 1', gfx=True)
+    check(got == [first] + held + ['gap LOADING', held[0], 'restart', 'port'] + last,
+          f'started again without Vulkan: the loading screen between the two starts ({got})')
+    got, _ = run(Path(t), 'pixel2', 'exit 4', broken=True)
+    check(got == [first, 'port', last[-1]], f'a splash that fails before it is ready releases the port ({got})')
+    got, _ = run(Path(t), 'pixel2', 'exit 0', sync=False)
+    check('port' in got and got[-1] == last[-1], f'an older image needs no ready signal ({got})')
+    got, _ = run(Path(t), 'pixel2', ': > TMP/zyperos_poweroff')
+    check(got == [first] + held + ['gap 00000'], f'POWER over it: black, no home and no shelf ({got})')
+    for dev in sorted(p.parent.name for p in (ROOT / 'sd').glob('*/device.sh')
+                      if 'HAS_PORT_STILL=0' in p.read_text() and 'HAS_PORTS=1' in p.read_text()):
+        got, _ = run(Path(t), dev, 'exit 0')
+        check(got == [first, 'port', first], f'{dev}, with no DRM splash: its frame buffer is never written ({got})')
     print('check-kernelfb:', f'FAIL {len(fails)}' if fails else 'ok')
     return 1 if fails else 0
 
