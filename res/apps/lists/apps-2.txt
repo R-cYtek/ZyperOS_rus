@@ -1,0 +1,49 @@
+zyper-catalog 1
+seq 3
+api 2
+app books 1 1.0.0
+name Books
+by ZyperOS
+kind apps
+what Book reader
+line Read the books on your card, your page kept in each.
+api 1
+folder Books
+runtime native
+size 14536704 14540162
+sha256 0c9816d74d90b4b01897c0526b183d4c9fba5b379ead57b145492d03328e870d
+url https://github.com/tarikbc/ZyperOS-Apps/releases/download/c2/books-1.zyper
+icon eb310b8f8282c183ac613a82de3d3c57456251b5e11d66f0fce7487ef4995855 1963 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c2/books-1.icon.png
+shot aa4407e8234be65cdbd28bbf3129156cd70dd8f456b13749a49b63b1eb87feda 153251 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c2/books-1.1.png
+shot 22367d2d9f59371b274975588343cc60f96b359c862d8dc4c94c506e73fa9728 32502 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c2/books-1.2.png
+shot e8e249c199c5eab86e4beb3a74233230c487f30d8b2733ee8d2f3227b250926a 29400 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c2/books-1.3.png
+shot f2d40a65f04710b8127ce415fd1628d7c01a615459a58ad90345d5c44faacdb5 37955 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c2/books-1.4.png
+shot cb102b41ec5c85d615900c187dec564a8e569a36e546861b5bd2fba17471f7c2 84054 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c2/books-1.5.png
+tested r36s
+license MIT
+source https://github.com/tarikbc/ZyperOS
+end-app
+app files 1 1.0.0
+name Files
+by ZyperOS
+kind tools
+what File manager
+line Copy, move, rename and delete what is on your cards.
+api 1
+asks card To show and change what is on your cards
+runtime native
+size 524288 527372
+sha256 457989f97c1f700d2352f45550e381d6a509b7a4a80dccb54335e1d4c9cf31cd
+url https://github.com/tarikbc/ZyperOS-Apps/releases/download/c1/files-1.zyper
+icon dd8d5464e78fef6fbbb45f7481442e33eca1f55b8ee7ae3df9c006ae4eee8c39 1012 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c1/files-1.icon.png
+shot a57d6fd21238ba39ad80bebfc574169e22538c4ff336581fedc56a2f234fb28c 69782 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c1/files-1.1.png
+shot 7006e323f3bcb5ad4a06f575a0e2fb85456df3b7a4e40f91f1037c313c29a8d6 65954 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c1/files-1.2.png
+shot 3591c223f92c7cc1b262346345e782e04525104859c2489b3ac9d79053b27841 37865 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c1/files-1.3.png
+shot e8f1ef93ff6b23a806347e4d824960cb053e508855538078e6b3d64b3c846cbc 34674 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c1/files-1.4.png
+shot 5a35979d0cb89d89949832ffaade76bdbb68133143258b48ad9c76d515a8800f 20053 https://github.com/tarikbc/ZyperOS-Apps/releases/download/c1/files-1.5.png
+tested r36s
+license MIT
+source https://github.com/tarikbc/ZyperOS
+end-app
+end 2
+sign 9923659954e11063 3HSfckuNFg7O2J+eK27SaDQqQn5pdAIhqnC8yKCiv+VSPvY4oWjPLEk2eyAdSAqqzQe4/2/kXf2SMuk+jfRgDg==
