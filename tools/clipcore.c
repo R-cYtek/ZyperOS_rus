@@ -43,7 +43,8 @@ static struct retro_game_info game;
 static struct retro_system_info info;
 static struct retro_system_av_info av;
 static void *so;
-static const char *sysdir, *savedir, *stage = "open";
+static const char *stage = "open";
+static char sysdir[1024], savedir[1024];   /* FBNeo reads 260 bytes of each, however short it is */
 static char core[256];
 static bool gpu;
 static int bpp = 2, pw, ph;
@@ -67,6 +68,20 @@ static void options(const struct retro_variable *v)
 	}
 }
 
+/* As Diatom is asked: FBNeo falls in its own writing of the older list */
+static void options2(const struct retro_core_options_v2 *o)
+{
+	const struct retro_core_option_v2_definition *d = o ? o->definitions : NULL;
+
+	for (; d && d->key && nopts < 512; d++) {
+		const char *is = d->default_value ? d->default_value : d->values[0].value;
+
+		if (!is) continue;
+		opts[nopts][0] = strdup(d->key);
+		opts[nopts++][1] = strdup(is);
+	}
+}
+
 static bool option(struct retro_variable *v)
 {
 	int i;
@@ -87,6 +102,9 @@ static bool env(unsigned cmd, void *d)
 	case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY: *(const char **)d = sysdir; return true;
 	case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:   *(const char **)d = savedir; return true;
 	case RETRO_ENVIRONMENT_SET_VARIABLES:        options(d); return true;
+	case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION: *(unsigned *)d = 2; return true;
+	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:  options2(d); return true;
+	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL: options2(((const struct retro_core_options_v2_intl *)d)->us); return true;
 	case RETRO_ENVIRONMENT_GET_VARIABLE:         return option(d);
 	case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:    ((struct retro_log_callback *)d)->log = quiet; return true;
 	case RETRO_ENVIRONMENT_SET_HW_RENDER:        gpu = true; return false;
@@ -212,7 +230,8 @@ int main(int argc, char **argv)
 	FILE *f;
 
 	if (argc < 5) { fprintf(stderr, "clipcore CORE GAME SYSTEM FOLDER [PICTURES]\n"); return 2; }
-	sysdir = argv[3]; savedir = argv[4]; pics = argc > 5 ? argv[5] : NULL;
+	snprintf(sysdir, sizeof sysdir, "%s", argv[3]); snprintf(savedir, sizeof savedir, "%s", argv[4]);
+	pics = argc > 5 ? argv[5] : NULL;
 	snprintf(core, sizeof core, "%s", strrchr(argv[1], '/') ? strrchr(argv[1], '/') + 1 : argv[1]);
 	if (strstr(core, "_libretro")) *strstr(core, "_libretro") = '\0';
 	signal(SIGSEGV, fell); signal(SIGBUS, fell); signal(SIGILL, fell); signal(SIGFPE, fell); signal(SIGABRT, fell);
