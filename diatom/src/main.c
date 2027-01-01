@@ -3222,6 +3222,13 @@ static bool state_plane_msg(const diatom_msg *m)
 		diatom_proto_send("CHEATS\tcount=%d", diatom_cheats_count());
 		return true;
 	case DIATOM_MSG_SETCHEEVOS:
+		/* A set that arrives late is another game's here: a clip, and the
+		 * game played on from one, earn nothing */
+		if (g_clip_game) {
+			printf("diatom: clip: no achievements are watched in one\n");
+			diatom_cheevos_emit();
+			return true;
+		}
 		if (m->console) diatom_cheevos_set_console((unsigned)m->console);
 		diatom_cheevos_load(m->path);
 		diatom_cheevos_emit();
@@ -6042,12 +6049,6 @@ static int run_session_inner(const diatom_session *sn)
 	diatom_env_pointer(false, 0, 0);
 
 	g_core = diatom_core_resident(sn->core);
-	/* One that heard of the game's save folder may write there still, so a
-	 * clip has it opened anew, and run_session closes it after the clip */
-	if (g_core && sn->clip && g_core->save_heard) {
-		diatom_core_unload(g_core);
-		g_core = diatom_core_resident(sn->core);
-	}
 	if (!g_core) {
 		corefail why;
 
@@ -6341,7 +6342,7 @@ static int run_session_inner(const diatom_session *sn)
 	/* A set sent with RUN is watched from the first frame. A launcher that is
 	 * still fetching one sends SETCHEEVOS when it arrives; both paths run the
 	 * same loader. */
-	if (sn->cheevos) diatom_cheevos_load(sn->cheevos);
+	if (sn->cheevos && !g_clip_game) diatom_cheevos_load(sn->cheevos);
 	/* The cheats that are on, handed to the core now the game and its state
 	 * are in (a GPU core's state comes after the warmup, and they are handed
 	 * again then). A core that holds the last game's is reset, and while one
@@ -7846,8 +7847,14 @@ static int run_session(const diatom_session *sn)
 		return 5;
 	}
 	g_phase = PHASE_LOADING;
-	/* A clip's game has a folder for its saves that is not the game's */
-	if (sn->clip) g_policy.save_dir = sn->saves;
+	/* A clip's game has a folder for its saves that is not the game's. A core
+	 * that heard of the game's may write there still, so it is closed first,
+	 * while the folder is the game's: what it has left to write is the
+	 * game's. The clip has it opened anew */
+	if (sn->clip) {
+		diatom_core_close_heard(sn->core);
+		g_policy.save_dir = sn->saves;
+	}
 	diatom_env_save_dir_now();
 	g_clip_game = sn->clip != NULL;
 	diatom_vk_allow(!sn->no_vulkan);
@@ -7859,13 +7866,12 @@ static int run_session(const diatom_session *sn)
 	diatom_now_end();
 	rewind_close();
 	if (sn->clip) {
+		/* And the other way round: closed while the folder is the clip's,
+		 * which is nobody's */
+		diatom_core_close_heard(sn->core);
+		if (g_core && !g_core->handle) g_core = NULL;
 		g_policy.save_dir = saves;
 		diatom_env_save_dir_now();
-		/* It would go on writing to the clip's folder, nobody's */
-		if (g_core && g_core->save_heard) {
-			diatom_core_unload(g_core);
-			g_core = NULL;
-		}
 		free(g_clip.raw);
 		memset(&g_clip, 0, sizeof g_clip);
 	}

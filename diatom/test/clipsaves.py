@@ -15,6 +15,13 @@ kind of save is tried with each of those, in one Diatom as on a handheld:
     game saves then is in its folder;
   - the power gone in the clip and in the part played on, then the game.
 
+One more kind writes its game's save only as the core is put down, to the
+folder it was told of, wherever that is now: its game's goes to the game's
+folder before the clip begins, and the clip's never does.
+
+Nor does a clip earn anything: an achievement set that arrives while it is
+played on is not watched.
+
 And a clip whose write is cut by an empty battery is never half there.
 
     python3 test/clipsaves.py
@@ -89,7 +96,7 @@ class Handheld:
                  "rewind=30\tslow=0.5\thotkeys=rewind:l2\trewsave=1")
         self.frames(n)
         return self.over()
-    def clip(self, back=True, cut=None):
+    def clip(self, back=True, cut=None, seen=None, sets=None):
         """Shown, played on from for a while, a state asked for there, gone back to (`back`) and left.
         `cut`: the power gone as it is "shown" or played "on" from"""
         shutil.rmtree(self.apart, ignore_errors=True)
@@ -100,11 +107,13 @@ class Handheld:
             said, self.said = self.said, ""
             return said
         self.frames(60)
+        if seen: seen()
         if cut == "shown": return self.cut()
         self.say("PAUSE")
         self.until(lambda: "PAUSED" in self.hear())
         self.say("SETCLIP\tdo=here"); self.say("RESUME")
         self.until(lambda: self.text().count("clip: played on from") > on)
+        if sets: self.say(f"SETCHEEVOS\tpath={sets}\tconsole=4")
         self.frames(300)
         if cut == "on": return self.cut()
         self.say("PAUSE")
@@ -166,6 +175,33 @@ for kind, its in KEPT.items():
         d.game()
         check("  and the game goes on with its own", count(f"{d.card}/{its}") == 4, count(f"{d.card}/{its}"))
         d.end()
+
+# One that writes as it is put down
+for asks in ("open", "init", "load"):
+    d = Handheld(f"late-{asks}", STUBCORE_KEEPS="late", STUBCORE_ASKS=asks)
+    d.game()
+    at, was = f"{d.card}/game.gb.late", sums(d.card)
+    check(f"a core that writes as it is put down, its folder asked for at {asks}: not yet", not os.path.exists(at))
+    then = []
+    said = d.clip(seen=lambda: then.append(sums(d.card)))
+    check("  the clip is played", "clip_refused" not in said and "EXIT" in said and then, (said[-300:], d.text()[-600:]))
+    check("  its game's was written before the clip began, to its game's folder", then and changed(then[0], was) == ["./", "game.gb.late"], then and changed(then[0], was))
+    check("  and the clip's is not there", then and sums(d.card) == then[0], then and changed(sums(d.card), then[0]))
+    check("  the game after it is played", "EXIT" in d.game(), d.text()[-300:])
+    d.end()
+
+# A set that arrives late: in a game it is watched, in a clip it is not
+sets = f"{TMP}/set.txt"
+open(sets, "w").write("5001\t0xH0000>=0\n")
+d = Handheld("earn")
+said = d.clip(sets=sets)
+check("an achievement set sent while a clip is played on is not watched", "count=0" in said and "CHEEVO\t" not in said, said[-500:])
+d.say(f"RUN\tcore={STUB}\trom={d.rom}\tsaves={d.card}")
+d.frames(60)
+d.say(f"SETCHEEVOS\tpath={sets}\tconsole=4")
+d.until(lambda: "count=1" in d.hear(), 10)
+check("  in the game after it, it is", "count=1" in d.over())
+d.end()
 
 # The battery went empty while a clip was written
 def whole(path):

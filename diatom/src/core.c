@@ -966,9 +966,14 @@ static void close_library(diatom_core *c)
 	c->handle = NULL;
 }
 
-void diatom_core_unload(diatom_core *c)
+void diatom_core_close_heard(const char *path)
 {
-	if (c->handle && !c->game_loaded) close_library(c);
+	int i;
+
+	pthread_mutex_lock(&g_resident_lock);
+	i = path ? resident_slot_locked(path) : -1;
+	if (i >= 0 && g_resident[i].save_heard && g_resident[i].handle && !g_resident[i].game_loaded) close_library(&g_resident[i]);
+	pthread_mutex_unlock(&g_resident_lock);
 }
 
 /* A game whose core could not get its frames shown on Vulkan is loaded once

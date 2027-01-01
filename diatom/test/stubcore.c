@@ -79,7 +79,8 @@
  * than it read as the game loaded. STUBCORE_ASKS=open, init or load: when it
  * asks. It copies the answer, so one from before a game's load is its folder
  * for as long as the library is open, as Beetle NeoPop's and Snes9x's is
- * (test/clipsaves.py).
+ * (test/clipsaves.py). STUBCORE_KEEPS=late: it keeps the answer's pointer, and
+ * writes its game's file there only as it is put down.
  *
  * And a rumble, STUBCORE_RUMBLE=30:on,60:off: the motor on and off on those
  * frames, as an N64 Rumble Pak game under ParallelN64 asks for it (see
@@ -216,13 +217,15 @@ static const char *save_own(void) { return getenv("STUBCORE_SAVE_OWN"); }
  * frontend said when it asked */
 static char     keeps_dir[1024], keeps_path[2048], keeps_info[2048];
 static int      keeps_n;
+static const char *keeps_told;         /* the answer itself, not copied */
+static char     keeps_late[256];       /* "late": its file's name, until the core is put down */
 
 static void keeps_ask(const char *when)
 {
 	const char *asks = getenv("STUBCORE_ASKS"), *dir = NULL;
 
 	if (!getenv("STUBCORE_KEEPS") || !asks || strcmp(asks, when) || !env) return;
-	if (env(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &dir) && dir) snprintf(keeps_dir, sizeof keeps_dir, "%s", dir);
+	if (env(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &dir) && dir) snprintf(keeps_dir, sizeof keeps_dir, "%s", keeps_told = dir);
 	fprintf(stderr, "stubcore: %s: the save folder is %s\n", when, keeps_dir);
 }
 
@@ -235,6 +238,7 @@ static void keeps_load(const char *rom)
 	keeps_path[0] = keeps_info[0] = '\0';
 	keeps_n = 0;
 	if (!kind || !keeps_dir[0]) return;
+	if (!strcmp(kind, "late")) { snprintf(keeps_late, sizeof keeps_late, "%s.late", base ? base + 1 : "game"); return; }
 	base = base ? base + 1 : rom ? rom : "game";
 	if (!strcmp(kind, "folder")) {
 		snprintf(at, sizeof at, "%s/STUB", keeps_dir);
@@ -551,7 +555,19 @@ void retro_init(void)
 	 * resident core never says this again, which is the case worth testing. */
 	tray_hand_over(false);
 }
-void retro_deinit(void) { }
+void retro_deinit(void)
+{
+	char path[1400];
+	FILE *f;
+
+	if (!keeps_late[0] || !keeps_told) return;
+	snprintf(path, sizeof path, "%s/%s", keeps_told, keeps_late);
+	if ((f = fopen(path, "w"))) {
+		fprintf(f, "1 put down after frame %u\n", frame);
+		fclose(f);
+	}
+	keeps_late[0] = '\0';
+}
 unsigned retro_api_version(void) { return RETRO_API_VERSION; }
 
 void retro_get_system_info(struct retro_system_info *info)

@@ -154,8 +154,10 @@ void diatom_core_stop(diatom_core *c);
 /* Whether its game's own save is one Diatom cannot see, written by the core
  * from what it holds (core.c) */
 bool diatom_core_hides_save(const diatom_core *c);
-/* The core put down and unloaded, its game over: the next one opens it anew */
-void diatom_core_unload(diatom_core *c);
+/* The core of `path`, its game over, put down and closed if it has asked for
+ * the save folder since it was opened: the next game opens it anew. Before the
+ * folder changes, as it may write to the one it heard of until it is closed */
+void diatom_core_close_heard(const char *path);
 /* The save folder changed under a core that kept the pointer it was given (env.c) */
 void diatom_env_save_dir_now(void);
 /* How many cores the registry holds open now */

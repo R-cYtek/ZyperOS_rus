@@ -2982,6 +2982,11 @@ static clip_end launch_clip_run(app *a, int own, const game_entry *g, const char
 		return end;
 	}
 	fprintf(stderr, "clip: %s, of %s/%s on %s\n", path, game_system_folder(s, g), g->file, s->core);
+	/* Nothing is earned in one: a game's set that is still being fetched, and
+	 * an account's answer, would be handed to it as they land (on_game_tick) */
+	g_game_set[0] = '\0';
+	sync_abandon();
+	g_watch_ms = 0;
 	g_game_dual = two_screens(s);
 	quick_none();
 	nq_clear(&g_nq);
