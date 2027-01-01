@@ -1585,7 +1585,8 @@ saves a part as a new clip; **Name**; and **Export as Video**, which makes an
 MP4 to share and keeps the clip. Your save, your resume point and your play
 time are never touched. A clip needs its game on the card, and the emulator it
 was made with: after an update that changes that emulator, Album says so and
-the clip shows only its picture. Clips do not go to [Immich](#immich); export one as a video for that.
+the clip shows only its picture. Clips do not go to [Immich](#immich); export
+one as a video for that.
 
 **X** opens **Details**, here and on the page:
 
