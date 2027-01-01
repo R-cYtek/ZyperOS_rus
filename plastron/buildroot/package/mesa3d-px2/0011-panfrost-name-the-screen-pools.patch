@@ -1,0 +1,226 @@
+panfrost: a job names the BOs of the screen's pools
+
+What brings back the content of a target, blend shaders and precompiled kernels
+are programs of the driver itself. They and their descriptors live in two pools
+of the screen, and no job named the BOs of these pools. That is without effect
+while the process runs, as the screen keeps them mapped. But when a process ends
+while the GPU still draws its last frame, the kernel first gives back all BOs of
+the process and then stops its jobs. Only the BOs that a job names stay until
+the job is done. So the GPU read memory that was gone:
+
+   panfrost: Unhandled Page fault in AS0 at VA 0x000000000A5D5000
+   panfrost: js fault, js=0
+
+On a Mali-G31, with a game that draws over its last picture, 3 of 6 ends had
+such a fault. Each address was in one of the two pools, in a BO that the job had
+not named.
+
+Each submit now names the BOs of both pools, as it does for the pools of the
+batch. They are a few: a pool's BOs double in size.
+
+Contexts in different threads use the same two pools, and a pool can grow while
+another context submits. So the pools of the screen now have a lock, for their
+list of BOs and for what they hand out. Before, each user of such a pool had a
+lock of its own, which did not keep two different users apart.
+
+diff --git a/src/gallium/drivers/panfrost/pan_jm.c b/src/gallium/drivers/panfrost/pan_jm.c
+--- a/src/gallium/drivers/panfrost/pan_jm.c
++++ b/src/gallium/drivers/panfrost/pan_jm.c
+@@ -69,6 +69,7 @@ jm_submit_jc(struct panfrost_batch *batch, uint64_t first_job_desc,
+ {
+    struct panfrost_context *ctx = batch->ctx;
+    struct pipe_context *gallium = (struct pipe_context *)ctx;
++   struct panfrost_screen *screen = pan_screen(gallium->screen);
+    struct panfrost_device *dev = pan_device(gallium->screen);
+    struct drm_panfrost_submit submit = {
+       .jm_ctx_handle = ctx->jm.handle,
+@@ -102,9 +103,15 @@ jm_submit_jc(struct panfrost_batch *batch, uint64_t first_job_desc,
+    if (submit.in_sync_count)
+       submit.in_syncs = (uintptr_t)in_syncs;
+ 
++   /* The driver's own programs and their descriptors, in pools of the screen */
++   const unsigned num_bin_bos =
++      panfrost_pool_num_shared_bos(&screen->mempools.bin);
++   const unsigned num_desc_bos =
++      panfrost_pool_num_shared_bos(&screen->mempools.desc);
++
+    bo_handles = calloc(panfrost_pool_num_bos(&batch->pool) +
+                           panfrost_pool_num_bos(&batch->invisible_pool) +
+-                          batch->num_bos + 2,
++                          num_bin_bos + num_desc_bos + batch->num_bos + 2,
+                        sizeof(*bo_handles));
+    assert(bo_handles);
+ 
+@@ -137,6 +144,20 @@ jm_submit_jc(struct panfrost_batch *batch, uint64_t first_job_desc,
+                                 bo_handles + submit.bo_handle_count);
+    submit.bo_handle_count += panfrost_pool_num_bos(&batch->invisible_pool);
+ 
++   /* The programs that bring back what a target held, blend shaders and
++    * precompiled kernels are read by the job like all else. The kernel keeps
++    * the BOs that a job names until the job is done. When a process ends, its
++    * other BOs are gone at once, while the GPU still draws the last frame.
++    */
++   panfrost_pool_get_shared_bo_handles(&screen->mempools.bin,
++                                       bo_handles + submit.bo_handle_count,
++                                       num_bin_bos);
++   submit.bo_handle_count += num_bin_bos;
++   panfrost_pool_get_shared_bo_handles(&screen->mempools.desc,
++                                       bo_handles + submit.bo_handle_count,
++                                       num_desc_bos);
++   submit.bo_handle_count += num_desc_bos;
++
+    /* Add the tiler heap to the list of accessed BOs if the batch has at
+     * least one tiler job. Tiler heap is written by tiler jobs and read
+     * by fragment jobs (the polygon list is coming from this heap).
+diff --git a/src/gallium/drivers/panfrost/pan_mempool.c b/src/gallium/drivers/panfrost/pan_mempool.c
+--- a/src/gallium/drivers/panfrost/pan_mempool.c
++++ b/src/gallium/drivers/panfrost/pan_mempool.c
+@@ -93,6 +93,18 @@ panfrost_pool_cleanup(struct panfrost_pool *pool)
+       panfrost_bo_unreference(*bo);
+ 
+    util_dynarray_fini(&pool->bos);
++
++   if (pool->shared)
++      simple_mtx_destroy(&pool->lock);
++}
++
++void
++panfrost_pool_share(struct panfrost_pool *pool)
++{
++   assert(pool->owned && !pool->shared);
++
++   simple_mtx_init(&pool->lock, mtx_plain);
++   pool->shared = true;
+ }
+ 
+ void
+@@ -116,6 +128,40 @@ panfrost_pool_get_bo_handles(struct panfrost_pool *pool, uint32_t *handles)
+    }
+ }
+ 
++unsigned
++panfrost_pool_num_shared_bos(struct panfrost_pool *pool)
++{
++   assert(pool->shared);
++
++   simple_mtx_lock(&pool->lock);
++   unsigned num = panfrost_pool_num_bos(pool);
++   simple_mtx_unlock(&pool->lock);
++
++   return num;
++}
++
++void
++panfrost_pool_get_shared_bo_handles(struct panfrost_pool *pool,
++                                    uint32_t *handles, unsigned num)
++{
++   assert(pool->shared);
++
++   unsigned idx = 0;
++   simple_mtx_lock(&pool->lock);
++   util_dynarray_foreach(&pool->bos, struct panfrost_bo *, bo) {
++      if (idx == num)
++         break;
++
++      handles[idx++] = panfrost_bo_handle(*bo);
++
++      /* See panfrost_pool_get_bo_handles() */
++      (*bo)->gpu_access |= PAN_BO_ACCESS_RW;
++   }
++   simple_mtx_unlock(&pool->lock);
++
++   assert(idx == num);
++}
++
+ /* A batch that needs a second slab will likely need a third. Each BO of a batch
+  * is looked up, locked and fenced by the kernel in both submits, and waited for
+  * when it is reused. And an allocation larger than the slab got a BO of its own
+@@ -148,8 +194,7 @@ panfrost_pool_next_slab_size(struct panfrost_pool *pool, size_t sz)
+ #define PAN_GUARD_SIZE 4096
+ 
+ static struct pan_ptr
+-panfrost_pool_alloc_aligned(struct panfrost_pool *pool, size_t sz,
+-                            unsigned alignment)
++panfrost_pool_alloc(struct panfrost_pool *pool, size_t sz, unsigned alignment)
+ {
+    PAN_TRACE_FUNC(PAN_TRACE_GL_MEMPOOL);
+ 
+@@ -232,4 +277,18 @@ panfrost_pool_alloc_aligned(struct panfrost_pool *pool, size_t sz,
+ 
+    return ret;
+ }
++
++static struct pan_ptr
++panfrost_pool_alloc_aligned(struct panfrost_pool *pool, size_t sz,
++                            unsigned alignment)
++{
++   if (!pool->shared)
++      return panfrost_pool_alloc(pool, sz, alignment);
++
++   simple_mtx_lock(&pool->lock);
++   struct pan_ptr ret = panfrost_pool_alloc(pool, sz, alignment);
++   simple_mtx_unlock(&pool->lock);
++
++   return ret;
++}
+ PAN_POOL_ALLOCATOR(struct panfrost_pool, panfrost_pool_alloc_aligned)
+diff --git a/src/gallium/drivers/panfrost/pan_mempool.h b/src/gallium/drivers/panfrost/pan_mempool.h
+--- a/src/gallium/drivers/panfrost/pan_mempool.h
++++ b/src/gallium/drivers/panfrost/pan_mempool.h
+@@ -6,6 +6,7 @@
+ #ifndef __PAN_MEMPOOL_H__
+ #define __PAN_MEMPOOL_H__
+ 
++#include "util/simple_mtx.h"
+ #include "pan_bo.h"
+ #include "pan_pool.h"
+ 
+@@ -37,6 +38,11 @@ struct panfrost_pool {
+    /* Mode of the pool. BO management is in the pool for owned mode, but
+     * the consumed for unowned mode. */
+    bool owned;
++
++   /* A pool of the screen is shared by the contexts, which may run in threads
++    * of their own. The lock is for its current BO and its list of BOs. */
++   bool shared;
++   simple_mtx_t lock;
+ };
+ 
+ static inline struct panfrost_pool *
+@@ -77,6 +83,9 @@ int panfrost_pool_init(struct panfrost_pool *pool, void *memctx,
+ 
+ void panfrost_pool_cleanup(struct panfrost_pool *pool);
+ 
++/* Call before a second context can use the pool */
++void panfrost_pool_share(struct panfrost_pool *pool);
++
+ static inline unsigned
+ panfrost_pool_num_bos(struct panfrost_pool *pool)
+ {
+@@ -87,4 +96,13 @@ panfrost_pool_num_bos(struct panfrost_pool *pool)
+ void panfrost_pool_get_bo_handles(struct panfrost_pool *pool,
+                                   uint32_t *handles);
+ 
++/* The same for a shared pool. It can grow between the two calls, so the second
++ * one gets the number of the first. What a batch uses was allocated before the
++ * batch is submitted, so it is among these BOs.
++ */
++unsigned panfrost_pool_num_shared_bos(struct panfrost_pool *pool);
++
++void panfrost_pool_get_shared_bo_handles(struct panfrost_pool *pool,
++                                         uint32_t *handles, unsigned num);
++
+ #endif
+diff --git a/src/gallium/drivers/panfrost/pan_screen.c b/src/gallium/drivers/panfrost/pan_screen.c
+--- a/src/gallium/drivers/panfrost/pan_screen.c
++++ b/src/gallium/drivers/panfrost/pan_screen.c
+@@ -1139,6 +1139,9 @@ panfrost_create_screen(int fd, const struct pipe_screen_config *config,
+       return NULL;
+    }
+ 
++   panfrost_pool_share(&screen->mempools.bin);
++   panfrost_pool_share(&screen->mempools.desc);
++
+    for (unsigned i = 0; i <= MESA_SHADER_COMPUTE; i++)
+       screen->base.nir_options[i] =
+          pan_get_nir_shader_compiler_options(dev->arch, i, false);

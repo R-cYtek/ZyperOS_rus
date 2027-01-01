@@ -4,6 +4,7 @@
 // range of addresses that nothing reads or writes.
 #include <assert.h>
 #include <errno.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -24,6 +25,11 @@
 #define os_get_page_size(p) (*(p) = 4096, true)
 #define mesa_loge(...) ((void)0)
 #define PAN_POOL_ALLOCATOR(type, function)
+typedef pthread_mutex_t simple_mtx_t;
+#define simple_mtx_init(m, type) pthread_mutex_init(m, NULL)
+#define simple_mtx_destroy pthread_mutex_destroy
+#define simple_mtx_lock pthread_mutex_lock
+#define simple_mtx_unlock pthread_mutex_unlock
 #ifdef PAN_DBG_OVERFLOW // it fills each buffer with 0xbb and closes its last page
 static void *fill(void *p, int c, size_t n) { return c == 0xbb ? p : memset(p, c, n); }
 #undef memset
@@ -60,6 +66,8 @@ struct panfrost_pool {
 	struct panfrost_bo *transient_bo;
 	unsigned transient_offset;
 	bool owned;
+	bool shared;
+	simple_mtx_t lock;
 };
 
 static struct panfrost_bo bos[60000];
@@ -128,6 +136,51 @@ static int by_place(const void *a, const void *b)
 	return (x > y) - (x < y);
 }
 
+// a pool of the screen: two contexts in two threads, and the submits of a third
+enum { SHARED = 4000 };
+static struct pan_ptr shared_got[2][SHARED];
+static void *context(void *mine)
+{
+	struct pan_ptr *p = mine;
+	for (int i = 0; i < SHARED; i++) p[i] = panfrost_pool_alloc_aligned(&pool, 64 * (1 + i % 9), 64);
+	return NULL;
+}
+static void share(void)
+{
+	pthread_t thread[2];
+	uint32_t handles[1024];
+	start(4096, false, true);
+	panfrost_pool_share(&pool);
+	for (int t = 0; t < 2; t++)
+		if (pthread_create(&thread[t], NULL, context, shared_got[t])) abort();
+	for (int i = 0; i < 2000; i++) {
+		const unsigned num = panfrost_pool_num_shared_bos(&pool);
+		panfrost_pool_get_shared_bo_handles(&pool, handles, num);
+		for (unsigned k = 0; k < num; k++)
+			if ((!handles[k] || (k && handles[k] <= handles[k - 1])) && ++bad < 9) printf("  FAIL a submit names a wrong buffer\n");
+	}
+	for (int t = 0; t < 2; t++) pthread_join(thread[t], NULL);
+	const unsigned num = panfrost_pool_num_shared_bos(&pool);
+	panfrost_pool_get_shared_bo_handles(&pool, handles, num);
+	ngot = 0;
+	for (int t = 0; t < 2; t++)
+		for (int i = 0; i < SHARED; i++) {
+			got[ngot].at = shared_got[t][i].gpu;
+			got[ngot].size = 64 * (1 + i % 9);
+			bool named = false;
+			for (unsigned k = 0; k < num && !named; k++) {
+				const struct panfrost_bo *bo = &bos[handles[k] - 1];
+				named = bo->gpu_access && got[ngot].at >= bo->ptr.gpu && got[ngot].at + got[ngot].size <= bo->ptr.gpu + bo->size;
+			}
+			if (!named && ++bad < 9) printf("  FAIL a place that no submit names\n");
+			ngot++;
+		}
+	qsort(got, ngot, sizeof *got, by_place);
+	for (unsigned i = 1; i < ngot; i++)
+		if (got[i - 1].at + got[i - 1].size > got[i].at && ++bad < 9) printf("  FAIL two contexts share a place\n");
+	panfrost_pool_cleanup(&pool);
+}
+
 int main(void)
 {
 	srandom(1);
@@ -175,6 +228,9 @@ int main(void)
 		if (total > most && ++bad < 99) printf("  FAIL 100 draws of %zu + %zu bytes take %zu KB\n", draw[d][0], draw[d][1], total >> 10);
 		if (draw[d][0] < 200000 && pool.bos.n > 20 && ++bad < 99) printf("  FAIL 100 draws of %zu bytes take %u buffers\n", draw[d][0], pool.bos.n);
 	}
-	printf("mesa-pool: %u requests, %s\n", ngot, bad ? "FAILED" : "each in its own buffer");
+	const unsigned asked = ngot;
+	unsigned rounds = 0; // one round alone shows a missing lock only half of the time
+	for (; rounds < 40 && nbos < 50000; rounds++) share();
+	printf("mesa-pool: %u requests, and %u times %u of two contexts at once, %s\n", asked, rounds, ngot, bad ? "FAILED" : "each in its own buffer");
 	return bad != 0;
 }

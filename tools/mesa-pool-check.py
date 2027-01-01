@@ -18,6 +18,8 @@ patches that touch it, is built over a stand-in for the buffers
     keep their buffers and in those that do not;
   - large requests take little more memory than unpatched, and those that fit
     share buffers;
+  - a pool of the screen gives two contexts at once different places, and a
+    submit can name each of its buffers (0011);
   - with PAN_MESA_DEBUG=overflow a pool still has a buffer to name.
 The fixture is of one Mesa version. With another in the .mk this fails: put
 that version's file there, and read the patch against it.
@@ -55,7 +57,7 @@ def main():
             (root / header).write_text("")
         for name, flags in (("pool", []), ("overflow", ["-DPAN_DBG_OVERFLOW=1"])):
             subprocess.run([*shlex.split(os.environ.get("CC", "cc")), "-std=gnu11", "-Wall", "-Wextra", "-O1",
-                            "-Wno-unused-parameter", "-Wno-unused-function", "-Wno-sign-compare", *flags,
+                            "-Wno-unused-parameter", "-Wno-unused-function", "-Wno-sign-compare", "-pthread", *flags,
                             f"-I{root}", f'-DMEMPOOL="{source}"', "-o", root / name,
                             TOOLS / "mesa-pool-check.c"], check=True)
             if subprocess.run([root / name]).returncode:
