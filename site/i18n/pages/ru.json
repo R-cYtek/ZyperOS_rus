@@ -62,7 +62,7 @@
  "For ZyperOS {version}, released {date}": "Для ZyperOS {version}, выпущенной {date}",
  "Guides for the {short}": "Руководства для {short}",
  "On the same card or family|the {name}": "{name}",
- ", ": ",",
+ ", ": ", ",
  "{list} and {last}": "{list} и {last}",
  "On the same card or family: {list}.": "На той же карте или семействе: {list}.",
  "ZyperOS also runs on|the {name}": "{name}",
