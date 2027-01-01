@@ -808,20 +808,6 @@ vi = Video
 ko = 동영상
 ru = Видео
 
-[album.video_cannot]
-note = Album's viewer, in the middle of the screen where a recording would play: its file could not be played (damaged, or cut short). As album.cannot_show.
-en = This video cannot be played
-zh-Hans = 无法播放此视频
-es = No se puede reproducir este video
-pt-BR = Não dá para reproduzir este vídeo
-fr = Impossible de lire cette vidéo
-de = Dieses Video lässt sich nicht abspielen
-ja = このビデオは再生できません
-it = Impossibile riprodurre questo video
-vi = Không phát được video này
-ko = 이 동영상은 재생할 수 없어요
-ru = Это видео нельзя воспроизвести
-
 [album.video_count]
 note = How many videos: beside the Videos album's name on the line under the grid. As album.count.
 en.one = %d video
