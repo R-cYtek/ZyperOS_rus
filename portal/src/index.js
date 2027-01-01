@@ -24,7 +24,7 @@ import { mePage, setNotify, saveName as saveMyName } from "./pages/me.js";
 import { boardPage } from "./pages/board.js";
 import { newPage, sendNew } from "./pages/new.js";
 import { requestPage } from "./pages/request.js";
-import { toggleVote, toggleFollow, works, broken } from "./requests.js";
+import { toggleVote, toggleFollow, works, broken, giveWish, keptWish } from "./requests.js";
 import { postComment, toggleHelpful } from "./comments.js";
 import * as maint from "./maint.js";
 import * as claims from "./claims.js";
@@ -173,6 +173,7 @@ export const ROUTES = [
   ["POST", /^\/board\/(\d+)\/urgent$/, (req, env, ctx, m) => setUrgent(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/pr$/, (req, env, ctx, m) => maint.itemLink(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/pr\/back$/, (req, env, ctx, m) => maint.giveBack(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/pr\/remove$/, (req, env, ctx, m) => maint.itemUnlink(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
@@ -362,6 +363,8 @@ const board = {
       // Nobody known because the database refuses is not somebody signed out
       if (!person && dbRefused(e)) throw e;
     }
+    // Vote or Follow, pressed before the sign-in: done now (src/requests.js)
+    if (person && req.method === "GET" && /^\/board(\/\d+)?$/.test(url.pathname) && keptWish(req)) { const r = await giveWish(req, env, person); await pagesChanged(env); return r; }
     const adds = onlyAdds(url.pathname);
     const res = await withContext({ person, waiting, tipsToCheck, lang, path: pathOf(url), req, kept: !!key }, async () => {
       for (const [method, re, handler] of ROUTES) {
@@ -470,7 +473,8 @@ const board = {
       env.DB.prepare("DELETE FROM mcp_rate WHERE until < ?").bind(t),
       env.DB.prepare("DELETE FROM mcp_sessions WHERE last_at < ?").bind(t - 30 * 86400000),
       env.DB.prepare("DELETE FROM mcp_elicits WHERE created_at < ?").bind(t - 86400000),
-      env.DB.prepare("DELETE FROM mcp_drafts WHERE status != 'waiting' AND created_at < ?").bind(t - 90 * 86400000),
+      // Not those that wrote in ZyperBot's name: they say who did (src/history.js)
+      env.DB.prepare("DELETE FROM mcp_drafts WHERE status != 'waiting' AND created_at < ? AND (status = 'dropped' OR json_extract(args, '$.as') IS NOT 'zyperbot')").bind(t - 90 * 86400000),
       // ZyperBot's failed tries count for a day (src/zyperbot.js); a post's stay while it is New
       env.DB.prepare("DELETE FROM bot_tries WHERE created_at < ? AND request_id NOT IN (SELECT id FROM requests WHERE status = 'new')").bind(t - 86400000),
     ]);

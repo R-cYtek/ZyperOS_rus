@@ -58,7 +58,7 @@ function zipOf(files) {
 
 let gh;
 function github() {
-  gh = { pulls: {}, statuses: {}, runs: {}, reports: {}, files: { "stops.txt@main": "# Builds that must not start.\n", "left.txt@main": "# Apps that left the store.\n" }, set: [], commits: [], merges: [], calls: [], diff: null, noMerge: null, publish: null, during: null, after: null, onFiles: null, onMerge: null };
+  gh = { pulls: {}, statuses: {}, runs: {}, reports: {}, files: { "stops.txt@main": "# Builds that must not start.\n", "left.txt@main": "# Apps that left the store.\n" }, set: [], commits: [], merges: [], calls: [], diff: null, noMerge: null, publish: null, during: null, after: null, onFiles: null, onMerge: null, onMerged: null };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
     const u = String(url), method = init.method || "GET", auth = (init.headers && init.headers.Authorization) || "";
     gh.calls.push({ method, u, auth });
@@ -92,6 +92,8 @@ function github() {
       if (gh.noMerge) return Response.json({ message: gh.noMerge }, { status: 405 });
       if ((p.state || "open") !== "open" || p.head !== b.sha) return Response.json({ message: "Head branch was modified. Review and try the merge again." }, { status: 409 });
       Object.assign(p, { state: "closed", merged: true, mergeSha: sha("1"), mergedAt: Date.now() });
+      // GitHub merged it, and its answer never comes
+      if (gh.onMerged) { const f = gh.onMerged; gh.onMerged = null; await f(); return new Response("down", { status: 502 }); }
       return Response.json({ merged: true, sha: sha("1") });
     }
     if (path === "/actions/workflows/publish.yml/runs") return Response.json({ workflow_runs: gh.publish ? [gh.publish] : [] });
@@ -143,7 +145,7 @@ async function hook(event, payload, { sig, envOver = ON, id = "apps-" + (++deliv
   const body = JSON.stringify({ repository: { full_name: REPO }, ...payload });
   return call("/board/hooks/apps", { method: "POST", body, envOver, headers: { "X-GitHub-Event": event, "X-GitHub-Delivery": id, "X-Hub-Signature-256": sig || await sign(body), "content-type": "application/json" } });
 }
-const prEvent = (n, action, o = {}) => hook("pull_request", { action, pull_request: { number: n, title: gh.pulls[n].title, body: gh.pulls[n].body, head: { sha: gh.pulls[n].head }, base: { ref: "main" }, user: gh.pulls[n].user, merged: !!o.merged, merge_commit_sha: o.mergeSha || null, merged_at: o.mergedAt || null } });
+const prEvent = (n, action, o = {}) => hook("pull_request", { action, pull_request: { number: n, title: gh.pulls[n].title, body: gh.pulls[n].body, head: { sha: gh.pulls[n].head }, base: { ref: "main" }, user: gh.pulls[n].user, merged: !!o.merged, merge_commit_sha: o.mergeSha || null, merged_at: o.mergedAt || null } }, { envOver: o.envOver });
 const checksEvent = head => hook("status", { context: "checks", state: "success", sha: head });
 // A pull request sent and checked: the record is in review, with its report
 async function sent(n = 7, head = sha("a"), o = {}) {
@@ -1930,6 +1932,122 @@ describe("one step at a time, and what a stop may name", () => {
     const tok = await toolToken(t.cookie), s = await session(tok);
     const tool = async (name, args = {}) => { const j = await (await rpc(tok, "tools/call", { name, arguments: args }, { session: s.id, envOver: ON })).json(); return j.result.structuredContent || j.result; };
     expect((await tool("app_stop", { id: t.item, reason: "Old builds leak.", build: 10, older: true })).summary).toBe(`Stop the app of #${t.item}, build 10 and older (older builds only: the store's build keeps running): Old builds leak.`);
+  });
+
+  // What GitHub merged is on its way to every handheld, whoever said yes to it
+  const byHand = async (n, envOver) => {
+    Object.assign(gh.pulls[n], { state: "closed", merged: true, mergeSha: sha("1"), mergedAt: Date.now() });
+    await prEvent(n, "closed", { merged: true, mergeSha: sha("1"), mergedAt: new Date().toISOString(), envOver });
+  };
+  const next = async (n, head, build, o = {}) => {
+    pull(n, head, { report: { version: `3.${build}.0`, build, source: { repository: "https://github.com/kaori/block-drop", tag: `v${build}`, commit: sha("d"), subdir: "." }, published: { build: 32, version: "3.2.0", commit: sha("c") }, asks: [] }, entry: { tag: `v${build}`, commit: sha("d") }, ...o });
+    await prEvent(n, "opened");
+    await checksEvent(head);
+  };
+  const ended = (conclusion = "success") => hook("workflow_run", { action: "completed", workflow_run: { id: 901, path: ".github/workflows/publish.yml", event: "push", head_branch: "main", head_sha: sha("1"), conclusion, created_at: new Date(Date.now() + 2000).toISOString() } });
+  it("a merge the owner did not approve is known to Stop: a new app has a Stop, and it stops the build that was merged", async () => {
+    const t = await waitingApp();
+    await byHand(7);
+    expect(await one("SELECT state, merged_build, merged_version, merged_commit, merged_source, published_at FROM app_pulls WHERE number = 7"))
+      .toEqual({ state: "merged", merged_build: 32, merged_version: "3.2.0", merged_commit: sha("c"), merged_source: "https://github.com/kaori/block-drop", published_at: null });
+    expect(await storeBuild(env.DB, await app("block-drop"))).toBe(32);
+    await ended();
+    // It is no approval: no maker, no build in the store on the record, no word to anyone, no board line
+    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "checks_changed", published_build: null });
+    expect((await all("SELECT text FROM events WHERE request_id = ?", t.item)).some(e => e.text.startsWith("In the store now"))).toBe(false);
+    expect(gh.commits).toEqual([]);
+    expect(await storeBuild(env.DB, await app("block-drop"))).toBe(32);
+    expect(await (await call(`/board/${t.item}`, { cookie: t.cookie, envOver: ON })).text()).toContain('<input type="hidden" name="store" value="32">');
+    expect(code(await press(t.item, "stop", t.cookie, { reason: "It sent data." }))).toBe("app-stopped");
+    expect(gh.files["stops.txt@main"]).toBe("# Builds that must not start.\nblock-drop 32 It sent data.\n");
+    expect(await app("block-drop")).toMatchObject({ state: "stopped", stop_build: 32 });
+  });
+  it("an update the owner did not approve is the build Stop is measured against, not the older one in the store", async () => {
+    const t = await inStore();
+    await next(8, sha("e"), 33);
+    await reviewApps(E(BOT), ctx, { client: clear() });
+    const old = await seenForm();
+    await byHand(8);
+    // A page from before the merge shows 32: a stop from it would leave 33 running
+    expect(code(await press(t.item, "stop", t.cookie, { reason: "It sent data.", store: old.store }))).toBe("not-app-same");
+    expect(gh.files["stops.txt@main"]).toBe("# Builds that must not start.\n");
+    expect(code(await press(t.item, "stop", t.cookie, { reason: "It sent data." }))).toBe("app-stopped");
+    expect(gh.files["stops.txt@main"]).toBe("# Builds that must not start.\nblock-drop 33 It sent data.\n");
+    expect((await app("block-drop")).published_build).toBe(32);
+  });
+  it("a merge while publication is off is known once it is on", async () => {
+    await waitingApp();
+    await byHand(7, { ...ON, APPS_PUBLISH: "off" });
+    expect((await app("block-drop")).published_build).toBeNull();
+    expect(await storeBuild(env.DB, await app("block-drop"))).toBe(32);
+  });
+  it("a merge GitHub made and whose answer was lost keeps the owner's approval, and goes on to the store", async () => {
+    const t = await waitingApp();
+    gh.files["apps/block-drop/app.txt@main"] = ENTRY();
+    gh.onMerged = () => {};
+    expect(code(await ownerPress(t))).toBe("app-approved");
+    expect(gh.merges).toHaveLength(1);
+    expect(await one("SELECT state, merged_build, merge_sha FROM app_pulls WHERE number = 7")).toEqual({ state: "merged", merged_build: 32, merge_sha: sha("1") });
+    expect(await app("block-drop")).toMatchObject({ state: "approved", flags: null, busy_until: null });
+    expect(await one("SELECT closed_at FROM app_decisions WHERE what = 'approve'")).toEqual({ closed_at: null });
+    // The success on the merged commit stays: nothing is withdrawn
+    expect(gh.set.map(x => x.state)).toEqual(["success"]);
+    await ended();
+    expect(await app("block-drop")).toMatchObject({ state: "published", published_build: 32, maker_github: "4242" });
+  });
+  it("when GitHub does not say either how it ended, the approval closes, and its later word of the merge still counts for Stop", async () => {
+    const t = await waitingApp();
+    gh.onMerged = () => { gh.down = true; };
+    expect(code(await ownerPress(t))).toBe("not-merged");
+    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "merge_failed" });
+    gh.down = false;
+    await sweep(E(ON), ctx);
+    expect(gh.merges).toHaveLength(1);
+    expect(await one("SELECT state, merged_build FROM app_pulls WHERE number = 7")).toEqual({ state: "merged", merged_build: 32 });
+    expect((await app("block-drop")).published_build).toBeNull();
+    expect(code(await press(t.item, "stop", t.cookie, { reason: "It sent data." }))).toBe("app-stopped");
+    expect(gh.files["stops.txt@main"]).toBe("# Builds that must not start.\nblock-drop 32 It sent data.\n");
+  });
+  it("a merge of another commit than the reviewed one is not taken for the approved one", async () => {
+    const t = await waitingApp();
+    // Someone pushes and merges by hand while the Board asks GitHub to merge
+    gh.onMerge = () => { Object.assign(gh.pulls[7], { head: sha("b"), state: "closed", merged: true, mergeSha: sha("2"), mergedAt: Date.now() }); };
+    expect(code(await ownerPress(t))).toBe("not-merged");
+    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "merge_failed" });
+    expect(await one("SELECT closed_at IS NOT NULL AS closed FROM app_decisions WHERE what = 'approve'")).toEqual({ closed: 1 });
+    expect(await one("SELECT merged_build FROM app_pulls WHERE number = 7")).toEqual({ merged_build: null });
+  });
+  it("a merge at a commit the Board never saw is not taken for the version it knows", async () => {
+    const t = await waitingApp();
+    gh.pulls[7].head = sha("b");
+    await byHand(7);
+    // The report on the record is of the commit before it: which build was merged is not known yet
+    expect(await one("SELECT state, merged_build FROM app_pulls WHERE number = 7")).toEqual({ state: "merged", merged_build: null });
+    expect(await app("block-drop")).toMatchObject({ state: "flagged", flags: "checks_changed" });
+    gh.built = `block-drop 41 ${sha("d")} ${"9f".repeat(32)} 1\n`;
+    await ended();
+    expect((await one("SELECT merged_build FROM app_pulls WHERE number = 7")).merged_build).toBe(41);
+    expect(code(await press(t.item, "stop", t.cookie, { reason: "It sent data." }))).toBe("app-stopped");
+    expect(gh.files["stops.txt@main"]).toBe("# Builds that must not start.\nblock-drop 41 It sent data.\n");
+  });
+  it("a merged version whose report the record does not hold is known from the published list, and only when it is newer", async () => {
+    const t = await inStore();
+    await next(8, sha("e"), 33);
+    // Another pull request of the same app waits behind it, and is the one that gets merged by hand
+    await next(9, sha("f"), 34);
+    expect((await app("block-drop")).pr).toBe(8);
+    await byHand(9);
+    expect(await one("SELECT state, kind, merged_build FROM app_pulls WHERE number = 9")).toEqual({ state: "merged", kind: "app", merged_build: null });
+    // The list that is out still has the old build: that says nothing of the merged one
+    await ended();
+    expect((await one("SELECT merged_build FROM app_pulls WHERE number = 9")).merged_build).toBeNull();
+    gh.built = `block-drop 34 ${sha("d")} ${"9f".repeat(32)} 1\n`;
+    await ended();
+    expect(await one("SELECT merged_build, merged_commit, published_at FROM app_pulls WHERE number = 9")).toEqual({ merged_build: 34, merged_commit: sha("d"), published_at: null });
+    expect((await app("block-drop")).published_build).toBe(32);
+    expect(await storeBuild(env.DB, await app("block-drop"))).toBe(34);
+    expect(code(await press(t.item, "stop", t.cookie, { reason: "It sent data." }))).toBe("app-stopped");
+    expect(gh.files["stops.txt@main"]).toBe("# Builds that must not start.\nblock-drop 34 It sent data.\n");
   });
 });
 

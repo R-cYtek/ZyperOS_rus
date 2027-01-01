@@ -1,7 +1,7 @@
 // An item's history: every text change is kept in edits (who, when, via
 // what, the old and new text), and stream() mixes it with the steps, files,
 // interest and comments in time order, as each viewer may see it.
-import { now } from "./db.js";
+import { now, BOT_ID } from "./db.js";
 import { tr } from "./i18n.js";
 import { urgentMarks } from "./urgent.js";
 
@@ -61,7 +61,14 @@ export function wordDiff(a, b) {
   return out;
 }
 
-const ORDER = { step: 0, event: 0, urgent: 0, edit: 1, files: 2, interest: 3, comment: 4 };
+// What a maintainer's tool wrote in ZyperBot's name on an item (as: "zyperbot",
+// mcp/writes.js): its approved draft says who, with which tool, and its result
+// ends in the comment's number. The timer keeps these drafts (src/index.js).
+// SQL on mcp_drafts d
+export const AS_BOT = "d.status = 'done' AND json_extract(d.args, '$.as') = 'zyperbot'";
+// Of the comments c: one that a maintainer wrote so
+export const BY_AS_BOT = `EXISTS (SELECT 1 FROM mcp_drafts d WHERE d.request_id = c.request_id AND d.tool = 'comment' AND ${AS_BOT} AND d.result LIKE '%#c' || c.id)`;
+const ORDER = { step: 0, event: 0, urgent: 0, edit: 1, files: 2, interest: 3, comment: 4, bot: 5 };
 const edited = f => f === "title" ? tr("edited the title") : f === "body" ? tr("edited the text") : tr("edited a comment");
 const added = (kind, n) => kind === "log" ? tr("added {n} log files", { n }) : kind === "picture" ? tr("added {n} pictures", { n }) : tr("added {n} videos", { n });
 
@@ -69,14 +76,14 @@ const added = (kind, n) => kind === "log" ? tr("added {n} log files", { n }) : k
 // them: old text only for its author and the team (and a translation's
 // original for everyone until the team edits that field); log names only
 // for people who may open logs; the Urgent mark only for maintainers
-// (src/urgent.js); nothing from hidden comments
+// (src/urgent.js), and who wrote what is in ZyperBot's name; nothing from hidden comments
 export async function stream(env, r, p, { show = "all" } = {}) {
   const db = env.DB, id = r.id, team = !!(p && p.roles && p.roles.has("mod")), maint = !!(p && p.roles && p.roles.has("maint"));
   const { readsLogs } = await import("./media.js");
   const { langName } = await import("./translate.js");
   const { COUNTS_NOW } = await import("./trust.js");
   const all = (q, ...b) => db.prepare(q).bind(...b).all().then(x => x.results);
-  const [evs, eds, files, ints, coms, cpics, logsOk, owner, marks] = await Promise.all([
+  const [evs, eds, files, ints, coms, cpics, logsOk, owner, marks, asBot] = await Promise.all([
     all(`SELECT e.id, e.text, e.created_at, e.step, e.via, e.person_id, pe.name FROM events e LEFT JOIN people pe ON pe.id = e.person_id
       WHERE e.request_id = ? ORDER BY e.created_at, e.id`, id),
     all(`SELECT ed.*, pe.name, c.person_id AS c_person, cp.blocked AS c_blocked FROM edits ed LEFT JOIN people pe ON pe.id = ed.person_id
@@ -89,13 +96,14 @@ export async function stream(env, r, p, { show = "all" } = {}) {
     all(`SELECT c.id, c.body, c.lang, c.orig_body, c.is_dev, c.created_at, c.person_id, pe.name,
         (SELECT COUNT(*) FROM comment_votes v JOIN people p ON p.id = v.person_id WHERE v.comment_id = c.id AND ${COUNTS_NOW}) AS helpful,
         EXISTS (SELECT 1 FROM comment_votes WHERE comment_id = c.id AND person_id = ?) AS mine,
-        (c.is_dev = 1 OR pe.seasoned_at <= ?) AS links
+        (c.is_dev = 1 OR pe.seasoned_at <= ? OR pe.id = ${BOT_ID}) AS links
       FROM comments c JOIN people pe ON pe.id = c.person_id
       WHERE c.request_id = ? AND pe.blocked = 0 AND c.hidden = 0 ORDER BY c.created_at, c.id`, p ? p.id : 0, now(), id),
     all("SELECT key, comment_id, type, kind FROM media WHERE request_id = ? AND comment_id IS NOT NULL ORDER BY slot", id),
     readsLogs(env, id, p),
     r.person_id ? db.prepare("SELECT id, blocked FROM people WHERE id = ?").bind(r.person_id).first() : null,
     maint ? urgentMarks(db, id) : [],
+    maint ? all(`SELECT d.id, d.tool, d.client, d.result, COALESCE(d.approved_at, d.created_at) AS at, pe.name FROM mcp_drafts d LEFT JOIN people pe ON pe.id = d.person_id WHERE d.request_id = ? AND ${AS_BOT}`, id) : [],
   ]);
   const out = [];
   const add = (e, seq) => { e._o = ORDER[e.kind]; e._s = seq; out.push(e); };
@@ -108,6 +116,11 @@ export async function stream(env, r, p, { show = "all" } = {}) {
       step = e.step;
     }
     for (const m of marks) add({ kind: "urgent", at: m.created_at, who: m.name || null, via: m.via || null, text: m.is_on ? tr("marked it urgent: {why}", { why: m.why }) : tr("took Urgent off") }, m.id);
+    for (const d of asBot) {
+      const c = d.tool === "comment" && coms.find(c => String(d.result).endsWith("#c" + c.id));
+      // Of a hidden comment too: it was public, and this says whose words they were
+      add({ kind: "bot", at: c ? c.created_at : d.at, who: d.name || null, via: d.client || null, text: tr("wrote this as ZyperBot") }, c ? c.id : d.id);
+    }
     const mayOld = ownerId => team || !!(p && ownerId && p.id === ownerId);
     const itemOwner = owner && !owner.blocked ? owner.id : null;
     // An item's title and text translated at once are one line

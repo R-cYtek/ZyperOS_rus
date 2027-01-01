@@ -283,7 +283,7 @@ describe("the part of the line that is kept", () => {
   });
   it("a write that comes while the tables are read is seen by the next reader", async () => {
     await request({ status: "accepted", title: "One" });
-    const slow = { ...env, DB: { ...meter().DB, prepare: sql => { const st = env.DB.prepare(sql); if (!sql.includes("FROM bot_sent")) return st; return { first: async () => { const r = await st.first(); await request({ status: "accepted", title: "Late" }); return r; } }; } } };
+    const slow = { ...env, DB: { batch: list => env.DB.batch(list), prepare: sql => { const st = env.DB.prepare(sql); if (!sql.includes("FROM bot_sent")) return st; return { first: async () => { const r = await st.first(); await request({ status: "accepted", title: "Late" }); return r; } }; } } };
     await controlRoomData(slow, null, T);
     expect((await controlRoomData(env, null, T)).by.backlog.n).toBe(2);
   });

@@ -5,14 +5,14 @@ import { html, redirect, outside } from "./http.js";
 import { timeTag } from "./when.js";
 import { currentPerson } from "./auth/session.js";
 import { page } from "./pages/layout.js";
-import { now } from "./db.js";
+import { now, BOT_ID } from "./db.js";
 import { mailOn, sendMail } from "./mail.js";
 import { letter, split } from "./letter.js";
 import { NEEDS, SETUP_FILE, wantsSetupFile, waitingFor, isAsk, isReminder } from "./asks.js";
 import { tr, tk, en, trIn, trStored, negotiate, okLang } from "./i18n.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
-// The person whose action it was is not told about it. The text is stored in
+// The person whose action it was is not told about it, and ZyperBot is told nothing. The text is stored in
 // English (made with en(), src/i18n.js); each person reads it in their own
 // language, on the bell and in Zyper's message or the email.
 // skip: ids who hear of it another way.
@@ -52,7 +52,7 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
     fresh.push(id);
   }
   if (fresh.length) {
-    await db.batch(fresh.map(id => db.prepare("INSERT INTO updates (person_id, request_id, text, created_at, join_key, n) SELECT ?, ?, ?, ?, ?, ? FROM people WHERE id = ? AND deleted_at IS NULL")
+    await db.batch(fresh.map(id => db.prepare("INSERT INTO updates (person_id, request_id, text, created_at, join_key, n) SELECT ?, ?, ?, ?, ?, ? FROM people WHERE id = ? AND deleted_at IS NULL AND id IS NOT " + BOT_ID)
       .bind(id, requestId, join ? join.text(add) : text, t, join ? join.key : null, add, id)));
     ctx.waitUntil(deliver(env, fresh).catch(() => {}));
   }

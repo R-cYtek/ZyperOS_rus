@@ -38,6 +38,16 @@ function edits(a, b) {
   return row[b.length];
 }
 export const reservedName = name => { const { latin, other } = plain(name); return ["zyperbot"].some(r => edits(latin, r) - other <= 2); };
+// ZyperBot's own account (botPerson in src/zyperbot.js), in SQL: NULL before it
+// has one, so it is compared with IS and IS NOT where the other side can be NULL too
+export const BOT_ID = "(SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'zyperbot_person')";
+export const isBot = async (db, personId) => !!personId && !!(await db.prepare(`SELECT 1 WHERE ? = ${BOT_ID}`).bind(personId).first());
+// A step after words went out as ZyperBot (mcp/writes.js): it fails alone, and the log says so.
+// The words are public by then, so their draft is done, whoever could not hear of them: a draft that
+// waited again would send them a second time, and would not say who wrote the first
+export async function alone(what, f) {
+  try { await f(); } catch (e) { console.error("as ZyperBot, " + what, e && e.message); }
+}
 // own: the Board's own account, the one place a reserved name is given
 export async function createPerson(db, { name, email = null, discordCreatedAt = null, own = false }) {
   if (!own && reservedName(name)) name = "New member";
@@ -97,7 +107,14 @@ const TABS = {
   ready: "r.status = 'ready'",
   released: "r.status = 'released'",
   new: "r.status = 'new'",
+  // The first page's lists: what nobody has chosen yet, ideas and bugs apart,
+  // and what is on its way (src/vote-rule.js)
+  ideas: "r.kind = 'idea' AND r.status = 'accepted' AND r.planned_for IS NULL",
+  bugs: "r.kind = 'bug' AND r.status = 'accepted' AND r.planned_for IS NULL",
+  way: "(r.status = 'progress' OR (r.status = 'accepted' AND r.planned_for IS NOT NULL))",
 };
+// The lists a signed-in person sees with the New ones in them; open: a search's
+const WITH_NEW = { ideas: "r.kind = 'idea' AND r.status IN ('new', 'accepted') AND r.planned_for IS NULL", bugs: "r.kind = 'bug' AND r.status IN ('new', 'accepted') AND r.planned_for IS NULL", search: "r.status IN ('new', 'accepted', 'progress', 'ready')" };
 // Top: what is in progress first, then what is merged and waits for a build
 // (its status is progress too), whatever their votes, then the most voted
 // Sorted here: D1 counts each row that SQLite sorts once more
@@ -114,7 +131,7 @@ const NUMBER = /^#?(\d{1,9})$/;
 // on Discord or GitHub (the tracker is never shown as a source)
 export const AUTHOR = "COALESCE(pe.name, CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author", BY = "LEFT JOIN people pe ON pe.id = r.person_id";
 export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", planned = "", viewerId = 0, limit = 200, apps = false } = {}) {
-  const where = [TABS[tab] || TABS.open], binds = [];
+  const where = [(viewerId && WITH_NEW[tab]) || TABS[tab] || TABS.open], binds = [];
   // apps: the setting APPS is on. An app's item is then in the Apps area
   // (src/apps.js), with its own list; words typed find it here too. Off, the
   // tables of Apps are not read: a deploy may come before their migration
@@ -129,12 +146,13 @@ export async function listRequests(db, { tab = "open", sort = "top", q = "", hh 
   if (hh) { where.push("(r.handheld = ? OR r.handheld = 'Every handheld' OR r.handheld IS NULL)"); binds.push(hh); }
   if (kind === "bug" || kind === "idea") { where.push("r.kind = ?"); binds.push(kind); }
   if (planned) { where.push("r.planned_for = ?"); binds.push(planned); }
-  const order = tab === "released" && sort === "top" ? SORTS.last : sort === "newest" ? SORTS.newest : SORTS.top;
+  const order = (tab === "released" || tab === "ready") && sort === "last" || (tab === "released" && sort === "top") ? SORTS.last : tab === "search" && sort === "top" ? mostVoted : sort === "newest" ? SORTS.newest : SORTS.top;
   // A visitor has no vote and no interest of their own to look for
-  const mine = viewerId ? [viewerId, viewerId] : [];
-  const read = (where, binds) => db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, r.updated_at, ${COUNTS}, ${MERGED},
+  const mine = viewerId ? [viewerId, viewerId, viewerId] : [];
+  const read = (where, binds) => db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, r.updated_at, r.created_at, r.step_at, ${COUNTS}, ${MERGED},
       ${AUTHOR}, ${viewerId ? `EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
-      EXISTS (SELECT 1 FROM interest WHERE request_id = r.id AND person_id = ?) AS mine_look` : "0 AS voted, 0 AS mine_look"},
+      EXISTS (SELECT 1 FROM follows WHERE request_id = r.id AND person_id = ?) AS followed,
+      EXISTS (SELECT 1 FROM interest WHERE request_id = r.id AND person_id = ?) AS mine_look` : "0 AS voted, 0 AS followed, 0 AS mine_look"},
       r.comments_n AS comments, r.looking_n AS looking
     FROM requests r ${BY} WHERE ${where.join(" AND ")}`).bind(...mine, ...binds);
   const number = String(q).trim().match(NUMBER), list = read(where, binds);

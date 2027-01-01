@@ -71,7 +71,7 @@ DISCORD_REVIEW_ID = "1569502671180660928"
 # minutes; one not ended after BATCH_LIMIT minutes is cancelled and its posts
 # read alone; a post waits WAIT_MAX minutes at most, then goes to review
 # without it. Off until the secret ANTHROPIC_API_KEY is set.
-ZYPERBOT_DAILY = "40"
+ZYPERBOT_DAILY = "100"
 ZYPERBOT_MODEL = "claude-opus-5-5"
 ZYPERBOT_EFFORT = "low"
 ZYPERBOT_BATCH_SIZE = "5"

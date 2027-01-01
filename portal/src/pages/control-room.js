@@ -90,6 +90,7 @@ const STEPS = {
 export const ALARM = { queue: tk("Build queue is high"), held: tk("A train is held"), gates: tk("Gates fail"), checks: tk("GitHub's checks are red"), conflicts: tk("Conflicts"),
   contributors: tk("Contributors wait"), review: tk("Review waits"), flaky: tk("A check is not steady"), bot: tk("ZyperBot is stopped"), reporter: tk("A reporter is silent"),
   disk: tk("The disk is low"), machine: tk("A machine is silent"), label: tk("A job's label is wrong"), unplanned: tk("Work has no version"), asks: tk("A session waits for you"), lost: tk("A session is gone"), device: tk("Two sessions on one handheld"), kept: tk("A kept number is wrong"), reads: tk("The day's reads run out"), parts: tk("A release's items stand still"), events: tk("An event from GitHub did not end") };
+export const alarmName = a => tr(a.key === "bot" && a.on && a.f.cap ? tk("ZyperBot used its reads") : ALARM[a.key]);
 // The alarms that a panel of the page shows, not a station
 const PANEL = { asks: "sessions", lost: "sessions", device: "machines", reads: "reads" };
 // What a job says it is, and the build queue's classes (src/machines.js)
@@ -243,7 +244,7 @@ export function alarmSays(a, t) {
       .map(([l, says]) => tr(says, { list: l.slice(0, 3).map(e => eventSays(e, t)).join("; ") + (l.length > 3 ? ` +${l.length - 3}` : "") })).join(" ");
     case "parts": return tr("{v}: {a} of {b} items done, nothing new for {age}", { v: f.v, a: f.done, b: f.total, age: span(t - f.since) });
     // The API refused its key or its model; "" when the day's reads are spent
-    case "bot": return f.why ? tr("{name} stopped: the API refused its key or its model ({why}). It tries again each 15 minutes.", { name: BOT, why: f.why }) : "";
+    case "bot": return f.cap ? tr("{name} read {a} of {b} in the last 24 hours. It goes on when the oldest of them is a day old. Until then, new posts wait for a person.", { name: BOT, a: f.day, b: f.cap }) : f.why ? tr("{name} stopped: the API refused its key or its model ({why}). It tries again each 15 minutes.", { name: BOT, why: f.why }) : "";
     case "reads": return tr("{n} million rows read, of {all} million", { n: million(f.rows), all: million(READS.plan) });
     case "label": return tr("{n} jobs of session {id}", { n: f.n, id: shortId(f.session) });
   }
@@ -256,7 +257,7 @@ export function words(room) {
   return {
     stations: room.stations.map(s => ({ id: s.id, name: tr(NAME[s.id]), mode: tr(MODE[s.mode]), lamp: s.lamp, value: s.n, unit: unitOf(s), line: lineOf(s, t), says: sayOf(s, room),
       for_you: s.hands || 0, readouts: readouts(s, room).map(([label, value]) => ({ label, value: value == null ? tr(NONE) : value })), now: rowsOf(s.id, room).map(r => ({ title: r.title, ...(r.code ? { what: r.code } : {}), note: r.meta, ...(r.session ? { session: r.session } : {}), ...(r.lane ? { lane: r.lane } : {}), ...(r.held ? { held_by: heldSays(r.held, t) } : {}), ...(r.href ? { url: r.href } : {}) })) })),
-    alarms: room.alarms.map(a => ({ key: a.key, title: tr(ALARM[a.key]), on: a.on, level: a.level, station: a.st, detail: a.on ? alarmSays(a, t) : "",
+    alarms: room.alarms.map(a => ({ key: a.key, title: alarmName(a), on: a.on, level: a.level, station: a.st, detail: a.on ? alarmSays(a, t) : "",
       machine: (room.machines.find(m => m.id === a.machine) || {}).name || null, since: a.since ? new Date(a.since).toISOString() : null, taken_by: a.taken_by, taken_client: a.taken_client, note: a.note, ...(a.key === "unplanned" ? { items: room.unplanned, not_counted: { waits_for_reporter: a.f.left.reporter, with_a_volunteer: a.f.left.volunteers, for_a_later_version: a.f.left.later } } : {}),
       ...(a.key === "device" ? { device: a.f.name } : {}), ...(a.key === "events" && a.on ? { events: a.f.list.map(e => ({ pull_request: e.pr, action: e.action, delivery: e.id, since: new Date(e.since).toISOString(), ...(e.byHand ? { by_hand: true, missing: e.bones ? "only the author's bones" : "a link, or an item's step" } : {}) })) } : {}), ...(a.key === "kept" && a.on ? { wrong: a.f.wrong.map(w => (w.what === "step" ? { ...w, kept: utc(w.kept), counted: utc(w.counted) } : w)) } : {}), ...(a.f.sessions ? { sessions: a.f.sessions.map(s => ({ title: s.title, since: new Date(s.since).toISOString(), ...(s.kind ? { kind: s.kind } : {}) })) } : {}) })),
     line: room.held ? tr("The line is held at {station}", { station: tr(NAME[room.held.id]) }) : room.warned ? tr("The line runs, with warnings") : tr("The line runs"),
@@ -436,7 +437,7 @@ function sessionsPanel(room) {
 function alarmsPanel(room) {
   const on = room.alarms.filter(a => a.on).length;
   return html`<section class="panel"><h2>${tr("Alarms")} <span class="${on ? "cnt warn" : "cnt"}">${on}</span></h2><div class="ann">${room.alarms.map(a =>
-    html`<a id="${`al-${a.key}`}" class="${`al${a.on ? " on " + a.level : ""}`}" href="${PANEL[a.key] ? "#" + PANEL[a.key] : `/board/control-room?open=${a.st}`}"${PANEL[a.key] ? "" : html` data-st="${a.st}"`}><b>${tr(ALARM[a.key])}</b><span>${a.on ? alarmSays(a, room.now) : tr("Fine")}</span>${leftSays(a.f.left) ? html`<span class="since">${leftSays(a.f.left)}</span>` : ""}${a.on ? alarmState(a, room.now) : ""}</a>`)}</div></section>`;
+    html`<a id="${`al-${a.key}`}" class="${`al${a.on ? " on " + a.level : ""}`}" href="${PANEL[a.key] ? "#" + PANEL[a.key] : `/board/control-room?open=${a.st}`}"${PANEL[a.key] ? "" : html` data-st="${a.st}"`}><b>${alarmName(a)}</b><span>${a.on ? alarmSays(a, room.now) : tr("Fine")}</span>${leftSays(a.f.left) ? html`<span class="since">${leftSays(a.f.left)}</span>` : ""}${a.on ? alarmState(a, room.now) : ""}</a>`)}</div></section>`;
 }
 // Who used a handheld, in words: a session by its title, or by its folder
 const userName = (u, room) => nameOf(room.names, u) || (!u.session && !u.host ? tr("a terminal") : u.folder ? tr("a session in {folder}", { folder: u.folder }) : tr("a session"));
@@ -582,9 +583,11 @@ export const controlRoomWords = async (env, person) => {
 };
 // The rows that wait with this maintainer's coordinator, and the pull requests
 // that the maintainer said Not yet to. Only mine is about what the page shows
-// the maintainer, so the coordinator has the rows that it leaves out too
+// the maintainer, so the coordinator has the rows that it leaves out too.
+// replies_with_maintainer: the pull requests whose reply waits for the
+// maintainer's answer, each the one row of control_room
 export const coordinatorWords = async (env, person) => {
   const all = await controlRoomData(env, person, now()), room = { ...all, forYou: all.lane };
   await withPosts(env, room, newPosts(room));
-  return { on_duty: !!room.duty, on_duty_until: room.duty ? new Date(room.duty.until).toISOString() : null, rows: laneWords(room).filter(r => r.with === "coordinator"), not_yet: notYet(room) };
+  return { on_duty: !!room.duty, on_duty_until: room.duty ? new Date(room.duty.until).toISOString() : null, rows: laneWords(room).filter(r => r.with === "coordinator"), replies_with_maintainer: laneWords(room).filter(r => r.decision && r.pr), not_yet: notYet(room) };
 };

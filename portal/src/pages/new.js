@@ -5,7 +5,7 @@ import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
 import { tr, tk, en, fw } from "../i18n.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, byInstaller, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, INSTALL_WORDS, TEST_VERSION, cleanRestart } from "../requests.js";
+import { postRequest, addVote, haveHandheld, byInstaller, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, INSTALL_WORDS, TEST_VERSION, cleanRestart } from "../requests.js";
 import { HANDHELD_IDS } from "../gen/devices.js";
 import { TICKET, ticketState } from "../tickets.js";
 import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
@@ -101,7 +101,7 @@ ${p ? html`<div class="addbox">${logs}<div class="thumbs" data-thumbs hidden></d
 const meter = m => html`<span class="meter" title="${tr("How close it is to your post")}"><i aria-hidden="true">${[1, 2, 3, 4, 5].map(n => html`<b class="${Math.round(m / 20) >= n ? "on" : ""}"></b>`)}</i>${tr("{percent}% like yours", { percent: m })}</span>`;
 export const simCard = (x, form, logs) => html`<li><div class="hd"><a class="t" href="${`/board/${x.id}`}" target="_blank" rel="noopener" title="${tr("Opens in a new tab")}">${x.title}</a>${x.match ? meter(x.match) : ""}</div>
 <p class="m2"><span class="${`chip ${x.status}`}">${STATUS[x.status]}</span><span>#${x.id}</span><span>${tr("{n} votes", { n: x.votes })}</span>${x.handheld ? html`<span>${hhName(x.handheld)}</span>` : ""}</p>
-${form}<p class="what">${logs ? tr("Adds your vote, your details and your logs") : tr("Adds your vote and your details")}</p></li>`;
+${form}<p class="what">${logs ? tr("Adds your details and your logs, and you follow it") : tr("Adds your details, and you follow it")}</p></li>`;
 
 export async function newPage(req, env, url, draft = {}, error = "") {
   const kind = draft.kind || url.searchParams.get("kind");
@@ -187,10 +187,7 @@ export async function sendNew(req, env, url, ctx = { waitUntil() {} }) {
       // It waits in New, marked to join, until a maintainer or moderator merges it
       await env.DB.prepare("UPDATE requests SET merged_into = ? WHERE id = ?").bind(t.id, out.id).run();
       await addEvent(env.DB, out.id, en("Wants to join #{id}", { id: t.id }));
-      await env.DB.batch([
-        env.DB.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(t.id, p.id),
-        env.DB.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(t.id, p.id),
-      ]);
+      await addVote(env.DB, t.id, p.id, haveHandheld(String(f.get("handheld") || "")));
       return redirect(`/board/${t.id}?joined=${out.id}`);
     }
   }
@@ -198,7 +195,7 @@ export async function sendNew(req, env, url, ctx = { waitUntil() {} }) {
   if (out.similar) {
     const d = out.draft;
     return page({ title: tr("Is it one of these?"), body: html`<h1>${tr("Is it one of these?")}</h1>
-<p class="sub">${tr("Your vote on one of these counts more than a second post, and you follow it to the release.")}</p>
+<p class="sub">${tr("One post with many people counts more than a second one, and you follow it to the release.")}</p>
 <p class="yours">${tr("Your post: {title}", { title: html`<b>${d.title}</b>` })}</p>
 <ul class="simc">${out.similar.map(x => simCard(x, html`<form method="post" action="/board/new">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<input type="hidden" name="confirm" value="new"><input type="hidden" name="join" value="${x.id}"><button class="btn pri full" type="submit">${tr("This is mine too")}</button></form>`, !!d.t))}</ul>
 <div class="orline">${tr("or")}</div>

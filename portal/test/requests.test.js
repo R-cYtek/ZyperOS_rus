@@ -77,7 +77,7 @@ describe("posting", () => {
     expect(t).toContain(`#${old}`);
     expect(t).toContain("TrimUI Brick");
     expect(t).toContain('<button class="btn pri full" type="submit">This is mine too</button>');
-    expect(t).toContain("Adds your vote and your details");
+    expect(t).toContain("Adds your details, and you follow it");
     expect(t).toContain('<div class="orline">or</div>');
   });
   it("shows how close a match is as a meter", async () => {
@@ -85,7 +85,7 @@ describe("posting", () => {
     const card = String(simCard({ id: 4, title: "Black screen", status: "progress", votes: 3, handheld: "", match: 92 }, "<form></form>", true));
     expect(card).toContain("92% like yours");
     expect(card.match(/<b class="on"><\/b>/g)).toHaveLength(5);
-    expect(card).toContain("Adds your vote, your details and your logs");
+    expect(card).toContain("Adds your details and your logs, and you follow it");
     expect(String(simCard({ id: 4, title: "B", status: "new", votes: 1, handheld: "", match: 50 }, "", false))).toMatch(/(<b class="on"><\/b>){3}<b class=""><\/b>/);
     expect(String(simCard({ id: 4, title: "B", status: "new", votes: 1, handheld: "" }, "", false))).not.toContain("like yours");
   });
@@ -205,7 +205,7 @@ describe("votes and follows", () => {
   it("signed out: to sign-in", async () => {
     const id = await request({ status: "accepted" });
     const r = await call(`/board/${id}/vote`, { method: "POST" });
-    expect(r.headers.get("location")).toBe(`/board/signin?return=%2Fboard%2F${id}`);
+    expect(r.headers.get("location")).toBe(`/board/signin?return=%2Fboard%2F${id}&for=vote.${id}`);
   });
 });
 

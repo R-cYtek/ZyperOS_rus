@@ -121,7 +121,7 @@ describe("Works for me and Still broken", () => {
   it("the reporter sees the test build and both buttons", async () => {
     const [c, , id] = await ready();
     const t = await (await call(`/board/${id}`, { cookie: c })).text();
-    expect(t).toContain("Ready to test in 1.1.2-rc.4");
+    expect(t).toContain('Ready to test in <span class="nb">1.1.2-rc.4</span>');
     expect(t).toContain('href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2-rc.4"');
     expect(t).toContain(`action="/board/${id}/works"`);
     expect(t).toContain(`action="/board/${id}/broken"`);
@@ -152,11 +152,88 @@ describe("Works for me and Still broken", () => {
     expect(await one("SELECT status, kind, title, found_on FROM requests WHERE id = ?", nid)).toEqual({ status: "new", kind: "bug", title: "Still broken in 1.1.2: Sync saves", found_on: "1.1.2" });
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "released" });
   });
-  it("a stranger cannot say still broken", async () => {
+  it("anyone whose votes count can say it after a try, and follows it then; it brings them no bones", async () => {
+    const [, , id] = await ready(), [s, p] = await signedIn("lena");
+    expect(await (await call(`/board/${id}`)).text()).toContain(`action="/board/${id}/broken"`);
+    expect((await call(`/board/${id}/broken`, { method: "POST", cookie: s })).status).toBe(303);
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "progress" });
+    expect(await one("SELECT 1 AS y FROM follows WHERE request_id = ? AND person_id = ?", id, p)).toEqual({ y: 1 });
+    expect(await one("SELECT COUNT(*) AS n FROM bones WHERE person_id = ?", p)).toEqual({ n: 0 });
+  });
+  it("a stranger with a new account cannot say still broken", async () => {
     const [, , id] = await ready();
-    const [s] = await signedIn("stranger");
+    const [s] = await signedIn("stranger", { young: true });
     expect((await call(`/board/${id}/broken`, { method: "POST", cookie: s })).status).toBe(403);
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "ready" });
+  });
+});
+
+describe("an answer in For you goes in the background", () => {
+  const answer = () => { let end; const sent = new Promise(r => { end = r; }); return { end, send: () => sent }; };
+  const json = (body, o = {}) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" }, ...o });
+  it("starts at once, and those on two rows run at the same time", async () => {
+    const s = ZB.sends(), a = answer(), b = answer(), began = [];
+    s.run("one", () => { began.push("one"); return a.send(); });
+    s.run("two", () => { began.push("two"); return b.send(); });
+    expect(began).toEqual(["one", "two"]);
+    expect(s.busy()).toBe(true);
+    a.end(); b.end(); await s.idle(); await null;
+    expect(s.busy()).toBe(false);
+  });
+  it("an Undo goes after the answer that it takes back, and an answer after that Undo", async () => {
+    const s = ZB.sends(), a = answer(), b = answer(), began = [];
+    const sent = s.run("one", () => { began.push("answer"); return a.send(); });
+    const undone = s.run("one", () => { began.push("undo"); return b.send(); }), last = s.run("one", async () => { began.push("again"); return "sent"; });
+    expect(began).toEqual(["answer"]);
+    a.end(); await sent; await null;
+    expect(began).toEqual(["answer", "undo"]);
+    b.end("back");
+    expect([await undone, await last]).toEqual(["back", "sent"]);
+    expect(began).toEqual(["answer", "undo", "again"]);
+  });
+  it("a page that was asked for before an answer ended is not shown", async () => {
+    const s = ZB.sends(), a = answer(), quiet = s.mark();
+    expect(quiet()).toBe(true);
+    const sent = s.run("one", a.send), during = s.mark();
+    expect([quiet(), during()]).toEqual([false, false]);
+    a.end(); await sent; await null;
+    expect([quiet(), during(), s.mark()()]).toEqual([false, false, true]);
+  });
+  it("the row leaves, but for the step that only asks ZyperBot again", () => {
+    for (const to of ["/board/control-room/decisions/4", "/board/control-room/pulls/955/hold", "/board/inbox/7/accept", "/board/inbox/7/close", "/board/7/close-ask", "/board/7/claim/approve", "/board/inbox/pr/955/link", "/board/inbox/sessions"]) expect(ZB.leaves(to), to).toBe(true);
+    expect(ZB.leaves("/board/inbox/7/zyperbot")).toBe(false);
+  });
+  it("says what became of it: done, refused and why, signed out, or no answer that reads", async () => {
+    expect(await ZB.heard(json({ ok: "answered", to: "/board/control-room?row=decision-4" }))).toEqual({ ok: true, code: "answered", to: "/board/control-room?row=decision-4" });
+    expect(await ZB.heard(json({ ok: "not-same", to: "/board/control-room?row=decision-4" }))).toMatchObject({ ok: false, code: "not-same" });
+    expect(await ZB.heard(json({ ok: null, to: "/board/signin?return=%2Fboard%2Fcontrol-room" }))).toEqual({ ok: false, code: "signed-out", to: "/board/signin?return=%2Fboard%2Fcontrol-room" });
+    expect(await ZB.heard(new Response("<p>Paused", { status: 503 }))).toEqual({ ok: false, code: null, to: "" });
+    expect(await ZB.heard(new Response("<p>Not found", { headers: { "content-type": "text/html" } }))).toMatchObject({ ok: false });
+  });
+  it("the weight of a form is never under what it is sent as, and a file has no limit", () => {
+    const f = new FormData();
+    f.append("text", "\u4e2d".repeat(1000)); f.append("version", "1");
+    expect(ZB.weight(f)).toBeGreaterThan(3000 + 1);
+    f.append("logs", new Blob(["x"]), "a.log");
+    expect(ZB.weight(f)).toBe(Infinity);
+  });
+  it("a notification's time stands still while the pointer or the focus is on it", () => {
+    let t = 0, due = null, ended = 0;
+    const c = ZB.clock(10000, () => { ended++; }, { now: () => t, set: (f, wait) => { due = { f, at: t + wait }; return 7; }, clear: () => { due = null; } });
+    const to = at => { t = at; if (due && due.at <= t) { const { f } = due; due = null; f(); } };
+    c.go(); c.go(); to(4000);
+    c.stop(); c.stop(); to(60000);
+    expect([ended, due]).toEqual([0, null]);
+    c.go(); to(65999); expect(ended).toBe(0);
+    to(66000); expect(ended).toBe(1);
+    // Over is over
+    c.go(); to(99000); expect(ended).toBe(1);
+  });
+  it("one that is taken away ends no second time", () => {
+    let ended = 0, due = null;
+    const c = ZB.clock(10, () => { ended++; }, { now: () => 0, set: f => { due = f; return 1; }, clear: () => { due = null; } });
+    c.go(); c.done(); c.go();
+    expect([ended, due]).toEqual([0, null]);
   });
 });
 

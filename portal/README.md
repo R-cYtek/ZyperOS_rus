@@ -49,6 +49,42 @@ Cloudflare's Email Service. Its look is the site's: `public/board/board.css`
 carries the tokens `make design` writes (`design/tools/designdef.py`), and
 `tools/gen-header.mjs` copies the site's header and list of handhelds in.
 
+## When an item takes a vote
+
+`src/vote-rule.js` has the rule once, for the pages, the steps and, as SQL, the
+database. A vote says what comes next, so an idea takes one while nobody has
+chosen it: no version has it and nobody works on it. After that its button is
+Follow, then Test this, and its votes stand in words. No vote is ever taken away.
+A late one, from a page that was open before, does not count; its person follows the
+item while it is on its way, and one line says so.
+
+A bug is not voted on. "Same here" is a row of `votes` too, with the handheld its
+person has it on (`votes.handheld`, migration 0055; empty on the rows from before),
+and stays open while the bug is worked on. `requests.same_on` has the handhelds of
+the votes that count, kept by a trigger, so the page reads no vote.
+
+Vote and Follow without an account go to the sign-in. What was pressed is in the
+cookie `zb_want` for half an hour: only the Board's own form sets it, only the
+sign-in page that names the item keeps it, and the next page after the sign-in does
+it. Anyone whose votes count can say "Still broken"; a young account follows first.
+Its pull requests are then a part of the item only. "The fix is good" in Manage gives
+the links of the last time back.
+
+## The next test version's road
+
+The version's page and the first page show how far the next test version is.
+`publicRoad` in `src/road.js` makes it when the alarms are written, from what they
+have read, into one row of `settings` (`road`): the step, two counts, the numbers of
+items and merged pull requests. That row is public, so it has no machine, job,
+handheld or title in it. With no row the pages are as they were before.
+
+- Work ends when the version's pull request is there, titled `1.1.3-rc.3: ...`.
+  Checks ends when it is merged. While a second one is open it is Checks again.
+- Build and Testing on handhelds need the machine's report to say `release`:
+  `{ version, done: [[device, at]], tried: [{ device, ok, at }] }`. With no such
+  report the page stays at Build and names both.
+- Release is GitHub's: a version that is out keeps the road for a day.
+
 ## How a text is drawn
 
 A post and a comment are kept as they were typed. `public/board/richtext.js` draws one
@@ -182,6 +218,22 @@ it merges the post when it is sure (Undo puts it back on the board), and says so
 on that maintainer's bell when it is not. A post for a new handheld game console
 is accepted, one item a model, so people can vote.
 
+A maintainer's tool can write in ZyperBot's name: `post` and `comment` take
+`as: "zyperbot"` (`src/mcp/writes.js`), for words that are the Board's and not
+one person's. Nobody else can, and `for` and `as` do not go together. It waits
+as a draft for that maintainer's OK, whose line says **Goes out as: ZyperBot**.
+
+- A post goes on the board as Accepted, with no vote and no follower, and ZyperBot
+  reads it as a maintainer's own, above. When it may be on the Board already, the
+  bell of the maintainer who wrote it says so.
+- A comment is heard by the people who hear a maintainer's, and it answers no ask.
+- In public the author is ZyperBot. A maintainer reads in the item's history who
+  wrote it, and with which tool, also of a comment that is hidden now. The approved
+  draft says so, and the timer keeps it when other finished drafts go after 90 days
+  (`AS_BOT` in `src/history.js`).
+- ZyperBot gets no bones, no rank, no toy and no notice (`BOT_ID` in `src/db.js`),
+  and there is no reporter to ask: `ask_reporter` says so and changes nothing.
+
 From a new post to its row in the Control Room (For you, below):
 
 1. The post is translated (as before) and waits for ZyperBot. It has no
@@ -290,13 +342,15 @@ output tokens; what a day may cost, by `ZYPERBOT_DAILY`.
 
 Without the key it is off, and every post is a row as before. When
 the API refuses the key or the model, the Control Room's alarm **ZyperBot is
-stopped** says so, and it tries again each tick.
+stopped** says so, and it tries again each tick. When the reads of the last 24
+hours are used, the alarm is a warning, **ZyperBot used its reads**: it goes on by
+itself when the oldest of them is a day old.
 `wrangler.toml` sets:
 
 - `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself
   (`high`; `medium` lets more through); below it, the post is a maintainer's.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most, of posts and
-  test reports together (40; `"0"` turns it off); a post or a report stops
+  test reports together (100; `"0"` turns it off); a post or a report stops
   being tried after 3 calls with no answer.
 - `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a
   batch goes. At about 20 posts a day, about 4 batches, and a post reaches a
@@ -459,6 +513,14 @@ checks older open rows that recorded no result. A lost status response can
 leave a successful status on GitHub. For the same open head, the Board can
 withdraw a stale success or an unanswered status with a pending status.
 It never repeats the approval or merge.
+
+The Board keeps the build of every merge, with or without an owner decision.
+The catalog publishes what is on its main, so Stop has to know that build.
+When the record holds no report of the merged commit, the Board takes a newer
+build from the public `built.txt` after the next publish run. This gives no
+approval, no maker and no notice. After a merge request with a lost answer,
+the Board asks GitHub how the pull request ended. A merge at the reviewed
+commit keeps the approval.
 
 A successful publish run starts a check of the catalog release's public
 `built.txt`. The app ID, build, source commit, pack digest and API level
@@ -892,7 +954,7 @@ in the launcher's light theme (Beard) and, with `-dark`, its dark one (Salt
 & Pepper):
 
 - `/board/readme.png` and `/board/readme-dark.png` (1280 x 700): the five
-  open ideas with the most votes, then up to four items in progress or ready
+  ideas to vote on with the most votes, then up to four items in progress or ready
   to test (the newest step first) and, while there is room, the latest
   released ones.
 - `/board/readme-community.png` and `/board/readme-community-dark.png`
@@ -1455,6 +1517,39 @@ What an answer may do, each rule in the statement that writes it:
    that signs in again is a new one, so a session that gives the `session` it asked with,
    through a tool of the same name, has its decisions back. One asked with no session
    cannot be given back: the session asks again and withdraws the old one.
+5. For its first ten seconds (`UNDO_MS`) an answer is the person's alone. It is stored
+   at once, so a page that closes loses nothing, but until then its session reads the
+   decision as `open`, `next` says for how long, `decision_progress` refuses, and a
+   machine's report does not have it.
+
+**An answer needs no reload** (`public/board/board.js`). As it is pressed, the row leaves
+the list, the count goes down and the step goes to the Board in the background (it goes
+to its end though the tab closes). A notification says what was answered, with Undo for
+those ten seconds; its time stands still while the pointer or the focus is on it. Three
+show at most, and one that had to go loses nothing: its row, in the fold Answered, has
+Undo until its session takes the answer. Undo, and an answer that did not go through (it
+changed meanwhile, no sign-in, no connection), put the row back open, as it was left, and
+the second one says why. The lane is then read again, unless something is being
+written in it; a page of it from before the last step is never shown (`ZB.sends`). A
+new post, a draft, a claim and a close ask go the same way with no Undo, since the
+Board tells people about them at once. "Not yet" on a pull request has Undo. Without
+the script each form works with a reload.
+
+**A reply about a contributor's pull request and that pull request are one row** while the
+reply waits for the answer, and until it went out: the decision's row, with the pull
+request's title, what it waits for, and the older of the two waits. The count has it
+once, and the alarm Contributors wait counts pull requests alone. `?row=pr-<n>` opens it.
+When the reply says which version the pull request waits for, the session gives
+`later: { after, plan }` with `ask` or `revise`: `after` is that version, and `plan` the
+one its open Board items are then planned for (left out when it has none). `ask`
+refuses a version that the Board does not have, or one that is out. The row has a third
+answer then, **Send it and put it away** (key `later`, the suggested one when the asker puts it
+first): the reply goes out as with Send it, the pull request is out of this maintainer's
+lists until `after` is out or its author does something new, however long that is, and
+`plan` is set as the session takes the answer. The hold is kept in the decision (`held`, `seen`,
+`migrations/0054_send_it_later.sql`) and counts while the answer does: Undo, a revise, a
+withdraw, or a day in which no session took it bring the pull request back, with the
+reason. After the reply went out, Undo on the pull request's row in Answered brings it back.
 
 An answered row is quiet in the fold Answered, with how far it is; an hour after it is
 done it is a line under the rows, for a day. Each step is kept in `decision_steps`, with the tool and its sign-in,

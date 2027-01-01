@@ -3,7 +3,7 @@
 // held: waits (a young account, a test report's logs); ok: counts;
 // revoked: taken back. season: the final release it counted toward, set
 // when that release comes out (NULL: this season).
-import { now } from "./db.js";
+import { now, BOT_ID } from "./db.js";
 import { queueShout, syncRole, releaseThanks, safe } from "./discord.js";
 import { tk } from "./i18n.js";
 
@@ -50,7 +50,7 @@ const OK = "status = 'ok'";
 // count (src/reports-bot.js) gives the report's bones and is no proof here: a rank that asks
 // for one, and its line in #general, wait for logs, a fixed bug or a person
 export const LOGS_PROVED = `sent_at IS NOT NULL AND ((logs_ok = 1 AND checked != 2) OR (checked = 1
-  AND checked_by IS NOT COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'zyperbot_person'), -1)))`;
+  AND checked_by IS NOT COALESCE(${BOT_ID}, -1)))`;
 export async function totals(db, personId) {
   const r = await db.prepare(`SELECT COALESCE(SUM(CASE WHEN status = 'ok' THEN amount END), 0) AS all_,
       COALESCE(SUM(CASE WHEN status = 'ok' AND season IS NULL THEN amount END), 0) AS season,
@@ -89,7 +89,8 @@ export async function checkRank(env, ctx, personId, hold = 0) {
 
 export async function award(env, personId, kind, ref, amount, { held = false, ctx = null } = {}) {
   const db = env.DB;
-  const p = await db.prepare("SELECT blocked, deleted_at, seasoned_at FROM people WHERE id = ?").bind(personId).first();
+  // The Board's own account earns nothing: a post in its name is a maintainer's (mcp/writes.js)
+  const p = await db.prepare("SELECT blocked, deleted_at, seasoned_at FROM people WHERE id = ? AND id IS NOT " + BOT_ID).bind(personId).first();
   if (!p || p.blocked || p.deleted_at) return false;
   const young = p.seasoned_at === null || p.seasoned_at > now();
   const status = held || young ? "held" : "ok";
@@ -135,7 +136,7 @@ export async function takeBack(env, boneId, reason, ctx = null) {
 }
 
 export async function giveToy(env, ctx, personId, toy, ref = null) {
-  const p = await env.DB.prepare("SELECT blocked FROM people WHERE id = ?").bind(personId).first();
+  const p = await env.DB.prepare("SELECT blocked FROM people WHERE id = ? AND id IS NOT " + BOT_ID).bind(personId).first();
   if (!p || p.blocked) return false;
   const r = await env.DB.prepare("INSERT OR IGNORE INTO toys (person_id, toy, ref, at) VALUES (?, ?, ?, ?)").bind(personId, toy, ref, now()).run();
   const t = TOYS[toy], given = !!r.meta.changes;

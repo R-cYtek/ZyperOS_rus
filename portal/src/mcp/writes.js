@@ -4,13 +4,14 @@
 // maintainer's OK (src/mcp/drafts.js); a contributor's goes live, exactly as
 // on the website.
 import { findSimilar } from "../meaning.js";
-import { now, createRequest, addEvent } from "../db.js";
+import { now, createRequest, addEvent, isBot, pagesChanged, requestById, alone } from "../db.js";
 import { handhelds, cutTitle, addVote, canSee, TITLE_MAX, BODY_MAX } from "../requests.js";
 import { act } from "./act.js";
 import * as claims from "../claims.js";
 import * as maint from "../maint.js";
 import * as asks from "../asks.js";
-import { postComment, COMMENT_MAX } from "../comments.js";
+import { postComment, botComment, COMMENT_MAX } from "../comments.js";
+import { withContext } from "../ctx.js";
 import { works, broken } from "../requests.js";
 import { setPlan } from "../plans.js";
 import { sendNew } from "../pages/new.js";
@@ -40,6 +41,19 @@ export const maxOf = (name, k) => k === "body" ? (ofPost(name) ? BODY_MAX : COMM
 // A longer comment or post is refused, never cut with no word
 const tooLong = (name, a, k = "body") => { const max = maxOf(name, k), len = typeof a[k] === "string" ? a[k].trim().length : 0;
   return len > max ? { error: `The ${k === "title" ? "title" : "text"} has ${len} characters, and a ${ofPost(name) ? "post" : "comment"} keeps ${max}. Shorten it${ofPost(name) ? "" : ", or send it as two comments"}.` } : null; };
+// post and comment in ZyperBot's name (as): for a maintainer's words that are the
+// Board's, not one person's. Its public author is ZyperBot; the draft keeps whose tool wrote it
+const AS = { as: { type: "string", enum: ["zyperbot"], description: "Maintainers only. zyperbot: ZyperBot is its author in public, not this maintainer. Their OK comes first, as always, and the item's history tells the maintainers who wrote it." } };
+function asError(name, person, a) {
+  if (a.as === undefined) return null;
+  if (name !== "post" && name !== "comment") return { error: "Only post and comment take as." };
+  if (!person.roles.has("maint")) return { error: "Only a maintainer writes as ZyperBot." };
+  if (a.as !== "zyperbot") return { error: "as is zyperbot, or left out." };
+  return a.for !== undefined ? { error: "for and as do not go together: a post is that person's, or ZyperBot's." } : null;
+}
+// ZyperBot's own post has nobody to ask
+const noReporter = async (env, id) => (await isBot(env.DB, ((await env.DB.prepare("SELECT person_id FROM requests WHERE id = ?").bind(n(id)).first()) || {}).person_id))
+  ? { error: `ZyperBot posted #${n(id)}, so it has no reporter to ask. Write a comment instead.` } : null;
 const ID = { id: { type: "integer", minimum: 1 } };
 const obj = (props, req = ["id"]) => ({ type: "object", properties: props, required: req, additionalProperties: false });
 
@@ -78,7 +92,7 @@ export const DEFS = {
     web: a => [(r, e, c) => maint.setArea(r, e, c, a.id), `/board/${a.id}/area`, { area: s(a.area, 10) }] },
   needs_design: { maint: true, public: true, input: obj(ID), title: "Needs design", description: "Turn Needs design on, or off when it is on. It can move the item in public: off, the claim of a maintainer that waited for it starts, the item is in progress and its followers are told.", web: a => [(r, e, c) => maint.toggleDesign(r, e, c, a.id), `/board/${a.id}/needs-design`, {}] },
   // Public: people read these, or they message people
-  comment: { public: true, input: obj({ ...ID, body: { type: "string", maxLength: COMMENT_MAX } }, ["id", "body"]), title: "Comment", description: "Comment on it.",
+  comment: { public: true, input: obj({ ...ID, body: { type: "string", maxLength: COMMENT_MAX }, ...AS }, ["id", "body"]), title: "Comment", description: "Comment on it. A maintainer can write it in ZyperBot's name with as.",
     web: a => [(r, e, c) => postComment(r, e, a.id, c), `/board/${a.id}/comment`, { body: s(a.body, COMMENT_MAX) }], text: ["body"] },
   works: { public: true, input: obj(ID), title: "Works for me", description: "The test build fixed it for you.", web: a => [(r, e) => works(r, e, a.id), `/board/${a.id}/works`, {}] },
   still_broken: { public: true, input: obj(ID), title: "Still broken", description: "The test build did not fix it for you.", web: a => [(r, e, c) => broken(r, e, c, a.id), `/board/${a.id}/broken`, {}] },
@@ -146,15 +160,18 @@ async function draftEdit(env, person, client, raw) {
 }
 
 function summary(name, a) {
-  const t = { set_area: `Set the area of #${a.id} to ${a.area}`, needs_design: a.on ? `Needs design: turn it on for #${a.id}` : `The design of #${a.id} is agreed`, comment: `Comment on #${a.id}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
-    close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, link_pr: `Link pull request #${n(a.number)} to #${a.id} (${a.rel === "part" ? "Part of" : "Fixes"})`, unlink_pr: `Remove the link of pull request #${n(a.number)} to #${a.id}`, edit_post: `Edit #${a.id}, in place of what it has now: ${[a.title && `title "${a.title}"`, a.body && `text "${s(a.body, 200)}"`].filter(Boolean).join(", ")}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}`,
+  const t = { set_area: `Set the area of #${a.id} to ${a.area}`, needs_design: a.on ? `Needs design: turn it on for #${a.id}` : `The design of #${a.id} is agreed`, comment: `Comment on #${a.id}${a.as ? " as ZyperBot" : ""}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
+    close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, link_pr: `Link pull request #${n(a.number)} to #${a.id} (${a.rel === "part" ? "Part of" : "Fixes"})`, unlink_pr: `Remove the link of pull request #${n(a.number)} to #${a.id}`, edit_post: `Edit #${a.id}, in place of what it has now: ${[a.title && `title "${a.title}"`, a.body && `text "${s(a.body, 200)}"`].filter(Boolean).join(", ")}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : a.as ? " as ZyperBot" : ""}: ${s(a.title, 120)}`,
     app_refuse: `Refuse the app of #${a.id}${a.commit ? ` at ${s(a.commit, 12)}` : ""}: ${s(a.reason, 120)}`, app_stop: `Stop the app of #${a.id}${a.build ? `, build ${n(a.build)} and older` : ""}${a.older ? " (older builds only: the store's build keeps running)" : ""}: ${s(a.reason, 120)}` };
   return t[name] || `${name} #${a.id}`;
 }
 
 // Run a call as the person; the tool's name goes into the history
 export async function runCall(env, ctx, person, client, name, a) {
+  const no = asError(name, person, a);
+  if (no) return no;
   if (name === "post" && a.for) return postFor(env, person, a);
+  if (name === "post" && a.as) return postAsBot(env, client, a);
   if (name === "post") {
     const r = await act(env, ctx, person, client, (rq, e) => sendNew(rq, e, new URL(env.ORIGIN + "/board/new")), "/board/new",
       { kind: a.kind === "bug" ? "bug" : "idea", title: s(a.title, TITLE_MAX), body: s(a.body, BODY_MAX), handheld: handhelds().includes(a.handheld) ? a.handheld : "Every handheld",
@@ -192,6 +209,11 @@ export async function runCall(env, ctx, person, client, name, a) {
     if (!row) return { error: "No such line in Done means." };
     a = { ...a, tick: row.id };
   }
+  if (name === "ask_reporter") {
+    const none = await noReporter(env, a.id);
+    if (none) return none;
+  }
+  if (name === "comment" && a.as) return commentAsBot(env, ctx, person, a);
   const [fn, path, fields] = d.web(a);
   const r = await act(env, ctx, person, client, fn, path, fields);
   return r.ok ? { done: true, ...(r.code === "linked-already" ? { already: "It was linked already." } : {}), url: `${env.ORIGIN}/board/${n(a.id)}` } : { error: r.error };
@@ -220,6 +242,7 @@ export function clean(name, a) {
   if (Array.isArray(a.needs)) o.needs = a.needs.filter(k => NEEDS[k]);
   if (a.kind !== undefined) o.kind = a.kind === "bug" ? "bug" : "idea";
   if (a.handheld !== undefined) o.handheld = handhelds().includes(a.handheld) ? a.handheld : "Every handheld";
+  if (a.as === "zyperbot") o.as = a.as;
   if (a.for && typeof a.for === "object") o.for = { provider: String(a.for.provider), id: String(a.for.id), name: s(a.for.name, 60), url: s(a.for.url, 300) };
   return o;
 }
@@ -249,6 +272,28 @@ async function postFor(env, person, a) {
   await (await import("../meaning.js")).indexRequest(env, id);
   return { done: true, url: `${env.ORIGIN}/board/${id}` };
 }
+// A maintainer's post in ZyperBot's name, on the board as Accepted as their own is. No
+// vote and no follower comes with it: ZyperBot is nobody who wants it. It runs only from
+// an approved draft, which says who wrote it (AS_BOT in history.js)
+const author = async env => (await import("../zyperbot.js")).botPerson(env);
+async function postAsBot(env, client, a) {
+  const db = env.DB, title = cutTitle(a.title);
+  if (!title) return { error: "Give it a title: one line that says what it is." };
+  const bot = await author(env);
+  const id = await createRequest(db, { kind: a.kind === "bug" ? "bug" : "idea", title, body: s(a.body, BODY_MAX).trim(), status: "accepted", person_id: bot.id,
+    handheld: handhelds().includes(a.handheld) ? a.handheld : "Every handheld", found_on: a.version ? s(a.version, 40) : undefined });
+  await alone("its first line", () => withContext({ via: client }, () => addEvent(db, id, `Posted by ${bot.name}`, bot.id)));
+  await alone("the search", async () => (await import("../meaning.js")).indexRequest(env, id));
+  await alone("the kept pages", () => pagesChanged(env, { adds: true }));
+  return { done: true, item: id, url: `${env.ORIGIN}/board/${id}` };
+}
+async function commentAsBot(env, ctx, person, a) {
+  const r = await requestById(env.DB, n(a.id));
+  const c = await botComment(env, ctx, person, await author(env), r, a.body);
+  if (c.error) return c;
+  await alone("the kept pages", () => pagesChanged(env, { adds: true }));
+  return { done: true, url: `${env.ORIGIN}/board/${n(a.id)}#c${c.id}` };
+}
 // why: one line beside the draft (ZyperBot's reason), never run
 export async function draftIt(env, person, client, name, raw, why = null) {
   let a = clean(name, raw);
@@ -261,6 +306,10 @@ export async function draftIt(env, person, client, name, raw, why = null) {
   if (name === "done_item" && a.add && a.tick !== undefined) return { error: "Add a line and tick a line in one call each." };
   if (name !== "post" && !a.id) return { error: "Give the item's number (id)." };
   if (name === "unlink_pr" && !a.number) return { error: "Give the pull request's number." };
+  if (name === "ask_reporter") {
+    const none = await noReporter(env, a.id);
+    if (none) return none;
+  }
   if (name === "link_pr" && !(a.number && ["fixes", "part"].includes(raw.rel))) return { error: "Give the pull request's number, and rel: fixes or part." };
   if (name === "set_area" && !a.area) return { error: `area is one of: ${AREAS.join(", ")}.` };
   // Where it goes: one that is New or a Draft can be accepted while this waits
@@ -290,6 +339,8 @@ const tool = (name, d) => ({ name, title: d.title, description: d.description + 
   scope: "write", maint: d.maint, dev: d.dev, on: d.on,
   async run({ env, ctx, person, client, args }) {
     if (!n(args.id)) return { error: "Give the item's number (id)." };
+    const no = asError(name, person, args);
+    if (no) return no;
     if (name === "edit_post") return draftEdit(env, person, client, args);
     const long = tooLong(name, args);
     if (long) return long;
@@ -358,14 +409,16 @@ export const WRITES = [
       return { error: was ? `Draft ${id} is not waiting: ${was.status === "done" ? "it already ran" : "it was dropped"}.` : "No such draft of yours." };
     } },
   { name: "post", title: "Post a bug or idea", scope: "write",
-    description: "Post a bug or an idea to New, where anyone with its link can read its title and text at once. First call shows similar items; call again with confirm: true to post. A maintainer's post waits for their OK as a draft. A maintainer can post in someone else's name with for (their Discord or GitHub account): approved, it goes on the board as Accepted and is theirs when they sign in.",
+    description: "Post a bug or an idea to New, where anyone with its link can read its title and text at once. First call shows similar items; call again with confirm: true to post. A maintainer's post waits for their OK as a draft. A maintainer can post in someone else's name with for (their Discord or GitHub account): approved, it goes on the board as Accepted and is theirs when they sign in. With as, a maintainer posts it in ZyperBot's name, as Accepted too.",
     input: { type: "object", properties: { kind: { type: "string", enum: ["bug", "idea"] }, title: { type: "string", maxLength: TITLE_MAX }, body: { type: "string", maxLength: BODY_MAX },
       handheld: { type: "string" }, version: { type: "string", maxLength: 40 }, confirm: { type: "boolean" },
       for: { type: "object", description: "Maintainers only: post it in someone else's name, so it is theirs when they sign in.",
         properties: { provider: { type: "string", enum: ["discord", "github"] }, id: { type: "string", description: "Their account's number there" },
           name: { type: "string", maxLength: 60 }, url: { type: "string", description: "An https link to where they asked for it" } },
-        required: ["provider", "id", "name", "url"], additionalProperties: false } }, required: ["kind", "title"], additionalProperties: false },
+        required: ["provider", "id", "name", "url"], additionalProperties: false }, ...AS }, required: ["kind", "title"], additionalProperties: false },
     async run({ env, ctx, person, client, args }) {
+      const no = asError("post", person, args);
+      if (no) return no;
       const long = tooLong("post", args);
       if (long) return long;
       if (args.for) {

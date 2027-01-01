@@ -175,7 +175,7 @@ describe("a machine's report", () => {
 const pull = (n, o = {}) => ({ number: n, title: "PR " + n, isDraft: false, mergeable: "MERGEABLE", createdAt: "2026-12-20T10:00:00Z", updatedAt: "2026-12-22T10:00:00Z", authorAssociation: "OWNER", headRefName: "b" + n,
   author: { login: "tarikbc", __typename: "User" }, commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] }, ...o });
 const answer = (open, o = {}) => ({ data: { repository: { open: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: open },
-  merged: { nodes: [{ number: 900, title: "Merged one", createdAt: "2026-12-22T01:00:00Z", mergedAt: "2026-12-22T07:00:00Z" }, { number: 899, title: "Older", createdAt: "2026-12-20T00:00:00Z", mergedAt: "2026-12-21T12:00:00Z" }] },
+  merged: { nodes: [{ number: 900, title: "Merged one", createdAt: "2026-12-22T01:00:00Z", mergedAt: "2026-12-22T07:00:00Z", author: { login: "ana", __typename: "User" }, authorAssociation: "CONTRIBUTOR" }, { number: 899, title: "Older", createdAt: "2026-12-20T00:00:00Z", mergedAt: "2026-12-21T12:00:00Z" }] },
   releases: { nodes: [{ tagName: "v1.1.2", isPrerelease: false, isDraft: false, publishedAt: "2026-12-18T21:14:48Z" }, { tagName: "test/v1.1.2-clones.2", isPrerelease: true, isDraft: false, publishedAt: "2026-12-22T15:00:00Z" },
     { tagName: "test/v1.1.2-clones.1", isPrerelease: true, isDraft: false, publishedAt: "2026-12-21T15:00:00Z" }, { tagName: "v1.1.3-rc.1", isPrerelease: true, isDraft: true, publishedAt: null }] } },
   // The first page of the merges, of two
@@ -203,7 +203,7 @@ describe("GitHub's read", () => {
       [3, false, "MERGEABLE", null, false, true, "dependabot"], [4, false, "MERGEABLE", "running", false, false, "tarikbc"]]);
     // Each merge's time, of eight days of UTC, so the seven of any zone are in it
     expect(g.out.map(x => new Date(x).toISOString().slice(5, 16))).toEqual(["12-22T02:35", "12-15T02:35", "12-21T23:00"]);
-    expect(g.merged[0]).toEqual({ n: 900, title: "Merged one", created: Date.parse("2026-12-22T01:00:00Z"), merged: Date.parse("2026-12-22T07:00:00Z") });
+    expect(g.merged[0]).toEqual({ n: 900, title: "Merged one", created: Date.parse("2026-12-22T01:00:00Z"), merged: Date.parse("2026-12-22T07:00:00Z"), author: "ana", outside: true });
     // A draft release is not out
     expect(g.releases.map(r => r.tag)).toEqual(["v1.1.2", "test/v1.1.2-clones.2", "test/v1.1.2-clones.1"]);
     // One more for the second page of the merges, and one for what was said on the contributor's
@@ -388,6 +388,9 @@ describe("the line", () => {
     expect(alarm(bot({}), "bot")).toBe(false);
     expect(alarm(bot({ stopped: true }), "bot")).toBe(true);
     expect(alarm(bot({ day: 40 }), "bot")).toBe(true);
+    // A refused key is bad; the day's reads, all used, are a warning with its own words
+    const of = o => line(bot(o)).alarms.find(a => a.key === "bot");
+    expect([of({ stopped: true, why: "404" }), of({ stopped: true, day: 40, why: "404" }), of({ day: 40 })].map(a => [a.level, a.f])).toEqual([["bad", { why: "404" }], ["bad", { why: "404" }], ["warn", { day: 40, cap: 40 }]]);
     const disk = gb => snap({ machines: [machine(lanes(0, { gauges: { disk_free_gb: gb } }))] });
     expect(alarm(disk(80), "disk")).toBe(false);
     expect(alarm(disk(79), "disk")).toBe(true);

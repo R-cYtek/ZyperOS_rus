@@ -71,16 +71,15 @@ describe("where people see it", () => {
     expect(page).toContain(`href="/board/v/1.1.3"`);
     expect(page).toContain("Planned for 1.1.3");
   });
-  it("the board's rows show it, and the board narrows to one version", async () => {
+  it("the board's rows show it, and an old link to one version opens its page", async () => {
     const a = await request({ status: "accepted", title: "Planned one" });
     await request({ status: "accepted", title: "Not planned" });
     await plan(a, "1.1.3");
-    const all = await text(await call("/board"));
-    expect(all).toContain("1.1.3");
-    const only = await text(await call("/board?v=1.1.3"));
+    expect(await text(await call("/board?f=way"))).toContain("for 1.1.3");
+    expect((await call("/board?v=1.1.3")).headers.get("location")).toBe("/board/v/1.1.3");
+    const only = await text(await call("/board?v=1.1.3&q=planned"));
     expect(only).toContain("Planned one");
     expect(only).not.toContain("Not planned");
-    expect(only).toContain(`<option value="1.1.3" selected`);
   });
   it("a released request shows the release, not the plan", async () => {
     const id = await request({ status: "accepted" });

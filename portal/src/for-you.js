@@ -11,7 +11,10 @@
 // - pull: a contributor's pull request that waits for us (waitsOf in
 //   src/github.js), one row for each pull request. One that this maintainer
 //   said "Not yet" to (src/pull-holds.js) is quiet while that counts, and
-//   after it the row says why it is back: "new", "old", or "undone".
+//   after it the row says why it is back: "new", "out", "old", "unsent" or
+//   "undone". While a reply about it waits for its answer, and until that
+//   reply went out, the two are one row, the decision's, with the older wait
+//   (r.pull).
 // - session: an open question of a coding session on this maintainer's own
 //   machine, or one that stopped after a step was refused (src/machines.js), when it did not post it as a decision. Level
 //   3: only its session takes the answer. After a minute: a permission that
@@ -55,7 +58,7 @@
 // answer, or for the days that a reporter has. A draft on it is a step that
 // waits for an OK now, so that is a row meanwhile.
 import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
-import { decisionsOf } from "./decisions.js";
+import { decisionsOf, prOf, LATER } from "./decisions.js";
 import { lapsed } from "./pull-holds.js";
 import { waitsFor, ALARM } from "./control-room.js";
 import { asker } from "./decisions.js";
@@ -165,25 +168,32 @@ export function asksFor(note, person) {
 // lane's count, and the bar's
 export const waitsForYou = rows => rows.filter(r => r.with === "you" && !r.quiet);
 
+// Whether a reply is still between its question and its place on GitHub: it waits
+// for the answer, or its answer sends it and the read of GitHub (read) is from
+// before it went out. One that is not sent, or of which the pull request was put
+// off (its own row says that), is not
+const replies = (d, read) => d.kind === "reply" && (["open", "noted"].includes(d.now) || (["answered", "work"].includes(d.now) || (d.now === "done" && read <= d.closed_at && d.answer !== LATER.key)) && [LATER.key, d.answers.find(a => a.key !== LATER.key).key].includes(d.answer));
 // The rows of one snapshot, in the lane's order. All of it is what line() in
 // src/control-room.js has already: theirs (what contributors wait for), the
 // alarms with their notes, the sessions, the trains that wait, the open pull
 // requests, the open items, the posts that are ready for review
 // ({ id, at, kind, title, hh, silent }),
 // the coordinator on duty (dutyOf), and everyone's holds (src/pull-holds.js)
-export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs, alarms, notes, sessions, trains, prs, machines }) {
+// final: the newest release; read: when GitHub was read, env: whose repository it is
+export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs, alarms, notes, sessions, trains, prs, machines, final = null, read = 0, env = {} }) {
   const rows = [];
   // Rank: a contributor waits, by what the source is
   for (const w of theirs) {
-    const row = rows.find(r => r.pr === w.pr) || rows[rows.push({ id: `pr-${w.pr}`, kind: "pull", rank: RANK.contributor, since: w.since, last: w.last, pr: w.pr, title: w.title, author: w.author, waits: [] }) - 1];
+    const row = rows.find(r => r.pr === w.pr) || rows[rows.push({ id: `pr-${w.pr}`, kind: "pull", rank: RANK.contributor, since: w.since, last: w.last, did: w.did, pr: w.pr, title: w.title, author: w.author, waits: [] }) - 1];
     row.waits.push({ what: w.waits_for, since: w.since });
     row.since = Math.min(row.since, w.since);
-    row.last = Math.max(row.last, w.last);
+    if (w.last > row.last) Object.assign(row, { last: w.last, did: w.did });
   }
   for (const r of rows) {
-    const hold = holds.find(h => h.person_id === me.id && h.pr === r.pr), back = hold && lapsed(hold, r.last, t);
+    // One that counts, or the newest, which says why it does not
+    const own = holds.filter(h => h.person_id === me.id && h.pr === r.pr), hold = own.find(h => !lapsed(h, r.last, t, final)) || own[0], back = hold && lapsed(hold, r.last, t, final);
     if (hold) Object.assign(r, { hold, ...(back ? { back } : { quiet: true }) });
-    if (holds.some(h => h.person_id !== me.id && h.pr === r.pr && !lapsed(h, r.last, t))) r.away = true;
+    if (holds.some(h => h.person_id !== me.id && h.pr === r.pr && !lapsed(h, r.last, t, final))) r.away = true;
   }
   // Rank: a contributor's when the session's branch is their pull request;
   // the line's when a train that waits is behind one of the session's jobs,
@@ -198,7 +208,10 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
   for (const d of sources.decisions) {
     const s = d.session && sessions.find(s => mine.has(s.machine) && (s.host === d.session || s.session === d.session));
     if (s && s.state === "waits" && s.why === "answer" && (d.now === "open" || (["answered", "noted"].includes(d.now) && s.since <= d.answered_at))) asks.add(s);
-    rows.push({ id: `decision-${d.id}`, kind: "decision", rank: s && !d.closed_at ? Math.min(d.rank, rankOf(s)) : d.rank, since: d.since, decision: d, session: s || null, quiet: d.now !== "open" });
+    const row = { id: `decision-${d.id}`, kind: "decision", rank: s && !d.closed_at ? Math.min(d.rank, rankOf(s)) : d.rank, since: d.since, decision: d, session: s || null, quiet: d.now !== "open" };
+    // The pull request that this reply is about
+    const at = replies(d, read) ? rows.findIndex(r => r.kind === "pull" && r.pr === prOf(d.url, env)) : -1, pull = at < 0 ? null : rows.splice(at, 1)[0];
+    rows.push(pull ? { ...row, pull, rank: Math.min(row.rank, pull.rank), since: Math.min(row.since, pull.since), ...(row.quiet || !pull.back ? {} : { hold: pull.hold, back: pull.back }) } : row);
   }
   for (const s of sessions) if (waitsFor(s, t, ALARM.rowMin) && mine.has(s.machine) && !asks.has(s))
     rows.push({ id: `session-${s.session}`, kind: "session", rank: rankOf(s), since: s.since, session: s });

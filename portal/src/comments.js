@@ -4,7 +4,7 @@ import { html, redirect, done } from "./http.js";
 import { timeTag } from "./when.js";
 import { translateComment, langName } from "./translate.js";
 import { px } from "./pages/pixel.js";
-import { now, requestById, countSince, freesAt, dbRefused } from "./db.js";
+import { now, requestById, countSince, freesAt, dbRefused, alone } from "./db.js";
 import { waitWords, unlimited } from "./limits.js";
 import { currentPerson } from "./auth/session.js";
 import { canSee, follow } from "./requests.js";
@@ -16,6 +16,7 @@ import { checkPicture, checkVideo, storeCommentPictures, videoTag, fileKind, che
 import { unsaved } from "./pages/parts.js";
 import { rich, formatBar, previewBox } from "./richtext.js";
 import { COUNTS_NOW } from "./trust.js";
+import { canVote, canSame } from "./vote-rule.js";
 import { tr, en } from "./i18n.js";
 
 const PICS = 3;
@@ -50,6 +51,13 @@ async function keepComment(env, ctx, p, r, f, said) {
   if (!body) return files.length ? no(400, tr("Write a few words too: a comment needs text.")) : redirect(`/board/${id}`);
   const kinds = await Promise.all(files.map(fileKind)), logs = files.filter((x, i) => kinds[i] === "log");
   // "Same here" with a log is more than a vote
+  if (PLUS_ONE.test(body) && !logs.length && !canVote(r)) {
+    // A bug takes it with the handheld, an item that is on its way takes a follow (src/vote-rule.js)
+    const bug = canSame(r), to = `/board/${id}`;
+    return page({ title: tr("Comment"), body: html`<h1>${bug ? tr("Do you have this too?") : tr("It is on its way already")}</h1>
+<p class="sub">${bug ? tr("Say it with your handheld. That helps the repair more than a comment.") : tr("Follow it to hear when you can test it.")}</p>
+${bug ? html`<p><a class="btn pri" href="${`${to}#same`}">${tr("Same here")}</a></p>` : r.followed ? html`<p><a href="${to}">${tr("Back to the request")}</a></p>` : html`<form method="post" action="${`${to}/follow`}"><button class="btn pri" type="submit">${tr("Follow")}</button></form>`}` });
+  }
   if (PLUS_ONE.test(body) && !logs.length) {
     return page({ title: tr("Vote instead"), body: html`<h1>${tr("Vote instead: it counts, and you follow it")}</h1>
 <p class="sub">${tr("A vote moves \"{title}\" up the board, and you hear when it is ready to test.", { title: r.title })}</p>
@@ -87,6 +95,21 @@ async function keepComment(env, ctx, p, r, f, said) {
   await tell(env, ctx, r, p, { isDev, asker, logs: kept.kept });
   if (pics.length && !(await storeCommentPictures(env, p, id, cid, pics))) return done(`/board/${id}#c-last`, "commented-no-pics");
   return done(`/board/${id}#c-last`, !logsKept ? "commented-no-logs" : ready && ready.hidden ? "commented-hidden" : follows && !r.followed ? "commented-follows" : "commented");
+}
+
+// A maintainer's comment in ZyperBot's name (as: "zyperbot" in mcp/writes.js), kept as
+// ZyperBot's own are: no developer's tag, and it answers no ask. Who hears a
+// maintainer's comment hears it, but for the one who wrote it, whose claim it
+// keeps. Gives its number, or { error }
+export async function botComment(env, ctx, by, bot, r, text) {
+  const body = String(text || "").trim().slice(0, COMMENT_MAX);
+  if (!body) return { error: "A comment needs text." };
+  if (CLOSED.includes(r.status)) return { error: `#${r.id} takes no more comments.` };
+  const { id } = await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, 0, ?) RETURNING id").bind(r.id, bot.id, body, now()).first();
+  ctx.waitUntil(translateComment(env, id).catch(() => {}));
+  await alone("the claim", () => touch(env.DB, r.id, by.id));
+  await alone("who hears of it", () => tell(env, ctx, r, bot, { isDev: 1, asker: by.id, logs: 0 }));
+  return { id };
 }
 
 // Who hears of a comment: the one who posted the item and the developers on it,

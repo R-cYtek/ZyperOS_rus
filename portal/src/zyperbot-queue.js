@@ -6,7 +6,7 @@
 // model refused, the day's reviews spent) or a post has waited
 // ZYPERBOT_WAIT_MAX for it, the post is ready as it was before ZyperBot.
 // Kept apart from zyperbot.js so the pages read it without the API client.
-import { now, getSetting, reservedName } from "./db.js";
+import { now, getSetting, reservedName, BOT_ID } from "./db.js";
 import { tr } from "./i18n.js";
 
 export const NAME = "ZyperBot";
@@ -70,7 +70,8 @@ export const notEarly = (db, id) => db.prepare("UPDATE settings SET value = (SEL
 // maintainer took early
 // This is the one rule: For you, the bar's count, the MCP's inbox, #mod-log and
 // the Triage station all ask statesOf
-export const byMaint = "EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = r.person_id AND i.provider = 'github' AND rc.role = 'maint')";
+// By a maintainer: under their own name, or ZyperBot's (as: "zyperbot" in mcp/writes.js)
+export const byMaint = `(r.person_id = ${BOT_ID} OR EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = r.person_id AND i.provider = 'github' AND rc.role = 'maint'))`;
 // A maintainer's own post, on the board as Accepted from the start: for its
 // first day, while nobody works on it, ZyperBot reads it once, for the same
 // thing already on the Board and nothing else. SQL on requests r

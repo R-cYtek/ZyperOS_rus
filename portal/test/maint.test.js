@@ -84,8 +84,11 @@ describe("acting", () => {
     const other = await person("pip");
     await vote(into, other); await vote(id, other); await vote(id, reporter);
     await env.DB.prepare("INSERT INTO follows (request_id, person_id) VALUES (?, ?)").bind(id, reporter).run();
+    await env.DB.prepare("UPDATE votes SET handheld = 'R36S' WHERE request_id = ?").bind(id).run();
     await act(`/board/inbox/${id}/merge/${into}`);
     expect(await one("SELECT status, merged_into FROM requests WHERE id = ?", id)).toEqual({ status: "merged", merged_into: into });
+    // On what each person has it goes along
+    expect(await one("SELECT COUNT(*) AS n FROM votes WHERE request_id = ? AND handheld = 'R36S'", into)).toEqual(await one("SELECT COUNT(*) AS n FROM votes WHERE request_id = ?", into));
     expect(await one("SELECT COUNT(*) AS n FROM votes WHERE request_id = ?", into)).toEqual({ n: 2 });
     expect(await one("SELECT COUNT(*) AS n FROM follows WHERE request_id = ? AND person_id = ?", into, reporter)).toEqual({ n: 1 });
     expect(await told(reporter)).toEqual([`Merged into #${into}: Swap A/B buttons`]);
@@ -187,7 +190,7 @@ describe("acting", () => {
     expect((await env.DB.prepare("SELECT status FROM requests WHERE person_id = ?").bind(reporter).all()).results.map(r => r.status)).toEqual(["hidden", "hidden"]);
     expect(await one("SELECT blocked FROM people WHERE id = ?", reporter)).toEqual({ blocked: 1 });
     const t = await (await call("/board")).text();
-    expect(t).toMatch(new RegExp(`/board/${other}/vote[\\s\\S]*?<span>0</span>`));
+    expect(t).toMatch(new RegExp(`/board/${other}/vote[\\s\\S]*?<b>0</b>`));
     void b;
   });
 });

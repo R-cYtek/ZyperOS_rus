@@ -3,8 +3,8 @@
 // Lexend), in the launcher's two themes, Beard (light) and Salt & Pepper
 // (dark), transparent outside their rounded corners:
 //
-//   /board/readme.png, /board/readme-dark.png (1280 x 700): the five open
-//     ideas with the most votes, and what is on its way to a release
+//   /board/readme.png, /board/readme-dark.png (1280 x 700): the five
+//     ideas to vote on with the most votes, and what is on its way to a release
 //   /board/readme-community.png, /board/readme-community-dark.png
 //     (1280 x 230): card images written, people on Discord, GitHub stars
 //     and contributors
@@ -170,8 +170,8 @@ async function picture(env, ctx, name, svg) {
 // ---- "On the ZyperOS Board now" ----
 
 // What the picture shows, from the public items only, as the Board's own
-// list shows them: the five accepted or in-progress ideas with the most
-// votes; up to four items in progress or ready to test, the newest step
+// list shows them: the five ideas that nobody has chosen yet with the most
+// votes (src/vote-rule.js); up to four items in progress or ready to test, the newest step
 // first; then the latest released ones, while there is room
 export async function boardNow(db) {
   const all = async sql => (await db.prepare(sql).all()).results, COLS = "r.id, r.kind, r.title, r.status, r.ready_in, r.released_in, r.step_at";
@@ -181,7 +181,7 @@ export async function boardNow(db) {
   // The most voted ideas are the end of their own index. SQLite would take the
   // status's, and read every open item
   const [wanted, progress, ready, released] = await Promise.all([
-    all(`SELECT r.id, r.title, r.handheld, r.votes_n AS votes FROM requests r INDEXED BY requests_wanted WHERE r.kind = 'idea' AND r.status IN ('accepted', 'progress')
+    all(`SELECT r.id, r.title, r.handheld, r.votes_n AS votes FROM requests r INDEXED BY requests_wanted WHERE r.kind = 'idea' AND r.status IN ('accepted', 'progress') AND r.status = 'accepted' AND r.planned_for IS NULL
       ORDER BY r.votes_n DESC, r.id DESC LIMIT 5`),
     newest("progress", 4), newest("ready", 4), newest("released", 5),
   ]);
