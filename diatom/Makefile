@@ -187,9 +187,10 @@ check-startpaused: all stub
 
 # The lines that wait behind a RUN (test/startlines.py): the display's mode,
 # filter and strength in force before RUNNING, from a SETDISPLAY in the same
-# write and from RUN itself; a later achievement set over RUN's own; STOP
-# among them, out in the first frame, none shown; and a launcher that goes
-# away behind them, the game going on. Counted and read, never timed.
+# write and from RUN itself; a later achievement set over RUN's own; a
+# notice put up once the game goes, not in the warmup; STOP among them, out
+# in the first frame, none shown; and a launcher that goes away behind them,
+# the game going on. Counted and read, never timed.
 check: check-startlines
 check-startlines: all stub
 	@python3 test/startlines.py $(BIN) $(STUB)

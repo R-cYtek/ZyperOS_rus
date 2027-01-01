@@ -3421,8 +3421,9 @@ static bool game_msg(const diatom_msg *m)
 }
 
 /* Poll once for a launcher message: 0 for empty or disconnect, -1 when stop or
- * pause stops draining further messages this turn, 1 otherwise. */
-static int step_proto_msg(bool *stop)
+ * pause stops draining further messages this turn, 1 otherwise. An OVERLAY is
+ * kept in `notice`, when there is one, and not put up. */
+static int step_proto_msg(bool *stop, diatom_msg *notice)
 {
 	diatom_msg m;
 
@@ -3449,6 +3450,12 @@ static int step_proto_msg(bool *stop)
 	case DIATOM_MSG_FLUSH:
 		diatom_proto_send(diatom_save_flush_force() ? "FLUSHED" : "ERROR\tcode=flush_failed");
 		return 1;
+	case DIATOM_MSG_OVERLAY:
+		if (notice) {
+			*notice = m;
+			return 1;
+		}
+		/* fall through */
 	default:
 		game_msg(&m);
 		return 1;
@@ -3459,13 +3466,17 @@ static int step_proto_msg(bool *stop)
  * not one a frame behind it: the button map, the levels, the mute, the border,
  * a DS game's layout. Never a wait for one: the display's mode, which the
  * first frame must have, is RUN's own, and a line that comes later is the
- * frame loop's. */
-static void take_waiting_lines(bool *stop)
+ * frame loop's. An OVERLAY ("2 cheats on") is kept in `notice` for the frame
+ * loop's start: its time runs from when it is put up, and a Vulkan core's
+ * boot is longer than that. The cheats and the second player are not for
+ * here: RUN's cheats go in after this, and SETPLAYER2 is refused before
+ * RUNNING; the launcher sends both from the menu over a game. */
+static void take_waiting_lines(bool *stop, diatom_msg *notice)
 {
 	int n;
 
 	for (n = 0; n < 64; n++)
-		if (step_proto_msg(stop) <= 0) break;
+		if (step_proto_msg(stop, notice) <= 0) break;
 }
 
 /* A recording's pill moves over a picture that does not: whether the same
@@ -5161,6 +5172,7 @@ static int run_session_inner(const diatom_session *sn)
 	bool rewinds_bare = false;  /* and it was L2 alone */
 	bool tapped_back = false, tapped_slow = false;   /* Rewind's chord was tapped */
 	bool left_in_boot = false;  /* ended before a Vulkan core drew its first frame */
+	diatom_msg notice = { .kind = DIATOM_MSG_NONE };   /* take_waiting_lines' */
 
 	/* Per-game state that must not carry over from the previous session. */
 	g_speed_ix = 0;
@@ -5494,7 +5506,7 @@ static int run_session_inner(const diatom_session *sn)
 	/* Not before the loading picture's end: its thread draws until then, and
 	 * a border or a layout goes to the same display. A game that starts
 	 * paused takes its lines up to its PAUSE (start_paused). */
-	if (!sn->paused) take_waiting_lines(&stop);
+	if (!sn->paused) take_waiting_lines(&stop, &notice);
 	diatom_proto_send("RUNNING");
 	g_shown_owed = true;
 	g_phase = PHASE_RUNNING;   /* a crash from here on is EXIT, not ERROR */
@@ -5677,6 +5689,7 @@ static int run_session_inner(const diatom_session *sn)
 	g_link_held_us = 0;
 	g_link_hold_stop = false;
 	diatom_env_link_hold(link_hold);
+	if (notice.kind == DIATOM_MSG_OVERLAY && !stop) game_msg(&notice);
 	while (!diatom_port_should_quit() && !g_terminate && !stop && !diatom_env_core_quit() &&
 	       (sn->limit <= 0 || frames < sn->limit)) {
 		uint64_t now;
@@ -6068,7 +6081,7 @@ static int run_session_inner(const diatom_session *sn)
 		 * thread: said, and a load handed to the core, between two frames */
 		bg_report(false, true);
 
-		step_proto_msg(&stop);
+		step_proto_msg(&stop, NULL);
 
 		/* The level keys, stepped here from what the port reports, before the
 		 * tick that reports a move and the MENU chord check that reads one. */

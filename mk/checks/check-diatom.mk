@@ -22,6 +22,6 @@ CHECKS += check-diatom
 #| paused (RUN paused=1, test/startpaused.py: the launcher's lines with it all taken, then PAUSED
 #| with one frame on the panel, the one it is paused at, and none of its sound; RESUME and it goes
 #| on; STOP before the PAUSE ends it unseen, its state written), the lines that wait behind a RUN taken before RUNNING (test/startlines.py:
-#| the display's mode, filter and strength from SETDISPLAY or from RUN itself, STOP among them ending it in its first frame, unseen), the state a game leaves as it ends on a card that does not take it (test/endstate.py: the one from before whole with its own picture, and the launcher told); then the launcher's own Diatom link against it (tools/gamezone-check.c): the zone
+#| the display's mode, filter and strength from SETDISPLAY or from RUN itself, a notice put up only once the game goes, STOP among them ending it in its first frame, unseen), the state a game leaves as it ends on a card that does not take it (test/endstate.py: the one from before whole with its own picture, and the launcher told); then the launcher's own Diatom link against it (tools/gamezone-check.c): the zone
 #| chosen in Date & Time reaches a game's clock, a new zone the next game with no restart, and a
 #| Diatom started again its first game (skips without SDL2)

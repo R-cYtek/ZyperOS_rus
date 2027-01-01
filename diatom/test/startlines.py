@@ -14,6 +14,8 @@ take_waiting_lines, and the display's keys on RUN).
     all three out, with no ERROR, as the game starts.
   - The achievement set: RUN's own, then the one the launcher sent while the
     game loaded, which stands.
+  - A notice among them (OVERLAY, the launcher's "2 cheats on"): put up once
+    the game goes, as its time runs from then.
   - STOP among the lines: the game ends in the first frame of its warmup,
     with none on the panel, and its state is written.
   - A launcher that goes away right behind its lines: the game goes on, and
@@ -173,6 +175,18 @@ lines("RUNNING")
 send("CHEEVOS")
 got = lines("CHEEVOS\t")
 check("...and one sent behind RUN, here an empty one, stands over it", "count=0" in got[-1], got)
+stop()
+
+# ---- a notice among the lines -------------------------------------------------------
+NOTICE = f"{TMP}/notice.raw"
+with open(NOTICE, "wb") as f:
+    f.write(b"DTOV" + struct.pack("<2H", 8, 8) + bytes(8 * 8 * 4))
+send(RUN, *BEHIND, f"OVERLAY\tpath={NOTICE}\tms=1500")
+got = lines("RUNNING")
+check("a notice behind RUN is not put up before RUNNING: its time would run in the warmup",
+      got[-1:] == ["RUNNING"] and not any(l.startswith("OVERLAID") for l in got), got)
+got = lines("OVERLAID", 5)
+check("...and is, once the game goes", got[-1:] == ["OVERLAID"], got)
 stop()
 
 # ---- STOP among the lines ---------------------------------------------------------
