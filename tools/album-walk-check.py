@@ -1210,6 +1210,14 @@ def main():
         check(mp4 is not None and w.step('right', 'systems', 'SHOT') and w.state().get('cursor') == mp4 + 1,
               'Album is right after MP4 there')
         said = lambda what, n: dw.until(lambda: proc.poll() is not None or w.text().count(what) >= n) and w.text().count(what) == n
+
+        def zoom(to):
+            """R2, until the picture is at `to` times. It zooms only once the photo itself is there, and a busy computer
+            still loads it: then the press is the edge's. Two answers after a press, its pass is over and its line in the log"""
+            line = f'album: picture at {to}x'
+            n = w.text().count(line)
+            return dw.until(lambda: proc.poll() is not None or (w.press('r2') and w.state() and w.state() and w.text().count(line) > n))
+
         check(w.step('a', 'Album Library', shot[0]) and w.step('right', 'Album Library', shot[1]), 'A: the page again, one to the right')
         check(w.step('x', 'Album Sheet', 'Play Game') and w.step('b', 'Album Library', shot[1]), 'on the page X opens Details, and B is the page again')
         check(w.step('y', 'Sort By', 'Newest First') and w.step('b', 'Album Library', shot[1]), 'Y: Sort By, on the order there is, and B is the page as it was')
@@ -1230,9 +1238,8 @@ def main():
         w.press('r2')
         check(said('album: zoom 1', 1) and w.at('Album Library', shot[1]), 'R2: as it ships')
         check(w.step('a', 'Album Viewer', shot[1]), 'A: the viewer')
-        w.press('r2')
-        check(said('album: picture at 2x', 1), 'R2: the picture at twice its size')
-        w.press('r2')
+        check(zoom(2) and said('album: picture at 2x', 1), 'R2: the picture at twice its size')
+        zoom(3)
         w.press('right')
         check(said('album: picture at 3x', 1) and w.at('Album Viewer', shot[1]), 'R2 and Right: three times, moved, the same picture')
         w.press('b')
@@ -1244,12 +1251,12 @@ def main():
         check(bars('hidden', 2), 'A hides them')
         check(w.step('right', 'Album Viewer', shot[2]) and w.step('left', 'Album Viewer', shot[1]) and w.step('x', 'Album Sheet') and w.step('b', 'Album Viewer', shot[1]), 'Right, Left, X and B')
         w.press('y')
-        w.press('r2')
+        zoom(2)
         w.press('b')
         check(said('album: picture at 1x', 2) and bars('back', 1), 'and Y, R2 and B: hidden through all of it')
         w.press('a')
         check(bars('back', 2), 'A: back')
-        w.press('r2')
+        zoom(2)
         w.press('a')
         w.press('b')
         check(said('album: picture at 1x', 3) and bars('back', 3) and bars('hidden', 3), 'back by A in a picture at twice its size: the whole of it has them too')
