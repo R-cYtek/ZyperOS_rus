@@ -2806,9 +2806,11 @@ and neither has a system whose emulator has no disc tray.
 ZyperOS keeps the disc that was in when you left the game (from 1.1.3). The
 next start has that disc in, also when the game starts from its own save and
 not from where you left it. To go back to disc 1, change the disc in the menu.
-**Y** on the shelf starts a game over when it has a place to go on from, and
-puts disc 1 in. An `.m3u` that has other discs now, or the same ones in another
-order, starts with disc 1 too.
+To start a game over from another disc, as you would with Gran Turismo 2's two
+modes, change the disc and then choose **Reset** in the same menu. **Y** on the
+shelf starts a game over when it has a place to go on from, and puts disc 1 in.
+An `.m3u` that has other discs now, or the same ones in another order, starts
+with disc 1 too.
 
 ## Player 2
 
